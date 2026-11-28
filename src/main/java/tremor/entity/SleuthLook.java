@@ -1,12 +1,10 @@
 package tremor.entity;
 
-import tremor.network.TremorNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
-import tremor.config.TremorConfig;
 import tremor.core.behavior.PoliceRules;
 
 import java.util.SplittableRandom;
@@ -18,9 +16,8 @@ import java.util.SplittableRandom;
  * it does is {@link Sleuths}'. Every number provisional.
  */
 final class SleuthLook {
-    /** The instance the clients know it by (0 while none), and its seed. */
+    /** The instance the clients know it by (0 while none): {@link Sleuths} tells them where it is. */
     private int pixel;
-    private long pixelSeed;
     private double lastX = Double.NaN, lastY, lastZ;
     private long dustAt;
 
@@ -28,7 +25,6 @@ final class SleuthLook {
     double tick(ServerLevel level, PoliceRules.Dust d, SplittableRandom random, long now) {
         if (pixel == 0) {
             pixel = MinorIds.next();
-            pixelSeed = random.nextLong();
         }
         // A crumb of its ground now and then while it moves (the user, 2026-11-13: a few, as before), none still.
         boolean moved = !Double.isNaN(lastX) && Math.sqrt((d.x() - lastX) * (d.x() - lastX)
@@ -37,32 +33,21 @@ final class SleuthLook {
             dustAt = now + 5 + random.nextInt(8);
             crumb(level, d, random);
         }
-        if (now % 2 == 0) {
-            sendPixel(level, d, new tremor.network.TremorSleuthPayload(pixel, true, now, (float) d.x(), (float) d.y(),
-                    (float) d.z(), (float) d.heading(), pixelSeed, 4));
-        }
         lastX = d.x();
         lastY = d.y();
         lastZ = d.z();
         return 1;
     }
 
-    /** It is gone (went off, its time is up): its mound sinks away on the clients. */
-    void gone(ServerLevel level, PoliceRules.Dust d) {
-        if (pixel != 0) {
-            sendPixel(level, d, new tremor.network.TremorSleuthPayload(pixel, false, level.getGameTime(), (float) d.x(),
-                    (float) d.y(), (float) d.z(), 0, pixelSeed, 4));
-            pixel = 0;
-        }
+    int pixel() {
+        return pixel;
     }
 
-    /** To the players within the sync range of it. */
-    private static void sendPixel(ServerLevel level, PoliceRules.Dust d, tremor.network.TremorSleuthPayload payload) {
-        double range = TremorConfig.COMMON.syncRange.get();
-        for (net.minecraft.server.level.ServerPlayer player : level.players()) {
-            if (player.distanceToSqr(d.x(), d.y(), d.z()) <= range * range) {
-                TremorNetwork.sendToPlayer(player, payload);
-            }
+    /** It is gone (went off, its time is up): its mound sinks away on the clients. */
+    void gone(PoliceRules.Dust d) {
+        if (pixel != 0) {
+            Sleuths.gone(pixel, d);
+            pixel = 0;
         }
     }
 

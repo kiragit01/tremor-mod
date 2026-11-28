@@ -39,4 +39,26 @@ class IslandsTest {
         assertTrue(Islands.open(GRAPH, 4, SurfaceGraph.NO_NODE, 5, new HashMap<>()));
         assertTrue(Islands.open(GRAPH, 4, 7, 50, new HashMap<>()));
     }
+
+    @Test
+    void aWalkANodeAtATimeEndsAsOneWalkAtOnce() {
+        Map<Long, Boolean> memo = new HashMap<>();
+        Islands.Walk room = new Islands.Walk(4, SurfaceGraph.NO_NODE, 50, memo);
+        int calls = 0;
+        Boolean answer;
+        while ((answer = room.on(GRAPH, 1)) == null) {
+            calls++;
+            assertTrue(memo.isEmpty(), "nothing remembered until it ends");
+        }
+        assertFalse(answer);
+        assertEquals(10, calls); // a node a call: the room's ten
+        assertEquals(10, memo.size());
+        assertFalse(room.on(GRAPH, 1)); // asked again, the same
+        Islands.Walk field = new Islands.Walk(150, SurfaceGraph.NO_NODE, 50, memo);
+        while ((answer = field.on(GRAPH, 3)) == null) {
+            assertEquals(10, memo.size());
+        }
+        assertTrue(answer);
+        assertFalse(new Islands.Walk(0, SurfaceGraph.NO_NODE, 50, memo).on(GRAPH, 0)); // from the memo, no step
+    }
 }
