@@ -122,10 +122,16 @@ abstract class Placed {
         return plug;
     }
 
-    /** The rock under each of {@code faces} is held. */
+    /** The rock under each of {@code faces} is held, and every block within one of it: a cord's smear lies round it. */
     void hold(long[] faces) {
         for (long face : faces) {
-            held.add(BlockPos.asLong(SurfacePath.x(face), SurfacePath.y(face), SurfacePath.z(face)));
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        held.add(BlockPos.asLong(SurfacePath.x(face) + dx, SurfacePath.y(face) + dy, SurfacePath.z(face) + dz));
+                    }
+                }
+            }
         }
     }
 
