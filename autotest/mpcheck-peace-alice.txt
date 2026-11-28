@@ -1,0 +1,55 @@
+# mpcheck run 4, Alice: peaceful comes while both players are in hollows taken by real Awakenings (one runs at a time
+# in a level, so Bob is taken in the Nether while she is taken in the overworld; the debug "hollow enter" has no
+# Awakening for peaceful to call off). The server's config gives the hollow a grace of 120 s, so that nobody sinks
+# while the two wait for each other. Both should be let out of their hollows.
+# MP_PORT=25583 MP_DIR=run-mp3 tools/mp-test.sh mpcheck-peace-alice.txt mpcheck-peace-bob.txt 1200
+cmd tremor status on
+waitchunks
+waitfor 6000 MARK b-joined
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd gamemode creative
+cmd spreadplayers 40 40 0 3 false Alice
+wait 60
+waitchunks
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd say MARK a-ready
+wait 100
+cmd say MARK a-ready
+wait 100
+cmd say MARK a-ready
+waitfor 3600 MARK b-ready
+wait 100
+log --- both taken by Awakenings at once: she in the overworld, Bob in the Nether
+cmd say MARK go
+wait 40
+cmd say MARK go
+cmd tremor awaken
+wait 300
+waitchunks
+cmd data get entity @s Dimension
+cmd tremor hollow status
+cmd say MARK a-in
+waitfor 1200 MARK b-in
+wait 20
+cmd tremor hollow status
+screenshot a10_in
+log --- peaceful while both are in hollows
+cmd difficulty peaceful
+wait 200
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd tremor hollow status
+cmd tremor info
+screenshot a11_after_peaceful
+cmd say MARK a-peaceful-done
+waitfor 1200 MARK b-checked
+cmd difficulty normal
+wait 40
+quit

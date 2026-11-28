@@ -1,0 +1,18 @@
+# mpcheck run 3, Alice, part 2 (see mpcheck-depth-alice-1.txt): logged in again after logging out in the Depth:
+# where she is (home, not in its water), her health, the runs cleared.
+waitchunks
+hud on
+wait 60
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd data get entity @s Health
+cmd data get entity @s Air
+cmd tremor depth status
+cmd tremor wasteland status
+screenshot a30_back_in
+cmd say MARK a-back
+waitfor 2400 MARK b-done
+wait 100
+cmd data get entity @s Health
+cmd data get entity @s Dimension
+quit

@@ -1,0 +1,79 @@
+# mpcheck run 2, Bob (see mpcheck-hollow-alice-1.txt): A: 8 blocks from Alice on the ground in survival while an
+# Awakening takes her and she is in her hollow (what he sees and hears there), then her way out. B: into a hollow of
+# his own at the same time as hers, walking his events; peaceful lets him out. C: outside while she logs out in her
+# hollow and in again: nothing left for him.
+cmd tremor status on
+waitchunks
+cmd say MARK b-joined
+wait 100
+cmd say MARK b-joined
+waitfor 9000 MARK a-here
+wait 40
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd clear @s
+cmd give @s minecraft:iron_pickaxe
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd data get entity @s Pos
+lookat tremor
+hud on
+cmd execute at Alice run tp @s ~8 ~ ~ facing entity Alice eyes
+wait 20
+cmd say MARK b-watching
+sounds on
+log --- A. Alice taken by an Awakening 8 blocks off
+waitfor 2400 MARK a-awaken
+wait 60
+screenshot b10_buildup
+wait 100
+screenshot b11_swallow
+waitfor 1200 MARK a-in
+screenshot b12_she_is_in
+cmd tremor info
+cmd tremor hollow status
+cmd data get entity @s Pos
+cmd data get entity @s Health
+wait 400
+screenshot b13_while_in
+waitfor 3600 MARK a-out
+screenshot b14_she_is_out
+sounds off
+cmd tremor info
+cmd say MARK b-seen-out
+
+log --- B. into a hollow of his own at the same time as hers
+waitfor 2400 MARK a-enter2
+cmd tremor hollow enter
+wait 300
+waitchunks
+cmd data get entity @s Dimension
+cmd tremor hollow status
+cmd say MARK b-in2
+cmd tremor hollow events walkthrough 1
+wait 200
+screenshot b20_both_in
+waitfor 1200 MARK a-peaceful
+wait 200
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+screenshot b21_after_peaceful
+waitfor 1200 MARK a-normal
+wait 20
+cmd say MARK b-checked2
+
+log --- C. outside while she logs out in her hollow and in again
+waitfor 2400 MARK a-quitting
+waitfor 1200 Alice left the game
+wait 40
+cmd tremor hollow status
+cmd tremor info
+waitfor 3600 MARK a-back
+wait 40
+cmd execute at Alice run tp @s ~6 ~ ~ facing entity Alice eyes
+wait 40
+screenshot b30_alice_back
+cmd tremor hollow status
+cmd say MARK b-done
+wait 100
+quit

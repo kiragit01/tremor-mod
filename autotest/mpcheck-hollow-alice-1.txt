@@ -1,0 +1,100 @@
+# mpcheck (two players on a dedicated server through 2.0's places), run 2, Alice, part 1:
+# MP_PORT=25581 tools/mp-test.sh mpcheck-hollow-alice-1.txt+mpcheck-hollow-alice-2.txt mpcheck-hollow-bob.txt 2400
+# A: an Awakening takes her into a hollow with events (forced: the plate, the seam, the teeth, the trap, the overgrown
+# passage) on real ground near the spawn while Bob stands 8 blocks off on the ground, in survival; she walks through
+# her events to the heart (the test walk) and comes out. B: both enter hollows at once (each a copy of their own) and
+# walk through their events; peaceful comes while both are in: both are let out. C: she enters a hollow again and
+# logs out in it (part 2 logs her in again).
+cmd tremor status on
+waitchunks
+waitfor 6000 MARK b-joined
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd effect clear @s
+cmd clear @s
+cmd gamemode creative
+cmd spreadplayers 40 40 0 3 false Alice
+wait 60
+waitchunks
+cmd execute at Alice run spreadplayers ~8 ~ 0 1 false Bob
+wait 40
+cmd gamemode survival
+cmd give @s minecraft:iron_pickaxe
+cmd give @s minecraft:bread 4
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd data get entity @s Pos
+cmd say MARK a-here
+waitfor 2400 MARK b-watching
+hud on
+
+log --- A. an Awakening takes her into a hollow with events, Bob 8 blocks off
+cmd tremor hollow events force plate,seam,teeth,trap,overgrown
+cmd say MARK a-awaken
+cmd tremor awaken
+wait 400
+waitchunks
+cmd data get entity @s Dimension
+cmd tremor hollow status
+cmd tremor hollow events
+screenshot a10_in_hollow
+cmd say MARK a-in
+log --- she walks through her events to the heart
+cmd tremor hollow events walkthrough 1
+wait 1600
+cmd data get entity @s Dimension
+log --- if the walk did not finish it: to the heart and break it
+cmd execute if dimension tremor:hollow run tremor hollow tonode
+wait 10
+hold attack 120
+wait 300
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+screenshot a11_out
+cmd say MARK a-out
+waitfor 2400 MARK b-seen-out
+
+log --- B. both enter hollows at once and walk; peaceful while both are in
+cmd tremor hollow events force plate,seam,teeth,trap,overgrown
+cmd say MARK a-enter2
+cmd tremor hollow enter hearts 2
+wait 300
+waitchunks
+cmd data get entity @s Dimension
+cmd tremor hollow status
+waitfor 1200 MARK b-in2
+cmd tremor hollow status
+cmd tremor hollow events walkthrough 1
+wait 300
+screenshot a20_both_in
+log --- peaceful while both are in hollows
+cmd say MARK a-peaceful
+cmd difficulty peaceful
+wait 200
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd tremor hollow status
+screenshot a21_after_peaceful
+cmd difficulty normal
+cmd say MARK a-normal
+waitfor 2400 MARK b-checked2
+
+log --- C. into a hollow again and out of the game in it
+cmd tremor hollow enter
+wait 300
+waitchunks
+cmd data get entity @s Dimension
+cmd tremor hollow status
+cmd tremor hollow events walkthrough 1
+wait 200
+cmd data get entity @s Pos
+cmd data get entity @s Inventory
+cmd say MARK a-quitting
+wait 20
+quit

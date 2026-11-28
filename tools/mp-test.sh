@@ -5,15 +5,20 @@
 # mode, both players op, a fixed seed) and alice/, bob/ (their game directories, with their reports in
 # tremor-autotest/<time>/). The server is stopped when both clients have quit (or after the time limit).
 # Usage: tools/mp-test.sh <script for Alice> <script for Bob> [time limit in seconds, default 900]
+# A script may be several joined by "+" (a.txt+b.txt): the client is started again with the next once it quits (a
+# logout and a login again). MP_PORT sets the server's port (default 25565), MP_DIR the run directory instead of
+# run-mp (two runs at once). The clients join 127.0.0.1 (localhost tries IPv6 first and times out).
 set -u
 cd "$(dirname "$0")/.."
 ROOT=$(pwd -W 2>/dev/null || pwd)
 ALICE_SCRIPT=${1:?script for Alice}
 BOB_SCRIPT=${2:?script for Bob}
 LIMIT=${3:-900}
+PORT=${MP_PORT:-25565}
+RUN=${MP_DIR:-run-mp}
 
 tools/gradle-locked.sh compileJava processResources prepareServerRun prepareClientAutotestRun -q || exit 1
-rm -rf run-mp/server/world
+rm -rf $RUN/server/world
 MODS="-Dfml.modFolders=tremor%%$ROOT/build/classes/java/main;tremor%%$ROOT/build/resources/main"
 MD="$ROOT/build/moddev"
 # Gradle passes the game's classpath on the command line; it is kept in build/moddev/serverClasspathArg.txt
@@ -24,9 +29,10 @@ CCP="$MD/clientClasspathArg.txt"
 [ -f "$CP" ] && [ -f "$CCP" ] || { echo "[mp-test] $CP or $CCP is missing: copy the -cp of a runServer and of a runClientAutotest java command line into them"; exit 1; }
 MAIN=net.neoforged.devlaunch.Main
 
-mkdir -p run-mp/server run-mp/alice run-mp/bob
-echo "eula=true" > run-mp/server/eula.txt
-cat > run-mp/server/server.properties <<'PROPS'
+mkdir -p $RUN/server $RUN/alice $RUN/bob
+rm -f $RUN/alice/client.out $RUN/bob/client.out
+echo "eula=true" > $RUN/server/eula.txt
+cat > $RUN/server/server.properties <<'PROPS'
 online-mode=false
 level-seed=20261004
 gamemode=survival
@@ -37,31 +43,34 @@ view-distance=8
 simulation-distance=8
 motd=tremor mp test
 PROPS
-python - <<'PY'
-import hashlib, json, uuid
+echo "server-port=$PORT" >> $RUN/server/server.properties
+RUN=$RUN python - <<'PY'
+import hashlib, json, os, uuid
 def offline(name):
     h = bytearray(hashlib.md5(("OfflinePlayer:" + name).encode()).digest())
     h[6] = h[6] & 0x0f | 0x30
     h[8] = h[8] & 0x3f | 0x80
     return str(uuid.UUID(bytes=bytes(h)))
 ops = [{"uuid": offline(n), "name": n, "level": 4, "bypassesPlayerLimit": False} for n in ("Alice", "Bob")]
-open("run-mp/server/ops.json", "w").write(json.dumps(ops, indent=2))
+open(os.environ["RUN"] + "/server/ops.json", "w").write(json.dumps(ops, indent=2))
 PY
 
 echo "[mp-test] starting the server"
-(cd run-mp/server && exec java "$MODS" @"$MD/serverRunVmArgs.txt" @"$CP" $MAIN @"$MD/serverRunProgramArgs.txt" > server.out 2>&1) &
+(cd $RUN/server && exec java "$MODS" @"$MD/serverRunVmArgs.txt" @"$CP" $MAIN @"$MD/serverRunProgramArgs.txt" > server.out 2>&1) &
 SERVER=$!
 for i in $(seq 1 180); do
-  grep -q "Done (" run-mp/server/server.out 2>/dev/null && break
+  grep -q "Done (" $RUN/server/server.out 2>/dev/null && break
   sleep 2
 done
-grep -q "Done (" run-mp/server/server.out || { echo "[mp-test] the server did not start"; kill $SERVER; exit 1; }
+grep -q "Done (" $RUN/server/server.out || { echo "[mp-test] the server did not start"; kill $SERVER; exit 1; }
 
 client() {
-  local name=$1 script=$2
-  (cd "run-mp/$name" && exec java "$MODS" @"$MD/clientAutotestRunVmArgs.txt" \
-      -Dtremor.autotest="$ROOT/autotest/$script" -Dtremor.autotest.server=localhost:25565 \
-      @"$CCP" $MAIN @"$MD/clientAutotestRunProgramArgs.txt" --username "${name^}" > client.out 2>&1) &
+  local name=$1 scripts=$2
+  (cd "$RUN/$name" && for script in ${scripts//+/ }; do
+      java "$MODS" @"$MD/clientAutotestRunVmArgs.txt" \
+      -Dtremor.autotest="$ROOT/autotest/$script" -Dtremor.autotest.server=127.0.0.1:$PORT -Dtremor.autotest.timeout=$LIMIT \
+      @"$CCP" $MAIN @"$MD/clientAutotestRunProgramArgs.txt" --username "${name^}" >> client.out 2>&1
+  done) &
 }
 echo "[mp-test] starting Alice ($ALICE_SCRIPT) and Bob ($BOB_SCRIPT)"
 client alice "$ALICE_SCRIPT"; ALICE=$!
@@ -76,4 +85,4 @@ done
 sleep 5
 kill $SERVER 2>/dev/null
 echo "[mp-test] done; reports:"
-ls -1d run-mp/alice/tremor-autotest/* run-mp/bob/tremor-autotest/* 2>/dev/null | tail -2
+ls -1d $RUN/alice/tremor-autotest/* $RUN/bob/tremor-autotest/* 2>/dev/null | tail -2

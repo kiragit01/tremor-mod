@@ -1,0 +1,91 @@
+# mpcheck (two players on a dedicated server through 2.0's places), run 3, Alice, part 1:
+# MP_PORT=25581 tools/mp-test.sh mpcheck-depth-alice-1.txt+mpcheck-depth-alice-2.txt mpcheck-depth-bob.txt 2400
+# A: she runs the Depth piloted (from its hole, the chase, the tunnels, the shore, into the funnel and home) while Bob
+# plays on the field by her home, hearing and seeing what he does (SOUND lines, frames). B: both in the wasteland's
+# trial at once, each in a run of their own; both leave it. C: into the Depth again and out of the game in it (part 2
+# logs her in again): nothing stuck, nothing left for Bob.
+cmd tremor status on
+waitchunks
+waitfor 6000 MARK b-joined
+cmd gamerule sendCommandFeedback true
+cmd gamerule doImmediateRespawn true
+cmd gamerule doMobSpawning false
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd difficulty normal
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 500.5 130 500.5 0 18
+cmd forceload add 440 440 560 560
+wait 100
+waitchunks
+cmd fill 440 90 440 560 99 560 minecraft:stone
+cmd fill 440 100 440 560 100 560 minecraft:grass_block
+cmd fill 440 101 440 560 140 560 minecraft:air
+wait 40
+cmd fill 440 90 440 560 99 560 minecraft:stone
+cmd fill 440 100 440 560 100 560 minecraft:grass_block
+cmd fill 440 101 440 560 140 560 minecraft:air
+cmd kill @e[type=!player,distance=..140]
+cmd say MARK field
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd item replace entity @s hotbar.0 with minecraft:iron_sword 1
+cmd item replace entity @s hotbar.1 with minecraft:bread 12
+cmd tremor depth seed 5
+cmd tremor depth pilot
+cmd tremor depth autopilot flawless
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 18
+hud on
+waitfor 2400 MARK b-ready
+
+log --- A. the Depth, piloted, while Bob plays by her home
+wait 20
+cmd say MARK a-depth
+cmd tremor depth enter
+waitfor 1200 depth:
+cmd tremor depth status
+waitfor 12000 depth: (TUNNELS|CAUGHT)|drowned|died|swallowed
+screenshot a10_tunnels
+waitfor 12000 belly: SHORE|depth: CAUGHT|drowned|died|swallowed
+screenshot a11_shore
+press forward+jump
+waitfor 2400 belly: HOME
+release
+wait 100
+screenshot a12_home
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd tremor wasteland status
+cmd say MARK a-home
+waitfor 2400 MARK b-seen-home
+
+log --- B. both in the wasteland's trial at once (her run of the Depth is put away first)
+wait 200
+cmd say MARK a-wasteland
+cmd tremor wasteland enter
+waitfor 1200 wasteland: CALM
+waitfor 1200 MARK b-calm
+cmd tremor wasteland status
+screenshot a20_wasteland
+cmd tremor wasteland leave
+wait 100
+cmd data get entity @s Dimension
+cmd say MARK a-left
+waitfor 2400 MARK b-left
+
+log --- C. into the Depth again and out of the game in it
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 18
+wait 20
+cmd tremor depth enter
+waitfor 1200 depth:
+wait 400
+cmd tremor depth status
+cmd data get entity @s Pos
+cmd say MARK a-quitting
+wait 20
+quit
