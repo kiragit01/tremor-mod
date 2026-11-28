@@ -24,6 +24,8 @@ import tremor.hollow.parts.SurfacePath;
 final class Throat extends Placed {
     /** The ear lies this many steps of the way before the throat. */
     static final int BACK = 6;
+    /** A stroke of the hand reaches a part this far from the eye (blocks): a survival player's reach for entities. */
+    static final double REACH = 3;
 
     private Ear ear;
     private HollowPart throat, root;
@@ -60,6 +62,12 @@ final class Throat extends Placed {
                 if (toBase == null || toBase.length > 2 * BACK + 10) {
                     ways.miss(rim == HollowParts.NONE || base == HollowParts.NONE ? "no rim" : toRim == null
                             ? "no root by the rim" : "no cord");
+                    continue;
+                }
+                // The root is struck from the step before its own, as in most hollows (in one, a wall two cells off
+                // the way held it out of reach there: the films, 2026-11-28).
+                if (!ways.seen(path.get(i - 2), Ways.off(base, tremor.hollow.parts.PartRules.BUD_OUT / 2), REACH)) {
+                    ways.miss("the root out of reach");
                     continue;
                 }
                 Throat event = new Throat();
