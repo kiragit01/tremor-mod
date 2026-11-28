@@ -53,6 +53,53 @@ class LooksTest {
     }
 
     @Test
+    void theEventsFlatPiecesLieWhereTheyShould() {
+        // The web over a held heart: on every open face, every thread hung on one of its boils; all torn, nothing left.
+        List<Tile> wrap = Looks.wrap(5, 2, 5, 3, 9);
+        assertEquals(5, wrap.size());
+        double[] hitAt = new double[8];
+        for (Tile tile : wrap) {
+            int threads = 0, left = 0;
+            Poses.wrap(tile, 1000, 3, hitAt, tile.nowHigh, tile.nowLook);
+            for (int c = 0; c < 256; c++) {
+                threads += tile.has(c) ? 1 : 0;
+                left += tile.nowLook[c] >= 0 ? 1 : 0;
+                assertTrue(!tile.has(c) || tile.group[c] >= 1 && tile.group[c] <= 3, "a thread on no boil");
+            }
+            assertTrue(threads > 60 && threads < 230, "threads' texels on a face: " + threads);
+            assertEquals(0, left);
+        }
+        // The twins' skin: on the floor between them, from one to the other; the count's dark runs from the broken one.
+        SurfacePath.Solid floor = (x, y, z) -> y <= 0;
+        List<Tile> skin = Looks.skin(floor, new int[]{0, 1, 0}, new int[]{3, 1, 0}, 4);
+        assertTrue(skin.size() >= 6, "the skin's faces: " + skin.size());
+        int dead = 0, alive = 0;
+        for (Tile tile : skin) {
+            assertEquals(1, tile.side);
+            Poses.skin(tile, 3, 1, 0.5, 3, -1, tile.nowHigh, tile.nowLook);
+            for (int c = 0; c < 256; c++) {
+                if (tile.nowLook[c] >= 0) {
+                    assertTrue(tile.arc[c] >= 0 && tile.arc[c] <= 3.001);
+                    boolean dark = tile.nowLook[c] == Poses.DEAD;
+                    assertTrue(!dark || tile.arc[c] < 2.05, "dark ahead of the count at " + tile.arc[c]);
+                    assertTrue(dark || tile.arc[c] > 1.0 || tile.role[c] == Tile.RIM, "alive behind the count at " + tile.arc[c]);
+                    dead += dark ? 1 : 0;
+                    alive += dark ? 0 : 1;
+                }
+            }
+        }
+        assertTrue(dead > 300 && alive > 300, dead + " dead, " + alive + " alive");
+        // A burrow's hole: dark in the middle, flesh round it; and a twig or two on a cord changes none of its own texels.
+        Tile pit = Looks.pit(SurfacePath.face(4, 2, -1, 3), 8, 8, 3, 4.4, 1, 0);
+        assertEquals(1, pit.group[8 * 16 + 8]);
+        int gum = 0;
+        for (int c = 0; c < 256; c++) {
+            gum += pit.has(c) && pit.group[c] == 2 ? 1 : 0;
+        }
+        assertTrue(gum > 15, "flesh round the hole: " + gum);
+    }
+
+    @Test
     void aBoilHasAHotGashInItsMiddle() throws IOException {
         for (int family : new int[]{Looks.WEB, Looks.FLESH}) {
             Tile tile = Looks.bud(SurfacePath.face(4, 2, -1, 3), 8, 8, family, 11);

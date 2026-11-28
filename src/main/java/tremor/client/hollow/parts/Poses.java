@@ -103,7 +103,9 @@ public final class Poses {
             if (raised && tile.role[c] != Tile.RIM) {
                 h += 0.3 * Math.sin(2 * Math.PI * (s / 1.6 - now / 50));
             }
-            if (signal >= 0 && s <= signal && s > signal - SIGNAL_BAND) {
+            // Ragged: each texel lit a little before or after the one beside it, never one even band across the cord.
+            double lag = s + 0.55 * (tile.n[c] - 0.5);
+            if (signal >= 0 && lag <= signal && lag > signal - SIGNAL_BAND * (0.6 + 0.8 * (tile.n[c] * 7 % 1))) {
                 l = tile.role[c] == Tile.RIM ? GLOW : LIT;
                 h += raised ? 0.6 : 0;
             }
@@ -123,6 +125,31 @@ public final class Poses {
             high[c] = (float) h;
             look[c] = in(family, l);
         }
+    }
+
+    /**
+     * The twins' count on their cord ({@link #cord} first): with one of them broken ({@code broken}: 1 the one at the
+     * cord's root, 2 the other; {@code share} of the count gone, 0 to 1), the cord of {@code length} blocks is dead
+     * and dark from the broken one as far as the count has run; when the dark is all the way over, the broken one is
+     * back.
+     */
+    public static void count(Tile tile, int broken, double share, double length, int[] look) {
+        for (int c = 0; c < 256; c++) {
+            if (look[c] >= 0 && (broken == 1 ? tile.arc[c] : length - tile.arc[c]) < share * length - 0.4 * tile.n[c]) {
+                look[c] = tile.role[c] == Tile.RIM ? DARK : DEAD;
+            }
+        }
+    }
+
+    /**
+     * Where a beat is on its way from one twin to the other and back at {@code now}, in blocks of {@code length}: it
+     * lurches as a heart's does, a surge and a rest, and no two runs take the same time.
+     */
+    public static double beat(double now, double length, long seed) {
+        double period = 26 + 3.2 * length, run = Math.floor(now / period);
+        period *= 0.8 + 0.4 * Tile.unit((long) run, 3, seed);
+        double t = now % period / period, there = t < 0.5 ? 2 * t : 2 - 2 * t;
+        return length * (there + 0.09 * Math.sin(6 * Math.PI * there));
     }
 
     /**
@@ -180,29 +207,6 @@ public final class Poses {
     }
 
     /**
-     * A plate at {@code now} ({@link Looks#plate}): at rest its ring breathes a little and a few specks glint; pressed
-     * ({@code pressed}: ticks since, negative while up) its ring lights from within, beating, and its mouth darkens:
-     * what holds the plug open.
-     */
-    public static void plate(Tile tile, double now, double pressed, float[] high, int[] look) {
-        double beat = pressed >= 0 ? 0.5 + 0.5 * Math.sin(pressed / 6 * 2 * Math.PI) : 0;
-        for (int c = 0; c < 256; c++) {
-            look[c] = -1;
-            if (!tile.has(c)) {
-                continue;
-            }
-            int role = tile.role[c], l = glint(tile, c, rest(role), now);
-            if (pressed >= 0 && tile.group[c] == 0 && role != Tile.RIM) {
-                l = tile.n[c] < 0.35 + 0.5 * beat ? LIT : GLOW;
-            } else if (pressed >= 0 && tile.group[c] == 1) {
-                l = PIT;
-            }
-            high[c] = tile.h[c];
-            look[c] = l;
-        }
-    }
-
-    /**
      * The smear round a plug ({@link Looks#smear}): still, and it stays as it is when the plug opens (darkened from the
      * plug out once it had let go, it was taken for not drawn at all by one walking through: the owner, 2026-11-27).
      */
@@ -212,6 +216,117 @@ public final class Poses {
             if (tile.has(c)) {
                 high[c] = tile.h[c];
                 look[c] = in(family, rest(tile.role[c]));
+            }
+        }
+    }
+
+    /**
+     * A flat hole and the flesh round it ({@link Looks#pit}) at {@code now}: the hole dark, the flesh glinting; lit
+     * from within and beating while {@code lit} (a pressed plate); dead {@code dead} ticks (negative: alive), its flesh
+     * dried and falling away texel by texel, the hole left.
+     */
+    public static void pit(Tile tile, double now, double dead, boolean lit, float[] high, int[] look) {
+        double beat = 0.5 + 0.5 * Math.sin(now / 6 * 2 * Math.PI);
+        for (int c = 0; c < 256; c++) {
+            look[c] = -1;
+            if (!tile.has(c)) {
+                continue;
+            }
+            int l;
+            if (tile.group[c] == 1) {
+                l = tile.role[c] == Tile.RIM ? DARK : PIT;
+            } else if (dead >= 0) {
+                if (tile.n[c] < (dead - 30) / 80) {
+                    continue;
+                }
+                l = dead > 12 ? DEAD : DARK;
+            } else {
+                l = lit ? (tile.n[c] < 0.3 + 0.5 * beat ? LIT : GLOW) : glint(tile, c, rest(tile.role[c]), now);
+            }
+            high[c] = 0;
+            look[c] = l;
+        }
+    }
+
+    /**
+     * The web wound over a held heart ({@link Looks#wrap}) at {@code now}: its threads glint; those hung on a boil
+     * that has burst ({@code hits} of them so far, boil {@code j} at {@code hitAt[j]}) flash, die and fall away texel
+     * by texel.
+     */
+    public static void wrap(Tile tile, double now, int hits, double[] hitAt, float[] high, int[] look) {
+        for (int c = 0; c < 256; c++) {
+            look[c] = -1;
+            if (!tile.has(c)) {
+                continue;
+            }
+            int owner = tile.group[c] - 1, l = glint(tile, c, rest(tile.role[c]), now);
+            if (owner < hits) {
+                double torn = now - hitAt[Math.min(owner, hitAt.length - 1)];
+                if (tile.n[c] < (torn - 5) / 24) {
+                    continue;
+                }
+                l = torn < 5 ? LIT : DEAD;
+            }
+            high[c] = 0;
+            look[c] = l;
+        }
+    }
+
+    /**
+     * The twins' skin ({@link Looks#skin}, {@code len} blocks from one heart to the other) at {@code now}: a beat runs
+     * over it as a lit band from one heart to the other and back. With one of them broken ({@code broken}: 1 the heart
+     * at arc 0, 2 the other; {@code share}: how much of the count is gone, 0 to 1, negative for none) the skin dies
+     * dark from the broken one toward the standing one, as far as the count has run: when the dark is all the way
+     * over, the broken one is back; ahead of it the band runs to the standing heart, faster in the last third. Both
+     * broken ({@code gone} ticks ago, negative: not), it dries and falls away.
+     */
+    public static void skin(Tile tile, double now, int broken, double share, double len, double gone, float[] high,
+                            int[] look) {
+        double period = share > 0.66 ? 9 : 18, turn = now % period / period, at = beat(now, len, 11);
+        for (int c = 0; c < 256; c++) {
+            look[c] = -1;
+            if (!tile.has(c)) {
+                continue;
+            }
+            // Ragged: each texel its own moment of the beat, some never lit by it.
+            double s = tile.arc[c] + 0.6 * (tile.n[c] - 0.5);
+            int l = glint(tile, c, rest(tile.role[c]), now);
+            if (gone >= 0) {
+                if (tile.n[c] < gone / 40) {
+                    continue;
+                }
+                l = DEAD;
+            } else if (share >= 0 && broken > 0) {
+                double from = broken == 1 ? s : len - s, front = share * (len + 0.4);
+                if (from < front - 0.35 * tile.n[c]) {
+                    l = tile.role[c] == Tile.RIM ? DARK : DEAD;
+                } else if (Math.abs(from - front - turn * (len - front + 0.5)) < 0.28) {
+                    l = LIT;
+                }
+            } else if (tile.n[c] * 13 % 1 < 0.8 && (Math.abs(s - at) < 0.22 || Math.abs(s - at + 0.7) < 0.12)) {
+                l = tile.role[c] == Tile.RIM ? GLOW : LIT; // a beat and its echo behind it
+            }
+            high[c] = 0;
+            look[c] = l;
+        }
+    }
+
+    /**
+     * The rings over an ear's membrane ({@link Looks#drum}) {@code heard} ticks after it heard (negative: it has
+     * not): three of them run out from its middle one after another, lit; nothing else of the tile shows.
+     */
+    public static void drum(Tile tile, double heard, float[] high, int[] look) {
+        for (int c = 0; c < 256; c++) {
+            look[c] = -1;
+            if (!tile.has(c) || heard < 0 || heard > 40) {
+                continue;
+            }
+            for (int k = 0; k < 3; k++) {
+                double r = (heard - 5 * k) * 0.33;
+                if (r > 0 && r < 7 && Math.abs(tile.arc[c] - r) < 0.55) {
+                    high[c] = 0;
+                    look[c] = k == 0 ? LIT : GLOW;
+                }
             }
         }
     }

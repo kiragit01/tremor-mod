@@ -55,7 +55,8 @@ final class Throat extends Placed {
                 long base = HollowParts.wall(level, path.get(i - 1).above(), aside);
                 long[] toRim = rim == HollowParts.NONE || base == HollowParts.NONE ? null
                         : SurfacePath.find(ways.rock, base, rim, 3);
-                long[] toBase = toRim == null ? null : SurfacePath.find(ways.rock, floor, base, 10);
+                long[] toBase = toRim == null ? null : wandering(ways, floor, base, 10, 2 * BACK + 10,
+                        ways.seed ^ cell.asLong() * 19);
                 if (toBase == null || toBase.length > 2 * BACK + 10) {
                     ways.miss(rim == HollowParts.NONE || base == HollowParts.NONE ? "no rim" : toRim == null
                             ? "no root by the rim" : "no cord");
@@ -64,6 +65,9 @@ final class Throat extends Placed {
                 Throat event = new Throat();
                 long seed = ways.seed ^ cell.asLong() * 17;
                 event.throat = event.plug(level, cells, heading, seed);
+                CompoundTag squeeze = event.throat.geom().copy();
+                squeeze.putBoolean("throat", true); // drawn as flesh squeezing in from all four sides, not as a plug
+                event.throat.set(HollowPart.PLUG, FLESH, squeeze, event.throat.position());
                 event.throat.opened();
                 Random random = new Random(seed);
                 double[] point = new double[3];

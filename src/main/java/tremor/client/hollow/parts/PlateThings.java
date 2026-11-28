@@ -51,10 +51,30 @@ final class PlateThings {
             Random random = new Random(part.geom().getLong("seed"));
             for (int k = 0; k < SUNK; k++) {
                 // Apart round the mouth, each seen for what it is (close together they read as one heap: 20261127-173745).
-                double angle = 2 * Math.PI * (k + 0.4 * random.nextDouble()) / SUNK, r = 0.17 + 0.12 * random.nextDouble();
+                // Round the mouth's lips, not in them.
+                double angle = 2 * Math.PI * (k + 0.4 * random.nextDouble()) / SUNK, r = 0.5 + 0.14 * random.nextDouble();
                 ItemStack stack = new ItemStack(LYING[random.nextInt(LYING.length)]);
                 thing(pose, buffers, level, stack, x + r * Math.cos(angle) - cam.x, y - cam.y, z + r * Math.sin(angle) - cam.z,
                         random.nextFloat() * 360, 50 + random.nextFloat() * 35, 0.02 + 0.05 * random.nextDouble(), light, k);
+            }
+            // What the player holds lies dark in the mouth as it opens to them (the owner's pick, 2026-11-28): its
+            // own shape, flat on the mouth's dark, all but black.
+            var player = Minecraft.getInstance().player;
+            ItemStack held = player == null ? ItemStack.EMPTY : player.getMainHandItem().isEmpty() ? player.getOffhandItem()
+                    : player.getMainHandItem();
+            double open = EventLooks.mouthOpen(part, now);
+            if (!held.isEmpty() && open > 0.3 && !(part.gone() && part.sinceGone(now) < PartRules.SWALLOW_TICKS)) {
+                MultiBufferSource into = buffers;
+                MultiBufferSource darkened = type -> new Dark(into.getBuffer(type));
+                pose.pushPose();
+                pose.translate(x - cam.x, y + 0.012 - cam.y, z - cam.z);
+                pose.mulPose(Axis.YP.rotation((float) -EventLooks.mouthTurn(part.geom().getLong("seed"))));
+                pose.mulPose(Axis.XP.rotationDegrees(90));
+                float size = (float) (0.42 * EventLooks.smooth((open - 0.3) / 0.4));
+                pose.scale(size, size * 0.6f, 0.02f);
+                Minecraft.getInstance().getItemRenderer().renderStatic(held, ItemDisplayContext.FIXED, 0,
+                        OverlayTexture.NO_OVERLAY, pose, darkened, level, 98);
+                pose.popPose();
             }
             ItemStack swallowed = part.item();
             double since = part.sinceGone(now);
@@ -67,6 +87,45 @@ final class PlateThings {
         }
         if (buffers != null) {
             buffers.endBatch();
+        }
+    }
+
+    /** Passes vertices on all but black: a thing's dark shape. */
+    private record Dark(com.mojang.blaze3d.vertex.VertexConsumer to) implements com.mojang.blaze3d.vertex.VertexConsumer {
+        @Override
+        public com.mojang.blaze3d.vertex.VertexConsumer addVertex(float x, float y, float z) {
+            to.addVertex(x, y, z);
+            return this;
+        }
+
+        @Override
+        public com.mojang.blaze3d.vertex.VertexConsumer setColor(int r, int g, int b, int a) {
+            to.setColor(r / 9, g / 12, b / 12, a);
+            return this;
+        }
+
+        @Override
+        public com.mojang.blaze3d.vertex.VertexConsumer setUv(float u, float v) {
+            to.setUv(u, v);
+            return this;
+        }
+
+        @Override
+        public com.mojang.blaze3d.vertex.VertexConsumer setUv1(int u, int v) {
+            to.setUv1(u, v);
+            return this;
+        }
+
+        @Override
+        public com.mojang.blaze3d.vertex.VertexConsumer setUv2(int u, int v) {
+            to.setUv2(u, v);
+            return this;
+        }
+
+        @Override
+        public com.mojang.blaze3d.vertex.VertexConsumer setNormal(float x, float y, float z) {
+            to.setNormal(x, y, z);
+            return this;
         }
     }
 

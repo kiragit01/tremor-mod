@@ -58,7 +58,8 @@ final class Plate extends Placed {
             long floor = Ways.face(on.below(), Direction.UP);
             for (Direction aside : Ways.across(heading)) {
                 long rim = HollowParts.wall(level, cell.above(), aside);
-                long[] faces = rim == HollowParts.NONE ? null : SurfacePath.find(ways.rock, floor, rim, 10);
+                long[] faces = rim == HollowParts.NONE ? null : wandering(ways, floor, rim, 10, 2 * BACK + 10,
+                        ways.seed ^ on.asLong() * 29);
                 if (faces == null || faces.length > 2 * BACK + 10) {
                     ways.miss(rim == HollowParts.NONE ? "no rim" : "no cord");
                     continue;
