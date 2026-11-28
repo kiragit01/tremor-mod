@@ -51,7 +51,7 @@ cmd tremor debug hearing on
 cmd item replace entity @s armor.feet with minecraft:iron_boots
 hold forward 30
 screenshot 20_steps_plain
-cmd item replace entity @s armor.feet with minecraft:iron_boots[enchantments={levels:{"tremor:muffled_steps":1}}]
+cmd item replace entity @s armor.feet with minecraft:iron_boots{Enchantments:[{id:"tremor:muffled_steps",lvl:1s}]}
 hold back 30
 screenshot 21_steps_muffled
 cmd tremor debug hearing off

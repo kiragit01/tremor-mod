@@ -34,7 +34,7 @@ cmd effect give @s minecraft:instant_health 1 10 true
 cmd clear @s
 cmd tremor belly ending seed 5
 cmd item replace entity @s weapon.offhand with tremor:lamp
-cmd item replace entity @s weapon.mainhand with minecraft:diamond_pickaxe[minecraft:enchantments={levels:{"minecraft:efficiency":5}}]
+cmd item replace entity @s weapon.mainhand with minecraft:diamond_pickaxe{Enchantments:[{id:"minecraft:efficiency",lvl:5s}]}
 cmd tremor depth autopilot off
 log --- the tunnels, seed 5, up the shaft by command
 cmd tremor depth tunnels 5

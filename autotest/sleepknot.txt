@@ -128,7 +128,7 @@ cmd tremor worldlair go knot 1
 wait 40
 cmd gamemode survival
 cmd clear @s
-cmd give @s minecraft:diamond_pickaxe[minecraft:enchantments={levels:{"minecraft:efficiency":5}}]
+cmd give @s minecraft:diamond_pickaxe{Enchantments:[{id:"minecraft:efficiency",lvl:5s}]}
 cmd effect give @s minecraft:haste infinite 2 true
 lookat 678.5 46.98 604.5
 every 1 g_
