@@ -152,12 +152,12 @@ The hollow doesn't just let you walk to the heart. There's one thing on the way 
 
 - A passage overgrown with flesh, a plug across it. A cord runs back along the wall to a boil: a few blows burst it, and the plug withers open.
 - A membrane over a short way through the rock. Two cuts with a sword or an axe and the way is shorter. Without a blade, take the long way round.
-- A mouth in the floor. Step on it and it bites hard. Throw any thing onto it and it snaps shut for good, and if a plug ahead is tied to it, the plug opens. What you threw is gone.
+- A mouth in the floor. Step on it and it bites hard. Throw any thing onto it and it snaps shut for good, and if a plug ahead is tied to it, the plug opens. What you threw goes into its belly.
 - An ear on the floor, and a throat of flesh ahead. Any step that isn't sneaking (walking, running, jumping) and the throat closes, and opens again after a few seconds of quiet. Sneak through.
 - An ear and a knot on the wall. Heard, the knot bursts and lets out ticks that bite for a while, then go under. Sneak, or break the ear first.
 - A stalactite crawler on the vault of a hall over the way. It doesn't hear sneaking and hides from a torch.
 - A heart held by tentacles from two boils on the walls. While they hold, the heart can't be broken: burst both boils.
-- Twin hearts with a cord between them. Break one and you have a few seconds to break the other, or the first grows back. The other one isn't always next to it: it may be behind a wall of flesh you break by hand, round an obstacle, or down a tunnel.
+- Twin hearts with a cord between them. Break one and you have about ten seconds to break the other, or the first grows back. The other one isn't always next to it: it may be behind a wall of flesh you break by hand, round an obstacle, or down a tunnel.
 
 From the second mark there are also sleepers in the walls: a bulge of the wall breathing slowly. A step from a few blocks away makes it flinch, a step close or anything loud wakes it, and it swells across the way, shutting it for a few seconds. Sneaking is never heard.
 
