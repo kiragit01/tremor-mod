@@ -14,7 +14,7 @@ public enum EventKind {
     /** 7: a membrane of flesh in a short way through the rock; a blade cuts it open. */
     SEAM(1, 2, false, false),
     /** 2: a plug held open while a plate before it is pressed; a thing laid on the plate sinks into it. */
-    PLATE(2, 8, true, false),
+    PLATE(2, 8, false, false),
     /** 3: an ear on the floor; heard, a throat of flesh shuts the way ahead; three blows at its root open it. */
     THROAT(3, 5, false, false),
     /** 4: an ear on the floor; heard, a knot on the wall bursts and lets out a tick, which bites for a while. */
@@ -30,7 +30,11 @@ public enum EventKind {
     public final int hardness;
     /** The seconds it adds to the hollow's clock: what doing it takes, so that only a mistake costs time. */
     public final double seconds;
-    /** Whether it needs a thing of the player's: it never comes up for one who carries nothing. */
+    /**
+     * Whether it never comes up for one who carries nothing. None does now: the plate did until the owner's word of
+     * 2026-11-28 («пусть сможет спавниться в целом всегда независимо от отсутствия предметов игрока»: one who comes
+     * with nothing gets a thing there, the hollow can be dug).
+     */
     public final boolean needsItems;
     /** Whether it is laid at a heart (one such to a heart), not along the way to it. */
     public final boolean atHeart;

@@ -290,8 +290,10 @@ final class EventLooks {
     static double mouthOpen(HollowPart part, double now) {
         LocalPlayer player = Minecraft.getInstance().player;
         double near = 0;
-        if (player != null && !(player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty())) {
-            near = smooth((5.5 - Math.sqrt(part.distanceToSqr(player))) / 3.5);
+        if (player != null) {
+            // Wide for one with a thing in hand; a little for one with none, so that it still reads as a mouth.
+            near = smooth((5.5 - Math.sqrt(part.distanceToSqr(player))) / 3.5)
+                    * (player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty() ? 0.35 : 1);
         }
         double open = 0.12 + 0.05 * Math.sin(now / 30 + part.getId()) + 0.78 * near;
         if (part.gone() && part.sinceGone(now) < PartRules.SWALLOW_TICKS) {

@@ -26,7 +26,7 @@ import tremor.hollow.parts.SurfacePath;
  * it holds the plug open: stood on, the plug opens and shuts again as soon as one steps off, too soon to get to it; a
  * thing laid on it (any thing: the things sunk in it say so) sinks into it over {@link PartRules#SWALLOW_TICKS} ticks,
  * holding it down meanwhile, and goes into the creature's belly (the owner's rule for what is put into the creature,
- * 2026-11-14). Only for a player who carries something (the owner, 2026-11-27). Once the player has been past the
+ * 2026-11-14). For a player who carries nothing too (the owner, 2026-11-28: they get a thing there). Once the player has been past the
  * plug it stays open: nobody is shut in beyond it. Server thread.
  */
 final class Plate extends Placed {
