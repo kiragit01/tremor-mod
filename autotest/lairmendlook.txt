@@ -70,14 +70,12 @@ cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 0.4 2
 wait 30
 every 1 fl3_
 wait 10
-hold attack 4
-wait 6
+hold attack 10
 lookat 654.5 51.99 630.5
-hold attack 4
-wait 6
+hold attack 10
 lookat 653.5 51.99 632.5
-hold attack 4
-wait 80
+hold attack 10
+wait 70
 every 0 fl3_
 cmd kill @e[type=tremor:mini_tremor]
 log --- wn: walked up to a wall northward, the block before the eyes
