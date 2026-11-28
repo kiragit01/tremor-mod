@@ -1063,10 +1063,14 @@ final class AutoTestRunner {
             case WAITMINI -> {
                 int age = Integer.parseInt(step.text());
                 tremor.lair.MiniTremor near = null;
+                // 1.21.1's canInteractWithEntity(m, -0.3): the box within the entity interaction range of the eyes
+                // (3 blocks, 5 in creative), less 0.3; Forge's own reach is 6 in creative and measured otherwise.
+                double reach = (mc.player != null && mc.player.isCreative() ? 5 : 3) - 0.3;
                 for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
                     // Up at that tick and within a blow's reach (one a step beyond it was missed).
                     if (e instanceof tremor.lair.MiniTremor m && mc.player != null && m.state() == tremor.lair.MiniTremor.UP
-                            && m.stateAge() >= age && m.stateAge() <= age + 1 && mc.player.canReach(m, -0.3)
+                            && m.stateAge() >= age && m.stateAge() <= age + 1 && !m.isRemoved()
+                            && m.getBoundingBox().distanceToSqr(mc.player.getEyePosition()) < reach * reach
                             && (near == null || m.distanceTo(mc.player) < near.distanceTo(mc.player))) {
                         near = m;
                     }
