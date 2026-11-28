@@ -59,6 +59,17 @@ public final class PoliceRules {
                                                 double radius, int count, double spacing,
                                                 java.util.random.RandomGenerator random, int tries) {
         java.util.List<int[]> placed = new java.util.ArrayList<>();
+        scatter(view, x, y, z, radius, count, spacing, random, tries, placed);
+        return placed;
+    }
+
+    /**
+     * {@link #scatter} on into {@code placed}, {@code tries} draws more: the server draws them a few at a time over
+     * several ticks (the owner, 2026-11-28: they need not all come in one tick), as many in all as in one go.
+     */
+    public static void scatter(tremor.core.VoxelView view, double x, double y, double z, double radius, int count,
+                               double spacing, java.util.random.RandomGenerator random, int tries,
+                               java.util.List<int[]> placed) {
         int y0 = (int) Math.floor(y), range = Math.max(2, (int) Math.ceil(radius / 2));
         for (int t = 0; t < tries && placed.size() < count; t++) {
             double angle = random.nextDouble() * Math.PI * 2, distance = radius * Math.sqrt(random.nextDouble());
@@ -76,7 +87,6 @@ public final class PoliceRules {
                 placed.add(at);
             }
         }
-        return placed;
     }
 
     /** Where a column is rock at {@code y}, its walls are looked for this far down and up of it (blocks): a cave's height. */

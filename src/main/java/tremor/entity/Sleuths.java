@@ -88,52 +88,137 @@ public final class Sleuths {
     }
 
     /**
-     * {@code owner} scatters {@code count} sleuths on the ground around {@code where}; returns how many found room. None
-     * in the hollow, nor while the mod is switched off.
+     * A scatter is laid at most this long a tick (nanoseconds), so that none of its ticks stands out: in one go it took a
+     * tick of up to a tenth of a second, mostly in the islands' walks over ground not read yet (the owner, 2026-11-28:
+     * "they need not all spawn in one tick"). The faces are drawn, then each is kept where its tremor can get and comes
+     * up as a sleuth at once, so the crowd comes up over a few ticks.
      */
-    static int scatter(TremorRuntime owner, Vec3 where, int count, String why) {
+    static final long SLICE_NANOS = 3_000_000;
+    /** Between looks at the clock: this many draws of a face, or this many nodes of an island's walk. */
+    private static final int DRAWS_AT_ONCE = 50, NODES_AT_ONCE = 64;
+
+    /** A scatter under way ({@link #SLICE_NANOS}). */
+    private static final class Laying {
+        final TremorRuntime owner;
+        final Vec3 where;
+        final int count;
+        final double radius;
+        final String why;
+        final long home, until;
+        final List<int[]> faces = new ArrayList<>();
+        final Map<Long, Boolean> islands = new HashMap<>();
+        final int[] by = new int[6];
+        int draws, next, laid, ticks;
+        tremor.core.graph.Islands.Walk walk;
+        long nanos, longest;
+
+        Laying(TremorRuntime owner, Vec3 where, int count, double radius, String why) {
+            this.owner = owner;
+            this.where = where;
+            this.count = count;
+            this.radius = radius;
+            this.why = why;
+            home = owner.entity() == null ? tremor.core.graph.SurfaceGraph.NO_NODE
+                    : owner.graph().nearestNode(owner.entity().crawler().position(), 2);
+            until = owner.level().getGameTime() + LIFETIME_SECONDS * 20L;
+        }
+    }
+
+    private static final Map<ServerLevel, java.util.ArrayDeque<Laying>> LAYING = new HashMap<>();
+
+    /**
+     * {@code owner} scatters {@code count} sleuths on the ground around {@code where}, over the next few ticks (its log
+     * line tells how many found room); false if none: in the hollow, while the mod is switched off.
+     */
+    static boolean scatter(TremorRuntime owner, Vec3 where, int count, String why) {
         return scatter(owner, where, count, RADIUS, why);
     }
 
     /** {@link #scatter(TremorRuntime, Vec3, int, String)} within {@code radius} of {@code where}. */
-    static int scatter(TremorRuntime owner, Vec3 where, int count, double radius, String why) {
+    static boolean scatter(TremorRuntime owner, Vec3 where, int count, double radius, String why) {
         ServerLevel level = owner.level();
         if (where == null || count <= 0 || HollowDimension.is(level) || tremor.TremorSwitch.off(level)) {
-            return 0;
+            return false;
         }
-        long start = System.nanoTime();
-        SplittableRandom random = random(level);
-        List<int[]> faces = PoliceRules.scatter(new LevelVoxelView(level), where.x(), where.y(), where.z(), radius,
-                count, Math.min(SPACING, radius), random, PLACE_TRIES);
-        // Never where its tremor cannot get (the floor of a sealed room, as listeners, the QA's B2).
-        tremor.core.graph.SurfaceGraph graph = owner.graph();
-        long home = owner.entity() == null ? tremor.core.graph.SurfaceGraph.NO_NODE
-                : graph.nearestNode(owner.entity().crawler().position(), 2);
-        Map<Long, Boolean> islands = new HashMap<>();
-        faces.removeIf(f -> {
-            long node = graph.nearestNode(new Vec3(f[0] + 0.5, f[1] + 0.5, f[2] + 0.5), 1);
-            return node != tremor.core.graph.SurfaceGraph.NO_NODE
-                    && !tremor.core.graph.Islands.open(graph, node, home, Listeners.ISLAND_LIMIT, islands);
-        });
-        long until = level.getGameTime() + LIFETIME_SECONDS * 20L;
-        List<Sleuth> all = SLEUTHS.computeIfAbsent(level, key -> new ArrayList<>());
-        int[] by = new int[6];
-        for (int[] f : faces) {
-            all.add(new Sleuth(owner, new PoliceRules.Dust(f[0], f[1], f[2], f[3], random.nextDouble() * Math.PI * 2,
-                    0.6 + random.nextDouble() * 0.8), until));
-            by[f[3]]++;
-        }
-        Tremor.LOGGER.info(String.format(Locale.ROOT, "Tremor #%d in %s scatters %d sleuths around %.0f %.0f %.0f (%s): "
-                        + "%d on floors, %d on walls, %d on roofs (%.1f ms)", owner.entity() == null ? 0
-                        : owner.entity().instance(), level.dimension().location(), faces.size(), where.x(), where.y(),
-                where.z(), why, by[PoliceRules.UP], faces.size() - by[PoliceRules.UP] - by[PoliceRules.DOWN],
-                by[PoliceRules.DOWN], (System.nanoTime() - start) / 1e6));
-        return faces.size();
+        LAYING.computeIfAbsent(level, key -> new java.util.ArrayDeque<>()).add(new Laying(owner, where, count, radius,
+                why));
+        return true;
     }
 
     /** A huge tremor lost the player around {@code where}: {@value #MIN}..{@value #MAX} sleuths there. */
-    static int scatter(TremorRuntime owner, Vec3 where, String why) {
+    static boolean scatter(TremorRuntime owner, Vec3 where, String why) {
         return scatter(owner, where, MIN + owner.level().getRandom().nextInt(MAX - MIN + 1), why);
+    }
+
+    /** This tick's share of the scatters under way: {@link #SLICE_NANOS} in all. */
+    private static void lay(ServerLevel level) {
+        java.util.ArrayDeque<Laying> queue = LAYING.get(level);
+        long end = System.nanoTime() + SLICE_NANOS;
+        while (queue != null && !queue.isEmpty() && System.nanoTime() < end) {
+            Laying s = queue.peek();
+            if (s.owner.entity() == null || !TremorManager.runtimes(level).contains(s.owner) || lay(level, s, end)) {
+                queue.poll();
+            }
+        }
+    }
+
+    /** Lays on {@code s} until {@code end} (System.nanoTime); true once it is all laid. */
+    private static boolean lay(ServerLevel level, Laying s, long end) {
+        long start = System.nanoTime();
+        SplittableRandom random = random(level);
+        LevelVoxelView view = new LevelVoxelView(level);
+        tremor.core.graph.SurfaceGraph graph = s.owner.graph();
+        boolean done = false;
+        while (!done && System.nanoTime() < end) {
+            if (s.draws < PLACE_TRIES && s.faces.size() < s.count) {
+                int draws = Math.min(DRAWS_AT_ONCE, PLACE_TRIES - s.draws);
+                PoliceRules.scatter(view, s.where.x(), s.where.y(), s.where.z(), s.radius, s.count,
+                        Math.min(SPACING, s.radius), random, draws, s.faces);
+                s.draws += draws;
+            } else if (s.next < s.faces.size()) {
+                // Never where its tremor cannot get (the floor of a sealed room, as listeners, the QA's B2).
+                int[] f = s.faces.get(s.next);
+                if (s.walk == null) {
+                    long node = graph.nearestNode(new Vec3(f[0] + 0.5, f[1] + 0.5, f[2] + 0.5), 1);
+                    if (node == tremor.core.graph.SurfaceGraph.NO_NODE) {
+                        put(level, s, f, random); // no node near it: put, as it always was
+                        s.next++;
+                        continue;
+                    }
+                    s.walk = new tremor.core.graph.Islands.Walk(node, s.home, Listeners.ISLAND_LIMIT, s.islands);
+                }
+                Boolean open = s.walk.on(graph, NODES_AT_ONCE);
+                if (open != null) {
+                    if (open) {
+                        put(level, s, f, random);
+                    }
+                    s.walk = null;
+                    s.next++;
+                }
+            } else {
+                done = true;
+            }
+        }
+        long took = System.nanoTime() - start;
+        s.nanos += took;
+        s.longest = Math.max(s.longest, took);
+        s.ticks++;
+        if (done) {
+            Tremor.LOGGER.info(String.format(Locale.ROOT, "Tremor #%d in %s scatters %d sleuths around %.0f %.0f %.0f "
+                            + "(%s): %d on floors, %d on walls, %d on roofs (%.1f ms over %d ticks, the longest %.1f ms)",
+                    s.owner.entity().instance(), level.dimension().location(), s.laid, s.where.x(), s.where.y(),
+                    s.where.z(), s.why, s.by[PoliceRules.UP], s.laid - s.by[PoliceRules.UP] - s.by[PoliceRules.DOWN],
+                    s.by[PoliceRules.DOWN], s.nanos / 1e6, s.ticks, s.longest / 1e6));
+        }
+        return done;
+    }
+
+    /** A sleuth of {@code s} comes up on face {@code f}. */
+    private static void put(ServerLevel level, Laying s, int[] f, SplittableRandom random) {
+        SLEUTHS.computeIfAbsent(level, key -> new ArrayList<>()).add(new Sleuth(s.owner, new PoliceRules.Dust(f[0], f[1],
+                f[2], f[3], random.nextDouble() * Math.PI * 2, 0.6 + random.nextDouble() * 0.8), s.until));
+        s.by[f[3]]++;
+        s.laid++;
     }
 
     /** How many sleuths of {@code owner} crawl now. */
@@ -144,12 +229,14 @@ public final class Sleuths {
 
     /** Removes every sleuth of {@code level}; how many there were. */
     public static int clear(ServerLevel level) {
+        LAYING.remove(level);
         List<Sleuth> all = SLEUTHS.remove(level);
         return all == null ? 0 : all.size();
     }
 
     /** Forgets every sleuth (the server stops). */
     static void clearAll() {
+        LAYING.clear();
         SLEUTHS.clear();
         RANDOMS.clear();
     }
@@ -158,6 +245,7 @@ public final class Sleuths {
     static void tick(ServerLevel level) {
         long now = level.getGameTime();
         tallied(level);
+        lay(level);
         List<Sleuth> all = SLEUTHS.get(level);
         if (all == null || all.isEmpty()) {
             return;
@@ -287,14 +375,13 @@ public final class Sleuths {
         TremorRuntime owner = Police.parent(runtime) != null ? Police.parent(runtime) : runtime;
         net.minecraft.world.phys.Vec3 p = source.getPosition();
         Vec3 where = new Vec3(p.x, p.y, p.z);
-        int placed = scatter(owner, where, count > 0 ? count : MIN + source.getLevel().getRandom().nextInt(MAX - MIN + 1),
-                radius, "a command");
-        if (placed == 0) {
-            source.sendFailure(Component.literal("No ground here for sleuths"));
+        int n = count > 0 ? count : MIN + source.getLevel().getRandom().nextInt(MAX - MIN + 1);
+        if (!scatter(owner, where, n, radius, "a command")) {
+            source.sendFailure(Component.literal("No sleuths here"));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "Tremor #%d scatters %d sleuths around "
-                + "you", owner.entity().instance(), placed)), false);
-        return placed;
+        source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "Tremor #%d scatters up to %d sleuths "
+                + "around you", owner.entity().instance(), n)), false);
+        return n;
     }
 }
