@@ -1,8 +1,9 @@
 # lairmendlook-light (2026-11-28): blocks of a world lair's heart cave mended on lighter spots, not under its oil (the
 # owner looked at the v5 stills on the oiled floor), filmed with the game's sound, the experimental vine mending on
-# (worldLair.vineMending): fa_ a floor block 3 blocks off from the side, fb_ another, ww_ the wall of the step a walk
-# northward stops at (light stone; the wall above the oil there steps back out of reach); then off: of_ a floor block
-# mended as it always was (it slides back in hunting for its look). The test bed of lairmend.txt (seed 21;
+# (worldLair.vineMending): fa_ a floor block 3 blocks off from the side, ww_ the wall of the step a walk northward stops
+# at (light stone; the wall above the oil there steps back out of reach), oo_ a floor block under the lair's oil (the oil
+# lies on in its hole); then off: of_ a floor block mended as it always was (it slides back in hunting for its look),
+# ox_ the one under the oil. The test bed of lairmend.txt (seed 21;
 # heart 651 54 632). Clean screen, survival, a pickaxe, a frame every tick at the real tick rate, a pling 1.5 s before
 # each take. Each mend's cost is in the game log ("Lair mend look at ...").
 # Record: TREMOR_AUTOTEST_SOUND=1 ALSOFT_DRIVERS=wave ALSOFT_CONF=<ini with drivers = wave, file = <wav>>
@@ -61,19 +62,6 @@ hold attack 10
 wait 75
 every 0 fa_
 cmd kill @e[type=tremor:mini_tremor]
-log --- fb: another floor block off the oil, from the side
-cmd tp @s 657.5 52 632.5
-wait 20
-lookat 655.5 51.99 633.5
-wait 20
-cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 0.4 2
-wait 30
-every 1 fb_
-wait 10
-hold attack 10
-wait 75
-every 0 fb_
-cmd kill @e[type=tremor:mini_tremor]
 log --- ww: the wall of the step the walk northward stops at, off the oil
 cmd tp @s 653.5 52 629.5 180 0
 wait 20
@@ -90,6 +78,19 @@ hold attack 10
 wait 75
 every 0 ww_
 cmd kill @e[type=tremor:mini_tremor]
+log --- oo: a floor block under the oil, from the side (the oil lies on in its hole)
+cmd tp @s 656.5 52 632.5
+wait 20
+lookat 653.5 51.99 632.5
+wait 20
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 0.4 2
+wait 30
+every 1 oo_
+wait 10
+hold attack 10
+wait 75
+every 0 oo_
+cmd kill @e[type=tremor:mini_tremor]
 config worldLair.vineMending false
 log --- of: the vine mending off: a floor block mended as it always was
 cmd tp @s 657.5 52 634.5
@@ -104,4 +105,16 @@ hold attack 10
 wait 50
 every 0 of_
 cmd execute unless block 654 51 634 minecraft:stone run say FAIL-off-not-back
+log --- ox: the vine mending off: a floor block under the oil (the oil lies on in its hole as it slides back)
+cmd tp @s 656.5 52 632.5
+wait 20
+lookat 653.5 51.99 632.5
+wait 20
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 0.4 2
+wait 30
+every 1 ox_
+wait 10
+hold attack 10
+wait 50
+every 0 ox_
 log --- done

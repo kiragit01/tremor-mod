@@ -91,15 +91,27 @@ public final class LairOil {
      */
     public static boolean face(LairShape shape, long seed, java.util.Set<Long> socket, int x, int y, int z, int side,
                                int zone, int[] rows) {
+        return face(shape, seed, socket, x, y, z, side, zone, rows, Long.MIN_VALUE);
+    }
+
+    /**
+     * As {@link #face}, with the cell of key {@code open} ({@link LairShape#key}) open too, as the lair's air: a block of
+     * its rock broken and held while it comes back (the owner, 2026-11-28: the oil lies on in the hole «будто там нет
+     * прозрачного блока»); a rock cell standing by it alone stands by {@code zone}.
+     */
+    public static boolean face(LairShape shape, long seed, java.util.Set<Long> socket, int x, int y, int z, int side,
+                               int zone, int[] rows, long open) {
         Field lair = new Field() {
             @Override
             public boolean open(int cx, int cy, int cz) {
-                return shape.air(cx, cy, cz) && !socket.contains(LairShape.key(cx, cy, cz));
+                long key = LairShape.key(cx, cy, cz);
+                return key == open || shape.air(cx, cy, cz) && !socket.contains(key);
             }
 
             @Override
             public double level(int rx, int ry, int rz, int s, double px, double py, double pz) {
-                return LairOil.level(shape, px, py, pz, rx == x && ry == y && rz == z ? zone : zone(shape, rx, ry, rz), s == 1);
+                int by = rx == x && ry == y && rz == z ? zone : zone(shape, rx, ry, rz);
+                return LairOil.level(shape, px, py, pz, by == Integer.MAX_VALUE ? zone : by, s == 1);
             }
         };
         java.util.Arrays.fill(rows, 0, 48, 0);

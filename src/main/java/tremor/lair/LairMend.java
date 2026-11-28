@@ -78,12 +78,14 @@ public final class LairMend {
     public static void regrow(ServerLevel level, BlockPos pos, BlockState state, net.minecraft.world.phys.Vec3 from) {
         BlockState back = state.is(TremorBlocks.LAIR_VEIN.get()) && state.getValue(LairVeinBlock.PULSE)
                 != LairVeinBlock.TORN ? state.setValue(LairVeinBlock.PULSE, 0) : state;
-        if (!tremor.config.TremorConfig.COMMON.worldLair.vineMending.get()) {
+        boolean vine = tremor.config.TremorConfig.COMMON.worldLair.vineMending.get();
+        // Told either way: the clients lay the lair's oil on in the hole while it is held (the owner, 2026-11-28).
+        PacketDistributor.sendToPlayersNear(level, null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 64,
+                TremorLairPayload.mend(pos, vine));
+        if (!vine) {
             Slides.refill(level, pos, back, from); // as ever: it slides back in from beside it, hunting for its look
             return;
         }
-        PacketDistributor.sendToPlayersNear(level, null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 64,
-                TremorLairPayload.mend(pos));
         level.playSound(null, pos, TremorSounds.GRIP_MEND.get(), SoundSource.HOSTILE, 0.9F,
                 0.85F + 0.3F * level.random.nextFloat());
         Slides.hold(level, pos, back, MEND_TICKS);

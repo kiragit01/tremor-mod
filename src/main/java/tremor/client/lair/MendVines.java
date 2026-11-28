@@ -46,8 +46,10 @@ import tremor.network.TremorLairPayload;
  * vine lets go texel by texel as the hollow's flesh does round a player coming in ({@link FleshDrain}), its strands
  * last, and the spill and the strewn pixels draw back into it as it does, the farthest first, ending with it (the
  * owner: «пусть именно на этапе превращения блока в настоящий будут уходить и вышедшая за край лоза»). Flat pixels only,
- * different every time. The server tells only where ({@link TremorLairPayload#MEND}); what comes back and when is its
- * own ({@code tremor.depth.Slides#hold}). Main and render thread.
+ * different every time; with the experimental switch on ({@code worldLair.vineMending}). Either way, while the hole is
+ * held the lair's oil lies on over its walls and bottom by its own field ({@link #oil}). The server tells only where
+ * and which ({@link TremorLairPayload#MEND}); what comes back and when is its own ({@code tremor.depth.Slides}). Main
+ * and render thread.
  */
 final class MendVines {
     /**
@@ -73,11 +75,17 @@ final class MendVines {
     private static final ResourceLocation[] TEXTURES = {tex("lair_vein"), tex("lair_vein"), tex("lair_vein"),
             tex("oil_still")};
     private static final float[] TONES = {0.55f, 1, 0.8f, 1};
-    /** The lair's black oil, on the hole's walls at once till the vine comes over them (the owner, 2026-11-28). */
+    /** The lair's oil (as LairBlots draws it): its black in the oil's texture, its soaked and damp tones darkening. */
     private static final byte OIL = 3;
+    private static final float[] OIL_STRENGTH = {1, tremor.core.lair.LairRules.SOAKED, tremor.core.lair.LairRules.DAMP};
+    /** Each lair's socket, worked out once ({@link tremor.core.lair.Grip#socket}). */
+    private static final java.util.Map<WorldLairClient.Known, java.util.Set<Long>> SOCKETS = new java.util.WeakHashMap<>();
     private static final Direction[] DIRECTIONS = Direction.values();
-    /** What a face is: one of its cell's toward the air, one toward the rock, the rock's beside an open one. */
-    private static final int OPEN = 0, WALL = 1, SPILL = 2;
+    /**
+     * What a face is: one of its cell's toward the air, one toward the rock, the rock's beside an open one, the rock's
+     * round the hole with the lair's oil on it.
+     */
+    private static final int OPEN = 0, WALL = 1, SPILL = 2, OILED = 3;
 
     /** A face its vine lies on: each texel's look, when it comes and when it goes (ticks; an open face's going from the drain's start). */
     private static final class Face {
@@ -113,6 +121,8 @@ final class MendVines {
         float drain = Float.NaN;
         /** Its cell seen held (its barrier, or the hole a breaking player's client makes at once). */
         boolean held;
+        /** By the experimental vine; else it slides back in and only the oil round its hole is drawn here. */
+        boolean vine;
         long layNanos, nanos, most;
         int frames, quads, quadsMost;
 
@@ -140,7 +150,7 @@ final class MendVines {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != null) {
             MENDS.add(lay(mc.level, BlockPos.containing(p.x(), p.y(), p.z()),
-                    mc.gameRenderer.getMainCamera().getPosition()));
+                    mc.gameRenderer.getMainCamera().getPosition(), p.id() == 1));
         }
     }
 
@@ -149,9 +159,10 @@ final class MendVines {
     }
 
     /** The side its vine comes in at (the rock beside it farthest from the eyes), its faces, its spill, its specks. */
-    private static Mend lay(ClientLevel level, BlockPos pos, Vec3 eye) {
+    private static Mend lay(ClientLevel level, BlockPos pos, Vec3 eye, boolean vine) {
         long began = System.nanoTime();
         Mend m = new Mend(level, pos);
+        m.vine = vine;
         long seed = tremor.core.math.SeedMix.of(m.born, pos.asLong());
         RandomSource random = RandomSource.create(seed);
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
@@ -178,6 +189,13 @@ final class MendVines {
         byte[] going = new byte[256];
         for (Direction d : DIRECTIONS) {
             int s = d.ordinal();
+            if (open[s]) {
+                block = Math.max(block, LightTexture.block(light[s]));
+                sky = Math.max(sky, LightTexture.sky(light[s]));
+            }
+            if (!vine) {
+                continue;
+            }
             Face f = new Face(pos.getX(), pos.getY(), pos.getZ(), s, light[s], open[s] ? OPEN : WALL);
             int[] o = SwallowBlots.ORIGIN[s], a = SwallowBlots.AXIS_U[s], b = SwallowBlots.AXIS_V[s];
             for (int c = 0; c < 256; c++) {
@@ -195,8 +213,6 @@ final class MendVines {
                 }
             }
             if (open[s]) {
-                block = Math.max(block, LightTexture.block(light[s]));
-                sky = Math.max(sky, LightTexture.sky(light[s]));
                 // It lets go from a point of the face of its own, its strands last (the hollow's).
                 double qa = 0.8 * random.nextDouble() - 0.4, qb = 0.8 * random.nextDouble() - 0.4;
                 int go = FleshDrain.face(pos.getX(), pos.getY(), pos.getZ(), s, 16,
@@ -215,8 +231,51 @@ final class MendVines {
             m.faces.add(f);
         }
         m.light = LightTexture.pack(block, sky); // the hole's walls in the light that falls into it, nothing more
+        oil(m, level, pos);
         m.layNanos = System.nanoTime() - began;
         return m;
+    }
+
+    /**
+     * The lair's oil on the rock round the hole while it is held, by its own field with the hole open to it, so that
+     * it lies on over the hole's walls and bottom as on any of its open faces, not cut off at the rims (the owner,
+     * 2026-11-28: «чтоб мазут ложился будто там нет прозрачного блока»); with the vine or not.
+     */
+    private static void oil(Mend m, ClientLevel level, BlockPos pos) {
+        for (WorldLairClient.Known k : WorldLairClient.KNOWN.values()) {
+            tremor.core.lair.LairShape shape = k.level == level ? k.shape() : null;
+            int x = pos.getX() - k.x, y = pos.getY() - k.y, z = pos.getZ() - k.z;
+            boolean by = false;
+            for (int d = 0; shape != null && d < 6; d++) {
+                by |= shape.air(x + VeinWeb.DX[d], y + VeinWeb.DY[d], z + VeinWeb.DZ[d]);
+            }
+            if (!by) {
+                continue; // not by this lair's air
+            }
+            java.util.Set<Long> socket = SOCKETS.computeIfAbsent(k, known -> tremor.core.lair.Grip.socket(shape, known.seed));
+            long hole = tremor.core.lair.LairShape.key(x, y, z);
+            int zone = tremor.core.lair.LairOil.zone(shape, x, y, z);
+            int[] rows = new int[48];
+            for (int d = 0; d < 6; d++) {
+                int nx = x + VeinWeb.DX[d], ny = y + VeinWeb.DY[d], nz = z + VeinWeb.DZ[d];
+                if (shape.air(nx, ny, nz) && !socket.contains(tremor.core.lair.LairShape.key(nx, ny, nz))
+                        || !tremor.core.lair.LairOil.face(shape, k.seed, socket, nx, ny, nz, d ^ 1, zone, rows, hole)) {
+                    continue; // the lair's air that way, or no oil on the rock there
+                }
+                Face f = new Face(pos.getX() + VeinWeb.DX[d], pos.getY() + VeinWeb.DY[d], pos.getZ() + VeinWeb.DZ[d], d ^ 1,
+                        m.light, OILED);
+                Arrays.fill(f.look, FleshDrain.NONE);
+                for (int t = 2; t >= 0; t--) { // the black over the soaked over the damp
+                    for (int c = 0; c < 256; c++) {
+                        if ((rows[16 * t + (c >> 4)] & 1 << (c & 15)) != 0) {
+                            f.look[c] = (byte) t;
+                        }
+                    }
+                }
+                m.faces.add(f);
+            }
+            return;
+        }
     }
 
     /**
@@ -387,7 +446,7 @@ final class MendVines {
             if (m.held && Float.isNaN(m.drain) && !here.is(Blocks.BARRIER) && !here.isAir()) {
                 m.drain = now + AFTER_LAID; // laid: its vine lets go once its section is drawn
             }
-            if (m.level != level || now > MOST || now > m.drain + DRAIN + FRINGE) {
+            if (m.level != level || now > MOST || now > m.drain + (m.vine ? DRAIN + FRINGE : 0)) {
                 it.remove();
                 told(m);
                 continue;
@@ -396,7 +455,7 @@ final class MendVines {
                     || !event.getFrustum().isVisible(new AABB(m.pos).inflate(0.6))) {
                 continue;
             }
-            int quads = draw(out, m, now, cam);
+            int quads = (Float.isNaN(m.drain) ? oiled(out, m, cam, true) : 0) + draw(out, m, now, cam);
             long spent = System.nanoTime() - began;
             m.frames++;
             m.nanos += spent;
@@ -408,6 +467,14 @@ final class MendVines {
         RenderSystem.enablePolygonOffset();
         RenderSystem.polygonOffset(0f, -6f);
         buffers.endBatch(RenderType.solid());
+        // The oil's soaked and damp tones round the holes, darkening what is under them (LairBlots' pass).
+        VertexConsumer dark = buffers.getBuffer(LairType.DARKENING);
+        for (Mend m : MENDS) {
+            if (m.level == level && Float.isNaN(m.drain) && cam.distanceToSqr(Vec3.atCenterOf(m.pos)) <= FAR * FAR) {
+                oiled(dark, m, cam, false);
+            }
+        }
+        buffers.endBatch(LairType.DARKENING);
         RenderSystem.polygonOffset(0f, 0f);
         RenderSystem.disablePolygonOffset();
         view.popMatrix();
@@ -423,16 +490,15 @@ final class MendVines {
         boolean laid = !Float.isNaN(m.drain);
         int quads = 0;
         for (Face f : m.faces) {
-            if (laid && f.kind == WALL) {
-                continue; // under the block laid
+            if (laid && f.kind == WALL || f.kind == OILED) {
+                continue; // under the block laid; the oil round the hole is drawn on its own (oiled)
             }
             Arrays.fill(ROWS, 0);
             boolean any = false;
             for (int c = 0; c < 256; c++) {
                 float left = laid ? f.off[c] - (now - m.drain) : Float.POSITIVE_INFINITY; // till it goes
                 float since = now - f.on[c]; // a texel that never came (a spill face's off the spill) never shows
-                int look = left <= 0 ? -1 : since >= 0 ? since < FRINGE || left < FRINGE ? FleshDrain.DARK : f.look[c]
-                        : f.kind == WALL && !laid ? OIL : -1; // the hole's walls oiled at once, till the vine comes
+                int look = left <= 0 || since < 0 ? -1 : since < FRINGE || left < FRINGE ? FleshDrain.DARK : f.look[c];
                 if (look >= 0) {
                     ROWS[look * 16 + (c >> 4)] |= 1 << (c & 15);
                     any = true;
@@ -479,6 +545,51 @@ final class MendVines {
         for (Speck p : m.specks) {
             if (now >= p.on() && !(now - m.drain >= p.off())) {
                 quads += speck(out, p, cam);
+            }
+        }
+        return quads;
+    }
+
+    /**
+     * The lair's oil on the rock round its hole, facing into it, a little off the faces and under the vine's: its black
+     * ({@code black}, in the solid pass) or its soaked and damp tones (in the darkening one); quads.
+     */
+    private static int oiled(VertexConsumer out, Mend m, Vec3 cam, boolean black) {
+        int quads = 0;
+        TextureAtlasSprite sprite = SPRITES[OIL];
+        for (Face f : m.faces) {
+            if (f.kind != OILED) {
+                continue;
+            }
+            Arrays.fill(ROWS, 0);
+            for (int c = 0; c < 256; c++) {
+                if (f.look[c] >= 0 && (f.look[c] == tremor.core.lair.LairOil.BLACK) == black) {
+                    ROWS[f.look[c] * 16 + (c >> 4)] |= 1 << (c & 15);
+                }
+            }
+            int s = f.side;
+            double ox = f.x - cam.x, oy = f.y - cam.y, oz = f.z - cam.z;
+            double cx = ox + 0.5 + 0.5 * VeinWeb.DX[s], cy = oy + 0.5 + 0.5 * VeinWeb.DY[s], cz = oz + 0.5 + 0.5 * VeinWeb.DZ[s];
+            float lift = 0.5f * LIFT * Math.max(1f, (float) Math.sqrt(cx * cx + cy * cy + cz * cz) / 16);
+            int[] o = SwallowBlots.ORIGIN[s], a = SwallowBlots.AXIS_U[s], b = SwallowBlots.AXIS_V[s];
+            float nx = VeinWeb.DX[s], ny = VeinWeb.DY[s], nz = VeinWeb.DZ[s];
+            int g = Math.min(255, Math.round(255 * SHADE[s]));
+            for (int t = 0; t < 3; t++) {
+                int n = SwallowBlots.rects(ROWS, t * 16, RECTS);
+                int colour = Math.round(255 * OIL_STRENGTH[t]) << 24 | g << 16 | g << 8 | g;
+                for (int i = 0; i < n; i++) {
+                    for (int j = 0; j < 4; j++) {
+                        int ru = j == 1 || j == 2 ? RECTS[4 * i + 2] : RECTS[4 * i], rv = j >= 2 ? RECTS[4 * i + 3] : RECTS[4 * i + 1];
+                        float u = ru / 16f, v = rv / 16f;
+                        out.addVertex((float) (ox + o[0] + a[0] * u + b[0] * v + nx * lift),
+                                (float) (oy + o[1] + a[1] * u + b[1] * v + ny * lift),
+                                (float) (oz + o[2] + a[2] * u + b[2] * v + nz * lift), colour,
+                                sprite.getU(Math.max(1 / 256f, Math.min(1 - 1 / 256f, u))),
+                                sprite.getV(1 - Math.max(1 / 256f, Math.min(1 - 1 / 256f, v))), OverlayTexture.NO_OVERLAY,
+                                f.light, nx, ny, nz);
+                    }
+                }
+                quads += n;
             }
         }
         return quads;

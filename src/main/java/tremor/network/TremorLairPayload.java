@@ -97,9 +97,12 @@ public record TremorLairPayload(int kind, int id, double x, double y, double z, 
         return new int[]{packed & 15, packed >> 4 & 15, packed >> 8 & 15, packed >> 12 & 15};
     }
 
-    /** A block a world lair mends at {@code pos} ({@code tremor.lair.LairMend#regrow}), for the client that draws it. */
-    public static TremorLairPayload mend(net.minecraft.core.BlockPos pos) {
-        return new TremorLairPayload(MEND, 0, pos.getX(), pos.getY(), pos.getZ(), 0, 0, 0, 0, 0, 0, 0, 0);
+    /**
+     * A block a world lair mends at {@code pos} ({@code tremor.lair.LairMend#regrow}), for the client that draws it: in
+     * {@code id} 1 if by the experimental vine, 0 if it slides back in (the oil round its hole is drawn either way).
+     */
+    public static TremorLairPayload mend(net.minecraft.core.BlockPos pos, boolean vine) {
+        return new TremorLairPayload(MEND, vine ? 1 : 0, pos.getX(), pos.getY(), pos.getZ(), 0, 0, 0, 0, 0, 0, 0, 0);
     }
 
     /** A word about lair {@code id} that needs nothing else: it is gone, or the player sinks or is let go. */
