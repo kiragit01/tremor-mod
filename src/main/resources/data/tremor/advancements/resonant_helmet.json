@@ -2,7 +2,7 @@
   "parent": "tremor:shard",
   "display": {
     "icon": {
-      "id": "tremor:resonant_helmet"
+      "item": "tremor:resonant_helmet"
     },
     "title": {
       "translate": "advancements.tremor.resonant_helmet.title"

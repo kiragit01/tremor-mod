@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "id": "tremor:seismograph"
+      "item": "tremor:seismograph"
     },
     "title": {
       "translate": "advancements.tremor.root.title"

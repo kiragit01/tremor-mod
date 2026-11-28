@@ -2,7 +2,7 @@
   "parent": "tremor:caught",
   "display": {
     "icon": {
-      "id": "minecraft:dead_bush"
+      "item": "minecraft:dead_bush"
     },
     "title": {
       "translate": "advancements.tremor.wasteland.title"

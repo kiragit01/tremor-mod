@@ -2,7 +2,7 @@
   "parent": "tremor:wasteland",
   "display": {
     "icon": {
-      "id": "tremor:uv_lamp"
+      "item": "tremor:uv_lamp"
     },
     "title": {
       "translate": "advancements.tremor.depth.title"

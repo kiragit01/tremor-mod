@@ -2,7 +2,7 @@
   "parent": "tremor:tentacle",
   "display": {
     "icon": {
-      "id": "minecraft:piston"
+      "item": "minecraft:piston"
     },
     "title": {
       "translate": "advancements.tremor.escape.title"

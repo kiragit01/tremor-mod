@@ -2,7 +2,7 @@
   "parent": "tremor:raid",
   "display": {
     "icon": {
-      "id": "minecraft:weeping_vines"
+      "item": "minecraft:weeping_vines"
     },
     "title": {
       "translate": "advancements.tremor.tentacle.title"

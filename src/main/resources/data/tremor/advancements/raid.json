@@ -2,7 +2,7 @@
   "parent": "tremor:lair",
   "display": {
     "icon": {
-      "id": "minecraft:iron_pickaxe"
+      "item": "minecraft:iron_pickaxe"
     },
     "title": {
       "translate": "advancements.tremor.raid.title"

@@ -2,7 +2,7 @@
   "parent": "tremor:root",
   "display": {
     "icon": {
-      "id": "minecraft:rooted_dirt"
+      "item": "minecraft:rooted_dirt"
     },
     "title": {
       "translate": "advancements.tremor.hollow.title"

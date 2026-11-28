@@ -2,7 +2,7 @@
   "parent": "tremor:hollow",
   "display": {
     "icon": {
-      "id": "tremor:tremor_shard"
+      "item": "tremor:tremor_shard"
     },
     "title": {
       "translate": "advancements.tremor.shard.title"

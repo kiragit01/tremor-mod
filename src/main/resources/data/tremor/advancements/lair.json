@@ -2,7 +2,7 @@
   "parent": "tremor:root",
   "display": {
     "icon": {
-      "id": "tremor:rubble_cache"
+      "item": "tremor:rubble_cache"
     },
     "title": {
       "translate": "advancements.tremor.lair.title"

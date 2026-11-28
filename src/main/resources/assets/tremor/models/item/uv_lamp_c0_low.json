@@ -1,6 +1,6 @@
 {
   "parent": "tremor:item/lamp_held",
-  "loader": "neoforge:item_layers",
+  "loader": "forge:item_layers",
   "textures": {
     "layer0": "tremor:item/uv_lamp_crank0",
     "layer1": "tremor:item/uv_lamp_lens_low"
@@ -10,7 +10,7 @@
       1
     ]
   },
-  "neoforge_data": {
+  "forge_data": {
     "layers": {
       "1": {
         "block_light": 15,

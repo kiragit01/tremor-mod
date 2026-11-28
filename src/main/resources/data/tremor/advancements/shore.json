@@ -2,7 +2,7 @@
   "parent": "tremor:depth",
   "display": {
     "icon": {
-      "id": "tremor:belly_lure"
+      "item": "tremor:belly_lure"
     },
     "title": {
       "translate": "advancements.tremor.shore.title"

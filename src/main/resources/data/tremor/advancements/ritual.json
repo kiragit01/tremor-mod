@@ -2,7 +2,7 @@
   "parent": "tremor:shard",
   "display": {
     "icon": {
-      "id": "minecraft:black_candle"
+      "item": "minecraft:black_candle"
     },
     "title": {
       "translate": "advancements.tremor.ritual.title"

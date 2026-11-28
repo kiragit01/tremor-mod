@@ -2,7 +2,7 @@
   "parent": "tremor:out",
   "display": {
     "icon": {
-      "id": "tremor:thumper"
+      "item": "tremor:thumper"
     },
     "title": {
       "translate": "advancements.tremor.trap.title"

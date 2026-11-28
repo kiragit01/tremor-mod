@@ -2,7 +2,7 @@
   "parent": "tremor:raid",
   "display": {
     "icon": {
-      "id": "minecraft:cobweb"
+      "item": "minecraft:cobweb"
     },
     "title": {
       "translate": "advancements.tremor.caught.title"

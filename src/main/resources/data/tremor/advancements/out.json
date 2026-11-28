@@ -2,7 +2,7 @@
   "parent": "tremor:escape",
   "display": {
     "icon": {
-      "id": "tremor:node"
+      "item": "tremor:node"
     },
     "title": {
       "translate": "advancements.tremor.out.title"
