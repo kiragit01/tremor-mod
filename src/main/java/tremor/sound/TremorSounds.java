@@ -114,6 +114,8 @@ public final class TremorSounds {
     public static final RegistryObject<SoundEvent> THUMPER_HIT = register("block.tremor.thumper.hit");
     public static final RegistryObject<SoundEvent> THUMPER_FALL = register("block.tremor.thumper.fall");
     public static final RegistryObject<SoundEvent> THUMPER_SMASH = register("block.tremor.thumper.smash");
+    /** The trap's mouth swallowing a thing for good: 1.21.1's sponge absorbing, which 1.20.1 lacks (sponge_absorb*, copied). */
+    public static final RegistryObject<SoundEvent> TRAP_ABSORB = register("block.tremor.trap.absorb");
 
     public static void register(IEventBus modBus) {
         SOUNDS.register(modBus);

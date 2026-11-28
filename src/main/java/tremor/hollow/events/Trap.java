@@ -147,7 +147,7 @@ final class Trap extends Placed {
         }
         if (sprung) {
             if (now - sprungAt == SWALLOWS) {
-                level.playSound(null, at, SoundEvents.SPONGE_ABSORB, SoundSource.HOSTILE, 0.8f, 0.5f);
+                level.playSound(null, at, tremor.sound.TremorSounds.TRAP_ABSORB.get(), SoundSource.HOSTILE, 0.8f, 0.5f);
             } else if (now - sprungAt == DRIES) {
                 level.playSound(null, at, SoundEvents.CHORUS_FLOWER_DEATH, SoundSource.HOSTILE, 1.0f, 0.8f);
             }

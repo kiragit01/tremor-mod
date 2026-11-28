@@ -1045,5 +1045,13 @@
     "sounds": [
       "tremor:mace_smash_ground_heavy"
     ]
+  },
+  "block.tremor.trap.absorb": {
+    "subtitle": "subtitles.block.sponge.absorb",
+    "sounds": [
+      "tremor:sponge_absorb1",
+      "tremor:sponge_absorb2",
+      "tremor:sponge_absorb3"
+    ]
   }
 }
