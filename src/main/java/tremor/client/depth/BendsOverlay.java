@@ -2,12 +2,10 @@ package tremor.client.depth;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import tremor.Tremor;
 import tremor.core.depth.BendsVeins;
@@ -21,7 +19,7 @@ import tremor.core.depth.BendsVeins;
  * thread only.
  */
 public final class BendsOverlay {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth_bends");
+    public static final ResourceLocation ID = new ResourceLocation(Tremor.MODID, "depth_bends");
     /** The most the shown sickness moves a tick: up (no slower than the sickness can rise) and down. */
     private static final float RISE = 1 / 20f, FALL = 1 / 40f;
     /** The picture is filled again each time the shown sickness moves by one of so many steps. */
@@ -40,8 +38,8 @@ public final class BendsOverlay {
         return shown;
     }
 
-    public static void render(GuiGraphics graphics, DeltaTracker delta) {
-        float step = delta.getRealtimeDeltaTicks();
+    public static void render(GuiGraphics graphics, float partialTick) {
+        float step = Minecraft.getInstance().getDeltaFrameTime(); // the ticks of real time since the last frame
         shown = Mth.clamp(shown + Mth.clamp((float) DepthClient.bends() - shown, -FALL * step, RISE * step), 0, 1);
         int at = Math.round(shown * STEPS);
         if (at == 0) {
@@ -56,7 +54,8 @@ public final class BendsOverlay {
             NativeImage pixels = texture.getPixels();
             for (int y = 0; y < BendsVeins.H; y++) {
                 for (int x = 0; x < BendsVeins.W; x++) {
-                    pixels.setPixelRGBA(x, y, FastColor.ABGR32.fromArgb32(VEINS.argb(y * BendsVeins.W + x, at / (double) STEPS)));
+                    int argb = VEINS.argb(y * BendsVeins.W + x, at / (double) STEPS);
+                    pixels.setPixelRGBA(x, y, argb & 0xFF00FF00 | argb >> 16 & 0xFF | (argb & 0xFF) << 16); // as ABGR
                 }
             }
             texture.upload();

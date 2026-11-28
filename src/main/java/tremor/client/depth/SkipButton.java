@@ -1,23 +1,20 @@
 package tremor.client.depth;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
-import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.network.PacketDistributor;
-import tremor.Tremor;
+import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
 import tremor.config.TremorConfig;
 import tremor.core.depth.DepthMotion;
 import tremor.network.TremorDepthSkipPayload;
+import tremor.network.TremorNetwork;
 
 /**
  * The Depth's first frame skipped by holding a key (the owner, 2026-11-26): while the frame may be skipped, holding
@@ -48,16 +45,16 @@ public final class SkipButton {
     }
 
     public static void init() {
-        NeoForge.EVENT_BUS.addListener(SkipButton::onClientTick);
+        MinecraftForge.EVENT_BUS.addListener(SkipButton::onClientTick);
     }
 
     public static void onRegisterKeys(RegisterKeyMappingsEvent event) {
         event.register(SKIP);
     }
 
-    public static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
-        event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth_skip"),
-                SkipButton::render);
+    public static void onRegisterGuiOverlays(RegisterGuiOverlaysEvent event) {
+        event.registerAbove(VanillaGuiOverlay.HOTBAR.id(), "depth_skip",
+                (gui, graphics, partialTick, width, height) -> render(graphics, partialTick));
     }
 
     /** Whether the first frame may be skipped now: in the Depth, in play, the frame not over, nothing asked yet. */
@@ -71,7 +68,10 @@ public final class SkipButton {
         return t >= 0 && t < DepthMotion.END - 2;
     }
 
-    private static void onClientTick(ClientTickEvent.Post event) {
+    private static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         boolean now = skippable(mc);
         if (now && !there) {
@@ -87,7 +87,7 @@ public final class SkipButton {
             hold = Math.min(1, hold + 1.0 / HOLD);
             if (hold >= 1) {
                 asked = true;
-                PacketDistributor.sendToServer(TremorDepthSkipPayload.INSTANCE);
+                TremorNetwork.sendToServer(TremorDepthSkipPayload.INSTANCE);
             }
         } else if (!asked) {
             hold = Math.max(0, hold - 2.0 / HOLD);
@@ -102,11 +102,11 @@ public final class SkipButton {
 
     /** The dev switch: the skip asked as if the key were held through. */
     public static String press() {
-        PacketDistributor.sendToServer(TremorDepthSkipPayload.INSTANCE);
+        TremorNetwork.sendToServer(TremorDepthSkipPayload.INSTANCE);
         return "probe: the skip asked";
     }
 
-    private static void render(GuiGraphics g, DeltaTracker delta) {
+    private static void render(GuiGraphics g, float partialTick) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.options.hideGui || !TremorConfig.CLIENT.skipButton.get()) {
             return;
@@ -116,7 +116,7 @@ public final class SkipButton {
         if (mock >= 0 || hold > 0) {
             alpha = 1;
         } else if (there) {
-            double age = mc.level.getGameTime() + delta.getGameTimeDeltaPartialTick(false) - shownAt;
+            double age = mc.level.getGameTime() + partialTick - shownAt;
             alpha = age < 0 || age > SHOW ? 0 : Math.min(Math.min(1, age / FADE_IN), Math.min(1, (SHOW - age) / FADE_OUT));
         } else {
             alpha = 0;
