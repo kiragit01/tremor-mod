@@ -13,7 +13,7 @@ import tremor.Tremor;
  * player near whenever any of it changes; the same record, of other kinds, says it is gone and tells the receiving
  * player to sink into its pool.
  *
- * @param kind  {@link #STATE}, {@link #GONE}, {@link #SINK} or {@link #RELEASE}
+ * @param kind  {@link #STATE}, {@link #GONE}, {@link #SINK}, {@link #RELEASE}, {@link #HEART} or {@link #MEND}
  * @param id    the lair, so that a later word about it is about the same one
  * @param x     its middle (blocks); {@code y} about the height of the ground the player was taken from
  * @param stage 0 a pool, 1 and up a lair's stages
@@ -23,6 +23,8 @@ import tremor.Tremor;
 public record TremorLairPayload(int kind, int id, double x, double y, double z, long seed, float r0, long t0, float r1,
                                 long t1, int stage, float wet, int flags) implements CustomPacketPayload {
     public static final int STATE = 0, GONE = 1, SINK = 2, RELEASE = 3;
+    /** A block a world lair mends ({@link #mend}): its cell in {@code x, y, z}. */
+    public static final int MEND = 5;
     public static final int DIGGING = 1;
     /** Of a lair in the world: the stain round its mouth (and what the seismograph points to). */
     public static final int WORLD = 2;
@@ -93,6 +95,11 @@ public record TremorLairPayload(int kind, int id, double x, double y, double z, 
     public int[] sizes() {
         int packed = (int) r0;
         return new int[]{packed & 15, packed >> 4 & 15, packed >> 8 & 15, packed >> 12 & 15};
+    }
+
+    /** A block a world lair mends at {@code pos} ({@code tremor.lair.LairMend#regrow}), for the client that draws it. */
+    public static TremorLairPayload mend(net.minecraft.core.BlockPos pos) {
+        return new TremorLairPayload(MEND, 0, pos.getX(), pos.getY(), pos.getZ(), 0, 0, 0, 0, 0, 0, 0, 0);
     }
 
     /** A word about lair {@code id} that needs nothing else: it is gone, or the player sinks or is let go. */
