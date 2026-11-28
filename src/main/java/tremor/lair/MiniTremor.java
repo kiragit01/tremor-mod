@@ -149,7 +149,7 @@ public final class MiniTremor extends Crawler {
      * Called back under the ground for good (the raid is over, or its sleeper rose); one that is up goes down out of
      * its bite first (its clump would vanish at once).
      */
-    void sinkAway() {
+    public void sinkAway() {
         if (state() == UP || state() == MEND || state() == FEED) {
             away = true;
         } else if (state() != BURST && state() != SINK) {
