@@ -62,6 +62,9 @@ final class SleuthLook {
         for (net.minecraft.server.level.ServerPlayer player : level.players()) {
             if (player.distanceToSqr(d.x(), d.y(), d.z()) <= range * range) {
                 PacketDistributor.sendToPlayer(player, payload);
+                if (Sleuths.TALLY) {
+                    Sleuths.tally(player, payload);
+                }
             }
         }
     }

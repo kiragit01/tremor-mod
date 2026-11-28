@@ -72,6 +72,18 @@ public final class Sleuths {
     private static final Map<ServerLevel, List<Sleuth>> SLEUTHS = new HashMap<>();
     private static final Map<ServerLevel, SplittableRandom> RANDOMS = new HashMap<>();
 
+    /**
+     * In autotest runs only: what their words to the clients take on the wire, by player ({bytes, words}), logged every
+     * {@value #TALLY_TICKS} ticks (the owner, 2026-11-28: they sent too much to each player near).
+     */
+    static final boolean TALLY = !System.getProperty("tremor.autotest", "").isBlank();
+    static final int TALLY_TICKS = 200;
+    /** A word's packet round it, uncompressed: the packet's id, the word's name (tremor:sleuth), the frame's two bytes. */
+    private static final int FRAME = 1 + 14 + 2;
+    private static final Map<String, long[]> SENT = new java.util.TreeMap<>();
+    private static final net.minecraft.network.FriendlyByteBuf SCRATCH =
+            new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+
     private Sleuths() {
     }
 
@@ -145,6 +157,7 @@ public final class Sleuths {
     /** Each tick (from {@link TremorManager}): the sleuths crawl, kick up dust, go off under feet, or go. */
     static void tick(ServerLevel level) {
         long now = level.getGameTime();
+        tallied(level);
         List<Sleuth> all = SLEUTHS.get(level);
         if (all == null || all.isEmpty()) {
             return;
@@ -222,6 +235,30 @@ public final class Sleuths {
 
     private static SplittableRandom random(ServerLevel level) {
         return RANDOMS.computeIfAbsent(level, key -> new SplittableRandom(level.getRandom().nextLong()));
+    }
+
+    /** {@link #TALLY}: {@code payload} went to {@code player}; its bytes as the network writes it. */
+    static void tally(ServerPlayer player, tremor.network.TremorSleuthPayload payload) {
+        SCRATCH.clear();
+        tremor.network.TremorSleuthPayload.STREAM_CODEC.encode(SCRATCH, payload);
+        long[] sent = SENT.computeIfAbsent(player.getGameProfile().getName(), key -> new long[2]);
+        sent[0] += SCRATCH.writerIndex() + FRAME;
+        sent[1]++;
+    }
+
+    /** {@link #TALLY}: every {@value #TALLY_TICKS} ticks, what went to each player in them, a second. */
+    private static void tallied(ServerLevel level) {
+        if (!TALLY || SENT.isEmpty() || level.getGameTime() % TALLY_TICKS != 0) {
+            return;
+        }
+        StringBuilder text = new StringBuilder();
+        double seconds = TALLY_TICKS * TICK_SECONDS;
+        SENT.forEach((name, sent) -> text.append(String.format(Locale.ROOT, "; to %s %.0f bytes a second in %.0f words",
+                name, sent[0] / seconds, sent[1] / seconds)));
+        List<Sleuth> all = SLEUTHS.get(level);
+        Tremor.LOGGER.info(String.format(Locale.ROOT, "Sleuths in %s: %d crawling%s", level.dimension().location(),
+                all == null ? 0 : all.size(), text));
+        SENT.clear();
     }
 
     /**
