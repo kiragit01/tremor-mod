@@ -79,11 +79,11 @@ import java.util.WeakHashMap;
  *   heals), nor can the player sprint before eating something. Either way the Awakening ends then. A player who logs
  *   out while the crater is dug (or on the way out) keeps everything and is not weakened (the logout ends the event,
  *   and the Awakening as a defeat); the crater is dug all the same, and the player comes back at the swallow point on
- *   the next login, out beside the crater on the nearest ground (with none near, let down onto its bottom, or as far
- *   as it got; {@link HollowManager}). A defeat called off before it took the player (its event ended by
- *   {@code /tremor restore}, the player brought out by {@code /tremor awaken stop} or {@code /tremor hollow leave})
- *   takes nobody: no crater is dug (or none further), the player is neither killed nor weakened, and comes out at the
- *   swallow point the same way.</li>
+ *   the next login, let down onto whatever is under it then (the bottom of the crater, or as far as it got; their own
+ *   crater, not beside it as another's: {@link HollowManager}). A defeat called off before it took the player (its
+ *   event ended by {@code /tremor restore}, the player brought out by {@code /tremor awaken stop} or
+ *   {@code /tremor hollow leave}) takes nobody: no crater is dug (or none further), the player is neither killed nor
+ *   weakened, and comes out at the swallow point the same way, let down onto what is under it.</li>
  * </ul>
  * After a victory no crater opens. Where a huge tremor swallowed the player, its rift opens instead of the crater
  * ({@link Craters#opensRift}).
