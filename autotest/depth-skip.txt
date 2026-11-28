@@ -13,7 +13,7 @@ cmd difficulty normal
 cmd effect clear @s
 hud on
 cmd tremor depth seed 7
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 wait 20
 screenshot k_shown

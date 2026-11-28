@@ -18,7 +18,6 @@ waitchunks
 cmd gamemode survival
 cmd effect give @s minecraft:resistance infinite 2 true
 cmd tremor depth quiet on
-cmd tremor depth glow on
 log --- fa: the lamp room
 cmd tremor depth tunnels 1
 wait 60

@@ -23,10 +23,9 @@ cmd clear @s
 cmd tremor belly clear
 hud on
 log --- 1. the maw teeth-whirl
-cmd tremor depth maw teeth-whirl
 cmd tremor depth seed 5
 cmd tremor depth autopilot flawless
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 300 depth: VOID
 look 0 0
 cmd tremor depth at 78
@@ -40,7 +39,6 @@ view first
 cmd tremor depth leave
 wait 100
 cmd tremor depth autopilot off
-cmd tremor depth maw teeth
 log --- 2. the shore with an empty store, one cache opened
 cmd difficulty easy
 cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 10

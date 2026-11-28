@@ -71,7 +71,7 @@ cmd tremor depth leave
 wait 60
 log --- 2. blocks in the Depth: a box of air round the arrival
 cmd effect give @s minecraft:instant_health 1 10 true
-cmd tremor depth enter 48 eaten scene
+cmd tremor depth enter 48 scene
 waitfor 300 depth: VOID
 cmd fill -2 109 -2 2 113 2 minecraft:stone hollow
 wait 20

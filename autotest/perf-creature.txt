@@ -7,8 +7,9 @@
 #   eye       the eye open in the lamp's beam at 12 blocks (53 to 56 s)
 #   flank     the body going by, gathering speed (56 to 68 s)
 #   route     the moment the route of shelters is laid (75 to 80 s; laid at 77 s)
-# Then the chase, twice with each maw, from where the route is laid (re-aimed 2026-11-28, proto/review-depth):
-#   teeth     the head coming close, its maw open; whirl: the same with the whirl inside the teeth
+# Then the chase four times, from where the route is laid (re-aimed 2026-11-28, proto/review-depth): the head coming
+# close, its maw open (the teeth with the whirl inside, the one maw left; the benches keep their old names teeth and
+# whirl, which once had a maw each).
 # Run it alone on the machine (mc-client.sh exclusive):
 # tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=perf-creature.txt
 render 10
@@ -30,8 +31,6 @@ cmd effect clear @s
 hud on
 cmd tremor depth autopilot off
 cmd tremor depth film light 0
-cmd tremor depth maw teeth
-cmd tremor depth eye stare
 log --- the first act, run 1
 cmd tremor depth seed 7
 cmd tremor status on
@@ -108,7 +107,6 @@ screenshot route3
 cmd tremor depth leave
 wait 60
 log --- the chase, teeth
-cmd tremor depth maw teeth
 cmd tremor depth seed 7
 cmd tremor status on
 cmd tremor depth enter
@@ -132,7 +130,6 @@ screenshot teeth1
 cmd tremor depth leave
 wait 60
 log --- the chase, the whirl inside the teeth
-cmd tremor depth maw teeth-whirl
 cmd tremor depth seed 7
 cmd tremor status on
 cmd tremor depth enter
@@ -156,7 +153,6 @@ screenshot whirl1
 cmd tremor depth leave
 wait 60
 log --- the chase, teeth again
-cmd tremor depth maw teeth
 cmd tremor depth seed 7
 cmd tremor status on
 cmd tremor depth enter
@@ -180,7 +176,6 @@ screenshot teeth2
 cmd tremor depth leave
 wait 60
 log --- the chase, the whirl inside the teeth again
-cmd tremor depth maw teeth-whirl
 cmd tremor depth seed 7
 cmd tremor status on
 cmd tremor depth enter
@@ -203,6 +198,5 @@ bench whirl2 40
 screenshot whirl2
 cmd tremor depth leave
 wait 60
-cmd tremor depth maw teeth
 cmd gamerule sendCommandFeedback true
 quit
