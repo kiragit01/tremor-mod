@@ -21,6 +21,11 @@ import java.util.Arrays;
  * course, {@link #hit}, is the server's).
  */
 public final class Membrane {
+    /** Whether a player's blow at {@code now} comes too soon after their last at {@code last} (null: none yet). */
+    public static boolean tooSoon(Long last, long now) {
+        return last != null && now - last < BLOW_TICKS;
+    }
+
     /** What a blow or a tick did. */
     public enum Did {
         NOTHING, DENT, CUT, WEAVE, TORN
@@ -30,6 +35,8 @@ public final class Membrane {
     /** How many looks there are to choose from ({@link #look}: 0 ..). */
     public static final int LOOKS = 2;
     public static final float NEVER = Float.POSITIVE_INFINITY;
+    /** A player strikes once in this many ticks at the most: their client tells a blow only for a click after the key was up. */
+    public static final int BLOW_TICKS = 2;
 
     /** A cut texel pulls on the flesh this far round it (texels), with its whole weight after this many ticks. */
     static final int REACH = 7;
