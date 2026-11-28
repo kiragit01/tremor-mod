@@ -995,5 +995,55 @@
     "sounds": [
       {"name": "minecraft:block.sculk.spread", "type": "event", "pitch": 0.6}
     ]
+  },
+  "block.tremor.thumper.break": {
+    "subtitle": "subtitles.block.generic.break",
+    "sounds": [
+      "tremor:heavy_core_break1",
+      "tremor:heavy_core_break2",
+      "tremor:heavy_core_break3",
+      "tremor:heavy_core_break4"
+    ]
+  },
+  "block.tremor.thumper.step": {
+    "subtitle": "subtitles.block.generic.footsteps",
+    "sounds": [
+      "tremor:heavy_core_step1",
+      "tremor:heavy_core_step2",
+      "tremor:heavy_core_step3",
+      "tremor:heavy_core_step4"
+    ]
+  },
+  "block.tremor.thumper.place": {
+    "subtitle": "subtitles.block.generic.place",
+    "sounds": [
+      "tremor:heavy_core_break1",
+      "tremor:heavy_core_break2",
+      "tremor:heavy_core_break3",
+      "tremor:heavy_core_break4"
+    ]
+  },
+  "block.tremor.thumper.hit": {
+    "subtitle": "subtitles.block.generic.hit",
+    "sounds": [
+      "tremor:heavy_core_step1",
+      "tremor:heavy_core_step2",
+      "tremor:heavy_core_step3",
+      "tremor:heavy_core_step4"
+    ]
+  },
+  "block.tremor.thumper.fall": {
+    "sounds": [
+      "tremor:heavy_core_step1",
+      "tremor:heavy_core_step2",
+      "tremor:heavy_core_step3",
+      "tremor:heavy_core_step4"
+    ]
+  },
+  "block.tremor.thumper.smash": {
+    "subtitle": "subtitles.item.mace.smash_ground",
+    "sounds": [
+      "tremor:mace_smash_ground_heavy"
+    ]
   }
 }

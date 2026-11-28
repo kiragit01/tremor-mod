@@ -8,6 +8,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
+import net.minecraftforge.common.util.ForgeSoundType;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.RegistryObject;
 import net.minecraft.world.item.Item;
@@ -15,6 +16,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.DeferredRegister;
 import tremor.Tremor;
+import tremor.sound.TremorSounds;
 
 /**
  * The mod's blocks: the node and the soft ground, only ever placed by the level inside the hollow (SPEC 9, phase 2;
@@ -251,7 +253,9 @@ public final class TremorBlocks {
                     .requiresCorrectToolForDrops()
                     // Not solid: no oil of a node's pool lies on it (the pool takes the node under it for its middle).
                     .noOcclusion()
-                    .sound(SoundType.NETHERITE_BLOCK))); // 1.20.1 has no heavy core: the nearest heavy metal
+                    // 1.21.1's heavy core (SoundType.HEAVY_CORE), which 1.20.1 lacks: its sounds copied into the mod.
+                    .sound(new ForgeSoundType(1.0F, 1.0F, TremorSounds.THUMPER_BREAK, TremorSounds.THUMPER_STEP,
+                            TremorSounds.THUMPER_PLACE, TremorSounds.THUMPER_HIT, TremorSounds.THUMPER_FALL))));
     public static final RegistryObject<BlockItem> THUMPER_ITEM = ITEMS.register("thumper",
             () -> new BlockItem(THUMPER.get(), new Item.Properties()));
     /** When its last stroke began ({@link ThumperBlockEntity}): its collar is drawn from it. */
