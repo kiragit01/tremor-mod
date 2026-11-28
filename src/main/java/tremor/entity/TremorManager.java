@@ -102,15 +102,16 @@ public final class TremorManager {
     /**
      * Spawns a new entity on the node for {@code requested} ({@link TremorRuntime#snap}). If {@code replace}, it
      * replaces the nearest entity within {@code spawn.distanceBetween} of that place (horizontally), unless an Awakening has
-     * taken that one; else it is one more in the level. Returns null (and changes nothing) if there is no node there.
+     * taken that one; else it is one more in the level. Returns null (and changes nothing) if there is no node there,
+     * and on peaceful difficulty, whatever calls it ({@link tremor.TremorSwitch#peaceful}).
      *
      * @param natural spawned by the world, not by a command: it despawns by itself (SPEC 11)
      * @param replace false for the natural spawn, which never takes the entity of another part of the world (it checked
      *                that there is none near the player)
      */
     public static TremorEntity spawn(ServerLevel level, BlockPos requested, boolean natural, boolean replace) {
-        if (tremor.TremorSwitch.off(level)) {
-            return null; // the mod is switched off (doTremor)
+        if (tremor.TremorSwitch.off(level) || tremor.TremorSwitch.peaceful(level)) {
+            return null; // the mod is switched off (doTremor), or none comes on peaceful
         }
         TremorRuntime runtime = null;
         double best = replace ? TremorConfig.COMMON.spawn.distanceBetween.get() : 0; // 0 by default: a command adds one

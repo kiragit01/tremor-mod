@@ -1,7 +1,8 @@
 package tremor.core.shape;
 
 /**
- * The bog's black as one continuous stain (the owner, 2026-11-13: the block borders were felt, though the dabs were
+ * A black as one continuous stain, first the swallow's bog's (a look since removed), now the belly's oil stains (the
+ * owner, 2026-11-13: the block borders were felt, though the dabs were
  * scattered): every texel of the world's one pixel grid (16 to a block) has its own time to go black, so nothing starts
  * or finishes block by block. The time grows with the distance across from the swallowed player's feet, pushed back
  * and forth by a slow noise over the grid (the front wavers, ragged) and a little by each texel's own chance (it fills
@@ -9,8 +10,7 @@ package tremor.core.shape;
  * ground round them) are swallowed as it comes. It reaches out to a ragged rim (its reach wanders with a slow noise
  * round the feet); near it the black comes and goes slowly, a noise that drifts in time against the share of the rim.
  * It draws back the way it came, the texels that came last going first. The distance is across only, so the stain runs
- * on down the faces of steps and slopes. The same stain is the puddle a player taken by the bog rises out of. Plain
- * Java; every number provisional.
+ * on down the faces of steps and slopes. Plain Java; every number provisional.
  */
 public final class SwallowStain {
     /**

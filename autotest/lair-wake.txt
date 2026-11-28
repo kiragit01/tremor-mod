@@ -1,0 +1,73 @@
+# A world lair waking (the review's leftover: the server's tick when a lair first wakes, some 45 ms): the lair of the
+# raid films (seed 21, heart 651 54 632, carved under a flat field and forceloaded) made with the player far off; then
+# the player comes straight to its heart three times, going far off between (its life on the server let go: it wakes
+# again each time); then once more with the lair forgotten (its blocks left), a control: the same teleport, no lair to
+# wake. /tremor worldlair cost tells the server's whole ticks and the lairs' part since asked last; each coming is
+# benched too (the integrated server's ticks over 3 s).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lair-wake.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+cmd tp @s 600.5 140 1000.5
+wait 100
+waitchunks
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+wait 100
+cmd tremor worldlair cost
+log --- coming to the heart (1)
+cmd tp @s 652.5 52 636.5 facing 651.5 54.4 632.5
+bench wake-1 60
+cmd tremor worldlair cost
+cmd tremor worldlair list
+log --- far off
+cmd tp @s 600.5 140 1000.5
+wait 200
+cmd tremor worldlair list
+cmd tremor worldlair cost
+log --- coming to the heart (2)
+cmd tp @s 652.5 52 636.5 facing 651.5 54.4 632.5
+bench wake-2 60
+cmd tremor worldlair cost
+log --- far off
+cmd tp @s 600.5 140 1000.5
+wait 200
+cmd tremor worldlair cost
+log --- coming to the heart (3)
+cmd tp @s 652.5 52 636.5 facing 651.5 54.4 632.5
+bench wake-3 60
+cmd tremor worldlair cost
+log --- far off, the lair forgotten
+cmd tp @s 600.5 140 1000.5
+cmd tremor worldlair clear
+wait 200
+cmd tremor worldlair cost
+log --- coming to the heart with no lair (control)
+cmd tp @s 652.5 52 636.5 facing 651.5 54.4 632.5
+bench control 60
+cmd tremor worldlair cost
+cmd tp @s 600.5 140 1000.5
+cmd forceload remove 464 464 591 735
+cmd forceload remove 592 464 735 735
+wait 20
+quit

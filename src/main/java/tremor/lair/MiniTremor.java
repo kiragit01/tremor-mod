@@ -74,7 +74,7 @@ public final class MiniTremor extends Crawler {
      */
     public static MiniTremor loose(net.minecraft.server.level.ServerLevel level, double x, double y, double z,
                                    Player player, int lifeTicks, int rest) {
-        MiniTremor mini = LairEntities.MINI_TREMOR.get().create(level);
+        MiniTremor mini = tremor.TremorSwitch.peaceful(level) ? null : LairEntities.MINI_TREMOR.get().create(level);
         if (mini == null) {
             return null;
         }
@@ -273,8 +273,8 @@ public final class MiniTremor extends Crawler {
         }
         ServerLevel level = (ServerLevel) level();
         stateTicks++;
-        if (life > 0 && --life == 0) {
-            sinkAway(); // a hollow's tick has bitten its while
+        if (life > 0 && --life == 0 || tremor.TremorSwitch.peaceful(level)) {
+            sinkAway(); // a hollow's tick has bitten its while; or peaceful: every tick goes back under
         }
         switch (state()) {
             case BURST -> {

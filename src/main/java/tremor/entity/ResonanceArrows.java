@@ -180,6 +180,8 @@ public final class ResonanceArrows {
         final Vec3 normal;
         final int lasts;
         int ticks;
+        /** The players told its shape: one who comes within range later is told it with its next state (review-core). */
+        final java.util.Set<java.util.UUID> told = new java.util.HashSet<>();
 
         Pulse(Vec3 center, Vec3 normal, boolean call) {
             this.instance = call ? MinorIds.nextCall() : MinorIds.nextPulse();
@@ -205,7 +207,7 @@ public final class ResonanceArrows {
     private static void pulse(ServerLevel level, Vec3 center, Vec3 normal, boolean call) {
         Pulse p = new Pulse(center, normal, call);
         PULSES.computeIfAbsent(level, l -> new java.util.ArrayList<>()).add(p);
-        sendPulse(level, p, true);
+        sendPulse(level, p);
     }
 
     private static void tickPulses(ServerLevel level) {
@@ -220,20 +222,20 @@ public final class ResonanceArrows {
                 return true;
             }
             if (p.ticks % tremor.config.TremorConfig.COMMON.syncInterval.get() == 0) {
-                sendPulse(level, p, false);
+                sendPulse(level, p);
             }
             return false;
         });
     }
 
-    private static void sendPulse(ServerLevel level, Pulse p, boolean shape) {
+    private static void sendPulse(ServerLevel level, Pulse p) {
         Vec3 forward = p.normal.anyPerpendicular().normalize();
         TremorStatePayload state = new TremorStatePayload(p.instance, true, level.getGameTime(), p.center, p.normal,
                 forward, Vec3.ZERO, (float) PULSE_HEIGHT, 0, tremor.core.behavior.Stage.HUNTING, p.ticks, 0, null);
         double range = tremor.config.TremorConfig.COMMON.syncRange.get();
         for (net.minecraft.server.level.ServerPlayer player : level.players()) {
             if (player.distanceToSqr(p.center.x(), p.center.y(), p.center.z()) <= range * range) {
-                if (shape) {
+                if (p.told.add(player.getUUID())) {
                     TremorNetwork.sendToPlayer(player, new TremorShapePayload(p.instance,
                             BumpParams.defaults().scaled(0.3).withAmplitude(PULSE_HEIGHT)));
                 }

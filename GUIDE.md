@@ -10,7 +10,9 @@ It appears by itself near players, 40–80 blocks away, somewhere in view or on 
 
 Every 30 seconds there's a roll for each player. The base chance is 4%, and it grows in a cave (x2.5), in the dark (x2), deep underground (x1.5) and at night under the open sky (x2). These multiply, so on the surface in daylight it's about once every 10–15 minutes, and in a dark cave it's a couple of minutes.
 
-It doesn't appear in the first minute after you join or change dimension, within 32 blocks of the world spawn or of players' beds and respawn anchors, or on Peaceful.
+It doesn't appear in the first minute after you join or change dimension, or within 32 blocks of the world spawn or of players' beds and respawn anchors.
+
+On Peaceful there are none at all: they don't come by themselves, nothing calls them up, lairs don't wake for a raid, and whatever was around when you switched sinks into the ground. A thrown shard is just an item then. If you want them on Peaceful too, there's `spawn.allowPeaceful`.
 
 In the config you can make it appear only in real caves the sky's light doesn't reach (`spawn.undergroundOnly`), and/or only where it's dark enough for hostile mobs (`spawn.darkOnly`). Both are off by default. And `movement.cavesOnly` makes it never come to the surface at all: it doesn't crawl where the sky's light reaches, appears only in caves and leaves alone anyone standing under the open sky. It only works in dimensions with a sky, the Nether isn't affected.
 
