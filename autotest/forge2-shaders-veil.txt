@@ -1,0 +1,40 @@
+# The wasteland's veil under a shader pack (Forge, Oculus): once the wave has begun the player drops into the oil pool
+# under the shaft of light (in the calm the pool only catches them), and as the oil takes them the dark closes over their eyes on the way down to its surface (WaveDread.veil, laid by
+# PackFog under a pack). A frame every 4 ticks from the sinking's start (v_), plain and with the pack, laid side by side.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=forge2-shaders-veil.txt [-Ptremor_shaders=true]
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty normal
+cmd tremor lair clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+config marks.enabled false
+config awakening.lethal false
+cmd execute in minecraft:overworld run tp @s 500.5 112 500.5
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd clear @s
+hud off
+cmd tremor wasteland enter 7
+waitfor 400 wasteland: CALM
+waitchunks
+cmd tp @s 0.5 66 -40.5 180 -4
+waitfor 400 wasteland: WAVE
+cmd tp @s 0.5 66 -180.5 180 -25
+waitfor 400 wasteland: SINKING
+every 4 v_
+wait 100
+every 0 v_
+cmd tremor wasteland leave
+wait 60
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 500.5 112 500.5
+hud on
+quit

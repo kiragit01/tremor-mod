@@ -1,0 +1,80 @@
+# The Depth at one profile of the pack on Forge (Oculus), as shaderpass-depth.txt, with each frame taken again 10 s
+# later (…_late), to tell what settles in time (light, the pack's own state) from what stays different.
+# Run (the profile's options written to run-forge-autotest/shaderpacks/<pack>.txt first):
+#   tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=forge2-shaders-depth.txt -Ptremor_shaders=true
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty normal
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode creative
+cmd effect clear @s
+cmd clear @s
+hud off
+cmd tremor depth seed 7
+cmd tremor depth autopilot off
+cmd tremor depth film camera off
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd effect give @s minecraft:water_breathing 600 0 true
+look 0 -60
+wait 20
+look 90 -60
+wait 20
+look 180 -60
+wait 20
+look 270 -60
+wait 20
+look 0 -89
+wait 20
+look 45 0
+wait 20
+look 225 0
+wait 20
+look 180 -2
+wait 60
+cmd tremor depth at 79
+wait 3
+cmd tremor depth breathe 600
+wait 60
+look -150 -14
+wait 40
+screenshot p_route
+wait 200
+screenshot p_route_late
+look -150 30
+wait 10
+screenshot p_route_up
+cmd tremor depth leave
+wait 100
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd tp @s 0.5 110 0.5
+look 120 0
+wait 40
+screenshot p_open
+wait 200
+screenshot p_open_late
+look 120 -50
+wait 10
+screenshot p_open_up
+wait 200
+screenshot p_open_up_late
+look 120 0
+cmd tremor depth at 29
+waitfor 200 depth: APPROACH
+wait 40
+every 20 p_cr_
+wait 300
+every 0 p_cr_
+waitfor 600 depth: EYE
+wait 30
+screenshot p_eye
+cmd tremor depth leave
+wait 100
+quit
