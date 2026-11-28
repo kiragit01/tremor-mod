@@ -23,9 +23,10 @@ cmd data get entity @s Dimension
 cmd tremor worldlair trialover won
 cmd tremor wasteland leave
 wait 40
-log --- home: where (the lair shut after him), and no node (0 expected)
+log --- home: at the lair's mouth on the meadow (it shut after him: mpfix2), and no node (0 expected)
 cmd data get entity @s Dimension
 cmd data get entity @s Pos
+cmd execute at @s positioned over motion_blocking_no_leaves if entity @s[distance=..1.5] run say MARK b-home-on-the-surface
 cmd execute at @s unless block ~ ~1 ~ minecraft:cave_air unless block ~ ~1 ~ minecraft:air run say MARK b-head-in-a-block
 cmd execute at @s unless block ~ ~ ~ minecraft:cave_air unless block ~ ~ ~ minecraft:air run say MARK b-feet-in-a-block
 screenshot b20_home
