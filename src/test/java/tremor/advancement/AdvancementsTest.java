@@ -31,14 +31,14 @@ class AdvancementsTest {
     private static final Pattern PARENT = Pattern.compile("\"parent\"\\s*:\\s*\"tremor:([a-z_]+)\"");
     private static final Pattern TRANSLATE = Pattern.compile("\"translate\"\\s*:\\s*\"([^\"]+)\"");
     private static final Pattern TRIGGER = Pattern.compile("\"trigger\"\\s*:\\s*\"tremor:([a-z_]+)\"");
-    private static final Pattern ICON = Pattern.compile("\"icon\"\\s*:\\s*\\{\\s*\"id\"\\s*:\\s*\"tremor:([a-z_]+)\"");
+    private static final Pattern ICON = Pattern.compile("\"icon\"\\s*:\\s*\\{\\s*\"item\"\\s*:\\s*\"tremor:([a-z_]+)\"");
     private static final Pattern FRAME = Pattern.compile("\"frame\"\\s*:\\s*\"(task|goal|challenge)\"");
     private static final Pattern MOMENT = Pattern.compile("moment\\(\"([a-z_]+)\"\\)");
 
     /** The tab's advancements (the recipes' folder apart), by name. */
     private static Map<String, String> advancements() throws IOException {
         Map<String, String> all = new LinkedHashMap<>();
-        try (Stream<Path> files = Files.list(RESOURCES.resolve("data/tremor/advancement"))) {
+        try (Stream<Path> files = Files.list(RESOURCES.resolve("data/tremor/advancements"))) {
             for (Path file : files.filter(p -> p.toString().endsWith(".json")).sorted().toList()) {
                 all.put(file.getFileName().toString().replace(".json", ""), Files.readString(file, StandardCharsets.UTF_8));
             }
