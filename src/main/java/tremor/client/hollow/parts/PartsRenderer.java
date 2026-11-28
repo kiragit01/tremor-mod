@@ -103,6 +103,13 @@ public final class PartsRenderer {
         event.registerEntityRenderer(HollowEntities.PART.get(), NoopRenderer::new);
     }
 
+    /** Out of the world: nothing of it is kept (the parts seen hold their level, which stayed in memory till the next one). */
+    public static void forget() {
+        SEEN.clear();
+        BUILT.clear();
+        scannedLevel = null;
+    }
+
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;

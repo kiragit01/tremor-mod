@@ -110,6 +110,8 @@ public final class ClientHollow {
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         owner = null;
         forget();
+        tremor.client.hollow.parts.PartsRenderer.forget();
+        WallSleepers.forget();
     }
 
     /** Whether the server was told that the hollow is drawn round the player, this arrival ({@link #onClientTick}). */

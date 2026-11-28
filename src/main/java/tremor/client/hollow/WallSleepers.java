@@ -52,6 +52,13 @@ public final class WallSleepers {
         event.registerEntityRenderer(HollowEntities.WALL_SLEEPER.get(), NoopRenderer::new);
     }
 
+    /** Out of the world: nothing of it is kept (the sleepers seen hold their level). */
+    public static void forget() {
+        SEEN.clear();
+        CAPS.clear();
+        scannedLevel = null;
+    }
+
     /** The bumps of this frame: every sleeper near the camera (looked for once a tick). */
     public static List<ClientTremor.RenderState> states(ClientLevel level, float partialTick) {
         CAPS.clear();
