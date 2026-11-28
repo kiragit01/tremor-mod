@@ -237,9 +237,9 @@ public final class Wasteland {
                 speedTicks = 0;
             }
             double speed = Math.hypot(velX, velZ);
-            trajectory.step(0.05, ahead, toOil, speed, FrontTrajectory.tuning(p.level().getDifficulty().getId()));
+            trajectory.step(0.05, ahead, toOil, speed, FrontTrajectory.tuning(tremor.config.Difficulty.current().gameLevel(p.level().getDifficulty().getId())));
             if (toOil > 0 && ahead - FrontTrajectory.LEAD < 2 * tremor.core.chase.ChasePace.wanted(
-                    FrontTrajectory.tuning(p.level().getDifficulty().getId()), FrontTrajectory.PACE)) {
+                    FrontTrajectory.tuning(tremor.config.Difficulty.current().gameLevel(p.level().getDifficulty().getId())), FrontTrajectory.PACE)) {
                 // For the proof's table: how near it kept while the player ran within its reach.
                 least = Math.min(least, ahead - FrontTrajectory.LEAD);
                 sumGap += ahead - FrontTrajectory.LEAD;
@@ -250,7 +250,7 @@ public final class Wasteland {
                 Tremor.LOGGER.info(String.format(java.util.Locale.ROOT,
                         "wasteland front: speed %.2f, player %.1f ahead of the crest (%.1f of its lead, wanted %.1f),"
                                 + " %.1f from the oil, running %.2f", trajectory.speed(), ahead, ahead - FrontTrajectory.LEAD,
-                        trajectory.wanted(toOil, FrontTrajectory.tuning(p.level().getDifficulty().getId())), toOil, speed));
+                        trajectory.wanted(toOil, FrontTrajectory.tuning(tremor.config.Difficulty.current().gameLevel(p.level().getDifficulty().getId()))), toOil, speed));
             }
             if (gameTime % REPORT_TICKS == 0) {
                 send(this, p);

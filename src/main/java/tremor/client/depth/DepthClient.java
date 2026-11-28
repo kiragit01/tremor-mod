@@ -292,6 +292,11 @@ public final class DepthClient {
     }
 
     /** This run's route, or null if the scene does not go on into play. */
+    /** The difficulty the route was laid on, as the server says ({@code Difficulty#gameLevel}). */
+    static int legs() {
+        return hunt.legs();
+    }
+
     public static DepthRoute route() {
         if (!state.play()) {
             return null;
