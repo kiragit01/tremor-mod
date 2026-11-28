@@ -653,5 +653,6 @@
   "tremor.configuration.worldLair.caches": "Карманов с тайником",
   "tremor.configuration.worldLair.cleansedDays": "После рейда без тварей рядом (дни)",
   "tremor.configuration.worldLair.cleansedDistance": "...в пределах (блоки)",
+  "tremor.configuration.worldLair.vineMending": "Экспериментально: восстановление логова из лозы",
   "tremor.lair.bar": "Сердце логова"
 }

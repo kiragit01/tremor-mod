@@ -139,6 +139,17 @@ public final class Slides {
     }
 
     /**
+     * As {@link #refill}, but nothing slides in: the barrier holds the cell and the block is laid {@code ticks} on, heard
+     * laid; how it comes back is the clients' to draw (a world lair's vines).
+     */
+    public static void hold(ServerLevel level, BlockPos pos, BlockState state, int ticks) {
+        level.setBlock(pos, Blocks.BARRIER.defaultBlockState(), FLAGS);
+        SLIDES.add(new Slide(level, pos.immutable(), state, null, null, ticks, true, false));
+        Tremor.LOGGER.info("slides: {} broken at {} {} {} comes back (held)", BuiltInRegistries.BLOCK.getKey(state.getBlock()),
+                pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    /**
      * A block broken where the creature swallows digging (the Depth's cave and its shaft once out of the tunnels, the
      * shaft on the shore) comes back at once ({@link #refill}): the break is turned into the barrier and the slide,
      * nothing dropped. A cell coming back keeps its barrier. A block holding things is left to break as ever.
@@ -210,6 +221,13 @@ public final class Slides {
 
     /** One tick of a slide; true once it is over. */
     private static boolean step(Slide s) {
+        if (s.shown == null) { // held only (hold): its block laid when a slide's would be
+            if (++s.t == 1 + s.ticks && s.level.getBlockState(s.pos).is(Blocks.BARRIER)) {
+                s.level.setBlock(s.pos, s.state, FLAGS);
+                s.level.playSound(null, s.pos, s.state.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.8F, 0.6F);
+            }
+            return s.t >= 1 + s.ticks;
+        }
         if (s.shown.isRemoved()) {
             if (s.refill && s.level.getBlockState(s.pos).is(Blocks.BARRIER)) {
                 s.level.setBlock(s.pos, s.state, FLAGS); // its display was taken away: the block all the same
@@ -302,7 +320,9 @@ public final class Slides {
     }
 
     private static boolean drop(Slide s) {
-        s.shown.discard();
+        if (s.shown != null) {
+            s.shown.discard();
+        }
         if (s.refill && s.level.getBlockState(s.pos).is(Blocks.BARRIER)) {
             s.level.setBlock(s.pos, s.state, FLAGS);
         }

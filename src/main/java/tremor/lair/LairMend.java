@@ -3,27 +3,39 @@ package tremor.lair;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.block.LairVeinBlock;
 import tremor.block.TremorBlocks;
 import tremor.core.lair.LairShape;
 import tremor.depth.Slides;
 import tremor.lair.WorldLairData.Lair;
+import tremor.network.TremorLairPayload;
+import tremor.sound.TremorSounds;
 
 /**
  * The heart's cave of a world lair mends itself while the lair is alive (the owner, 2026-11-21: a stone claw hung in the
  * air once the floor under it was dug away): a block a player breaks of its floor, walls or roof (one block deep round
- * its air) or of its socket comes back at once, as at the Depth's way out ({@link Slides#refill}: a barrier holds the
- * cell meanwhile, the block slides back in hunting for its look), and nothing is dropped. Heard as a block broken all
+ * its air) or of its socket comes back at once, as at the Depth's way out (a barrier holds the cell meanwhile, the block
+ * slides back in hunting for its look; with the experimental vine mending, {@link #regrow}, vine fills it, its walls
+ * first, and turns into it, {@link #MEND_TICKS} later), and nothing is dropped. Heard as a block broken all
  * the same. Asleep, in its raid, on its way out and while it closes; a spent lair is dug as any ground is (its stone
  * claws crumble instead: {@link WorldLairs#crumble}). The passages, the other caves and the mouth break as ever, and so
  * does what a player brought into the cave, anything holding things, and the lair's heart.
  */
 public final class LairMend {
+    /**
+     * How long a block broken here is held before it is laid again (ticks): a short pause, then the vine over its walls
+     * and its open faces, each slow enough to be seen (the owner, 2026-11-28: «слишком быстро получается внутренность
+     * заполняется и игрок даже не видит этого, наверное нужно микро кулдаун»; it was a slide's 26).
+     */
+    static final int MEND_TICKS = 42;
+
     private LairMend() {
     }
 
@@ -56,11 +68,27 @@ public final class LairMend {
 
     /**
      * A block the lair guards, broken out (a pickaxe, an explosion, a stalactite's fall), comes back at once, sliding in
-     * from beside it ({@link Slides#refill}); the socket's flesh dark (a beat's flash it was broken in would never go out).
+     * from beside it ({@link Slides#refill}). With the experimental vine mending ({@code worldLair.vineMending}, off by
+     * default; the owner, 2026-11-28 night: the psychosis stays the default till the vine is light and finished): held
+     * ({@link Slides#hold}) {@link #MEND_TICKS} ticks and drawn by the clients near as the living thing's own mending (the owner,
+     * 2026-11-28: vine fills it pixel by pixel as oil spreads, its walls first, then turns into the block;
+     * {@code tremor.client.lair.MendVines}), heard as wet flesh growing shut; the socket's flesh dark (a beat's flash it
+     * was broken in would never go out).
      */
     public static void regrow(ServerLevel level, BlockPos pos, BlockState state, net.minecraft.world.phys.Vec3 from) {
-        Slides.refill(level, pos, state.is(TremorBlocks.LAIR_VEIN.get()) && state.getValue(LairVeinBlock.PULSE)
-                != LairVeinBlock.TORN ? state.setValue(LairVeinBlock.PULSE, 0) : state, from);
+        BlockState back = state.is(TremorBlocks.LAIR_VEIN.get()) && state.getValue(LairVeinBlock.PULSE)
+                != LairVeinBlock.TORN ? state.setValue(LairVeinBlock.PULSE, 0) : state;
+        boolean vine = tremor.config.TremorConfig.COMMON.worldLair.vineMending.get();
+        // Told either way: the clients lay the lair's oil on in the hole while it is held (the owner, 2026-11-28).
+        PacketDistributor.sendToPlayersNear(level, null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 64,
+                TremorLairPayload.mend(pos, vine));
+        if (!vine) {
+            Slides.refill(level, pos, back, from); // as ever: it slides back in from beside it, hunting for its look
+            return;
+        }
+        level.playSound(null, pos, TremorSounds.GRIP_MEND.get(), SoundSource.HOSTILE, 0.9F,
+                0.85F + 0.3F * level.random.nextFloat());
+        Slides.hold(level, pos, back, MEND_TICKS);
     }
 
     /**
