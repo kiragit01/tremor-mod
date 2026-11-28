@@ -58,6 +58,21 @@ class PoliceRulesTest {
     }
 
     @Test
+    void whereBothAreNearTheFloorIsTakenThreeTimesAsOftenAsTheRoof() {
+        tremor.core.testing.ArrayVoxelGrid g = tremor.core.testing.ArrayVoxelGrid.cave(0, 5); // floor top 0, roof 5
+        SplittableRandom random = new SplittableRandom(9);
+        int floors = 0, roofs = 0;
+        for (int i = 0; i < 4000; i++) {
+            int[] at = PoliceRules.surface(g, 0, 2, 0, 10, random);
+            floors += at[3] == PoliceRules.UP && at[1] == 0 ? 1 : 0;
+            roofs += at[3] == PoliceRules.DOWN && at[1] == 5 ? 1 : 0;
+        }
+        assertTrue(floors + roofs == 4000, floors + " floors, " + roofs + " roofs");
+        assertTrue(Math.abs(floors / 4000.0 - 0.75) < 0.03, "the floor 3 in 4 (the owner: the floor nearly clear): "
+                + floors + " floors, " + roofs + " roofs");
+    }
+
+    @Test
     void aSleuthPutRightUnderAPlayerLiesOnTheirFloor() {
         tremor.core.testing.ArrayVoxelGrid g = tremor.core.testing.ArrayVoxelGrid.flatFloor(0);
         java.util.List<int[]> placed = PoliceRules.scatter(g, 3.5, 1.0, -2.5, 0, 1, 0, new SplittableRandom(1), 10);

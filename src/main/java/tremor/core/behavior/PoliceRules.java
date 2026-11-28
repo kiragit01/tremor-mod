@@ -81,11 +81,14 @@ public final class PoliceRules {
 
     /** Where a column is rock at {@code y}, its walls are looked for this far down and up of it (blocks): a cave's height. */
     static final int WALL_BELOW = 2, WALL_ABOVE = 4;
+    /** Where a column is open, its floor is taken this many times as often as its roof. */
+    static final int FLOOR_ODDS = 3;
 
     /**
      * A face of column {@code (x, z)} near {@code y}, within {@code range}, that a sleuth may be put on ({@link #faces}):
-     * where the column is open at {@code y}, the floor under it or the roof over it, at random (a roof only out of the
-     * light of the sky: a cave's, not a tree's crown); where it is rock, one of its walls at random from
+     * where the column is open at {@code y}, the floor under it or the roof over it, at random, the floor
+     * {@value #FLOOR_ODDS} times as often (a roof only out of the light of the sky: a cave's, not a tree's crown; the
+     * owner, 2026-11-28: the floor nearly clear for the player); where it is rock, one of its walls at random from
      * {@value #WALL_BELOW} under {@code y} to {@value #WALL_ABOVE} over it (a cave's side), else whatever face lies
      * nearest {@code y} (above first on a tie). Null if none. {x, y, z, face}.
      */
@@ -108,7 +111,7 @@ public final class PoliceRules {
             }
             boolean hasFloor = floor != Integer.MIN_VALUE && floor != Integer.MAX_VALUE;
             boolean hasRoof = roof != Integer.MIN_VALUE && roof != Integer.MAX_VALUE;
-            if (hasFloor && (!hasRoof || random.nextBoolean())) {
+            if (hasFloor && (!hasRoof || random.nextInt(FLOOR_ODDS + 1) != 0)) {
                 return new int[]{x, floor, z, UP};
             }
             return hasRoof ? new int[]{x, roof, z, DOWN} : null;

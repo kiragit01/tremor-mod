@@ -1,0 +1,126 @@
+# The carry with the sleuths on walls and roofs (the owner, 2026-11-28: "the police catch the player and bring them to
+# the big tremor, that works already, yes?"). In a cave carved in stone: a room six high with a huge tremor (mass 4, its
+# mind off, angry) at its north end, a low annex two high off its south side, and another three high. Three carries,
+# each from a sleuth put by the player (survival), the police coming out of the huge one to the place: F a sleuth
+# under the feet on the room's floor; W one on the annex's wall the player stands against; R one on the roof of the
+# three-high annex, the player jumping into it. Each runs to the swallow (the wasteland's "lair: TAKEN"), then home
+# again and the cave carved anew. Frames every 4 ticks from behind the player (w_ the wall's, r_ the roof's); the log
+# tells where the police's bump was at the grab ("its bump at").
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=sleuths2-carry.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule doImmediateRespawn true
+cmd time set midnight
+cmd gamemode spectator
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor lair clear
+cmd tremor depth autopilot off
+cmd execute in minecraft:overworld run tp @s 3020.5 70 3012.5
+cmd forceload add 2976 2976 3071 3071
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+config ambush.enabled false
+config spawn.baseChance 0
+config awakening.lethal false
+cmd effect give @s minecraft:night_vision 99999 0 true
+hud off
+log --- F: a sleuth under the feet on the room's floor
+cmd fill 2980 30 2980 3060 60 3060 minecraft:stone
+cmd fill 2995 40 2995 3045 45 3020 minecraft:air
+cmd fill 3000 40 3021 3010 41 3030 minecraft:air
+cmd fill 3030 40 3021 3040 42 3030 minecraft:air
+wait 20
+cmd tremor spawn 3020 39 3000 add
+cmd execute positioned 3020 40 3000 run tremor mass 4
+cmd execute positioned 3020 40 3000 run tremor ai off
+cmd execute positioned 3020 40 3000 run tremor anger 85
+cmd execute positioned 3020 40 3000 run tremor hold on
+wait 60
+cmd gamemode survival
+cmd tp @s 3020.5 40 3016.5 180 10
+wait 20
+view back
+every 4 f_
+cmd tremor sleuths 1 0
+waitfor 900 lair: TAKEN
+every 0 -
+view first
+cmd tremor info
+waitfor 300 wasteland: CALM
+cmd tremor wasteland leave
+wait 100
+cmd tremor lair clear
+cmd tremor despawn all
+cmd gamemode spectator
+cmd tp @s 3020.5 70 3012.5
+wait 40
+cmd kill @e[type=!player]
+log --- W: a sleuth on the annex's wall the player stands against
+cmd fill 2980 30 2980 3060 60 3060 minecraft:stone
+cmd fill 2995 40 2995 3045 45 3020 minecraft:air
+cmd fill 3000 40 3021 3010 41 3030 minecraft:air
+cmd fill 3030 40 3021 3040 42 3030 minecraft:air
+wait 20
+cmd tremor spawn 3020 39 3000 add
+cmd execute positioned 3020 40 3000 run tremor mass 4
+cmd execute positioned 3020 40 3000 run tremor ai off
+cmd execute positioned 3020 40 3000 run tremor anger 85
+cmd execute positioned 3020 40 3000 run tremor hold on
+wait 60
+cmd gamemode survival
+cmd tp @s 3000.31 40 3026.5 180 10
+wait 20
+view back
+every 4 w_
+cmd execute positioned 2999.5 40 3026.5 run tremor sleuths 1 0
+waitfor 900 lair: TAKEN
+every 0 -
+view first
+cmd tremor info
+waitfor 300 wasteland: CALM
+cmd tremor wasteland leave
+wait 100
+cmd tremor lair clear
+cmd tremor despawn all
+cmd gamemode spectator
+cmd tp @s 3020.5 70 3012.5
+wait 40
+cmd kill @e[type=!player]
+log --- R: a sleuth on the roof of the three-high annex, the player jumping into it
+cmd fill 2980 30 2980 3060 60 3060 minecraft:stone
+cmd fill 2995 40 2995 3045 45 3020 minecraft:air
+cmd fill 3000 40 3021 3010 41 3030 minecraft:air
+cmd fill 3030 40 3021 3040 42 3030 minecraft:air
+wait 20
+cmd tremor spawn 3020 39 3000 add
+cmd execute positioned 3020 40 3000 run tremor mass 4
+cmd execute positioned 3020 40 3000 run tremor ai off
+cmd execute positioned 3020 40 3000 run tremor anger 85
+cmd execute positioned 3020 40 3000 run tremor hold on
+wait 60
+cmd gamemode survival
+cmd tp @s 3035.5 40 3026.5 180 10
+wait 20
+view back
+every 4 r_
+press jump
+wait 3
+cmd execute positioned 3035.5 43 3026.5 run tremor sleuths 1 0
+wait 20
+release
+waitfor 900 lair: TAKEN
+every 0 -
+view first
+cmd tremor info
+waitfor 300 wasteland: CALM
+cmd tremor wasteland leave
+wait 100
+cmd tremor lair clear
+cmd tremor despawn all
+cmd gamemode creative
+quit
