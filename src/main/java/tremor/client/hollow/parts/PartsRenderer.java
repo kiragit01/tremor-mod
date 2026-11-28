@@ -82,15 +82,15 @@ public final class PartsRenderer {
         double length, reach;
         /** What shuts a way (a throat, a plug, a veil): its lumps at rest ({@link EventLooks#wall}). */
         float[][] lumps;
-        /** A grip's tentacle: its blocks at rest ({@link EventLooks#tentacle}). */
+        /** A grip's tentacle, or a cord to a door: its blocks at rest ({@link EventLooks#tentacle}). */
         float[][] chain;
         /** The twins' skin on the floor between them, and how far apart they stand (blocks). */
         List<Tile> skin = List.of();
         double span;
     }
 
-    private static final Map<Integer, Built> BUILT = new HashMap<>();
-    private static final List<HollowPart> SEEN = new ArrayList<>();
+    static final Map<Integer, Built> BUILT = new HashMap<>();
+    static final List<HollowPart> SEEN = new ArrayList<>();
     private static long scanned = Long.MIN_VALUE;
     private static ClientLevel scannedLevel;
     private static final int[] ROWS = new int[16], RECTS = new int[4 * 256];
@@ -229,7 +229,10 @@ public final class PartsRenderer {
             }
             built.length = SurfacePath.length(line);
             if (geom.getBoolean("tentacle")) {
-                built.chain = EventLooks.tentacle(faces, line, geom, seed);
+                built.chain = EventLooks.tentacle(faces, line, geom, seed, 0.14, 0.42);
+            } else if (geom.contains("target")) {
+                // A cord to what it sets off: drawn in blocks too when that is a door and the switch says so.
+                built.chain = EventLooks.tentacle(faces, line, geom, seed, 0.1, 0.22);
             }
             if (kind == HollowPart.BUD) {
                 built.body = List.of(self ? Looks.pit(face, cu, cv, seed, 4.4, 1, 0)
@@ -405,7 +408,7 @@ public final class PartsRenderer {
      * when it hears; a pressed plate's over and over to its plug; a broken twin's over and over to the other, faster
      * in the last third of its while.
      */
-    private static double signal(HollowPart part, double now) {
+    static double signal(HollowPart part, double now) {
         if (!part.since()) {
             return -1;
         }
