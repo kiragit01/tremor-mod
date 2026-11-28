@@ -41,87 +41,108 @@ public final class Looks {
     // ---- the cord ----
 
     /**
-     * A cord over {@code faces} along {@code line} ({@link SurfacePath#line}), from its root (arc 0) to what it holds:
-     * a sinew twisted like a rope, its turns slanting across it with a dark groove between two, dark and ragged along
-     * its edges, a little thicker and thinner as it goes and thicker at both ends. Each texel's {@link Tile#arc} is the
-     * blocks along it from the root, {@link Tile#group} its turn (0 the edge).
+     * A cord over {@code faces} along {@code line} ({@link SurfacePath#line}), from its root (arc 0) to what it holds,
+     * smeared over the rock from its start to its end (the owner, 2026-11-28: «все сплетения не должны ложиться в один
+     * блок, они все размазано идут из одной начальной к конечной точке может каким-то шумом»): a sinew twisted like a
+     * rope wandering off the line and back, two thinner ones each wandering its own way beside it, crossing it and
+     * parting from it, and flecks of flesh between and about them, the whole wider than a block in places and never a
+     * straight band; all of it gathered at both ends. It lies on the faces of the line and, where {@code rock} is told,
+     * on those round them. Each texel's {@link Tile#arc} is the blocks along the line from the root, {@link Tile#group}
+     * its turn (0: an edge, a fleck).
      */
-    public static List<Tile> cord(long[] faces, double[] line, int family, long seed) {
-        return cord(faces, line, family, seed, 0.7);
+    public static List<Tile> cord(SurfacePath.Solid rock, long[] faces, double[] line, int family, long seed) {
+        return cord(rock, faces, line, family, seed, 0.7);
     }
 
     /** As above, its width swelling and thinning by {@code swell} texels either way along it (a living thing's: more). */
-    public static List<Tile> cord(long[] faces, double[] line, int family, long seed, double swell) {
+    public static List<Tile> cord(SurfacePath.Solid rock, long[] faces, double[] line, int family, long seed, double swell) {
         Random random = new Random(seed ^ 0x42524149L);
         double turn = 4.2 + 1.2 * random.nextDouble(), phase = random.nextDouble() * 64;
+        int salt = random.nextInt(1 << 20);
         double total = SurfacePath.length(line);
         Map<Long, Tile> tiles = new LinkedHashMap<>();
-        Map<Long, float[][]> nearest = new LinkedHashMap<>();
         List<double[]> runs = new ArrayList<>(); // each stretch of it on a face: where it starts, its way, how long, its arc
         List<Tile> runTiles = new ArrayList<>();
-        double from = 0;
+        double[] starts = new double[line.length / 3];
         for (int i = 0; i < faces.length; i++) {
             double ax = line[3 * i], ay = line[3 * i + 1], az = line[3 * i + 2];
             double bx = line[3 * i + 3], by = line[3 * i + 4], bz = line[3 * i + 5];
             double length = 16 * Math.sqrt(sq(bx - ax) + sq(by - ay) + sq(bz - az));
+            starts[i + 1] = starts[i] + length / 16;
+            Tile tile = tiles.computeIfAbsent(faces[i], Tile::on);
             if (length < 1e-4) {
                 continue;
             }
-            Tile tile = tiles.computeIfAbsent(faces[i], Tile::on);
-            float[][] near = nearest.computeIfAbsent(faces[i], k -> {
-                float[][] f = new float[3][256];
-                Arrays.fill(f[0], Float.MAX_VALUE);
-                return f;
-            });
             double[] a = tile.uv(ax, ay, az), b = tile.uv(bx, by, bz);
-            double tu = (b[0] - a[0]) / length, tv = (b[1] - a[1]) / length;
-            runs.add(new double[]{a[0], a[1], tu, tv, length, from});
+            runs.add(new double[]{a[0], a[1], (b[0] - a[0]) / length, (b[1] - a[1]) / length, length, starts[i]});
             runTiles.add(tile);
-            // Which way across it is up, on a wall: its turns are lit on that side.
-            int[] fu = tremor.core.shape.SwallowBlots.AXIS_U[tile.side], fv = tremor.core.shape.SwallowBlots.AXIS_V[tile.side];
-            double up = Math.signum(-tv * fu[1] + tu * fv[1]);
-            for (int c = 0; c < 256; c++) {
-                double ru = (c & 15) + 0.5 - a[0], rv = (c >> 4) + 0.5 - a[1];
-                double along = ru * tu + rv * tv, d = rv * tu - ru * tv; // across: the face's normal times the way
-                if (along < 0) {
-                    d = Math.copySign(Math.hypot(ru, rv), d);
-                    along = 0;
-                } else if (along > length) {
-                    d = Math.copySign(Math.hypot(ru - (b[0] - a[0]), rv - (b[1] - a[1])), d);
-                    along = length;
-                }
-                if (near[0][c] == Float.MAX_VALUE || Math.abs(d) < Math.abs(near[0][c])) {
-                    near[0][c] = (float) d;
-                    near[1][c] = (float) (from + along / 16);
-                    near[2][c] = (float) (up == 0 ? 1 : up);
+        }
+        // The faces round the line's own, two faces out: what is smeared off the line lies on them.
+        for (int ring = 0; rock != null && ring < 2; ring++) {
+            for (long face : new ArrayList<>(tiles.keySet())) {
+                for (int e = 0; e < 6; e++) {
+                    long next = e >> 1 == SurfacePath.side(face) >> 1 ? face : SurfacePath.next(rock, face, e);
+                    if (SurfacePath.open(rock, next)) {
+                        tiles.computeIfAbsent(next, Tile::on);
+                    }
                 }
             }
-            from += length / 16;
         }
-        for (Map.Entry<Long, Tile> e : tiles.entrySet()) {
-            Tile tile = e.getValue();
-            float[][] near = nearest.get(e.getKey());
+        double[] p = new double[3], near = new double[2];
+        for (Tile tile : tiles.values()) {
             for (int c = 0; c < 256; c++) {
-                double d = near[0][c], s = near[1][c];
-                double wide = 3.8 + swell * wobble(s * 1.4 + phase) + 1.1 * Math.max(0, 1 - s / 0.6)
-                        + 0.7 * Math.max(0, 1 - (total - s) / 0.5);
-                if (Math.abs(d) > wide) {
+                int u = c & 15, v = c >> 4;
+                tile.point(u + 0.5, v + 0.5, 0, p);
+                nearest(line, starts, p[0], p[1], p[2], near);
+                if (near[0] > 1.7) {
                     continue;
                 }
-                int u = c & 15, v = c >> 4;
-                double tube = Math.sqrt(Math.max(0, 1 - sq(d / wide))), at = (16 * s + d + phase) / turn;
-                double within = at - Math.floor(at);
-                if (Math.abs(d) > wide - 1) {
-                    tile.set(u, v, family != WEB ? 1 : 0, Tile.RIM, (float) s, 0);
-                    if (tile.n[c] > 0.6) {
-                        tile.h[c] = Float.NaN; // a ragged edge
+                double s = near[1], gathered = Math.min(1, Math.min(s, total - s) / 0.9);
+                // Three smooth numbers of the place: what pushes each sinew off the line its own way.
+                double wx = push(p, salt);
+                double wy = push(p, salt + 1);
+                double wz = push(p, salt + 2);
+                // Along its face only: pushed off the face, a sinew would leave it.
+                wx = tile.side >> 1 == 2 ? 0 : wx;
+                wy = tile.side >> 1 == 0 ? 0 : wy;
+                wz = tile.side >> 1 == 1 ? 0 : wz;
+                double off = gathered;
+                // Flecks about it, as far off the line as it is smeared there, fewer farther off.
+                nearest(line, starts, p[0] + 0.5 * off * wz, p[1] + 0.5 * off * wx, p[2] + 0.5 * off * wy, near);
+                double reach = (6 + 5 * gathered + (2 + swell) * 1.6 * wobble(s * 0.8 + phase)) / 16;
+                double fleck = noise(p[0] * 5.1, p[1] * 5.1, p[2] * 5.1, salt + 3);
+                if (near[0] < reach && fleck > 0.3 + 0.4 * near[0] / reach) {
+                    tile.set(u, v, 0, fleck > 0.62 ? Tile.BODY : fleck > 0.47 + 0.3 * near[0] / reach ? Tile.SHADE : Tile.RIM,
+                            (float) s, 0);
+                }
+                // The two thinner sinews, each pushed its own way.
+                for (int k = 0; k < 2; k++) {
+                    double sx = k == 0 ? wx : -wy, sy = k == 0 ? wy : wz, sz = k == 0 ? wz : -wx;
+                    nearest(line, starts, p[0] + 1.5 * off * sx, p[1] + 1.5 * off * sy, p[2] + 1.5 * off * sz, near);
+                    double wide = (1.8 + 0.6 * wobble(s * 1.7 + phase + 31 * k)) / 16;
+                    if (near[0] < wide) {
+                        tile.set(u, v, 0, near[0] > wide - 0.7 / 16 ? Tile.RIM : fleck > 0.6 ? Tile.CREST
+                                : Tile.BODY, (float) s, 0);
                     }
-                } else if (within < 0.24) {
-                    tile.set(u, v, family != WEB ? 1 + Math.round(tube) : 0, Tile.RIM, (float) s, 0);
-                } else {
-                    boolean lit = within < 0.66 && d * near[2][c] > -0.2 * wide, crest = within > 0.34 && within < 0.52 && tube > 0.86;
-                    tile.set(u, v, family != WEB ? 1 + Math.round(2 * tube) : 0, crest ? Tile.CREST : lit ? Tile.BRIGHT : Tile.BODY,
-                            (float) s, 1 + (int) Math.floorMod((long) Math.floor(at), 3L));
+                }
+                // The thick one, twisted like a rope: its turns slant across it with a dark groove between two.
+                nearest(line, starts, p[0] + 0.5 * off * wy, p[1] + 0.5 * off * wz, p[2] + 0.5 * off * wx, near);
+                double wide = (3.2 + swell * 0.5 * wobble(s * 1.4 + phase) + 1.1 * Math.max(0, 1 - s / 0.6)
+                        + 0.7 * Math.max(0, 1 - (total - s) / 0.5)) / 16;
+                if (near[0] < wide) {
+                    double tube = Math.sqrt(Math.max(0, 1 - sq(near[0] / wide)));
+                    double at = (16 * s + 16 * near[0] * (wx > 0 ? 1 : -1) + phase) / turn, within = at - Math.floor(at);
+                    if (near[0] > wide - 1.0 / 16) {
+                        tile.set(u, v, 0, Tile.RIM, (float) s, 0);
+                        if (tile.n[c] > 0.6) {
+                            tile.h[c] = Float.NaN; // a ragged edge
+                        }
+                    } else if (within < 0.24) {
+                        tile.set(u, v, 0, Tile.RIM, (float) s, 0);
+                    } else {
+                        tile.set(u, v, 0, within > 0.34 && within < 0.52 && tube > 0.8 ? Tile.CREST : within < 0.66 ? Tile.BRIGHT
+                                : Tile.BODY, (float) s, 1 + (int) Math.floorMod((long) Math.floor(at), 3L));
+                    }
                 }
             }
         }
@@ -151,13 +172,14 @@ public final class Looks {
                             if (u < 0 || v < 0 || u > 15 || v > 15 || tile.has(v * 16 + u) || d > wide / 2 + 0.25) {
                                 continue;
                             }
-                            tile.set(u, v, family != WEB ? 1 : 0, q > reach - 1.5 || d > wide / 2 - 0.2 && wide > 1.4 ? Tile.RIM
+                            tile.set(u, v, 0, q > reach - 1.5 || d > wide / 2 - 0.2 && wide > 1.4 ? Tile.RIM
                                     : Tile.BODY, s, 0);
                         }
                     }
                 }
             }
         }
+        tiles.values().removeIf(tile -> !runTiles.contains(tile) && !java.util.stream.IntStream.range(0, 256).anyMatch(tile::has));
         return new ArrayList<>(tiles.values());
     }
 
@@ -188,42 +210,6 @@ public final class Looks {
             }
         }
         return tile;
-    }
-
-    /**
-     * The web wound over a held heart (the events' grip, the owner's pick, 2026-11-28): flat threads running
-     * diagonally over every open face of the block at ({@code x, y, z}), two ways crossing, each thread its own width
-     * and wavering, one thread going on round the block's edges. {@link Tile#group} is one more than the boil a
-     * thread hangs on (of {@code holds}): it tears when that many have burst.
-     */
-    public static List<Tile> wrap(int x, int y, int z, int holds, long seed) {
-        Random random = new Random(seed ^ 0x57524150L);
-        double[] gap = {5.6 + 2 * random.nextDouble(), 5.6 + 2 * random.nextDouble()};
-        double[] phase = {random.nextDouble() * 8, random.nextDouble() * 8};
-        List<Tile> tiles = new ArrayList<>();
-        double[] p = new double[3];
-        for (int side = 1; side < 6; side++) {
-            Tile tile = new Tile(x, y, z, side, true);
-            for (int c = 0; c < 256; c++) {
-                tile.point((c & 15) + 0.5, (c >> 4) + 0.5, 0, p);
-                for (int k = 0; k < 2; k++) {
-                    double zed = k == 0 ? p[2] : -p[2];
-                    double across = (p[0] + p[1] + zed) * 16 / 1.732, along = (p[0] - p[1]) * 16 / 1.414;
-                    double at = (across + 1.1 * wobble(along * 0.21 + 9 * k + phase[k])) / gap[k] + phase[k];
-                    long thread = (long) Math.floor(at);
-                    double within = (at - thread) * gap[k], wide = 2.1 + 1.3 * Tile.unit(thread, k, seed);
-                    if (within >= wide) {
-                        continue;
-                    }
-                    boolean crossing = tile.has(c);
-                    int owner = (int) (Tile.unit(thread, k + 2, seed) * Math.max(1, holds));
-                    tile.set(c & 15, c >> 4, 0, crossing ? Tile.CREST : within < 0.75 || within > wide - 0.75 ? Tile.RIM
-                            : Tile.BRIGHT, 0, 1 + owner); // dark-edged, to stand off the heart's own red
-                }
-            }
-            tiles.add(tile);
-        }
-        return tiles;
     }
 
     /**
@@ -358,6 +344,46 @@ public final class Looks {
 
     /** What a texel of the smear is, by its tone ({@link WallSmear#DARK}, {@link WallSmear#FLESH}, {@link WallSmear#LIGHT}). */
     private static final byte[] SMEAR_ROLE = {Tile.SHADE, Tile.BODY, Tile.BRIGHT};
+
+    /**
+     * How far the point ({@code x, y, z}) lies from {@code line} ({@code into[0]}, blocks) and how far along the line
+     * the nearest point of it is ({@code into[1]}; {@code starts}: where each of its stretches starts along it).
+     */
+    private static void nearest(double[] line, double[] starts, double x, double y, double z, double[] into) {
+        double best = Double.MAX_VALUE, at = 0;
+        for (int i = 0; i + 5 < line.length; i += 3) {
+            double ax = line[i], ay = line[i + 1], az = line[i + 2];
+            double dx = line[i + 3] - ax, dy = line[i + 4] - ay, dz = line[i + 5] - az, len = dx * dx + dy * dy + dz * dz;
+            double t = len < 1e-9 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy + (z - az) * dz) / len));
+            double d = sq(x - ax - t * dx) + sq(y - ay - t * dy) + sq(z - az - t * dz);
+            if (d < best) {
+                best = d;
+                at = starts[i / 3] + t * Math.sqrt(len);
+            }
+        }
+        into[0] = Math.sqrt(best);
+        into[1] = at;
+    }
+
+    /** What pushes a sinew off its line at {@code p}, about -1 to 1: a slow wander and a quicker one over it. */
+    private static double push(double[] p, int salt) {
+        return 2 * (noise(p[0] * 0.5, p[1] * 0.5, p[2] * 0.5, salt) - 0.5) + 0.7 * (noise(p[0] * 1.3, p[1] * 1.3, p[2] * 1.3, salt + 9) - 0.5);
+    }
+
+    /** A smooth number of a place, 0 to 1, changing over about a block of ({@code x, y, z}). */
+    static double noise(double x, double y, double z, int salt) {
+        long a = (long) Math.floor(x), b = (long) Math.floor(y), c = (long) Math.floor(z);
+        double fx = x - a, fy = y - b, fz = z - c;
+        fx = fx * fx * (3 - 2 * fx);
+        fy = fy * fy * (3 - 2 * fy);
+        fz = fz * fz * (3 - 2 * fz);
+        double sum = 0;
+        for (int k = 0; k < 8; k++) {
+            sum += Tile.unit(a + (k & 1) + 7919L * salt, b + (k >> 1 & 1), c + (k >> 2))
+                    * ((k & 1) == 0 ? 1 - fx : fx) * ((k >> 1 & 1) == 0 ? 1 - fy : fy) * ((k >> 2) == 0 ? 1 - fz : fz);
+        }
+        return sum;
+    }
 
     /** A smooth wobble, -1 to 1, along {@code t}. */
     static double wobble(double t) {

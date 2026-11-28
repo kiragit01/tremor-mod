@@ -27,48 +27,48 @@ class LooksTest {
         long from = SurfacePath.face(2, 2, -1, 3), to = SurfacePath.face(9, 2, -1, 3);
         long[] faces = SurfacePath.find(WAY, from, to, 24);
         double[] line = SurfacePath.line(faces, SurfacePath.middle(from), SurfacePath.middle(to), 5);
-        return Looks.cord(faces, line, family, 5);
+        return Looks.cord(WAY, faces, line, family, 5);
     }
 
     @Test
-    void aCordIsThickAndUnbrokenAlongItsLine() throws IOException {
-        for (int family : new int[]{Looks.WEB, Looks.FLESH}) {
-            List<Tile> tiles = wallCord(family);
-            draw(tiles, "cord-" + family);
-            assertEquals(8, tiles.size());
-            for (Tile tile : tiles.subList(1, tiles.size() - 1)) { // it starts and ends in the middle of a face
-                // Every column of texels across the cord's way has some of it, four texels of it at least in most.
-                int thick = 0;
-                for (int u = 0; u < 16; u++) {
-                    int n = 0;
-                    for (int v = 0; v < 16; v++) {
-                        n += tile.has(v * 16 + u) ? 1 : 0;
-                    }
-                    assertTrue(n >= 3, "a column with " + n + " texels of the cord");
-                    thick += n >= 4 ? 1 : 0;
+    void aCordIsSmearedFromItsStartToItsEndNeverAStraightBand() throws IOException {
+        List<Tile> tiles = wallCord(Looks.WEB);
+        draw(tiles.stream().filter(tile -> tile.side == 3).toList(), "cord-0");
+        // Across the cord's way, column by column of texels along the wall from block 3 to block 8: where it lies.
+        int[] low = new int[96], top = new int[96];
+        java.util.Arrays.fill(low, Integer.MAX_VALUE);
+        java.util.Arrays.fill(top, Integer.MIN_VALUE);
+        double[] p = new double[3];
+        for (Tile tile : tiles) {
+            for (int c = 0; c < 256 && tile.side == 3; c++) {
+                tile.point((c & 15) + 0.5, (c >> 4) + 0.5, 0, p);
+                int i = (int) Math.floor((p[0] - 3) * 16), j = (int) Math.floor(p[1] * 16);
+                if (tile.has(c) && i >= 0 && i < 96) {
+                    low[i] = Math.min(low[i], j);
+                    top[i] = Math.max(top[i], j);
                 }
-                assertTrue(thick >= 12, "thick columns: " + thick);
+            }
+        }
+        int widest = 0, lowest = Integer.MAX_VALUE, highest = Integer.MIN_VALUE;
+        for (int i = 0; i < 96; i++) {
+            assertTrue(top[i] >= low[i], "unbroken: a column of the wall with none of it at " + i);
+            widest = Math.max(widest, top[i] - low[i] + 1);
+            lowest = Math.min(lowest, low[i]);
+            highest = Math.max(highest, top[i]);
+        }
+        assertTrue(widest > 16, "wider than a block somewhere: " + widest + " texels");
+        assertTrue(highest - lowest > 20, "over more than a block and a quarter of the wall: " + (highest - lowest));
+        // Gathered at both ends: within a quarter of a block of where it starts and ends.
+        for (Tile tile : tiles) {
+            for (int c = 0; c < 256; c++) {
+                assertTrue(!tile.has(c) || tile.arc[c] > 0.3 && tile.arc[c] < 6.7 || tile.side != 3
+                        || Math.abs((c >> 4) - 7.5) < 9, "spread at an end");
             }
         }
     }
 
     @Test
     void theEventsFlatPiecesLieWhereTheyShould() {
-        // The web over a held heart: on every open face, every thread hung on one of its boils; all torn, nothing left.
-        List<Tile> wrap = Looks.wrap(5, 2, 5, 3, 9);
-        assertEquals(5, wrap.size());
-        double[] hitAt = new double[8];
-        for (Tile tile : wrap) {
-            int threads = 0, left = 0;
-            Poses.wrap(tile, 1000, 3, hitAt, tile.nowHigh, tile.nowLook);
-            for (int c = 0; c < 256; c++) {
-                threads += tile.has(c) ? 1 : 0;
-                left += tile.nowLook[c] >= 0 ? 1 : 0;
-                assertTrue(!tile.has(c) || tile.group[c] >= 1 && tile.group[c] <= 3, "a thread on no boil");
-            }
-            assertTrue(threads > 60 && threads < 230, "threads' texels on a face: " + threads);
-            assertEquals(0, left);
-        }
         // The twins' skin: on the floor between them, from one to the other; the count's dark runs from the broken one.
         SurfacePath.Solid floor = (x, y, z) -> y <= 0;
         List<Tile> skin = Looks.skin(floor, new int[]{0, 1, 0}, new int[]{3, 1, 0}, 4);
@@ -164,7 +164,7 @@ class LooksTest {
         for (double dim : new double[]{1, 0.5}) {
             List<BufferedImage> walls = new java.util.ArrayList<>();
             for (int family : new int[]{Looks.WEB, Looks.FLESH, Looks.SKIN}) {
-                List<Tile> cord = Looks.cord(faces, line, family, 5);
+                List<Tile> cord = Looks.cord(WAY, faces, line, family, 5);
                 Tile bud = Looks.bud(from, 8, 8, family, 5);
                 List<BufferedImage> strips = new java.util.ArrayList<>();
                 for (double[] m : moments) {

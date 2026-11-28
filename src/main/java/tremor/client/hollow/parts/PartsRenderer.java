@@ -53,8 +53,8 @@ public final class PartsRenderer {
      * 4 adds a twentieth, this an eighth.
      */
     static final int LIGHT_FLOOR = 8;
-    /** An ear's membrane lies this high over its floor (blocks). */
-    static final double DRUM_TOP = 0.3;
+    /** The rings of an ear that hears run this high over its floor (blocks): on it. */
+    static final double DRUM_TOP = 0.02;
     /** Paint lies this far off its face (blocks), more far off; what is lit from within shows this much farther in the fog. */
     private static final float LIFT = 0.004f, LIFT_DISTANCE = 16, LIGHT_REACH = 1.3f;
     private static final double FAR = 48;
@@ -82,14 +82,11 @@ public final class PartsRenderer {
         double length, reach;
         /** What shuts a way (a throat, a plug, a veil): its lumps at rest ({@link EventLooks#wall}). */
         float[][] lumps;
-        /** The rock nearest it: what its lumps are drawn in under the dev switch ({@link EventLooks#ROCK}). */
-        net.minecraft.world.level.block.state.BlockState rock;
+        /** A grip's tentacle: its blocks at rest ({@link EventLooks#tentacle}). */
+        float[][] chain;
         /** The twins' skin on the floor between them, and how far apart they stand (blocks). */
         List<Tile> skin = List.of();
         double span;
-        /** A held heart's web: when this client saw each of its boils burst (game time), and how many so far. */
-        final double[] hitAt = new double[8];
-        int hitsSeen;
     }
 
     private static final Map<Integer, Built> BUILT = new HashMap<>();
@@ -214,7 +211,7 @@ public final class PartsRenderer {
         built.lumps = null;
         built.skin = List.of();
         built.span = 0;
-        built.hitsSeen = 0;
+        built.chain = null;
         long seed = geom.getLong("seed");
         int kind = part.kind();
         boolean self = geom.getBoolean("self");
@@ -226,18 +223,19 @@ public final class PartsRenderer {
             double[] line = SurfacePath.line(faces, SurfacePath.point(face, cu, cv),
                     new double[]{geom.getDouble("ex"), geom.getDouble("ey"), geom.getDouble("ez")}, seed);
             if (!self) { // a knot has no cord of its own: its ear's runs to it
-                built.cord = Looks.cord(faces, line, built.cordFamily, seed, geom.contains("swell") ? geom.getDouble("swell") : 0.7);
+                BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+                built.cord = Looks.cord((x, y, z) -> level.getBlockState(at.set(x, y, z)).isSolidRender(level, at), faces, line,
+                        built.cordFamily, seed, geom.contains("swell") ? geom.getDouble("swell") : 0.7);
             }
             built.length = SurfacePath.length(line);
+            if (geom.getBoolean("tentacle")) {
+                built.chain = EventLooks.tentacle(faces, line, geom, seed);
+            }
             if (kind == HollowPart.BUD) {
                 built.body = List.of(self ? Looks.pit(face, cu, cv, seed, 4.4, 1, 0)
                         : Looks.bud(face, cu, cv, built.family, seed, geom.contains("size") ? geom.getDouble("size") : 1));
             } else if (kind == HollowPart.PLATE) {
-                // Its mouth's length on the face's grid, as its lips lie in the world.
-                Tile on = Tile.on(face);
-                double turn = EventLooks.mouthTurn(seed);
-                double[] a = on.uv(0, 0, 0), b = on.uv(Math.cos(turn), 0, Math.sin(turn));
-                built.body = List.of(Looks.pit(face, 8, 8, seed, 6.2, 0.62, Math.atan2(b[1] - a[1], b[0] - a[0])));
+                built.body = List.of(slit(face, seed)); // a trap tied to a plug
             } else if (kind == HollowPart.EAR) {
                 built.body = List.of(Looks.drum(SurfacePath.x(face), SurfacePath.y(face) + 1, SurfacePath.z(face), DRUM_TOP));
             } else if (kind == HollowPart.TWIN && geom.contains("a")) {
@@ -250,24 +248,16 @@ public final class PartsRenderer {
                 }
                 built.span = Math.hypot(b.getX() - a.getX(), b.getZ() - a.getZ());
             }
-        } else if (kind == HollowPart.PLATE && geom.getBoolean("trap")) {
-            long face = geom.getLong("face"); // a trap: the dark slit its lips lie round, no cord
-            Tile on = Tile.on(face);
-            double turn = EventLooks.mouthTurn(seed);
-            double[] a = on.uv(0, 0, 0), b = on.uv(Math.cos(turn), 0, Math.sin(turn));
-            built.body = List.of(Looks.pit(face, 8, 8, seed, 5.6, 0.5, Math.atan2(b[1] - a[1], b[0] - a[0])));
+        } else if (kind == HollowPart.PLATE) {
+            built.body = List.of(slit(geom.getLong("face"), seed)); // a trap by itself, no cord
         } else if (kind == HollowPart.PLUG && geom.contains("cells")) {
             built.lumps = geom.getBoolean("throat") ? EventLooks.throat(geom.getIntArray("cells"), geom.getInt("way"), seed)
                     : EventLooks.wall(geom.getIntArray("cells"), geom.getInt("way"), seed, true, geom.getBoolean("veil") ? 0.6 : 1,
                     geom.getBoolean("veil") ? 0.5 : 1);
-            built.rock = rockNear(level, part.blockPosition());
             boolean alongX = SurfacePath.DX[geom.getInt("way")] != 0;
             for (float[] lump : built.lumps) { // how far from its middle it reaches: it withers open that far
                 built.span = Math.max(built.span, Math.hypot(lump[0] - (alongX ? part.getZ() : part.getX()), lump[1] - part.getY()));
             }
-        } else if (kind == HollowPart.HOLD && geom.contains("heart")) {
-            BlockPos heart = part.heart();
-            built.body = Looks.wrap(heart.getX(), heart.getY(), heart.getZ(), geom.getInt("holds"), seed ^ heart.asLong());
         }
         built.reach = Looks.reach(built.body);
         if (built.lumps != null) {
@@ -278,12 +268,21 @@ public final class PartsRenderer {
         return built;
     }
 
+    /** The dark slit a trap's lips lie round on {@code face}: its length on the face's grid as the lips lie in the world. */
+    private static Tile slit(long face, long seed) {
+        Tile on = Tile.on(face);
+        double turn = EventLooks.mouthTurn(seed);
+        double[] a = on.uv(0, 0, 0), b = on.uv(Math.cos(turn), 0, Math.sin(turn));
+        return Looks.pit(face, 8, 8, seed, 5.6, 0.5, Math.atan2(b[1] - a[1], b[0] - a[0]));
+    }
+
     private static void draw(VertexConsumer out, ClientLevel level, HollowPart part, double now, Vec3 cam, boolean lit) {
         Built built = built(level, part);
         boolean skin = built.family == Looks.SKIN;
         int kind = part.kind();
         // Its blocks within sight of this pass at the most (a plug's spread over its cells, a knot's tick dropping).
-        if (Math.sqrt(part.distanceToSqr(cam)) - (kind == HollowPart.PLUG ? built.span : 3) - 1.5 <= (lit ? litFar : seenFar)) {
+        if (Math.sqrt(part.distanceToSqr(cam)) - (kind == HollowPart.PLUG ? built.span : built.chain != null ? built.length + 1 : 3)
+                - 1.5 <= (lit ? litFar : seenFar)) {
             EventLooks.draw(level, part, built, now, cam);
         }
         if (!lit && !built.skin.isEmpty()) {
@@ -299,12 +298,6 @@ public final class PartsRenderer {
         if (lit && !built.skin.isEmpty()) {
             for (Tile tile : built.skin) {
                 emit(out, level, tile, cam, true, -1, false); // as it stands since the pass before
-            }
-        }
-        if (kind == HollowPart.HOLD) {
-            built.hitsSeen = Math.min(built.hitsSeen, part.hits()); // mended
-            while (built.hitsSeen < Math.min(part.hits(), built.hitAt.length)) {
-                built.hitAt[built.hitsSeen++] = now;
             }
         }
         boolean self = part.geom().getBoolean("self");
@@ -354,8 +347,6 @@ public final class PartsRenderer {
                 Poses.pit(tile, now, -1, part.since(), tile.nowHigh, tile.nowLook);
             } else if (kind == HollowPart.EAR) {
                 Poses.drum(tile, part.since() && !part.gone() ? part.sinceHit(now) : -1, tile.nowHigh, tile.nowLook);
-            } else if (kind == HollowPart.HOLD) {
-                Poses.wrap(tile, now, part.gone() ? built.hitAt.length : built.hitsSeen, built.hitAt, tile.nowHigh, tile.nowLook);
             }
         }
         for (Tile tile : built.body) {

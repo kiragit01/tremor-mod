@@ -59,34 +59,36 @@ class TwinsTest {
     }
 
     @Test
-    void theSlotOfTheWayRoundIsTooLowToPassAndTooLongToReachThrough() {
+    void theWayRoundIsStoppedByOneBlockSeenOverAndWalkedRoundToATwinOnTheFloor() {
         TwinWays.Plan round = TwinWays.plan(TwinWays.Way.ROUND, 0);
         Set<String> dug = new HashSet<>();
         round.dug().forEach(c -> dug.add(key(c)));
         int[] t = round.twin();
-        int slot = 0;
-        for (int f = t[0] - 1; dug.contains(key(new int[]{f, 0, 1})) && !dug.contains(key(new int[]{f, 0, 0})); f--) {
-            slot++;
+        assertEquals(0, t[2], "the twin on the tunnel's floor");
+        // Straight on from the mouth: one block of rock in the way, open over it, and past it two high to the twin.
+        assertTrue(dug.contains(key(new int[]{1, 0, 0})) && !dug.contains(key(new int[]{2, 0, 0}))
+                && dug.contains(key(new int[]{2, 0, 1})), "one block, seen over");
+        for (int f = 3; f < t[0]; f++) {
+            assertTrue(dug.contains(key(new int[]{f, 0, 0})) && dug.contains(key(new int[]{f, 0, 1})), "the tunnel at " + f);
         }
-        assertTrue(slot >= 5, "a hand reaches 4.5 blocks: " + slot);
-        // The way round: from the mouth's cell on, every dug cell two high is joined to the next, to beside the twin.
-        Set<String> seen = new HashSet<>();
+        assertTrue(t[0] - 3 >= 3, "a tunnel to walk, not a niche");
+        // The way round: over cells dug two high, each joined to the next, from the mouth to beside the twin.
+        java.util.Map<String, Integer> steps = new java.util.HashMap<>();
         java.util.ArrayDeque<int[]> open = new java.util.ArrayDeque<>();
         open.add(new int[]{1, 0, 0});
-        int[] far = null;
+        steps.put(key(new int[]{1, 0, 0}), 1);
         while (!open.isEmpty()) {
             int[] c = open.poll();
-            if (!dug.contains(key(c)) || !dug.contains(key(new int[]{c[0], c[1], 1})) || !seen.add(key(c))) {
-                continue;
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int[] n = {c[0] + d[0], c[1] + d[1], 0};
+                if (dug.contains(key(n)) && dug.contains(key(new int[]{n[0], n[1], 1})) && !steps.containsKey(key(n))) {
+                    steps.put(key(n), steps.get(key(c)) + 1);
+                    open.add(n);
+                }
             }
-            far = c[0] == t[0] && Math.abs(c[1] - t[1]) == 1 ? c : far;
-            open.add(new int[]{c[0] + 1, c[1], 0});
-            open.add(new int[]{c[0] - 1, c[1], 0});
-            open.add(new int[]{c[0], c[1] + 1, 0});
-            open.add(new int[]{c[0], c[1] - 1, 0});
         }
-        assertTrue(far != null, "the way round comes out beside the twin");
-        assertEquals(round.steps(), seen.size(), "its count is its walk");
+        Integer walked = steps.get(key(new int[]{t[0] - 1, 0, 0}));
+        assertEquals(round.steps(), walked, "the count goes by the real walk");
     }
 
     @Test

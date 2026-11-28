@@ -1,0 +1,170 @@
+# proto/hollowlooks4: the stills of the fourth round of the hollow events' looks (the default world, seed 1337, real
+# terrain, the hollow's own light, survival, the HUD on). Hollow 1 (the tied trap, the grip, the knot for its ear):
+# t_far, t_plug (the trap in the floor, its smeared cord, its plug), t_sprung, t_open (a stick thrown onto it: the plug
+# opens); g_far, g_heart (the heart in tentacles of blocks), g_boil1, g_boil2 (where its two boils sit), g_wither (the
+# first tentacle gone), g_free, g_gone (the heart mined: the rock it touched); e_0, e_8, e_16 (the ear: feelers, a
+# horn, a shell), e_heard. Hollow 2 (the twins' round way): r_mouth (over the one block down the tunnel to the twin),
+# r_back, r_heart (the cord between them, smeared).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowlooks4.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.stillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+config client:effects.hollowLook 0
+hud on
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd give @s minecraft:stick 4
+cmd tremor hollow events force plate grip knot
+log --- hollow 1 of 2: the tied trap, the grip, the ear
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 200
+log --- 1. the tied trap
+cmd tremor hollow events go 1 sense 2
+cmd tremor hollow events face 1 sense
+wait 70
+screenshot t_far
+cmd tremor hollow events go 1 sense 1
+cmd tremor hollow events face 1 answer
+wait 70
+screenshot t_plug
+cmd tremor hollow events face 1 sense
+wait 6
+hold drop 1
+wait 14
+screenshot t_sprung
+cmd tremor hollow events face 1 answer
+wait 50
+screenshot t_open
+cmd tremor hollow events
+log --- 2. the grip
+cmd tremor hollow events go 2 answer 5
+cmd tremor hollow events face 2 answer
+wait 70
+screenshot g_far
+cmd tremor hollow events go 2 answer 2
+cmd tremor hollow events face 2 answer
+wait 70
+screenshot g_heart
+cmd tremor hollow events go 2 boil1 1
+cmd tremor hollow events face 2 boil1
+wait 70
+screenshot g_boil1
+cmd tremor hollow events go 2 boil2 1
+cmd tremor hollow events face 2 boil2
+wait 70
+screenshot g_boil2
+cmd tremor hollow events go 2 boil1 0
+cmd tremor hollow events face 2 boil1
+wait 10
+hold attack 2
+wait 8
+cmd tremor hollow events face 2 boil1
+hold attack 2
+wait 8
+cmd tremor hollow events face 2 boil1
+hold attack 2
+wait 30
+screenshot g_slack
+cmd tremor hollow events go 2 answer 2
+cmd tremor hollow events face 2 answer
+wait 60
+screenshot g_wither
+cmd tremor hollow events go 2 boil2 0
+cmd tremor hollow events face 2 boil2
+wait 10
+hold attack 2
+wait 8
+cmd tremor hollow events face 2 boil2
+hold attack 2
+wait 8
+cmd tremor hollow events face 2 boil2
+hold attack 2
+wait 20
+cmd tremor hollow events go 2 answer 2
+cmd tremor hollow events face 2 answer
+wait 90
+screenshot g_free
+cmd tremor hollow events
+cmd tremor hollow events go 2 answer 1
+cmd tremor hollow events face 2 answer
+wait 10
+hold attack 120
+wait 130
+screenshot g_gone
+wait 60
+screenshot g_gone_later
+cmd tremor hollow events
+log --- 3. the ear
+cmd tremor hollow events go 3 sense 1
+cmd tremor hollow events face 3 sense
+wait 70
+screenshot e_0
+config client:effects.hollowLook 8
+wait 10
+screenshot e_8
+config client:effects.hollowLook 16
+wait 10
+screenshot e_16
+config client:effects.hollowLook 0
+wait 10
+hold jump 2
+wait 12
+screenshot e_heard
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+cmd tremor hollow events force twins
+cmd tremor hollow events twins round
+log --- hollow 2 of 2: the twins' round way
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 240
+cmd tremor hollow events go 1 answer 0
+cmd tremor hollow events face 1 answer
+wait 70
+screenshot r_mouth
+cmd tremor hollow events go 1 answer 3
+cmd tremor hollow events face 1 answer
+wait 70
+screenshot r_back
+cmd tremor hollow events go 1 sense 2
+cmd tremor hollow events face 1 sense
+wait 70
+screenshot r_heart
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow events twins draw
+cmd tremor hollow events force draw

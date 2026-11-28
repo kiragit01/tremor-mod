@@ -13,7 +13,7 @@ public enum EventKind {
     OVERGROWN(1, 6, false, false),
     /** 7: a membrane of flesh in a short way through the rock; a blade cuts it open. */
     SEAM(1, 2, false, false),
-    /** 2: a plug held open while a plate before it is pressed; a thing laid on the plate sinks into it. */
+    /** 2: a plug across the way tied by a cord to a trap before it ({@link Trap#tied}); the trap sprung, it opens. */
     PLATE(2, 8, false, false),
     /** 3: an ear on the floor; heard, a throat of flesh shuts the way ahead; three blows at its root open it. */
     THROAT(3, 5, false, false),
