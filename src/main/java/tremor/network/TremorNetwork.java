@@ -10,8 +10,9 @@ public final class TremorNetwork {
     // 50: the Depth's oil word tells its body and stains only when they change (same); 51: the Depth's looks the game
     // does not use gone (the 1:8 model's payload, the eye's width, the skins', maws' and oil's looks); 52: the Awakening's
     // word without the swallow's looks, the bog's puddle word gone; 53: a sleuth's word tells its point in the world (on
-    // walls and roofs too); 54: a membrane's look may carry the seam's old test look (Membrane.STEPPED)
-    private static final String PROTOCOL = "54";
+    // walls and roofs too); 54: a membrane's look may carry the seam's old test look (Membrane.STEPPED); 55: one sleuths'
+    // word a tick to each player for all of them, packed small (Compact)
+    private static final String PROTOCOL = "55";
 
     private TremorNetwork() {
     }

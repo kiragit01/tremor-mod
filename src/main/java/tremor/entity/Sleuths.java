@@ -263,6 +263,58 @@ public final class Sleuths {
             }
         }
         all.removeIf(s -> tick(level, view, random, s, takeable, now));
+        send(level, all, now);
+    }
+
+    /** A sleuth gone this tick ({@link SleuthLook#gone}): told to the players near in this tick's word. */
+    private record Gone(int id, double x, double y, double z) {
+    }
+
+    private static final List<Gone> GONE = new ArrayList<>();
+
+    static void gone(int id, PoliceRules.Dust d) {
+        GONE.add(new Gone(id, d.x(), d.y(), d.z()));
+    }
+
+    /**
+     * This tick's word to each player ({@link tremor.network.TremorSleuthPayload}): where the sleuths within the sync
+     * range of them are, every other tick as it always was (the clients draw them two ticks behind, moving between the
+     * last two), and which are gone; one word for all of them (it was a word for each).
+     */
+    private static void send(ServerLevel level, List<Sleuth> all, long now) {
+        boolean where = now % 2 == 0;
+        if (!where && GONE.isEmpty()) {
+            return;
+        }
+        double range = tremor.config.TremorConfig.COMMON.syncRange.get(), range2 = range * range;
+        for (ServerPlayer player : level.players()) {
+            int[] ids = new int[where ? all.size() : 0];
+            double[] points = new double[ids.length * 3];
+            int n = 0;
+            for (int i = 0; i < ids.length; i++) {
+                Sleuth s = all.get(i);
+                PoliceRules.Dust d = s.dust;
+                if (player.distanceToSqr(d.x(), d.y(), d.z()) <= range2) {
+                    ids[n] = s.look.pixel();
+                    points[3 * n] = d.x();
+                    points[3 * n + 1] = d.y();
+                    points[3 * n + 2] = d.z();
+                    n++;
+                }
+            }
+            int[] gone = GONE.stream().filter(g -> player.distanceToSqr(g.x(), g.y(), g.z()) <= range2)
+                    .mapToInt(Gone::id).toArray();
+            if (n > 0 || gone.length > 0) {
+                tremor.network.TremorSleuthPayload word = new tremor.network.TremorSleuthPayload(now,
+                        player.getBlockX(), player.getBlockY(), player.getBlockZ(), java.util.Arrays.copyOf(ids, n),
+                        java.util.Arrays.copyOf(points, 3 * n), gone);
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, word);
+                if (TALLY) {
+                    tally(player, word);
+                }
+            }
+        }
+        GONE.clear();
     }
 
     /** One tick of a sleuth; true once it is gone. */
@@ -270,20 +322,20 @@ public final class Sleuths {
                                 List<ServerPlayer> takeable, long now) {
         PoliceRules.Dust d = s.dust;
         if (!level.isLoaded(new BlockPos(d.bx(), d.by(), d.bz()))) {
-            s.look.gone(level, d);
+            s.look.gone(d);
             return true; // left behind in a chunk that unloaded
         }
         TremorEntity owner = s.owner.entity();
         if (now >= s.until || owner == null || !TremorManager.runtimes(level).contains(s.owner)) {
             SleuthLook.puff(level, d, 3); // a last little puff of dust where it was
-            s.look.gone(level, d);
+            s.look.gone(d);
             return true;
         }
         for (ServerPlayer player : takeable) {
             if (d.face() == PoliceRules.UP ? PoliceRules.underFeet(d.x(), d.by(), d.z(), player.getX(), player.getY(),
                     player.getZ()) : PoliceRules.touches(d.x(), d.y(), d.z(), player.getX(), player.getY(), player.getZ(),
                     player.getBbWidth(), player.getBbHeight())) {
-                s.look.gone(level, d);
+                s.look.gone(d);
                 goOff(level, s, player);
                 return true;
             }
@@ -325,27 +377,39 @@ public final class Sleuths {
         return RANDOMS.computeIfAbsent(level, key -> new SplittableRandom(level.getRandom().nextLong()));
     }
 
-    /** {@link #TALLY}: {@code payload} went to {@code player}; its bytes as the network writes it. */
-    static void tally(ServerPlayer player, tremor.network.TremorSleuthPayload payload) {
+    /**
+     * {@link #TALLY}: {@code payload} went to {@code player}; its bytes as the network writes it, and read back as a
+     * client over the network would (a single player's game passes the word as it is, never written).
+     */
+    private static void tally(ServerPlayer player, tremor.network.TremorSleuthPayload payload) {
         SCRATCH.clear();
         tremor.network.TremorSleuthPayload.STREAM_CODEC.encode(SCRATCH, payload);
         long[] sent = SENT.computeIfAbsent(player.getGameProfile().getName(), key -> new long[2]);
         sent[0] += SCRATCH.writerIndex() + FRAME;
         sent[1]++;
+        tremor.network.TremorSleuthPayload back = tremor.network.TremorSleuthPayload.STREAM_CODEC.decode(SCRATCH);
+        boolean same = back.gameTime() == payload.gameTime() && java.util.Arrays.equals(back.ids(), payload.ids())
+                && java.util.Arrays.equals(back.gone(), payload.gone()) && SCRATCH.readableBytes() == 0;
+        for (int i = 0; same && i < payload.points().length; i++) {
+            same = Math.abs(back.points()[i] - payload.points()[i]) <= 0.5 / tremor.network.Compact.STEPS + 1e-9;
+        }
+        if (!same) {
+            Tremor.LOGGER.error("A sleuths' word to {} read back otherwise than written", player.getGameProfile().getName());
+        }
     }
 
-    /** {@link #TALLY}: every {@value #TALLY_TICKS} ticks, what went to each player in them, a second. */
+    /** {@link #TALLY}: every {@value #TALLY_TICKS} ticks, what went to each player in them, a second (all levels). */
     private static void tallied(ServerLevel level) {
-        if (!TALLY || SENT.isEmpty() || level.getGameTime() % TALLY_TICKS != 0) {
+        if (!TALLY || SENT.isEmpty() || level.dimension() != net.minecraft.world.level.Level.OVERWORLD
+                || level.getGameTime() % TALLY_TICKS != 0) {
             return;
         }
         StringBuilder text = new StringBuilder();
         double seconds = TALLY_TICKS * TICK_SECONDS;
         SENT.forEach((name, sent) -> text.append(String.format(Locale.ROOT, "; to %s %.0f bytes a second in %.0f words",
                 name, sent[0] / seconds, sent[1] / seconds)));
-        List<Sleuth> all = SLEUTHS.get(level);
-        Tremor.LOGGER.info(String.format(Locale.ROOT, "Sleuths in %s: %d crawling%s", level.dimension().location(),
-                all == null ? 0 : all.size(), text));
+        Tremor.LOGGER.info(String.format(Locale.ROOT, "Sleuths: %d crawling%s",
+                SLEUTHS.values().stream().mapToInt(List::size).sum(), text));
         SENT.clear();
     }
 
