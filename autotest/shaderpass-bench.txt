@@ -1,0 +1,140 @@
+# shaderpass bench (2026-11-28): frame times under the owner's Complementary in three heavy scenes, each against the
+# same place without the mod's heavy part, the game held still for each pair where it can be:
+#   depth_void / depth_shells: the Depth's open water, no creature in sight, without and with the mod's water fog
+#        laid over the pack (effects.packWaterFog: the same stack of shells as the wasteland's haze now under a pack)
+#   depth_creature_46 / _52: the creature coming up and its eye, looking the way it comes (the pack's fog, default)
+#   sleuths_0 / sleuths_30: a torch-lit cave, empty and with 30 sleuths on its walls and roof within 20 blocks
+#   waste_calm / waste_wave: the wasteland (seed 3) in the calm and with the wave and its hills in sight
+# Run alone at his render distance: TREMOR_AUTOTEST_RD=32 tools/gradle-locked.sh runClientAutotest
+#   -Ptremor_autotest_script=shaderpass-bench.txt -Ptremor_autotest_timeout=1800 -Ptremor_shaders=true
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd difficulty normal
+cmd tremor lair clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode creative
+cmd effect clear @s
+cmd clear @s
+hud off
+fps 260
+
+log --- the Depth
+cmd tremor depth seed 7
+cmd tremor depth autopilot off
+cmd tremor depth film camera off
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd tp @s 0.5 110 0.5
+look 0 -60
+wait 20
+look 90 -60
+wait 20
+look 180 -60
+wait 20
+look 270 -60
+wait 20
+look 0 -89
+wait 20
+look 120 0
+cmd tremor depth at 18
+wait 60
+still on
+wait 20
+screenshot depth_void
+bench depth_void 100
+config client:effects.packWaterFog true
+wait 20
+screenshot depth_shells
+bench depth_shells 100
+config client:effects.packWaterFog false
+still off
+cmd tremor depth at 29
+waitfor 200 depth: APPROACH
+wait 320
+still on
+wait 20
+screenshot depth_creature_46
+bench depth_creature_46 100
+still off
+wait 120
+still on
+wait 20
+screenshot depth_creature_52
+bench depth_creature_52 100
+still off
+cmd tremor depth leave
+wait 100
+
+log --- the sleuths' cave
+cmd gamemode spectator
+cmd time set midnight
+cmd execute in minecraft:overworld run tp @s 2030.5 70 2030.5
+cmd forceload add 1984 1984 2079 2079
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 1996 26 1996 2064 64 2064 minecraft:stone
+cmd fill 2015 40 2015 2045 46 2045 minecraft:air
+cmd fill 2009 41 2020 2016 45 2040 minecraft:air
+cmd fill 2044 40 2024 2053 44 2036 minecraft:air
+cmd fill 2020 47 2021 2040 49 2039 minecraft:air
+cmd fill 2027 40 2027 2029 46 2029 minecraft:stone
+cmd setblock 2018 40 2018 minecraft:torch
+cmd setblock 2042 40 2042 minecraft:torch
+cmd setblock 2018 40 2042 minecraft:torch
+cmd setblock 2042 40 2018 minecraft:torch
+cmd kill @e[type=item]
+wait 40
+cmd tremor spawn 2034 39 2036
+cmd tremor ai off
+cmd gamemode creative
+cmd tp @s 2032.5 40 2032.5 -135 10
+wait 100
+waitchunks
+screenshot sleuths_0
+bench sleuths_0 100
+cmd tremor sleuths 30 20
+wait 200
+screenshot sleuths_30
+bench sleuths_30 100
+cmd tremor despawn all
+cmd forceload remove all
+cmd time set noon
+wait 20
+
+log --- the wasteland
+cmd execute in minecraft:overworld run tp @s 512.5 140 480.5
+waitchunks
+wait 60
+cmd tremor wasteland enter 3
+waitfor 400 wasteland: CALM
+waitchunks
+wait 60
+still on
+wait 20
+screenshot waste_calm
+bench waste_calm 100
+still off
+cmd tremor depth autopilot run
+waitfor 1200 wasteland: WAVE
+wait 100
+cmd tremor depth autopilot off
+release
+look 0 0
+wait 20
+still on
+wait 20
+screenshot waste_wave
+bench waste_wave 100
+still off
+cmd tremor wasteland leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 500.5 112 500.5
+hud on
+quit
