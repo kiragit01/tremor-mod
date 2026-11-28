@@ -11,8 +11,8 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
-import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.minecraftforge.client.event.RegisterDimensionSpecialEffectsEvent;
+import net.minecraftforge.client.event.ViewportEvent;
 import org.joml.Matrix4f;
 import tremor.Tremor;
 import tremor.wasteland.Wasteland;
@@ -25,7 +25,7 @@ import tremor.wasteland.Wasteland;
  * {@code tremor:wasteland} names these effects.
  */
 public final class WastelandSky extends DimensionSpecialEffects {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "wasteland");
+    public static final ResourceLocation ID = new ResourceLocation(Tremor.MODID, "wasteland");
     static final float HAZE_NEAR = 80;
     static final float HAZE_FAR = 220;
 
@@ -72,7 +72,7 @@ public final class WastelandSky extends DimensionSpecialEffects {
      * own: vanilla clears with the fog colour, after the colour events (the wave's rose-grey among them).
      */
     @Override
-    public boolean renderSky(ClientLevel level, int ticks, float partialTick, Matrix4f modelViewMatrix, Camera camera,
+    public boolean renderSky(ClientLevel level, int ticks, float partialTick, PoseStack poseStack, Camera camera,
                              Matrix4f projectionMatrix, boolean isFoggy, Runnable setupFog) {
         return true;
     }
@@ -85,7 +85,7 @@ public final class WastelandSky extends DimensionSpecialEffects {
 
     @Override
     public boolean renderClouds(ClientLevel level, int ticks, float partialTick, PoseStack poseStack, double camX,
-                                double camY, double camZ, Matrix4f modelViewMatrix, Matrix4f projectionMatrix) {
+                                double camY, double camZ, Matrix4f projectionMatrix) {
         return true;
     }
 

@@ -3,8 +3,8 @@ package tremor.client.wasteland;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.event.TickEvent;
 import tremor.network.TremorBellyPayload;
 import tremor.network.TremorWastelandPayload;
 import tremor.wasteland.Wasteland;
@@ -40,8 +40,11 @@ public final class BellyEndingClient {
         return light != null && mc.level != null && mc.level.dimension() == Wasteland.KEY ? light : null;
     }
 
-    public static void onPlayerTickPre(PlayerTickEvent.Pre event) {
-        if (state.phase() != TremorBellyPayload.RISE || !(event.getEntity() instanceof LocalPlayer player)) {
+    public static void onPlayerTickPre(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.START) {
+            return;
+        }
+        if (state.phase() != TremorBellyPayload.RISE || !(event.player instanceof LocalPlayer player)) {
             return;
         }
         liftTicks++;

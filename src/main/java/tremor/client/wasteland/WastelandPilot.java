@@ -2,7 +2,7 @@ package tremor.client.wasteland;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.minecraftforge.event.TickEvent;
 import tremor.network.TremorWastelandPayload;
 
 /**
@@ -81,7 +81,10 @@ public final class WastelandPilot {
         return way;
     }
 
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         int mode = tremor.client.depth.DepthClient.hunt().pilot();
