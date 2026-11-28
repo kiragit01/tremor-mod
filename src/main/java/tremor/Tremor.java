@@ -53,6 +53,7 @@ public final class Tremor {
 
         TremorNetwork.register();
         TremorSounds.register(modBus);
+        tremor.particle.TremorParticles.register(modBus);
         tremor.effect.TremorEffects.register(modBus);
         TremorBlocks.register(modBus);
         tremor.lair.LairEntities.register(modBus);

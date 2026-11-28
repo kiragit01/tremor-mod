@@ -21,6 +21,7 @@ import tremor.core.shape.HollowShape;
 import tremor.core.shape.Ripple;
 import tremor.core.shape.RippleParams;
 import tremor.network.TremorHollowStatePayload;
+import tremor.particle.TremorParticles;
 
 /**
  * The wake of the node's rings around the local player in the dark of the hollow (SPEC 9 phase 2: "по волне видно,
@@ -36,7 +37,8 @@ import tremor.network.TremorHollowStatePayload;
  *     <li>as the crest runs under the player, a puff of dust at the player's feet, and a faint thump that
  *     {@code tremor.client.sound.HollowSounds} plays ({@link #passes}).</li>
  * </ul>
- * The clouds are vanilla's poof (1.20.1 has no dust plume), not chips of the block:
+ * The clouds are a pale dust plume (1.21's, which 1.20.1 lacks: {@link TremorParticles#DUST_PLUME}), not chips of
+ * the block:
  * the renderer already kicks those up along the rings, and in the black fog they are as dark as the ground they come
  * off, while a pale cloud stands out against it a few blocks away. Where there is no light to see even a pale cloud
  * by (a copied cave without torches), some of the clouds come with a dim glint drawn at full brightness
@@ -266,7 +268,7 @@ public final class HollowWake {
             boolean openHere = open(level, pos);
             if (openAbove && !openHere) {
                 if (level.getBlockState(pos).isFaceSturdy(level, pos, Direction.UP)) {
-                    level.addParticle(ParticleTypes.POOF, x, y + 1 + CLEARANCE, z, dirX * DRIFT, 0,
+                    level.addParticle(TremorParticles.DUST_PLUME.get(), x, y + 1 + CLEARANCE, z, dirX * DRIFT, 0,
                             dirZ * DRIFT);
                     glint(level, x, y + 1 + CLEARANCE, z, dirX * DRIFT, 0, dirZ * DRIFT);
                 }
@@ -311,7 +313,7 @@ public final class HollowWake {
         Vec3 q = p.add(out);
         pos.set(Mth.floor(q.x()), Mth.floor(q.y()), Mth.floor(q.z()));
         if (open(level, pos)) {
-            level.addParticle(ParticleTypes.POOF, q.x(), q.y(), q.z(), out.x() * DRIFT, out.y() * DRIFT,
+            level.addParticle(TremorParticles.DUST_PLUME.get(), q.x(), q.y(), q.z(), out.x() * DRIFT, out.y() * DRIFT,
                     out.z() * DRIFT);
             glint(level, q.x(), q.y(), q.z(), out.x() * DRIFT, out.y() * DRIFT, out.z() * DRIFT);
         }
@@ -351,7 +353,7 @@ public final class HollowWake {
         for (int i = 0; i < count; i++) {
             double x = player.getX() + (random.nextDouble() * 2 - 1) * PUFF_SPREAD;
             double z = player.getZ() + (random.nextDouble() * 2 - 1) * PUFF_SPREAD;
-            level.addParticle(ParticleTypes.POOF, x, below.getY() + 1 + CLEARANCE, z, dirX * DRIFT, 0,
+            level.addParticle(TremorParticles.DUST_PLUME.get(), x, below.getY() + 1 + CLEARANCE, z, dirX * DRIFT, 0,
                     dirZ * DRIFT);
         }
     }
