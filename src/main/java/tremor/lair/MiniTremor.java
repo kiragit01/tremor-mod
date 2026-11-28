@@ -95,8 +95,8 @@ public final class MiniTremor extends Crawler {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(STATE, UNDER);
+    protected void defineSynchedData() {
+        this.entityData.define(STATE, UNDER);
     }
 
     @Override

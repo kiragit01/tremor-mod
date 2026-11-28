@@ -64,24 +64,24 @@ public final class ThumperBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    public void load(CompoundTag tag) {
+        super.load(tag);
         stroke = tag.contains("stroke") ? tag.getLong("stroke") : NEVER;
         since = tag.contains("since") ? tag.getLong("since") : NEVER;
         called = tag.contains("called") ? tag.getLong("called") : NEVER;
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
         tag.putLong("stroke", stroke);
         tag.putLong("since", since);
         tag.putLong("called", called);
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveWithoutMetadata(registries);
+    public CompoundTag getUpdateTag() {
+        return saveWithoutMetadata();
     }
 
     @Override

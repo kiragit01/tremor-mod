@@ -1,6 +1,5 @@
 package tremor.block;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
@@ -22,7 +21,6 @@ import tremor.core.lair.Grip;
  * then it is as it was.
  */
 public final class LairGripBlock extends Block {
-    public static final MapCodec<LairGripBlock> CODEC = simpleCodec(LairGripBlock::new);
     /** How this point of a finger looks: {@link Grip#WHOLE}, {@link Grip#MARKED}, {@link Grip#LIT}, {@link Grip#BURST}. */
     public static final IntegerProperty CRACK = IntegerProperty.create("crack", Grip.WHOLE, Grip.BURST);
     /** What part of the finger: {@link Grip#ROOT}, {@link Grip#FOOT}, {@link Grip#KNUCKLE}, {@link Grip#TIP}. */
@@ -41,18 +39,13 @@ public final class LairGripBlock extends Block {
     }
 
     @Override
-    protected RenderShape getRenderShape(BlockState state) {
+    public RenderShape getRenderShape(BlockState state) {
         return RenderShape.INVISIBLE;
     }
 
     @Override
-    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return state.getValue(KIND) == Grip.ROOT ? ROOT : POINT;
-    }
-
-    @Override
-    protected MapCodec<LairGripBlock> codec() {
-        return CODEC;
     }
 
     @Override

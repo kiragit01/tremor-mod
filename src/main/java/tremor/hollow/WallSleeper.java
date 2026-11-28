@@ -63,11 +63,11 @@ public final class WallSleeper extends Entity {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(FACING, Direction.NORTH.get2DDataValue());
-        builder.define(REACH, 1f);
-        builder.define(WOKE, -100_000);
-        builder.define(FLINCHED, -100_000);
+    protected void defineSynchedData() {
+        this.entityData.define(FACING, Direction.NORTH.get2DDataValue());
+        this.entityData.define(REACH, 1f);
+        this.entityData.define(WOKE, -100_000);
+        this.entityData.define(FLINCHED, -100_000);
     }
 
     /** Puts it at {@code floor} (the floor of the way in front of the wall, the middle of the wall's face). */

@@ -4,7 +4,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.fluids.FluidType;
+import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
+import net.minecraftforge.fluids.FluidType;
 
 /**
  * The oil's type: bodies move through it as through water (vanilla's water branch of {@code LivingEntity.travel}),
@@ -21,6 +22,12 @@ public class OilType extends FluidType {
 
     public OilType(Properties properties) {
         super(properties);
+    }
+
+    /** Called on the client only: its looks ({@code tremor.client.OilClient}; NeoForge registers them by an event). */
+    @Override
+    public void initializeClient(java.util.function.Consumer<IClientFluidTypeExtensions> consumer) {
+        consumer.accept(tremor.client.OilClient.extensions());
     }
 
     @Override

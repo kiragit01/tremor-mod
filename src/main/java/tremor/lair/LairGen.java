@@ -1,5 +1,7 @@
 package tremor.lair;
 
+import net.minecraftforge.registries.RegistryObject;
+import net.minecraftforge.event.TickEvent;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -13,16 +15,14 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.registries.DeferredRegister;
 import tremor.Tremor;
 import tremor.core.lair.LairShape;
 import tremor.core.math.SeedMix;
@@ -39,12 +39,12 @@ public final class LairGen {
             Tremor.MODID);
     private static final DeferredRegister<StructurePieceType> PIECES = DeferredRegister.create(Registries.STRUCTURE_PIECE,
             Tremor.MODID);
-    public static final DeferredHolder<StructureType<?>, StructureType<LairStructure>> TYPE = TYPES.register("lair",
+    public static final RegistryObject<StructureType<LairStructure>> TYPE = TYPES.register("lair",
             () -> () -> LairStructure.CODEC);
-    public static final DeferredHolder<StructurePieceType, StructurePieceType> PIECE = PIECES.register("lair",
+    public static final RegistryObject<StructurePieceType> PIECE = PIECES.register("lair",
             () -> (StructurePieceType.ContextlessType) LairStructure.Piece::new);
     public static final ResourceKey<Structure> LAIR = ResourceKey.create(Registries.STRUCTURE,
-            ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "lair"));
+            new ResourceLocation(Tremor.MODID, "lair"));
     /** A player this many chunks from a chunk of a lair's box adopts it (some 80 blocks: before it wakes, at 64). */
     static final int REACH = 5;
 
@@ -62,7 +62,7 @@ public final class LairGen {
     public static void registerGame(IEventBus game) {
         game.addListener(LairGen::onServerTick);
         game.addListener((ServerStoppedEvent event) -> SEEN.clear());
-        game.addListener((net.neoforged.neoforge.event.RegisterCommandsEvent event) -> event.getDispatcher().register(
+        game.addListener((net.minecraftforge.event.RegisterCommandsEvent event) -> event.getDispatcher().register(
                 net.minecraft.commands.Commands.literal("tremor").requires(s -> s.hasPermission(2))
                         .then(net.minecraft.commands.Commands.literal("lairgen").then(net.minecraft.commands.Commands
                                 .literal("check").executes(ctx -> check(ctx.getSource())))
@@ -91,7 +91,10 @@ public final class LairGen {
         return 1;
     }
 
-    private static void onServerTick(ServerTickEvent.Post event) {
+    private static void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         if (event.getServer().getTickCount() % 20 != 7) {
             return;
         }
@@ -228,7 +231,7 @@ public final class LairGen {
             }
         }
         g.dispose();
-        java.nio.file.Path file = level.getServer().getServerDirectory().resolve("lairgen-plan-" + lair.id + ".png");
+        java.nio.file.Path file = level.getServer().getServerDirectory().toPath().resolve("lairgen-plan-" + lair.id + ".png");
         try {
             javax.imageio.ImageIO.write(img, "png", file.toFile());
         } catch (java.io.IOException e) {
@@ -253,7 +256,7 @@ public final class LairGen {
                     || !cache.stacks().isEmpty()) {
                 continue;
             }
-            var table = level.getServer().reloadableRegistries().getLootTable(WorldLairs.CACHE_LOOT);
+            var table = level.getServer().getLootData().getLootTable(WorldLairs.CACHE_LOOT);
             cache.add(table.getRandomItems(new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
                     .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN,
                             net.minecraft.world.phys.Vec3.atCenterOf(pos))

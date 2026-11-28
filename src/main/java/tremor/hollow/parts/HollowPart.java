@@ -71,15 +71,15 @@ public final class HollowPart extends Entity {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(KIND, BUD);
-        builder.define(FAMILY, 0);
-        builder.define(CORD, 0);
-        builder.define(HITS, 0);
-        builder.define(T0, NEVER);
-        builder.define(T1, NEVER);
-        builder.define(ITEM, ItemStack.EMPTY);
-        builder.define(GEOM, new CompoundTag());
+    protected void defineSynchedData() {
+        this.entityData.define(KIND, BUD);
+        this.entityData.define(FAMILY, 0);
+        this.entityData.define(CORD, 0);
+        this.entityData.define(HITS, 0);
+        this.entityData.define(T0, NEVER);
+        this.entityData.define(T1, NEVER);
+        this.entityData.define(ITEM, ItemStack.EMPTY);
+        this.entityData.define(GEOM, new CompoundTag());
     }
 
     /** Makes it what it is, at {@code at}. */

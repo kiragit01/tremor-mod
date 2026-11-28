@@ -58,41 +58,41 @@ public final class TremorItems {
             () -> new HushCharmItem(new Item.Properties().stacksTo(16).rarity(Rarity.RARE)));
 
     /** The Depth's ultraviolet lamp, found in its tunnels ({@link UvLampItem}); not in any creative tab. */
-    public static final DeferredItem<UvLampItem> UV_LAMP = ITEMS.registerItem("uv_lamp", UvLampItem::new,
-            new Item.Properties().stacksTo(1));
+    public static final RegistryObject<UvLampItem> UV_LAMP = ITEMS.register("uv_lamp",
+            () -> new UvLampItem(new Item.Properties().stacksTo(1)));
 
     /** The belly's ending: chooses which of the mobs on the shore come home ({@link BellyLureItem}). */
-    public static final DeferredItem<BellyLureItem> BELLY_LURE = ITEMS.registerItem("belly_lure",
-            BellyLureItem::new, new Item.Properties().durability(BellyLureItem.USES).rarity(Rarity.RARE));
+    public static final RegistryObject<BellyLureItem> BELLY_LURE = ITEMS.register("belly_lure",
+            () -> new BellyLureItem(new Item.Properties().durability(BellyLureItem.USES).rarity(Rarity.RARE)));
 
     /** The Depth's plain hand lamp, given on arrival: the ordinary beam shines while a lamp is in hand. */
-    public static final DeferredItem<Item> LAMP = ITEMS.registerSimpleItem("lamp", new Item.Properties().stacksTo(1));
+    public static final RegistryObject<Item> LAMP = ITEMS.register("lamp",
+            () -> new Item(new Item.Properties().stacksTo(1)));
 
     /** Shows a lair's small ones' hearts ({@link ResonantHelmetItem}). */
-    public static final DeferredItem<ResonantHelmetItem> RESONANT_HELMET = ITEMS.registerItem("resonant_helmet",
-            ResonantHelmetItem::new, new Item.Properties());
+    public static final RegistryObject<ResonantHelmetItem> RESONANT_HELMET = ITEMS.register("resonant_helmet",
+            () -> new ResonantHelmetItem(new Item.Properties()));
 
     /**
      * The mod's own creative tab, all its things in one place, the node too (the owner, 2026-11-26); the debug probe
      * stays in the operators' tab, as vanilla keeps its debug stick there.
      */
-    public static final net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.world.item.CreativeModeTab,
-            net.minecraft.world.item.CreativeModeTab> TAB = TABS.register("tremor", () ->
+    public static final RegistryObject<net.minecraft.world.item.CreativeModeTab> TAB = TABS.register("tremor", () ->
             net.minecraft.world.item.CreativeModeTab.builder()
                     .title(net.minecraft.network.chat.Component.translatable("itemGroup.tremor"))
                     .icon(() -> new net.minecraft.world.item.ItemStack(SHARD.get()))
                     .displayItems((parameters, out) -> {
-                        out.accept(SHARD);
-                        out.accept(SEISMOGRAPH);
-                        out.accept(HUSH_CHARM);
-                        out.accept(RESONANT_HELMET);
-                        out.accept(RESONANCE_ARROW);
-                        out.accept(UV_LAMP);
-                        out.accept(LAMP);
-                        out.accept(BELLY_LURE);
-                        out.accept(GEOPHONE_ITEM);
-                        out.accept(tremor.block.TremorBlocks.THUMPER_ITEM);
-                        out.accept(tremor.block.TremorBlocks.NODE_ITEM);
+                        out.accept(SHARD.get());
+                        out.accept(SEISMOGRAPH.get());
+                        out.accept(HUSH_CHARM.get());
+                        out.accept(RESONANT_HELMET.get());
+                        out.accept(RESONANCE_ARROW.get());
+                        out.accept(UV_LAMP.get());
+                        out.accept(LAMP.get());
+                        out.accept(BELLY_LURE.get());
+                        out.accept(GEOPHONE_ITEM.get());
+                        out.accept(tremor.block.TremorBlocks.THUMPER_ITEM.get());
+                        out.accept(tremor.block.TremorBlocks.NODE_ITEM.get());
                     })
                     .build());
 

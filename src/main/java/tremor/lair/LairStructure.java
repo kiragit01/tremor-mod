@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.QuartPos;
 import net.minecraft.nbt.CompoundTag;
@@ -44,7 +44,7 @@ import tremor.core.math.SeedMix;
  * It becomes a live lair of {@link WorldLairData} when a player first comes near ({@link LairGen}).
  */
 public final class LairStructure extends Structure {
-    public static final MapCodec<LairStructure> CODEC = simpleCodec(LairStructure::new);
+    public static final Codec<LairStructure> CODEC = simpleCodec(LairStructure::new);
     /** A lair's start and all of its cells must lie within this many chunks of each other (vanilla's reach for references). */
     static final int CHUNKS = 8;
 

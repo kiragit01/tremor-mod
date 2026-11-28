@@ -1,5 +1,6 @@
 package tremor.hollow.events;
 
+import net.minecraftforge.registries.RegistryObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -23,7 +24,7 @@ final class Ear {
     static final double HEAR = 4.5;
     /** It clicks this long (ticks), and it hears nothing more for this long after. */
     static final int ACTIVE = 30, DEAF = 60;
-    private static final net.neoforged.neoforge.registries.DeferredBlock<tremor.block.HollowEarBlock> EAR =
+    private static final net.minecraftforge.registries.RegistryObject<tremor.block.HollowEarBlock> EAR =
             tremor.block.TremorBlocks.HOLLOW_EAR;
 
     final BlockPos block;

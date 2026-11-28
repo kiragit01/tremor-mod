@@ -9,7 +9,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ArmorItem;
-import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.ArmorMaterials;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -22,11 +21,11 @@ import tremor.Tremor;
  * strike shut. It is made of an iron helmet and guards as one (the owner: the price is a better helmet left off).
  */
 public final class ResonantHelmetItem extends ArmorItem {
-    private static final ResourceLocation WORN = ResourceLocation.fromNamespaceAndPath(Tremor.MODID,
+    private static final ResourceLocation WORN = new ResourceLocation(Tremor.MODID,
             "textures/models/armor/resonant_helmet_layer_1.png");
 
     public ResonantHelmetItem(Properties properties) {
-        super(ArmorMaterials.IRON, Type.HELMET, properties.durability(Type.HELMET.getDurability(15)));
+        super(ArmorMaterials.IRON, Type.HELMET, properties); // an iron helmet's durability, as on 1.21.1
     }
 
     /** Whether {@code entity} has one on its head. */
@@ -35,13 +34,13 @@ public final class ResonantHelmetItem extends ArmorItem {
     }
 
     @Override
-    public ResourceLocation getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, ArmorMaterial.Layer layer,
-                                            boolean innerModel) {
-        return WORN;
+    public String getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, String type) {
+        return WORN.toString();
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, net.minecraft.world.level.Level level, List<Component> lines,
+                                TooltipFlag flag) {
         lines.add(Component.translatable("item.tremor.resonant_helmet.sight").withStyle(ChatFormatting.GRAY));
     }
 }

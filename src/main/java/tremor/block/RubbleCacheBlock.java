@@ -31,6 +31,13 @@ public final class RubbleCacheBlock extends Block implements EntityBlock {
         super(properties);
     }
 
+    /** Called on the client only: the careful pull hides its hit specks ({@code tremor.client.hollow.CachePullClient}). */
+    @Override
+    public void initializeClient(
+            java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientBlockExtensions> consumer) {
+        consumer.accept(tremor.client.hollow.CachePullClient.blockExtensions());
+    }
+
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new RubbleCacheBlockEntity(pos, state);

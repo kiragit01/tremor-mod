@@ -1,5 +1,6 @@
 package tremor.block;
 
+import tremor.network.TremorNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -13,7 +14,6 @@ import net.minecraft.world.Clearable;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.core.behavior.TrapRules;
 import tremor.core.lair.LairRules;
 import tremor.network.TremorLairPayload;
@@ -119,7 +119,7 @@ public final class NodeBlockEntity extends BlockEntity implements Clearable {
         double x = worldPosition.getX() + 0.5, z = worldPosition.getZ() + 0.5;
         // Its middle column is followed down from 2 over this to the first ground with nothing solid over it: the node
         // itself (a thumper on it is no ground), so the oil never climbs the thumper and the geophone.
-        PacketDistributor.sendToPlayersNear(level, null, x, worldPosition.getY(), z, POOL_TRACK,
+        TremorNetwork.sendToPlayersNear(level, null, x, worldPosition.getY(), z, POOL_TRACK,
                 new TremorLairPayload(TremorLairPayload.STATE, poolId(), x, worldPosition.getY() - 2, z,
                         worldPosition.asLong() ^ level.getSeed(), (float) r0, t0, (float) r1, t1, 0, 0, 0));
         double share = held / (double) NodeBlock.capacity();
@@ -158,7 +158,7 @@ public final class NodeBlockEntity extends BlockEntity implements Clearable {
         refreshedAt = now;
         double x = worldPosition.getX() + 0.5, z = worldPosition.getZ() + 0.5;
         // shortcut: the clients keep a node's drawn-back pool (nothing to draw) until they leave the level.
-        PacketDistributor.sendToPlayersNear(level, null, x, worldPosition.getY(), z, POOL_TRACK,
+        TremorNetwork.sendToPlayersNear(level, null, x, worldPosition.getY(), z, POOL_TRACK,
                 new TremorLairPayload(TremorLairPayload.STATE, poolId(), x, worldPosition.getY() - 2, z,
                         worldPosition.asLong() ^ level.getSeed(), (float) r0, t0, (float) r1, t1, 0, 0, 0));
         if (burst && held > 0) {
@@ -198,14 +198,14 @@ public final class NodeBlockEntity extends BlockEntity implements Clearable {
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    public void load(CompoundTag tag) {
+        super.load(tag);
         held = Math.max(0, tag.getInt(HELD));
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
         tag.putInt(HELD, held);
     }
 }

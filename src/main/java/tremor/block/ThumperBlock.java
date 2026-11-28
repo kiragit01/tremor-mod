@@ -1,6 +1,6 @@
 package tremor.block;
 
-import com.mojang.serialization.MapCodec;
+import tremor.network.TremorNetwork;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -22,7 +22,6 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
-import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.core.behavior.TrapRules;
 import tremor.core.math.Vec3;
 import tremor.network.TremorStepRipplePayload;
@@ -40,7 +39,6 @@ import java.util.List;
  * into the ground. One scheduled tick at a time carries the strokes on.
  */
 public final class ThumperBlock extends Block implements EntityBlock {
-    public static final MapCodec<ThumperBlock> CODEC = simpleCodec(ThumperBlock::new);
     /** Where its stroke is: 0 it just struck (the collar settles and lies), 1 under way (lift, hang, fall), 2 ready. */
     public static final IntegerProperty HAMMER = IntegerProperty.create("hammer", 0, 2);
     /** Ticks from a strike to the next while the signal lasts. */
@@ -53,11 +51,6 @@ public final class ThumperBlock extends Block implements EntityBlock {
     public ThumperBlock(Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(HAMMER, 2));
-    }
-
-    @Override
-    protected MapCodec<ThumperBlock> codec() {
-        return CODEC;
     }
 
     @Override
@@ -78,7 +71,7 @@ public final class ThumperBlock extends Block implements EntityBlock {
     }
 
     @Override
-    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
+    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         if (!level.isClientSide && !old.is(this) && level.hasNeighborSignal(pos)) {
             level.scheduleTick(pos, this, 2);
         }
@@ -86,7 +79,7 @@ public final class ThumperBlock extends Block implements EntityBlock {
 
     /** A signal coming on starts the strokes (a tick already waiting carries them on by itself). */
     @Override
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos from,
+    public void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos from,
                                    boolean moved) {
         if (!level.isClientSide && state.getValue(HAMMER) == 2 && level.hasNeighborSignal(pos)) {
             level.scheduleTick(pos, this, 2);
@@ -94,7 +87,7 @@ public final class ThumperBlock extends Block implements EntityBlock {
     }
 
     @Override
-    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+    public void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         int hammer = state.getValue(HAMMER);
         if (hammer == 1) {
             level.setBlock(pos, state.setValue(HAMMER, 0), Block.UPDATE_CLIENTS);
@@ -119,7 +112,7 @@ public final class ThumperBlock extends Block implements EntityBlock {
         BlockPos under = pos.below();
         BlockState ground = level.getBlockState(under);
         float pitch = 0.8f + random.nextFloat() * 0.15f;
-        level.playSound(null, pos, SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.BLOCKS, 1.4f, pitch * 0.7f);
+        level.playSound(null, pos, SoundEvents.WARDEN_ATTACK_IMPACT, SoundSource.BLOCKS, 1.4f, pitch * 0.7f); // 1.20.1: no mace
         level.playSound(null, pos, TremorSounds.THUMP.get(), SoundSource.BLOCKS, 2.5f, pitch);
         if (!ground.isAir()) {
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), pos.getX() + 0.5, pos.getY() + 0.05,
@@ -141,7 +134,7 @@ public final class ThumperBlock extends Block implements EntityBlock {
                     1 + random.nextInt(2), 0, 0, 0, 0);
         }
         Vec3 foot = new Vec3(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
-        PacketDistributor.sendToPlayersNear(level, null, foot.x(), foot.y(), foot.z(), RING_REACH,
+        TremorNetwork.sendToPlayersNear(level, null, foot.x(), foot.y(), foot.z(), RING_REACH,
                 new TremorStepRipplePayload(THUMP_RING, foot, level.getGameTime(), 1));
         tremor.entity.Traps.struck(level, pos);
         if (level.getBlockEntity(pos) instanceof ThumperBlockEntity thumper && thumper.calls(level.getGameTime())) {
@@ -173,7 +166,7 @@ public final class ThumperBlock extends Block implements EntityBlock {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> lines,
+    public void appendHoverText(ItemStack stack, net.minecraft.world.level.BlockGetter level, List<Component> lines,
                                 TooltipFlag flag) {
         lines.add(Component.translatable("block.tremor.thumper.strikes").withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("block.tremor.thumper.node").withStyle(ChatFormatting.GRAY));

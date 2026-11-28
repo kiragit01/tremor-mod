@@ -1,6 +1,5 @@
 package tremor.block;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -18,7 +17,6 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
  * over the stone, {@code tremor.client.lair.LairVeins}, in this block's textures.)
  */
 public final class LairVeinBlock extends Block {
-    public static final MapCodec<LairVeinBlock> CODEC = simpleCodec(LairVeinBlock::new);
     /** 0 dark, 1 lit by the beat, 2 dimming after it, 3 the stalk the heart was torn off. */
     public static final IntegerProperty PULSE = IntegerProperty.create("pulse", 0, 3);
     public static final int TORN = 3;
@@ -28,11 +26,6 @@ public final class LairVeinBlock extends Block {
     public LairVeinBlock(Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(PULSE, 0));
-    }
-
-    @Override
-    protected MapCodec<LairVeinBlock> codec() {
-        return CODEC;
     }
 
     @Override
@@ -60,7 +53,7 @@ public final class LairVeinBlock extends Block {
     }
 
     @Override
-    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+    public void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         int pulse = state.getValue(PULSE);
         if (pulse == 1) {
             level.setBlock(pos, state.setValue(PULSE, 2), Block.UPDATE_CLIENTS);

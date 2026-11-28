@@ -36,7 +36,7 @@ abstract class Crawler extends Entity {
     }
 
     @Override
-    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps, boolean teleport) {
         lerpX = x;
         lerpY = y;
         lerpZ = z;
@@ -47,26 +47,7 @@ abstract class Crawler extends Entity {
             MotionTrace.line("U", mini, 0, x, y, z, Integer.toString(steps));
         }
     }
-
-    @Override
-    public double lerpTargetX() {
-        return told ? lerpX : getX();
-    }
-
-    @Override
-    public double lerpTargetY() {
-        return told ? lerpY : getY();
-    }
-
-    @Override
-    public double lerpTargetZ() {
-        return told ? lerpZ : getZ();
-    }
-
-    @Override
-    public float lerpTargetYRot() {
-        return lerpSteps > 0 ? lerpYRot : getYRot();
-    }
+    // 1.21.1's lerpTargetX/Y/Z/YRot overrides are gone: 1.20.1's Entity has no such methods to override.
 
     @Override
     public void tick() {

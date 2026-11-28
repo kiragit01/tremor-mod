@@ -1,10 +1,8 @@
 package tremor.block;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -13,7 +11,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
@@ -37,18 +34,12 @@ import java.util.List;
  * holds; dug out with Silk Touch it keeps its tremors (the item carries them).
  */
 public final class NodeBlock extends Block implements EntityBlock {
-    public static final MapCodec<NodeBlock> CODEC = simpleCodec(NodeBlock::new);
     /** How full it is, as {@link TrapRules#stage}: 0 empty to 4. */
     public static final IntegerProperty FILL = IntegerProperty.create("fill", 0, TrapRules.STAGES);
 
     public NodeBlock(Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(FILL, 0));
-    }
-
-    @Override
-    protected MapCodec<NodeBlock> codec() {
-        return CODEC;
     }
 
     @Override
@@ -67,7 +58,7 @@ public final class NodeBlock extends Block implements EntityBlock {
     }
 
     @Override
-    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
+    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         if (!level.isClientSide && !old.is(this)) {
             level.scheduleTick(pos, this, TrapRules.beatTicks(state.getValue(FILL)));
         }
@@ -83,7 +74,7 @@ public final class NodeBlock extends Block implements EntityBlock {
 
     /** A beat: the next one comes sooner the fuller it is. */
     @Override
-    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+    public void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         if (level.getBlockEntity(pos) instanceof NodeBlockEntity node) {
             node.beat(level, random);
         }
@@ -92,13 +83,12 @@ public final class NodeBlock extends Block implements EntityBlock {
 
     /** Dug out with Silk Touch it is carried off whole; anything else that takes it bursts it ({@link #onRemove}). */
     @Override
-    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (level.getBlockEntity(pos) instanceof NodeBlockEntity node && player.hasCorrectToolForDrops(state, level, pos)
-                && EnchantmentHelper.getItemEnchantmentLevel(level.registryAccess().registryOrThrow(
-                        Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.SILK_TOUCH), player.getMainHandItem()) > 0) {
+    public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (level.getBlockEntity(pos) instanceof NodeBlockEntity node && player.hasCorrectToolForDrops(state)
+                && EnchantmentHelper.getItemEnchantmentLevel(Enchantments.SILK_TOUCH, player.getMainHandItem()) > 0) {
             node.carried = true;
         }
-        return super.playerWillDestroy(level, pos, state, player);
+        super.playerWillDestroy(level, pos, state, player);
     }
 
     /** Its only drop: itself with what it holds, to Silk Touch on the right tool (it has no loot table). */
@@ -113,7 +103,7 @@ public final class NodeBlock extends Block implements EntityBlock {
 
     /** Gone any way but carried off (broken, blown up, torn by a tremor): it bursts with what it holds. */
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
         if (!level.isClientSide && !state.is(newState.getBlock()) && level instanceof ServerLevel server
                 && level.getBlockEntity(pos) instanceof NodeBlockEntity node) {
             node.gone(server, !node.carried);
@@ -122,12 +112,12 @@ public final class NodeBlock extends Block implements EntityBlock {
     }
 
     @Override
-    protected boolean hasAnalogOutputSignal(BlockState state) {
+    public boolean hasAnalogOutputSignal(BlockState state) {
         return true;
     }
 
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+    public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
         return level.getBlockEntity(pos) instanceof NodeBlockEntity node ? TrapRules.comparator(node.held(), capacity()) : 0;
     }
 
@@ -146,7 +136,7 @@ public final class NodeBlock extends Block implements EntityBlock {
 
     /** What it does, and what it holds if anything. */
     @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> lines,
+    public void appendHoverText(ItemStack stack, net.minecraft.world.level.BlockGetter level, List<Component> lines,
                                 TooltipFlag flag) {
         lines.add(Component.translatable("block.tremor.node.opens").withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("block.tremor.node.bursts").withStyle(ChatFormatting.GRAY));
@@ -170,7 +160,7 @@ public final class NodeBlock extends Block implements EntityBlock {
 
     /** How many tremors a node's item holds. */
     public static int held(ItemStack stack) {
-        CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
-        return data == null ? 0 : data.copyTag().getInt(NodeBlockEntity.HELD);
+        net.minecraft.nbt.CompoundTag data = net.minecraft.world.item.BlockItem.getBlockEntityData(stack);
+        return data == null ? 0 : data.getInt(NodeBlockEntity.HELD);
     }
 }

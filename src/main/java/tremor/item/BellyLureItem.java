@@ -47,7 +47,8 @@ public final class BellyLureItem extends Item {
 
     /** Why and how, and the uses left. */
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, net.minecraft.world.level.Level level, List<Component> lines,
+                                TooltipFlag flag) {
         lines.add(Component.translatable("item.tremor.belly_lure.tie").withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("item.tremor.belly_lure.home").withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("item.tremor.belly_lure.left", stack.getMaxDamage() - stack.getDamageValue())

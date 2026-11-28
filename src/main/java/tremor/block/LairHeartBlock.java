@@ -1,6 +1,5 @@
 package tremor.block;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
@@ -15,7 +14,6 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
  * itself is not drawn: the clump that beats is the client's ({@code tremor.client.lair.LairVeins}), which knows when.
  */
 public final class LairHeartBlock extends Block {
-    public static final MapCodec<LairHeartBlock> CODEC = simpleCodec(LairHeartBlock::new);
     /** How fast it beats, as the node's look: 0 asleep, 4 at the raid's end. */
     public static final IntegerProperty BEAT = IntegerProperty.create("beat", 0, 4);
     private static final int[] LIGHT = {12, 14, 14, 15, 15};
@@ -31,12 +29,7 @@ public final class LairHeartBlock extends Block {
     }
 
     @Override
-    protected MapCodec<LairHeartBlock> codec() {
-        return CODEC;
-    }
-
-    @Override
-    protected RenderShape getRenderShape(BlockState state) {
+    public RenderShape getRenderShape(BlockState state) {
         return RenderShape.INVISIBLE;
     }
 

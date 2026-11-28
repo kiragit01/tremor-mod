@@ -39,9 +39,9 @@ public final class SleeperEntity extends Crawler {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(MASS, 1);
-        builder.define(STIR, -10_000);
+    protected void defineSynchedData() {
+        this.entityData.define(MASS, 1);
+        this.entityData.define(STIR, -10_000);
     }
 
     public int mass() {
