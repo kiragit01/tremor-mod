@@ -523,7 +523,8 @@ public final class MembraneClient {
 
     /** The hint in the air under the rest of the HUD: it is of the world. */
     public static void onRegisterGuiOverlays(RegisterGuiOverlaysEvent event) {
-        event.registerBelow(VanillaGuiOverlay.CROSSHAIR.id(), "seam_hint",
+        // Below the hotbar: on 1.20.1 it comes before the crosshair, so this is where 1.21.1's "below the crosshair" is.
+        event.registerBelow(VanillaGuiOverlay.HOTBAR.id(), "seam_hint",
                 (gui, graphics, partialTick, width, height) -> renderHint(graphics, partialTick));
     }
 
