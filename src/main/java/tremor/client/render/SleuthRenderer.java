@@ -61,6 +61,8 @@ public final class SleuthRenderer {
 
     private static final Map<Integer, Sleuth> SLEUTHS = new HashMap<>();
     private static final Map<BlockState, Faces> FACES = new HashMap<>();
+    /** The models were baked anew (a resource pack, the mipmap levels): the sprites of {@link #FACES} are old. */
+    private static volatile boolean facesStale;
     private static ClientLevel owner;
     private static MultiBufferSource.BufferSource buffers;
     private static long costNanos, costFrames, costCuboids;
@@ -98,6 +100,11 @@ public final class SleuthRenderer {
         s.unit = p.unit();
     }
 
+    /** Mod bus: after a resource reload the faces are looked up again, on the render thread at the next frame. */
+    public static void onModelBakingCompleted(net.neoforged.neoforge.client.event.ModelEvent.BakingCompleted event) {
+        facesStale = true;
+    }
+
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             return;
@@ -108,6 +115,10 @@ public final class SleuthRenderer {
             SLEUTHS.clear();
             FACES.clear();
             owner = level;
+        }
+        if (facesStale) {
+            facesStale = false;
+            FACES.clear();
         }
         if (level == null || SLEUTHS.isEmpty()) {
             return;
