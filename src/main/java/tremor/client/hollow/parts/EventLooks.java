@@ -195,7 +195,7 @@ final class EventLooks {
      */
     private static void wall(ClientLevel level, HollowPart part, PartsRenderer.Built built, double now, Vec3 cam) {
         CompoundTag geom = part.geom();
-        boolean alongX = SurfacePath.DX[geom.getInt("way")] != 0, squeeze = geom.getBoolean("throat");
+        boolean alongX = SurfacePath.DX[geom.getInt("way")] != 0, squeeze = geom.getBoolean("throat"), veil = geom.getBoolean("veil");
         double ticks = part.openTicks(now), open = ticks < 0 ? 0 : Math.min(1, ticks / PartRules.PLUG_OPEN_TICKS);
         double front = (1 - open) * (built.reach + 0.5), middle = alongX ? part.getX() : part.getZ();
         double across = alongX ? part.getZ() : part.getX();
@@ -225,7 +225,10 @@ final class EventLooks {
             double size = l[5] * (slides ? 0.3 + 0.7 * shut : shut) * (1 + 0.05 * Math.sin(now / 30 + l[11])
                     + 0.06 * (1 - open) * Math.sin(now / 9 - 3 * (squeeze ? l[4] : far) + l[11]));
             double along = middle + l[12];
-            BlockState state = l[13] >= 0.86 || open > 0 && shut < 0.7 ? dark : rock != null ? rock : l[13] < 0.6 ? flesh : dim;
+            // A veil is of the lair's darker flesh: of the heart's own red, as a plug is, the twin behind it did not
+            // show (the films, 2026-11-28: dark red behind dark red).
+            BlockState state = l[13] >= 0.86 || open > 0 && shut < 0.7 ? dark : rock != null ? rock
+                    : veil ? (l[13] < 0.5 ? dim : dark) : l[13] < 0.6 ? flesh : dim;
             lump(state, (alongX ? along : a) - cam.x, b - cam.y, (alongX ? a : along) - cam.z, 1, 0, 0, 0, size * l[6],
                     size * l[7], size * l[8], l[9] + 0.1f * (float) Math.sin(now / 40 + l[11]), l[10], light);
         }
@@ -466,6 +469,36 @@ final class EventLooks {
                 }
             }
         }
+    }
+
+    // ---- a twin heart ----
+
+    /**
+     * The heart at {@code at} once more over itself, its faces open to the air exactly as the game draws them (lit from
+     * within, each side's shade): drawn under a thinner fog, it shows from farther than the block itself does.
+     */
+    static void heart(ClientLevel level, BlockPos at, Vec3 cam) {
+        BlockState state = level.getBlockState(at);
+        if (!state.is(TremorBlocks.HEART_NODE.get())) {
+            return;
+        }
+        BakedModel model = Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
+        POSE.pushPose();
+        POSE.translate(at.getX() - cam.x, at.getY() - cam.y, at.getZ() - cam.z);
+        PoseStack.Pose last = POSE.last();
+        BlockPos.MutableBlockPos next = new BlockPos.MutableBlockPos();
+        for (Direction side : Direction.values()) {
+            if (level.getBlockState(next.setWithOffset(at, side)).isSolidRender(level, next)) {
+                continue;
+            }
+            RANDOM.setSeed(42);
+            float tone = shade[side.get3DDataValue()];
+            for (BakedQuad quad : model.getQuads(state, side, RANDOM, ModelData.EMPTY, null)) {
+                out.putBulkData(last, quad, tone, tone, tone, 1, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+                quads++;
+            }
+        }
+        POSE.popPose();
     }
 
     // ---- a lump ----

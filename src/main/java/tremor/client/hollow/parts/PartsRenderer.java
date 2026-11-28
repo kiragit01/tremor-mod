@@ -175,6 +175,7 @@ public final class PartsRenderer {
             EventLooks.quads = 0;
             buffers.endBatch(RenderType.solid());
         }
+        twins(buffers, level, cam, fogStart, fogEnd);
         outline(buffers, cam);
         PlateThings.draw(SEEN, level, now, cam);
         RenderSystem.setShaderFogStart(fogStart);
@@ -318,7 +319,9 @@ public final class PartsRenderer {
                     ? front + turn * (built.length - front) : built.length - front - turn * (built.length - front) + 0.9;
         }
         for (Tile tile : built.cord) {
-            if (!lit && far(tile, cam) <= litFar) { // posed once a frame, as far as either pass draws
+            // Posed once a frame, as far as either pass draws (a twins' cord all of it: its end on the other heart shows
+            // farther, twins()).
+            if (!lit && (kind == HollowPart.TWIN || far(tile, cam) <= litFar)) {
                 Poses.cord(tile, built.cordFamily, now, gone, signal, tile.nowHigh, tile.nowLook);
                 if (share >= 0) {
                     Poses.count(tile, part.brokenTwin(), share, built.length, tile.nowLook);
@@ -357,6 +360,52 @@ public final class PartsRenderer {
         }
         for (Tile tile : built.body) {
             emit(out, level, tile, cam, lit, 1, skin);
+        }
+    }
+
+    /**
+     * The twin heart, and once it is broken first the heart the count runs to, shows through the black fog as far as
+     * eyes held open see ({@code HollowFog#widest}), walking too (the owner, 2026-11-28: the hearts so placed «чтобы
+     * игрок видел сердце»; down the slot of the way round it was black till one stood still, behind the veil one dark
+     * red among others). Up close it is the block as the game draws it.
+     */
+    private static void twins(MultiBufferSource.BufferSource buffers, ClientLevel level, Vec3 cam, float fogStart, float fogEnd) {
+        float reach = fogEnd > 0 ? (float) (tremor.client.hollow.HollowFog.widest() / fogEnd) : 1;
+        if (reach <= 1) {
+            return; // the eyes are open: the block shows as far already
+        }
+        VertexConsumer out = null;
+        for (HollowPart part : SEEN) {
+            if (part.kind() != HollowPart.TWIN || part.isRemoved() || part.gone() || !part.geom().contains("b")) {
+                continue;
+            }
+            if (out == null) {
+                RenderSystem.setShaderFogStart(fogStart * reach);
+                RenderSystem.setShaderFogEnd(fogEnd * reach);
+                out = buffers.getBuffer(RenderType.solid());
+                EventLooks.begin(out, true, shade);
+            }
+            BlockPos heart = BlockPos.of(part.geom().getLong(part.brokenTwin() == 2 ? "a" : "b"));
+            EventLooks.heart(level, heart, cam);
+            Built built = BUILT.get(part.getId());
+            if (built != null) {
+                // The cord's end on that heart's face with it (left in the thicker fog, it lay black over the heart).
+                double seen = seenFar, glow = litFar;
+                seenFar = litFar = FAR;
+                for (Tile tile : built.cord) {
+                    if ((int) tile.x == heart.getX() && (int) tile.y == heart.getY() && (int) tile.z == heart.getZ()) {
+                        emit(out, level, tile, cam, false, 0, built.cordFamily == Looks.SKIN);
+                        emit(out, level, tile, cam, true, 0, built.cordFamily == Looks.SKIN);
+                    }
+                }
+                seenFar = seen;
+                litFar = glow;
+            }
+        }
+        if (out != null) {
+            quads += EventLooks.quads;
+            EventLooks.quads = 0;
+            buffers.endBatch(RenderType.solid());
         }
     }
 

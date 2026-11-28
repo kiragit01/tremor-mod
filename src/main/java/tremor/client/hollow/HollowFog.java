@@ -119,7 +119,7 @@ public final class HollowFog {
     }
 
     /** Where the fog may end at the most, the eyes wide open (blocks): the floor is looked for this far. */
-    static double widest() {
+    public static double widest() {
         double configured = TremorConfig.CLIENT.hollowFogDistance.get();
         return FogCurve.open(configured, configured, 1);
     }
