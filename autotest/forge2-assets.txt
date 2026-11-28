@@ -1,0 +1,196 @@
+# forge2-assets (2026-11-28): on Forge 1.20.1 the thumper sounds as on 1.21.1 (its heavy core's block sounds and the
+# mace's heavy smash, the files copied into the mod), and the dust is the mod's own dust plume where 1.20.1 has none.
+# The same script runs on NeoForge (depth-all) for the side by side; the SOUND lines name the events there as
+# minecraft:block.heavy_core.* and minecraft:item.mace.smash_ground_heavy, here tremor:block.tremor.thumper.*.
+# A: the thumper placed by hand (place), walked along a row of three (step), fallen onto (fall), mined (hit, break),
+#    then powered by a redstone block (smash), filmed (a_).
+# B: the dust alone, the same spot and camera on both: five puffs as a lair's glancing blow sends them, 2.5 blocks off
+#    against a deepslate wall (p_), five at rest on the floor as the hollow's rings raise them (q_), five right at the
+#    camera (c_). Each burst is asked as tremor:dust_plume, then as minecraft:dust_plume: one of the two is unknown on
+#    each side, so NeoForge's frames run one tick behind Forge's.
+# C: into the hollow from the flat ground of A: the first rings pass with dust as the flesh drains (h_).
+# D: a world lair (seed 21, the test bed of lairmend-grip): its first crack's lit top point struck with a wooden
+#    pickaxe twice and a stone one, each glancing off with a puff of dust (filmed from the eyes, d_; the log: "it
+#    glances off").
+# Run (Forge): bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=forge2-assets.txt
+#   -Ptremor_autotest_world=forge2assets -Ptremor_autotest_fresh=true -Ptremor_autotest_timeout=1500
+# NeoForge, in depth-all: the same with -Ptremor_autotest_script=../../proto-forge2-assets/autotest/forge2-assets.txt
+cmd tremor status on
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd gamemode creative
+cmd tremor despawn all
+cmd tremor awaken stop
+config spawn.baseChance 0
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.stillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+cmd tp @s 500.5 101 497.5 0 30
+wait 40
+waitchunks
+cmd fill 470 90 470 530 99 530 minecraft:stone
+cmd fill 470 100 470 530 100 530 minecraft:grass_block
+cmd fill 470 101 470 530 112 530 minecraft:air
+cmd kill @e[type=!player]
+cmd gamerule sendCommandFeedback false
+hud on
+sounds on
+log --- A: the thumper placed by hand (place)
+cmd gamemode survival
+cmd effect clear @s
+cmd clear @s
+cmd item replace entity @s weapon.mainhand with tremor:thumper
+cmd tp @s 500.5 101 497.5 0 30
+wait 10
+lookat 500.5 101 500.5
+hold use 1
+wait 10
+cmd execute if block 500 101 500 tremor:thumper run say ok-placed
+cmd execute unless block 500 101 500 tremor:thumper run say FAIL-not-placed
+log --- walked along a row of three (step; a player sneaking makes no steps)
+cmd setblock 499 101 500 tremor:thumper
+cmd setblock 501 101 500 tremor:thumper
+cmd tp @s 499.2 102 500.5 0 30
+wait 10
+hold left 13
+wait 10
+cmd setblock 499 101 500 minecraft:air
+cmd setblock 501 101 500 minecraft:air
+log --- fallen onto from five blocks (fall)
+cmd tp @s 500.5 107 500.5 0 30
+wait 30
+log --- mined with an iron pickaxe (hit, break)
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+cmd tp @s 500.5 101 497.5 0 30
+wait 10
+lookat 500.5 101.5 500.5
+hold attack 26
+wait 10
+cmd execute unless block 500 101 500 tremor:thumper run say ok-mined
+cmd execute if block 500 101 500 tremor:thumper run say FAIL-not-mined
+log --- powered by a redstone block: two blows (smash), filmed (a_)
+cmd setblock 500 101 500 tremor:thumper
+cmd tp @s 500.5 101 495.5 0 20
+wait 10
+lookat 500.5 101.2 500.5
+every 2 a_
+cmd setblock 501 101 500 minecraft:redstone_block
+wait 90
+every 0 a_
+cmd setblock 501 101 500 minecraft:air
+cmd setblock 500 101 500 minecraft:air
+wait 40
+sounds off
+log --- B: the dust alone: five puffs as a glancing blow sends them, 4 blocks off against deepslate (p_)
+cmd gamemode creative
+cmd kill @e[type=item]
+cmd fill 494 100 498 507 100 504 minecraft:stone
+cmd fill 494 101 504 507 106 504 minecraft:deepslate
+cmd tp @s 500.5 101 499.0 0 12
+wait 20
+hud off
+every 1 p_
+wait 2
+cmd particle tremor:dust_plume 500.5 101.2 501.5 0.06 0.06 0.06 0.02 5
+cmd particle minecraft:dust_plume 500.5 101.2 501.5 0.06 0.06 0.06 0.02 5
+wait 36
+every 0 p_
+log --- five at rest on the floor, as the hollow's rings raise them (q_)
+every 1 q_
+wait 2
+cmd particle tremor:dust_plume 499.5 101.1 501.5 0 0 0 0 0
+cmd particle minecraft:dust_plume 499.5 101.1 501.5 0 0 0 0 0
+cmd particle tremor:dust_plume 500.0 101.1 501.0 0 0 0 0 0
+cmd particle minecraft:dust_plume 500.0 101.1 501.0 0 0 0 0 0
+cmd particle tremor:dust_plume 500.5 101.1 501.5 0 0 0 0 0
+cmd particle minecraft:dust_plume 500.5 101.1 501.5 0 0 0 0 0
+cmd particle tremor:dust_plume 501.0 101.1 501.0 0 0 0 0 0
+cmd particle minecraft:dust_plume 501.0 101.1 501.0 0 0 0 0 0
+cmd particle tremor:dust_plume 501.5 101.1 501.5 0 0 0 0 0
+cmd particle minecraft:dust_plume 501.5 101.1 501.5 0 0 0 0 0
+wait 36
+every 0 q_
+log --- five right at the camera (c_)
+every 1 c_
+wait 2
+cmd particle tremor:dust_plume 500.5 102.3 499.8 0.06 0.06 0.06 0.02 5
+cmd particle minecraft:dust_plume 500.5 102.3 499.8 0.06 0.06 0.06 0.02 5
+wait 30
+every 0 c_
+hud on
+log --- C: into the hollow from the flat ground; the first rings pass with dust as the flesh drains (h_, from the move in)
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd tp @s 488.5 101 488.5 0 25
+cmd tremor hollow entry strands
+pitch 25
+every 2 h_
+cmd tremor hollow enter
+wait 240
+every 0 h_
+pitch off
+cmd tremor hollow leave
+wait 160
+log --- D: a world lair (seed 21); its first crack's lit top point struck with a wooden pickaxe twice, then a stone one: each glances off with a puff of dust (d_)
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd attribute @s minecraft:generic.knockback_resistance base set 1
+cmd tremor worldlair go
+wait 40
+cmd tp @s 654.5 52 630.5
+cmd tremor worldlair raid
+waitfor 600 worldlair: CRACK 1
+wait 30
+cmd kill @e[type=tremor:mini_tremor]
+cmd item replace entity @s weapon.mainhand with minecraft:wooden_pickaxe
+wait 10
+lookat 652.11 55.23 631.89
+wait 2
+screenshot g_lit_top
+hud off
+every 1 d_
+wait 8
+hold attack 1
+wait 14
+hold attack 1
+wait 14
+cmd item replace entity @s weapon.mainhand with minecraft:stone_pickaxe
+wait 6
+hold attack 1
+wait 20
+every 0 d_
+hud on
+cmd forceload remove all
+quit

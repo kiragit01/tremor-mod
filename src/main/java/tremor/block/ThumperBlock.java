@@ -7,7 +7,6 @@ import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
@@ -112,7 +111,7 @@ public final class ThumperBlock extends Block implements EntityBlock {
         BlockPos under = pos.below();
         BlockState ground = level.getBlockState(under);
         float pitch = 0.8f + random.nextFloat() * 0.15f;
-        level.playSound(null, pos, SoundEvents.WARDEN_ATTACK_IMPACT, SoundSource.BLOCKS, 1.4f, pitch * 0.7f); // 1.20.1: no mace
+        level.playSound(null, pos, TremorSounds.THUMPER_SMASH.get(), SoundSource.BLOCKS, 1.4f, pitch * 0.7f); // 1.21.1's mace
         level.playSound(null, pos, TremorSounds.THUMP.get(), SoundSource.BLOCKS, 2.5f, pitch);
         if (!ground.isAir()) {
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), pos.getX() + 0.5, pos.getY() + 0.05,

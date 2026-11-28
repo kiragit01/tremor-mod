@@ -104,6 +104,16 @@ public final class TremorSounds {
     public static final RegistryObject<SoundEvent> GRIP_TEAR = register("block.tremor.lair_grip.tear");
     /** A small one mending the grip: flesh growing shut, wet. */
     public static final RegistryObject<SoundEvent> GRIP_MEND = register("block.tremor.lair_grip.mend");
+    /*
+     * The thumper's block sounds and its blow, as on 1.21.1 (its heavy core and the mace's heavy smash on the ground):
+     * 1.20.1 has neither, so their sound files are copied from 1.21.1 (heavy_core_*, mace_smash_ground_heavy).
+     */
+    public static final RegistryObject<SoundEvent> THUMPER_BREAK = register("block.tremor.thumper.break");
+    public static final RegistryObject<SoundEvent> THUMPER_STEP = register("block.tremor.thumper.step");
+    public static final RegistryObject<SoundEvent> THUMPER_PLACE = register("block.tremor.thumper.place");
+    public static final RegistryObject<SoundEvent> THUMPER_HIT = register("block.tremor.thumper.hit");
+    public static final RegistryObject<SoundEvent> THUMPER_FALL = register("block.tremor.thumper.fall");
+    public static final RegistryObject<SoundEvent> THUMPER_SMASH = register("block.tremor.thumper.smash");
 
     public static void register(IEventBus modBus) {
         SOUNDS.register(modBus);

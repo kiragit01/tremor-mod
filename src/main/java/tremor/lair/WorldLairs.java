@@ -1907,7 +1907,7 @@ public final class WorldLairs {
                     // Glances off: a dull knock, a puff of dust off it, not a crack.
                     level.playSound(null, at[0], at[1], at[2], net.minecraft.sounds.SoundEvents.SHIELD_BLOCK,
                             SoundSource.HOSTILE, 0.8F, 0.5F + 0.1F * level.random.nextFloat());
-                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF, at[0], at[1], at[2], 5, 0.06, // 1.20.1: no dust plume
+                    level.sendParticles(tremor.particle.TremorParticles.DUST_PLUME.get(), at[0], at[1], at[2], 5, 0.06,
                             0.06, 0.06, 0.02);
                     Tremor.LOGGER.info("Lair #{}: {} strikes point {} of {} of finger {} with {}: it glances off (iron at "
                                     + "least cracks it)", lair.id, player.getGameProfile().getName(), was + 1, crack.points,
