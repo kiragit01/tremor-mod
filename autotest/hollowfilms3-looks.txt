@@ -1,0 +1,104 @@
+# hollowfilms3: the look switch (config client:effects.hollowLook 0, 1, 2, 4) on the throat's ear and the overgrown
+# passage's plug once more, from nearer (in hollowfilms3-events.txt the ear lay round a bend of the way, out of sight, and
+# the plug filled the view from a corner). One hollow (overgrown, throat; the default world, seed 1337), clean screen
+# (HUD and chat off), the hollow's own light, a frame every tick at tick rate 10: lk2_ear<n>_ the ear from a step
+# before it, lk2_plug<n>_ the plug from 2 steps before it, each 3 s under each value.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowfilms3-looks.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.stillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+config client:effects.hollowLook 0
+hud off
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd give @s minecraft:stick 4
+cmd tremor hollow events boils 3
+log --- hollow 1 of 1: overgrown, throat
+cmd tremor hollow events force overgrown throat
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 100
+log --- the look switch: the ear
+cmd tremor hollow events go 2 sense 1
+cmd tremor hollow events face 2 sense
+wait 40
+cmd tick rate 10
+config client:effects.hollowLook 0
+wait 10
+every 1 lk2_ear0_
+wait 60
+every 0 -
+config client:effects.hollowLook 1
+wait 10
+every 1 lk2_ear1_
+wait 60
+every 0 -
+config client:effects.hollowLook 2
+wait 10
+every 1 lk2_ear2_
+wait 60
+every 0 -
+config client:effects.hollowLook 4
+wait 10
+every 1 lk2_ear4_
+wait 60
+every 0 -
+config client:effects.hollowLook 0
+cmd tick rate 20
+log --- the look switch: the overgrown passage's plug
+cmd tremor hollow events go 1 answer 2
+cmd tremor hollow events face 1 answer
+wait 40
+cmd tick rate 10
+config client:effects.hollowLook 0
+wait 10
+every 1 lk2_plug0_
+wait 60
+every 0 -
+config client:effects.hollowLook 1
+wait 10
+every 1 lk2_plug1_
+wait 60
+every 0 -
+config client:effects.hollowLook 2
+wait 10
+every 1 lk2_plug2_
+wait 60
+every 0 -
+config client:effects.hollowLook 4
+wait 10
+every 1 lk2_plug4_
+wait 60
+every 0 -
+config client:effects.hollowLook 0
+cmd tick rate 20
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+cmd tremor hollow events boils draw
+cmd tremor hollow events force draw

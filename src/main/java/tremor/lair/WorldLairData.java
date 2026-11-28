@@ -29,6 +29,11 @@ public final class WorldLairData extends SavedData {
         int chambers, sleepers, sentries, caches;
         /** It is carved (a lair whose carving a restart cut short is carved again from the start). */
         boolean formed;
+        /**
+         * It formed by itself near a player, not by a command: carved only where the ground suits, a carving begun again
+         * after a restart too (a lair kept before has none: carved again as a command's, as it was).
+         */
+        boolean natural;
         /** Its raid is over: the heart is gone, the way shut. */
         boolean spent;
         /**
@@ -132,6 +137,7 @@ public final class WorldLairData extends SavedData {
             t.putInt("sentries", l.sentries);
             t.putInt("caches", l.caches);
             t.putBoolean("formed", l.formed);
+            t.putBoolean("natural", l.natural);
             t.putBoolean("spent", l.spent);
             t.putLong("cleansedUntil", l.cleansedUntil);
             t.putLong("wonAt", l.wonAt);
@@ -183,6 +189,7 @@ public final class WorldLairData extends SavedData {
             l.sentries = t.getInt("sentries");
             l.caches = t.getInt("caches");
             l.formed = t.getBoolean("formed");
+            l.natural = t.getBoolean("natural");
             l.spent = t.getBoolean("spent");
             l.cleansedUntil = t.getLong("cleansedUntil");
             // Kept before it was: as its cleansed days were counted from it.

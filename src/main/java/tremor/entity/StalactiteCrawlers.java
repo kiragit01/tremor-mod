@@ -336,8 +336,8 @@ public final class StalactiteCrawlers {
      * blocks); null if there is none there (no dark ceiling node, or another crawler within {@value #SPACING}).
      */
     public static Integer spawn(ServerLevel level, BlockPos requested, String why) {
-        if (tremor.TremorSwitch.off(level)) {
-            return null; // the mod is switched off (doTremor)
+        if (tremor.TremorSwitch.off(level) || tremor.TremorSwitch.peaceful(level)) {
+            return null; // the mod is switched off (doTremor), or none comes on peaceful
         }
         SurfaceGraph graph = graph(level);
         Ceilings ceilings = new Ceilings(graph, level);
@@ -604,9 +604,10 @@ public final class StalactiteCrawlers {
             }
             Player nearest = level.getNearestPlayer(p.x(), p.y(), p.z(), LONELY_DISTANCE, false);
             lonely = nearest == null ? lonely + 1 : 0;
-            if (state != State.SINK && (lonely > LONELY_TICKS || (now + instance) % LIGHT_TICKS == 0
+            boolean peaceful = tremor.TremorSwitch.peaceful(level);
+            if (state != State.SINK && (peaceful || lonely > LONELY_TICKS || (now + instance) % LIGHT_TICKS == 0
                     && lit(level, at.below()))) {
-                sink(level, lonely > LONELY_TICKS ? "no player near" : "light");
+                sink(level, peaceful ? "peaceful difficulty" : lonely > LONELY_TICKS ? "no player near" : "light");
             }
             TremorConfig.Stalactites config = TremorConfig.COMMON.stalactites;
             double full = shape.amplitude();

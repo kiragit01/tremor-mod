@@ -8,6 +8,14 @@
 # lines). Frames r_ (every 4th tick), m_ (the mending, every other), n_ (the node and the take, every tick), o_ (the
 # run, every other).
 # The player stands firm (no knockback: the small ones' bites hop them off their aim).
+# A finger's points are struck from right beside it, three strokes of the iron pickaxe each, its points top to
+# bottom over and over, the small ones about cleared by command first (2026-11-28: the waits for waves 2 and 3 and
+# cracks 2 and 3 timed out and the raid never went on: struck from three blocks off, a small one came up between,
+# in the way of the strokes; a mender clinging to the finger took the strokes meant for the point under it, and
+# the menders grew the points back faster than the strokes went; a script cannot aim at a mender, and beside the
+# finger none comes up in between: none comes up within a cell of a player). Strokes at a point not lit do
+# nothing. Finger 3's points are where the game has them (they were guessed). A wave's wait takes its crack too:
+# a finger broken early in its strikes lets its wave come and go while the rest of its strokes fall.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=raidnode-raid.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 config client:effects.gripEnding PETRIFY
@@ -88,106 +96,83 @@ wait 4
 lookat lair off
 cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
 waitfor 900 worldlair: CRACK 1
-log --- the crack down finger 1, its points struck (each again in turn: a mender may have grown one back)
-cmd tp @s 652.5 52 636.5 facing 652.1 53.6 633.4
+log --- the crack down finger 1, the small ones cleared, its points struck (each again in turn)
+cmd tp @s 652.5 52 635.5 facing 652.1 53.6 633.4
 wait 24
+cmd kill @e[type=tremor:mini_tremor]
 lookat 652.173 54.781 633.173
 wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 4
+wait 2
 lookat 652.519 53.789 633.519
 wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 4
+wait 2
 lookat 652.640 52.579 633.640
 wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 4
+wait 2
 lookat 652.173 54.781 633.173
 wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 4
+wait 2
 lookat 652.519 53.789 633.519
 wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 4
+wait 2
 lookat 652.640 52.579 633.640
 wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 4
+wait 2
 lookat 652.173 54.781 633.173
 wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 4
+wait 2
 lookat 652.519 53.789 633.519
 wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 4
+wait 2
 lookat 652.640 52.579 633.640
 wait 2
 hold attack 2
-wait 6
-hold attack 2
-wait 6
-hold attack 2
-wait 4
-lookat 652.173 54.781 633.173
 wait 2
 hold attack 2
-wait 6
-hold attack 2
-wait 6
-hold attack 2
-wait 4
-lookat 652.519 53.789 633.519
 wait 2
 hold attack 2
-wait 6
-hold attack 2
-wait 6
-hold attack 2
-wait 4
-lookat 652.640 52.579 633.640
 wait 2
-hold attack 2
-wait 6
-hold attack 2
-wait 6
-hold attack 2
-wait 4
-waitfor 400 worldlair: WAVE 2
+waitfor 400 worldlair: (WAVE|CRACK) 2
 log --- wave 2
 cmd tp @s 655.5 52 631.5 facing 651.8 53.6 632
 wait 40
@@ -308,137 +293,106 @@ hold attack 1
 wait 4
 lookat lair off
 cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
-cmd tp @s 655.5 52 631.5 facing 652.4 53.8 631.8
+cmd tp @s 654.5 52 631.5 facing 652.4 53.8 631.8
 wait 100
+cmd kill @e[type=tremor:mini_tremor]
 lookat 652.107 55.231 631.893
 wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 4
+wait 2
 lookat 652.423 54.520 631.577
 wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 4
+wait 2
 lookat 652.583 53.503 631.417
 wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 4
+wait 2
 lookat 652.646 52.453 631.354
 wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 4
+wait 2
 lookat 652.107 55.231 631.893
 wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 4
+wait 2
 lookat 652.423 54.520 631.577
 wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 4
+wait 2
 lookat 652.583 53.503 631.417
 wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 4
+wait 2
 lookat 652.646 52.453 631.354
 wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 4
+wait 2
 lookat 652.107 55.231 631.893
 wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 4
+wait 2
 lookat 652.423 54.520 631.577
 wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 4
+wait 2
 lookat 652.583 53.503 631.417
 wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 6
+wait 2
 hold attack 2
-wait 4
+wait 2
 lookat 652.646 52.453 631.354
 wait 2
 hold attack 2
-wait 6
-hold attack 2
-wait 6
-hold attack 2
-wait 4
-lookat 652.107 55.231 631.893
 wait 2
 hold attack 2
-wait 6
-hold attack 2
-wait 6
-hold attack 2
-wait 4
-lookat 652.423 54.520 631.577
 wait 2
 hold attack 2
-wait 6
-hold attack 2
-wait 6
-hold attack 2
-wait 4
-lookat 652.583 53.503 631.417
 wait 2
-hold attack 2
-wait 6
-hold attack 2
-wait 6
-hold attack 2
-wait 4
-lookat 652.646 52.453 631.354
-wait 2
-hold attack 2
-wait 6
-hold attack 2
-wait 6
-hold attack 2
-wait 4
-waitfor 400 worldlair: WAVE 3
+waitfor 400 worldlair: (WAVE|CRACK) 3
 log --- wave 3 and finger 3
 cmd tp @s 648.5 52 629.5 facing 650.6 53.8 631.6
 wait 40
@@ -471,7 +425,7 @@ wait 4
 lookat lair off
 cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
 waitfor 900 worldlair: CRACK 3
-cmd tp @s 648.5 52 629.5 facing 650.6 53.8 631.6
+cmd tp @s 650.5 52 629.6 facing 650.6 53.8 631.6
 wait 20
 every 0 r_
 every 1 n_
@@ -487,162 +441,103 @@ hold attack 1
 wait 4
 lookat lair off
 cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
-lookat 650.35 55.5 631.35
+cmd kill @e[type=tremor:mini_tremor]
+lookat 650.893 55.231 631.893
 wait 2
 hold attack 2
-wait 4
-lookat 650.35 54.5 631.35
 wait 2
 hold attack 2
-wait 4
-lookat 650.35 53.5 631.35
 wait 2
 hold attack 2
-wait 4
-lookat 650.35 52.5 631.35
+wait 2
+lookat 650.577 54.520 631.577
 wait 2
 hold attack 2
-wait 4
-cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
-lookat lair mini
-hold attack 1
-wait 4
-hold attack 1
-wait 4
-hold attack 1
-wait 4
-hold attack 1
-wait 4
-lookat lair off
-cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
-lookat 650.35 55.5 631.35
 wait 2
 hold attack 2
-wait 4
-lookat 650.35 54.5 631.35
 wait 2
 hold attack 2
-wait 4
-lookat 650.35 53.5 631.35
+wait 2
+lookat 650.417 53.503 631.417
 wait 2
 hold attack 2
-wait 4
-lookat 650.35 52.5 631.35
 wait 2
 hold attack 2
-wait 4
-cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
-lookat lair mini
-hold attack 1
-wait 4
-hold attack 1
-wait 4
-hold attack 1
-wait 4
-hold attack 1
-wait 4
-lookat lair off
-cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
-lookat 650.35 55.5 631.35
 wait 2
 hold attack 2
-wait 4
-lookat 650.35 54.5 631.35
+wait 2
+lookat 650.354 52.453 631.354
 wait 2
 hold attack 2
-wait 4
-lookat 650.35 53.5 631.35
 wait 2
 hold attack 2
-wait 4
-lookat 650.35 52.5 631.35
 wait 2
 hold attack 2
-wait 4
-cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
-lookat lair mini
-hold attack 1
-wait 4
-hold attack 1
-wait 4
-hold attack 1
-wait 4
-hold attack 1
-wait 4
-lookat lair off
-cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
-lookat 650.35 55.5 631.35
+wait 2
+lookat 650.893 55.231 631.893
 wait 2
 hold attack 2
-wait 4
-lookat 650.35 54.5 631.35
 wait 2
 hold attack 2
-wait 4
-lookat 650.35 53.5 631.35
 wait 2
 hold attack 2
-wait 4
-lookat 650.35 52.5 631.35
+wait 2
+lookat 650.577 54.520 631.577
 wait 2
 hold attack 2
-wait 4
-cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
-lookat lair mini
-hold attack 1
-wait 4
-hold attack 1
-wait 4
-hold attack 1
-wait 4
-hold attack 1
-wait 4
-lookat lair off
-cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
-lookat 650.35 55.5 631.35
 wait 2
 hold attack 2
-wait 4
-lookat 650.35 54.5 631.35
 wait 2
 hold attack 2
-wait 4
-lookat 650.35 53.5 631.35
+wait 2
+lookat 650.417 53.503 631.417
 wait 2
 hold attack 2
-wait 4
-lookat 650.35 52.5 631.35
 wait 2
 hold attack 2
-wait 4
-cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
-lookat lair mini
-hold attack 1
-wait 4
-hold attack 1
-wait 4
-hold attack 1
-wait 4
-hold attack 1
-wait 4
-lookat lair off
-cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
-lookat 650.35 55.5 631.35
 wait 2
 hold attack 2
-wait 4
-lookat 650.35 54.5 631.35
+wait 2
+lookat 650.354 52.453 631.354
 wait 2
 hold attack 2
-wait 4
-lookat 650.35 53.5 631.35
 wait 2
 hold attack 2
-wait 4
-lookat 650.35 52.5 631.35
 wait 2
 hold attack 2
-wait 4
+wait 2
+lookat 650.893 55.231 631.893
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
+lookat 650.577 54.520 631.577
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
+lookat 650.417 53.503 631.417
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
+lookat 650.354 52.453 631.354
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
 log --- finger 1 struck again in case a small one fed it back meanwhile (its one lit point)
 cmd tp @s 652.5 52 636.5 facing 652.1 53.6 633.4
 wait 6

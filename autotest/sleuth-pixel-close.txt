@@ -1,5 +1,5 @@
 # Film of the pixel sleuth, close: pieces of the floor 4 to 6 texels a side, anchored, pushed out and sunk back as a
-# small round bump passes beneath, into one lump (/tremor sleuths look pixel). Grass (g), stone (s) and sand (a) at
+# small round bump passes beneath, into one lump. Grass (g), stone (s) and sand (a) at
 # 3 and 6 blocks from the player's eye height, ten frames three ticks apart each; x: crossing from grass onto stone;
 # u: one going off underfoot.
 # Run: gradlew runClientAutotest -Ptremor_autotest_script=sleuth-pixel-close.txt
@@ -23,7 +23,6 @@ config ambush.enabled false
 hud off
 cmd tremor spawn 250 200 -848 add
 cmd execute positioned 250 201 -848 run tremor ai off
-cmd tremor sleuths look pixel
 wait 20
 cmd execute positioned 260.5 201 -900.5 run tremor sleuths 3 1
 cmd tp @s 260.5 201.0 -897.5 180 28

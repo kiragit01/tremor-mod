@@ -521,6 +521,7 @@ public final class WorldLairs {
         }
         Lair lair = WorldLairData.get(level).add(x, y, z, seed, shape, chambers, sleepers, sentries, caches,
                 level.getGameTime());
+        lair.natural = !force;
         begin(level, lair, force);
         return lair;
     }
@@ -952,7 +953,9 @@ public final class WorldLairs {
             for (Lair lair : List.copyOf(data.lairs())) {
                 if (!lair.formed) {
                     if (FORMING.stream().noneMatch(f -> f.lair == lair)) {
-                        begin(level, lair, true); // a restart cut its carving short: again from the start
+                        // A restart cut its carving short: again from the start, its ground checked as the first time
+                        // (review-lair: a natural one was carved into whatever was there).
+                        begin(level, lair, !lair.natural);
                     }
                     continue;
                 }
@@ -1088,6 +1091,10 @@ public final class WorldLairs {
                 }
             }
             case RAID -> {
+                if (tremor.TremorSwitch.peaceful(level)) {
+                    fail(level, lair, live, now, "peaceful difficulty"); // not counted against the player (failed)
+                    break;
+                }
                 raid(level, lair, live, now);
                 eat(level, lair, live, now);
             }
@@ -1300,6 +1307,9 @@ public final class WorldLairs {
     }
 
     private static void start(ServerLevel level, Lair lair, Live live, ServerPlayer player, long now) {
+        if (tremor.TremorSwitch.peaceful(level)) {
+            return; // no raid begins on peaceful
+        }
         live.phase = Phase.RAID;
         live.runner = player.getUUID();
         live.start = now;
@@ -1561,7 +1571,8 @@ public final class WorldLairs {
             y = MiniTremor.floor(level, x, lair.y + Math.round(p[1]), z);
         }
         ServerPlayer prey = y == null ? null : nearest(level, lair, live, new net.minecraft.world.phys.Vec3(x, y, z));
-        MiniTremor mini = prey == null || playerWithin(level, x, y, z, 5) ? null : LairEntities.MINI_TREMOR.get().create(level);
+        MiniTremor mini = prey == null || playerWithin(level, x, y, z, 5) || tremor.TremorSwitch.peaceful(level) ? null
+                : LairEntities.MINI_TREMOR.get().create(level);
         if (mini == null) {
             live.ambushAt = now + 10; // no floor there, or someone on it: a little later, further on
             return;
@@ -1730,7 +1741,7 @@ public final class WorldLairs {
      * knot's own place on a floor; under it off a wall or the roof, where it does not come up before it is down).
      */
     static MiniTremor mini(ServerLevel level, Lair lair, Live live, SleeperEntity from, ServerPlayer player, int wave) {
-        MiniTremor mini = LairEntities.MINI_TREMOR.get().create(level);
+        MiniTremor mini = tremor.TremorSwitch.peaceful(level) ? null : LairEntities.MINI_TREMOR.get().create(level);
         if (mini == null) {
             return null;
         }
@@ -4254,6 +4265,10 @@ public final class WorldLairs {
     /** The raid of the nearest lair begins with the player's, as their touch would begin it. */
     private static int raidCommand(CommandContext<CommandSourceStack> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
+        if (tremor.TremorSwitch.peaceful(player.serverLevel())) {
+            ctx.getSource().sendFailure(Component.literal("No raid on peaceful difficulty (spawn.allowPeaceful)"));
+            return 0;
+        }
         Lair[] lair = new Lair[1];
         Live live = nearestLive(ctx, player, lair);
         if (live == null || live.phase != Phase.ASLEEP) {

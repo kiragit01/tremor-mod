@@ -202,7 +202,8 @@ public final class Ritual {
     /** {@link #start(ServerPlayer, net.minecraft.world.phys.Vec3)} for {@code shards} given (a rift from 16 on). */
     public static boolean start(ServerPlayer player, net.minecraft.world.phys.Vec3 focus, int shards) {
         ServerLevel level = player.serverLevel();
-        if (RITUALS.containsKey(level) || tremor.TremorSwitch.off(level) || tremor.depth.TrialRules.busy(player)) {
+        if (RITUALS.containsKey(level) || tremor.TremorSwitch.off(level) || tremor.TremorSwitch.peaceful(level)
+                || tremor.depth.TrialRules.busy(player)) {
             return false;
         }
         State state = new State(player, focus, level.getGameTime(), new Random(level.getRandom().nextLong()));
@@ -228,13 +229,13 @@ public final class Ritual {
         return true;
     }
 
-    /** {@code /tremor ritual stop}: ends the ritual of the level, letting the multitude go as it is. */
-    public static boolean stop(ServerLevel level) {
+    /** {@code /tremor ritual stop}, or peaceful ({@code why}): ends the ritual of the level, the multitude let go. */
+    public static boolean stop(ServerLevel level, String why) {
         State state = RITUALS.get(level);
         if (state == null) {
             return false;
         }
-        end(level, state, "stopped by a command");
+        end(level, state, why);
         return true;
     }
 

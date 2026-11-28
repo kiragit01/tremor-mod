@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 
 class PoliceRulesTest {
     @Test
-    void sleuthsAreScatteredAtRandomApartOnFloors() {
+    void sleuthsAreScatteredAtRandomApartOnTheGround() {
         tremor.core.testing.ArrayVoxelGrid g = tremor.core.testing.ArrayVoxelGrid.flatFloor(0);
         g.fill(5, 1, -20, 20, 1, 20, true); // a step up on one side
         SplittableRandom random = new SplittableRandom(11);
@@ -18,7 +18,11 @@ class PoliceRulesTest {
             double sum = 0, sumSq = 0;
             for (int i = 0; i < placed.size(); i++) {
                 int[] p = placed.get(i);
-                assertTrue(p[1] == (p[0] >= 5 ? 1 : 0), "on the floor of its column: " + java.util.Arrays.toString(p));
+                assertTrue((PoliceRules.faces(g, p[0], p[1], p[2]) >> p[3] & 1) != 0, "on a face it may be on: "
+                        + java.util.Arrays.toString(p));
+                assertTrue(p[3] == PoliceRules.UP && p[1] == (p[0] >= 5 ? 1 : 0)
+                        || p[3] == PoliceRules.WEST && p[0] == 5 && p[1] == 1, "the floor or the step's side: "
+                        + java.util.Arrays.toString(p));
                 double r = Math.hypot(p[0] + 0.5 - 0.5, p[2] + 0.5 - 0.5);
                 assertTrue(r <= 21.5, "within the radius: " + r);
                 sum += r;
@@ -35,50 +39,107 @@ class PoliceRulesTest {
     }
 
     @Test
+    void inACaveTheyAreOnTheWallsAndTheRoofTooNotOnlyTheFloor() {
+        tremor.core.testing.ArrayVoxelGrid g = tremor.core.testing.ArrayVoxelGrid.cave(0, 5); // floor top 0, roof 5
+        g.fill(-20, 1, 3, 20, 4, 20, true); // rock south of a tunnel...
+        g.fill(-20, 1, -20, 20, 4, -3, true); // ...and north of it: a tunnel five wide along x
+        int[] by = new int[6];
+        SplittableRandom random = new SplittableRandom(5);
+        for (int run = 0; run < 20; run++) {
+            for (int[] p : PoliceRules.scatter(g, 0.5, 2, 0.5, 20, 40, 3, random, 600)) {
+                assertTrue((PoliceRules.faces(g, p[0], p[1], p[2]) >> p[3] & 1) != 0, java.util.Arrays.toString(p));
+                by[p[3]]++;
+            }
+        }
+        int walls = by[PoliceRules.NORTH] + by[PoliceRules.SOUTH];
+        assertTrue(by[PoliceRules.UP] > 0 && by[PoliceRules.DOWN] > 0 && walls > 0, java.util.Arrays.toString(by));
+        assertTrue(by[PoliceRules.DOWN] + walls > by[PoliceRules.UP] / 2, "not mostly floors: "
+                + java.util.Arrays.toString(by));
+    }
+
+    @Test
     void aSleuthPutRightUnderAPlayerLiesOnTheirFloor() {
         tremor.core.testing.ArrayVoxelGrid g = tremor.core.testing.ArrayVoxelGrid.flatFloor(0);
         java.util.List<int[]> placed = PoliceRules.scatter(g, 3.5, 1.0, -2.5, 0, 1, 0, new SplittableRandom(1), 10);
-        assertTrue(placed.size() == 1 && placed.get(0)[0] == 3 && placed.get(0)[1] == 0 && placed.get(0)[2] == -3,
+        assertTrue(placed.size() == 1 && placed.get(0)[0] == 3 && placed.get(0)[1] == 0 && placed.get(0)[2] == -3
+                        && placed.get(0)[3] == PoliceRules.UP,
                 "at the feet: " + (placed.isEmpty() ? "none" : java.util.Arrays.toString(placed.get(0))));
         PoliceRules.Dust dust = new PoliceRules.Dust(3, 0, -3, 0, 1);
-        assertTrue(PoliceRules.underFeet(dust.x(), dust.floor(), dust.z(), 3.5, 1.0, -2.5), "under the feet at once");
+        assertTrue(dust.y() == 1 && dust.face() == PoliceRules.UP, "on the top of its floor block");
+        assertTrue(PoliceRules.underFeet(dust.x(), dust.by(), dust.z(), 3.5, 1.0, -2.5), "under the feet at once");
     }
 
     @Test
-    void aSleuthCrawlsAboutItsAreaOverTheGround() {
+    void aSleuthCrawlsAboutItsAreaOverTheGroundUpWallsAndOverSteps() {
         tremor.core.testing.ArrayVoxelGrid g = tremor.core.testing.ArrayVoxelGrid.flatFloor(0);
-        g.fill(2, 1, -20, 20, 1, 20, true); // a step up a block, which it climbs
-        g.fill(-20, 1, -3, -2, 3, -3, true); // a wall three high, which it turns from
+        g.fill(2, 1, -20, 20, 1, 20, true); // a step up a block
+        g.fill(-20, 1, -3, -2, 3, -3, true); // a wall three high
         SplittableRandom random = new SplittableRandom(3);
         PoliceRules.Dust dust = new PoliceRules.Dust(0, 0, 0, 0, 1);
-        double travelled = 0, lastX = dust.x(), lastZ = dust.z();
-        boolean up = false;
-        for (int i = 0; i < 4000; i++) {
+        double travelled = 0, lastX = dust.x(), lastY = dust.y(), lastZ = dust.z();
+        boolean stepTop = false, side = false;
+        for (int i = 0; i < 6000; i++) {
             dust.step(g, 0.05, random);
-            travelled += Math.hypot(dust.x() - lastX, dust.z() - lastZ);
-            double step = Math.hypot(dust.x() - lastX, dust.z() - lastZ);
+            double step = Math.sqrt(Math.pow(dust.x() - lastX, 2) + Math.pow(dust.y() - lastY, 2)
+                    + Math.pow(dust.z() - lastZ, 2));
             assertTrue(step <= PoliceRules.CRAWL_SPEED * PoliceRules.PACE_MAX * 0.05 + 1e-9, "never faster: " + step);
+            travelled += step;
             lastX = dust.x();
+            lastY = dust.y();
             lastZ = dust.z();
-            int column = (int) Math.floor(dust.x()) >= 2 ? 1 : 0;
-            if ((int) Math.floor(dust.z()) == -3 && (int) Math.floor(dust.x()) <= -2) {
-                throw new AssertionError("crawled into the wall at " + dust.x() + " " + dust.z());
+            int[] n = PoliceRules.NORMAL[dust.face()];
+            assertTrue(g.isSolid(dust.bx(), dust.by(), dust.bz())
+                    && !g.isSolid(dust.bx() + n[0], dust.by() + n[1], dust.bz() + n[2]), "on an open face of the ground");
+            double[] p = {dust.x(), dust.y(), dust.z()};
+            int[] b = {dust.bx(), dust.by(), dust.bz()};
+            for (int axis = 0; axis < 3; axis++) {
+                double plane = b[axis] + (n[axis] > 0 ? 1 : 0);
+                assertTrue(n[axis] != 0 ? Math.abs(p[axis] - plane) < 1e-9 : p[axis] >= b[axis] - 1e-9
+                        && p[axis] <= b[axis] + 1 + 1e-9, "its point on its face: " + java.util.Arrays.toString(p)
+                        + " on " + java.util.Arrays.toString(b) + " face " + dust.face());
             }
-            assertTrue(dust.floor() == column, "on its ground: " + dust.floor() + " at x " + dust.x());
-            up |= dust.floor() == 1;
+            stepTop |= dust.face() == PoliceRules.UP && dust.by() == 1;
+            side |= dust.face() != PoliceRules.UP;
             assertTrue(dust.fromHome() <= PoliceRules.CRAWL_AREA + 0.1, "within its area: " + dust.fromHome());
         }
-        assertTrue(travelled > 4000 * 0.05 * 0.5, "it keeps crawling: " + travelled);
-        assertTrue(up, "it climbed the step");
+        assertTrue(travelled > 6000 * 0.05 * 0.5, "it keeps crawling: " + travelled);
+        assertTrue(stepTop && side, "up the step's side onto its top: " + stepTop + " " + side);
     }
 
     @Test
-    void aSleuthIsUnderFeetStandingOrCrouchingRightOverIt() {
-        assertTrue(PoliceRules.underFeet(10.5, 64, 3.5, 10.6, 65, 3.4), "standing on it");
-        assertTrue(PoliceRules.underFeet(10.5, 64, 3.5, 10.9, 65.4, 3.5), "a little off, a little up");
-        assertTrue(!PoliceRules.underFeet(10.5, 64, 3.5, 11.2, 65, 3.5), "a step aside");
-        assertTrue(!PoliceRules.underFeet(10.5, 64, 3.5, 10.5, 67, 3.5), "jumping over it");
-        assertTrue(!PoliceRules.underFeet(10.5, 64, 3.5, 10.5, 64, 3.5), "a block lower");
+    void offAFloorIntoAWallItGoesOnUpTheWallAndOverAnEdgeDownItsSide() {
+        tremor.core.testing.ArrayVoxelGrid g = tremor.core.testing.ArrayVoxelGrid.flatFloor(0);
+        g.fill(3, 1, -5, 3, 4, 5, true); // a wall facing west at x 3
+        PoliceRules.Dust dust = new PoliceRules.Dust(0, 0, 0, 0, 1); // heading +x, straight at the wall
+        SplittableRandom still = new SplittableRandom(1);
+        int i = 0;
+        while (dust.face() == PoliceRules.UP && i++ < 200) {
+            dust.step(g, 0.05, still);
+        }
+        assertTrue(dust.face() == PoliceRules.WEST && dust.bx() == 3, "on the wall: face " + dust.face());
+        double y0 = dust.y();
+        dust.step(g, 0.05, still);
+        assertTrue(dust.y() > y0 - 1e-9, "on up the wall, not back down: " + y0 + " then " + dust.y());
+
+        tremor.core.testing.ArrayVoxelGrid ledge = tremor.core.testing.ArrayVoxelGrid.flatFloor(0);
+        ledge.fill(3, -10, -10, 20, 0, 10, false); // the floor ends at x 3: a drop
+        PoliceRules.Dust off = new PoliceRules.Dust(0, 0, 0, 0, 1);
+        i = 0;
+        while (off.face() == PoliceRules.UP && i++ < 200) {
+            off.step(ledge, 0.05, still);
+        }
+        assertTrue(off.face() == PoliceRules.EAST && off.bx() == 2, "over the edge, down the side: face " + off.face());
+        double top = off.y();
+        off.step(ledge, 0.05, still);
+        assertTrue(off.y() < top + 1e-9, "on down the side: " + top + " then " + off.y());
+    }
+
+    @Test
+    void oneOnAWallGoesOffAsAPlayerBrushesPast() {
+        assertTrue(PoliceRules.touches(10.0, 65.2, 3.5, 10.4, 64, 3.5, 0.6, 1.8), "against the wall beside them");
+        assertTrue(PoliceRules.touches(10.5, 65.8, 3.5, 10.5, 64, 3.5, 0.6, 1.8), "the roof over a jumping head");
+        assertTrue(!PoliceRules.touches(9.4, 65, 3.5, 10.5, 64, 3.5, 0.6, 1.8), "a step away from the wall");
+        assertTrue(!PoliceRules.touches(10.5, 66.5, 3.5, 10.5, 64, 3.5, 0.6, 1.8), "the roof well over the head");
     }
 
     @Test

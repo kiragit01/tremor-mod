@@ -660,11 +660,14 @@ final class TremorMind {
      * @return true once the entity is gone: the runtime removes it
      */
     boolean pausedTick() {
-        if (!entity.natural() || entity.absorbed()) {
+        if (entity.absorbed()) {
             return false;
         }
         if (entity.leaving()) {
-            return true;
+            return entity.natural() || tremor.TremorSwitch.peaceful(level); // peaceful: a command's goes too
+        }
+        if (!entity.natural()) {
+            return false;
         }
         TremorConfig.Common config = TremorConfig.COMMON;
         DespawnClock clock = entity.despawnClock();
@@ -1040,12 +1043,17 @@ final class TremorMind {
 
     /** Starts leaving (SPEC 11): the target is dropped, the brain stops and the bump sinks; the ground sighs. */
     private void leave(DespawnClock clock) {
-        Tremor.LOGGER.info(stranded
-                ? String.format(Locale.ROOT, "Tremor #%d in %s leaves: no ground within %d blocks of it",
-                        entity.instance(), level.dimension().location(), TremorRuntime.STRANDED_RADIUS)
-                : String.format(Locale.ROOT, "Tremor #%d in %s leaves: no player near for %.0f s, nothing "
-                        + "happening for %.0f s", entity.instance(), level.dimension().location(), clock.farSeconds(),
-                clock.quietSeconds()));
+        leave(stranded ? String.format(Locale.ROOT, "no ground within %d blocks of it", TremorRuntime.STRANDED_RADIUS)
+                : String.format(Locale.ROOT, "no player near for %.0f s, nothing happening for %.0f s",
+                clock.farSeconds(), clock.quietSeconds()));
+    }
+
+    /** {@link #leave(DespawnClock)} for {@code why}, any entity (peaceful difficulty); not one taken or leaving. */
+    void leave(String why) {
+        if (entity.leaving() || entity.absorbed()) {
+            return;
+        }
+        Tremor.LOGGER.info("Tremor #{} in {} leaves: {}", entity.instance(), level.dimension().location(), why);
         entity.setLeaving(true);
         leavingTicks = 0;
         runtime.dropTarget(entity);
