@@ -39,10 +39,10 @@ import tremor.network.TremorLairPayload;
  * spreads, its walls first, and the vine takes its shape (the owner, 2026-11-28: «я думал чтобы сначала появлялось
  * именно заполнения стенок, и типа внутренее заполнение и сжатия к центру блока»; nothing seen through it, never a
  * block of vine swelling). The vine comes in at a point of the side of its cell that leans on the rock farthest from the
- * eyes and creeps over the hole's walls from there, then closes the cell's open faces from their rims in; every face is
- * drawn from both sides, so a gap in one shows the vine on the inside of the others, never the hole. While it closes,
- * it spills over the rock round the rims and flat pixels of vine lie strewn round it off the block grid (the owner:
- * «пусть за рамки блока тоже выходит ... рядом разбросанные пиксели вне сетки»). Once the block is laid under it the
+ * eyes and creeps over the hole's walls from there, spilling on over the rock round the rims, ragged, with flat pixels
+ * of vine strewn round it off the block grid (the owner: «пусть за рамки блока тоже выходит ... рядом разбросанные
+ * пиксели вне сетки»), then closes the cell's open faces from their rims in; every face is drawn from both sides, so a
+ * gap in one shows the vine on the inside of the others, never the hole. Once the block is laid under it the
  * vine lets go texel by texel as the hollow's flesh does round a player coming in ({@link FleshDrain}), its strands
  * last, and the spill and the strewn pixels draw back into it as it does, the farthest first, ending with it (the
  * owner: «пусть именно на этапе превращения блока в настоящий будут уходить и вышедшая за край лоза»). Flat pixels only,
@@ -220,7 +220,10 @@ final class MendVines {
      * The vine spilt over the rock round open face {@code s}, in its plane, never an even band (the owner, 2026-11-28:
      * «будто не хватает большей хаотичности разбросанной лозе»): three to six tongues off the rims, each its own reach (2
      * to 9 texels) and breadth, none between them; strays on their own out to a block off; two to four small clumps off
-     * the rims. It comes as the face closes, and draws back to the rims as the vine lets go, its farthest texels first.
+     * the rims. It comes with the walls, the wave up them running on over the rock (the owner: «когда восстанавливаются
+     * стены то как раз эта волна восстановления слегка распространяется на соседние блоки размазано и хаотично и плюс
+     * разбросанно, а потом уже верх восстанавливается»), and draws back to the rims as the vine lets go, its farthest
+     * texels first.
      */
     private static void spill(Mend m, ClientLevel level, BlockPos pos, int s, RandomSource random,
                               BlockPos.MutableBlockPos at) {
@@ -270,7 +273,8 @@ final class MendVines {
                     }
                     float far = Math.min(1, out / 11);
                     f.look[c] = random.nextFloat() < 0.35f ? FleshDrain.DARK : FleshDrain.FLESH;
-                    f.on[c] = WALLS + 4 + (SHUT - WALLS - 4) * (0.4f * far + 0.6f * random.nextFloat());
+                    // With the walls: as the wave up them reaches the rims it runs on over the rock, the farther later.
+                    f.on[c] = PAUSE + 0.4f * (WALLS - PAUSE) + 0.6f * (WALLS - PAUSE) * (0.5f * far + 0.5f * random.nextFloat());
                     f.off[c] = (DRAIN - 1) * (1 - far) * (0.6f + 0.4f * random.nextFloat());
                     any = true;
                 }
@@ -291,8 +295,8 @@ final class MendVines {
     /**
      * Flat pixels of vine strewn over the rock round open face {@code s}, in its plane, thicker by the cell (the owner,
      * 2026-11-28: «рядом разбросанные пиксели вне сетки ... да бы не было ровного контура»): each where it falls, turned
-     * its own way and of its own size, so on no grid; each comes as the face closes and goes as the vine lets go (ticks
-     * from then), the farthest first.
+     * its own way and of its own size, so on no grid; each comes with the walls, the farther later, and goes as the vine
+     * lets go (ticks from then), the farthest first.
      */
     private static void specks(Mend m, ClientLevel level, BlockPos pos, int s, RandomSource random,
                                BlockPos.MutableBlockPos at) {
@@ -318,7 +322,7 @@ final class MendVines {
                     pos.getZ() + o[2] + a[2] * (pu + 0.5f) + b[2] * (pv + 0.5f));
             m.specks.add(new Speck(middle, new Vector3f(a[0] * cu + b[0] * su, a[1] * cu + b[1] * su, a[2] * cu + b[2] * su),
                     new Vector3f(b[0] * cu - a[0] * su, b[1] * cu - a[1] * su, b[2] * cu - a[2] * su), s,
-                    WALLS + 2 + (SHUT - WALLS - 2) * random.nextFloat(),
+                    PAUSE + 0.5f * (WALLS - PAUSE) + 0.5f * (WALLS - PAUSE) * (0.5f * out / 0.95f + 0.5f * random.nextFloat()),
                     (DRAIN - 1) * (1 - out / 0.95f) * (0.6f + 0.4f * random.nextFloat()),
                     (random.nextInt(16) + 0.5f) / 16, (random.nextInt(16) + 0.5f) / 16,
                     random.nextFloat() < 0.3f ? FleshDrain.DARK : FleshDrain.FLESH,
