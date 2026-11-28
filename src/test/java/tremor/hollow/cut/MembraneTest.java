@@ -12,6 +12,15 @@ class MembraneTest {
     /** A sword's swing comes back in 12.5 ticks: a steady hand strikes every 14. */
     private static final float PACE = 14;
 
+    /** The server takes a player's blows no faster than a click with the key let up between can come: one in two ticks. */
+    @Test
+    void blowsFasterThanAHandAreIgnored() {
+        assertFalse(Membrane.tooSoon(null, 100));
+        assertTrue(Membrane.tooSoon(100L, 100));
+        assertTrue(Membrane.tooSoon(100L, 101));
+        assertFalse(Membrane.tooSoon(100L, 102));
+    }
+
     /** A tunnel's section, all of it membrane. */
     private static Membrane membrane(int wide, int high, long seed) {
         return new Membrane(wide, high, (1L << wide * high) - 1, seed, 0);

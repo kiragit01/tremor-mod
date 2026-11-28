@@ -44,9 +44,9 @@ final class Knot extends Placed {
         for (int i : ways.candidates(w, BACK + 1, 1, 4)) {
             BlockPos cell = path.get(i);
             Direction heading = Ways.step(path.get(i - 1), cell);
-            BlockPos at = heading == null ? null : Ear.spot(level, path, path.get(i - BACK), heading);
+            BlockPos at = heading == null ? null : Ear.spot(ways, path, i - BACK, heading);
             if (at == null) {
-                ways.miss("no floor for the ear");
+                ways.miss("no floor for the ear in sight");
                 continue;
             }
             long floor = Ways.face(at.below(), Direction.UP);
@@ -120,6 +120,9 @@ final class Knot extends Placed {
     void end(ServerLevel level) {
         super.end(level);
         ear.end(level);
+        if (tick != null && !tick.isRemoved()) {
+            tick.sinkAway(); // its level ended (the player died, left, went out): it goes back under with it
+        }
     }
 
     @Override

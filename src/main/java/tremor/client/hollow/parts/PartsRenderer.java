@@ -40,9 +40,10 @@ import tremor.hollow.parts.SurfacePath;
  * Draws the hollow's parts (a mock of the look, {@link HollowParts}; {@link HollowPart}) as they stand: each one's
  * shape in its family ({@link Looks}) worked out once, then every frame each texel's height and look from what has
  * happened to the part ({@link Poses}: its breath, a stroke's flinch, its bursting, the slack running along its cord,
- * its withering), drawn as the web is: hard texels of the creature's own flesh textures on the rock's faces, a hair off them or raised
- * out of them in steps with their sides, in the place's own light; what is lit from within at full brightness, seen a
- * little farther through the black fog, as the heart's light is. Nothing is drawn by the game for these entities.
+ * its withering), drawn as the web is: hard texels of the creature's own flesh textures flat on the rock's faces, a hair
+ * off them, in the place's own light; what is lit from within at full brightness, seen a little farther through the
+ * black fog, as the heart's light is; what has a body, real blocks ({@link EventLooks}). Nothing is drawn by the game
+ * for these entities.
  * Render thread.
  */
 public final class PartsRenderer {
@@ -57,6 +58,13 @@ public final class PartsRenderer {
     /** Paint lies this far off its face (blocks), more far off; what is lit from within shows this much farther in the fog. */
     private static final float LIFT = 0.004f, LIFT_DISTANCE = 16, LIGHT_REACH = 1.3f;
     private static final double FAR = 48;
+    /**
+     * A face is left out once its middle lies this much past the whole fog (blocks): half a face across, and the
+     * heaving ground's push.
+     */
+    private static final double MARGIN = 2;
+    /** How far the parts are drawn this frame, unlit and lit from within (blocks). */
+    private static double seenFar = FAR, litFar = FAR;
     /** A plug's smear is laid anew on the rock as it stands this often (ticks): the hollow moves its walls. */
     private static final int SMEAR_TICKS = 5;
     /** New faces of a smear laid in one frame at most: the rest the frames after (it is first built some 48 blocks off). */
@@ -102,6 +110,13 @@ public final class PartsRenderer {
         event.registerEntityRenderer(HollowEntities.PART.get(), NoopRenderer::new);
     }
 
+    /** Out of the world: nothing of it is kept (the parts seen hold their level, which stayed in memory till the next one). */
+    public static void forget() {
+        SEEN.clear();
+        BUILT.clear();
+        scannedLevel = null;
+    }
+
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
@@ -130,6 +145,11 @@ public final class PartsRenderer {
             shade[d.ordinal()] = level.getShade(d, true);
         }
         float fogStart = RenderSystem.getShaderFogStart(), fogEnd = RenderSystem.getShaderFogEnd();
+        // Past where the fog is whole nothing shows but the fog's own colour, whatever is drawn there: what of the parts
+        // lies that far is neither posed nor drawn (a shader pack draws a fog of its own: then all of it is).
+        boolean pack = tremor.client.render.ShaderPack.active();
+        seenFar = pack ? FAR : Math.min(FAR, fogEnd + MARGIN);
+        litFar = pack ? FAR : Math.min(FAR, fogEnd * LIGHT_REACH + MARGIN);
         PoseStack view = RenderSystem.getModelViewStack();
         view.pushPose();
         view.last().pose().set(event.getPoseStack().last().pose());
@@ -155,6 +175,7 @@ public final class PartsRenderer {
             EventLooks.quads = 0;
             buffers.endBatch(RenderType.solid());
         }
+        twins(buffers, level, cam, fogStart, fogEnd);
         outline(buffers, cam);
         PlateThings.draw(SEEN, level, now, cam);
         RenderSystem.setShaderFogStart(fogStart);
@@ -261,12 +282,17 @@ public final class PartsRenderer {
         Built built = built(level, part);
         boolean skin = built.family == Looks.SKIN;
         int kind = part.kind();
-        EventLooks.draw(level, part, built, now, cam);
+        // Its blocks within sight of this pass at the most (a plug's spread over its cells, a knot's tick dropping).
+        if (Math.sqrt(part.distanceToSqr(cam)) - (kind == HollowPart.PLUG ? built.span : 3) - 1.5 <= (lit ? litFar : seenFar)) {
+            EventLooks.draw(level, part, built, now, cam);
+        }
         if (!lit && !built.skin.isEmpty()) {
             double left = part.secondsLeft(now), all = part.geom().getDouble("seconds");
             for (Tile tile : built.skin) {
-                Poses.skin(tile, now, part.brokenTwin(), left < 0 || all <= 0 ? -1 : 1 - left / all, built.span,
-                        part.gone() ? part.sinceGone(now) : -1, tile.nowHigh, tile.nowLook);
+                if (far(tile, cam) <= litFar) {
+                    Poses.skin(tile, now, part.brokenTwin(), left < 0 || all <= 0 ? -1 : 1 - left / all, built.span,
+                            part.gone() ? part.sinceGone(now) : -1, tile.nowHigh, tile.nowLook);
+                }
                 emit(out, level, tile, cam, false, -1, false);
             }
         }
@@ -293,9 +319,13 @@ public final class PartsRenderer {
                     ? front + turn * (built.length - front) : built.length - front - turn * (built.length - front) + 0.9;
         }
         for (Tile tile : built.cord) {
-            Poses.cord(tile, built.cordFamily, now, gone, signal, tile.nowHigh, tile.nowLook);
-            if (share >= 0) {
-                Poses.count(tile, part.brokenTwin(), share, built.length, tile.nowLook);
+            // Posed once a frame, as far as either pass draws (a twins' cord all of it: its end on the other heart shows
+            // farther, twins()).
+            if (!lit && (kind == HollowPart.TWIN || far(tile, cam) <= litFar)) {
+                Poses.cord(tile, built.cordFamily, now, gone, signal, tile.nowHigh, tile.nowLook);
+                if (share >= 0) {
+                    Poses.count(tile, part.brokenTwin(), share, built.length, tile.nowLook);
+                }
             }
             emit(out, level, tile, cam, lit, 0, built.cordFamily == Looks.SKIN);
         }
@@ -303,13 +333,17 @@ public final class PartsRenderer {
         if (!lit && part.kind() == HollowPart.PLUG && !part.geom().getBoolean("veil")) {
             smear(level, built, part.geom(), (long) now);
             for (Tile tile : built.smear.values()) {
-                Poses.smear(tile, built.family, tile.nowHigh, tile.nowLook);
-                emit(out, level, tile, cam, false, -0.5f, skin); // over the web, under a cord
+                if (far(tile, cam) <= seenFar) {
+                    Poses.smear(tile, built.family, tile.nowHigh, tile.nowLook);
+                    emit(out, level, tile, cam, false, -0.5f, skin); // over the web, under a cord
+                }
             }
         }
-        // Every tile of the body stands as it is now before any is drawn: a texel at a tile's edge is drawn down to the
-        // texel of the next tile (left open, the dark showed through the plug's steps there: the owner, 2026-11-27).
+        // Every tile of the body is posed before any is drawn.
         for (Tile tile : built.body) {
+            if (lit || far(tile, cam) > litFar) {
+                continue; // posed once a frame, as far as either pass draws
+            }
             if (kind == HollowPart.BUD && self) {
                 // The burrow's flesh dries once its tick is out and away.
                 Poses.pit(tile, now, gone < 0 ? -1 : gone - PartRules.BURST_TICKS - 14, false, tile.nowHigh, tile.nowLook);
@@ -326,6 +360,52 @@ public final class PartsRenderer {
         }
         for (Tile tile : built.body) {
             emit(out, level, tile, cam, lit, 1, skin);
+        }
+    }
+
+    /**
+     * The twin heart, and once it is broken first the heart the count runs to, shows through the black fog as far as
+     * eyes held open see ({@code HollowFog#widest}), walking too (the owner, 2026-11-28: the hearts so placed «чтобы
+     * игрок видел сердце»; down the slot of the way round it was black till one stood still, behind the veil one dark
+     * red among others). Up close it is the block as the game draws it.
+     */
+    private static void twins(MultiBufferSource.BufferSource buffers, ClientLevel level, Vec3 cam, float fogStart, float fogEnd) {
+        float reach = fogEnd > 0 ? (float) (tremor.client.hollow.HollowFog.widest() / fogEnd) : 1;
+        if (reach <= 1) {
+            return; // the eyes are open: the block shows as far already
+        }
+        VertexConsumer out = null;
+        for (HollowPart part : SEEN) {
+            if (part.kind() != HollowPart.TWIN || part.isRemoved() || part.gone() || !part.geom().contains("b")) {
+                continue;
+            }
+            if (out == null) {
+                RenderSystem.setShaderFogStart(fogStart * reach);
+                RenderSystem.setShaderFogEnd(fogEnd * reach);
+                out = buffers.getBuffer(RenderType.solid());
+                EventLooks.begin(out, true, shade);
+            }
+            BlockPos heart = BlockPos.of(part.geom().getLong(part.brokenTwin() == 2 ? "a" : "b"));
+            EventLooks.heart(level, heart, cam);
+            Built built = BUILT.get(part.getId());
+            if (built != null) {
+                // The cord's end on that heart's face with it (left in the thicker fog, it lay black over the heart).
+                double seen = seenFar, glow = litFar;
+                seenFar = litFar = FAR;
+                for (Tile tile : built.cord) {
+                    if ((int) tile.x == heart.getX() && (int) tile.y == heart.getY() && (int) tile.z == heart.getZ()) {
+                        emit(out, level, tile, cam, false, 0, built.cordFamily == Looks.SKIN);
+                        emit(out, level, tile, cam, true, 0, built.cordFamily == Looks.SKIN);
+                    }
+                }
+                seenFar = seen;
+                litFar = glow;
+            }
+        }
+        if (out != null) {
+            quads += EventLooks.quads;
+            EventLooks.quads = 0;
+            buffers.endBatch(RenderType.solid());
         }
     }
 
@@ -402,11 +482,8 @@ public final class PartsRenderer {
 
     /**
      * The texels of {@code tile} whose look is lit from within ({@code lit}) or not, as they stand now
-     * ({@link Tile#nowHigh}, {@link Tile#nowLook}): each texel's top at its height in whole texels, those of one height
-     * and look as few rectangles, and its sides down to the texel beside it, in this tile or the next, where that is
-     * lower; tops and sides step together, a whole texel at a time (the owner, 2026-11-27: the tops stepped by quarters
-     * while the sides went smoothly, and they parted). {@code order}: what is drawn over what where two lie flat on one
-     * face (a hair farther off it).
+     * ({@link Tile#nowLook}), flat on its face, those of one look as few rectangles; none past where this pass's fog is
+     * whole. {@code order}: what is drawn over what where two lie flat on one face (a hair farther off it).
      */
     private static void emit(VertexConsumer out, ClientLevel level, Tile tile, Vec3 cam, boolean lit, float order,
                              boolean skin) {
@@ -423,13 +500,16 @@ public final class PartsRenderer {
         int[] o = SwallowBlots.ORIGIN[side], a = SwallowBlots.AXIS_U[side], b = SwallowBlots.AXIS_V[side];
         int nx = SurfacePath.DX[side], ny = SurfacePath.DY[side], nz = SurfacePath.DZ[side];
         double ox = tile.x + o[0] - cam.x, oy = tile.y + o[1] - cam.y, oz = tile.z + o[2] - cam.z;
-        double far = Math.sqrt(sq(ox + 0.5 * (a[0] + b[0])) + sq(oy + 0.5 * (a[1] + b[1])) + sq(oz + 0.5 * (a[2] + b[2])));
-        if (far > FAR) {
+        double far = far(tile, cam);
+        if (far > (lit ? litFar : seenFar)) {
             return;
         }
         // A face turned away from the eye shows nothing of itself (a plug's far skin; its near one hides it).
-        if (!tile.twoSided && nx * (ox + 0.5 * (a[0] + b[0])) + ny * (oy + 0.5 * (a[1] + b[1])) + nz * (oz + 0.5 * (a[2] + b[2])) > 0.5) {
+        if (nx * (ox + 0.5 * (a[0] + b[0])) + ny * (oy + 0.5 * (a[1] + b[1])) + nz * (oz + 0.5 * (a[2] + b[2])) > 0.5) {
             return;
+        }
+        if (!any(tile.nowLook, lit)) {
+            return; // nothing of it in this pass (most faces in the pass of what is lit from within): no rock looked up
         }
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         float grown = 1;
@@ -498,14 +578,7 @@ public final class PartsRenderer {
                     vertex(out, ox, oy, oz, a, b, nx, ny, nz, u, v, h, grown, colour, sprite.getU(u * 16), sprite.getV(v * 16), light,
                             nx, ny, nz);
                 }
-                if (tile.twoSided) {
-                    for (int j = 3; j >= 0; j--) {
-                        float u = (j == 1 || j == 2 ? u1 : u0) / 16f, v = (j >= 2 ? v1 : v0) / 16f;
-                        vertex(out, ox, oy, oz, a, b, nx, ny, nz, u, v, h - 2 * lift, grown, colour, sprite.getU(u * 16),
-                                sprite.getV(v * 16), light, -nx, -ny, -nz);
-                    }
-                }
-                quads += tile.twoSided ? 2 : 1;
+                quads++;
             }
         }
         // At the tile's edge on a copy standing out past the block beside it, down past the face to that block's
@@ -538,6 +611,23 @@ public final class PartsRenderer {
                 quads++;
             }
         }
+    }
+
+    /** Whether any texel of {@code looks} is drawn in the pass of what is lit from within ({@code lit}) or the other. */
+    private static boolean any(int[] looks, boolean lit) {
+        for (int look : looks) {
+            if (look >= 0 && Poses.GLOWS[look] == lit) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** How far the middle of {@code tile}'s face is from the eye (blocks). */
+    private static double far(Tile tile, Vec3 cam) {
+        int[] o = SwallowBlots.ORIGIN[tile.side], a = SwallowBlots.AXIS_U[tile.side], b = SwallowBlots.AXIS_V[tile.side];
+        return Math.sqrt(sq(tile.x + o[0] + 0.5 * (a[0] + b[0]) - cam.x) + sq(tile.y + o[1] + 0.5 * (a[1] + b[1]) - cam.y)
+                + sq(tile.z + o[2] + 0.5 * (a[2] + b[2]) - cam.z));
     }
 
     /** A corner at (u, v) of the face (blocks) and {@code h} blocks out of it, from the camera; on a copy, grown as it. */

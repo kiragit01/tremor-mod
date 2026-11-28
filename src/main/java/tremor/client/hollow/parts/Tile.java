@@ -26,16 +26,7 @@ public final class Tile {
     public final boolean free;
     public final float[] h = new float[256], arc = new float[256], n = new float[256];
     public final byte[] role = new byte[256], group = new byte[256];
-    /** A texel with nothing beside it stands on this (texels out of the face): the face itself, or a free one's back. */
-    public float floor;
-    /** Drawn from behind too (a free one with nothing behind it). */
-    public boolean twoSided;
-    /** The tiles beside it toward lower and higher u, lower and higher v (null: none, its edge is the part's). */
-    public final Tile[] next = new Tile[4];
-    /**
-     * How each texel stands this frame ({@link Poses}): its height (texels) and look (-1: none). Kept on the tile so
-     * that a texel at its edge can be drawn down to the texel of the next tile.
-     */
+    /** How each texel stands this frame ({@link Poses}): its height (texels) and look (-1: none). */
     public final float[] nowHigh = new float[256];
     public final int[] nowLook = new int[256];
 

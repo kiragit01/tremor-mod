@@ -38,20 +38,35 @@ final class Ear {
     }
 
     /**
-     * The cell for an ear by step {@code cell} of {@code path}, heading {@code heading}: one beside it across the way,
-     * off the way's own steps, where a player can stand and the floor is rock (so it stands by the way); else the step
-     * itself if there is room over it to step across the sensor's half block (on a step of a way two high the walk
-     * through found the way shut by it: run 20261127-180915); null if neither will do.
+     * The cell for an ear by step {@code k} of {@code path}: one beside it across the way there ({@code heading} where
+     * the way turns at it), off the way's own steps, where a player can stand and the floor is rock (so it stands by
+     * the way); else the step itself if there is room over it to step across the sensor's half block (on a step of a
+     * way two high the walk through found the way shut by it: run 20261127-180915). Either only where it is seen from
+     * the two steps before it, near (in two hollows of six the films found the ear round a bend or off in the dark
+     * till one stood by it: 2026-11-28). Null if none will do.
      */
-    static BlockPos spot(ServerLevel level, java.util.List<BlockPos> path, BlockPos cell, Direction heading) {
-        for (Direction side : Ways.across(heading)) {
+    static BlockPos spot(Ways ways, java.util.List<BlockPos> path, int k, Direction heading) {
+        ServerLevel level = ways.level;
+        BlockPos cell = path.get(k);
+        Direction here = k > 0 ? Ways.step(path.get(k - 1), cell) : null;
+        for (Direction side : Ways.across(here != null ? here : heading)) {
             BlockPos beside = cell.relative(side);
-            if (!path.contains(beside) && HollowParts.standable(level, beside) && HollowParts.solid(level, beside.below())) {
+            if (!path.contains(beside) && HollowParts.standable(level, beside) && HollowParts.solid(level, beside.below())
+                    && seen(ways, path, k, beside)) {
                 return beside;
             }
         }
         return HollowParts.standable(level, cell) && HollowParts.solid(level, cell.below())
-                && HollowParts.passable(level, cell.above(2)) ? cell : null;
+                && HollowParts.passable(level, cell.above(2)) && seen(ways, path, k, cell) ? cell : null;
+    }
+
+    /** It is seen this near at the most, from each of the two steps before its own (blocks from the eye). */
+    static final double SEEN = 4;
+
+    /** Whether an ear in {@code at} is seen from steps {@code k - 1} and {@code k - 2} of {@code path}. */
+    private static boolean seen(Ways ways, java.util.List<BlockPos> path, int k, BlockPos at) {
+        Vec3 top = Vec3.atBottomCenterOf(at).add(0, 0.3, 0);
+        return k >= 2 && ways.seen(path.get(k - 1), top, SEEN) && ways.seen(path.get(k - 2), top, SEEN);
     }
 
     /** Sets the ear's block at {@code block}. */

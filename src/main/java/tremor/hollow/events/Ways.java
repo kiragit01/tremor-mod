@@ -139,6 +139,20 @@ final class Ways {
                 ? in : null;
     }
 
+    /**
+     * Whether a player standing in {@code stand} sees {@code at} with nothing solid between, no farther than
+     * {@code most} blocks from the eye: what a player coming that way is to see (or to strike, within a stroke's reach)
+     * from there (the films of 2026-11-28 found an ear round a bend, a plate's plug round a corner from the plate, a
+     * throat's root out of reach from the step before it).
+     */
+    boolean seen(BlockPos stand, net.minecraft.world.phys.Vec3 at, double most) {
+        net.minecraft.world.phys.Vec3 eye = net.minecraft.world.phys.Vec3.atBottomCenterOf(stand).add(0, EYE, 0);
+        return eye.distanceToSqr(at) <= most * most && HollowParts.sees(level, eye, at);
+    }
+
+    /** A standing player's eyes are this high over their feet (blocks). */
+    static final double EYE = 1.62;
+
     /** The two sides across {@code heading}. */
     static Direction[] across(Direction heading) {
         return new Direction[]{heading.getClockWise(), heading.getCounterClockWise()};

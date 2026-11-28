@@ -68,6 +68,8 @@ public final class Membranes {
         final long cells, born;
         final Membrane flesh;
         boolean untold = true;
+        /** When each player's last blow at it was taken (game time). */
+        final java.util.Map<java.util.UUID, Long> blows = new java.util.HashMap<>();
 
         Laid(int id, ServerLevel level, BlockPos corner, boolean alongX, int wide, int high, long cells,
              Membrane flesh) {
@@ -311,6 +313,13 @@ public final class Membranes {
         if (laid == null) {
             return;
         }
+        // Blows faster than a player can strike are a modified client's (the core review): each would be a sound for
+        // everyone near and a line in the log.
+        long time = laid.level.getGameTime();
+        if (Membrane.tooSoon(laid.blows.get(player.getUUID()), time)) {
+            return;
+        }
+        laid.blows.put(player.getUUID(), time);
         Vec3 at = laid.at(cut.u(), cut.v());
         if (player.getEyePosition().distanceToSqr(at) > REACH * REACH) {
             return;

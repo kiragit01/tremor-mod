@@ -38,6 +38,8 @@ abstract class Placed {
     String where = "";
     /** A test's walk through has been by it ({@link Walkthrough}). */
     boolean walked;
+    /** Its longest tick so far (nanoseconds), for the status. */
+    long worstNanos;
     /** More points the films face by name ({@code /tremor hollow events face <n> <name>}): a root, an edge... */
     final java.util.Map<String, Vec3> points = new java.util.LinkedHashMap<>();
 
