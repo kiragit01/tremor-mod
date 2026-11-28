@@ -166,7 +166,7 @@ public final class DepthRenderer {
         skinDim = dark ? DepthLook.BASE : 1;
         specks.clear();
         pool = fleshSkin ? flesh : DeformationRenderer.chaosPool(level);
-        tick = level.getGameTime();
+        tick = tremor.core.depth.DepthFilm.clock >= 0 ? tremor.core.depth.DepthFilm.clock : level.getGameTime();
         copies = 0;
         vertices = 0;
         now = t;
