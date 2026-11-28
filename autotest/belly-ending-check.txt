@@ -15,7 +15,7 @@ cmd tremor belly clear
 cmd fill 480 96 480 520 99 520 minecraft:stone
 cmd fill 480 100 480 520 100 520 minecraft:grass_block
 cmd fill 480 101 480 520 106 520 minecraft:air
-cmd fill 501 101 498 503 101 500 minecraft:short_grass replace minecraft:air
+cmd fill 501 101 498 503 101 500 minecraft:grass replace minecraft:air
 cmd kill @e[type=!player,distance=..80]
 cmd tp @s 500.5 101 500.5 0 0
 wait 10
@@ -89,6 +89,6 @@ cmd execute if entity @e[type=villager,distance=..10]
 cmd execute if entity @e[type=cat,distance=..10]
 cmd execute if entity @e[type=horse,distance=..10]
 cmd execute if block 500 100 500 minecraft:grass_block
-cmd execute if block 502 101 499 minecraft:short_grass
+cmd execute if block 502 101 499 minecraft:grass
 cmd execute if block 500 101 500 minecraft:air
 quit
