@@ -1,7 +1,8 @@
 # mpfix2, Alice: her defeat's crater opens over another player's way out of the hollow (Bob's, 8 blocks off, as in
 # mpcheck run 2): he must come out on the ground beside it, not down in it.
 # MP_PORT=25581 tools/mp-test.sh mpfix2-crater-alice.txt mpfix2-crater-bob.txt 900
-# The server's hollow.level.graceSeconds 120 (nobody sinks while the two wait for each other).
+# The server's hollow.level: graceSeconds 120, stillSeconds 60, sinkSeconds 120, breathSeconds 0 (nobody is pulled in
+# while the two wait for each other: with the defaults Bob, standing still, was pulled in himself after 15 s).
 cmd tremor status on
 waitchunks
 waitfor 6000 MARK b-joined
@@ -32,7 +33,7 @@ wait 300
 waitchunks
 cmd data get entity @s Dimension
 cmd tremor hollow outcome defeat
-waitfor 2400 swallowed by the ground
+waitfor 2400 Alice was swallowed by the ground
 wait 60
 cmd gamemode spectator
 cmd tp @s 37.5 110 18.5 facing 43.5 80 39.5
