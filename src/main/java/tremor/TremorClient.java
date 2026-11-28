@@ -112,6 +112,7 @@ public final class TremorClient {
         game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.ViewportEvent.RenderFog.class,
                 tremor.client.hollow.HollowFog::onRenderFog);
         game.addListener(EventPriority.LOWEST, tremor.client.hollow.HollowFog::onComputeFogColor);
+        game.addListener(tremor.client.hollow.HollowFog::onRenderFrame); // under a shader pack: its dark to the fog's
         // The wasteland prototype: its haze, and the pull into the black water.
         game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.ViewportEvent.RenderFog.class,
                 tremor.client.wasteland.WastelandSky::onRenderFog);
@@ -124,7 +125,6 @@ public final class TremorClient {
         game.addListener(tremor.client.wasteland.BellyStainPaint::onLoggingOut);
         game.addListener(tremor.client.wasteland.HillReachPaint::onRenderLevelStage);
         tremor.client.lair.LairClient.register(game);
-        game.addListener(tremor.client.wasteland.AbyssLight::onRenderLevelStage);
         game.addListener(tremor.client.wasteland.AbyssLight::onClientTick);
         game.addListener(tremor.client.wasteland.WastelandPilot::onClientTick);
         // After the haze above: the wave darkens and closes it as it comes, moves the air and shakes the view.
@@ -154,6 +154,8 @@ public final class TremorClient {
         game.addListener(tremor.client.render.DepthQuietRenderer::onRenderLevelStage);
         // Under a shader pack the Depth's water fog and the oil's, laid over the pack's finished frame.
         game.addListener(tremor.client.render.PackFog::onRenderLevelStage);
+        // After it: under a pack the light over the abyss is drawn over the laid haze, as the plain game draws it.
+        game.addListener(tremor.client.wasteland.AbyssLight::onRenderLevelStage);
         game.addListener(tremor.client.render.OilRenderer::onRenderLevelStage);
         game.addListener(tremor.client.render.OilRenderer::onClientTick);
         // No running in the hollow: the sprint key is let go before the player's tick, a sprint stopped after it

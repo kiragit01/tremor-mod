@@ -1,0 +1,214 @@
+# shaderpass A (2026-11-28): the owner's dated shader list, the same takes plain and under his Complementary
+# (run once without and once with -Ptremor_shaders=true, laid side by side):
+#   h_   the hollow in survival: walking, standing still («замри»: the fog draws back), the light of the way out at
+#        10, 6 and 3 blocks before the escape tunnel's end
+#   o_   the oil: a pool on a meadow from above, from inside at a gold pillar, looking up, and the hand in it
+#   l_   the plain lamp floating in the lamp room (seed 5), three frames 4 ticks apart, then held
+#   d_   the Depth (seed 7, visibility 48): the open water, the creature coming up (every half second), near
+#   w_   the wasteland (seed 7): the calm's sky and haze and petals, the shaft of light over the abyss, its pool,
+#        then the wave's darkening as it comes (every 2 s)
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=shaderpass-a.txt -Ptremor_autotest_timeout=1500 [-Ptremor_shaders=true]
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd difficulty easy
+cmd tremor lair clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+config marks.enabled false
+config awakening.lethal false
+
+log --- 1. the hollow: walking, standing still, the light of the way out
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 300.5 201.0 -899.5 0 10
+wait 40
+waitchunks
+cmd fill 266 186 -934 334 199 -866 minecraft:stone
+cmd fill 266 200 -934 334 200 -866 minecraft:grass_block
+cmd fill 266 201 -934 334 215 -866 minecraft:air
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 4 true
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+config hollow.level.stillSeconds 60
+config hollow.level.sinkSeconds 120
+cmd tremor hollow complication caches off
+cmd tremor hollow complication darkness off
+cmd tremor hollow complication sleepers off
+hud off
+cmd tremor hollow enter
+wait 160
+waitchunks
+wait 60
+cmd tremor hollow fork 10
+wait 40
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow fork 3
+wait 1
+screenshot h_walking
+wait 60
+screenshot h_still
+cmd tremor hollow totunnel end 10
+wait 30
+screenshot h_exit10
+cmd tremor hollow totunnel end 6
+wait 30
+screenshot h_exit06
+cmd tremor hollow totunnel end 3
+wait 30
+screenshot h_exit03
+cmd tremor hollow leave
+wait 100
+
+log --- 2. the oil: above, inside, looking up, the hand in it
+cmd execute in minecraft:overworld run tp @s 500.5 112 500.5 180 0
+waitchunks
+cmd effect clear @s
+cmd fill 488 96 488 512 99 512 minecraft:stone
+cmd fill 488 100 488 512 100 512 minecraft:grass_block
+cmd fill 488 101 488 512 112 512 minecraft:air
+cmd fill 496 100 496 504 105 504 minecraft:stone
+cmd fill 497 101 497 503 105 503 tremor:oil
+cmd fill 500 101 503 500 104 503 minecraft:gold_block
+cmd kill @e[type=item,distance=..40]
+cmd gamemode spectator
+cmd tp @s 500.5 108 495.5 0 45
+wait 40
+screenshot o_above
+cmd tp @s 500.5 101.9 499.5 0 10
+wait 20
+screenshot o_in
+look 0 -60
+wait 10
+screenshot o_in_up
+cmd gamemode creative
+cmd clear @s
+cmd tp @s 500.5 102.2 499.5 0 20
+wait 20
+hud on
+screenshot o_hand
+hud off
+cmd tp @s 500.5 108 495.5 0 45
+cmd gamemode spectator
+wait 10
+
+log --- 3. the lamp floating in the lamp room, then held
+cmd gamemode survival
+cmd clear @s
+cmd tp @s 500.5 112 500.5 180 0
+cmd tremor depth autopilot off
+cmd tremor depth tunnels 5
+waitfor 300 depth: ROUTE
+wait 60
+lookat 214.5 113.4 -258.5
+wait 10
+screenshot l_a
+wait 4
+screenshot l_b
+wait 4
+screenshot l_c
+hud on
+cmd item replace entity @s weapon.offhand with tremor:lamp
+wait 10
+screenshot l_hand
+hud off
+cmd clear @s
+cmd tremor depth leave
+wait 100
+
+log --- 4. the Depth: open water, the creature coming up, near
+cmd gamemode creative
+cmd tremor depth seed 7
+cmd tremor depth film camera off
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd tp @s 0.5 110 0.5
+look 0 -60
+wait 20
+look 90 -60
+wait 20
+look 180 -60
+wait 20
+look 270 -60
+wait 20
+look 0 -89
+wait 20
+look 45 0
+wait 20
+look 225 0
+wait 20
+look 120 0
+wait 20
+screenshot d_open
+look 120 -50
+wait 10
+screenshot d_open_up
+look 120 0
+cmd tremor depth at 29
+waitfor 200 depth: APPROACH
+wait 40
+every 10 d_cr_
+wait 300
+every 0 d_cr_
+waitfor 600 depth: EYE
+wait 30
+screenshot d_eye
+cmd tremor depth leave
+wait 100
+
+log --- 5. the wasteland: the calm, the shaft, the pool, the wave's darkening
+cmd tremor wasteland enter 7
+waitfor 400 wasteland: CALM
+waitchunks
+cmd gamemode creative
+cmd tp @s 0.5 66 -40.5 180 -4
+wait 60
+screenshot w_calm
+look 180 -35
+wait 10
+screenshot w_sky
+look 0 -4
+wait 10
+screenshot w_back
+cmd tp @s 0.5 66 -180.5 180 -25
+waitchunks
+wait 20
+screenshot w_shaft
+look 180 -62
+wait 5
+screenshot w_shaft_up
+cmd tp @s 6.5 64.8 -193.5 150 28
+wait 10
+screenshot w_pool
+cmd tp @s 0.5 66 -40.5 180 -4
+cmd tremor depth autopilot run
+waitfor 1400 wasteland: WAVE
+wait 100
+cmd tremor depth autopilot off
+release
+look 0 -4
+every 40 w_wave_
+wait 400
+every 0 w_wave_
+cmd tremor wasteland leave
+wait 60
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 500.5 112 500.5
+hud on
+quit
