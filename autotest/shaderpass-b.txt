@@ -1,0 +1,250 @@
+# shaderpass B (2026-11-28): what is new in 2.0, the same takes plain and under the owner's Complementary (run once
+# without and once with -Ptremor_shaders=true, laid side by side):
+#   k_   a world lair (seed 21, mouth at 545 101 610): its mouth and stain, the heart's cave and the grip in the
+#        heart's own light, the cave's oiled walls, the raid with its bar on screen, the closing behind the runner
+#   s_   the sleuths on a cave's walls and roof (30 within 20 blocks)
+#   e_   the hollow's events (overgrown, plate, throat): the parts, cords and smears of each, in the hollow's light
+#   b_   the belly's shore and a cache (ending seed 7)
+#   m_   the wasteland (seed 3): the sleeping hills on the way, the mirage once the avalanche has begun
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=shaderpass-b.txt -Ptremor_autotest_timeout=2100 [-Ptremor_shaders=true]
+cmd tremor status on
+render 12
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback false
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+config marks.enabled false
+config awakening.lethal false
+config spawn.baseChance 0
+config ambush.enabled false
+
+log --- 1. a world lair: mouth, heart's cave, grip, walls, raid bar, closing
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+hud off
+cmd tp @s 545.5 112 590.5 facing 545.5 100 610.5
+wait 40
+screenshot k_mouth
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd attribute @s minecraft:generic.knockback_resistance base set 1
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+cmd tremor worldlair go
+wait 40
+screenshot k_heart
+cmd tp @s 648.5 52 635.5 facing 651.5 54.6 632.5
+wait 20
+screenshot k_grip
+cmd tp @s 646.5 52 628.5 facing 651.5 54.6 632.5
+wait 10
+screenshot k_grip2
+look 200 -10
+wait 10
+screenshot k_walls
+cmd tremor worldlair raid
+wait 60
+cmd tp @s 648.5 52 635.5 facing 651.5 54.6 632.5
+wait 20
+hud on
+screenshot k_raid_bar
+hud off
+cmd tremor worldlair skip 99
+waitfor 400 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+view front 5
+every 10 k_close_
+lookat lair out
+press forward+sprint
+waitfor 1600 worldlair: (OUT|CAUGHT)
+release
+lookat lair off
+every 0 k_close_
+view first
+cmd tremor worldlair clear
+cmd forceload remove all
+cmd effect clear @s
+cmd clear @s
+wait 40
+
+log --- 2. sleuths on a cave's walls and roof
+cmd gamemode spectator
+cmd time set midnight
+cmd execute in minecraft:overworld run tp @s 2030.5 70 2030.5
+cmd forceload add 1984 1984 2079 2079
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 1996 26 1996 2064 64 2064 minecraft:stone
+cmd fill 2015 40 2015 2045 46 2045 minecraft:air
+cmd fill 2009 41 2020 2016 45 2040 minecraft:air
+cmd fill 2044 40 2024 2053 44 2036 minecraft:air
+cmd fill 2020 47 2021 2040 49 2039 minecraft:air
+cmd fill 2027 40 2027 2029 46 2029 minecraft:stone
+cmd setblock 2018 40 2018 minecraft:torch
+cmd setblock 2042 40 2042 minecraft:torch
+cmd setblock 2018 40 2042 minecraft:torch
+cmd setblock 2042 40 2018 minecraft:torch
+cmd kill @e[type=item]
+wait 40
+cmd tremor spawn 2034 39 2036
+cmd tremor ai off
+cmd gamemode creative
+cmd tp @s 2032.5 40 2032.5 -135 10
+wait 60
+waitchunks
+cmd tremor sleuths 30 20
+wait 200
+screenshot s_cave
+look -135 -45
+wait 10
+screenshot s_roof
+look 45 0
+wait 10
+screenshot s_walls
+cmd tremor despawn all
+cmd forceload remove all
+cmd time set noon
+wait 20
+
+log --- 3. the hollow's events: overgrown, plate, throat
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 4 true
+config hollow.level.stillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+cmd tremor hollow events boils 3
+cmd tremor hollow events force overgrown plate throat
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 60
+cmd tremor hollow events go 1 sense 3
+cmd tremor hollow events face 1 answer
+wait 40
+screenshot e_overgrown
+cmd tremor hollow events face 1 boil1
+wait 10
+screenshot e_boil
+cmd tremor hollow events go 2 sense 3
+cmd tremor hollow events face 2 answer
+wait 40
+screenshot e_plate
+cmd tremor hollow events go 3 sense 2
+cmd tremor hollow events face 3 sense
+wait 40
+screenshot e_throat_ear
+cmd tremor hollow events go 3 answer 3
+cmd tremor hollow events face 3 root
+wait 40
+screenshot e_throat_root
+cmd tremor hollow leave
+wait 100
+cmd effect clear @s
+
+log --- 4. the belly's shore and a cache
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tp @s 500.5 101 500.5 0 10
+cmd gamemode survival
+wait 100
+cmd tremor belly clear
+cmd tremor belly fill things
+cmd tremor belly ending seed 7
+wait 5
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+wait 90
+screenshot b_shore
+cmd tp @s ~ ~ ~ ~-80 ~5
+wait 8
+screenshot b_shore_left
+cmd tremor belly ending cache far
+wait 20
+screenshot b_cache_far
+cmd tremor belly ending cache near
+wait 20
+screenshot b_cache_near
+cmd tremor belly ending leave
+waitfor 400 belly: HOME
+waitfor 600 belly: DONE
+wait 20
+cmd clear @s
+
+log --- 5. the wasteland: sleeping hills on the way, the mirage
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 512.5 140 480.5
+waitchunks
+wait 60
+cmd tremor wasteland enter 3
+waitfor 400 wasteland: CALM
+cmd tremor depth autopilot run
+every 40 m_run_
+waitfor 1200 wasteland: WAVE
+every 0 m_run_
+every 20 m_hill_
+wait 200
+every 0 m_hill_
+cmd tremor depth autopilot off
+release
+wait 60
+lookat mirage
+wait 5
+screenshot m_mirage1
+wait 40
+lookat mirage
+wait 5
+screenshot m_mirage2
+wait 40
+lookat mirage
+wait 5
+screenshot m_mirage3
+cmd tremor wasteland leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 500.5 112 500.5
+hud on
+quit
