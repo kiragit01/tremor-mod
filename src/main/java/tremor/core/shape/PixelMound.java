@@ -46,16 +46,34 @@ public final class PixelMound {
      * has grown or sunk; each lies within one block (cut at its edges).
      */
     public static List<Piece> pieces(double mx, double mz, double scale) {
+        return pieces(mx, mz, 0, scale, 0);
+    }
+
+    /**
+     * The pieces standing up off one plane of the ground around a bump whose middle lies {@code over} texels out of
+     * that plane at {@code mx, mz} along its two axes (texels on the world's grid): as high as the bump is at each in
+     * the world, so near an edge of the ground the faces round the corner bulge too. {@code salt} gives each plane a
+     * lattice of its own (0: every floor's, as {@link #pieces(double, double, double)}).
+     */
+    public static List<Piece> pieces(double mx, double mz, double over, double scale, long salt) {
+        // Only anchors whose piece can stand a texel up are looked at: none at all on a plane too far from the middle.
+        double room = SPREAD * SPREAD * Math.log(PEAK * 1.15 * scale / SHOWN) - over * over;
+        return room > 0 ? piecesWithin(mx, mz, over, scale, salt, Math.min(REACH, Math.sqrt(room) + LATTICE))
+                : new ArrayList<>();
+    }
+
+    /** {@link #pieces(double, double, double, double, long)} of the anchors within {@code reach} texels of the middle. */
+    static List<Piece> piecesWithin(double mx, double mz, double over, double scale, long salt, double reach) {
         List<Piece> pieces = new ArrayList<>();
-        int a0x = (int) Math.floor((mx - REACH) / LATTICE), a1x = (int) Math.ceil((mx + REACH) / LATTICE);
-        int a0z = (int) Math.floor((mz - REACH) / LATTICE), a1z = (int) Math.ceil((mz + REACH) / LATTICE);
+        int a0x = (int) Math.floor((mx - reach) / LATTICE), a1x = (int) Math.ceil((mx + reach) / LATTICE);
+        int a0z = (int) Math.floor((mz - reach) / LATTICE), a1z = (int) Math.ceil((mz + reach) / LATTICE);
         for (int ax = a0x; ax <= a1x; ax++) {
             for (int az = a0z; az <= a1z; az++) {
-                long hash = mix(ax * 0x9E3779B97F4A7C15L ^ az * 0xC2B2AE3D27D4EB4FL);
+                long hash = mix(ax * 0x9E3779B97F4A7C15L ^ az * 0xC2B2AE3D27D4EB4FL ^ salt);
                 int w = 4 + (int) ((hash >>> 8) % 3), l = 4 + (int) ((hash >>> 16) % 3);
                 int x = ax * LATTICE + (int) ((hash >>> 24) % 2), z = az * LATTICE + (int) ((hash >>> 28) % 2);
                 double cx = x + w / 2.0 - mx, cz = z + l / 2.0 - mz;
-                double h = PEAK * Math.exp(-(cx * cx + cz * cz) / (SPREAD * SPREAD)) * scale
+                double h = PEAK * Math.exp(-(cx * cx + cz * cz + over * over) / (SPREAD * SPREAD)) * scale
                         * (0.85 + 0.3 * ((hash >>> 40) & 0xFF) / 255.0);
                 if (h < SHOWN) {
                     continue;

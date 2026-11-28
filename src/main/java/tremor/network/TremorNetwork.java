@@ -8,8 +8,9 @@ public final class TremorNetwork {
     // 46: the wasteland's sleeping hills; 47: the membranes of flesh and the cutting of them (a mock); 48: a sleeping
     // hill's last touch in the wasteland payload; 49: the shaft out of the Depth's cave, the oil painted on its rock;
     // 50: the Depth's oil word tells its body and stains only when they change (same); 51: the Awakening's word without
-    // the swallow's looks, the bog's puddle word gone
-    private static final String PROTOCOL = "51";
+    // the swallow's looks, the bog's puddle word gone; 52: a sleuth's word tells its point in the world (on walls and
+    // roofs too)
+    private static final String PROTOCOL = "52";
 
     private TremorNetwork() {
     }

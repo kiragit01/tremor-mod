@@ -43,4 +43,24 @@ class PixelMoundTest {
             }
         }
     }
+
+    @Test
+    void aFaceRoundTheCornerBulgesAsFarAsTheBumpReachesItAndNoFarther() {
+        java.util.SplittableRandom random = new java.util.SplittableRandom(4);
+        for (int i = 0; i < 400; i++) {
+            double mx = random.nextDouble(-200, 200), mz = random.nextDouble(-200, 200);
+            double scale = random.nextDouble(0.05, 1), over = random.nextDouble(0, 12);
+            long salt = random.nextBoolean() ? 0 : random.nextLong();
+            // Every anchor within the old reach looked at, as before it was cut to what can show: the same pieces.
+            List<PixelMound.Piece> cut = PixelMound.pieces(mx, mz, over, scale, salt);
+            List<PixelMound.Piece> wide = PixelMound.piecesWithin(mx, mz, over, scale, salt, PixelMound.REACH);
+            assertTrue(cut.equals(wide), "the reach leaves nothing out at " + mx + " " + mz + " over " + over);
+            for (PixelMound.Piece p : cut) {
+                assertTrue(p.h() >= PixelMound.SHOWN, "shown from a texel up: " + p);
+            }
+        }
+        assertTrue(PixelMound.pieces(10, 10, 0, 1, 0).equals(PixelMound.pieces(10, 10, 1)), "a floor as ever");
+        assertTrue(!PixelMound.pieces(10, 10, 4, 1, 7).isEmpty(), "a face a quarter block off: small pieces");
+        assertTrue(PixelMound.pieces(10, 10, 9, 1, 7).isEmpty(), "past half a block: none");
+    }
 }
