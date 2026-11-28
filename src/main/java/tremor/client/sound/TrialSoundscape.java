@@ -13,10 +13,10 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.sound.PlaySoundEvent;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.sound.PlaySoundEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
 import tremor.Tremor;
 import tremor.client.ClientBlackout;
 import tremor.client.OilClient;
@@ -277,7 +277,10 @@ public final class TrialSoundscape {
 
     // ---- the tick
 
-    private static void onClientTick(ClientTickEvent.Post event) {
+    private static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         tick++;
         LocalPlayer player = mc.player;
@@ -574,8 +577,8 @@ public final class TrialSoundscape {
     private static void own(Minecraft mc, LocalPlayer player, boolean here, boolean on, boolean water,
                             TremorOilPayload oil) {
         boolean heard = here && inLevel > 20 && place > 0.5f && player.isAlive();
-        boolean plain = here && player.getInventory().contains(s -> s.is(TremorItems.LAMP.get()));
-        boolean uvLamp = here && player.getInventory().contains(s -> s.is(TremorItems.UV_LAMP.get()));
+        boolean plain = here && player.getInventory().hasAnyMatching(s -> s.is(TremorItems.LAMP.get()));
+        boolean uvLamp = here && player.getInventory().hasAnyMatching(s -> s.is(TremorItems.UV_LAMP.get()));
         if (heard && (plain && !hadPlain || uvLamp && !hadUv)) {
             TrialSounds.own(TrialCue.LAMP_TAKE, 1, 1);
         }
@@ -710,7 +713,7 @@ public final class TrialSoundscape {
             // What the game asked for, without what the event's own entry in sounds.json laid on it: the new one's
             // entry lays its own on again.
             var random = SoundInstance.createUnseededRandom();
-            event.setSound(new Step(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Tremor.MODID, cue.event(pick)),
+            event.setSound(new Step(new net.minecraft.resources.ResourceLocation(Tremor.MODID, cue.event(pick)),
                     sound, sound.getVolume() / sound.getSound().getVolume().sample(random)
                     * TrialSounds.trim(cue), sound.getPitch() / sound.getSound().getPitch().sample(random)));
         }

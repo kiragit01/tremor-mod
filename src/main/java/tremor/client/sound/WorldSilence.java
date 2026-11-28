@@ -48,7 +48,7 @@ import java.util.Set;
  *   is logged once: a sound then keeps the volume it started with.</li>
  *   <li><b>Music</b> is such a sound: the playing track fades with the rest and plays on at the floor (unheard at a
  *   floor of 0), and comes back with the rest; a new one may start in the silence, at the floor. Only if the channels
- *   cannot be reached is the playing track stopped once the silence starts ({@link #onSelectMusic}; the music manager
+ *   cannot be reached is the playing track stopped once the silence starts ({@link #selectMusic}; the music manager
  *   then waits its usual pause before the next one).</li>
  *   <li><b>Ticking sounds</b> (loops that follow something: the underwater ambience, a minecart, bees, the Nether's
  *   loops; sounds bound to an entity): the engine sets their volume every tick from the sound, so one of vanilla's
@@ -88,6 +88,8 @@ public final class WorldSilence {
     private static Field channelsField;
     /** Whether some channel was turned down and may need to be set back. */
     private static boolean channelsTurned;
+    /** The track this silence stopped (it stays the music manager's current one for a few ticks). */
+    private static SoundInstance stoppedMusic;
     /**
      * Loops that were playing when the silence started and were played again as a {@link MutedSound} ({@link #adopt}),
      * or could not be, while the engine still holds them; by identity.
@@ -109,6 +111,9 @@ public final class WorldSilence {
      */
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
+            if (!Minecraft.getInstance().isPaused()) {
+                selectMusic(); // the start of the tick: right before the music manager's own, which a pause skips
+            }
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -173,12 +178,27 @@ public final class WorldSilence {
     }
 
     /**
-     * Game bus, last, cancelled events included: no music at all in the mod's own places (by the level's namespace).
-     * Elsewhere, only if the channels cannot be reached (so the music cannot fade), stops the playing track once the
-     * silence starts; the music manager then waits its usual pause before the next one. The event is where the
-     * manager shows its current track.
+     * Each tick right before the music manager's own (Forge 1.20.1 has no event for its pick of a track; its track
+     * and its pause are private and reached by reflection): no music at all in the mod's own places (by the level's
+     * namespace). Elsewhere, only if the channels cannot be reached (so the music cannot fade), stops the playing
+     * track once the silence starts; the music manager then waits its usual pause before the next one.
      */
-    public static void onSelectMusic(SelectMusicEvent event) {
+    private static void selectMusic() {
+        if (!musicResolved) {
+            musicResolved = true;
+            currentMusic = musicField("currentMusic", "f_120179_");
+            nextSongDelay = musicField("nextSongDelay", "f_120180_");
+        }
+        if (currentMusic == null || nextSongDelay == null) {
+            return; // out of reach (logged once): the game's music plays on as it would without the mod
+        }
+        net.minecraft.client.sounds.MusicManager manager = Minecraft.getInstance().getMusicManager();
+        SoundInstance playing;
+        try {
+            playing = (SoundInstance) currentMusic.get(manager);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return;
+        }
         ClientLevel here = Minecraft.getInstance().level;
         net.minecraft.client.player.LocalPlayer me = Minecraft.getInstance().player;
         // ...and none by a lair either (the owner, 2026-11-24: the game's music off as one comes to a lair).
@@ -190,15 +210,20 @@ public final class WorldSilence {
             // in the Depth). Turned off so, the music manager stops the track and drops its pause to nothing.
             if (!musicOff) {
                 Tremor.LOGGER.info("music: none in {} (was playing {})", here.dimension().location(),
-                        event.getPlayingMusic() == null ? "nothing" : event.getPlayingMusic().getLocation());
+                        playing == null ? "nothing" : playing.getLocation());
             }
-            event.setMusic(null);
-        } else if (musicOff && event.getMusic() != null) {
+            // As NeoForge does with no track picked: the track stops, and the manager's tick that follows starts none.
+            if (playing != null) {
+                manager.stopPlaying();
+            }
+            // shortcut: capped to the track's longest pause by the manager, never run down to 0; a track with no pause
+            // (the dragon's, the credits') would still start, none of which plays in the mod's places.
+            delay(Integer.MAX_VALUE);
+        } else if (musicOff) {
             // Home again: the usual pause before a track, not one at once.
-            pause(event.getMusic());
+            pause(Minecraft.getInstance().getSituationalMusic());
         }
         musicOff = ours;
-        SoundInstance playing = event.getPlayingMusic();
         if (playing == null || playing == stoppedMusic || !silenced || channels() != null) {
             return;
         }
@@ -208,16 +233,38 @@ public final class WorldSilence {
 
     /** Whether the music was turned off for one of the mod's places on the last pick of a track. */
     private static boolean musicOff;
+    private static boolean musicResolved;
+    /** The music manager's track and its pause before the next one (private), null if they cannot be reached. */
+    private static Field currentMusic, nextSongDelay;
+
+    /** A field of the music manager by its Mojang name (development) or its SRG name (a release on Forge 1.20.1). */
+    private static Field musicField(String name, String srg) {
+        try {
+            Field field;
+            try {
+                field = net.minecraft.client.sounds.MusicManager.class.getDeclaredField(name);
+            } catch (NoSuchFieldException e) {
+                field = net.minecraft.client.sounds.MusicManager.class.getDeclaredField(srg);
+            }
+            field.setAccessible(true);
+            return field;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Tremor.LOGGER.warn("World silence: cannot reach the music manager's {} ({}); the game's music is not "
+                    + "turned off in the mod's places", name, e.toString());
+            return null;
+        }
+    }
 
     /** Sets the music manager's pause before its next track as after a track ends ({@code nextSongDelay}, private). */
     private static void pause(net.minecraft.sounds.Music music) {
+        delay(Mth.nextInt(net.minecraft.util.RandomSource.create(), music.getMinDelay(), music.getMaxDelay()));
+    }
+
+    private static void delay(int ticks) {
         try {
-            Field delay = net.minecraft.client.sounds.MusicManager.class.getDeclaredField("nextSongDelay");
-            delay.setAccessible(true);
-            delay.setInt(Minecraft.getInstance().getMusicManager(),
-                    Mth.nextInt(net.minecraft.util.RandomSource.create(), music.getMinDelay(), music.getMaxDelay()));
+            nextSongDelay.setInt(Minecraft.getInstance().getMusicManager(), ticks);
         } catch (ReflectiveOperationException | RuntimeException e) {
-            // Out of reach: the next track comes at once, as NeoForge leaves it.
+            // Out of reach: the next track comes at once.
         }
     }
 
@@ -372,6 +419,7 @@ public final class WorldSilence {
         on = false;
         gain = 1;
         channelsTurned = false;
+        stoppedMusic = null;
         adopted.clear();
         SoundFades.clear();
     }
