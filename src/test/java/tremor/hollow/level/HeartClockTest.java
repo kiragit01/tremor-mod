@@ -23,10 +23,10 @@ class HeartClockTest {
     }
 
     @Test
-    void aHollowOfFourHeartsIsCopiedWiderTheOthersAsTheConfigSays() {
-        for (int hearts = 1; hearts < HeartClock.MAX_HEARTS; hearts++) {
-            assertEquals(32, HeartClock.radius(32, hearts));
-        }
+    void hollowsOfThreeAndFourHeartsAreCopiedWiderTheOthersAsTheConfigSays() {
+        assertEquals(32, HeartClock.radius(32, 1));
+        assertEquals(32, HeartClock.radius(32, 2));
+        assertEquals(HeartClock.MOST_HEARTS_RADIUS, HeartClock.radius(32, 3));
         assertEquals(HeartClock.MOST_HEARTS_RADIUS, HeartClock.radius(32, 4));
         // A copy set wider already stays as it is.
         assertEquals(48, HeartClock.radius(48, 4));

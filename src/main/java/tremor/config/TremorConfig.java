@@ -823,7 +823,7 @@ public final class TremorConfig {
         public final ModConfigSpec.IntValue fillsPerTick;
         public final ModConfigSpec.DoubleValue wallShiftSeconds;
         public final ModConfigSpec.IntValue wallShifts;
-        public final ModConfigSpec.DoubleValue stillSeconds;
+        public final ModConfigSpec.DoubleValue standStillSeconds;
         public final ModConfigSpec.DoubleValue sinkSeconds;
         public final ModConfigSpec.DoubleValue breathSeconds;
         public final ModConfigSpec.DoubleValue digFactor;
@@ -888,9 +888,13 @@ public final class TremorConfig {
                     .defineInRange("wallShiftSeconds", 2.0, 0.1, 60.0);
             wallShifts = b.comment("...this many blocks each time (0 = the walls stand still)")
                     .translation(KEY + "hollow.level.wallShifts").defineInRange("wallShifts", 3, 0, 64);
-            stillSeconds = b.comment("A player who stays within a quarter of a block for this long is standing still,",
+            // It was stillSeconds, 3 by default; renamed so that a config file of before comes up at the new 5 (the
+            // owner, 2026-11-29: «пока ждешь открытия двери или чет такое, тебя сразу практически засасывает, лучше дать
+            // больше времени на маневр игроку»), as spawn.spacing was.
+            standStillSeconds = b.comment("A player who stays within a quarter of a block for this long is standing still,",
                             "and the ground under the player starts to soften (seconds)")
-                    .translation(KEY + "hollow.level.stillSeconds").defineInRange("stillSeconds", 3.0, 0.5, 60.0);
+                    .translation(KEY + "hollow.level.standStillSeconds")
+                    .defineInRange("standStillSeconds", 5.0, 0.5, 60.0);
             sinkSeconds = b.comment("How long the softening takes to pull a player who keeps standing on it in over",
                             "the eyes: the defeat (seconds)")
                     .translation(KEY + "hollow.level.sinkSeconds").defineInRange("sinkSeconds", 10.0, 1.0, 120.0);
@@ -1320,7 +1324,6 @@ public final class TremorConfig {
         public final ModConfigSpec.BooleanValue hollowPulsePaint;
         public final ModConfigSpec.BooleanValue hollowWave;
         public final ModConfigSpec.BooleanValue hollowVein;
-        public final ModConfigSpec.IntValue hollowLook;
         public final ModConfigSpec.BooleanValue seamOldLook;
         public final ModConfigSpec.BooleanValue hints;
         public final ModConfigSpec.BooleanValue seamHint;
@@ -1444,10 +1447,6 @@ public final class TremorConfig {
                             "near a heart; each heart's beat runs out through it, so the way shows only in where the",
                             "light comes from")
                     .translation(KEY + "effects.hollowVein").define("hollowVein", true);
-            hollowLook = b.comment("For trying a look of the hollow's events: 1: the cord to each door (a wall, the throat)",
-                            "also of small blocks in free poses, as the grip's tentacles are; they keep the player off",
-                            "them a little. 0: as made")
-                    .translation(KEY + "effects.hollowLook").defineInRange("hollowLook", 0, 0, 1);
             seamOldLook = b.comment("Experimental: the membrane of flesh across a way in the hollow (the seam) drawn in its",
                             "older look, of slabs a texel square, in place of the flat sheet (the owner, 2026-11-28, likes",
                             "both). Only the drawing changes")

@@ -16,11 +16,10 @@ cmd tremor despawn all
 cmd tremor awaken stop
 config marks.enabled false
 config awakening.lethal false
-config hollow.level.stillSeconds 60
+config hollow.level.standStillSeconds 60
 config hollow.level.sinkSeconds 120
 config hollow.level.breathSeconds 600
 config hollow.level.graceSeconds 300
-config client:effects.hollowLook 0
 hud on
 cmd spreadplayers 40 40 0 5 false @s
 wait 40

@@ -301,6 +301,20 @@ public final class VeinWeb {
     }
 
     /**
+     * Whether the beats of hearts {@code h} and {@code g} run the same way through the place whose {@link #ways} are
+     * {@code w}: their ways there slope alike (within some 45 degrees), as down a way that leads to both, a twin off
+     * its heart's way. Their regions do not meet there, so no {@link #border}: the nearer alone lights it. With the
+     * border, where the two ways were about as long it put out both, and the web stayed dark all the way from where the
+     * twin's way came off (the owner, 2026-11-29: «лоза просто не светит дальше»).
+     */
+    static boolean together(float[] w, int h, int g) {
+        double dot = w[3 * h + 1] * w[3 * g + 1] + w[3 * h + 2] * w[3 * g + 2];
+        double hh = w[3 * h + 1] * w[3 * h + 1] + w[3 * h + 2] * w[3 * h + 2];
+        double gg = w[3 * g + 1] * w[3 * g + 1] + w[3 * g + 2] * w[3 * g + 2];
+        return dot > 0 && dot * dot > 0.5 * hh * gg;
+    }
+
+    /**
      * The light level (0 unlit, else 1..6 as {@link PulseShade#shade} gives) of a texel with its own number {@code n}
      * at {@code t} along a band's tail, the band this strong: a weak band lights fewer texels, in darker shades.
      */

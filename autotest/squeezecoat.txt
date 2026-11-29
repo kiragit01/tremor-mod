@@ -87,7 +87,7 @@ cmd tremor hollow complication sleepers off
 cmd tremor belly clear
 cmd clear @s
 cmd effect clear @s
-config hollow.level.stillSeconds 60
+config hollow.level.standStillSeconds 60
 config hollow.level.breathSeconds 70
 config hollow.level.graceSeconds 300
 config hollow.level.sinkSeconds 120

@@ -90,17 +90,6 @@ public final class HollowEvents {
                             Overgrown.forcedBoils = null;
                             return say(ctx, "The boils are drawn again");
                         })))
-                .then(net.minecraft.commands.Commands.literal("twins").then(net.minecraft.commands.Commands
-                        .argument("way", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(ctx -> {
-                            String way = com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "way");
-                            try {
-                                Twins.forcedWay = way.equals("draw") ? null : TwinWays.Way.valueOf(way.toUpperCase(Locale.ROOT));
-                            } catch (IllegalArgumentException e) {
-                                return say(ctx, "No way " + way + " (apart, wall, round, tunnel, draw)");
-                            }
-                            return say(ctx, Twins.forcedWay == null ? "The twins' way is by the hollow's seed again"
-                                    : "The next twins are laid " + way + " (if the rock takes it)");
-                        })))
                 .then(net.minecraft.commands.Commands.literal("walkthrough").then(net.minecraft.commands.Commands
                         .argument("way", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 8))
                         .executes(ctx -> {

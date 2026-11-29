@@ -534,7 +534,7 @@ final class EventLevel {
                 FRONT_WOBBLE, seed), box.minY(), box.maxY(), centreX, centreY, centreZ, seed);
         int sinkTicks = ticks(nightmare ? tremor.hollow.Nightmare.SINK_SECONDS : config.sinkSeconds.get());
         mire = new Mire(new SinkTracker.Params(ticks(nightmare ? tremor.hollow.Nightmare.STILL_SECONDS
-                : config.stillSeconds.get()), STILL_DISTANCE,
+                : config.standStillSeconds.get()), STILL_DISTANCE,
                 SINK_DEPTH / sinkTicks, SINK_DEPTH), ticks(config.recoverSeconds.get()));
         sleepers.place(hollow, plan.paths(), this.start, nodes, sleepersWanted, seed + 3);
         ServerPlayer taken = hollow.getServer().getPlayerList().getPlayer(event.player());

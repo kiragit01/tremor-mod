@@ -53,15 +53,6 @@ final class EventLooks {
     /** The turn that lays a lump's own up along each side's way out of its rock. */
     private static final Quaternionf[] ONTO = new Quaternionf[6];
     private static BlockState flesh, lit, dim, dark, hot;
-    /**
-     * The dev switch of the looks (the client config {@code effects.hollowLook}): {@link #DOOR_CORDS} the cord to each
-     * door (a wall, the throat) also of small blocks in free poses, as a grip's tentacle is but smaller (the owner,
-     * 2026-11-28, of a shut wall red on red: «как у щупалец чтобы сплетение было из произвольных блоков, но наверное
-     * не такое большое... надо попробовать в игре пощупать»). 0: as made. (The other looks are gone: his «разницу
-     * между 0 и 1 не заметил», and of the closing round the middle «убирай».)
-     */
-    static final int DOOR_CORDS = 1;
-    private static int look;
     private static final BlockState[] pale = new BlockState[4];
     private static VertexConsumer out;
     private static boolean glow;
@@ -82,7 +73,6 @@ final class EventLooks {
         out = to;
         glow = lit;
         shade = shades;
-        look = tremor.config.TremorConfig.CLIENT.hollowLook.get();
         if (flesh == null) {
             // The flesh most lumps are of is the web's own dim red, which the hollow's light shows; the lair's own
             // flesh is all but black there and only darkens a lump here and there (as the parts' texels: Poses).
@@ -123,10 +113,14 @@ final class EventLooks {
         }
     }
 
-    /** Whether {@code part}'s cord runs to a door (a wall or the throat) and the switch draws such cords in blocks. */
+    /**
+     * Whether {@code part}'s cord runs to a door (a wall or the throat): such a cord is of small blocks in free poses
+     * too, as a grip's tentacle is but smaller (the owner, 2026-11-28, of a shut wall red on red: «как у щупалец чтобы
+     * сплетение было из произвольных блоков, но наверное не такое большое»; a trial switch till his word of 2026-11-29:
+     * «сплетение из блоков думаю по стандарту оставить»).
+     */
     static boolean door(ClientLevel level, HollowPart part) {
-        return (look & DOOR_CORDS) != 0 && level.getEntity(part.geom().getInt("target")) instanceof HollowPart to
-                && to.kind() == HollowPart.PLUG;
+        return level.getEntity(part.geom().getInt("target")) instanceof HollowPart to && to.kind() == HollowPart.PLUG;
     }
 
     // ---- the throat ----

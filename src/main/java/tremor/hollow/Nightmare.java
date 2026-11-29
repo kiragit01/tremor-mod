@@ -29,8 +29,12 @@ public final class Nightmare {
      * clean run against 62 s given; three hearts never had room at those lengths). With the far nodes of a nightmare, 10 seconds a heart could not be won.
      */
     public static final double HEART_SECONDS = 32;
-    /** The soft ground starts after this long standing still, and pulls the player in over this long (seconds). */
-    public static final double STILL_SECONDS = 1.5;
+    /**
+     * The soft ground starts after this long standing still, and pulls the player in over this long (seconds). It
+     * started after 1.5 s, and one waiting for a door's quiet was pulled in almost at once (the owner, 2026-11-29:
+     * «тебя сразу практически засасывает, лучше дать больше времени на маневр игроку»): now 3.5, past the door's 3.
+     */
+    public static final double STILL_SECONDS = 3.5;
     public static final double SINK_SECONDS = 5;
 
     private static final Set<UUID> MARKED = new HashSet<>();

@@ -1,7 +1,5 @@
 package tremor.hollow.events;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,23 +28,15 @@ import tremor.hollow.parts.SurfacePath;
  * back. The count fits the way between them ({@link TwinWays#seconds(int)}): tight but fair. A twin's first gives no time (or
  * breaking and waiting would be time without end); the pair's last gives it as any heart does.
  * <p>
- * How the twin stands off its heart is one of four ways, by the hollow's seed ({@link TwinWays.Way}; the owner, 2026-11-28:
- * «я думал будут новые комнаты типа которые подальше будут или которые будут заставлены блоком между друг другом
- * так, чтобы игрок видел сердце и должен либо был сломать блок между сердцами и успеть сломать два сердца, либо
- * быстро обойти какое-то препятствие (может усложнение) или просто тунельный проход»); a way the rock will not take
- * gives way to the next, and where none will the twin stands in the heart's own chamber as at first, on the shortest
- * count. What is dug for a twin is dug by the hollow before the player comes; what stands between them is the
- * hollow's own flesh ({@code tremor:hollow_veil}: broken by hand, drops nothing). Server thread.
+ * The twin stands round an obstacle off one of the last steps of its heart's way ({@link TwinWays}: the only way left,
+ * the owner, 2026-11-29: the twin in the way's wall and the one behind a veil of flesh are gone, «оставить который
+ * нужно обходить»); where the rock will not take it, no twins are laid there. What is dug for a twin is dug by the
+ * hollow before the player comes. Server thread.
  */
 final class Twins extends Placed {
-    /** A test's way for the next twins, tried first ({@code /tremor hollow events twins}); null: by the hollow's seed. */
-    static TwinWays.Way forcedWay;
-    /** The twin stands this many steps of the way back from its heart (fewest, most; nearer only if no wall takes it). */
-    static final int FEWEST = 7, MOST = 13, NEAREST = 5;
     /** A dug way sets out from the heart's way within its last this many steps. */
     static final int MOUTH_BACK = 16;
-    private HollowPart cord, veil;
-    private List<BlockPos> veilCells = List.of();
+    private HollowPart cord;
     private BlockPos one, two;
     /** The other must be broken within this long (seconds). */
     private int seconds;
@@ -76,39 +66,12 @@ final class Twins extends Placed {
                 front = face;
             }
         }
-        java.util.Random random = new java.util.Random(ways.seed ^ heart.asLong() * 41);
-        for (TwinWays.Way way : front == HollowParts.NONE ? List.<TwinWays.Way>of()   : TwinWays.order(ways.seed ^ heart.asLong(), forcedWay)) {
-            Twins event = way == TwinWays.Way.APART ? apart(ways, w, heart, front, random, addHeart)
-                    : dug(ways, w, heart, front, way, random, addHeart);
-            if (event != null) {
-                return event;
-            }
-            ways.miss("no rock for the twins " + way.name().toLowerCase(java.util.Locale.ROOT));
+        Twins event = front == HollowParts.NONE ? null
+                : round(ways, w, heart, front, new java.util.Random(ways.seed ^ heart.asLong() * 41), addHeart);
+        if (event == null) {
+            ways.miss("no rock for the twins round an obstacle");
         }
-        // Failing that, in the heart's own chamber: a cell two or three blocks off it, on rock, not on the way in.
-        ServerLevel level = ways.level;
-        for (int r = 3; r >= 2; r--) {
-            for (int dx = -r; dx <= r; dx++) {
-                for (int dz = -r; dz <= r; dz++) {
-                    if (Math.max(Math.abs(dx), Math.abs(dz)) != r) {
-                        continue;
-                    }
-                    BlockPos at = heart.offset(dx, 0, dz);
-                    if (!HollowParts.standable(level, at) || !HollowParts.solid(level, at.below())
-                            || path.contains(at)) {
-                        continue;
-                    }
-                    Direction toward = Direction.getNearest(-dx, 0, -dz);
-                    Twins event = twin(ways, w, heart, at, Ways.face(heart, toward.getOpposite()), Ways.face(at, toward), 0,
-                            0, 0, Map.of(), List.of(), "beside", addHeart);
-                    if (event != null) {
-                        return event;
-                    }
-                }
-            }
-        }
-        ways.miss("no place for a twin");
-        return null;
+        return event;
     }
 
     /** Whether the hollow may dig or build at {@code at}: whole rock that is nobody's. */
@@ -117,53 +80,11 @@ final class Twins extends Placed {
                 && !ways.hearts.contains(at) && !ways.open.contains(at.asLong());
     }
 
-    /**
-     * {@link Way#APART}: in the wall of the way some steps back, at the height of the eyes, the wall cut away either
-     * side of it along the way so that it stands out of the wall and is seen from the way (in the wall's own plane it
-     * showed only at a grazing angle: run 20261128-025734).
-     */
-    private static Twins apart(Ways ways, int w, BlockPos heart, long front, java.util.Random random,
+    /** The way round ({@link TwinWays#plan}) off one of the last steps of the heart's way, nearest the heart first, either hand. */
+    private static Twins round(Ways ways, int w, BlockPos heart, long front, java.util.Random random,
                                Consumer<BlockPos> addHeart) {
         List<BlockPos> path = ways.path(w);
-        ServerLevel level = ways.level;
-        int far = FEWEST + random.nextInt(MOST - FEWEST + 1);
-        boolean left = random.nextBoolean();
-        for (int back = far; back >= NEAREST; back--) {
-            int i = path.size() - 1 - back;
-            Direction heading = i < 2 ? null : Ways.step(path.get(i - 1), path.get(i));
-            if (heading == null || !ways.free(w, i - 1, path.size() - 1, true)) {
-                continue;
-            }
-            Direction[] sides = Ways.across(heading);
-            for (int k = 0; k < sides.length; k++) {
-                Direction side = sides[left ? k : sides.length - 1 - k];
-                long host = HollowParts.wall(level, path.get(i).above(), side);
-                BlockPos at = host == HollowParts.NONE ? null
-                        : new BlockPos(SurfacePath.x(host), SurfacePath.y(host), SurfacePath.z(host));
-                if (at == null || !rock(ways, at) || at.distManhattan(heart) < NEAREST) {
-                    continue;
-                }
-                Map<BlockPos, BlockState> set = new LinkedHashMap<>();
-                for (BlockPos beside : new BlockPos[]{at.relative(heading), at.relative(heading.getOpposite())}) {
-                    if (rock(ways, beside)) {
-                        set.put(beside, Blocks.AIR.defaultBlockState());
-                    }
-                }
-                Twins event = twin(ways, w, heart, at, front, host, 0, back, back, set, List.of(), "in the wall " + back
-                        + " steps of the way from", addHeart);
-                if (event != null) {
-                    return event;
-                }
-            }
-        }
-        return null;
-    }
-
-    /** A dug way ({@link TwinWays#plan}) off one of the last steps of the heart's way, nearest the heart first, either hand. */
-    private static Twins dug(Ways ways, int w, BlockPos heart, long front, TwinWays.Way way, java.util.Random random,
-                             Consumer<BlockPos> addHeart) {
-        List<BlockPos> path = ways.path(w);
-        TwinWays.Plan plan = TwinWays.plan(way, TwinWays.TUNNEL_FEWEST + random.nextInt(TwinWays.TUNNEL_MOST - TwinWays.TUNNEL_FEWEST + 1));
+        TwinWays.Plan plan = TwinWays.plan();
         boolean left = random.nextBoolean();
         // Why it found no place, for the log: mouths not free, tries whose rock ended so many cells in, tries with no cord.
         int taken = 0, cordless = 0;
@@ -186,30 +107,11 @@ final class Twins extends Placed {
                     cordless++;
                     Map<BlockPos, BlockState> set = new LinkedHashMap<>();
                     plan.dug().forEach(c -> set.put(cell(mouth, on, aside, c), Blocks.AIR.defaultBlockState()));
-                    List<BlockPos> veil = plan.veil().stream().map(c -> cell(mouth, on, aside, c)).toList();
-                    veil.forEach(c -> set.put(c, TremorBlocks.HOLLOW_VEIL.get().defaultBlockState()));
                     BlockPos at = cell(mouth, on, aside, plan.twin());
-                    Twins event = twin(ways, w, heart, at, front, Ways.face(at, on.getOpposite()),
-                            way == TwinWays.Way.ROUND ? (int) TwinWays.TURNS : 0, back,
-                            back + plan.steps(), set, veil, way.name().toLowerCase(java.util.Locale.ROOT) + ", "
-                                    + plan.steps() + " steps off the way " + back + " steps from", addHeart);
+                    Twins event = twin(ways, w, heart, at, front, Ways.face(at, on.getOpposite()), back,
+                            back + plan.steps(), set, "round an obstacle, " + plan.steps() + " steps off the way "
+                                    + back + " steps from", addHeart);
                     if (event != null) {
-                        if (!veil.isEmpty()) {
-                            int[] cells = new int[3 * veil.size()];
-                            for (int k = 0; k < veil.size(); k++) {
-                                cells[3 * k] = veil.get(k).getX();
-                                cells[3 * k + 1] = veil.get(k).getY();
-                                cells[3 * k + 2] = veil.get(k).getZ();
-                            }
-                            Vec3 answer = event.answer;
-                            event.veil = event.plug(ways.level, cells, on, ways.seed ^ at.asLong() * 7);
-                            CompoundTag geom = event.veil.geom().copy();
-                            geom.putBoolean("veil", true);
-                            event.veil.set(HollowPart.PLUG, FLESH, geom, event.veil.position());
-                            event.points.put("veil", event.answer);
-                            event.answer = answer;
-                            event.veilCells = veil;
-                        }
                         event.points.put("mouth", Vec3.atBottomCenterOf(mouth).add(0, 1.4, 0));
                         event.walk = plan.walk().stream().map(c -> Vec3.atBottomCenterOf(cell(mouth, on, aside, c))).toList();
                         event.points.put("face", Ways.off(Ways.face(at, on.getOpposite()), 0.05)); // its face toward its way
@@ -218,8 +120,8 @@ final class Twins extends Placed {
                 }
             }
         }
-        tremor.Tremor.LOGGER.info("Hollow events: no rock for the twins {}: {} mouths not free, the rock ended so many cells"
-                + " in {}, {} with no cord", way, taken, java.util.Arrays.toString(ends), cordless);
+        tremor.Tremor.LOGGER.info("Hollow events: no rock for the twins round an obstacle: {} mouths not free, the rock"
+                + " ended so many cells in {}, {} with no cord", taken, java.util.Arrays.toString(ends), cordless);
         return null;
     }
 
@@ -247,12 +149,12 @@ final class Twins extends Placed {
     }
 
     /**
-     * The twin set at {@code at}, {@code back} steps of the heart's way from its heart (0: in its chamber) and
-     * {@code steps} of walking from it, a cord from the heart's face {@code from} to the twin's {@code to}; the blocks
-     * of {@code set} are set first (what is dug, the veil); null (and nothing changed) if no cord finds its way.
+     * The twin set at {@code at}, {@code back} steps of the heart's way from its heart and {@code steps} of walking
+     * from it, a cord from the heart's face {@code from} to the twin's {@code to}; the blocks of {@code set} (what is
+     * dug) are set first; null (and nothing changed) if no cord finds its way.
      */
-    private static Twins twin(Ways ways, int w, BlockPos heart, BlockPos at, long from, long to, int more, int back, int steps,
-                              Map<BlockPos, BlockState> set, List<BlockPos> veil, String how, Consumer<BlockPos> addHeart) {
+    private static Twins twin(Ways ways, int w, BlockPos heart, BlockPos at, long from, long to, int back, int steps,
+                              Map<BlockPos, BlockState> set, String how, Consumer<BlockPos> addHeart) {
         ServerLevel level = ways.level;
         List<BlockPos> path = ways.path(w);
         Map<BlockPos, BlockState> was = new LinkedHashMap<>();
@@ -260,7 +162,7 @@ final class Twins extends Placed {
         set.keySet().forEach(pos -> was.put(pos, level.getBlockState(pos)));
         set.forEach((pos, state) -> level.setBlock(pos, state, 3));
         level.setBlock(at, TremorBlocks.HEART_NODE.get().defaultBlockState(), 3);
-        int most = back == 0 ? 10 : 4 * steps + 12;
+        int most = 4 * steps + 12;
         long[] faces = SurfacePath.open(ways.rock, from) && SurfacePath.open(ways.rock, to)
                 ? wandering(ways, from, to, steps + 8, most, ways.seed ^ at.asLong() * 3) : null;
         if (faces == null || faces.length > most) {
@@ -276,8 +178,7 @@ final class Twins extends Placed {
         });
         event.one = heart;
         event.two = at;
-        event.seconds = TwinWays.seconds(back == 0 ? (int) Math.round(Math.sqrt(at.distSqr(heart))) : steps)
-                + (veil.isEmpty() ? 0 : (int) TwinWays.VEIL) + more;
+        event.seconds = TwinWays.seconds(steps) + (int) TwinWays.TURNS;
         long seed = ways.seed ^ at.asLong() * 5;
         CompoundTag geom = cord(faces, 8, 6, SurfacePath.point(to, 8, 6), seed, null);
         // What the clients need to show the count on the other heart once one is broken.
@@ -330,13 +231,6 @@ final class Twins extends Placed {
 
     @Override
     void tick(ServerLevel level, ServerPlayer player, long now) {
-        // The veil: one of its blocks broken, all of it lets go and withers open.
-        if (!veilCells.isEmpty() && veilCells.stream().anyMatch(c -> !level.getBlockState(c).is(TremorBlocks.HOLLOW_VEIL.get()))) {
-            veilCells.forEach(c -> level.setBlock(c, Blocks.AIR.defaultBlockState(), 3));
-            veilCells = List.of();
-            veil.open();
-            tremor.Tremor.LOGGER.info("Hollow events: the veil before the twin at {} was broken", text(two));
-        }
         countBeat(level, now);
         if (first == null || now - since < seconds * 20L) {
             return;
@@ -369,12 +263,6 @@ final class Twins extends Placed {
             level.playSound(null, first.equals(one) ? two : one, SoundEvents.SCULK_CATALYST_STEP, SoundSource.HOSTILE,
                     1.0f, late ? 1.0f : 0.8f);
         }
-    }
-
-    @Override
-    void end(ServerLevel level) {
-        veilCells.forEach(c -> level.setBlock(c, Blocks.AIR.defaultBlockState(), 3));
-        super.end(level);
     }
 
     @Override

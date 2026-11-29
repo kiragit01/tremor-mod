@@ -144,7 +144,7 @@ cmd gamemode survival
 cmd clear @s
 cmd effect clear @s
 cmd effect give @s minecraft:resistance infinite 4 true
-config hollow.level.stillSeconds 60
+config hollow.level.standStillSeconds 60
 config hollow.level.sinkSeconds 120
 config hollow.level.breathSeconds 600
 config hollow.level.graceSeconds 300
