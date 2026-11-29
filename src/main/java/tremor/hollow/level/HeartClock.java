@@ -21,22 +21,18 @@ public final class HeartClock {
     }
 
     /**
-     * A hollow of the most hearts is copied at least this far around (blocks; 81 wide): four ways of 40 to 60 steps,
-     * each in its own end, found no room in the 65-block copy in nearly half the places (the owner, 2026-11-26: four
-     * the most; in the planner's test places all four fitted in 36 of 64 there, in 64 of 64 in this one).
+     * A hollow of three or four hearts is copied at least this far around (blocks; 81 wide). Four ways of 40 to 60
+     * steps, each in its own end, found no room in the 65-block copy in nearly half the places (the owner, 2026-11-26:
+     * four the most; in the planner's test places all four fitted in 36 of 64 there, in 64 of 64 in this one). Three
+     * found none in 4 of 24 there, and three of a nightmare's 60 to 90 steps (a frenzy's hollow is a nightmare) in 17 of
+     * 24, 7 in a 73-block copy, none in this one: two hearts for three shards (the owner, 2026-11-29: «почему на 3
+     * осколка тоже 2 сердца»).
      */
     public static final int MOST_HEARTS_RADIUS = 40;
 
-    /**
-     * A hollow of three hearts is copied at least this far around (blocks; 73 wide): in the 65-block copy the third
-     * way found no room in 4 of the planner's 24 test places, a hollow of two hearts for three shards (the owner,
-     * 2026-11-29: «почему на 3 осколка тоже 2 сердца»); in this one in none.
-     */
-    public static final int THREE_HEARTS_RADIUS = 36;
-
     /** The copy's horizontal radius for a hollow of {@code hearts}: {@code radius} (the config's), wider for 3 and 4. */
     public static int radius(int radius, int hearts) {
-        return Math.max(radius, hearts >= MAX_HEARTS ? MOST_HEARTS_RADIUS : hearts == 3 ? THREE_HEARTS_RADIUS : 0);
+        return hearts >= 3 ? Math.max(radius, MOST_HEARTS_RADIUS) : radius;
     }
 
     /** Added time is taken in over this many ticks (a second). */

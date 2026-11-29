@@ -866,8 +866,8 @@ class WayPlannerTest {
         System.out.println("Several nodes: " + short_ + " of " + plans + " places had room for fewer:" + fewer
                 + "%nThe clean runs:".formatted() + tours);
         assertTrue(short_ <= plans / 4, short_ + " of " + plans + " places had room for fewer nodes:" + fewer);
-        // Three and four hearts, in their wider copies, all of them: none of these 48 places short (in the 65-block
-        // copy 36 of 64 such places had room for all four, in the 81-block one 64 of 64; three were short in 4 of 24).
+        // Three and four hearts, in their wider copy, all of them: none of these 48 places short (in the 65-block copy
+        // 36 of 64 such places had room for all four, in the 81-block one 64 of 64; three were short in 4 of 24).
         assertTrue(shortOfMore <= 1, shortOfMore + " of 48 places had room for fewer than three or four:" + fewer);
     }
 
@@ -903,6 +903,26 @@ class WayPlannerTest {
                 }
             }
         }
+    }
+
+    /**
+     * Three hearts at a nightmare's lengths (its nodes half as far again, 60 to 90 steps: a frenzy over three shards
+     * makes such a hollow) in their wider copy: all three in every place but one at most (in the 65-block copy 17 of
+     * these 24 places had room for two only).
+     */
+    @Test
+    void threeHeartsOfANightmareFitTheirCopy() {
+        int r = HeartClock.radius(32, 3);
+        int short_ = 0;
+        for (long seed = 0; seed < 8; seed++) {
+            VoxelGrid hills = ground((x, z) -> (int) Math.round(4 * Math.sin(x / 7.0) * Math.cos(z / 9.0)), r);
+            for (VoxelGrid grid : new VoxelGrid[] {widenedTunnel(seed, r), field(r), hills}) {
+                WayPlanner.Plan plan = WayPlanner.plan(grid, game(r), 0, 0, 0,
+                        new WayPlanner.Params(60, 90, 12, 3, 5, 3), seed);
+                short_ += plan.nodes().size() < 3 ? 1 : 0;
+            }
+        }
+        assertTrue(short_ <= 1, short_ + " of 24 places had room for fewer than three");
     }
 
     @Test
