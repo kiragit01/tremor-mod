@@ -871,6 +871,40 @@ class WayPlannerTest {
         assertTrue(shortOfFour <= 1, shortOfFour + " of 24 places had room for fewer than four:" + fewer);
     }
 
+    /**
+     * Several hearts by an old crater (the owner, 2026-11-29: one heart's way at the crater's bottom, the other's on
+     * top, «и вверх я бы никак не забрался»): the crater's terraces drop two blocks each, walked down but never up. No
+     * way may set out from down there: from every heart the player walks back to where they came in, and on to the rest.
+     */
+    @Test
+    void byACraterEveryHeartWalksBackToTheStart() {
+        for (int nodes = 2; nodes <= 3; nodes++) {
+            for (long seed = 0; seed < 12; seed++) {
+                VoxelGrid crater = field();
+                for (int z = -14; z <= 14; z++) {
+                    for (int x = 2; x <= 30; x++) {
+                        double d = Math.hypot(x - 16, z);
+                        if (d < 14) {
+                            open(crater, x, -2 * (1 + (int) ((14 - d) / 3)), z, x, -1, z);
+                        }
+                    }
+                }
+                String what = "crater, " + nodes + " nodes, seed " + seed;
+                WayPlanner.Plan plan = WayPlanner.plan(crater, GAME, 0, 0, 0,
+                        new WayPlanner.Params(40, 60, 12, 3, 5, nodes), seed);
+                VoxelGrid reach = check(crater, GAME, plan, what);
+                plan.nodes().forEach(reach::carve);
+                boolean[] home = WalkBack.to(reach, List.of(CellKey.of(0, 0, 0)));
+                WayPlanner.Walk walk = WayPlanner.distances(reach, 0, 0, 0, 400);
+                for (long node : plan.nodes()) {
+                    assertTrue(distance(walk, node) > 0, what + ": no way to the heart at " + text(node));
+                    assertTrue(home[reach.index(CellKey.x(node), CellKey.y(node), CellKey.z(node))],
+                            what + ": no way back up from the heart at " + text(node));
+                }
+            }
+        }
+    }
+
     @Test
     void cachePocketsAreDeadEndsOfTheirOwnClearOfTheStartAndTheHearts() {
         int places = 0;
