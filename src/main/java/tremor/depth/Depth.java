@@ -1341,8 +1341,9 @@ public final class Depth {
 
     /**
      * The creature hunting the player, each tick: it steers at them at its pace ({@link tremor.core.chase.ChasePace},
-     * by the world's difficulty), holds off while they breathe in a shelter for the difficulty's grace, eats every
-     * shelter it touches, and catches whoever its head's front reaches.
+     * by the world's difficulty), holds off while they breathe in a shelter for its share of the difficulty's grace
+     * ({@link tremor.core.depth.DepthHunt#lurks}), eats every shelter it touches, and catches whoever its head's front
+     * reaches.
      */
     private static void hunt(Event e, ServerPlayer player, ServerLevel level) {
         long now = level.getGameTime();
@@ -1374,7 +1375,7 @@ public final class Depth {
                 at = i;
             }
         }
-        boolean lurking = at > 0 && tremor.core.chase.ChasePace.lurks(tuning, e.m.sheltered[at]);
+        boolean lurking = at > 0 && tremor.core.depth.DepthHunt.lurks(tuning, e.m.sheltered[at]);
         double[] hold = null;
         if (lurking) {
             // Beside the throat's foot, on the side away from the way on.
@@ -2432,7 +2433,8 @@ public final class Depth {
     /**
      * The closing, each tick: every cell come due and still open swells shut out of a wall beside it ({@link Slides}:
      * the cave's own rock), unless the player is in it or right by it, or it lies on
-     * their way to the way out's foot; those wait and close behind them once they have gone, so nobody is ever walled
+     * their way to the way out's foot, the straight one or the one they can really walk, climb and swim
+     * ({@link #wayOut}); those wait and close behind them once they have gone, so nobody is ever walled
      * in or moved. At {@link #SEAL} the shaft is sealed, the oil held under it.
      */
     private static void collapse(Event e, ServerPlayer player, ServerLevel level) {
@@ -2446,13 +2448,19 @@ public final class Depth {
         int[] foot = e.tunnels().climb().isEmpty() ? null : e.tunnels().climb().get(0);
         boolean onStair = foot == null || e.tunnels().climb().stream().anyMatch(c -> c[0] == (int) Math.floor(feet[0])
                 && c[2] == (int) Math.floor(feet[2]) && c[1] <= feet[1] + 0.5 && c[1] + 3 > feet[1]);
+        java.util.function.Predicate<BlockPos> kept = pos -> near.intersects(new net.minecraft.world.phys.AABB(pos))
+                || !onStair && onTheWay(e, pos, feet, foot);
+        Set<BlockPos> way = e.due.isEmpty() || foot == null ? Set.of() : wayOut(e, player, level, feet, kept);
+        if (now % 20 == 0 && !e.due.isEmpty()) {
+            Tremor.LOGGER.info("depth: the closing, {} cells due, the way out {}", e.due.size(),
+                    way == null ? "not found: nothing closes" : way.size() + " cells kept");
+        }
         e.due.removeIf(pos -> {
             BlockState here = level.getBlockState(pos);
             if (!Slides.open(here)) {
                 return true; // shut (or a lantern's, which stays where it hangs)
             }
-            if (Slides.busy(level, pos) || near.intersects(new net.minecraft.world.phys.AABB(pos))
-                    || !onStair && onTheWay(e, pos, feet, foot)) {
+            if (way == null || Slides.busy(level, pos) || kept.test(pos) || way.contains(pos)) {
                 return false;
             }
             net.minecraft.core.Direction from = wall(level, pos);
@@ -2471,6 +2479,50 @@ public final class Depth {
         if (e.phase == Phase.INSIDE) {
             junction(e, player, level, tc);
         }
+    }
+
+    /** How many cells the search for the player's way out looks at, at most (the cave and its pool are some 600). */
+    private static final int WAY_LOOK = 4000;
+
+    /**
+     * The cells of the way the player (feet at {@code feet}, in cells) can walk, climb and swim to the foot of the way
+     * out through what is open now ({@link tremor.core.depth.DepthWayOut}), keeping to the cells {@code kept} open
+     * anyway where it can; null if there is none (then nothing closes, rather than wall them in). A cell a block
+     * swells into is shut already, unless the player is in it (the slide gives way to them).
+     */
+    private static Set<BlockPos> wayOut(Event e, ServerPlayer player, ServerLevel level, double[] feet,
+                                        java.util.function.Predicate<BlockPos> kept) {
+        java.util.Set<Long> goal = new java.util.HashSet<>();
+        for (int[] c : e.tunnels().climb()) {
+            goal.add(DepthTunnels.key(c[0], c[1], c[2]));
+        }
+        net.minecraft.world.phys.AABB body = player.getBoundingBox();
+        Map<Long, Boolean> seen = new HashMap<>();
+        tremor.core.depth.DepthWayOut.Cells cells = new tremor.core.depth.DepthWayOut.Cells() {
+            @Override
+            public boolean open(int a, int b, int k) {
+                return seen.computeIfAbsent(DepthTunnels.key(a, b, k), c -> {
+                    BlockPos pos = e.cell(a, b, k);
+                    return Slides.open(level.getBlockState(pos))
+                            && (!Slides.busy(level, pos) || body.intersects(new net.minecraft.world.phys.AABB(pos)));
+                });
+            }
+
+            @Override
+            public boolean water(int a, int b, int k) {
+                return level.getFluidState(e.cell(a, b, k)).is(net.minecraft.tags.FluidTags.WATER);
+            }
+        };
+        int[] at = {(int) Math.floor(feet[0]), (int) Math.floor(feet[1]), (int) Math.floor(feet[2])};
+        java.util.Set<Long> way = tremor.core.depth.DepthWayOut.keep(at, goal, cells, c -> kept.test(e.cell(c)), WAY_LOOK);
+        if (way.isEmpty()) {
+            return null;
+        }
+        Set<BlockPos> out = new java.util.HashSet<>();
+        for (long c : way) {
+            out.add(e.cell(c));
+        }
+        return out;
     }
 
     /** Whether the cell {@code pos} lies on the player's way (feet at {@code feet}, in cells) to the way out's foot. */

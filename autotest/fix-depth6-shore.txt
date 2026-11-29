@@ -1,0 +1,47 @@
+# fix-depth6-shore (2026-11-29): the belly's shore entered by command (seed 5), the store filled with the test set:
+# the mobs come up out of the oil lake a little way in from its edge and wade out onto the shore (the owner: «лучше из
+# озера на берег пусть»). From the shore side of the first one coming up, looking at it, a frame every 5 ticks for 15 s
+# (b_): it and the next ones come up in the oil and wade out (the arrival itself is in the shore's shaft, no view).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=fix-depth6-shore.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+render 12
+cmd gamemode creative
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd difficulty easy
+cmd gamerule sendCommandFeedback false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor belly clear
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+wait 40
+cmd kill @e[type=item,distance=..80]
+cmd tp @s 500.5 101 500.5 0 10
+cmd clear @s
+wait 10
+cmd tremor belly fill
+cmd gamemode survival
+hud off
+log --- arriving
+cmd tremor belly ending seed 5
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+cmd kill @e[type=item,distance=..60]
+log --- from the shore side of the first one coming up, looking at it
+waitfor 900 belly: RISE
+cmd execute at @e[tag=tremor.belly_shade,sort=nearest,limit=1] run tp @p ^ ^3 ^-6 facing entity @e[tag=tremor.belly_shade,sort=nearest,limit=1]
+every 5 b
+wait 300
+every 0 b
+cmd tremor belly ending leave
+waitfor 600 belly: HOME
+wait 20
+quit
