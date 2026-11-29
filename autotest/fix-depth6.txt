@@ -1,0 +1,159 @@
+# fix-depth6 (2026-11-29): the owner's play test, the Depth's part. (1) The first shelter's pocket on normal, route
+# seed 7: the autopilot swims in, then the player keeps their head in its air (jump held) while the creature comes and
+# holds off; the log's hunt lines give where it is each second (it sways and rises and falls, never still) until it
+# comes on or the run is left; frames from the eyes looking down every two seconds (p_: the shelter's shell hides most
+# of it; the head stayed mostly under the water line there, so its grace hardly ran). (2) The cave after the tunnels
+# (seed 5, moved along by command): the head out in its air, then back down to the pool's floor, two blocks under, and
+# kept there while the cave closes; the log's closing lines say the way out stays found; frames from under the water
+# looking up and round (c_), then up at the surface looking round (d_). (3) The belly's shore entered by command: the
+# store's mobs come up out of the oil lake a little way in and wade out onto the shore (s_, a frame every 10 ticks).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=fix-depth6.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doMobSpawning false
+cmd time set 5000
+cmd weather clear
+config spawn.baseChance 0
+config ambush.enabled false
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor belly clear
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+cmd gamemode survival
+cmd difficulty normal
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd clear @s
+hud off
+log --- (1) the first shelter's pocket, normal, seed 7
+cmd tremor depth seed 7
+cmd tremor depth autopilot off
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks
+cmd tremor depth at 79
+cmd effect give @s minecraft:water_breathing 120 0 true
+cmd tremor depth autopilot flawless
+waitfor 900 depth: CHASE
+cmd tremor depth autopilot off
+look 0 50
+every 40 p
+hold jump 760
+release
+every 0 p
+cmd tremor depth leave
+wait 100
+log --- (2) the cave closes over a player two blocks under water in its pool, seed 5
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+cmd difficulty easy
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd tremor depth tunnels 5
+waitfor 2400 depth: ROUTE
+waitchunks
+wait 20
+cmd tremor depth breathe 600
+cmd tremor depth way 24
+wait 40
+cmd tremor depth way 96
+wait 40
+cmd tremor depth way 173
+wait 12
+log --- the head out in the cave's air, then down to the pool's floor
+cmd tp @s ~ ~1.5 ~
+wait 10
+cmd tp @s ~ ~-0.7 ~
+wait 40
+look 0 -70
+screenshot c00_up
+look 0 -5
+screenshot c00_s
+look 90 -5
+screenshot c00_w
+look 180 -5
+screenshot c00_n
+look -90 -5
+screenshot c00_e
+wait 100
+look 0 -70
+screenshot c01_up
+look 0 -5
+screenshot c01_s
+look 90 -5
+screenshot c01_w
+look 180 -5
+screenshot c01_n
+look -90 -5
+screenshot c01_e
+wait 100
+look 0 -70
+screenshot c02_up
+look 0 -5
+screenshot c02_s
+look 90 -5
+screenshot c02_w
+look 180 -5
+screenshot c02_n
+look -90 -5
+screenshot c02_e
+wait 100
+look 0 -70
+screenshot c03_up
+look 0 -5
+screenshot c03_s
+look 90 -5
+screenshot c03_w
+look 180 -5
+screenshot c03_n
+look -90 -5
+screenshot c03_e
+log --- up to the surface: the way out over the rim
+hold jump 30
+look 0 0
+screenshot d00_s
+look 90 0
+screenshot d00_w
+look 180 0
+screenshot d00_n
+look -90 0
+screenshot d00_e
+look 0 30
+screenshot d01_s
+look 90 30
+screenshot d01_w
+look 180 30
+screenshot d01_n
+look -90 30
+screenshot d01_e
+release
+cmd tremor depth leave
+wait 100
+log --- (3) the belly's shore: the mobs come up out of the lake and onto the shore
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 10
+cmd gamemode creative
+cmd tremor belly clear
+cmd tremor belly fill
+cmd gamemode survival
+cmd tremor belly ending seed 5
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+cmd kill @e[type=item,distance=..60]
+wait 120
+every 10 s
+wait 500
+every 0 s
+cmd tremor belly ending leave
+waitfor 600 belly: HOME
+wait 20
+quit
