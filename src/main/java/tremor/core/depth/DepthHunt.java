@@ -5,16 +5,39 @@ import tremor.core.chase.ChasePace;
 /**
  * The creature of the Depth hunting the player in person, after the first frame: its head steers toward the player
  * (never along a fixed way), turning no faster than {@link #TURN}, so it comes on evenly and relentlessly and never
- * snaps round; its speed comes from {@link ChasePace} with the sprint-swim's pace, so it stays a breath behind whoever
- * it hunts, the fastest and the slowest alike. While the player breathes in a shelter it holds off a little beyond
- * its wanted distance, beside the way out, facing them (the caller says when, by {@link ChasePace#lurks}); then it
- * comes regardless.
+ * snaps round; its turning builds up and dies away with the weight of its size ({@link #SPIN_UP}); its speed comes
+ * from {@link ChasePace} with the sprint-swim's pace, so it stays a breath behind whoever it hunts, the fastest and the
+ * slowest alike. While the player breathes in a shelter it holds off a little beyond its wanted distance, beside the way
+ * out, facing them, never still there ({@link #SWAY}; the caller says when, by {@link #lurks}); then it comes
+ * regardless.
  * <p>
  * Kept by the server and stepped every tick; the client is sent where its head is and which way it faces.
  */
 public final class DepthHunt {
     /** The most its heading turns in a second: its front is hundreds of blocks across, so even this sweeps it fast. */
     public static final double TURN = Math.toRadians(9);
+    /**
+     * How fast its turning may build up or die away (radians a second, each second): it swings round with the weight of
+     * its size, slow to start and slow to stop, so a step of the player aside is not followed at once (the owner,
+     * 2026-11-29: «чуть правее левее и огромная тварь будто под меня ровняется моментально»; it turned at its whole
+     * rate at once). Not much less: at half this it swung past the player and its flank caught flawless swimmers on
+     * hard (the proof: 4 of 10 reached the wall).
+     */
+    public static final double SPIN_UP = Math.toRadians(6);
+    /**
+     * Holding off, it is never still (the owner, 2026-11-29: «тварь в глубине не должна просто стоять на месте пока чел
+     * в воздушном кармане»; it stopped dead on its hold point): it sways across the player's view this far either way
+     * (blocks) over SWAY_PERIOD seconds and rises and falls RISE over RISE_PERIOD, easing through every turn, as it
+     * only ever slides, drifts and sways.
+     */
+    public static final double SWAY = 6, SWAY_PERIOD = 18, RISE = 2, RISE_PERIOD = 13;
+    /**
+     * The share of the difficulty's grace ({@link ChasePace.Tuning#grace}) it holds off a player breathing in a shelter
+     * for (the owner, 2026-11-29: «надо чуть меньше времени давать там сидеть»; it was the whole grace, 8, 6 and 4
+     * seconds on easy, normal and hard), never under LEAST_GRACE seconds: the game fills the air back in 3.75, and with
+     * less on hard a flawless player was caught (the proof: 9 of 10 reached the wall). So now 6, 4.5 and 4.
+     */
+    public static final double GRACE = 0.75, LEAST_GRACE = 4;
     /** How fast its speed may change (blocks a second, each second): nothing in it starts or stops at once. */
     public static final double ACCEL = 2.5;
     /** How much farther than its wanted distance it holds off while the player breathes in a shelter (blocks). */
@@ -25,7 +48,8 @@ public final class DepthHunt {
     private static final double MAX_PITCH = 0.85;
 
     private double x, y, z, time;
-    private final double[] f, v = new double[3];
+    /** Its heading, its motion (blocks a second) and its turning (about this axis, as long as its radians a second). */
+    private final double[] f, v = new double[3], spin = new double[3];
 
     /** Its head's tip at {@code (x, y, z)}, facing {@code f}. */
     public DepthHunt(double x, double y, double z, double[] f) {
@@ -49,17 +73,20 @@ public final class DepthHunt {
     /**
      * One step of {@code dt} seconds after the player whose middle is at {@code (px, py, pz)}, moving at
      * {@code (vx, vy, vz)} blocks a second. With a {@code hold} point (the player is at a shelter and the grace lasts)
-     * it lurks: it still turns to face them, maw on them, but drifts to that point and waits there instead of coming
-     * on ({@link #holdPoint}).
+     * it lurks: it still turns to face them, maw on them, but drifts about that point instead of coming on, swaying
+     * across their view and rising and falling ({@link #holdPoint}, {@link #SWAY}).
      */
     public void step(double dt, ChasePace.Tuning tuning, double pace, double px, double py, double pz, double vx,
                      double vy, double vz, double[] hold) {
         time += dt;
-        turn(px - x, py - y, pz - z, TURN * dt);
+        turn(px - x, py - y, pz - z, dt);
         double[] want;
         if (hold != null) {
-            // To the hold point, surging if it is far, easing to a stop on it.
-            double hx = hold[0] - x, hy = hold[1] - y, hz = hold[2] - z, d = Math.sqrt(hx * hx + hy * hy + hz * hz);
+            // To the hold point, surging if it is far, easing in on it; the point itself sways square to the player.
+            double ox = hold[0] - px, oz = hold[2] - pz, ol = Math.max(1e-9, Math.hypot(ox, oz));
+            double side = SWAY * Math.sin(2 * Math.PI * time / SWAY_PERIOD), up = RISE * Math.sin(2 * Math.PI * time / RISE_PERIOD);
+            double hx = hold[0] - oz / ol * side - x, hy = hold[1] + up - y, hz = hold[2] + ox / ol * side - z;
+            double d = Math.sqrt(hx * hx + hy * hy + hz * hz);
             double s = Math.min(ChasePace.speed(tuning, pace, d + ChasePace.wanted(tuning, pace), 0), d / 2);
             want = d < 1e-6 ? new double[3] : new double[]{hx / d * s, hy / d * s, hz / d * s};
         } else {
@@ -92,31 +119,53 @@ public final class DepthHunt {
         return new double[]{ux + bx / l * d, uy, uz + bz / l * d};
     }
 
-    /** Turns the heading toward {@code (dx, dy, dz)} by at most {@code most} radians. */
-    private void turn(double dx, double dy, double dz, double most) {
+    /** Whether it still holds off a player who has breathed {@code sheltered} seconds in a shelter ({@link #GRACE}). */
+    public static boolean lurks(ChasePace.Tuning tuning, double sheltered) {
+        return sheltered < Math.min(tuning.grace(), Math.max(LEAST_GRACE, tuning.grace() * GRACE));
+    }
+
+    /**
+     * Swings the heading toward {@code (dx, dy, dz)} over {@code dt} seconds: its turning eases up by {@link #SPIN_UP}
+     * to at most {@link #TURN} and eases off in time to come to rest facing that way.
+     */
+    private void turn(double dx, double dy, double dz, double dt) {
+        double[] want = new double[3];
         double l = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (l < 1e-6) {
+        if (l > 1e-6) {
+            dx /= l;
+            dy /= l;
+            dz /= l;
+            double angle = Math.acos(Math.max(-1, Math.min(1, f[0] * dx + f[1] * dy + f[2] * dz)));
+            // About the axis square to the heading and the wanted way; straight behind, level to its side.
+            double ax = f[1] * dz - f[2] * dy, ay = f[2] * dx - f[0] * dz, az = f[0] * dy - f[1] * dx;
+            double al = Math.sqrt(ax * ax + ay * ay + az * az);
+            if (al < 1e-6 && angle > 1) {
+                ax = 0;
+                ay = 1;
+                az = 0;
+                al = 1;
+            }
+            if (al >= 1e-6) {
+                double rate = Math.min(TURN, Math.sqrt(2 * SPIN_UP * angle)) / al;
+                want = new double[]{ax * rate, ay * rate, az * rate};
+            }
+        }
+        double ex = want[0] - spin[0], ey = want[1] - spin[1], ez = want[2] - spin[2];
+        double el = Math.sqrt(ex * ex + ey * ey + ez * ez), k = el > SPIN_UP * dt ? SPIN_UP * dt / el : 1;
+        spin[0] += ex * k;
+        spin[1] += ey * k;
+        spin[2] += ez * k;
+        double rate = Math.sqrt(spin[0] * spin[0] + spin[1] * spin[1] + spin[2] * spin[2]);
+        if (rate < 1e-12) {
             return;
         }
-        dx /= l;
-        dy /= l;
-        dz /= l;
-        double cos = Math.max(-1, Math.min(1, f[0] * dx + f[1] * dy + f[2] * dz)), angle = Math.acos(cos);
-        if (angle < 1e-9) {
-            return;
-        }
-        // The part of the wanted way square to the heading; straight behind, it turns level to its side.
-        double qx = dx - f[0] * cos, qy = dy - f[1] * cos, qz = dz - f[2] * cos, ql = Math.sqrt(qx * qx + qy * qy + qz * qz);
-        if (ql < 1e-6) {
-            qx = -f[2];
-            qy = 0;
-            qz = f[0];
-            ql = Math.max(1e-9, Math.hypot(qx, qz));
-        }
-        double a = Math.min(angle, most), c = Math.cos(a), s = Math.sin(a) / ql;
-        f[0] = f[0] * c + qx * s;
-        f[1] = f[1] * c + qy * s;
-        f[2] = f[2] * c + qz * s;
+        // The heading turned by rate * dt about the turning's axis (Rodrigues).
+        double ux = spin[0] / rate, uy = spin[1] / rate, uz = spin[2] / rate, c = Math.cos(rate * dt);
+        double s = Math.sin(rate * dt), dot = ux * f[0] + uy * f[1] + uz * f[2];
+        double cx = uy * f[2] - uz * f[1], cy = uz * f[0] - ux * f[2], cz = ux * f[1] - uy * f[0];
+        f[0] = f[0] * c + cx * s + ux * dot * (1 - c);
+        f[1] = f[1] * c + cy * s + uy * dot * (1 - c);
+        f[2] = f[2] * c + cz * s + uz * dot * (1 - c);
         level(f);
     }
 

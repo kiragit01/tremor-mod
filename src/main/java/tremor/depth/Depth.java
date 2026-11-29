@@ -1338,8 +1338,9 @@ public final class Depth {
 
     /**
      * The creature hunting the player, each tick: it steers at them at its pace ({@link tremor.core.chase.ChasePace},
-     * by the world's difficulty), holds off while they breathe in a shelter for the difficulty's grace, eats every
-     * shelter it touches, and catches whoever its head's front reaches.
+     * by the world's difficulty), holds off while they breathe in a shelter for its share of the difficulty's grace
+     * ({@link tremor.core.depth.DepthHunt#lurks}), eats every shelter it touches, and catches whoever its head's front
+     * reaches.
      */
     private static void hunt(Event e, ServerPlayer player, ServerLevel level) {
         long now = level.getGameTime();
@@ -1371,7 +1372,7 @@ public final class Depth {
                 at = i;
             }
         }
-        boolean lurking = at > 0 && tremor.core.chase.ChasePace.lurks(tuning, e.m.sheltered[at]);
+        boolean lurking = at > 0 && tremor.core.depth.DepthHunt.lurks(tuning, e.m.sheltered[at]);
         double[] hold = null;
         if (lurking) {
             // Beside the throat's foot, on the side away from the way on.
