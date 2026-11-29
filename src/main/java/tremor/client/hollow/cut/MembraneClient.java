@@ -995,9 +995,9 @@ public final class MembraneClient {
 
     /**
      * Whether {@code p} is drawn in the older look of slabs a texel square ({@link Membrane#STEPPED}): as the server
-     * says, or always with the experimental switch on (the owner, 2026-11-28: he likes both looks of the seam's wall).
+     * says, or always with the cubic seam on, as it is by default (the owner, 2026-11-29).
      */
     static boolean oldLook(TremorMembranePayload p) {
-        return (p.look() & Membrane.STEPPED) != 0 || tremor.config.TremorConfig.CLIENT.seamOldLook.get();
+        return (p.look() & Membrane.STEPPED) != 0 || tremor.config.TremorConfig.CLIENT.seamCubic.get();
     }
 }

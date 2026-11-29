@@ -41,6 +41,7 @@ And never, ever throw a shard on the ground.
 - It roams the Nether too, and it is angrier there.
 - Made for servers too: every player taken gets a hollow, or a trial, of their own. Install on the server and on every client.
 - Works with Sodium and Iris (Embeddium and Oculus on Forge). A quality preset (Low / Medium / High) keeps it smooth on weaker computers.
+- On Forge 1.20.1 not yet compatible with ImmediatelyFast and EntityCulling: turn them off.
 - Everything is configurable: hearing, anger, the Awakening, the hollow, the crater, the lairs, the trial, the tools.
 
 Requires NeoForge for Minecraft 1.21.1 or Forge for Minecraft 1.20.1.
