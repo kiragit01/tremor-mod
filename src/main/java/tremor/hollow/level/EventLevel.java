@@ -167,8 +167,6 @@ final class EventLevel {
     private final List<BlockPos> nodes = new ArrayList<>();
     /** Which of them are broken, by index. */
     private boolean[] broken = new boolean[0];
-    /** The hearts that gave their time already: a twin grown back gives none again. */
-    private final Set<BlockPos> paid = new java.util.HashSet<>();
     /** The time the hearts broken while others were left added ({@code hollow.heartBonusSeconds} each). */
     private final HeartClock clock = new HeartClock();
     /** The open cells of the way to the node: never filled, never moved into. */
@@ -809,11 +807,9 @@ final class EventLevel {
                         + nodes.size() + " hearts");
                 Outcomes.victory(player);
             } else {
-                events.heartBroken(hollow, pos, hollow.getGameTime());
-                // Each heart once, a twin's first too (the owner, 2026-11-29: «должно время продлеваться при сломке
-                // сердце близнецов»); one grown back gives none again, or breaking it and waiting would be time
-                // without end.
-                double bonus = !paid.add(pos) ? 0 : nightmare ? tremor.hollow.Nightmare.HEART_SECONDS
+                // A twin's first gives no time: else breaking it and letting it grow back would give time without end.
+                double bonus = events.heartBroken(hollow, pos, hollow.getGameTime()) ? 0
+                        : nightmare ? tremor.hollow.Nightmare.HEART_SECONDS
                         : TremorConfig.COMMON.hollow.heartBonusSeconds.get();
                 clock.grant(bonus);
                 Outcomes.heart(player);

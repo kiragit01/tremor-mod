@@ -76,8 +76,9 @@ abstract class Placed {
         return false;
     }
 
-    /** The heart at {@code pos} was broken. */
-    void heartBroken(ServerLevel level, BlockPos pos, long now) {
+    /** The heart at {@code pos} was broken: whether the time a heart gives is held back for now. */
+    boolean heartBroken(ServerLevel level, BlockPos pos, long now) {
+        return false;
     }
 
     /** The level ended: what it laid goes. */
