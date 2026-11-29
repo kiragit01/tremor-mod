@@ -1324,7 +1324,7 @@ public final class TremorConfig {
         public final ModConfigSpec.BooleanValue hollowPulsePaint;
         public final ModConfigSpec.BooleanValue hollowWave;
         public final ModConfigSpec.BooleanValue hollowVein;
-        public final ModConfigSpec.BooleanValue seamOldLook;
+        public final ModConfigSpec.BooleanValue seamCubic;
         public final ModConfigSpec.BooleanValue hints;
         public final ModConfigSpec.BooleanValue seamHint;
         public final ModConfigSpec.BooleanValue skipButton;
@@ -1447,10 +1447,10 @@ public final class TremorConfig {
                             "near a heart; each heart's beat runs out through it, so the way shows only in where the",
                             "light comes from")
                     .translation(KEY + "effects.hollowVein").define("hollowVein", true);
-            seamOldLook = b.comment("Experimental: the membrane of flesh across a way in the hollow (the seam) drawn in its",
-                            "older look, of slabs a texel square, in place of the flat sheet (the owner, 2026-11-28, likes",
-                            "both). Only the drawing changes")
-                    .translation(KEY + "effects.seamOldLook").define("seamOldLook", false);
+            seamCubic = b.comment("The membrane of flesh across a way in the hollow (the seam) drawn as little cubes, slabs a",
+                            "texel square (the owner, 2026-11-29: the cubic seam by default, the other one a choice in the",
+                            "settings); off: a smooth flat sheet. Only the drawing changes")
+                    .translation(KEY + "effects.seamCubic").define("seamCubic", true);
             gripEnding = b.comment("How a tentacle of the grip on a world lair's heart ends once it is broken away: petrify:",
                             "it dies into the cave's own stone where it stands, its light going out, its tip snapping off",
                             "the heart, and the stone claw stays; recoil (a spare): it convulses, lets go of the heart,",

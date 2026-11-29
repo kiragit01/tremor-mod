@@ -70,6 +70,7 @@ If you have Simple Voice Chat, it hears you talk: the voice goes into the ground
 **Is it heavy?**
 
 The client settings have a quality preset (Low / Medium / High) for weaker PCs. Works with Sodium and Iris, and with Embeddium and Oculus on Forge. Checked with Complementary shaders; other packs may show some things differently.
+On Forge 1.20.1 the mod conflicts with ImmediatelyFast and EntityCulling for now: they break the picture (in the hollow, the ticks). Turn them off until it is compatible.
 
 ## Installing
 
