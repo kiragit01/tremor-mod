@@ -1,0 +1,71 @@
+# proto/pull2: the careful pull taught by its look (a mock). In the hollow's start cave, its own fog and light, first
+# person, a frame every tick (20 fps): film a, walking up to a sewn cache (/tremor hollow cache here: test things),
+# the first knot beating, a clean pull by holding attack (the autopilot's hand on the aim, the beat's kicks on it);
+# film b, a second cache in the same place: a drift, the strain, a slip, the stitches sewing back, then the end.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=pull2.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+hud off
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 40
+waitchunks
+cmd fill 266 186 -934 334 199 -866 minecraft:stone
+cmd fill 266 200 -934 334 200 -866 minecraft:grass_block
+cmd fill 266 201 -934 334 215 -866 minecraft:air
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 20
+cmd tremor hollow complication caches off
+cmd tremor hollow complication darkness off
+cmd tremor hollow complication sleepers off
+cmd tremor belly clear
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter
+wait 120
+waitchunks
+cmd tremor hollow status
+cmd tremor hollow caches careful autopilot
+log --- film a: walking up, the first knot, a clean pull
+look 0 10
+cmd tremor hollow cache here
+cmd tp @s 12.5 201 11.0 0 20
+lookat 12.15 201.85 14.0
+wait 10
+every 1 a_
+wait 10
+hold forward 7
+lookat 12.15 201.85 14.0
+wait 34
+hold attack 200
+wait 30
+every 0 -
+cmd tremor belly list
+log --- film b: a drift, a slip, the stitches sewn back, the end
+cmd tp @s 12.5 201 12.5 0 20
+cmd tremor hollow cache here
+lookat 12.15 201.85 14.0
+wait 10
+every 1 b_
+wait 24
+hold attack 290
+wait 30
+every 0 -
+cmd tremor hollow status
+cmd tremor hollow caches plain
+cmd tremor hollow leave
+wait 40
+cmd tremor hollow complication caches marks
+cmd tremor hollow complication darkness marks
+cmd tremor hollow complication sleepers marks
+quit

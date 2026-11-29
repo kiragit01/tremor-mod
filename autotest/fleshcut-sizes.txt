@@ -1,0 +1,182 @@
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+config hollow.level.sinkSeconds 120
+hud off
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 40
+waitchunks
+cmd fill 266 186 -934 334 199 -866 minecraft:stone
+cmd fill 266 200 -934 334 200 -866 minecraft:grass_block
+cmd fill 266 201 -934 334 215 -866 minecraft:air
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+log --- the hollow
+cmd tremor hollow cut clear
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 20
+cmd tremor hollow complication caches off
+cmd tremor hollow complication darkness off
+cmd tremor hollow complication sleepers off
+cmd tremor belly clear
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+cmd tremor hollow status
+cmd give @s minecraft:iron_sword
+cmd gamerule sendCommandFeedback false
+wait 520
+hud on
+cmd tremor hollow cut clear
+cmd fill 8 201 20 17 206 32 minecraft:stone
+cmd fill 12 201 20 13 202 32 minecraft:air
+cmd tp @s 13.0 201.0 23.5 0 0
+wait 10
+hud off
+cmd tremor hollow cut 1 11
+look 0 0
+wait 40
+screenshot size2_whole
+hud on
+log --- g2
+cmd tp @s 13.0 201.0 23.5 0 0
+cmd tremor hollow cut 1 11
+cmd tp @s 13.0 201.0 24.5 0 0
+look -0.00 13.90
+wait 12
+every 1 g2_
+wait 14
+look -1.79 14.02
+look -6.24 14.26
+look -11.91 14.44
+look -17.35 14.48
+look -21.34 14.44
+look -22.87 14.40
+hold attack 2
+wait 7
+look -21.34 14.79
+look -17.35 15.72
+look -11.91 16.87
+look -6.24 17.91
+look -1.79 18.60
+look -0.00 18.84
+hold attack 2
+wait 7
+look 1.46 18.48
+look 5.09 17.52
+look 9.75 16.18
+look 14.29 14.76
+look 17.66 13.63
+look 18.97 13.17
+hold attack 2
+wait 7
+look 18.21 13.23
+look 16.17 13.37
+look 13.22 13.55
+look 9.75 13.71
+look 6.21 13.82
+look 3.07 13.88
+look 0.85 13.90
+look -0.00 13.90
+wait 30
+hold forward 36
+wait 6
+every 0 -
+hud off
+cmd tp @s 13.0 201.0 23.5 0 0
+look 0 0
+wait 40
+screenshot size2_torn
+hud on
+cmd tremor hollow cut clear
+cmd fill 8 201 20 17 206 32 minecraft:stone
+cmd fill 11 201 20 13 203 32 minecraft:air
+cmd tp @s 12.5 201.0 23.5 0 0
+wait 10
+hud off
+cmd tremor hollow cut 1 11
+look 0 0
+wait 40
+screenshot size3_whole
+hud on
+log --- g3
+cmd tp @s 12.5 201.0 23.5 0 0
+cmd tremor hollow cut 1 11
+cmd tp @s 12.5 201.0 24.5 0 0
+look -0.00 -0.14
+wait 12
+every 1 g3_
+wait 14
+look -0.00 -2.73
+look -0.00 -9.12
+look -0.00 -17.08
+look -0.00 -24.41
+look -0.00 -29.54
+look -0.00 -31.46
+hold attack 2
+wait 7
+look -0.27 -30.24
+look -0.93 -27.05
+look -1.79 -22.60
+look -2.65 -17.86
+look -3.31 -14.02
+look -3.58 -12.45
+hold attack 2
+wait 7
+look -3.05 -10.81
+look -1.72 -6.61
+look -0.00 -1.04
+look 1.72 4.55
+look 3.05 8.79
+look 3.58 10.46
+hold attack 2
+wait 7
+look 3.18 12.25
+look 2.19 16.61
+look 0.90 21.98
+look -0.40 26.98
+look -1.39 30.54
+look -1.79 31.89
+hold attack 2
+wait 7
+look -1.71 30.77
+look -1.51 27.68
+look -1.22 23.01
+look -0.90 17.22
+look -0.57 11.05
+look -0.28 5.44
+look -0.08 1.40
+look -0.00 -0.14
+wait 30
+hold forward 36
+wait 6
+every 0 -
+hud off
+cmd tp @s 12.5 201.0 23.5 0 0
+look 0 0
+wait 40
+screenshot size3_torn
+hud on
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow cut clear
+cmd tremor hollow leave
+wait 40
+cmd tremor hollow complication caches marks
+cmd tremor hollow complication darkness marks
+cmd tremor hollow complication sleepers marks
+quit

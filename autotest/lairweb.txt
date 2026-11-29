@@ -1,0 +1,310 @@
+# The world lair's veins as the creature's web (VeinMesh, LairVeins): over the whole lair, the way shown only by the beat
+# running out of the heart; the web rides the ground's copies where it breathes. Films (20 fps), the lair's own light:
+# s_ the descent's steps; p_ a cave with a sleeper breathing on the web; h_ the heart's cave looking round; a tinted still
+# at the sleeper (the web lies on the copies, not under them).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairweb.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd time set noon
+cmd weather clear
+cmd effect clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd tremor worldlair list
+hud off
+log --- film s: the descent's steps
+cmd tremor worldlair go way 200 in
+wait 60
+pitch 30
+every 1 s_
+wait 140
+every 0 -
+screenshot still_descent
+cmd tremor worldlair go way 186 in
+wait 20
+every 1 s_
+wait 100
+every 0 -
+log --- film p: a sleeper breathing under the web
+pitch off
+cmd tremor worldlair go sleeper
+wait 40
+pitch 40
+every 1 p_
+wait 200
+every 0 -
+screenshot still_sleeper
+tint on
+wait 2
+screenshot still_sleeper_tint
+tint off
+log --- film h: the heart's cave
+pitch off
+cmd tremor worldlair go
+wait 40
+every 1 h_
+look 0 20
+wait 1
+look 3 20
+wait 1
+look 6 20
+wait 1
+look 9 20
+wait 1
+look 12 20
+wait 1
+look 15 20
+wait 1
+look 18 20
+wait 1
+look 21 20
+wait 1
+look 24 20
+wait 1
+look 27 20
+wait 1
+look 30 20
+wait 1
+look 33 20
+wait 1
+look 36 20
+wait 1
+look 39 20
+wait 1
+look 42 20
+wait 1
+look 45 20
+wait 1
+look 48 20
+wait 1
+look 51 20
+wait 1
+look 54 20
+wait 1
+look 57 20
+wait 1
+look 60 20
+wait 1
+look 63 20
+wait 1
+look 66 20
+wait 1
+look 69 20
+wait 1
+look 72 20
+wait 1
+look 75 20
+wait 1
+look 78 20
+wait 1
+look 81 20
+wait 1
+look 84 20
+wait 1
+look 87 20
+wait 1
+look 90 20
+wait 1
+look 93 20
+wait 1
+look 96 20
+wait 1
+look 99 20
+wait 1
+look 102 20
+wait 1
+look 105 20
+wait 1
+look 108 20
+wait 1
+look 111 20
+wait 1
+look 114 20
+wait 1
+look 117 20
+wait 1
+look 120 20
+wait 1
+look 123 20
+wait 1
+look 126 20
+wait 1
+look 129 20
+wait 1
+look 132 20
+wait 1
+look 135 20
+wait 1
+look 138 20
+wait 1
+look 141 20
+wait 1
+look 144 20
+wait 1
+look 147 20
+wait 1
+look 150 20
+wait 1
+look 153 20
+wait 1
+look 156 20
+wait 1
+look 159 20
+wait 1
+look 162 20
+wait 1
+look 165 20
+wait 1
+look 168 20
+wait 1
+look 171 20
+wait 1
+look 174 20
+wait 1
+look 177 20
+wait 1
+look 180 20
+wait 1
+look 183 20
+wait 1
+look 186 20
+wait 1
+look 189 20
+wait 1
+look 192 20
+wait 1
+look 195 20
+wait 1
+look 198 20
+wait 1
+look 201 20
+wait 1
+look 204 20
+wait 1
+look 207 20
+wait 1
+look 210 20
+wait 1
+look 213 20
+wait 1
+look 216 20
+wait 1
+look 219 20
+wait 1
+look 222 20
+wait 1
+look 225 20
+wait 1
+look 228 20
+wait 1
+look 231 20
+wait 1
+look 234 20
+wait 1
+look 237 20
+wait 1
+look 240 20
+wait 1
+look 243 20
+wait 1
+look 246 20
+wait 1
+look 249 20
+wait 1
+look 252 20
+wait 1
+look 255 20
+wait 1
+look 258 20
+wait 1
+look 261 20
+wait 1
+look 264 20
+wait 1
+look 267 20
+wait 1
+look 270 20
+wait 1
+look 273 20
+wait 1
+look 276 20
+wait 1
+look 279 20
+wait 1
+look 282 20
+wait 1
+look 285 20
+wait 1
+look 288 20
+wait 1
+look 291 20
+wait 1
+look 294 20
+wait 1
+look 297 20
+wait 1
+look 300 20
+wait 1
+look 303 20
+wait 1
+look 306 20
+wait 1
+look 309 20
+wait 1
+look 312 20
+wait 1
+look 315 20
+wait 1
+look 318 20
+wait 1
+look 321 20
+wait 1
+look 324 20
+wait 1
+look 327 20
+wait 1
+look 330 20
+wait 1
+look 333 20
+wait 1
+look 336 20
+wait 1
+look 339 20
+wait 1
+look 342 20
+wait 1
+look 345 20
+wait 1
+look 348 20
+wait 1
+look 351 20
+wait 1
+look 354 20
+wait 1
+look 357 20
+wait 1
+look 360 20
+wait 1
+every 0 -
+screenshot still_heart
+quit

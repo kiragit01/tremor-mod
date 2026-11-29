@@ -93,8 +93,8 @@ final class HollowSounds {
         if (mc.isPaused()) {
             return;
         }
-        if (beat && state.node() != null) {
-            beat(mc, state.node(), closeness, muffle);
+        if (beat && HollowPulse.lastNode() != null) {
+            beat(mc, HollowPulse.lastNode(), closeness, muffle);
         }
         if (passed) {
             thump(mc, HollowWake.passStrength(), muffle);

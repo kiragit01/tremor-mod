@@ -1,0 +1,158 @@
+# proto/trialedge, after the fixes: nobody leaves their run's region.
+# 1. The wasteland (seed 235, the wave toward +x): elytra and rockets, a flight east from the calm; once the ring has
+#    closed the border's oil should get under the flyer and take them from the air (wasteland: SINKING), on into the
+#    Depth (the real death off for parts 1 and 2, so the run goes on).
+# 2. The Depth: put 600 blocks off at 70 s of the first frame; the route is laid 500 from the arrival, so the Depth
+#    comes up from below for them (depth: CAUGHT).
+# 3. The ending's shore (the real death on; the seed puts the arrival east of the pool): elytra and rockets, a flight
+#    east past the shore's border: the oil should take them from the air (belly: TAKEN, in the log), a death.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=trialedge-flight2.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+cmd gamerule sendCommandFeedback true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd difficulty normal
+cmd gamemode survival
+cmd effect clear @s
+cmd clear @s
+cmd tremor depth autopilot off
+config trial.realDeath false
+log --- 1. the wasteland, a flight east from the calm
+cmd tremor wasteland enter 235 depth
+waitfor 300 wasteland: CALM
+waitchunks
+cmd item replace entity @s armor.chest with elytra
+cmd item replace entity @s hotbar.0 with firework_rocket 64
+cmd tp @s ~ ~25 ~ -90 -12
+wait 4
+press jump
+wait 2
+release
+look -90 -12
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+waitfor 600 depth: VOID
+cmd data get entity @s Pos
+log --- 2. the Depth: 600 blocks off before the route
+cmd tremor depth at 70
+wait 20
+cmd execute at @s run tp @s ~600 ~ ~
+cmd data get entity @s Pos
+waitfor 400 depth: ROUTE
+waitfor 600 depth: CAUGHT
+cmd data get entity @s Pos
+wait 200
+log --- 3. the ending's shore, a flight east, away from the pool
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd gamemode survival
+config trial.realDeath true
+wait 40
+cmd tremor belly ending seed -3309135014666428510
+cmd tremor belly ending
+waitfor 600 belly: SHORE
+wait 60
+cmd data get entity @s Pos
+cmd item replace entity @s armor.chest with elytra
+cmd item replace entity @s hotbar.0 with firework_rocket 64
+cmd tp @s ~ ~25 ~ -90 -12
+wait 4
+press jump
+wait 2
+release
+look -90 -12
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+wait 20
+wait 100
+quit

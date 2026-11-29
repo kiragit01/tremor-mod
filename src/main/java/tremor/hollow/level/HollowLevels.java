@@ -133,7 +133,7 @@ public final class HollowLevels {
         if (player instanceof ServerPlayer source) {
             EventLevel own = LEVELS.get(HollowManager.event(source));
             if (own != null) {
-                own.noise(vibration.loudness() * vibration.footing());
+                own.noise(vibration.loudness() * vibration.footing(), vibration.loudness(), vibration.source());
             }
         } else if (player == null && LURES.contains(vibration.event())) {
             tremor.core.math.Vec3 at = vibration.source();
@@ -156,16 +156,44 @@ public final class HollowLevels {
         }
     }
 
+    /** A cache broke open at {@code pos} of {@code level}: if it was one of a level's, what it held leaves the belly. */
+    public static void cacheSpilled(ServerLevel level, BlockPos pos) {
+        if (!HollowDimension.is(level)) {
+            return;
+        }
+        for (EventLevel owner : LEVELS.values()) {
+            if (owner.cacheSpilled(pos)) {
+                return;
+            }
+        }
+    }
+
+    /** {@code /tremor hollow atsleeper}: {@link EventLevel#atSleeper}. */
+    public static String atSleeper(HollowEvent event, ServerPlayer player, int n, double along, double out,
+                                   String mode) {
+        EventLevel level = LEVELS.get(event);
+        return level == null ? "No level" : level.atSleeper(player, n, along, out, mode);
+    }
+
+    /** {@code /tremor hollow tosleeper}: {@link EventLevel#toSleeper}. */
+    public static String toSleeper(HollowEvent event, ServerPlayer player, int n, int blocks) {
+        EventLevel level = LEVELS.get(event);
+        return level == null ? "No level" : level.toSleeper(player, n, blocks);
+    }
+
     /** The escape tunnel of the level of {@code event} at the player's feet ({@link EventLevel#tunnel}). */
     public static java.util.List<BlockPos> tunnel(HollowEvent event) {
         EventLevel level = LEVELS.get(event);
         return level == null ? java.util.List.of() : level.tunnel();
     }
 
-    /** The node of the level of {@code event} ({@code /tremor hollow tonode}), or null if there is none. */
-    public static BlockPos node(HollowEvent event) {
+    /**
+     * The living heart of the level of {@code event} nearest {@code from} ({@code /tremor hollow tonode}), or null if
+     * there is none.
+     */
+    public static BlockPos node(HollowEvent event, net.minecraft.world.phys.Vec3 from) {
         EventLevel level = LEVELS.get(event);
-        return level == null ? null : level.node();
+        return level == null ? null : level.node(from);
     }
 
     /**
@@ -174,7 +202,43 @@ public final class HollowLevels {
      */
     public static String walk(HollowEvent event, ServerPlayer player, int steps) {
         EventLevel level = LEVELS.get(event);
-        return level == null ? "No level" : level.walk(player, steps);
+        return level == null ? "No level" : level.walk(player, steps, false);
+    }
+
+    /** {@code /tremor hollow fork again}. */
+    public static String forkAgain(HollowEvent event, ServerPlayer player) {
+        EventLevel level = LEVELS.get(event);
+        return level == null ? "No level" : level.forkAgain(player);
+    }
+
+    /** {@code /tremor hollow walk fork}: as {@link #walk}, to the next fork on the way to the nearest heart. */
+    public static String walkToFork(HollowEvent event, ServerPlayer player) {
+        EventLevel level = LEVELS.get(event);
+        return level == null ? "No level" : level.walk(player, EventLevel.NEXT_FORK, false);
+    }
+
+    /** {@code /tremor hollow walk cache}: as {@link #walk}, to the nearest cache still holding something. */
+    public static String walkToCache(HollowEvent event, ServerPlayer player, int steps) {
+        EventLevel level = LEVELS.get(event);
+        return level == null ? "No level" : level.walk(player, steps, true);
+    }
+
+    /** {@code /tremor hollow walk deadend <back>}: {@code back} steps before the end of the nearest dead end. */
+    public static String walkToDeadEnd(HollowEvent event, ServerPlayer player, int back) {
+        EventLevel level = LEVELS.get(event);
+        return level == null ? "No level" : level.walkToDeadEnd(player, back);
+    }
+
+    /** {@code /tremor hollow walk between <back>}: on the way between two hearts, short of its middle. */
+    public static String walkBetween(HollowEvent event, ServerPlayer player, int back) {
+        EventLevel level = LEVELS.get(event);
+        return level == null ? "No level" : level.walkBetween(player, back);
+    }
+
+    /** The events of the pool laid in the level of {@code event} ({@code /tremor hollow events}), or null. */
+    public static tremor.hollow.events.HollowEvents events(HollowEvent event) {
+        EventLevel level = LEVELS.get(event);
+        return level == null ? null : level.events();
     }
 
     /** The level of {@code event} for {@code /tremor hollow status}, or null if it has none. */

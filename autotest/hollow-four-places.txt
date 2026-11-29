@@ -1,0 +1,103 @@
+# 1127a: hollows of four hearts in a few places, each laid out in its wider copy (81 blocks, HeartClock.radius), and a
+# hollow of three at the same field for the cost of its 65-block copy. The log tells, for each: "Hollow: ... box ...,
+# N heart(s)", "copied ... blocks ... in T ticks, X ms of server time", "Hollow level: ... ready in ... ms ...; N hearts:
+# ... (NO ROOM for the rest if fewer)". A field in the sky (three times: a new seed each, from the game time), two
+# places of the world's own ground (spread at random round two spots) and a tunnel under the second.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=hollow-four-places.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 40
+waitchunks
+cmd fill 258 186 -942 342 199 -858 minecraft:stone
+cmd fill 258 200 -942 342 200 -858 minecraft:grass_block
+cmd fill 258 201 -942 342 215 -858 minecraft:air
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd effect clear @s
+hud on
+log --- three hearts at the field (the 65-block copy)
+cmd tremor hollow enter hearts 3
+wait 200
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 120
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 20
+log --- four hearts at the field, 1
+cmd tremor hollow enter hearts 4
+wait 200
+cmd tremor hollow status
+screenshot four_field_1
+cmd tremor hollow leave
+wait 120
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 20
+log --- four hearts at the field, 2
+cmd tremor hollow enter hearts 4
+wait 200
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 120
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 20
+log --- four hearts at the field, 3
+cmd tremor hollow enter hearts 4
+wait 200
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 120
+cmd gamemode spectator
+cmd spreadplayers 1500 -1500 0 200 false @s
+wait 60
+waitchunks
+cmd gamemode survival
+wait 20
+log --- four hearts at the world's ground at 1500 -1500
+cmd tremor hollow enter hearts 4
+wait 220
+cmd tremor hollow status
+screenshot four_world_1
+cmd tremor hollow leave
+wait 120
+cmd gamemode spectator
+cmd spreadplayers -2200 900 0 200 false @s
+wait 60
+waitchunks
+cmd gamemode survival
+wait 20
+log --- four hearts at the world's ground at -2200 900
+cmd tremor hollow enter hearts 4
+wait 220
+cmd tremor hollow status
+screenshot four_world_2
+cmd tremor hollow leave
+wait 120
+# Under the ground: a short tunnel 25 blocks under the same place (the planner widens it into a cave).
+cmd gamemode spectator
+cmd tp @s ~ ~-25 ~
+wait 20
+waitchunks
+cmd fill ~-6 ~ ~ ~6 ~1 ~ minecraft:air
+cmd gamemode survival
+wait 20
+log --- four hearts in a tunnel 25 blocks under the world's ground at -2200 900
+cmd tremor hollow enter hearts 4
+wait 220
+cmd tremor hollow status
+screenshot four_tunnel
+cmd tremor hollow leave
+wait 120
+quit

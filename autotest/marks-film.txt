@@ -1,0 +1,552 @@
+# proto/marks: the films and the measures of the hollow's complications.
+# 1. a sleeper in the wall: seen from five blocks, woken by walking, shutting the way, sinking back, passed sneaking;
+# 2. the dark answering noise: jumps and a block broken close it, quiet opens it;
+# 3. a cache found and emptied by breaking it (plain), with the steps of the detour measured;
+# 4. the careful pull (the mock) on a cache of the hollow, the aim steered by the test's autopilot, one slip;
+# 5. measures: the nightmare's legs (nodes at 1.5 times, as a nightmare plans them) for 3 and 2 hearts, and the clean
+#    run of one heart at marks 1, 2 and 4, in a field in the sky and on the world's ground.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=marks-film.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+hud off
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 40
+waitchunks
+cmd fill 266 186 -934 334 199 -866 minecraft:stone
+cmd fill 266 200 -934 334 200 -866 minecraft:grass_block
+cmd fill 266 201 -934 334 215 -866 minecraft:air
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 20
+cmd tremor belly clear
+cmd tremor belly fill things
+cmd tremor hollow complication caches off
+cmd tremor hollow complication darkness off
+cmd tremor hollow complication sleepers on
+
+log --- film 1: a sleeper in the wall
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow tosleeper 0 5
+wait 20
+every 2 sleeper_
+wait 100
+screenshot sl_01_asleep_5_blocks
+hold forward 30
+screenshot sl_02_woken
+hold forward 40
+screenshot sl_03_shut
+wait 60
+screenshot sl_04_sinking
+wait 30
+hold sneak+forward 90
+screenshot sl_05_passed_sneaking
+every 0 -
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 30
+cmd tremor hollow complication sleepers off
+cmd tremor hollow complication darkness on
+log --- film 2: the dark answers noise
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+every 2 dark_
+wait 60
+screenshot dk_01_quiet
+hold jump 40
+screenshot dk_02_after_jumps
+cmd tremor hollow status
+wait 30
+screenshot dk_03_closed
+wait 50
+cmd tremor hollow status
+wait 60
+screenshot dk_04_opened
+look 90 30
+hold attack 40
+screenshot dk_05_after_breaking
+wait 120
+screenshot dk_06_opened_again
+every 0 -
+cmd tremor hollow leave
+wait 60
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 30
+cmd tremor hollow complication darkness off
+cmd tremor hollow complication caches on
+cmd tremor belly list
+log --- film 3: a cache, plain
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+log --- cache measure: steps to the heart from the start, to the cache, then from the cache to the heart
+cmd tremor hollow walk
+cmd tremor hollow walk cache
+every 2 cache_
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 1000
+wait 10
+screenshot ca_01_cache
+hold attack 30
+wait 10
+screenshot ca_02_broken
+hold forward 6
+wait 20
+screenshot ca_03_taken
+every 0 -
+cmd tremor hollow walk
+cmd tremor hollow status
+cmd tremor belly list
+cmd tremor hollow leave
+wait 60
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 30
+cmd tremor belly clear
+cmd tremor belly fill things
+cmd tremor belly list
+log --- film 4: the careful pull, autopilot, one slip
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow caches careful autopilot
+cmd tremor hollow walk cache 1000
+wait 10
+every 2 pull_
+wait 10
+hold use 260
+wait 30
+screenshot pu_02_out
+every 0 -
+cmd tremor hollow status
+cmd tremor belly list
+cmd tremor hollow caches plain
+cmd tremor hollow leave
+wait 60
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 30
+cmd tremor hollow complication caches off
+config hollow.level.nodeMinDistance 60
+config hollow.level.nodeMaxDistance 90
+log --- measure: nightmare layout (nodes 60..90), 3 hearts, the field
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 60
+waitchunks
+cmd kill @e[type=item]
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+log --- leg 1: steps on foot to the nearest heart
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+log --- leg 2: steps on foot to the nearest heart
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+log --- leg 3: steps on foot to the nearest heart
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+wait 160
+log --- measure: nightmare layout (nodes 60..90), 2 hearts, the field
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 60
+waitchunks
+cmd kill @e[type=item]
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+log --- leg 1: steps on foot to the nearest heart
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+log --- leg 2: steps on foot to the nearest heart
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+wait 160
+log --- measure: nightmare layout (nodes 60..90), 3 hearts, the world at 1500 -1500
+cmd gamemode survival
+cmd spreadplayers 1500 -1500 0 200 false @s
+wait 60
+waitchunks
+cmd kill @e[type=item]
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+log --- leg 1: steps on foot to the nearest heart
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+log --- leg 2: steps on foot to the nearest heart
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+log --- leg 3: steps on foot to the nearest heart
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+wait 160
+log --- measure: nightmare layout (nodes 60..90), 2 hearts, the world at 1500 -1500
+cmd gamemode survival
+cmd spreadplayers 1500 -1500 0 200 false @s
+wait 60
+waitchunks
+cmd kill @e[type=item]
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+log --- leg 1: steps on foot to the nearest heart
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+log --- leg 2: steps on foot to the nearest heart
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+wait 160
+log --- measure: nightmare layout (nodes 60..90), 3 hearts, the world at -2200 900
+cmd gamemode survival
+cmd spreadplayers -2200 900 0 200 false @s
+wait 60
+waitchunks
+cmd kill @e[type=item]
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+log --- leg 1: steps on foot to the nearest heart
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+log --- leg 2: steps on foot to the nearest heart
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+log --- leg 3: steps on foot to the nearest heart
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+wait 160
+log --- measure: nightmare layout (nodes 60..90), 2 hearts, the world at -2200 900
+cmd gamemode survival
+cmd spreadplayers -2200 900 0 200 false @s
+wait 60
+waitchunks
+cmd kill @e[type=item]
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+log --- leg 1: steps on foot to the nearest heart
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+log --- leg 2: steps on foot to the nearest heart
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+wait 160
+config hollow.level.nodeMinDistance 40
+config hollow.level.nodeMaxDistance 60
+config marks.enabled true
+cmd tremor hollow complication caches marks
+cmd tremor hollow complication sleepers marks
+cmd tremor hollow complication darkness marks
+log --- measure: one heart at mark 1, the field
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 60
+waitchunks
+cmd kill @e[type=item]
+cmd tremor marks @s set 0
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+log --- leg 1: steps on foot to the nearest heart
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+wait 160
+log --- measure: one heart at mark 2, the field
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 60
+waitchunks
+cmd kill @e[type=item]
+cmd tremor marks @s set 1
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+log --- leg 1: steps on foot to the nearest heart
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+wait 160
+log --- measure: one heart at mark 4, the field
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 60
+waitchunks
+cmd kill @e[type=item]
+cmd tremor marks @s set 3
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+log --- leg 1: steps on foot to the nearest heart
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+wait 160
+log --- measure: one heart at mark 1, the world at 1500 -1500
+cmd gamemode survival
+cmd spreadplayers 1500 -1500 0 200 false @s
+wait 60
+waitchunks
+cmd kill @e[type=item]
+cmd tremor marks @s set 0
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+log --- leg 1: steps on foot to the nearest heart
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+wait 160
+log --- measure: one heart at mark 2, the world at 1500 -1500
+cmd gamemode survival
+cmd spreadplayers 1500 -1500 0 200 false @s
+wait 60
+waitchunks
+cmd kill @e[type=item]
+cmd tremor marks @s set 1
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+log --- leg 1: steps on foot to the nearest heart
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+wait 160
+log --- measure: one heart at mark 4, the world at 1500 -1500
+cmd gamemode survival
+cmd spreadplayers 1500 -1500 0 200 false @s
+wait 60
+waitchunks
+cmd kill @e[type=item]
+cmd tremor marks @s set 3
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+log --- leg 1: steps on foot to the nearest heart
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+wait 160
+cmd tremor marks @s set 0
+quit

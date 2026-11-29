@@ -1,0 +1,123 @@
+# A first look at the hollow's complications (proto/marks): caches and sleepers forced on in a field in the sky,
+# with the belly filled; status, the first sleeper from six blocks (asleep, then woken by walking), the belly after.
+# Then the nightmare of 3 and of 2 hearts measured as hearts-measure.txt measures (steps on foot between hearts).
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=marks-check.txt
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+hud off
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 40
+waitchunks
+cmd fill 266 186 -934 334 199 -866 minecraft:stone
+cmd fill 266 200 -934 334 200 -866 minecraft:grass_block
+cmd fill 266 201 -934 334 215 -866 minecraft:air
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 20
+cmd tremor belly clear
+cmd tremor belly fill things
+cmd tremor belly list
+cmd tremor hollow complication caches on
+cmd tremor hollow complication sleepers on
+log --- check: caches and sleepers
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow tosleeper 0 6
+wait 10
+waitchunks
+screenshot s01_sleeper_6_blocks
+wait 38
+screenshot s02_sleeper_breath_half
+wait 38
+screenshot s03_sleeper_breath_full
+hold forward 14
+screenshot s04_woken
+wait 12
+screenshot s05_swelling
+wait 20
+screenshot s06_shut
+hold forward 30
+screenshot s07_bumped
+wait 70
+screenshot s08_sunk
+hold sneak+forward 80
+screenshot s09_sneaked_past
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+cmd tremor belly list
+log --- measure: nightmare, 3 hearts, the field
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 40
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter nightmare hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+log --- heart 1: steps on foot to the nearest from here
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd tremor hollow status
+log --- heart 2: steps on foot to the nearest from here
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd tremor hollow status
+log --- heart 3: steps on foot to the nearest from here
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 160
+log --- measure: nightmare, 2 hearts, the field
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 40
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter nightmare hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+log --- heart 1: steps on foot to the nearest from here
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd tremor hollow status
+log --- heart 2: steps on foot to the nearest from here
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 160
+quit

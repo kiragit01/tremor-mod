@@ -1,0 +1,78 @@
+# proto/hollowlooks3, event 9: the trap (the owner's idea, 2026-11-28), forced in a real hollow (the default world,
+# seed 1337, real terrain): a mouth lying flush in the floor of the way, open. Stepped on, it bites (12 of health,
+# less through armour), lies shut 3 s and opens again; a thing thrown onto it springs it for good (the thing into the
+# belly). Stills (the hollow's own light, survival, the HUD on): s_far (3 steps before it), s_down (a step before it,
+# looking down at it), s_bit (on it, just bitten), s_rest (2 s later: shut), s_open (open again), s_thrown (a stick
+# dropped onto it: shut on it), s_dead (dried). `tremor hollow events` in the report: "bit 1 times", then "sprung".
+# The server toggle: config hollow.trap false (it never comes up in the draw; `events force trap` still lays it).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowevents-trap.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud on
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd give @s minecraft:stick 4
+cmd tremor hollow events force trap
+log --- hollow 1 of 1
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd tremor hollow events go 1 sense 3
+cmd tremor hollow events face 1 sense
+wait 70
+screenshot s_far
+cmd tremor hollow events go 1 sense 1
+cmd tremor hollow events face 1 sense
+wait 70
+screenshot s_down
+log --- stepped on
+cmd tremor hollow events go 1 sense 0
+wait 6
+screenshot s_bit
+cmd tremor hollow events
+cmd tremor hollow events go 1 sense 1
+cmd tremor hollow events face 1 sense
+wait 34
+screenshot s_rest
+wait 50
+screenshot s_open
+log --- a thing thrown onto it
+hold drop 1
+wait 30
+screenshot s_thrown
+cmd tremor hollow events
+wait 120
+screenshot s_dead
+log --- sprung: stood on, it does not bite
+cmd tremor hollow events go 1 sense 0
+wait 20
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+cmd tremor hollow events force draw

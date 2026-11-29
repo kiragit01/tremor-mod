@@ -1,0 +1,51 @@
+# Integration QA (proto/qa-int), two players on a dedicated server, second take, Bob (see qa-int-mp2-alice.txt).
+cmd tremor status on
+render 8
+waitchunks
+cmd execute in minecraft:overworld run tp @s 545.5 101 470.5 0 18
+wait 100
+waitchunks
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tremor marks Bob set 0
+hud on
+cmd say MARK bob-ready
+waitfor 6000 MARK alice-in
+lookat 530.5 101 470.5
+screenshot o_bob_where_alice_was
+cmd tremor hollow enter hearts 2
+wait 200
+waitchunks
+cmd data get entity @s Dimension
+cmd tremor hollow status
+cmd say MARK bob-in
+waitfor 3000 MARK alice-out
+cmd tremor hollow status
+wait 1400
+waitchunks
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd tremor hollow status
+cmd say MARK bob-out
+waitfor 3000 MARK alice-trial
+cmd execute in minecraft:overworld run tp @s 545.5 101 470.5 0 18
+wait 40
+cmd tremor spawn 545 100 455 add
+cmd execute positioned 545 100 455 run tremor mass 4
+cmd execute positioned 545 100 455 run tremor ai off
+wait 20
+cmd tremor carry
+wait 300
+waitchunks
+cmd data get entity @s Dimension
+cmd tremor hollow status
+wait 1400
+waitchunks
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd tremor info
+cmd say MARK bob-huge-done
+waitfor 3000 MARK alice-done
+quit

@@ -1,0 +1,488 @@
+# The two lamps as a newcomer meets them, a film on normal (seed 1), HUD on, frames lp<number>:
+#   lp000-   arrived at the hole in the dark, the plain lamp floating lit a few blocks off
+#   lp006-   the pilot swims to it and picks it up, and holds it in the off hand: the beam on
+#   lp024-   the lamp put away into the hotbar's last slot: dark
+#   lp030-   taken out again into the off hand: the beam back
+#   lp036-   moved to the main hand and dropped (the drop key): it floats where it was let go, lit
+#   lp048-   swum to and picked up again, back into the off hand
+#   lp060-   the pilot swims into the room and takes the ultraviolet lamp from the barrel into the main hand, the
+#            plain one staying in the off hand (the line naming the ultraviolet's key appears)
+# then at /tick rate 5, a frame about every three game ticks, at cell 132 looking back down the straight 122..132:
+# (a second run, the lamps put in the hands as the pilot held them)
+#   lp100-   the pursuer coming, lit by the plain lamp
+#   lp124    the attack key held: the ultraviolet on, the oil flinching and drawing back, the bar falling
+#   lp148    let go: the oil wavers and comes on
+#   lp152    the use key held: the crank turning in the hand, the bar climbing (the plain lamp still lights), until
+#            the pursuer catches the player (the slowed swim cannot keep ahead of it)
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-oil-lamp.txt
+render 10
+cmd gamerule sendCommandFeedback false
+cmd difficulty easy
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth quiet on
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 10
+hud on
+look 250 12
+screenshot lp000
+wait 4
+screenshot lp001
+wait 4
+screenshot lp002
+wait 4
+screenshot lp003
+wait 4
+screenshot lp004
+wait 4
+screenshot lp005
+wait 4
+log lp: the pilot fetches the lamp from frame 6
+cmd tremor depth pilot
+screenshot lp006
+wait 4
+screenshot lp007
+wait 4
+screenshot lp008
+wait 4
+screenshot lp009
+wait 4
+screenshot lp010
+wait 4
+screenshot lp011
+wait 4
+screenshot lp012
+wait 4
+screenshot lp013
+wait 4
+screenshot lp014
+wait 4
+screenshot lp015
+wait 4
+screenshot lp016
+wait 4
+screenshot lp017
+wait 4
+screenshot lp018
+wait 4
+screenshot lp019
+wait 4
+log lp: the pilot stopped at frame 20
+cmd tremor depth pilot
+release
+look 200 8
+screenshot lp020
+wait 4
+screenshot lp021
+wait 4
+screenshot lp022
+wait 4
+screenshot lp023
+wait 4
+log lp: put away at frame 24
+cmd item replace entity @s hotbar.8 from entity @s weapon.offhand
+cmd item replace entity @s weapon.offhand with air
+screenshot lp024
+wait 4
+screenshot lp025
+wait 4
+screenshot lp026
+wait 4
+screenshot lp027
+wait 4
+screenshot lp028
+wait 4
+screenshot lp029
+wait 4
+log lp: taken out at frame 30
+cmd item replace entity @s weapon.offhand from entity @s hotbar.8
+cmd item replace entity @s hotbar.8 with air
+screenshot lp030
+wait 4
+screenshot lp031
+wait 4
+screenshot lp032
+wait 4
+screenshot lp033
+wait 4
+screenshot lp034
+wait 4
+screenshot lp035
+wait 4
+log lp: into the main hand at frame 36
+look 20 20
+cmd item replace entity @s weapon.mainhand from entity @s weapon.offhand
+cmd item replace entity @s weapon.offhand with air
+screenshot lp036
+wait 4
+screenshot lp037
+wait 4
+log lp: dropped at frame 38
+hold drop 1
+screenshot lp038
+wait 4
+screenshot lp039
+wait 4
+screenshot lp040
+wait 4
+screenshot lp041
+wait 4
+screenshot lp042
+wait 4
+screenshot lp043
+wait 4
+screenshot lp044
+wait 4
+screenshot lp045
+wait 4
+screenshot lp046
+wait 4
+screenshot lp047
+wait 4
+log lp: swimming to it from frame 48
+press forward
+screenshot lp048
+wait 4
+screenshot lp049
+wait 4
+screenshot lp050
+wait 4
+screenshot lp051
+wait 4
+screenshot lp052
+wait 4
+screenshot lp053
+wait 4
+release
+screenshot lp054
+wait 4
+screenshot lp055
+wait 4
+screenshot lp056
+wait 4
+screenshot lp057
+wait 4
+log lp: back into the off hand at frame 58
+cmd item replace entity @s weapon.offhand from entity @s weapon.mainhand
+cmd item replace entity @s weapon.mainhand with air
+screenshot lp058
+wait 4
+screenshot lp059
+wait 4
+log lp: the pilot from frame 60
+cmd tremor depth pilot
+screenshot lp060
+wait 4
+screenshot lp061
+wait 4
+screenshot lp062
+wait 4
+screenshot lp063
+wait 4
+screenshot lp064
+wait 4
+screenshot lp065
+wait 4
+screenshot lp066
+wait 4
+screenshot lp067
+wait 4
+screenshot lp068
+wait 4
+screenshot lp069
+wait 4
+screenshot lp070
+wait 4
+screenshot lp071
+wait 4
+screenshot lp072
+wait 4
+screenshot lp073
+wait 4
+screenshot lp074
+wait 4
+screenshot lp075
+wait 4
+screenshot lp076
+wait 4
+screenshot lp077
+wait 4
+screenshot lp078
+wait 4
+screenshot lp079
+wait 4
+screenshot lp080
+wait 4
+screenshot lp081
+wait 4
+screenshot lp082
+wait 4
+screenshot lp083
+wait 4
+screenshot lp084
+wait 4
+screenshot lp085
+wait 4
+screenshot lp086
+wait 4
+screenshot lp087
+wait 4
+screenshot lp088
+wait 4
+screenshot lp089
+wait 4
+screenshot lp090
+wait 4
+screenshot lp091
+wait 4
+screenshot lp092
+wait 4
+screenshot lp093
+wait 4
+screenshot lp094
+wait 4
+screenshot lp095
+wait 4
+screenshot lp096
+wait 4
+screenshot lp097
+wait 4
+screenshot lp098
+wait 4
+screenshot lp099
+wait 4
+cmd tremor depth pilot
+release
+log lp: a second run for the ultraviolet against the pursuer, the lamps held as the pilot left them
+cmd tremor depth leave
+wait 80
+cmd clear @s
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 10
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth breathe 200
+cmd tremor depth way 2
+cmd tremor depth way 132
+look 0.00 4.00
+wait 520
+cmd tick rate 5
+screenshot lp100
+wait 2
+screenshot lp101
+wait 2
+screenshot lp102
+wait 2
+screenshot lp103
+wait 2
+screenshot lp104
+wait 2
+screenshot lp105
+wait 2
+screenshot lp106
+wait 2
+screenshot lp107
+wait 2
+screenshot lp108
+wait 2
+screenshot lp109
+wait 2
+screenshot lp110
+wait 2
+screenshot lp111
+wait 2
+screenshot lp112
+wait 2
+screenshot lp113
+wait 2
+screenshot lp114
+wait 2
+screenshot lp115
+wait 2
+screenshot lp116
+wait 2
+screenshot lp117
+wait 2
+screenshot lp118
+wait 2
+screenshot lp119
+wait 2
+screenshot lp120
+wait 2
+screenshot lp121
+wait 2
+screenshot lp122
+wait 2
+screenshot lp123
+wait 2
+log lp: attack held at frame 124
+press attack
+screenshot lp124
+wait 2
+screenshot lp125
+wait 2
+screenshot lp126
+wait 2
+screenshot lp127
+wait 2
+screenshot lp128
+wait 2
+screenshot lp129
+wait 2
+screenshot lp130
+wait 2
+screenshot lp131
+wait 2
+screenshot lp132
+wait 2
+screenshot lp133
+wait 2
+screenshot lp134
+wait 2
+screenshot lp135
+wait 2
+screenshot lp136
+wait 2
+screenshot lp137
+wait 2
+screenshot lp138
+wait 2
+screenshot lp139
+wait 2
+screenshot lp140
+wait 2
+screenshot lp141
+wait 2
+screenshot lp142
+wait 2
+screenshot lp143
+wait 2
+screenshot lp144
+wait 2
+screenshot lp145
+wait 2
+screenshot lp146
+wait 2
+screenshot lp147
+wait 2
+log lp: let go at frame 148
+release
+screenshot lp148
+wait 2
+screenshot lp149
+wait 2
+screenshot lp150
+wait 2
+screenshot lp151
+wait 2
+log lp: use held at frame 152
+press use
+screenshot lp152
+wait 2
+screenshot lp153
+wait 2
+screenshot lp154
+wait 2
+screenshot lp155
+wait 2
+screenshot lp156
+wait 2
+screenshot lp157
+wait 2
+screenshot lp158
+wait 2
+screenshot lp159
+wait 2
+screenshot lp160
+wait 2
+screenshot lp161
+wait 2
+screenshot lp162
+wait 2
+screenshot lp163
+wait 2
+screenshot lp164
+wait 2
+screenshot lp165
+wait 2
+screenshot lp166
+wait 2
+screenshot lp167
+wait 2
+screenshot lp168
+wait 2
+screenshot lp169
+wait 2
+screenshot lp170
+wait 2
+screenshot lp171
+wait 2
+screenshot lp172
+wait 2
+screenshot lp173
+wait 2
+screenshot lp174
+wait 2
+screenshot lp175
+wait 2
+screenshot lp176
+wait 2
+screenshot lp177
+wait 2
+screenshot lp178
+wait 2
+screenshot lp179
+wait 2
+screenshot lp180
+wait 2
+screenshot lp181
+wait 2
+screenshot lp182
+wait 2
+screenshot lp183
+wait 2
+screenshot lp184
+wait 2
+screenshot lp185
+wait 2
+screenshot lp186
+wait 2
+screenshot lp187
+wait 2
+screenshot lp188
+wait 2
+screenshot lp189
+wait 2
+screenshot lp190
+wait 2
+screenshot lp191
+wait 2
+screenshot lp192
+wait 2
+screenshot lp193
+wait 2
+screenshot lp194
+wait 2
+screenshot lp195
+wait 2
+screenshot lp196
+wait 2
+screenshot lp197
+wait 2
+screenshot lp198
+wait 2
+screenshot lp199
+wait 2
+release
+cmd tick rate 20
+cmd tremor depth leave
+wait 100

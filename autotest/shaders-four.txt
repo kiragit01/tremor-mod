@@ -1,0 +1,104 @@
+# The owner's four faults under a shader pack, one take each, to be run plain and with -Ptremor_shaders=true and laid
+# side by side (the same world and options both ways):
+#   oil_   the oil: a pool of it on a stone meadow with a gold pillar in it, from above (oil_above) and from inside,
+#          looking at the pillar 3 blocks off (oil_in) and up at the surface (oil_in_up); the wasteland's pool from
+#          close over it (oil_pool)
+#   lamp_  the plain lamp floating beside the start of the tunnels (seed 5), three frames 4 ticks apart, then held
+#   cr_    the Depth's first act (seed 7) from 33 s, the creature swimming up out of the dark, a frame every half second
+#   shaft_ the wasteland's shaft of light over the abyss (seed 7) from 30 blocks, level and looking up it
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=shaders-four.txt [-Ptremor_shaders=true]
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty easy
+cmd execute in minecraft:overworld run tp @s 500.5 112 500.5 180 0
+waitchunks
+cmd gamemode creative
+cmd effect clear @s
+cmd tremor belly clear
+cmd tremor depth autopilot off
+hud off
+
+log --- the oil
+cmd fill 488 96 488 512 99 512 minecraft:stone
+cmd fill 488 100 488 512 100 512 minecraft:grass_block
+cmd fill 488 101 488 512 112 512 minecraft:air
+cmd fill 496 100 496 504 105 504 minecraft:stone
+cmd fill 497 101 497 503 105 503 tremor:oil
+cmd fill 500 101 503 500 104 503 minecraft:gold_block
+cmd kill @e[type=item,distance=..40]
+cmd gamemode spectator
+cmd tp @s 500.5 108 495.5 0 45
+wait 40
+screenshot oil_above
+cmd tp @s 500.5 101.9 499.5 0 10
+wait 20
+screenshot oil_in
+look 0 -60
+wait 10
+screenshot oil_in_up
+
+log --- the lamp floating in the lamp room
+cmd gamemode survival
+cmd clear @s
+cmd tp @s 500.5 112 500.5 180 0
+cmd tremor depth tunnels 5
+waitfor 300 depth: ROUTE
+wait 60
+lookat 214.5 113.4 -258.5
+wait 10
+screenshot lamp_a
+wait 4
+screenshot lamp_b
+wait 4
+screenshot lamp_c
+hud on
+cmd item replace entity @s weapon.offhand with tremor:lamp
+wait 10
+screenshot lamp_hand
+hud off
+cmd clear @s
+cmd tremor depth leave
+wait 100
+
+log --- the Depth's creature swimming up
+cmd tremor depth seed 7
+cmd tremor depth enter
+waitfor 200 depth: VOID
+waitchunks
+cmd gamemode creative
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd tp @s 0.5 110 0.5
+look 120 0
+cmd tremor depth at 29
+wait 80
+every 10 cr_
+wait 340
+every 0 cr_
+cmd tremor depth leave
+wait 100
+
+log --- the wasteland's shaft of light, and its pool
+cmd tremor wasteland enter 7
+wait 80
+waitchunks
+cmd gamemode spectator
+cmd tp @s 0.5 64.3 -40.5 180 -4
+wait 100
+cmd tp @s 0.5 66 -180.5 180 -25
+waitchunks
+wait 10
+screenshot shaft_030
+look 180 -62
+wait 5
+screenshot shaft_030_up
+cmd tp @s 6.5 64.8 -193.5 150 28
+wait 10
+screenshot oil_pool
+cmd tremor wasteland leave
+wait 60
+cmd gamemode survival
+cmd execute in minecraft:overworld run tp @s 500.5 112 500.5
+hud on
+quit

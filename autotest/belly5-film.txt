@@ -1,0 +1,451 @@
+# Fifth pass of the belly's ending as films (names belly5-*): the caches of old loot, what earlier victims carried.
+# Sequences, named <letter><number>:
+#   a  the store empty: arriving on the calm shore (HUD on)
+#   b  the store empty: the caches of old loot one after another (b1.., b2.., b3..): stood by it, broken open, the
+#      pack picked up into an emptied hotbar (HUD on)
+#   o  the store filled (/tremor belly fill): the shore from above, the player's own caches round the arrival and the
+#      old ones farther along on both sides
+#   c  the store filled: every cache, nearest first, opened and picked up the same way (c1.., c2.., ...)
+# What each cache held is in the log ("belly ending: own|old cache at ... with [...]").
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=belly5-film.txt
+render 12
+cmd gamemode creative
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd difficulty easy
+cmd gamerule sendCommandFeedback false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor belly clear
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+wait 40
+cmd kill @e[type=item,distance=..80]
+cmd tp @s 500.5 101 500.5 0 10
+cmd execute if items entity @s container.* * run clear @s
+wait 10
+cmd gamemode survival
+hud on
+log --- the store empty: the calm shore
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+cmd kill @e[type=item,distance=..120]
+screenshot a0000
+wait 3
+screenshot a0001
+wait 3
+screenshot a0002
+wait 3
+screenshot a0003
+wait 3
+screenshot a0004
+wait 3
+screenshot a0005
+wait 3
+screenshot a0006
+wait 3
+screenshot a0007
+wait 3
+screenshot a0008
+wait 3
+screenshot a0009
+wait 3
+log --- cache b1
+cmd execute if items entity @s container.* * run clear @s
+cmd tremor belly ending cache near
+wait 12
+screenshot b1000
+wait 3
+screenshot b1001
+wait 3
+screenshot b1002
+wait 3
+cmd tremor belly ending cache
+screenshot b1100
+wait 2
+screenshot b1101
+wait 2
+screenshot b1102
+wait 2
+screenshot b1103
+wait 2
+screenshot b1104
+wait 2
+screenshot b1105
+wait 2
+screenshot b1106
+wait 2
+screenshot b1107
+wait 2
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+wait 6
+screenshot b1200
+wait 4
+screenshot b1201
+wait 4
+screenshot b1202
+wait 4
+log --- cache b2
+cmd execute if items entity @s container.* * run clear @s
+cmd tremor belly ending cache near
+wait 12
+screenshot b2000
+wait 3
+screenshot b2001
+wait 3
+screenshot b2002
+wait 3
+cmd tremor belly ending cache
+screenshot b2100
+wait 2
+screenshot b2101
+wait 2
+screenshot b2102
+wait 2
+screenshot b2103
+wait 2
+screenshot b2104
+wait 2
+screenshot b2105
+wait 2
+screenshot b2106
+wait 2
+screenshot b2107
+wait 2
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+wait 6
+screenshot b2200
+wait 4
+screenshot b2201
+wait 4
+screenshot b2202
+wait 4
+log --- cache b3
+cmd execute if items entity @s container.* * run clear @s
+cmd tremor belly ending cache near
+wait 12
+screenshot b3000
+wait 3
+screenshot b3001
+wait 3
+screenshot b3002
+wait 3
+cmd tremor belly ending cache
+screenshot b3100
+wait 2
+screenshot b3101
+wait 2
+screenshot b3102
+wait 2
+screenshot b3103
+wait 2
+screenshot b3104
+wait 2
+screenshot b3105
+wait 2
+screenshot b3106
+wait 2
+screenshot b3107
+wait 2
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+wait 6
+screenshot b3200
+wait 4
+screenshot b3201
+wait 4
+screenshot b3202
+wait 4
+log --- the store filled
+cmd tremor belly ending leave
+waitfor 400 belly: HOME
+waitfor 600 belly: DONE
+wait 20
+cmd kill @e[type=item,distance=..60]
+cmd execute if items entity @s container.* * run clear @s
+cmd tremor belly clear
+cmd tremor belly fill
+wait 10
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+cmd kill @e[type=item,distance=..120]
+cmd gamemode spectator
+cmd tp @s ~ ~60 ~ ~ 90
+wait 40
+screenshot o0000
+wait 10
+screenshot o0001
+wait 10
+screenshot o0002
+wait 10
+screenshot o0003
+wait 10
+cmd tp @s ~ ~-60 ~ ~ 10
+cmd gamemode survival
+wait 20
+log --- cache c1
+cmd execute if items entity @s container.* * run clear @s
+cmd tremor belly ending cache near
+wait 12
+screenshot c1000
+wait 3
+screenshot c1001
+wait 3
+cmd tremor belly ending cache
+screenshot c1100
+wait 2
+screenshot c1101
+wait 2
+screenshot c1102
+wait 2
+screenshot c1103
+wait 2
+screenshot c1104
+wait 2
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+wait 6
+screenshot c1200
+wait 4
+screenshot c1201
+wait 4
+screenshot c1202
+wait 4
+log --- cache c2
+cmd execute if items entity @s container.* * run clear @s
+cmd tremor belly ending cache near
+wait 12
+screenshot c2000
+wait 3
+screenshot c2001
+wait 3
+cmd tremor belly ending cache
+screenshot c2100
+wait 2
+screenshot c2101
+wait 2
+screenshot c2102
+wait 2
+screenshot c2103
+wait 2
+screenshot c2104
+wait 2
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+wait 6
+screenshot c2200
+wait 4
+screenshot c2201
+wait 4
+screenshot c2202
+wait 4
+log --- cache c3
+cmd execute if items entity @s container.* * run clear @s
+cmd tremor belly ending cache near
+wait 12
+screenshot c3000
+wait 3
+screenshot c3001
+wait 3
+cmd tremor belly ending cache
+screenshot c3100
+wait 2
+screenshot c3101
+wait 2
+screenshot c3102
+wait 2
+screenshot c3103
+wait 2
+screenshot c3104
+wait 2
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+wait 6
+screenshot c3200
+wait 4
+screenshot c3201
+wait 4
+screenshot c3202
+wait 4
+log --- cache c4
+cmd execute if items entity @s container.* * run clear @s
+cmd tremor belly ending cache near
+wait 12
+screenshot c4000
+wait 3
+screenshot c4001
+wait 3
+cmd tremor belly ending cache
+screenshot c4100
+wait 2
+screenshot c4101
+wait 2
+screenshot c4102
+wait 2
+screenshot c4103
+wait 2
+screenshot c4104
+wait 2
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+wait 6
+screenshot c4200
+wait 4
+screenshot c4201
+wait 4
+screenshot c4202
+wait 4
+log --- cache c5
+cmd execute if items entity @s container.* * run clear @s
+cmd tremor belly ending cache near
+wait 12
+screenshot c5000
+wait 3
+screenshot c5001
+wait 3
+cmd tremor belly ending cache
+screenshot c5100
+wait 2
+screenshot c5101
+wait 2
+screenshot c5102
+wait 2
+screenshot c5103
+wait 2
+screenshot c5104
+wait 2
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+wait 6
+screenshot c5200
+wait 4
+screenshot c5201
+wait 4
+screenshot c5202
+wait 4
+log --- cache c6
+cmd execute if items entity @s container.* * run clear @s
+cmd tremor belly ending cache near
+wait 12
+screenshot c6000
+wait 3
+screenshot c6001
+wait 3
+cmd tremor belly ending cache
+screenshot c6100
+wait 2
+screenshot c6101
+wait 2
+screenshot c6102
+wait 2
+screenshot c6103
+wait 2
+screenshot c6104
+wait 2
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+wait 6
+screenshot c6200
+wait 4
+screenshot c6201
+wait 4
+screenshot c6202
+wait 4
+log --- cache c7
+cmd execute if items entity @s container.* * run clear @s
+cmd tremor belly ending cache near
+wait 12
+screenshot c7000
+wait 3
+screenshot c7001
+wait 3
+cmd tremor belly ending cache
+screenshot c7100
+wait 2
+screenshot c7101
+wait 2
+screenshot c7102
+wait 2
+screenshot c7103
+wait 2
+screenshot c7104
+wait 2
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+wait 6
+screenshot c7200
+wait 4
+screenshot c7201
+wait 4
+screenshot c7202
+wait 4
+cmd tremor belly ending status
+quit

@@ -1,0 +1,94 @@
+# The ending's caches as they were before proto/caches-look (rubble caches, names caches-before-*), in the takes every
+# look of the caches is filmed in. The store holds the eight stacks of /tremor belly fill and no mobs (they are spat
+# out and killed first), so nothing walks into the frame; then once more with the mobs.
+#   a  arriving on the shore, the view as the game gives it (every 3 ticks)
+#   l  the same place looking left and right along the shore (stills)
+#   b  walking up to the nearest cache (every 2 ticks)
+#   c  breaking it open and walking over what it spilt (every 2 ticks)
+#   m  the store filled whole (six mobs too): arriving, the mobs coming up (every 4 ticks)
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=caches-film-before.txt
+cmd tremor status on
+render 12
+cmd gamemode creative
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd difficulty easy
+cmd gamerule sendCommandFeedback false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor belly clear
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+wait 40
+cmd kill @e[type=item,distance=..80]
+cmd tp @s 500.5 101 500.5 0 10
+cmd clear @s
+wait 10
+cmd gamemode survival
+cmd tremor belly fill
+cmd tremor belly spit 0
+cmd tremor belly spit 0
+cmd tremor belly spit 0
+cmd tremor belly spit 0
+cmd tremor belly spit 0
+cmd tremor belly spit 0
+cmd kill @e[type=!player,distance=..40]
+wait 10
+cmd kill @e[type=item,distance=..40]
+hud on
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+cmd kill @e[type=item,distance=..120]
+log --- a: arriving
+every 3 a
+wait 90
+every 0 a
+log --- l: along the shore
+cmd tp @s ~ ~ ~ ~-80 ~5
+wait 8
+screenshot l0
+cmd tp @s ~ ~ ~ ~160 ~
+wait 8
+screenshot l1
+log --- b: walking up
+cmd tremor belly ending cache near
+wait 4
+cmd execute as @s at @s rotated ~ 0 run tp @s ^ ^1 ^-7
+wait 14
+every 2 b
+hold forward 34
+every 0 b
+log --- c: open and take
+every 2 c
+cmd tremor belly ending cache
+wait 16
+hold forward 30
+wait 16
+every 0 c
+cmd gamerule sendCommandFeedback true
+cmd data get entity @s Inventory
+cmd tremor belly ending status
+cmd tremor belly list
+cmd gamerule sendCommandFeedback false
+log --- m: the store whole
+cmd tremor belly ending leave
+waitfor 400 belly: HOME
+waitfor 600 belly: DONE
+wait 20
+cmd kill @e[type=item,distance=..60]
+cmd clear @s
+cmd tremor belly clear
+cmd tremor belly fill
+wait 10
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+every 4 m
+wait 200
+every 0 m
+quit

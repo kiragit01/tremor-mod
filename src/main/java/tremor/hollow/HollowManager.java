@@ -78,7 +78,8 @@ import java.util.function.IntUnaryOperator;
  *   ({@link HollowLevels#tick}); what of the player's flies or falls out of the copy (items, arrows, experience) is
  *   given back at the drop site at once, in any phase;</li>
  *   <li>LEAVING and RETURNING: the same in reverse, back to the origin (or another exit), next to it if somebody built
- *   over it meanwhile ({@link StandSpots}), down onto what is under it if the ground there is gone (a crater);</li>
+ *   over it meanwhile ({@link StandSpots}), onto the nearest ground beside it if the ground there is gone (a crater),
+ *   down onto what is under it if none is near or if it is the player's own crater of a defeat;</li>
  *   <li>CLEARING: what is the player's in the slot (the blocks the player placed, items, experience, pets) is given
  *   back at the exit, or where the player was swallowed if the player died (the bottom of the crater after a
  *   defeat, its items in the caches there, {@link #setDeathDrops}); then the slot (the copy's chunk columns and a
@@ -116,6 +117,8 @@ public final class HollowManager {
     private static final String WAY_BACK = Tremor.MODID + ":hollow_way_back";
     /** A player put out over a drop is let down this many blocks at most (deeper than the deepest crater). */
     private static final int MAX_DROP = 64;
+    /** Ground at most this many blocks under the way out is ground there, as a fall that hurts nobody (blocks). */
+    private static final int SAFE_DROP = 3;
     /** A block at most this far under the feet holds a player standing on it (blocks). */
     private static final double GROUND_GAP = 0.05;
 
@@ -174,6 +177,15 @@ public final class HollowManager {
      * ground, and the origin is where they stepped in (the copy is made around it, and the way back comes out there).
      */
     public static HollowEvent enter(ServerPlayer player, Origin origin) throws Refusal {
+        return enter(player, origin, 1);
+    }
+
+    /**
+     * The same, the tremor that took the player of {@code mass} (several merged): its hollow has that many hearts, 4
+     * at most (a huge one's too, when it swallows into the hollow), or one with {@code hollow.heartsByMass} off; one
+     * of three or four is copied wider ({@link tremor.hollow.level.HeartClock#radius}).
+     */
+    public static HollowEvent enter(ServerPlayer player, Origin origin, int mass) throws Refusal {
         State s = require(player.server);
         if (HollowDimension.is(player.level())) {
             throw new Refusal("Already in the hollow");
@@ -187,7 +199,9 @@ public final class HollowManager {
         }
         BlockPos at = origin.blockPos();
         ServerLevel level = player.serverLevel();
-        HollowBox box = HollowBox.around(at.getX(), at.getY(), at.getZ(), config.radius.get(), config.below.get(),
+        int hearts = tremor.hollow.level.HeartClock.hearts(mass, config.heartsByMass.get());
+        HollowBox box = HollowBox.around(at.getX(), at.getY(), at.getZ(),
+                tremor.hollow.level.HeartClock.radius(config.radius.get(), hearts), config.below.get(),
                 config.above.get(), Math.max(level.getMinBuildHeight(), s.hollow.getMinBuildHeight()),
                 Math.min(level.getMaxBuildHeight(), s.hollow.getMaxBuildHeight()));
         if (box == null) {
@@ -206,13 +220,14 @@ public final class HollowManager {
         HollowEvent event = new HollowEvent(player.getUUID(), player.getGameProfile().getName(), origin, slot, box,
                 dx.applyAsInt(slot), dz.applyAsInt(slot), level.getGameTime(), HollowEvent.Phase.COPYING);
         event.phaseStartTick = s.server.getTickCount();
+        event.setHearts(hearts);
         s.data.add(event);
         // Not in the hollow, so a way back still stored with the player is stale.
         forgetWayBack(player);
         s.holdTicket(event);
         blackout(player, true, config.fadeTicks.get());
-        Tremor.LOGGER.info("Hollow: {} starts at {} in {}, box {}", event, String.format(Locale.ROOT, "%.1f %.1f %.1f",
-                origin.position().x, origin.position().y, origin.position().z), origin.dimension().location(), box);
+        Tremor.LOGGER.info("Hollow: {} starts at {} in {}, box {}, {} heart(s)", event, String.format(Locale.ROOT, "%.1f %.1f %.1f",
+                origin.position().x, origin.position().y, origin.position().z), origin.dimension().location(), box, event.hearts());
         return event;
     }
 
@@ -274,6 +289,15 @@ public final class HollowManager {
         s.data.setDirty();
         Tremor.LOGGER.info("Hollow: {} decided ({})", event, outcome.id());
         return event;
+    }
+
+    /** The level of {@code event} says a heart was broken (one more of {@link HollowEvent#hearts}); saved. */
+    public static void heartBroken(ServerPlayer player, HollowEvent event) {
+        event.heartBroken();
+        State s = state(player.server);
+        if (s != null && s.data != null) {
+            s.data.setDirty();
+        }
     }
 
     /**
@@ -532,35 +556,57 @@ public final class HollowManager {
 
     /**
      * Where the player is put at {@code pos} of {@code level}: there if the player fits (crawling at least) with no
-     * lava or fire, else at the first such place close by ({@link StandSpots}), else there all the same. A place with
-     * nothing to hold the player (a crater dug under the swallow point meanwhile, SPEC 9) is let down onto what is
-     * under it ({@link #landing}), so nobody is put out in mid-air; one over a drop into lava or fire, or deeper than
-     * {@value #MAX_DROP} blocks, is no place.
+     * lava or fire and has ground at most {@value #SAFE_DROP} blocks under it (let down onto it, {@link #landing}),
+     * else at the first such place close by ({@link StandSpots}). Over a drop (a crater dug under the swallow point
+     * meanwhile, another player's after a defeat, SPEC 9) that is the nearest ground beside it (the owner, 2026-11-28:
+     * «чуть сместить»); with none near, or over the player's own crater of a defeat ({@code own},
+     * {@link StandSpots#ownCrater}), the first place the player fits is let down onto what is under it, so nobody
+     * is put out in mid-air; one over a drop into lava or fire, or deeper than {@value #MAX_DROP} blocks, is no place;
+     * else there all the same.
      */
-    private static Vec3 standSpot(ServerLevel level, ServerPlayer player, Vec3 pos) {
+    private static Vec3 standSpot(ServerLevel level, ServerPlayer player, Vec3 pos, boolean own) {
         EntityDimensions size = player.getDimensions(Pose.SWIMMING);
+        Vec3 down = null; // the first place let down further, should no ground be near
         for (StandSpots.Offset offset : StandSpots.offsets()) {
             Vec3 at = pos.add(offset.dx(), offset.dy(), offset.dz());
             level.getChunkAt(BlockPos.containing(at));
             AABB box = size.makeBoundingBox(at);
             if (level.noCollision(player, box) && level.getBlockStatesIfLoaded(box).noneMatch(HollowManager::burns)) {
-                Vec3 landed = landing(level, player, size, at);
-                if (landed != null) {
+                Vec3 landed = landing(level, player, size, at, down == null ? MAX_DROP : SAFE_DROP);
+                if (landed != null && (own || at.y - landed.y <= SAFE_DROP)) {
+                    if (down != null) {
+                        Tremor.LOGGER.info("Hollow: {}'s way out {} is over a drop: out on the ground beside it, at {}",
+                                player.getGameProfile().getName(), text(pos), text(landed));
+                    } else if (at.y - landed.y > SAFE_DROP) {
+                        Tremor.LOGGER.info("Hollow: {}'s way out {} is over their own crater: let down to {}",
+                                player.getGameProfile().getName(), text(pos), text(landed));
+                    }
                     return landed;
+                }
+                if (down == null) {
+                    down = landed;
                 }
             }
         }
-        return pos;
+        if (down != null) {
+            Tremor.LOGGER.info("Hollow: {}'s way out {} is over a drop with no ground near: let down to {}",
+                    player.getGameProfile().getName(), text(pos), text(down));
+        }
+        return down != null ? down : pos;
+    }
+
+    private static String text(Vec3 v) {
+        return String.format(Locale.ROOT, "%.1f %.1f %.1f", v.x, v.y, v.z);
     }
 
     /**
      * Where a player put at {@code at} (who fits there) comes to rest without a fall: there if something holds the
      * player ({@link #held}), else the first such place straight below (or the place within the block above it where
      * the player lands, a fall of less than a block); null for a drop into lava or fire, or deeper than
-     * {@value #MAX_DROP} blocks.
+     * {@code maxDrop} blocks.
      */
-    private static Vec3 landing(ServerLevel level, ServerPlayer player, EntityDimensions size, Vec3 at) {
-        for (int drop = 0; drop <= MAX_DROP; drop++) {
+    private static Vec3 landing(ServerLevel level, ServerPlayer player, EntityDimensions size, Vec3 at, int maxDrop) {
+        for (int drop = 0; drop <= maxDrop; drop++) {
             Vec3 here = at.subtract(0, drop, 0);
             AABB box = size.makeBoundingBox(here);
             if (level.getBlockStatesIfLoaded(box).anyMatch(HollowManager::burns)) {
@@ -791,8 +837,9 @@ public final class HollowManager {
             }
             HollowBox box = event.hollowBox();
             Vec3 arrival = event.toHollow(event.origin().position());
+            // The copy's own radius: a hollow of three or four hearts is wider than the config's (HeartClock.radius).
             HollowVault vault = new HollowVault(arrival.x, Math.floor(arrival.y), arrival.z,
-                    TremorConfig.COMMON.hollow.radius.get(), event.player().getMostSignificantBits() ^ event.createdGameTime());
+                    (box.sizeX() - 1) / 2, event.player().getMostSignificantBits() ^ event.createdGameTime());
             if (!work(event, event.copyStats, now, piece -> TerrainCopier.copy(origin, hollow, piece, box,
                     event.offsetX(), event.offsetZ(), vault, event.copyStats))) {
                 return;
@@ -1227,7 +1274,10 @@ public final class HollowManager {
                     pearl.discard();
                 }
             }
-            Vec3 pos = standSpot(level, player, to.position());
+            HollowEvent last = data.latest(player.getUUID());
+            Vec3 pos = standSpot(level, player, to.position(), last != null && last.origin().dimension() == to.dimension()
+                    && StandSpots.ownCrater(last.outcome() == HollowOutcome.DEFEAT, last.origin().position().x,
+                    last.origin().position().z, to.position().x, to.position().z));
             // Looking where it looks now: the camera is not set back to where it looked when swallowed (the user).
             move(player, () -> player.teleportTo(level, pos.x, pos.y, pos.z, Set.of(), player.getYRot(),
                     player.getXRot()));

@@ -1,0 +1,33 @@
+# 1126b: running off the belly's shore past its border (the owner, 2026-11-26: after the tunnels, trying to run off
+# from that lake killed the player). The oil comes for the player along the ground and takes them: home unharmed now,
+# as by the light. The run must end at home alive (belly: BORDER, TAKEN, HOME, UP within seconds), not in the trial's
+# death. The statuses come at once after the jump past the border, so only the last is waited for.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=belly-border.txt -Ptremor_autotest_timeout=1200
+cmd tremor status on
+render 12
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd difficulty easy
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor belly clear
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tp @s 500.5 101 500.5 0 0
+wait 10
+cmd tremor belly fill
+cmd gamemode survival
+hud off
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+log --- past the shore's border, standing on the plain till the oil comes
+cmd effect give @s minecraft:slow_falling 15 0 true
+cmd tp @s -1404.5 67 1600.5 -90 10
+waitfor 600 belly: UP
+screenshot b_up
+quit

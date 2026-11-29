@@ -1,0 +1,72 @@
+# The wall's hole on normal (proto/fix-play): the creature's catch reaches a player who stays in the hole's mouth, and
+# the mouth shuts behind a player who goes in; then the lamp room on normal (the oil setting off as the player leaves).
+#   c  (last) seed 11, the player put in the mouth's cell, the creature set on them 19 blocks off: caught there,
+#      seen from in front of the player (view front), a frame every 10 ticks
+#   s  seed 5, the creature set on the player 19 blocks off, the pilot from in front of the hole, seen from in
+#      front of the player (view front) at /tick rate 5, a
+#      frame every 2 ticks: the creature coming after the player and the player swimming in; then, the moment they
+#      are in, the pilot let go and the player looking back in first person: the wall's rock in the mouth behind
+#   r  the same run at full rate, first person, a frame every 4 ticks for 15 s, then every 2 s: the lamp room, the barrel, out into the tunnel
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=fixplay-hole.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd clear @s
+cmd tremor belly clear
+cmd tremor depth autopilot off
+hud on
+log --- s: the mouth shutting behind the player
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd effect clear @s
+cmd tremor depth pilot
+cmd tick rate 5
+cmd tremor depth tunnels 5
+waitfor 300 depth: ROUTE
+cmd tremor depth chase 10
+view front
+every 2 s_
+waitfor 600 depth: TUNNELS
+cmd tremor depth pilot
+release
+view first
+look 0 10
+wait 80
+every 0 s_
+cmd tick rate 20
+cmd tremor depth pilot
+log --- r: the lamp room on normal
+every 4 r_
+wait 300
+every 40 r_
+waitfor 1200 depth: (OUT|CAUGHT)|drowned|died
+every 0 r_
+wait 100
+cmd tremor depth pilot
+release
+cmd tremor depth leave
+wait 100
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd effect clear @s
+log --- c: the creature on a player waiting in the hole's mouth
+cmd tremor depth tunnels 11
+waitfor 300 depth: ROUTE
+waitchunks
+wait 20
+cmd tremor depth way 0
+cmd tremor depth chase 10
+view front
+every 10 c_
+waitfor 1200 depth: (TUNNELS|CAUGHT)|drowned|died
+wait 60
+every 0 c_
+view first
+wait 200
+quit

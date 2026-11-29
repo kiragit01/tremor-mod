@@ -4,7 +4,16 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public final class TremorNetwork {
-    private static final String PROTOCOL = "13";
+    // 44: a won world lair's time in its heart message (its web dries away); 45: the wasteland's mirage;
+    // 46: the wasteland's sleeping hills; 47: the membranes of flesh and the cutting of them (a mock); 48: a sleeping
+    // hill's last touch in the wasteland payload; 49: the shaft out of the Depth's cave, the oil painted on its rock;
+    // 50: the Depth's oil word tells its body and stains only when they change (same); 51: the Depth's looks the game
+    // does not use gone (the 1:8 model's payload, the eye's width, the skins', maws' and oil's looks); 52: the Awakening's
+    // word without the swallow's looks, the bog's puddle word gone; 53: a sleuth's word tells its point in the world (on
+    // walls and roofs too); 54: a membrane's look may carry the seam's old test look (Membrane.STEPPED); 55: one sleuths'
+    // word a tick to each player for all of them, packed small (Compact); 56: the lair payload's MEND kind, a block a
+    // world lair mends (the clients draw its vines)
+    private static final String PROTOCOL = "56";
 
     private TremorNetwork() {
     }
@@ -16,6 +25,8 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.ClientTremor.acceptState(payload));
         registrar.playToClient(TremorShapePayload.TYPE, TremorShapePayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.ClientTremor.acceptShape(payload));
+        registrar.playToClient(TremorHollowDarkPayload.TYPE, TremorHollowDarkPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.hollow.HollowHush.accept(payload));
         registrar.playToClient(TremorBlackoutPayload.TYPE, TremorBlackoutPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.ClientBlackout.accept(payload));
         registrar.playToClient(TremorAwakeningPayload.TYPE, TremorAwakeningPayload.STREAM_CODEC,
@@ -24,13 +35,51 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.awakening.ClientAwakening.acceptRipple(payload));
         registrar.playToClient(TremorHollowStatePayload.TYPE, TremorHollowStatePayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.hollow.ClientHollow.accept(payload));
+        registrar.playToClient(TremorHollowDraughtPayload.TYPE, TremorHollowDraughtPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.hollow.HollowDraught.accept(payload));
         registrar.playToClient(TremorMarksPayload.TYPE, TremorMarksPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.MarksCounter.accept(payload));
+        registrar.playToClient(TremorWastelandPayload.TYPE, TremorWastelandPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.wasteland.WastelandGround.accept(payload));
+        registrar.playToClient(TremorMiragePayload.TYPE, TremorMiragePayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.render.MirageRenderer.accept(payload));
+        registrar.playToClient(TremorBellyPayload.TYPE, TremorBellyPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.wasteland.BellyEndingClient.accept(payload));
+        registrar.playToClient(TremorBellyStainPayload.TYPE, TremorBellyStainPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.wasteland.BellyStainPaint.accept(payload));
+        registrar.playToClient(TremorShaftPayload.TYPE, TremorShaftPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.lair.ShaftBlots.accept(payload));
+        registrar.playToClient(TremorDepthPayload.TYPE, TremorDepthPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.depth.DepthClient.accept(payload));
+        registrar.playToClient(TremorOilPayload.TYPE, TremorOilPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.depth.DepthClient.acceptOil(payload));
+        registrar.playToClient(TremorHuntPayload.TYPE, TremorHuntPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.depth.DepthClient.acceptHunt(payload));
+        registrar.playToClient(TremorRitualPayload.TYPE, TremorRitualPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.sound.WorldSilence.ritualStill(payload.still()));
+        registrar.playToClient(TremorLairPayload.TYPE, TremorLairPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.lair.LairClient.accept(payload));
+        registrar.playToClient(TremorCuePayload.TYPE, TremorCuePayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.sound.TrialSounds.accept(payload));
         registrar.playToClient(TremorDebugPayload.TYPE, TremorDebugPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.DebugProbeHud.accept(payload));
+        registrar.playToServer(TremorUvPayload.TYPE, TremorUvPayload.STREAM_CODEC,
+                (payload, context) -> tremor.depth.Depth.onUvKey(context.player(), payload.held()));
+        registrar.playToServer(TremorDepthSkipPayload.TYPE, TremorDepthSkipPayload.STREAM_CODEC,
+                (payload, context) -> tremor.depth.Depth.onSkip(context.player()));
+        registrar.playToClient(TremorSleuthPayload.TYPE, TremorSleuthPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.render.SleuthRenderer.accept(payload));
         registrar.playToClient(TremorReportPayload.TYPE, TremorReportPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.ProbeReport.accept(payload));
         registrar.playToServer(TremorHollowDrawnPayload.TYPE, TremorHollowDrawnPayload.STREAM_CODEC,
                 (payload, context) -> tremor.hollow.HollowManager.clientDrawn(context.player()));
+        // The careful pull out of a cache (a mock, easy to remove with tremor.hollow.CarefulPull).
+        registrar.playToClient(TremorCachePullPayload.TYPE, TremorCachePullPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.hollow.CachePullClient.accept(payload));
+        // The membranes of flesh cut open with a blade (a mock, easy to remove with tremor.hollow.cut).
+        registrar.playToClient(TremorMembranePayload.TYPE, TremorMembranePayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.hollow.cut.MembraneClient.accept(payload));
+        registrar.playToServer(TremorCutPayload.TYPE, TremorCutPayload.STREAM_CODEC,
+                (payload, context) -> tremor.hollow.cut.Membranes.onCut(context.player(), payload));
     }
 }

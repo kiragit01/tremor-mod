@@ -1,0 +1,55 @@
+# A lair in the world (proto/worldlair, milestone 1): a block of stone under a meadow, a lair made in it by command
+# (its floor 26 under the grass), the player put inside on its floor facing the heart. In the dark as it is (d_), then
+# with night vision for the shape (n_*: a frame every half second over two beats: the floor breathing over the
+# sleepers, the pulse running along the veins), then at its hole on the meadow (e_).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=worldlair-place.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule sendCommandFeedback false
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd time set noon
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd kill @e[type=!player]
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 540 540 660 660
+wait 100
+waitchunks
+cmd fill 540 60 540 660 69 660 minecraft:stone
+cmd fill 540 70 540 660 79 660 minecraft:stone
+cmd fill 540 80 540 660 89 660 minecraft:stone
+cmd fill 540 90 540 660 99 660 minecraft:stone
+cmd fill 540 100 540 660 100 660 minecraft:grass_block
+cmd fill 540 101 540 660 120 660 minecraft:air
+wait 20
+log --- the lair made in the stone
+cmd tremor worldlair make 600 75 600 7
+cmd tremor worldlair list
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair go
+hud off
+wait 80
+screenshot d_dark
+cmd effect give @s minecraft:night_vision infinite 0 true
+wait 20
+screenshot n_inside
+every 10 n
+wait 140
+every 0 n
+cmd tp @s ~ ~4 ~ ~ 35
+wait 20
+screenshot n_high
+cmd tp @s ~ ~ ~ ~180 35
+wait 10
+screenshot n_high_back
+log --- the hole on the meadow
+cmd tremor worldlair go entrance
+wait 60
+screenshot e_hole
+cmd effect clear @s minecraft:night_vision
+wait 10
+screenshot e_hole_plain

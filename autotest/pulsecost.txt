@@ -1,0 +1,237 @@
+# The cost of the beat's light painted on the floor (HollowPulseFloor), logged by it every 300 frames in the game log
+# ("Hollow pulse floor: ..."). One heart, then three: the open start ground, the narrow ways at a fork, fast turns of
+# the view and steps that bring new floor in at once. A few stills at fixed points of the script, each of a paused
+# frame taken at the frame-rate limits 260, 250 and 260 again (a check build draws the painting the old way at 250, so
+# the stills of one frame can be told apart pixel by pixel; any other build draws them the same).
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=pulsecost.txt
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 40
+waitchunks
+cmd fill 266 186 -934 334 199 -866 minecraft:stone
+cmd fill 266 200 -934 334 200 -866 minecraft:grass_block
+cmd fill 266 201 -934 334 215 -866 minecraft:air
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 4 true
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+hud off
+log --- one: enter
+cmd tremor hollow enter
+wait 120
+waitchunks
+wait 80
+cmd tremor hollow status
+log --- one: open start ground
+cmd tremor hollow totunnel out 5
+wait 700
+still on
+wait 5
+screenshot one_open
+fps 250
+wait 5
+screenshot one_open_oldway
+fps 260
+wait 5
+screenshot one_open_again
+still off
+log --- one: narrow ways at a fork
+cmd tremor hollow fork 2
+wait 700
+still on
+wait 5
+screenshot one_fork
+fps 250
+wait 5
+screenshot one_fork_oldway
+fps 260
+wait 5
+screenshot one_fork_again
+still off
+log --- one: fast turns
+look -180 30
+wait 3
+look -30 10
+wait 3
+look 120 30
+wait 3
+look -90 10
+wait 3
+look 60 30
+wait 3
+look -150 10
+wait 3
+look 0 30
+wait 3
+look 150 10
+wait 3
+look -60 30
+wait 3
+look 90 10
+wait 3
+look -120 30
+wait 3
+look 30 10
+wait 3
+log --- one: steps along the way
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~90 20
+wait 4
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~90 20
+wait 4
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~90 20
+wait 4
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~90 20
+wait 4
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~90 20
+wait 4
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~90 20
+wait 4
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~90 20
+wait 4
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~90 20
+wait 4
+wait 200
+log --- one: back to the start ground at once, turning
+cmd tremor hollow totunnel out 3
+look -180 20
+wait 2
+look -10 20
+wait 2
+look 160 20
+wait 2
+look -30 20
+wait 2
+look 140 20
+wait 2
+look -50 20
+wait 2
+look 120 20
+wait 2
+look -70 20
+wait 2
+wait 300
+cmd tremor hollow leave
+wait 100
+log --- three: enter
+cmd tremor hollow enter hearts 3
+wait 120
+waitchunks
+wait 80
+cmd tremor hollow status
+log --- three: open start ground
+cmd tremor hollow totunnel out 5
+wait 700
+still on
+wait 5
+screenshot three_open
+fps 250
+wait 5
+screenshot three_open_oldway
+fps 260
+wait 5
+screenshot three_open_again
+still off
+log --- three: narrow ways at a fork
+cmd tremor hollow fork 2
+wait 700
+still on
+wait 5
+screenshot three_fork
+fps 250
+wait 5
+screenshot three_fork_oldway
+fps 260
+wait 5
+screenshot three_fork_again
+still off
+log --- three: fast turns
+look -180 30
+wait 3
+look -30 10
+wait 3
+look 120 30
+wait 3
+look -90 10
+wait 3
+look 60 30
+wait 3
+look -150 10
+wait 3
+look 0 30
+wait 3
+look 150 10
+wait 3
+look -60 30
+wait 3
+look 90 10
+wait 3
+look -120 30
+wait 3
+look 30 10
+wait 3
+log --- three: steps along the way
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~90 20
+wait 4
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~90 20
+wait 4
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~90 20
+wait 4
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~90 20
+wait 4
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~90 20
+wait 4
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~90 20
+wait 4
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~90 20
+wait 4
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~90 20
+wait 4
+wait 200
+log --- three: back to the start ground at once, turning
+cmd tremor hollow totunnel out 3
+look -180 20
+wait 2
+look -10 20
+wait 2
+look 160 20
+wait 2
+look -30 20
+wait 2
+look 140 20
+wait 2
+look -50 20
+wait 2
+look 120 20
+wait 2
+look -70 20
+wait 2
+wait 300
+cmd tremor hollow leave
+wait 100
+quit

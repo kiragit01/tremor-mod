@@ -1,0 +1,55 @@
+# The trap, Silk Touch (proto/trap): a player in survival digs a node holding 5 (set on the grass, so that its drop
+# is picked up; held 14 ticks, so that the grass under it stays) with a Silk Touch pickaxe: it drops whole and the item carries its tremors (the inventory's block_entity_data Held 5, the log's data line); set down again
+# it holds them (data get block: Held 5). Then dug with a plain pickaxe: it bursts (the log's "A node bursts ... 5
+# tremors come out, a crater of radius 3"). Stills s_* of each step.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=trap-silk.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 300.5 212.0 -890.5 180 38
+wait 40
+waitchunks
+cmd fill 280 194 -920 320 199 -880 minecraft:stone
+cmd fill 280 200 -920 320 200 -880 minecraft:grass_block
+cmd fill 280 201 -920 320 240 -880 minecraft:air
+config ambush.enabled false
+cmd effect give @s minecraft:night_vision 99999 0 true
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd setblock 300 201 -900 tremor:node
+cmd tremor trap fill 300 201 -900 5
+cmd tp @s 300.5 201.0 -898.5 180 50
+cmd gamemode survival
+cmd clear @s
+cmd give @s minecraft:diamond_pickaxe[minecraft:enchantments={levels:{"minecraft:silk_touch":1}}]
+wait 40
+log --- dug with Silk Touch
+lookat 300.5 201.5 -899.5
+screenshot s_before
+hold attack 14
+wait 30
+screenshot s_dug
+cmd data get entity @s Inventory
+log --- set down again
+cmd item replace entity @s weapon.mainhand from entity @s hotbar.1
+lookat 300.5 200.98 -899.5
+hold use 2
+wait 20
+cmd data get block 300 201 -900 Held
+screenshot s_placed
+log --- dug with a plain pickaxe: it bursts
+cmd item replace entity @s weapon.mainhand with minecraft:diamond_pickaxe
+lookat 300.5 201.5 -899.5
+hold attack 14
+wait 60
+cmd gamemode spectator
+cmd tp @s 300.5 210.0 -890.5 180 45
+wait 40
+screenshot s_burst
+cmd tremor despawn all
+quit

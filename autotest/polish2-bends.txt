@@ -1,0 +1,67 @@
+# proto/polish2 (2026-11-21), a quick look before and after: the bends as in polish2-film.txt's part A (b_: the route
+# without a lamp, rising too fast in the dark and sinking back), then the tunnels' oil (seed 7) coming down the tunnel
+# at the eyes from the moment the player is put ahead of it (o_), until it catches them.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=polish2-bends.txt -Ptremor_autotest_timeout=600
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doMobSpawning false
+cmd time set 5000
+cmd weather clear
+cmd difficulty peaceful
+cmd difficulty easy
+config spawn.baseChance 0
+config ambush.enabled false
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd kill @e[type=!player,distance=..80]
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor belly clear
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd clear @s
+cmd tremor depth autopilot off
+cmd tremor depth seed 5
+wait 20
+cmd gamemode survival
+cmd tremor depth enter
+waitfor 300 depth: VOID
+wait 60
+cmd tremor depth at 74
+wait 120
+cmd tremor depth breathe 600
+hud off
+wait 20
+every 4 b_
+hold jump 140
+wait 140
+wait 300
+every 0 b_
+hud on
+cmd tremor depth leave
+wait 80
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd tremor depth tunnels 7
+waitfor 400 depth: ROUTE
+waitchunks
+wait 10
+cmd tremor depth way 4
+wait 30
+cmd tremor depth way 12
+look 0 0
+hud off
+every 2 o_
+wait 160
+every 0 o_
+hud on
+wait 40
+quit

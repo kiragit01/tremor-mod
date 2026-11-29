@@ -1,0 +1,52 @@
+# mpcheck run 1b, Bob, part 1 (see mpcheck-raid2-alice.txt): in the heart cave while she goes out with the node; taken
+# by the closing into the trial with nothing; told it is won and home: no node, and where he comes back. Then he
+# touches the heart himself and logs out mid-raid (part 2 logs him in again).
+cmd tremor status on
+waitchunks
+cmd say MARK b-joined
+wait 100
+cmd say MARK b-joined
+waitfor 9000 MARK bed
+hud on
+cmd gamemode survival
+cmd effect clear @s
+cmd clear @s
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tp @s 654.5 52 631.5 facing 651.5 54 632.5
+wait 40
+cmd say MARK b-in
+log --- 1. he stands in the heart cave while she goes out with the node
+waitfor 3600 wasteland:
+cmd data get entity @s Dimension
+cmd tremor worldlair trialover won
+cmd tremor wasteland leave
+wait 40
+log --- home: at the lair's mouth on the meadow (it shut after him: mpfix2), and no node (0 expected)
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd execute at @s positioned over motion_blocking_no_leaves if entity @s[distance=..1.5] run say MARK b-home-on-the-surface
+cmd execute at @s unless block ~ ~1 ~ minecraft:cave_air unless block ~ ~1 ~ minecraft:air run say MARK b-head-in-a-block
+cmd execute at @s unless block ~ ~ ~ minecraft:cave_air unless block ~ ~ ~ minecraft:air run say MARK b-feet-in-a-block
+screenshot b20_home
+cmd clear @s tremor:node 0
+wait 60
+cmd data get entity @s Health
+cmd say MARK b-home
+log --- 2. he touches the heart and logs out mid-raid
+waitfor 3600 MARK a-logout
+wait 20
+# A block off hers: in the same spot as Alice his click took her, not the heart (he came home where she stood, at the
+# mouth, and stayed in her: two players exactly on one spot never push apart).
+cmd tp @s 653.5 52 635.5 facing 651.6 54.4 632.9
+wait 20
+waitchunks
+lookat 651.6 54.4 632.9
+wait 4
+hold use 2
+waitfor 400 worldlair: WAVE 1
+wait 60
+screenshot b40_before_logout
+cmd data get entity @s Pos
+quit

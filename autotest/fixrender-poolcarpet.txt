@@ -1,0 +1,67 @@
+# The wasteland's changing blocks near the pool of oil at the run's end (the owner: everywhere else they stay the
+# floor, but by the pool they stood at his height and above and he ran inside them, then snapped down to the floor
+# like a magnet). The runner autopilot sprint-jumping straight for the oil on normal: seed 3 from the side (the film's
+# camera 7 blocks to the runner's right), seed 1 from behind. Each take is filmed twice over: on the plain, away from
+# the pool, a frame every 10 ticks from a second after the wave began (p3_, q1_: the carpet and the wave round the
+# runner, as they must stay), then a frame every 2 ticks from 11 seconds on, as the runner comes down over the shore to
+# the oil, until the oil takes them (s3_, b1_). The changing blocks must stay the floor under the feet all the way to
+# the oil, as they do on the plain: none standing over it and dropping onto it.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=fixrender-poolcarpet.txt
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd tremor lair clear
+cmd gamerule doImmediateRespawn true
+cmd gamerule naturalRegeneration true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+hud off
+cmd tremor depth quiet off
+cmd difficulty normal
+log --- seed 3 from the side
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot jump
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+view back
+cmd tremor depth film camera 7 0.5 0
+wait 20
+every 10 p3_
+wait 200
+every 2 s3_
+waitfor 600 wasteland: (SINKING|CAUGHT)
+every 0 s3_
+cmd tremor depth film camera off
+view first
+wait 100
+cmd tremor wasteland leave
+wait 60
+log --- seed 1 from behind
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot jump
+cmd tremor wasteland enter 1
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+view back
+wait 20
+every 10 q1_
+wait 200
+every 2 b1_
+waitfor 600 wasteland: (SINKING|CAUGHT)
+every 0 b1_
+view first
+wait 100
+cmd tremor wasteland leave
+wait 60
+cmd tremor depth autopilot off
+hud on
+quit

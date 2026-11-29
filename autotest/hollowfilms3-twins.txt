@@ -1,0 +1,422 @@
+# hollowfilms3: films of the twins' four ways (proto/hollowlooks2, 2026-11-28), each forced in a hollow of its own
+# (the default world, seed 1337, real terrain), clean screen (HUD and chat off), from the player's eyes in the
+# hollow's own light, a frame every tick at tick rate 10 (20 frames a second of play = real time at 20 fps).
+# Each: 2 steps before the heart, the heart broken with a pickaxe, the count runs (the cord dies from it toward the
+# twin), the way to the twin taken, the twin broken. apart: glide along the way to it in the wall. wall: the veil
+# broken from the way's mouth, then the twin behind it. round: in two cells to see it down the slot, then aside and
+# on round the slot to it. tunnel: on down the tunnel to it. Check `tremor hollow events` in the report (which way was
+# really laid: "in the wall" apart, "wall,", "round,", "tunnel,"). The wall's hollow first takes the veil's stills
+# (veil_mouth: from the way's mouth; veil_side: a step on toward the heart; veil_back: 2 steps back) and the veil
+# under the look switch at 0, 1, 2, 4 (vl<n>_ clips, config client:effects.hollowLook).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowfilms3-twins.txt -Ptremor_autotest_timeout=2400
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud off
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+log --- hollow 1 of 4: apart
+cmd tremor hollow events force twins
+cmd tremor hollow events twins apart
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 200
+cmd tremor hollow events go 1 answer 1
+cmd tremor hollow events face 1 answer
+wait 50
+screenshot t1_s_twin
+cmd tremor hollow events go 1 sense 2
+cmd tremor hollow events face 1 sense
+wait 50
+cmd gamerule sendCommandFeedback false
+cmd tick rate 10
+every 1 t1_
+wait 12
+cmd tremor hollow events face 1 sense
+hold forward 3
+cmd tremor hollow events face 1 sense
+hold forward 3
+cmd tremor hollow events face 1 sense
+hold attack 30
+wait 4
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 6
+cmd tremor hollow events glideto 1 answer 0
+wait 64
+cmd tremor hollow events face 1 answer 20
+wait 1
+cmd tremor hollow events face 1 answer 20
+wait 1
+cmd tremor hollow events face 1 answer 20
+wait 1
+cmd tremor hollow events face 1 answer 20
+wait 1
+cmd tremor hollow events face 1 answer 20
+wait 1
+cmd tremor hollow events face 1 answer
+hold attack 34
+wait 50
+every 0 -
+cmd tick rate 20
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+log --- hollow 2 of 4: wall
+cmd tremor hollow events force twins
+cmd tremor hollow events twins wall
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 200
+log --- the veil: can the twin be made out through it
+cmd tremor hollow events go 1 answer 0
+cmd tremor hollow events face 1 veil
+wait 50
+screenshot veil_mouth
+cmd tremor hollow events face 1 answer
+wait 10
+screenshot veil_mouth_twin
+cmd tremor hollow events go 1 answer -1
+cmd tremor hollow events face 1 veil
+wait 40
+screenshot veil_side
+cmd tremor hollow events go 1 answer 2
+cmd tremor hollow events face 1 veil
+wait 40
+screenshot veil_back
+log --- the veil under the look switch 0 1 2 4
+cmd tremor hollow events go 1 answer 0
+cmd tremor hollow events face 1 veil
+wait 30
+cmd tick rate 10
+wait 10
+every 1 vl0_
+wait 30
+every 0 -
+wait 10
+every 1 vl1_
+wait 30
+every 0 -
+wait 10
+every 1 vl2_
+wait 30
+every 0 -
+wait 10
+every 1 vl4_
+wait 30
+every 0 -
+cmd tick rate 20
+cmd tremor hollow events go 1 sense 2
+cmd tremor hollow events face 1 sense
+wait 50
+cmd gamerule sendCommandFeedback false
+cmd tick rate 10
+every 1 t2_
+wait 12
+cmd tremor hollow events face 1 sense
+hold forward 3
+cmd tremor hollow events face 1 sense
+hold forward 3
+cmd tremor hollow events face 1 sense
+hold attack 30
+wait 4
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 6
+cmd tremor hollow events glideto 1 answer 0
+wait 52
+cmd tremor hollow events face 1 veil 20
+wait 1
+cmd tremor hollow events face 1 veil 20
+wait 1
+cmd tremor hollow events face 1 veil 20
+wait 1
+cmd tremor hollow events face 1 veil 20
+wait 1
+cmd tremor hollow events face 1 veil 20
+wait 1
+cmd tremor hollow events face 1 veil
+hold attack 24
+wait 12
+cmd tremor hollow events face 1 answer
+hold attack 34
+wait 50
+every 0 -
+cmd tick rate 20
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+log --- hollow 3 of 4: round
+cmd tremor hollow events force twins
+cmd tremor hollow events twins round
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 200
+cmd tremor hollow events go 1 answer 0
+cmd tremor hollow events face 1 answer
+wait 50
+screenshot t3_s_mouth
+cmd tremor hollow events go 1 sense 2
+cmd tremor hollow events face 1 sense
+wait 50
+cmd gamerule sendCommandFeedback false
+cmd tick rate 10
+every 1 t3_
+wait 12
+cmd tremor hollow events face 1 sense
+hold forward 3
+cmd tremor hollow events face 1 sense
+hold forward 3
+cmd tremor hollow events face 1 sense
+hold attack 30
+wait 4
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 6
+cmd tremor hollow events glideto 1 answer 0
+wait 52
+cmd tremor hollow events face 1 answer 20
+wait 1
+cmd tremor hollow events face 1 answer 20
+wait 1
+cmd tremor hollow events face 1 answer 20
+wait 1
+cmd tremor hollow events face 1 answer 20
+wait 1
+cmd tremor hollow events face 1 answer
+hold forward 12
+wait 8
+cmd execute as @s at @s align xz positioned ~0.5 ~ ~0.5 run tp @s ~ ~ ~
+cmd tag @s remove twl
+cmd execute as @s at @s if block ^1 ^ ^ minecraft:air run tag @s add twl
+cmd execute as @s[tag=twl] at @s run tp @s ~ ~ ~ ~-30 ~
+cmd execute as @s[tag=!twl] at @s run tp @s ~ ~ ~ ~30 ~
+wait 1
+cmd execute as @s[tag=twl] at @s run tp @s ~ ~ ~ ~-30 ~
+cmd execute as @s[tag=!twl] at @s run tp @s ~ ~ ~ ~30 ~
+wait 1
+cmd execute as @s[tag=twl] at @s run tp @s ~ ~ ~ ~-30 ~
+cmd execute as @s[tag=!twl] at @s run tp @s ~ ~ ~ ~30 ~
+wait 1
+hold forward 10
+cmd tremor hollow events face 1 answer 30
+wait 1
+cmd tremor hollow events face 1 answer 30
+wait 1
+cmd tremor hollow events face 1 answer
+hold forward 8
+cmd tremor hollow events face 1 answer
+hold forward 8
+cmd tremor hollow events face 1 answer
+hold forward 8
+cmd tremor hollow events face 1 answer
+hold forward 8
+cmd tremor hollow events face 1 answer
+hold forward 8
+cmd tremor hollow events face 1 answer
+hold attack 34
+wait 50
+every 0 -
+cmd tick rate 20
+cmd tag @s remove twl
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+log --- hollow 4 of 4: tunnel
+cmd tremor hollow events force twins
+cmd tremor hollow events twins tunnel
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 200
+cmd tremor hollow events go 1 answer 0
+cmd tremor hollow events face 1 answer
+wait 50
+screenshot t4_s_mouth
+cmd tremor hollow events go 1 sense 2
+cmd tremor hollow events face 1 sense
+wait 50
+cmd gamerule sendCommandFeedback false
+cmd tick rate 10
+every 1 t4_
+wait 12
+cmd tremor hollow events face 1 sense
+hold forward 3
+cmd tremor hollow events face 1 sense
+hold forward 3
+cmd tremor hollow events face 1 sense
+hold attack 30
+wait 4
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 6
+cmd tremor hollow events glideto 1 answer 0
+wait 52
+cmd tremor hollow events face 1 answer 20
+wait 1
+cmd tremor hollow events face 1 answer 20
+wait 1
+cmd tremor hollow events face 1 answer 20
+wait 1
+cmd tremor hollow events face 1 answer 20
+wait 1
+cmd tremor hollow events face 1 answer
+hold forward 10
+cmd tremor hollow events face 1 answer
+hold forward 10
+cmd tremor hollow events face 1 answer
+hold forward 10
+cmd tremor hollow events face 1 answer
+hold attack 34
+wait 50
+every 0 -
+cmd tick rate 20
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+cmd tremor hollow events twins draw
+cmd tremor hollow events force draw

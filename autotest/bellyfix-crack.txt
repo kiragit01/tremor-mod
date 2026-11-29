@@ -1,0 +1,70 @@
+# proto/bellyfix (2026-11-21): the spot by the owner's own cache 4 (seed of his run, the store as in bellyfix.txt) where
+# a single torch of the cache was laid at the plain's height over a crack of the drained ring (bellyfix.txt's check:
+# an item display at -1627.0 64.0 1589.6 with air under it), seen from beside it (east, from above) and from a little
+# under its height (east, south, north: a thing over the crack against the sky), once the cache is open.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=bellyfix-crack.txt
+cmd tremor status on
+render 12
+hud off
+cmd gamerule sendCommandFeedback false
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doMobSpawning false
+cmd time set noon
+cmd weather clear
+cmd difficulty easy
+config spawn.baseChance 0
+config ambush.enabled false
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+cmd gamemode survival
+cmd clear @s
+cmd tremor belly clear
+cmd tremor belly fill things
+cmd tremor belly fill pieces
+cmd gamerule sendCommandFeedback true
+cmd tremor belly list
+cmd gamerule sendCommandFeedback false
+cmd tremor belly ending seed -9044515370397788243
+cmd tremor belly ending
+waitfor 1200 belly: SHORE
+wait 120
+cmd gamemode spectator
+cmd execute in tremor:wasteland run tp @s -1650.5 67 1600.5 -90 28
+waitchunks
+wait 10
+screenshot arrive
+log --- cache 4 opened, its spot over a crack seen from the side
+cmd execute in tremor:wasteland run tp @s -1624.0 63.5 1583.4 0 30
+wait 10
+cmd tremor belly ending cache
+wait 280
+cmd execute in tremor:wasteland run tp @s -1623.6 64.6 1589.6 90 14
+wait 10
+screenshot crack_east
+cmd execute in tremor:wasteland run tp @s -1624.0 61.9 1589.6 facing -1627.0 64.1 1589.6
+wait 10
+screenshot crack_below_east
+cmd execute in tremor:wasteland run tp @s -1627.0 61.9 1592.6 facing -1627.0 64.1 1589.6
+wait 10
+screenshot crack_below_south
+cmd execute in tremor:wasteland run tp @s -1627.0 61.9 1586.6 facing -1627.0 64.1 1589.6
+wait 10
+screenshot crack_below_north
+cmd gamerule sendCommandFeedback true
+cmd execute as @e[type=item_display,tag=tremor.belly_shade] at @s if block ~ ~-0.6 ~ minecraft:air run data get entity @s Pos
+cmd gamerule sendCommandFeedback false
+cmd tremor belly ending leave
+waitfor 600 belly: HOME
+waitfor 600 belly: DONE
+cmd clear @s
+cmd tremor belly clear
+quit

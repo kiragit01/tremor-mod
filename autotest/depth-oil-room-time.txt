@@ -1,0 +1,130 @@
+# How long a brisk player needs in the lamp room (no film): the pilot from the hole through the room, the barrel
+# opened, the lamp taken, out through the pool's floor; the server logs "depth: the player leaves the lamp room at".
+render 6
+cmd gamerule sendCommandFeedback false
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd tremor depth quiet off
+cmd tremor depth pilot
+log --- room easy seed 1
+cmd difficulty normal
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 220
+cmd tremor depth leave
+wait 60
+log --- room easy seed 2
+cmd difficulty normal
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth tunnels 2
+wait 60
+waitchunks
+wait 220
+cmd tremor depth leave
+wait 60
+log --- room easy seed 3
+cmd difficulty normal
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth tunnels 3
+wait 60
+waitchunks
+wait 220
+cmd tremor depth leave
+wait 60
+log --- room easy seed 4
+cmd difficulty normal
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth tunnels 4
+wait 60
+waitchunks
+wait 220
+cmd tremor depth leave
+wait 60
+log --- room normal seed 1
+cmd difficulty easy
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 220
+cmd tremor depth leave
+wait 60
+log --- room normal seed 2
+cmd difficulty easy
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth tunnels 2
+wait 60
+waitchunks
+wait 220
+cmd tremor depth leave
+wait 60
+log --- room normal seed 3
+cmd difficulty easy
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth tunnels 3
+wait 60
+waitchunks
+wait 220
+cmd tremor depth leave
+wait 60
+log --- room normal seed 4
+cmd difficulty easy
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth tunnels 4
+wait 60
+waitchunks
+wait 220
+cmd tremor depth leave
+wait 60
+log --- room hard seed 1
+cmd difficulty easy
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 220
+cmd tremor depth leave
+wait 60
+log --- room hard seed 2
+cmd difficulty easy
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth tunnels 2
+wait 60
+waitchunks
+wait 220
+cmd tremor depth leave
+wait 60
+log --- room hard seed 3
+cmd difficulty easy
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth tunnels 3
+wait 60
+waitchunks
+wait 220
+cmd tremor depth leave
+wait 60
+log --- room hard seed 4
+cmd difficulty easy
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth tunnels 4
+wait 60
+waitchunks
+wait 220
+cmd tremor depth leave
+wait 60
+cmd tremor depth pilot

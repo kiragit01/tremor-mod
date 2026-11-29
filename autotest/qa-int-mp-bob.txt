@@ -1,0 +1,76 @@
+# Integration QA (proto/qa-int), two players on a dedicated server, Bob (see qa-int-mp-alice.txt).
+cmd tremor status on
+render 10
+waitchunks
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 510.5 130 500.5 0 18
+waitfor 12000 MARK field
+wait 40
+waitchunks
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd execute in minecraft:overworld run tp @s 510.5 101 500.5 0 18
+hud on
+waitfor 2400 MARK hunt
+wait 5
+cmd tremor stage hunting
+every 40 h_
+hold jump 10
+wait 30
+hold jump 10
+wait 30
+hold jump 10
+wait 30
+hold jump 10
+wait 200
+cmd tremor info
+cmd tremor hollow status
+wait 600
+cmd tremor hollow status
+wait 1200
+every 0 h_
+cmd data get entity @s Dimension
+cmd tremor hollow status
+waitfor 2400 MARK hunt-done
+cmd say MARK bob-hunt-done
+waitfor 2400 MARK one
+cmd execute in minecraft:overworld run tp @s 498.5 101 500.5 270 10
+cmd gamemode creative
+waitfor 2400 MARK alice-in
+lookat 490.5 101 500.5
+screenshot o_bob_sees_alice_gone
+cmd gamemode survival
+cmd tremor hollow enter
+wait 200
+waitchunks
+cmd data get entity @s Dimension
+cmd tremor hollow status
+cmd say MARK bob-in
+waitfor 3000 MARK alice-out
+cmd tremor hollow status
+wait 1400
+waitchunks
+cmd data get entity @s Dimension
+cmd tremor hollow status
+cmd say MARK bob-out
+waitfor 2400 MARK huge
+cmd execute in minecraft:overworld run tp @s 520.5 101 520.5 0 18
+waitfor 1200 MARK alice-trial
+cmd tremor spawn 520 100 505 add
+cmd execute positioned 520 100 505 run tremor mass 4
+cmd execute positioned 520 100 505 run tremor ai off
+wait 40
+cmd tremor carry
+wait 400
+waitchunks
+cmd data get entity @s Dimension
+cmd tremor hollow status
+wait 1400
+waitchunks
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd say MARK bob-huge-done
+waitfor 3000 MARK alice-done
+cmd tremor info
+quit

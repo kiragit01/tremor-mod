@@ -1,0 +1,210 @@
+# The wasteland's wave and scene as a film, for the critic's B4, B5, B8, C2 and the width of D1 (seed 7: the player
+# arrives at 0.5 0.5, the wave begins once they are 40 blocks off, 200 blocks behind them at +z and goes toward -z,
+# the hole forms 170 blocks ahead of them). Normal, the game's own speed, render 12 (the game's default). Five entries:
+#   1. e_   from the eyes of one who stands where the wave began and looks back at it, a frame every 4 ticks from
+#           its first second until it is over them; pan_<yaw> a turn of the head all round its side of the horizon
+#           at a frozen moment 9 seconds in.
+#   2. l_   from the eyes of a player sprint-jumping straight for the light, a frame every half second (the light
+#           ahead all the way, and the ring on the far shore once in the oil); g_ a glance from in front of them at
+#           what is behind, every five seconds; s_ every tick from the moment the bottom gives way until the black.
+#   3. q_   one who stands in the oil 25 blocks short of the hole looking at the near shore as the wave comes out of
+#           the haze and closes round, a frame every 5 ticks; ring_<yaw> the ring all round once it stands.
+#   4. o_   from 85 blocks up over the place the wave began, looking back and down at it as it comes, a frame every
+#           4 ticks; t_ straight down as it passes beneath, every 6 (the top of the frame is the way it goes).
+#   5. f_   from the eyes of a player sprinting off 45 degrees to the side of its line, a frame every half second,
+#           until it has them; fb_ glances back along it.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wf2-film.txt -Ptremor_autotest_timeout=900
+render 12
+cmd gamerule sendCommandFeedback true
+cmd gamerule doImmediateRespawn true
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+waitchunks
+cmd gamemode creative
+cmd effect clear @s
+hud off
+
+log --- 1. from the eyes, standing where the wave began
+cmd tremor wasteland enter 7
+wait 80
+waitchunks
+cmd gamemode spectator
+cmd tp @s 0.5 64.3 -40.5 0 -4
+waitfor 100 wasteland: WAVE
+wait 20
+every 4 e_
+wait 160
+every 0 e_
+cmd tick freeze
+wait 3
+cmd tremor wasteland status
+look -120 -4
+screenshot pan_m120
+look -90 -4
+screenshot pan_m090
+look -60 -4
+screenshot pan_m060
+look -30 -4
+screenshot pan_m030
+look 0 -4
+screenshot pan_p000
+look 30 -4
+screenshot pan_p030
+look 60 -4
+screenshot pan_p060
+look 90 -4
+screenshot pan_p090
+look 120 -4
+screenshot pan_p120
+look 0 -4
+cmd tick unfreeze
+every 4 e_
+wait 160
+every 0 e_
+cmd tremor wasteland leave
+wait 60
+
+log --- 2. sprint-jumping for the light, and the sinking
+cmd gamemode survival
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor wasteland enter 7
+waitfor 300 wasteland: CALM
+wait 30
+look 180 0
+press forward
+waitfor 400 wasteland: WAVE
+every 10 l_
+press forward+sprint+jump
+wait 100
+view front
+screenshot g_05s
+view first
+wait 100
+view front
+screenshot g_10s
+view first
+wait 100
+view front
+screenshot g_15s
+view first
+wait 60
+view front
+screenshot g_18s
+view first
+waitfor 900 wasteland: (SINKING|CAUGHT)
+every 1 s_
+wait 40
+every 0 s_
+release
+wait 200
+cmd tremor wasteland leave
+wait 60
+
+log --- 3. standing in the oil as the wave closes round
+cmd gamemode creative
+cmd tremor wasteland enter 7
+wait 80
+waitchunks
+cmd gamemode spectator
+cmd tp @s 0.5 64.3 -40.5 0 0
+waitfor 100 wasteland: WAVE
+cmd tp @s 0.5 64.05 -185.5 0 -6
+wait 240
+every 5 q_
+wait 420
+every 0 q_
+wait 60
+cmd tremor wasteland status
+cmd tick freeze
+wait 3
+look 0 -6
+screenshot ring_p000
+look 30 -6
+screenshot ring_p030
+look 60 -6
+screenshot ring_p060
+look 90 -6
+screenshot ring_p090
+look 120 -6
+screenshot ring_p120
+look 150 -6
+screenshot ring_p150
+look 180 -6
+screenshot ring_p180
+look 210 -6
+screenshot ring_p210
+look 240 -6
+screenshot ring_p240
+look 270 -6
+screenshot ring_p270
+look 300 -6
+screenshot ring_p300
+look 330 -6
+screenshot ring_p330
+cmd tick unfreeze
+cmd tremor wasteland leave
+wait 60
+
+log --- 4. from high above
+cmd gamemode creative
+cmd tremor wasteland enter 7
+wait 80
+waitchunks
+cmd gamemode spectator
+cmd tp @s 0.5 149 -40.5 0 35
+waitfor 100 wasteland: WAVE
+wait 20
+every 4 o_
+wait 200
+every 0 o_
+look 180 90
+every 6 t_
+wait 360
+every 0 t_
+cmd tremor wasteland status
+cmd tremor wasteland leave
+wait 60
+
+log --- 5. off to the side of its line
+cmd gamemode survival
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor wasteland enter 7
+waitfor 300 wasteland: CALM
+wait 30
+look 180 0
+press forward
+waitfor 400 wasteland: WAVE
+every 10 f_
+look 135 0
+press forward+sprint
+wait 100
+look 20 -4
+screenshot fb_05s
+look 135 0
+wait 60
+look 20 -4
+screenshot fb_08s
+look 135 0
+wait 60
+look 20 -4
+screenshot fb_11s
+look 135 0
+wait 40
+look 20 -4
+screenshot fb_13s
+look 135 0
+waitfor 600 wasteland: (SINKING|CAUGHT)
+every 0 f_
+release
+cmd tremor wasteland status
+wait 100
+cmd tremor wasteland leave
+wait 40
+cmd gamemode survival
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+hud on
+quit

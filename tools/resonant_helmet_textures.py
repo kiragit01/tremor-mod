@@ -1,0 +1,148 @@
+"""The resonant helmet (tremor:resonant_helmet): an iron helmet with two lenses over the eyes, amethyst with the tremor
+shard's red at their heart (it is crafted from an iron helmet, two tremor shards and two amethyst shards). Every colour
+is read from a texture: the iron helmet's item and worn textures and the amethyst shard in the game's jar, the tremor
+shard in the mod, so the helmet sits beside the game's own armour. The drawings give each pixel a shade; the shades are
+then noised pixel by pixel by a seed, so that no fill is flat. Light from the upper left.
+
+Writes the item texture (16 by 16) and the worn texture (the head of the armour layout, 64 by 32).
+
+Run from the repository root, after a build has fetched the game:
+    python tools/resonant_helmet_textures.py          into the mod
+    python tools/resonant_helmet_textures.py dir      into a folder, with previews eight times as large
+"""
+import glob
+import io
+import os
+import random
+import sys
+import zipfile
+
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TEX = ROOT + "/src/main/resources/assets/tremor/textures/"
+SEED = 23
+
+# The item: iron 1 (the outline) to 7 (its shine), the inside 0; the lenses' amethyst a (their rim, its darkest) to
+# e, and the shard's red r at their heart.
+ITEM = [
+    "................",
+    "................",
+    "................",
+    ".....1111111....",
+    "....145565441...",
+    "...14566654431..",
+    "...15665554431..",
+    "...14aaa4aaa31..",
+    "...14edc3edc31..",
+    "...13drb3drb21..",
+    "...13aaa2aaa21..",
+    "...12000200021..",
+    "....120000021...",
+    ".....11...11....",
+    "................",
+    "................",
+]
+
+# The worn helmet: the head's six faces as the game lays them out (top at 8,0; right, front, left, back at 0..31,8),
+# the same shades. Its face is open below the lenses but for the nose guard, as an iron helmet's.
+WORN = {
+    (8, 0): [
+        "45566554",
+        "45666554",
+        "45665543",
+        "45565543",
+        "44555443",
+        "44555443",
+        "34454433",
+        "33444332",
+    ],
+    (0, 8): [  # right
+        "34554433",
+        "45555443",
+        "44544433",
+        "34443332",
+        "3433....",
+    ],
+    (8, 8): [  # front
+        "45565544",
+        "55666554",
+        "44555443",
+        "3ed33ed3",
+        ".rb33rb.",
+    ],
+    (16, 8): [  # left
+        "33445543",
+        "34455554",
+        "33444544",
+        "23334443",
+        "....3343",
+    ],
+    (24, 8): [  # back
+        "34455443",
+        "34555443",
+        "33454433",
+        "23444332",
+        "23344332",
+        "..2332..",
+    ],
+}
+
+
+def shades(im):
+    colours = {c[:3] for _, c in im.convert("RGBA").getcolors(1 << 16) if c[3] == 255}
+    return sorted(colours, key=lambda c: 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2])
+
+
+def palettes(jar):
+    def game(name):
+        return shades(Image.open(io.BytesIO(jar.read("assets/minecraft/textures/" + name + ".png"))))
+    item_iron, worn_iron, amethyst = game("item/iron_helmet"), game("models/armor/iron_layer_1"), game("item/amethyst_shard")
+    shard = shades(Image.open(TEX + "item/tremor_shard.png").crop((0, 0, 16, 16)))
+    assert (len(item_iron), len(worn_iron), len(amethyst)) == (7, 7, 7), "not the 1.21.1 textures"
+    lens = {"a": amethyst[0], "b": amethyst[1], "c": amethyst[2], "d": amethyst[3], "e": amethyst[4],
+            "r": shard[-2], "s": shard[2]}  # the shard's red and a dark red of it, not its pink shine
+    return ({str(i): c for i, c in enumerate([item_iron[0]] + item_iron)} | lens,
+            {str(i): c for i, c in enumerate([worn_iron[0]] + worn_iron)} | lens)
+
+
+def paint(im, x0, y0, rows, pal, rnd):
+    for y, row in enumerate(rows):
+        for x, c in enumerate(row):
+            if c == ".":
+                continue
+            if c.isdigit() and c not in "01":
+                n = rnd.random()  # some pixels a shade off their neighbours
+                c = str(max(2, min(7, int(c) + (-1 if n < 0.18 else 1 if n > 0.86 else 0))))
+            im.putpixel((x0 + x, y0 + y), pal[c] + (255,))
+
+
+def draw(item_pal, worn_pal):
+    rnd = random.Random(SEED)
+    assert all(len(r) == 16 for r in ITEM)
+    item = Image.new("RGBA", (16, 16))
+    paint(item, 0, 0, ITEM, item_pal, rnd)
+    worn = Image.new("RGBA", (64, 32))
+    for (x, y), rows in WORN.items():
+        assert all(len(r) == 8 for r in rows)
+        paint(worn, x, y, rows, worn_pal, rnd)
+    return item, worn
+
+
+if __name__ == "__main__":
+    found = glob.glob(ROOT + "/build/moddev/artifacts/*minecraft-resources*.jar")
+    if not found:
+        raise SystemExit("no game jar under build/moddev/artifacts: build once")
+    with zipfile.ZipFile(found[0]) as jar:
+        item, worn = draw(*palettes(jar))
+    if len(sys.argv) > 1:
+        out = sys.argv[1]
+        item.save(out + "/resonant_helmet.png")
+        worn.save(out + "/resonant_helmet_layer_1.png")
+        item.resize((128, 128), Image.NEAREST).save(out + "/resonant_helmet_x8.png")
+        worn.resize((512, 256), Image.NEAREST).save(out + "/resonant_helmet_layer_1_x8.png")
+    else:
+        os.makedirs(TEX + "models/armor", exist_ok=True)
+        item.save(TEX + "item/resonant_helmet.png")
+        worn.save(TEX + "models/armor/resonant_helmet_layer_1.png")
+    print("written")

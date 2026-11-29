@@ -1,0 +1,737 @@
+# hollowfilms3: films of the hollow's events in their new looks (proto/hollowlooks2, 2026-11-28), clean screen (HUD
+# and chat off), from the player's eyes in the hollow's own light, a frame every tick at tick rate 10 (20 frames a
+# second of play: real time at 20 fps), the default world (seed 1337), real terrain.
+# Hollow 1 (overgrown, plate, throat): first the look switch's clips, each piece under config
+# client:effects.hollowLook 0, 1, 2, 4 from one place (lk_ear<n>_ the throat's ear, lk_lips<n>_ the plate's mouth,
+# lk_pp<n>_ the plate's plug shutting and opening as the player steps on the plate and off, lk_plug<n>_ the overgrown
+# passage's plug); then the films at 0: ov_ the passage's three boils struck and burst, the plug opening, the walk
+# through; pl_ the plate with a stick in hand, dropped into its mouth, the plug opening, the walk through; th_ the ear
+# hears a jump and the throat shuts, lk_throat<n>_ the shut throat under the switch, th2_ the root struck three times,
+# the throat opening, the walk through. Hollow 2 (plate, knot, grip): pb_ empty hands, stood on the plate 3 s, bitten,
+# let through; kn_ the knot hears a jump, the lair's tick comes out and goes; gr_ the heart in its web, its boils
+# burst, the heart broken.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowfilms3-events.txt -Ptremor_autotest_timeout=2400
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud off
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd give @s minecraft:stick 4
+cmd tremor hollow events boils 3
+log --- hollow 1 of 2: overgrown, plate, throat
+cmd tremor hollow events force overgrown plate throat
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 100
+log --- the look switch: the ear
+cmd tremor hollow events go 3 sense 2
+cmd tremor hollow events face 3 sense
+wait 40
+cmd tick rate 10
+wait 10
+every 1 lk_ear0_
+wait 60
+every 0 -
+wait 10
+every 1 lk_ear1_
+wait 60
+every 0 -
+wait 10
+every 1 lk_ear2_
+wait 60
+every 0 -
+wait 10
+every 1 lk_ear4_
+wait 60
+every 0 -
+cmd tick rate 20
+log --- the look switch: the plate's mouth
+cmd tremor hollow events go 2 sense 1
+cmd tremor hollow events face 2 sense
+wait 40
+cmd tick rate 10
+wait 10
+every 1 lk_lips0_
+wait 60
+every 0 -
+wait 10
+every 1 lk_lips1_
+wait 60
+every 0 -
+wait 10
+every 1 lk_lips2_
+wait 60
+every 0 -
+wait 10
+every 1 lk_lips4_
+wait 60
+every 0 -
+cmd tick rate 20
+log --- the look switch: the plate's plug shutting and opening
+cmd tremor hollow events go 2 answer 6
+cmd tremor hollow events face 2 answer
+wait 40
+cmd tick rate 10
+wait 10
+every 1 lk_pp0_
+wait 14
+cmd tremor hollow events go 2 answer 4
+cmd tremor hollow events face 2 answer
+wait 30
+cmd tremor hollow events go 2 answer 6
+cmd tremor hollow events face 2 answer
+wait 46
+every 0 -
+wait 10
+every 1 lk_pp1_
+wait 14
+cmd tremor hollow events go 2 answer 4
+cmd tremor hollow events face 2 answer
+wait 30
+cmd tremor hollow events go 2 answer 6
+cmd tremor hollow events face 2 answer
+wait 46
+every 0 -
+wait 10
+every 1 lk_pp2_
+wait 14
+cmd tremor hollow events go 2 answer 4
+cmd tremor hollow events face 2 answer
+wait 30
+cmd tremor hollow events go 2 answer 6
+cmd tremor hollow events face 2 answer
+wait 46
+every 0 -
+wait 10
+every 1 lk_pp4_
+wait 14
+cmd tremor hollow events go 2 answer 4
+cmd tremor hollow events face 2 answer
+wait 30
+cmd tremor hollow events go 2 answer 6
+cmd tremor hollow events face 2 answer
+wait 46
+every 0 -
+cmd tick rate 20
+log --- the look switch: the overgrown passage's plug
+cmd tremor hollow events go 1 answer 3
+cmd tremor hollow events face 1 answer
+wait 40
+cmd tick rate 10
+wait 10
+every 1 lk_plug0_
+wait 60
+every 0 -
+wait 10
+every 1 lk_plug1_
+wait 60
+every 0 -
+wait 10
+every 1 lk_plug2_
+wait 60
+every 0 -
+wait 10
+every 1 lk_plug4_
+wait 60
+every 0 -
+cmd tick rate 20
+log --- film: the overgrown passage
+cmd tremor hollow events go 1 sense 3
+cmd tremor hollow events face 1 answer
+wait 50
+cmd gamerule sendCommandFeedback false
+cmd tick rate 10
+every 1 ov_
+wait 12
+cmd tremor hollow events glideto 1 boil1 0
+wait 50
+cmd tremor hollow events face 1 boil1
+wait 3
+hold attack 2
+wait 6
+cmd tremor hollow events face 1 boil1
+wait 3
+hold attack 2
+wait 6
+cmd tremor hollow events face 1 boil1
+wait 3
+hold attack 2
+wait 6
+wait 10
+cmd tremor hollow events glideto 1 boil2 0
+wait 50
+cmd tremor hollow events face 1 boil2
+wait 3
+hold attack 2
+wait 6
+cmd tremor hollow events face 1 boil2
+wait 3
+hold attack 2
+wait 6
+cmd tremor hollow events face 1 boil2
+wait 3
+hold attack 2
+wait 6
+wait 10
+cmd tremor hollow events glideto 1 boil3 0
+wait 50
+cmd tremor hollow events face 1 boil3
+wait 3
+hold attack 2
+wait 6
+cmd tremor hollow events face 1 boil3
+wait 3
+hold attack 2
+wait 6
+cmd tremor hollow events face 1 boil3
+wait 3
+hold attack 2
+wait 6
+wait 10
+wait 50
+cmd tremor hollow events glideto 1 past 0
+wait 50
+every 0 -
+cmd tick rate 20
+log --- film: the plate with a stick in hand
+cmd tremor hollow events go 2 sense 2
+cmd tremor hollow events face 2 sense
+wait 50
+cmd gamerule sendCommandFeedback false
+cmd tick rate 10
+every 1 pl_
+wait 12
+cmd tremor hollow events face 2 sense
+hold forward 4
+cmd tremor hollow events face 2 sense
+hold forward 4
+wait 6
+cmd tremor hollow events face 2 answer 15
+wait 1
+cmd tremor hollow events face 2 answer 15
+wait 1
+cmd tremor hollow events face 2 answer 15
+wait 1
+cmd tremor hollow events face 2 answer 15
+wait 1
+cmd tremor hollow events face 2 answer 15
+wait 1
+cmd tremor hollow events face 2 answer 15
+wait 1
+wait 20
+hold back 6
+wait 26
+cmd tremor hollow events face 2 sense
+hold forward 5
+cmd tremor hollow events face 2 sense
+wait 6
+hold drop 1
+wait 20
+cmd tremor hollow events face 2 answer 10
+wait 1
+cmd tremor hollow events face 2 answer 10
+wait 1
+cmd tremor hollow events face 2 answer 10
+wait 1
+cmd tremor hollow events face 2 answer 10
+wait 1
+cmd tremor hollow events face 2 answer 10
+wait 1
+cmd tremor hollow events face 2 answer 10
+wait 1
+cmd tremor hollow events face 2 answer 10
+wait 1
+cmd tremor hollow events face 2 answer 10
+wait 1
+cmd tremor hollow events face 2 answer 10
+wait 1
+cmd tremor hollow events face 2 answer 10
+wait 1
+cmd tremor hollow events face 2 answer 10
+wait 1
+cmd tremor hollow events face 2 answer 10
+wait 1
+wait 10
+cmd tremor hollow events face 2 answer
+hold forward 5
+cmd tremor hollow events face 2 answer
+hold forward 5
+cmd tremor hollow events face 2 answer
+hold forward 5
+cmd tremor hollow events face 2 answer
+hold forward 5
+cmd tremor hollow events face 2 past
+hold forward 5
+cmd tremor hollow events face 2 past
+hold forward 5
+cmd tremor hollow events face 2 past
+hold forward 5
+cmd tremor hollow events face 2 past
+hold forward 5
+wait 20
+every 0 -
+cmd tick rate 20
+log --- film: the throat shuts
+cmd tremor hollow events go 3 sense 4
+wait 50
+cmd gamerule sendCommandFeedback false
+cmd tick rate 10
+every 1 th_
+wait 12
+cmd tremor hollow events glide 3 -4 1
+wait 30
+hold jump 2
+wait 16
+cmd tremor hollow events face 3 answer 8
+wait 1
+cmd tremor hollow events face 3 answer 8
+wait 1
+cmd tremor hollow events face 3 answer 8
+wait 1
+cmd tremor hollow events face 3 answer 8
+wait 1
+cmd tremor hollow events face 3 answer 8
+wait 1
+cmd tremor hollow events face 3 answer 8
+wait 1
+wait 50
+every 0 -
+cmd tick rate 20
+log --- the look switch: the throat shut
+cmd tremor hollow events go 3 answer 3
+cmd tremor hollow events face 3 answer
+wait 30
+cmd tick rate 10
+wait 10
+every 1 lk_throat0_
+wait 60
+every 0 -
+wait 10
+every 1 lk_throat1_
+wait 60
+every 0 -
+wait 10
+every 1 lk_throat2_
+wait 60
+every 0 -
+wait 10
+every 1 lk_throat4_
+wait 60
+every 0 -
+cmd tick rate 20
+log --- film: the throat's root burst
+cmd tremor hollow events go 3 answer 3
+cmd tremor hollow events face 3 answer
+wait 40
+cmd gamerule sendCommandFeedback false
+cmd tick rate 10
+every 1 th2_
+wait 12
+cmd tremor hollow events glideto 3 root 1
+wait 24
+cmd tremor hollow events face 3 root
+wait 3
+hold attack 2
+wait 6
+cmd tremor hollow events face 3 root
+wait 3
+hold attack 2
+wait 6
+cmd tremor hollow events face 3 root
+wait 3
+hold attack 2
+wait 6
+wait 50
+cmd tremor hollow events glideto 3 past 0
+wait 50
+every 0 -
+cmd tick rate 20
+cmd tick rate 20
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+cmd clear @s
+cmd tremor hollow events boils draw
+log --- hollow 2 of 2: plate (the bite), knot, grip
+cmd tremor hollow events force plate knot grip
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 100
+log --- film: empty hands, the plate's bite
+cmd tremor hollow events go 1 sense 2
+cmd tremor hollow events face 1 sense
+wait 50
+cmd gamerule sendCommandFeedback false
+cmd tick rate 10
+every 1 pb_
+wait 12
+cmd tremor hollow events face 1 sense
+hold forward 4
+cmd tremor hollow events face 1 sense
+hold forward 4
+wait 4
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+wait 80
+cmd tremor hollow events face 1 answer
+hold forward 5
+cmd tremor hollow events face 1 answer
+hold forward 5
+cmd tremor hollow events face 1 answer
+hold forward 5
+cmd tremor hollow events face 1 answer
+hold forward 5
+cmd tremor hollow events face 1 past
+hold forward 5
+cmd tremor hollow events face 1 past
+hold forward 5
+cmd tremor hollow events face 1 past
+hold forward 5
+cmd tremor hollow events face 1 past
+hold forward 5
+wait 20
+every 0 -
+cmd tick rate 20
+cmd tremor hollow events
+log --- film: the knot
+cmd tremor hollow events go 2 sense 4
+wait 50
+cmd gamerule sendCommandFeedback false
+cmd tick rate 10
+every 1 kn_
+wait 12
+cmd tremor hollow events glide 2 -4 1
+wait 30
+hold jump 2
+wait 10
+cmd tremor hollow events face 2 answer 8
+wait 1
+cmd tremor hollow events face 2 answer 8
+wait 1
+cmd tremor hollow events face 2 answer 8
+wait 1
+cmd tremor hollow events face 2 answer 8
+wait 1
+cmd tremor hollow events face 2 answer 8
+wait 1
+cmd tremor hollow events face 2 answer 8
+wait 1
+cmd tremor hollow events face 2 answer 8
+wait 1
+cmd tremor hollow events face 2 answer 8
+wait 1
+wait 20
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+hold back 16
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+cmd tremor hollow events face 2 tick 12
+wait 2
+every 0 -
+cmd tick rate 20
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+log --- film: the grip
+cmd tremor hollow events go 3 answer 3
+wait 50
+cmd gamerule sendCommandFeedback false
+cmd tick rate 10
+every 1 gr_
+wait 12
+cmd tremor hollow events glide 3 -3 -1
+wait 14
+cmd tremor hollow events face 3 answer
+hold attack 30
+wait 6
+cmd tremor hollow events face 3 boil1 10
+wait 1
+cmd tremor hollow events face 3 boil1 10
+wait 1
+cmd tremor hollow events face 3 boil1 10
+wait 1
+cmd tremor hollow events face 3 boil1 10
+wait 1
+cmd tremor hollow events face 3 boil1 10
+wait 1
+cmd tremor hollow events face 3 boil1 10
+wait 1
+cmd tremor hollow events face 3 boil1 10
+wait 1
+cmd tremor hollow events face 3 boil1 10
+wait 1
+cmd tremor hollow events face 3 boil1 10
+wait 1
+cmd tremor hollow events face 3 boil1 10
+wait 1
+cmd tremor hollow events glideto 3 boil1 0
+wait 30
+cmd tremor hollow events face 3 boil1
+wait 3
+hold attack 2
+wait 6
+cmd tremor hollow events face 3 boil1
+wait 3
+hold attack 2
+wait 6
+cmd tremor hollow events face 3 boil1
+wait 3
+hold attack 2
+wait 6
+wait 20
+cmd tremor hollow events face 3 boil2 10
+wait 1
+cmd tremor hollow events face 3 boil2 10
+wait 1
+cmd tremor hollow events face 3 boil2 10
+wait 1
+cmd tremor hollow events face 3 boil2 10
+wait 1
+cmd tremor hollow events face 3 boil2 10
+wait 1
+cmd tremor hollow events face 3 boil2 10
+wait 1
+cmd tremor hollow events face 3 boil2 10
+wait 1
+cmd tremor hollow events face 3 boil2 10
+wait 1
+cmd tremor hollow events face 3 boil2 10
+wait 1
+cmd tremor hollow events face 3 boil2 10
+wait 1
+cmd tremor hollow events face 3 boil2 10
+wait 1
+cmd tremor hollow events face 3 boil2 10
+wait 1
+cmd tremor hollow events glideto 3 boil2 0
+wait 30
+cmd tremor hollow events face 3 boil2
+wait 3
+hold attack 2
+wait 6
+cmd tremor hollow events face 3 boil2
+wait 3
+hold attack 2
+wait 6
+cmd tremor hollow events face 3 boil2
+wait 3
+hold attack 2
+wait 6
+wait 40
+cmd tremor hollow events face 3 answer 10
+wait 1
+cmd tremor hollow events face 3 answer 10
+wait 1
+cmd tremor hollow events face 3 answer 10
+wait 1
+cmd tremor hollow events face 3 answer 10
+wait 1
+cmd tremor hollow events face 3 answer 10
+wait 1
+cmd tremor hollow events face 3 answer 10
+wait 1
+cmd tremor hollow events face 3 answer 10
+wait 1
+cmd tremor hollow events face 3 answer 10
+wait 1
+cmd tremor hollow events face 3 answer 10
+wait 1
+cmd tremor hollow events face 3 answer 10
+wait 1
+cmd tremor hollow events face 3 answer 10
+wait 1
+cmd tremor hollow events face 3 answer 10
+wait 1
+cmd tremor hollow events glideto 3 answer 1
+wait 30
+cmd tremor hollow events face 3 answer
+hold attack 100
+wait 20
+every 0 -
+cmd tick rate 20
+cmd tick rate 20
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+cmd tremor hollow events force draw

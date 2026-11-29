@@ -1,0 +1,71 @@
+# The Depth's quiet stretches (DepthQuiet): each event asked for in front of the swimmer, a still at its moment, from
+# the swimmer's eyes with the plain lamp in hand. In the first frame's dark: the far silhouette against its plankton's
+# flare, the far eye, the mass below; on the route: a lantern faltering, debris sinking past, bubbles, a call.
+# The log says "depth quiet: <KIND> over, drawn in N frames, X ms a frame" for each (the frame cost).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-quiet-check.txt
+cmd gamerule sendCommandFeedback true
+cmd tremor status on
+render 10
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd give @s tremor:lamp
+hud off
+cmd tremor depth seed 7
+cmd tremor depth autopilot off
+cmd tremor depth film camera off
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks
+cmd effect give @s minecraft:water_breathing 900 0 true
+look 180 -2
+wait 40
+log --- the silhouette: its flare comes 1.5 s after it is asked for
+cmd tremor depth film event silhouette
+wait 33
+screenshot quiet_silhouette_1
+wait 5
+screenshot quiet_silhouette_2
+wait 10
+screenshot quiet_silhouette_3
+wait 70
+log --- the far eye, open and its pupil come to the middle
+cmd tremor depth film event eye
+wait 48
+screenshot quiet_eye
+wait 70
+log --- the mass below at its darkest
+cmd tremor depth film event mass
+wait 140
+screenshot quiet_mass
+wait 180
+log --- on the route (the jump needs the world older than 79 s, or the scene's start is below 0 and the client has none)
+cmd tremor depth at 79
+wait 80
+cmd effect give @s minecraft:water_breathing 900 0 true
+cmd tremor depth status
+cmd tremor depth film event falter
+wait 18
+screenshot quiet_falter
+wait 40
+cmd tremor depth film event debris
+wait 150
+look 180 -35
+wait 2
+screenshot quiet_debris_up
+look 180 -2
+wait 60
+screenshot quiet_debris
+wait 20
+look 180 18
+cmd tremor depth film event bubbles
+wait 80
+screenshot quiet_bubbles
+look 180 -2
+wait 20
+cmd tremor depth film event call
+wait 60
+quit

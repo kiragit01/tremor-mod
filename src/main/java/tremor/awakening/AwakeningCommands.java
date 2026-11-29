@@ -1,5 +1,6 @@
 package tremor.awakening;
 
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -36,6 +37,9 @@ import java.util.Locale;
  *   <li>{@code crater [pos]}: digs a crater of the configured size at the position (default: where the executing
  *   one stands; the block its feet are in is the swallow point), without an event and without any items
  *   ({@link Craters}).</li>
+ *   <li>{@code crater rift [length]}: opens the rift of a huge tremor where the executing one stands, along the way it
+ *   faces, {@code length} blocks long (default: 40 to 60 by its seed; {@link RiftShape}), without an event and
+ *   without any items.</li>
  * </ul>
  * {@code /tremor info} shows the running Awakening, and the craters being dug ({@link Craters#describe}).
  */
@@ -65,6 +69,9 @@ public final class AwakeningCommands {
     public static LiteralArgumentBuilder<CommandSourceStack> crater() {
         return Commands.literal("crater")
                 .executes(ctx -> crater(ctx, BlockPos.containing(ctx.getSource().getPosition())))
+                .then(Commands.literal("rift").executes(ctx -> rift(ctx, 0))
+                        .then(Commands.argument("length", IntegerArgumentType.integer(RiftShape.SHORTEST, 120))
+                                .executes(ctx -> rift(ctx, IntegerArgumentType.getInteger(ctx, "length")))))
                 .then(Commands.argument("pos", BlockPosArgument.blockPos())
                         .executes(ctx -> crater(ctx, BlockPosArgument.getBlockPos(ctx, "pos"))));
     }
@@ -86,6 +93,25 @@ public final class AwakeningCommands {
                 "Crater #%d opens at %s: radius %d, depth %d, %d blocks per tick (/tremor info shows it)", id,
                 at.toShortString(), config.craterRadius.get(), config.craterDepth.get(),
                 config.craterBlocksPerTick.get())), false);
+        return id;
+    }
+
+    /** {@code /tremor crater rift [length]} ({@code length} 0: by the seed). */
+    private static int rift(CommandContext<CommandSourceStack> ctx, int length) {
+        ServerLevel level = ctx.getSource().getLevel();
+        BlockPos at = BlockPos.containing(ctx.getSource().getPosition());
+        if (!level.isInWorldBounds(at)) {
+            ctx.getSource().sendFailure(Component.literal(at.toShortString() + " is outside the world"));
+            return 0;
+        }
+        float yaw = ctx.getSource().getRotation().y;
+        RiftShape shape = length == 0 ? Craters.riftShape(level, at, yaw)
+                : new RiftShape(length, yaw, at.asLong() ^ level.getSeed());
+        int id = Craters.rift(level, at, shape, "command", () -> true, crater -> {
+        });
+        ctx.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
+                "Crater #%d opens at %s, a %s, along yaw %.0f (/tremor info shows it)", id, at.toShortString(), shape,
+                yaw)), false);
         return id;
     }
 

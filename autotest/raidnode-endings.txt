@@ -1,0 +1,155 @@
+# raidnode: how a finger of the grip ends once broken away, close up, for the owner. The default (his choice,
+# 2026-11-21): PETRIFY, it dies into the cave's own stone where it stands, its light going out, its lumps running
+# through dying looks to stone from its foot up, its tip snapping off the heart and dropping; the stone claw stays.
+# Finger 2 seen from the east (frames p_, every tick), finger 3 from where it was struck (frames q_), finger 1 at its
+# root (frames s_), then the three stone claws round the heart (stills a_claws). The spares (client config
+# effects.gripEnding RECOIL or WITHER) are filmed by setting it before a finger breaks. Each crack is opened by command
+# on the lair asleep (no waves, no menders) and its points struck with a pickaxe. Night vision. The test bed of
+# lairlook-end.txt (seed 21; heart 651 54 632; fingers at 652 _ 633, 652 _ 631, 650 _ 631).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=raidnode-endings.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+hud off
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd attribute @s minecraft:generic.knockback_resistance base set 1
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+config client:effects.gripEnding PETRIFY
+cmd tremor worldlair go
+wait 40
+log --- finger 2 cracked by command and struck point by point, then seen from the east as it dies into stone
+cmd tp @s 655.5 52 628.5 facing 652.4 53.8 631.8
+wait 10
+cmd tremor worldlair crack
+wait 30
+lookat 652.107 55.231 631.893
+wait 4
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 8
+lookat 652.423 54.520 631.577
+wait 4
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 8
+lookat 652.583 53.503 631.417
+wait 4
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 8
+lookat 652.646 52.453 631.354
+wait 4
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+cmd tp @s 655.5 52 631.5 facing 652.5 53.6 631.5
+every 1 p_
+wait 90
+every 0 p_
+log --- finger 3, seen close from where it was struck
+cmd tp @s 648.5 52 629.5 facing 650.6 53.8 631.6
+wait 10
+cmd tremor worldlair crack
+wait 30
+lookat 650.35 55.5 631.35
+wait 4
+hold attack 2
+wait 8
+lookat 650.35 54.5 631.35
+wait 4
+hold attack 2
+wait 8
+lookat 650.35 53.5 631.35
+wait 4
+hold attack 2
+wait 8
+lookat 650.35 52.5 631.35
+wait 4
+hold attack 2
+lookat 650.6 54.0 631.6
+every 1 q_
+wait 90
+every 0 q_
+log --- finger 1, seen at its root
+cmd tp @s 652.5 52 636.5 facing 652.1 53.6 633.4
+wait 10
+cmd tremor worldlair crack
+wait 30
+lookat 652.173 54.781 633.173
+wait 4
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 8
+lookat 652.519 53.789 633.519
+wait 4
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 8
+lookat 652.640 52.579 633.640
+wait 4
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+cmd tp @s 655.5 52 635.5
+lookat 652.4 53.2 633.4
+every 1 s_
+wait 90
+every 0 s_
+log --- the three stone claws round the heart
+cmd tp @s 656.5 52 636.5 facing 651.5 54.2 632.5
+wait 10
+screenshot a_claws
+cmd tp @s 646.5 52 628.5 facing 651.5 54.2 632.5
+wait 10
+screenshot a_claws_far_side
+cmd tremor worldlair list

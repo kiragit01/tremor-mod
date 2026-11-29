@@ -1,0 +1,92 @@
+# proto/hollowfix4, second run: 3. the twins' way round: the heart broken by hand, the walk round at a walk (events
+# walkway), the twin broken by hand aiming at its face toward its tunnel (aiming at its middle hit the rock over it);
+# 4. the grip: each boil struck from its own step, the freed heart broken by hand from its step, the vines where it
+# stood (w_, g_).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowfix4b.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud off
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd tremor hollow events twins round
+cmd tremor hollow events force twins grip
+log --- hollow: the twins' way round and the grip
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+log --- 3. the twins: the heart by hand, the walk round, the twin by hand
+cmd tremor hollow events go 1 sense 0
+cmd tremor hollow events face 1 sense
+wait 20
+hold attack 100
+cmd tremor hollow events walkway 1
+wait 78
+cmd tremor hollow events face 1 face
+wait 4
+screenshot w1_at_the_twin
+hold attack 100
+wait 10
+screenshot w2_twin_broken
+cmd tremor hollow events
+log --- 4. the grip: its boils burst, the freed heart broken, the vines
+cmd tremor hollow events go 2 boil1 0
+cmd tremor hollow events face 2 boil1
+wait 10
+hold attack 2
+wait 12
+hold attack 2
+wait 12
+hold attack 2
+wait 12
+hold attack 2
+wait 20
+cmd tremor hollow events go 2 boil2 0
+cmd tremor hollow events face 2 boil2
+wait 10
+hold attack 2
+wait 12
+hold attack 2
+wait 12
+hold attack 2
+wait 12
+hold attack 2
+wait 80
+cmd tremor hollow events
+cmd tremor hollow events go 2 answer 0
+cmd tremor hollow events face 2 answer
+wait 20
+screenshot g1_heart_free
+hold attack 110
+wait 30
+screenshot g2_vines
+wait 80
+screenshot g3_vines_later
+cmd tremor hollow events face 2 sense
+wait 10
+screenshot g4_vines_from_the_boil
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60

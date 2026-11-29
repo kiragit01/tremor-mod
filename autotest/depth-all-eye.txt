@@ -1,0 +1,26 @@
+# The first act's opening on normal on the merged branch, the view never turned: the creature swimming up, its eye
+# opening in the middle of the view, finding the player and holding on them (e, a frame every 10 ticks).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-all-eye.txt
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd difficulty peaceful
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd tremor depth autopilot off
+cmd tremor depth seed 5
+hud off
+cmd tremor depth enter
+waitfor 200 depth: VOID
+look 180 0
+waitfor 900 depth: APPROACH
+every 10 e
+waitfor 900 depth: LEAVE
+wait 120
+every 0 e
+cmd tremor depth leave
+wait 80
+quit

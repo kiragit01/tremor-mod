@@ -1,4 +1,4 @@
-# Two tremors near each other (1.1.0): both bumps are drawn at once; and with spawn.crowdDistance on, one gives way:
+# Two tremors near each other (1.1.0): both bumps are drawn at once; and with spawn.giveWayDistance on, one gives way:
 # it turns away from the other, hurries off and sinks into the ground over a few seconds, and is gone.
 waitchunks
 cmd gamemode spectator
@@ -10,8 +10,8 @@ wait 40
 waitchunks
 cmd fill 240 198 280 360 200 320 minecraft:stone
 cmd fill 240 201 280 360 206 320 minecraft:air
-config spawn.spacing 64
-config spawn.crowdDistance 0
+config spawn.distanceBetween 64
+config spawn.giveWayDistance 0
 log --- two tremors 76 blocks apart, nobody giving way: both drawn
 cmd tremor spawn 262 201 300
 cmd tremor spawn 338 201 300
@@ -22,7 +22,7 @@ wait 60
 screenshot 01_two
 cmd tremor info
 log --- crowding on: the younger, as calm, gives way
-config spawn.crowdDistance 100
+config spawn.giveWayDistance 100
 wait 25
 screenshot 02_yield_start
 wait 40

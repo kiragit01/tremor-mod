@@ -1,0 +1,143 @@
+# Trialfix, one answer at every door, Bob (see qa-mp-doors-alice.txt): while Alice is in each stage he calls the
+# ritual by command, throws eight shards (the ground must leave them), makes a pool and stands in its middle (it must
+# not take him) and asks the wasteland by command. Once she is out his eight shards call the ritual, and he logs out
+# in the middle of it: its huge one must go at once.
+cmd tremor status on
+render 10
+cmd gamemode creative
+waitchunks
+waitfor 12000 MARK field
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd execute in minecraft:overworld run tp @s 470.5 101 470.5 0 15
+wait 40
+waitchunks
+waitfor 2400 MARK a-wasteland
+log --- Bob knocks (wasteland)
+cmd tp @s 470.5 101 470.5 0 15
+cmd tremor ritual
+wait 20
+cmd tremor wasteland enter depth
+wait 20
+cmd item replace entity @s weapon.mainhand with tremor:tremor_shard 8
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+wait 100
+screenshot b_wasteland_shards_left
+cmd kill @e[type=item,distance=..10]
+cmd say MARK b-tried-wasteland
+waitfor 3600 MARK a-depth
+log --- Bob knocks (depth)
+cmd tp @s 470.5 101 470.5 0 15
+cmd tremor ritual
+wait 20
+cmd tremor wasteland enter depth
+wait 20
+cmd item replace entity @s weapon.mainhand with tremor:tremor_shard 8
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+wait 100
+screenshot b_depth_shards_left
+cmd kill @e[type=item,distance=..10]
+cmd tremor lair make
+wait 60
+cmd tp @s ~ ~ ~
+wait 100
+cmd tremor lair list
+cmd data get entity @s Dimension
+cmd tremor lair clear
+cmd tp @s 470.5 101 470.5 0 15
+wait 20
+cmd say MARK b-tried-depth
+waitfor 3600 MARK a-ending
+log --- Bob knocks (ending)
+cmd tp @s 470.5 101 470.5 0 15
+cmd tremor ritual
+wait 20
+cmd tremor wasteland enter depth
+wait 20
+cmd item replace entity @s weapon.mainhand with tremor:tremor_shard 8
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+wait 100
+screenshot b_ending_shards_left
+cmd kill @e[type=item,distance=..10]
+cmd tremor lair make
+wait 60
+cmd tp @s ~ ~ ~
+wait 100
+cmd tremor lair list
+cmd data get entity @s Dimension
+cmd tremor lair clear
+cmd tp @s 470.5 101 470.5 0 15
+wait 20
+cmd say MARK b-tried-ending
+waitfor 2400 MARK a-out
+log --- Bob: the trial is free again, eight shards
+cmd tremor lair clear
+cmd tp @s 470.5 101 470.5 0 15
+cmd item replace entity @s weapon.mainhand with tremor:tremor_shard 8
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+waitfor 1200 ritual: STILL
+waitfor 900 ritual: RISING
+wait 100
+cmd say MARK b-done
+log --- Bob logs out mid-ritual
+quit

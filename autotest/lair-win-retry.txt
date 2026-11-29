@@ -1,0 +1,107 @@
+# A win at the place of an old lair ends it wholly (the owner on build 1114n: taken through a full-grown lair's oil, he
+# died in the tunnels, went back into them by command from where he came to, on its stain, and won; the lair lived on,
+# its oil, its tremors, its leaves withering). Here: a lair grown to its last stage, a tree on its stain, into its oil
+# and taken, the run lost (left), then back into the Depth's tunnels by command from its stain 20 blocks off its middle
+# (more than the 12 a winner had to come within), won by the tunnels' pilot (seed 5), home by the belly's ending. Counted by
+# /clone filtered (into the deep stone, its count in the chat): the lair's oil, bed and crust before and after, the
+# crater's air, the trees' leaves before, after and 30 s after; its tremors by /tremor lair list; stills from its south.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lair-win-retry.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback true
+cmd gamerule doImmediateRespawn true
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doMobSpawning false
+cmd time set 5000
+cmd weather clear
+cmd difficulty easy
+config spawn.baseChance 0
+config ambush.enabled false
+config lair.stageMinutes 600
+config lair.riseSeconds 6
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 470 80 470 530 86 530 minecraft:stone
+cmd fill 470 87 470 530 93 530 minecraft:stone
+cmd fill 470 94 470 530 99 530 minecraft:stone
+cmd fill 470 100 470 530 100 530 minecraft:grass_block
+cmd fill 470 101 470 530 115 530 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor belly clear
+cmd tremor depth autopilot off
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+log --- a lair grown to its last stage, from a perch over its rim
+cmd tremor lair make 7
+cmd tp @s 500.5 112 520.5 180 30
+wait 40
+cmd tremor lair grow
+wait 100
+cmd tremor lair grow
+wait 100
+cmd tremor lair grow
+wait 100
+cmd tremor lair grow
+wait 300
+cmd execute positioned 514 0 500 positioned over motion_blocking_no_leaves run place feature minecraft:oak ~ ~ ~
+cmd execute positioned 500 0 486 positioned over motion_blocking_no_leaves run place feature minecraft:oak ~ ~ ~
+wait 20
+cmd tremor lair list
+screenshot l_alive
+log --- count: oil, leaves (the lair alive)
+cmd clone 488 84 488 512 102 512 505 -60 470 filtered tremor:oil
+cmd clone 484 100 484 516 114 516 470 -60 470 filtered #minecraft:leaves
+log --- into its oil: taken through it
+cmd gamemode survival
+cmd clear @s
+cmd tp @s 500.5 104 500.5 180 60
+waitfor 400 lair: SINK
+waitfor 600 wasteland: CALM
+cmd tremor lair list
+log --- the run lost: left
+cmd tremor wasteland leave
+wait 20
+cmd gamemode creative
+cmd execute positioned 480 0 500 positioned over motion_blocking_no_leaves run tp @s ~0.5 ~ ~0.5 90 0
+wait 120
+cmd tremor lair list
+cmd clone 484 100 484 516 114 516 470 -44 470 filtered #minecraft:leaves
+log --- back into the tunnels by command from its stain, 20 blocks off its middle
+cmd gamemode survival
+cmd tremor depth autopilot off
+cmd tremor depth pilot
+cmd tremor depth tunnels 5
+waitfor 6000 depth: (OUT|CAUGHT)|drowned|died
+log --- the belly's ending, home
+cmd tremor depth pilot
+release
+waitfor 1200 belly: SHORE
+wait 40
+cmd tremor belly ending leave
+waitfor 600 belly: HOME
+cmd tremor lair list
+waitfor 1200 lair: ENDING
+log --- after the win
+cmd gamemode creative
+cmd tremor lair list
+cmd clone 488 84 488 512 102 512 505 -40 470 filtered tremor:oil
+cmd clone 488 84 488 512 102 512 505 -20 470 filtered tremor:oil_bed
+cmd clone 488 84 488 512 102 512 505 -60 497 filtered tremor:oil_mass
+cmd clone 488 84 488 512 99 512 505 -40 497 filtered minecraft:air
+cmd clone 484 100 484 516 114 516 470 -28 470 filtered #minecraft:leaves
+cmd tp @s 500.5 112 520.5 180 30
+wait 40
+screenshot e_ending
+wait 600
+log --- 30 s on
+cmd tremor lair list
+cmd clone 484 100 484 516 114 516 470 -12 470 filtered #minecraft:leaves
+screenshot e_after
+wait 400
+cmd tremor lair list
+screenshot e_gone
+quit

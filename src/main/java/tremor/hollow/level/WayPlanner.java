@@ -112,6 +112,16 @@ public final class WayPlanner {
     private static final int START_GRACE = 2;
     /** Tries of each dead end. */
     private static final int BRANCH_TRIES = 3;
+    /**
+     * A side pocket for a cache ({@link Params#caches}): a fork of this many steps ending in a small chamber, so that
+     * going in and back costs a runner some 8 to 15 seconds...
+     */
+    static final int CACHE_MIN = 20;
+    static final int CACHE_MAX = 28;
+    /** ...whose end lies at least this far from the player's start and from every node (blocks, straight line)... */
+    static final double CACHE_CLEAR = 8;
+    /** ...tried this many times. */
+    private static final int CACHE_TRIES = 6;
     /** The length aimed at lies this many steps (at most a quarter of the range) over the shortest allowed. */
     private static final int SLACK = 3;
     /** The chamber of the node, and the small one at the end of a dead end: horizontal radius and height. */
@@ -119,6 +129,29 @@ public final class WayPlanner {
     private static final double CHAMBER_HEIGHT = 3.6;
     private static final double SMALL_RADIUS = 2.0;
     private static final double SMALL_HEIGHT = 3.0;
+    /** Two nodes lie at least this far apart (blocks, in a straight line): each in its own end of the hollow. */
+    public static final double NODE_APART = 25;
+    /**
+     * The nodes after the first are aimed round from it, evenly, give or take this much (radians), so that the ways
+     * spread raggedly, never as a regular star...
+     */
+    private static final double AIM_JITTER = 0.45;
+    /** ...a way leaving from a mouth or a place of the start within this much of its aim (radians)... */
+    private static final double AIM_SPREAD = 0.7;
+    /** ...and the node lies at least this share of the even angle round from every other one, or the try pays. */
+    private static final double MIN_GAP_SHARE = 0.5;
+    /**
+     * From this way on (the fourth: only a hollow of four hearts has one, the owner, 2026-11-26) a way is aimed into
+     * the widest gap left between the nodes before it, not round from the first: a way before often winds into the
+     * fourth's even place, and in the game the fourth then found no room in three of six hollows.
+     */
+    private static final int GAP_FROM = 3;
+    /** Tries of each way after the first: harder to fit among the ones before. */
+    private static final int MORE_TRIES = 2 * TRIES;
+    /** A way after the first may run next to the others for this many steps where it leaves. */
+    private static final int MORE_GRACE = 4;
+    /** A way after the first is dug only if its best try's penalty is under this (a few steps off at most). */
+    private static final double MORE_PENALTY = 200;
     private static final int[] DX = {1, 0, -1, 0};
     private static final int[] DZ = {0, 1, 0, -1};
 
@@ -130,13 +163,30 @@ public final class WayPlanner {
      * @param minStraight fewest blocks from the player to the node in a straight line
      * @param minBranches fewest dead ends
      * @param maxBranches most dead ends (at least {@code minBranches})
+     * @param nodes       nodes wanted, each with its own way from the player (at least 1); as many as fit are dug
+     * @param caches      side pockets wanted for caches, each a dead end of its own ({@value #CACHE_MIN}..{@value
+     *                    #CACHE_MAX} steps) off a way, its end {@value #CACHE_CLEAR} blocks or more from the start and
+     *                    the nodes; as many as fit are dug
      */
-    public record Params(int minLength, int maxLength, double minStraight, int minBranches, int maxBranches) {
+    public record Params(int minLength, int maxLength, double minStraight, int minBranches, int maxBranches,
+                         int nodes, int caches) {
         public Params {
             minLength = Math.max(1, minLength);
             maxLength = Math.max(minLength, maxLength);
             minBranches = Math.max(0, minBranches);
             maxBranches = Math.max(minBranches, maxBranches);
+            nodes = Math.max(1, nodes);
+            caches = Math.max(0, caches);
+        }
+
+        /** No caches. */
+        public Params(int minLength, int maxLength, double minStraight, int minBranches, int maxBranches, int nodes) {
+            this(minLength, maxLength, minStraight, minBranches, maxBranches, nodes, 0);
+        }
+
+        /** One node. */
+        public Params(int minLength, int maxLength, double minStraight, int minBranches, int maxBranches) {
+            this(minLength, maxLength, minStraight, minBranches, maxBranches, 1);
         }
     }
 
@@ -163,12 +213,23 @@ public final class WayPlanner {
      * @param stuck        places a player walks to and gets stuck in, the node out of reach, that are not the copy's
      *                     own pits ({@link WayPlanner#stuck}): 0 unless the best try of the way to the node left some
      *                     (the dead ends never do)
+     * @param nodes        every node, the first ({@code node}) included, in the order planned; {@code way} and
+     *                     {@code network} hold the ways to all of them
+     * @param lengths      steps from the player to each of them, with all dug
+     * @param wanted       nodes asked for ({@link Params#nodes}): more than {@code nodes} where no way fitted
+     * @param caches       where each side pocket for a cache ends (the feet of a player there), the pocket's own
+     *                     cells being in {@code network}; fewer than asked where none fitted
+     * @param cacheSteps   steps of each pocket from its fork to its end
+     * @param paths        the path of each way, from its mouth to its node, in the order of {@code nodes}
+     * @param pockets      every cell of the caches' pockets (to be kept open as the way is: a moving wall must not
+     *                     cut a cache off a moment after it was laid)
      */
     public record Plan(long node, Set<Long> carve, Set<Long> fill, Set<Long> way, Set<Long> network, int length,
                        double straight, double clearance, boolean covered, boolean throat, long mouth, int branches,
                        int fromStart, int decoys, List<Long> branchStarts, List<Long> branchEnds, int tries,
-                       int stuck) {
-        /** Writes the plan into the grid: the node is solid. */
+                       int stuck, List<Long> nodes, List<Integer> lengths, int wanted, List<Long> caches,
+                       List<Integer> cacheSteps, List<List<Long>> paths, Set<Long> pockets) {
+        /** Writes the plan into the grid: the nodes are solid. */
         public void applyTo(VoxelGrid grid) {
             for (long cell : carve) {
                 grid.carve(cell);
@@ -176,7 +237,9 @@ public final class WayPlanner {
             for (long cell : fill) {
                 grid.fill(cell);
             }
-            grid.fill(node);
+            for (long cell : nodes) {
+                grid.fill(cell);
+            }
         }
     }
 
@@ -193,7 +256,7 @@ public final class WayPlanner {
 
     /** Where a dead end starts. */
     private enum Kind {
-        FORK, START, DECOY
+        FORK, START, DECOY, CACHE
     }
 
     /** What some cells dug change around them: the cells to empty, and the floors, walls and seals to fill. */
@@ -232,7 +295,10 @@ public final class WayPlanner {
     private Walk near;
     /** The open space of the start ({@value #START_STEPS}), by the index of the cell in the grid. */
     private boolean[] startAir;
-    /** The cells of {@link #near} (indices of the grid): the start, where the way to the node walks back to. */
+    /**
+     * The cells of {@link #near} (indices of the grid): the start, where the way to the node walks back to (with
+     * several hearts, only those the player comes back up from, no pit of the copy).
+     */
     private int[] startCells;
     /** ...and the cells stood in along the way to the node: where a dead end walks back to. */
     private int[] returnCells;
@@ -246,7 +312,15 @@ public final class WayPlanner {
     private boolean[] lost;
     private boolean openGround;
     private int tries;
+    /** Tries of the way now planned. */
+    private int wayTries;
     private Try best;
+    /** The ways dug, the first ({@link #chosen}) first. */
+    private final List<Try> chosenWays = new ArrayList<>();
+    /** Ways after the first that found no room. */
+    private int missing;
+    /** Steps from the player to each node of {@link #chosenWays}, once all are dug. */
+    private final List<Integer> lengths = new ArrayList<>();
 
     /** The grid with all planned so far dug in it (the node's cell open). */
     private VoxelGrid grid;
@@ -267,6 +341,9 @@ public final class WayPlanner {
     private int decoys;
     private final List<Long> branchStarts = new ArrayList<>();
     private final List<Long> branchEnds = new ArrayList<>();
+    private final List<Long> cacheEnds = new ArrayList<>();
+    private final List<Integer> cacheSteps = new ArrayList<>();
+    private final Set<Long> pockets = new HashSet<>();
     /** Reused by the walks of {@link #stepsTo}, {@link #walksBack} and {@link #stuck}: all -1 between walks. */
     private int[] scratchDistance;
     private int[] scratchOrder;
@@ -355,18 +432,39 @@ public final class WayPlanner {
             natural[scratchOrder[i]] = scratchBack[scratchOrder[i]] < 0;
         }
         clear(reached, found);
+        if (params.nodes() > 1) {
+            // Several hearts: the ways walk back to where the player comes back up to, never into a pit of the copy
+            // (the foot of a crater's terraces), from which the other hearts are out of reach.
+            startCells = Arrays.stream(startCells).filter(cell -> !natural[cell]).toArray();
+        }
         phase = Phase.WAY;
     }
 
     private void tryWay() {
-        Try next = tryOfTheWay(tries++);
+        int slot = chosenWays.size() + missing;
+        Try next = tryOfTheWay(tries++, slot);
+        wayTries++;
         if (best == null || next.penalty() < best.penalty()) {
             best = next;
         }
-        if (best.penalty() > 0 && tries < TRIES) {
+        if (best.penalty() > 0 && wayTries < (slot == 0 ? TRIES : MORE_TRIES)) {
             return;
         }
-        commit(best);
+        if (slot == 0) {
+            commit(best);
+        } else if (best.penalty() < MORE_PENALTY) {
+            commitMore(best);
+        } else {
+            missing++; // no room for it: as many as fit
+        }
+        best = null;
+        wayTries = 0;
+        if (chosenWays.size() + missing < params.nodes()) {
+            return;
+        }
+        for (Try dug : chosenWays) {
+            lengths.add(chosenWays.size() == 1 ? dug.length() : stepsTo(grid, dug.node(), 4 * params.maxLength()));
+        }
         int count = params.minBranches() + random.nextInt(params.maxBranches() - params.minBranches() + 1);
         if (count > 0) {
             if (chosen.throat()) {
@@ -380,14 +478,21 @@ public final class WayPlanner {
         while (kinds.size() < count) {
             kinds.add(Kind.FORK);
         }
+        // The caches' pockets last, so that the dead ends before them are as without.
+        for (int i = 0; i < params.caches(); i++) {
+            kinds.add(Kind.CACHE);
+        }
         phase = Phase.BRANCHES;
     }
 
     private void tryBranch() {
         if (kind >= kinds.size()) {
-            plan = new Plan(chosen.node(), carve, fill, way, ways, chosen.length(), chosen.straight(),
+            plan = new Plan(chosen.node(), carve, fill, way, ways, lengths.get(0), chosen.straight(),
                     chosen.clearance(), chosen.covered(), chosen.throat(), chosen.path().get(0), branchEnds.size(),
-                    fromStart, decoys, List.copyOf(branchStarts), List.copyOf(branchEnds), tries, chosen.stuck());
+                    fromStart, decoys, List.copyOf(branchStarts), List.copyOf(branchEnds), tries, chosen.stuck(),
+                    chosenWays.stream().map(Try::node).toList(), List.copyOf(lengths), params.nodes(),
+                    List.copyOf(cacheEnds), List.copyOf(cacheSteps),
+                    chosenWays.stream().map(t -> List.copyOf(t.path())).toList(), Set.copyOf(pockets));
             phase = Phase.DONE;
             return;
         }
@@ -395,31 +500,53 @@ public final class WayPlanner {
         boolean dug = branch(kinds.get(kind), r);
         kindTries++;
         branchTries++;
-        if (dug || kindTries >= BRANCH_TRIES) {
+        if (dug || kindTries >= (kinds.get(kind) == Kind.CACHE ? CACHE_TRIES : BRANCH_TRIES)) {
             kind++;
             kindTries = 0;
             // One that could not be dug is made up for by another fork, while there are too few.
-            if (!dug && branchEnds.size() + kinds.size() - kind < params.minBranches()
+            if (!dug && kinds.get(kind - 1) != Kind.CACHE
+                    && branchEnds.size() + kinds.subList(kind, kinds.size()).stream().filter(k -> k != Kind.CACHE)
+                    .count() < params.minBranches()
                     && branchTries < BRANCH_TRIES * (params.maxBranches() + 2)) {
-                kinds.add(Kind.FORK);
+                kinds.add(kinds.size() - params.caches(), Kind.FORK); // before the caches' pockets, which come last
             }
         }
     }
 
-    /** One try of the way to the node (see the class comment). */
-    private Try tryOfTheWay(int n) {
+    /**
+     * One try of the way to the node (see the class comment); the way to the {@code slot}th node (from 0): after the
+     * first, on the grid with the ways before dug, aimed round from the first (from slot {@value #GAP_FROM} on, the
+     * fourth way, into the widest gap left).
+     */
+    private Try tryOfTheWay(int n, int slot) {
         Random r = new Random(LevelNoise.mix(seed + 0x9E3779B97F4A7C15L * (n + 1)));
+        VoxelGrid on = slot == 0 ? base : grid;
+        double aim = slot == 0 ? Double.NaN : (slot < GAP_FROM ? direction(chosen.node()) + slot * 2 * Math.PI
+                / params.nodes() : widestGap()) + (2 * r.nextDouble() - 1) * AIM_JITTER;
         int start = near.order()[0];
         boolean throat = false;
         if (openGround) {
             int mouth = pick(r, cell -> {
                 long at = key(base, cell);
                 double across = Math.hypot(CellKey.x(at) - x, CellKey.z(at) - z);
-                return across >= MOUTH_NEAR && across <= MOUTH_FAR && allowed(cell) && nearSurface(base, at);
+                return across >= MOUTH_NEAR && across <= MOUTH_FAR && allowed(cell) && nearSurface(base, at)
+                        && (slot == 0 || turn(direction(at), aim) <= AIM_SPREAD && clear(at, DECOY_CLEAR));
             });
             if (mouth >= 0) {
                 start = mouth;
                 throat = true;
+            }
+        }
+        if (!throat && slot > 0) {
+            // Out of the start toward its aim, if there is room for it there; else from the player's feet.
+            int leave = pick(r, cell -> {
+                long at = key(base, cell);
+                double across = Math.hypot(CellKey.x(at) - x, CellKey.z(at) - z);
+                return across >= START_NEAR && across <= START_FAR && allowed(cell)
+                        && turn(direction(at), aim) <= AIM_SPREAD;
+            });
+            if (leave >= 0) {
+                start = leave;
             }
         }
         long from = key(base, start);
@@ -428,15 +555,32 @@ public final class WayPlanner {
         int sz = CellKey.z(from);
         Set<Long> path = new HashSet<>();
         addPath(near, start, path);
+        if (slot > 0 && path.stream().anyMatch(fill::contains)) {
+            // The walk there on the copy as it was goes through a place a way before filled (the floor of a corridor
+            // along the roof of the start's tunnel), which would be kept open as the way and be shut: the walk as it
+            // is now instead.
+            Walk now = distances(grid, x, y, z, 2 * NEAR_STEPS);
+            if (now.distance()[start] >= 0) {
+                path.clear();
+                addPath(now, start, path);
+            }
+        }
         double mouth = Math.atan2(sz - z, sx - x);
-        double heading = throat ? mouth + (2 * r.nextDouble() - 1) * MOUTH_JITTER : r.nextDouble() * 2 * Math.PI;
+        double heading = throat ? mouth + (2 * r.nextDouble() - 1) * MOUTH_JITTER
+                : slot > 0 ? aim : r.nextDouble() * 2 * Math.PI;
         int range = params.maxLength() - params.minLength();
         int slack = Math.min(SLACK, range / 4);
         int target = params.minLength() + slack + r.nextInt(range - slack + 1);
         // The node is a step on from the end of the tunnel, in the chamber.
         int steps = Math.max(1, target - near.distance()[start] - 1);
-        Worm worm = new Worm(base, carvable, path, Set.of(), r.nextLong(), r);
-        Worm.Dig dig = worm.dig(sx, sy, sz, heading, steps, Worm.Slope.DEEP, 0);
+        Set<Long> beside = path;
+        if (slot > 0) {
+            beside = new HashSet<>(path);
+            beside.addAll(ways);
+        }
+        Worm worm = new Worm(on, carvable, beside, slot == 0 ? Set.of() : taken, r.nextLong(), r);
+        // A throat of its own keeps off the others from its mouth (as a decoy does); out of the start it may not.
+        Worm.Dig dig = worm.dig(sx, sy, sz, heading, steps, Worm.Slope.DEEP, slot == 0 || throat ? 0 : MORE_GRACE);
         long end = dig.end();
         int ex = CellKey.x(end);
         int ey = CellKey.y(end);
@@ -457,8 +601,11 @@ public final class WayPlanner {
         wayCells.remove(node);
         Set<Long> keep = new HashSet<>(wayCells);
         keep.add(node);
-        Changes changes = changes(base, cells, keep, node);
-        VoxelGrid trial = base.copy();
+        if (slot > 0) {
+            keep.addAll(ways);
+        }
+        Changes changes = changes(on, cells, keep, node);
+        VoxelGrid trial = on.copy();
         changes.applyTo(trial);
         trial.carve(node);
         int length = stepsTo(trial, node, 2 * params.maxLength() + 8);
@@ -470,11 +617,16 @@ public final class WayPlanner {
         boolean covered = cover(trial, chamber, cells, cover);
         // The node's cell is among the cells (the chamber's or the tunnel's end), open in the trial.
         boolean returns = walksBack(trial, from, cells, startCells, 2 * params.maxLength() + 8);
-        int stuck = length < 0 ? 0 : stuck(trial, node, null, null);
+        int stuck = length < 0 ? 0 : stuck(trial, node, slot == 0 ? null : lost, null);
         double penalty = (returns ? 0 : 2000) + (stuck == 0 ? 0 : 1500) + (covered ? 0 : 1000)
                 + 10 * Math.max(0, params.minStraight() - straight) + 10 * Math.max(0, CLEARANCE - clearance)
                 + 10 * (length < 0 ? 1000 : Math.max(0, params.minLength() - length)
                 + Math.max(0, length - params.maxLength()));
+        if (slot > 0) {
+            penalty += apart(trial, node);
+            // A walk out of the start still through a place a way before filled (its start not reached now): no way.
+            penalty += path.stream().anyMatch(fill::contains) ? 2000 : 0;
+        }
         return new Try(trial, changes, wayCells, cells, cover, node, length, straight, clearance, covered, throat,
                 mouth, dig.path(), stuck, penalty);
     }
@@ -482,6 +634,7 @@ public final class WayPlanner {
     /** The way to the node is chosen: it is dug into {@link #grid}, the dead ends go around it. */
     private void commit(Try chosen) {
         this.chosen = chosen;
+        chosenWays.add(chosen);
         grid = chosen.grid();
         carve.addAll(chosen.changes().carve());
         fill.addAll(chosen.changes().fill());
@@ -502,15 +655,85 @@ public final class WayPlanner {
         }
     }
 
+    /**
+     * What a try of a way after the first pays for its node: within {@link #NODE_APART} of another node (a lot), less
+     * than {@value #MIN_GAP_SHARE} of the even angle round from one, or a node before it left nearer than
+     * {@code minLength} steps by its way (a shortcut).
+     */
+    private double apart(VoxelGrid trial, long node) {
+        double penalty = 0;
+        double gap = MIN_GAP_SHARE * 2 * Math.PI / params.nodes();
+        for (Try other : chosenWays) {
+            long at = other.node();
+            double distance = Math.sqrt(square(CellKey.x(at) - CellKey.x(node)) + square(CellKey.y(at)
+                    - CellKey.y(node)) + square(CellKey.z(at) - CellKey.z(node)));
+            if (distance < NODE_APART) {
+                penalty += 3000 + 10 * (NODE_APART - distance);
+            }
+            penalty += 100 * Math.max(0, gap - turn(direction(node), direction(at)));
+            int steps = stepsTo(trial, at, 2 * params.maxLength() + 8);
+            penalty += 10 * (steps < 0 ? 1000 : Math.max(0, Math.min(params.minLength(), other.length()) - steps));
+        }
+        return penalty;
+    }
+
+    /** A way after the first is chosen: dug into {@link #grid} with the ones before. */
+    private void commitMore(Try more) {
+        chosenWays.add(more);
+        grid = more.grid();
+        fill.removeAll(more.changes().carve());
+        carve.addAll(more.changes().carve());
+        fill.addAll(more.changes().fill());
+        way.addAll(more.way());
+        ways.addAll(more.way());
+        ways.addAll(more.cells());
+        ways.add(more.node());
+        taken.addAll(ways);
+        taken.addAll(more.cover());
+        int from = returnCells.length;
+        returnCells = Arrays.copyOf(returnCells, from + more.path().size());
+        for (int i = 0; i < more.path().size(); i++) {
+            long cell = more.path().get(i);
+            returnCells[from + i] = grid.index(CellKey.x(cell), CellKey.y(cell), CellKey.z(cell));
+        }
+    }
+
+    /** The direction from the player to {@code cell}, horizontally (radians). */
+    private double direction(long cell) {
+        return Math.atan2(CellKey.z(cell) - z, CellKey.x(cell) - x);
+    }
+
+    /** The middle of the widest gap round the player between the nodes dug so far (radians). */
+    private double widestGap() {
+        double[] at = chosenWays.stream().mapToDouble(dug -> direction(dug.node())).sorted().toArray();
+        double widest = -1;
+        double middle = 0;
+        for (int i = 0; i < at.length; i++) {
+            double gap = (i + 1 < at.length ? at[i + 1] : at[0] + 2 * Math.PI) - at[i];
+            if (gap > widest) {
+                widest = gap;
+                middle = at[i] + gap / 2;
+            }
+        }
+        return middle;
+    }
+
+    /** How far apart two directions are (radians, 0..pi). */
+    private static double turn(double a, double b) {
+        return Math.abs(Math.IEEEremainder(a - b, 2 * Math.PI));
+    }
+
     /** One try of a dead end of the kind; true if it was dug. */
     private boolean branch(Kind what, Random r) {
-        List<Long> path = chosen.path();
+        boolean cache = what == Kind.CACHE;
+        List<Long> path = (what == Kind.FORK || cache) && chosenWays.size() > 1
+                ? chosenWays.get(r.nextInt(chosenWays.size())).path() : chosen.path();
         long start;
         double heading;
         int grace;
         Worm.Slope slope = Worm.Slope.LEVEL;
         switch (what) {
-            case FORK -> {
+            case FORK, CACHE -> {
                 int first = Math.min(FORK_FROM, path.size() - 1);
                 int last = Math.max(first, path.size() - 1 - FORK_TO);
                 int at = first + r.nextInt(last - first + 1);
@@ -556,14 +779,18 @@ public final class WayPlanner {
             }
             default -> throw new IllegalStateException();
         }
-        int steps = BRANCH_MIN + r.nextInt(BRANCH_MAX - BRANCH_MIN + 1);
+        int steps = cache ? CACHE_MIN + r.nextInt(CACHE_MAX - CACHE_MIN + 1)
+                : BRANCH_MIN + r.nextInt(BRANCH_MAX - BRANCH_MIN + 1);
         Worm worm = new Worm(grid, carvable, ways, taken, r.nextLong(), r);
         Worm.Dig dig = worm.dig(CellKey.x(start), CellKey.y(start), CellKey.z(start), heading, steps, slope, grace);
-        if (dig.steps() < BRANCH_MIN) {
+        if (dig.steps() < (cache ? CACHE_MIN : BRANCH_MIN)) {
+            return false;
+        }
+        if (cache && !clearOfStartAndNodes(dig.end())) {
             return false;
         }
         Set<Long> cells = new HashSet<>(dig.cells());
-        if (r.nextBoolean()) {
+        if (cache || r.nextBoolean()) {
             long end = dig.end();
             cells.addAll(worm.chamber(CellKey.x(end), CellKey.y(end), CellKey.z(end), SMALL_RADIUS, SMALL_HEIGHT, true,
                     dig.cells()));
@@ -573,9 +800,11 @@ public final class WayPlanner {
         Changes changes = changes(grid, cells, keep, null);
         VoxelGrid trial = grid.copy();
         changes.applyTo(trial);
-        if (stepsTo(trial, chosen.node(), chosen.length()) != chosen.length()) {
-            // A shortcut to the node (or, which should not be, the node cut off): not this one.
-            return false;
+        for (int i = 0; i < chosenWays.size(); i++) {
+            if (stepsTo(trial, chosenWays.get(i).node(), lengths.get(i)) != lengths.get(i)) {
+                // A shortcut to a node (or, which should not be, a node cut off): not this one.
+                return false;
+            }
         }
         if (stepsTo(trial, dig.end(), 4 * params.maxLength() + BRANCH_MAX) < 0) {
             // Cut off (sealed from where it starts, say): no dead end, just a hole in the rock.
@@ -596,11 +825,37 @@ public final class WayPlanner {
         fill.addAll(changes.fill());
         ways.addAll(cells);
         taken.addAll(cells);
+        if (cache) {
+            cacheEnds.add(dig.end());
+            cacheSteps.add(dig.steps());
+            pockets.addAll(cells);
+            return true;
+        }
         branchStarts.add(start);
         branchEnds.add(dig.end());
         fromStart += what == Kind.START ? 1 : 0;
         decoys += what == Kind.DECOY ? 1 : 0;
         return true;
+    }
+
+    /** Whether {@code cell} lies {@value #CACHE_CLEAR} blocks or more from the start and from every node. */
+    private boolean clearOfStartAndNodes(long cell) {
+        if (distance(cell, CellKey.of(x, y, z)) < CACHE_CLEAR) {
+            return false;
+        }
+        for (Try way : chosenWays) {
+            if (distance(cell, way.node()) < CACHE_CLEAR) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static double distance(long a, long b) {
+        double dx = CellKey.x(a) - CellKey.x(b);
+        double dy = CellKey.y(a) - CellKey.y(b);
+        double dz = CellKey.z(a) - CellKey.z(b);
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 
     // ---- the walk ----
@@ -1036,6 +1291,14 @@ public final class WayPlanner {
                 || Math.abs(Math.IEEEremainder(Math.atan2(cz - z, cx - x) - direction, 2 * Math.PI)) < apart) {
             return false;
         }
+        return clear(at, clear);
+    }
+
+    /** Whether no cell within {@code clear} blocks of {@code at} (a block under it to three over it) is taken. */
+    private boolean clear(long at, int clear) {
+        int cx = CellKey.x(at);
+        int cy = CellKey.y(at);
+        int cz = CellKey.z(at);
         for (int dy = -1; dy <= 3; dy++) {
             for (int dz = -clear; dz <= clear; dz++) {
                 for (int dx = -clear; dx <= clear; dx++) {
@@ -1067,7 +1330,9 @@ public final class WayPlanner {
 
     /**
      * Whether a way may start at the walk cell {@code cell}: the region allows it and the one above it (the player's
-     * feet and head), and both are dry (a tunnel from the bed of a lake would be sealed off from it).
+     * feet and head), and both are dry (a tunnel from the bed of a lake would be sealed off from it); with several
+     * hearts, not in a pit of the copy ({@link #natural}: a heart's way down there leaves the others out of reach, the
+     * owner, 2026-11-29: «и вверх я бы никак не забрался»).
      */
     private boolean allowed(int cell) {
         long key = key(base, cell);
@@ -1075,7 +1340,7 @@ public final class WayPlanner {
         int cy = CellKey.y(key);
         int cz = CellKey.z(key);
         return region.allows(cx, cy, cz) && region.allows(cx, cy + 1, cz) && base.dry(cx, cy, cz)
-                && base.dry(cx, cy + 1, cz);
+                && base.dry(cx, cy + 1, cz) && (params.nodes() == 1 || !natural[cell]);
     }
 
     private static long key(VoxelGrid grid, int cell) {

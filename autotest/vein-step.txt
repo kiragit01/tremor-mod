@@ -1,0 +1,150 @@
+# 1127: feet disturb a sleeper as a sound does (the owner, 2026-11-27: he meant the nests, and the web may carry a
+# step to the nearest one). The lairlook test bed (seed 21; mouth 545 101 610), asleep, with its sentries: the
+# player goes sneaking (no sound) along the way in from its second cave; a step onto a strand of the web reaches the
+# nearest sleeper (VEIN), which stirs and lets a small one out; it crawls to them and comes up beside them (v_up);
+# sneaking on 10 s more, no second answer (the web's wait is 20 s). Then the player is set down by knots 1 to 6
+# in turn and sneaks onto each: a floor knot answers (NEST, "steps on a sleeper's knot" in the log). Then its raid is run on to the node falling out (LOOSE): walking out along its way, no
+# answer any more.
+# Frames v_ every 4 ticks, w_ after the win.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vein-step.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd attribute @s minecraft:generic.knockback_resistance base set 1
+cmd tremor worldlair go cave 2
+hud on
+wait 60
+screenshot v_in
+lookat lair in
+every 4 v_
+log sneaking over the web: it carries nothing
+press forward+sneak
+wait 500
+release
+log walking: the sleepers near hear the steps (a sound), the web carries a step to one farther off (run 20261127-011058)
+press sneak
+cmd tremor worldlair go cave 2
+wait 20
+release
+lookat lair in
+press forward
+wait 300
+screenshot v_called
+wait 10
+release
+lookat lair mini
+waitmini 6 400
+screenshot v_up
+wait 60
+lookat lair off
+log walking on: no second answer before the web's wait
+lookat lair in
+press forward+jump
+wait 200
+release
+lookat lair off
+every 0 -
+wait 40
+log set down by the sleepers' knots in turn, sneaking onto each (no sound): one on a floor answers (NEST)
+wait 220
+press sneak
+cmd tremor worldlair go knot 1
+wait 10
+press forward+sneak
+wait 70
+screenshot v_knot1
+release
+wait 10
+press sneak
+cmd tremor worldlair go knot 2
+wait 10
+press forward+sneak
+wait 70
+screenshot v_knot2
+release
+wait 10
+press sneak
+cmd tremor worldlair go knot 3
+wait 10
+press forward+sneak
+wait 70
+screenshot v_knot3
+release
+wait 10
+press sneak
+cmd tremor worldlair go knot 4
+wait 10
+press forward+sneak
+wait 70
+screenshot v_knot4
+release
+wait 10
+press sneak
+cmd tremor worldlair go knot 5
+wait 10
+press forward+sneak
+wait 70
+screenshot v_knot5
+release
+wait 10
+press sneak
+cmd tremor worldlair go knot 6
+wait 10
+press forward+sneak
+wait 70
+screenshot v_knot6
+release
+wait 10
+log the lair won: no answer any more
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 99
+waitfor 1200 worldlair: LOOSE
+wait 400
+every 4 w_
+lookat lair out
+press forward+jump
+wait 300
+release
+lookat lair off
+every 0 -
+wait 20

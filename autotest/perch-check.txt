@@ -1,0 +1,148 @@
+# proto/perch, three of the owner's follow-ups in one run (setups from eat-check.txt and frenzy-build.txt).
+# r: the reach of a seeking hill: a tremor in AWAKENING standing still, armor stands at 3 blocks round its middle (the
+#    new awakening.catchDistance) and one at 8 (the old one); stills from the side and from above.
+# a: a seeking tremor comes at a player standing in the open, filmed from beside them (a*, ten frames a second); the
+#    log has "has reached Dev (D blocks away) in AWAKENING".
+# w: a player walled into a cell one block wide, three high (cobblestone walls one thick, a roof six thick: in a
+#    lower one a jump is too quiet to be heard), a seeking tremor
+#    three blocks off, within reach: no Awakening through the wall; it gnaws through first, then the Awakening (w*,
+#    from behind the player, a frame every half second).
+# f: a frenzy builds up to a player on a pillar 13 high; half way the player walks off along a bridge, then jumps
+#    (a teleport) to another pillar aside and lower; what it built grows on toward them, never a new pillar (f*, from
+#    behind the player, five frames a second; stills of the whole from the side). The log: "builds on toward the
+#    player at ... out of ...".
+# The Awakenings hang in a build-up of 600 s and are stopped by command; awakening.lethal false, no crater.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=perch-check.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 300.5 212.0 -900.5 180 38
+wait 40
+waitchunks
+cmd fill 240 194 -960 360 199 -840 minecraft:stone
+cmd fill 240 200 -960 360 200 -840 minecraft:grass_block
+cmd fill 240 201 -960 360 240 -840 minecraft:air
+config ambush.enabled false
+config spawn.giveWayDistance 0
+config awakening.craterRadius 0
+config awakening.lethal false
+config awakening.buildupSeconds 600
+config items.frenzyBuildupTicks 600
+cmd effect give @s minecraft:night_vision 99999 0 true
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:regeneration 99999 2 true
+cmd effect give @s minecraft:saturation 99999 0 true
+cmd clear @s
+hud off
+log --- r: a seeking hill standing, stands at 3 blocks round its middle (300.5 -879.5), one at 8
+cmd tremor spawn 300 200 -880
+cmd tremor stage awakening
+cmd tremor hold on
+cmd tremor ai off
+cmd summon armor_stand 303.5 201 -879.5 {NoGravity:1b,Invulnerable:1b,Rotation:[90f,0f]}
+cmd summon armor_stand 297.5 201 -879.5 {NoGravity:1b,Invulnerable:1b,Rotation:[90f,0f]}
+cmd summon armor_stand 300.5 201 -876.5 {NoGravity:1b,Invulnerable:1b,Rotation:[90f,0f]}
+cmd summon armor_stand 300.5 201 -882.5 {NoGravity:1b,Invulnerable:1b,Rotation:[90f,0f]}
+cmd summon armor_stand 308.5 201 -879.5 {NoGravity:1b,Invulnerable:1b,Rotation:[90f,0f]}
+cmd tp @s 300.5 206.0 -868.5 180 22
+wait 80
+cmd tremor info
+screenshot r_side
+cmd tp @s 300.5 218.0 -879.5 0 90
+wait 10
+screenshot r_above
+cmd tremor despawn all
+cmd kill @e[type=armor_stand]
+wait 20
+log --- a: a seeking hill comes at the player standing in the open (feet 300.5 -910.5), from the north
+cmd tp @s 300.5 201.0 -910.5 -90 12
+cmd gamemode survival
+wait 10
+cmd tremor spawn 300 200 -921
+cmd tremor stage awakening
+cmd tremor hold on
+view back
+wait 20
+every 2 a
+hold jump 20
+wait 200
+every 0 a
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+view first
+cmd gamemode spectator
+wait 40
+log --- w: walled into a cell one block wide, a seeking tremor three blocks off (its middle 276.5 -899.5)
+cmd effect give @s minecraft:invisibility 99999 0 true
+cmd fill 278 201 -901 280 209 -899 minecraft:cobblestone
+cmd fill 279 201 -900 279 203 -900 minecraft:air
+cmd tp @s 279.5 201.0 -899.5 90 15
+cmd gamemode survival
+wait 20
+cmd tremor spawn 276 200 -900
+cmd tremor stage awakening
+cmd tremor hold on
+wait 20
+hold jump 30
+cmd tremor info
+view back
+every 10 w
+wait 900
+every 0 w
+cmd tremor info
+view first
+log --- the cell from outside, west
+cmd gamemode spectator
+cmd tp @s 272.5 203.5 -899.5 270 20
+wait 20
+screenshot w_outside
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd kill @e[type=!player]
+wait 40
+log --- f: a frenzy at a cobblestone pillar; the player walks off along a bridge, then jumps to another pillar
+cmd fill 300 201 -940 300 213 -940 minecraft:cobblestone
+cmd fill 301 213 -940 308 213 -940 minecraft:cobblestone
+cmd fill 310 201 -946 310 208 -946 minecraft:cobblestone
+cmd tp @s 300.5 214.0 -939.5 90 50
+cmd gamemode survival
+cmd item replace entity @s weapon.mainhand with tremor:tremor_shard 1
+cmd tremor spawn 288 200 -940
+wait 20
+view back
+hold drop 2
+every 4 f
+wait 160
+log --- f: off along the bridge, east, the core half up
+cmd tp @s 300.5 214.0 -939.5 -90 40
+hold forward 30
+wait 100
+log --- f: a jump to the other pillar
+cmd tp @s 310.5 209.0 -945.5 -90 40
+wait 300
+every 0 f
+cmd tremor info
+view first
+log --- f: the whole from the side
+cmd gamemode spectator
+cmd tp @s 304.5 211.0 -918.5 180 18
+wait 20
+screenshot f_side_south
+cmd tp @s 330.5 213.0 -942.5 90 18
+wait 10
+screenshot f_side_east
+cmd tp @s 284.5 214.0 -946.5 -70 22
+wait 10
+screenshot f_side_west
+cmd tremor awaken stop
+cmd tremor despawn all
+wait 40
+hud on
+quit

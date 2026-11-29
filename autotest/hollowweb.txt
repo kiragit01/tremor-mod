@@ -1,0 +1,520 @@
+# The creature's web (HollowWeb): it lies over every way of the hollow, the arrival and the dead ends included, denser
+# round a heart; each beat's light runs out of the heart through it by way, so the way shows only in where it comes from.
+# Films (every tick = 20 fps), two hearts: a_ the arrival looking round; f_ before an underground fork over several beats;
+# d_ a dead end; m_ where the two hearts' regions meet; h_ round a heart; a still at the fork with the ground's copies
+# tinted (the web lies on them);
+# b_ breaking it, then 40 steps on toward the other heart, its fronts coming into the broken one's old region.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=hollowweb.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.heartBonusSeconds 10
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 40
+waitchunks
+cmd fill 266 186 -934 334 199 -866 minecraft:stone
+cmd fill 266 200 -934 334 200 -866 minecraft:grass_block
+cmd fill 266 201 -934 334 215 -866 minecraft:air
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd effect clear @s
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+hud off
+log --- film a: two hearts, the arrival, looking round
+cmd tremor hollow enter hearts 2
+wait 140
+cmd tremor hollow status
+pitch 35
+every 1 a_
+look 0 35
+wait 1
+look 3 35
+wait 1
+look 6 35
+wait 1
+look 9 35
+wait 1
+look 12 35
+wait 1
+look 15 35
+wait 1
+look 18 35
+wait 1
+look 21 35
+wait 1
+look 24 35
+wait 1
+look 27 35
+wait 1
+look 30 35
+wait 1
+look 33 35
+wait 1
+look 36 35
+wait 1
+look 39 35
+wait 1
+look 42 35
+wait 1
+look 45 35
+wait 1
+look 48 35
+wait 1
+look 51 35
+wait 1
+look 54 35
+wait 1
+look 57 35
+wait 1
+look 60 35
+wait 1
+look 63 35
+wait 1
+look 66 35
+wait 1
+look 69 35
+wait 1
+look 72 35
+wait 1
+look 75 35
+wait 1
+look 78 35
+wait 1
+look 81 35
+wait 1
+look 84 35
+wait 1
+look 87 35
+wait 1
+look 90 35
+wait 1
+look 93 35
+wait 1
+look 96 35
+wait 1
+look 99 35
+wait 1
+look 102 35
+wait 1
+look 105 35
+wait 1
+look 108 35
+wait 1
+look 111 35
+wait 1
+look 114 35
+wait 1
+look 117 35
+wait 1
+look 120 35
+wait 1
+look 123 35
+wait 1
+look 126 35
+wait 1
+look 129 35
+wait 1
+look 132 35
+wait 1
+look 135 35
+wait 1
+look 138 35
+wait 1
+look 141 35
+wait 1
+look 144 35
+wait 1
+look 147 35
+wait 1
+look 150 35
+wait 1
+look 153 35
+wait 1
+look 156 35
+wait 1
+look 159 35
+wait 1
+look 162 35
+wait 1
+look 165 35
+wait 1
+look 168 35
+wait 1
+look 171 35
+wait 1
+look 174 35
+wait 1
+look 177 35
+wait 1
+look 180 35
+wait 1
+look 183 35
+wait 1
+look 186 35
+wait 1
+look 189 35
+wait 1
+look 192 35
+wait 1
+look 195 35
+wait 1
+look 198 35
+wait 1
+look 201 35
+wait 1
+look 204 35
+wait 1
+look 207 35
+wait 1
+look 210 35
+wait 1
+look 213 35
+wait 1
+look 216 35
+wait 1
+look 219 35
+wait 1
+look 222 35
+wait 1
+look 225 35
+wait 1
+look 228 35
+wait 1
+look 231 35
+wait 1
+look 234 35
+wait 1
+look 237 35
+wait 1
+look 240 35
+wait 1
+look 243 35
+wait 1
+look 246 35
+wait 1
+look 249 35
+wait 1
+look 252 35
+wait 1
+look 255 35
+wait 1
+look 258 35
+wait 1
+look 261 35
+wait 1
+look 264 35
+wait 1
+look 267 35
+wait 1
+look 270 35
+wait 1
+look 273 35
+wait 1
+look 276 35
+wait 1
+look 279 35
+wait 1
+look 282 35
+wait 1
+look 285 35
+wait 1
+look 288 35
+wait 1
+look 291 35
+wait 1
+look 294 35
+wait 1
+look 297 35
+wait 1
+look 300 35
+wait 1
+look 303 35
+wait 1
+look 306 35
+wait 1
+look 309 35
+wait 1
+look 312 35
+wait 1
+look 315 35
+wait 1
+look 318 35
+wait 1
+look 321 35
+wait 1
+look 324 35
+wait 1
+look 327 35
+wait 1
+look 330 35
+wait 1
+look 333 35
+wait 1
+look 336 35
+wait 1
+look 339 35
+wait 1
+look 342 35
+wait 1
+look 345 35
+wait 1
+look 348 35
+wait 1
+look 351 35
+wait 1
+look 354 35
+wait 1
+look 357 35
+wait 1
+look 360 35
+wait 1
+every 0 -
+screenshot still_arrival
+log --- film f: before the first fork with a dead end, several beats
+cmd tremor hollow walk 20
+wait 3
+cmd tremor hollow fork 3
+wait 3
+pitch 30
+every 1 f_
+wait 140
+every 0 -
+screenshot still_fork
+tint on
+wait 2
+screenshot still_fork_tint
+tint off
+log --- film d: a dead end
+cmd tremor hollow walk deadend 4
+wait 3
+pitch 30
+every 1 d_
+wait 120
+every 0 -
+screenshot still_deadend
+log --- film m: where the two hearts' regions meet
+cmd tremor hollow walk between 4
+wait 3
+pitch 25
+every 1 m_
+wait 160
+every 0 -
+screenshot still_meet
+log --- film h: round the nearest heart
+pitch off
+cmd tremor hollow walk 1000
+wait 5
+pitch 20
+every 1 h_
+look 0 20
+wait 1
+look 4 20
+wait 1
+look 8 20
+wait 1
+look 12 20
+wait 1
+look 16 20
+wait 1
+look 20 20
+wait 1
+look 24 20
+wait 1
+look 28 20
+wait 1
+look 32 20
+wait 1
+look 36 20
+wait 1
+look 40 20
+wait 1
+look 44 20
+wait 1
+look 48 20
+wait 1
+look 52 20
+wait 1
+look 56 20
+wait 1
+look 60 20
+wait 1
+look 64 20
+wait 1
+look 68 20
+wait 1
+look 72 20
+wait 1
+look 76 20
+wait 1
+look 80 20
+wait 1
+look 84 20
+wait 1
+look 88 20
+wait 1
+look 92 20
+wait 1
+look 96 20
+wait 1
+look 100 20
+wait 1
+look 104 20
+wait 1
+look 108 20
+wait 1
+look 112 20
+wait 1
+look 116 20
+wait 1
+look 120 20
+wait 1
+look 124 20
+wait 1
+look 128 20
+wait 1
+look 132 20
+wait 1
+look 136 20
+wait 1
+look 140 20
+wait 1
+look 144 20
+wait 1
+look 148 20
+wait 1
+look 152 20
+wait 1
+look 156 20
+wait 1
+look 160 20
+wait 1
+look 164 20
+wait 1
+look 168 20
+wait 1
+look 172 20
+wait 1
+look 176 20
+wait 1
+look 180 20
+wait 1
+look 184 20
+wait 1
+look 188 20
+wait 1
+look 192 20
+wait 1
+look 196 20
+wait 1
+look 200 20
+wait 1
+look 204 20
+wait 1
+look 208 20
+wait 1
+look 212 20
+wait 1
+look 216 20
+wait 1
+look 220 20
+wait 1
+look 224 20
+wait 1
+look 228 20
+wait 1
+look 232 20
+wait 1
+look 236 20
+wait 1
+look 240 20
+wait 1
+look 244 20
+wait 1
+look 248 20
+wait 1
+look 252 20
+wait 1
+look 256 20
+wait 1
+look 260 20
+wait 1
+look 264 20
+wait 1
+look 268 20
+wait 1
+look 272 20
+wait 1
+look 276 20
+wait 1
+look 280 20
+wait 1
+look 284 20
+wait 1
+look 288 20
+wait 1
+look 292 20
+wait 1
+look 296 20
+wait 1
+look 300 20
+wait 1
+look 304 20
+wait 1
+look 308 20
+wait 1
+look 312 20
+wait 1
+look 316 20
+wait 1
+look 320 20
+wait 1
+look 324 20
+wait 1
+look 328 20
+wait 1
+look 332 20
+wait 1
+look 336 20
+wait 1
+look 340 20
+wait 1
+look 344 20
+wait 1
+look 348 20
+wait 1
+look 352 20
+wait 1
+look 356 20
+wait 1
+look 360 20
+wait 1
+every 0 -
+screenshot still_heart
+pitch off
+cmd tremor hollow walk 1000
+wait 5
+log --- film b: breaking it, its light drains into it; then on toward the other heart
+every 1 b_
+hold attack 90
+wait 40
+log --- on toward the other heart, into the broken one's old region: its fronts come in from the next beats
+cmd tremor hollow walk 40
+wait 3
+pitch 25
+wait 240
+every 0 -
+screenshot still_after
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 100
+quit

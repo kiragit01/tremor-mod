@@ -18,8 +18,7 @@ class WayPlannerTest {
      * The region of the game around a player at the origin: the copy is 32 blocks around and 24 above and below, the
      * planning keeps a quarter of its radius from the round edge and 3 blocks from its top and bottom.
      */
-    private static final VoxelGrid.Region GAME = (x, y, z) -> square(x + 0.5) + square(z + 0.5) <= 24 * 24
-            && Math.abs(y) <= 21;
+    private static final VoxelGrid.Region GAME = game(32);
     /** The defaults of the config. */
     private static final WayPlanner.Params DEFAULTS = new WayPlanner.Params(40, 60, 12, 3, 5);
 
@@ -27,9 +26,20 @@ class WayPlannerTest {
         return v * v;
     }
 
+    /** The region of the game for a copy {@code r} blocks around (as {@link #GAME} for 32). */
+    private static VoxelGrid.Region game(int r) {
+        double inner = r - Math.max(4, r / 4.0);
+        return (x, y, z) -> square(x + 0.5) + square(z + 0.5) <= inner * inner && Math.abs(y) <= 21;
+    }
+
     /** Solid rock of the game's snapshot around a player at the origin: 32 blocks around, 20 below, 12 above. */
     private static VoxelGrid gameRock() {
-        return new VoxelGrid(-32, -20, -32, 32, 12, 32);
+        return gameRock(32);
+    }
+
+    /** The same for a copy {@code r} blocks around. */
+    private static VoxelGrid gameRock(int r) {
+        return new VoxelGrid(-r, -20, -r, r, 12, r);
     }
 
     private static VoxelGrid rock() {
@@ -48,16 +58,26 @@ class WayPlannerTest {
 
     /** A 1x2 tunnel along x through the player at the origin, widened into the cave of the game. */
     private static VoxelGrid widenedTunnel(long seed) {
-        VoxelGrid grid = gameRock();
-        open(grid, -32, 0, 0, 32, 1, 0);
-        Widening.cave(grid, GAME, 0, 0, 0, 8, 6, seed).applyTo(grid);
+        return widenedTunnel(seed, 32);
+    }
+
+    /** The same in a copy {@code r} blocks around. */
+    private static VoxelGrid widenedTunnel(long seed, int r) {
+        VoxelGrid grid = gameRock(r);
+        open(grid, -r, 0, 0, r, 1, 0);
+        Widening.cave(grid, game(r), 0, 0, 0, 8, 6, seed).applyTo(grid);
         return grid;
     }
 
     /** Flat open ground: the player at the origin stands on it under the sky. */
     private static VoxelGrid field() {
-        VoxelGrid grid = gameRock();
-        open(grid, -32, 0, -32, 32, 12, 32);
+        return field(32);
+    }
+
+    /** The same in a copy {@code r} blocks around. */
+    private static VoxelGrid field(int r) {
+        VoxelGrid grid = gameRock(r);
+        open(grid, -r, 0, -r, r, 12, r);
         return grid;
     }
 
@@ -484,9 +504,14 @@ class WayPlannerTest {
 
     /** Ground over {@code y < surface(x, z)} in the game's grid; the rest open. */
     private static VoxelGrid ground(java.util.function.IntBinaryOperator surface) {
-        VoxelGrid grid = gameRock();
-        for (int z = -32; z <= 32; z++) {
-            for (int x = -32; x <= 32; x++) {
+        return ground(surface, 32);
+    }
+
+    /** The same in a copy {@code r} blocks around. */
+    private static VoxelGrid ground(java.util.function.IntBinaryOperator surface, int r) {
+        VoxelGrid grid = gameRock(r);
+        for (int z = -r; z <= r; z++) {
+            for (int x = -r; x <= r; x++) {
                 for (int y = surface.applyAsInt(x, z); y <= 12; y++) {
                     grid.set(x, y, z, VoxelGrid.OPEN);
                 }
@@ -743,5 +768,213 @@ class WayPlannerTest {
         assertFalse(WayPlanner.nearSurface(grid, 0, 0, 0), "under four");
         // A cave: rock up to the top of the grid.
         assertFalse(WayPlanner.nearSurface(widenedTunnel(1), 0, 0, 0));
+    }
+
+    /**
+     * Several nodes (a hollow of merged tremors): each with its own way from the player, in the usual length, all
+     * under the ground, at least {@link WayPlanner#NODE_APART} apart and well spread round the player; as many as fit,
+     * at least one. The places that had room for fewer are counted (the report tells how many).
+     */
+    /**
+     * Steps on foot of the clean run to all of {@code nodes} in {@code grid} (all open) from the player at the origin:
+     * the best order, each next one walked to from the one just broken.
+     */
+    private static int tour(VoxelGrid grid, List<Long> nodes) {
+        int n = nodes.size();
+        int[][] between = new int[n + 1][n];
+        for (int from = 0; from <= n; from++) {
+            long at = from == n ? CellKey.of(0, 0, 0) : nodes.get(from);
+            WayPlanner.Walk walk = WayPlanner.distances(grid, CellKey.x(at), CellKey.y(at), CellKey.z(at), 1000);
+            for (int to = 0; to < n; to++) {
+                between[from][to] = distance(walk, nodes.get(to));
+            }
+        }
+        return tour(between, n, new boolean[n], n);
+    }
+
+    /** The fewest steps on from {@code from} (the start: {@code n}) to every node not {@code seen} yet. */
+    private static int tour(int[][] between, int from, boolean[] seen, int left) {
+        if (left == 0) {
+            return 0;
+        }
+        int best = Integer.MAX_VALUE / 2;
+        for (int to = 0; to < seen.length; to++) {
+            if (!seen[to]) {
+                seen[to] = true;
+                best = Math.min(best, between[from][to] + tour(between, to, seen, left - 1));
+                seen[to] = false;
+            }
+        }
+        return best;
+    }
+
+    @Test
+    void severalNodesLieInDifferentEndsEachWithItsOwnWay() {
+        int plans = 0;
+        int short_ = 0;
+        int shortOfMore = 0;
+        StringBuilder tours = new StringBuilder();
+        StringBuilder fewer = new StringBuilder();
+        for (int nodes = 2; nodes <= HeartClock.MAX_HEARTS; nodes++) {
+            WayPlanner.Params params = new WayPlanner.Params(40, 60, 12, 3, 5, nodes);
+            // The copy of the game for that many hearts: wider for three and four (HeartClock.radius).
+            int r = HeartClock.radius(32, nodes);
+            VoxelGrid.Region region = game(r);
+            for (long seed = 0; seed < 8; seed++) {
+                VoxelGrid hills = ground((x, z) -> (int) Math.round(4 * Math.sin(x / 7.0) * Math.cos(z / 9.0)), r);
+                VoxelGrid[] grids = {widenedTunnel(seed, r), field(r), hills};
+                for (int g = 0; g < grids.length; g++) {
+                    VoxelGrid grid = grids[g];
+                    String what = new String[] {"tunnel", "field", "hills"}[g] + ", " + nodes + " nodes, seed " + seed;
+                    WayPlanner.Plan plan = WayPlanner.plan(grid, region, 0, 0, 0, params, seed);
+                    plans++;
+                    VoxelGrid dug = check(grid, region, plan, what);
+                    assertEquals(nodes, plan.wanted());
+                    assertTrue(plan.nodes().size() >= 1 && plan.nodes().size() <= nodes, what);
+                    assertEquals(plan.node(), (long) plan.nodes().get(0), what);
+                    if (plan.nodes().size() < nodes) {
+                        short_++;
+                        shortOfMore += nodes >= 3 ? 1 : 0;
+                        fewer.append(" ").append(what).append(" (").append(plan.nodes().size()).append(")");
+                    }
+                    VoxelGrid reach = dug.copy();
+                    plan.nodes().forEach(reach::carve);
+                    WayPlanner.Walk walk = WayPlanner.distances(reach, 0, 0, 0, 400);
+                    for (int i = 0; i < plan.nodes().size(); i++) {
+                        long node = plan.nodes().get(i);
+                        assertFalse(open(dug, node), what + ": the node is not placed");
+                        assertFalse(plan.way().contains(node), what);
+                        assertEquals((int) plan.lengths().get(i), distance(walk, node), what + ": steps to node " + i);
+                        // A way after the first is dug only a few steps off the usual length.
+                        assertTrue(plan.lengths().get(i) >= 40 - 15 && plan.lengths().get(i) <= 60 + 15,
+                                what + ": node " + i + " is " + plan.lengths().get(i) + " steps away");
+                        for (int j = 0; j < i; j++) {
+                            long other = plan.nodes().get(j);
+                            double apart = Math.sqrt(square(CellKey.x(node) - CellKey.x(other))
+                                    + square(CellKey.y(node) - CellKey.y(other))
+                                    + square(CellKey.z(node) - CellKey.z(other)));
+                            assertTrue(apart >= WayPlanner.NODE_APART, what + ": nodes " + j + " and " + i + " "
+                                    + apart + " apart");
+                        }
+                    }
+                    tours.append(String.format(java.util.Locale.ROOT, "%n  %s: %d hearts, %s steps to each, %d steps "
+                            + "to all in the best order", what, plan.nodes().size(), plan.lengths(), tour(reach,
+                            plan.nodes())));
+                }
+            }
+        }
+        System.out.println("Several nodes: " + short_ + " of " + plans + " places had room for fewer:" + fewer
+                + "%nThe clean runs:".formatted() + tours);
+        assertTrue(short_ <= plans / 4, short_ + " of " + plans + " places had room for fewer nodes:" + fewer);
+        // Three and four hearts, in their wider copy, all of them: none of these 48 places short (in the 65-block copy
+        // 36 of 64 such places had room for all four, in the 81-block one 64 of 64; three were short in 4 of 24).
+        assertTrue(shortOfMore <= 1, shortOfMore + " of 48 places had room for fewer than three or four:" + fewer);
+    }
+
+    /**
+     * Several hearts by an old crater (the owner, 2026-11-29: one heart's way at the crater's bottom, the other's on
+     * top, «и вверх я бы никак не забрался»): the crater's terraces drop two blocks each, walked down but never up. No
+     * way may set out from down there: from every heart the player walks back to where they came in, and on to the rest.
+     */
+    @Test
+    void byACraterEveryHeartWalksBackToTheStart() {
+        for (int nodes = 2; nodes <= 3; nodes++) {
+            for (long seed = 0; seed < 12; seed++) {
+                VoxelGrid crater = field();
+                for (int z = -14; z <= 14; z++) {
+                    for (int x = 2; x <= 30; x++) {
+                        double d = Math.hypot(x - 16, z);
+                        if (d < 14) {
+                            open(crater, x, -2 * (1 + (int) ((14 - d) / 3)), z, x, -1, z);
+                        }
+                    }
+                }
+                String what = "crater, " + nodes + " nodes, seed " + seed;
+                WayPlanner.Plan plan = WayPlanner.plan(crater, GAME, 0, 0, 0,
+                        new WayPlanner.Params(40, 60, 12, 3, 5, nodes), seed);
+                VoxelGrid reach = check(crater, GAME, plan, what);
+                plan.nodes().forEach(reach::carve);
+                boolean[] home = WalkBack.to(reach, List.of(CellKey.of(0, 0, 0)));
+                WayPlanner.Walk walk = WayPlanner.distances(reach, 0, 0, 0, 400);
+                for (long node : plan.nodes()) {
+                    assertTrue(distance(walk, node) > 0, what + ": no way to the heart at " + text(node));
+                    assertTrue(home[reach.index(CellKey.x(node), CellKey.y(node), CellKey.z(node))],
+                            what + ": no way back up from the heart at " + text(node));
+                }
+            }
+        }
+    }
+
+    /**
+     * Three hearts at a nightmare's lengths (its nodes half as far again, 60 to 90 steps: a frenzy over three shards
+     * makes such a hollow) in their wider copy: all three in every place but one at most (in the 65-block copy 17 of
+     * these 24 places had room for two only).
+     */
+    @Test
+    void threeHeartsOfANightmareFitTheirCopy() {
+        int r = HeartClock.radius(32, 3);
+        int short_ = 0;
+        for (long seed = 0; seed < 8; seed++) {
+            VoxelGrid hills = ground((x, z) -> (int) Math.round(4 * Math.sin(x / 7.0) * Math.cos(z / 9.0)), r);
+            for (VoxelGrid grid : new VoxelGrid[] {widenedTunnel(seed, r), field(r), hills}) {
+                WayPlanner.Plan plan = WayPlanner.plan(grid, game(r), 0, 0, 0,
+                        new WayPlanner.Params(60, 90, 12, 3, 5, 3), seed);
+                short_ += plan.nodes().size() < 3 ? 1 : 0;
+            }
+        }
+        assertTrue(short_ <= 1, short_ + " of 24 places had room for fewer than three");
+    }
+
+    @Test
+    void cachePocketsAreDeadEndsOfTheirOwnClearOfTheStartAndTheHearts() {
+        int places = 0;
+        int withNone = 0;
+        int pockets = 0;
+        StringBuilder steps = new StringBuilder();
+        for (int nodes = 1; nodes <= 2; nodes++) {
+            for (long seed = 0; seed < 6; seed++) {
+                VoxelGrid hills = ground((x, z) -> (int) Math.round(4 * Math.sin(x / 7.0) * Math.cos(z / 9.0)));
+                VoxelGrid[] grids = {widenedTunnel(seed), field(), hills};
+                for (int g = 0; g < grids.length; g++) {
+                    String what = new String[] {"tunnel", "field", "hills"}[g] + ", " + nodes + " nodes, seed " + seed;
+                    WayPlanner.Plan without = WayPlanner.plan(grids[g].copy(), GAME, 0, 0, 0,
+                            new WayPlanner.Params(40, 60, 12, 3, 5, nodes, 0), seed);
+                    WayPlanner.Plan plan = WayPlanner.plan(grids[g], GAME, 0, 0, 0,
+                            new WayPlanner.Params(40, 60, 12, 3, 5, nodes, 2), seed);
+                    places++;
+                    VoxelGrid dug = check(grids[g], GAME, plan, what);
+                    // The pockets come last: the hearts, their ways and the dead ends are as without them.
+                    assertEquals(without.nodes(), plan.nodes(), what);
+                    assertEquals(without.lengths(), plan.lengths(), what);
+                    assertEquals(without.branchEnds(), plan.branchEnds(), what);
+                    assertTrue(plan.caches().size() <= 2, what);
+                    withNone += plan.caches().isEmpty() ? 1 : 0;
+                    WayPlanner.Walk walk = WayPlanner.distances(dug, 0, 0, 0, 400);
+                    for (int i = 0; i < plan.caches().size(); i++) {
+                        long end = plan.caches().get(i);
+                        pockets++;
+                        steps.append(" ").append(plan.cacheSteps().get(i));
+                        assertFalse(plan.way().contains(end), what + ": a pocket on the way to a heart");
+                        assertTrue(plan.network().contains(end), what);
+                        assertTrue(open(dug, end), what);
+                        assertTrue(distance(walk, end) >= 0, what + ": a pocket not walked to");
+                        assertTrue(plan.cacheSteps().get(i) >= WayPlanner.CACHE_MIN
+                                && plan.cacheSteps().get(i) <= WayPlanner.CACHE_MAX, what);
+                        List<Long> near = new ArrayList<>(plan.nodes());
+                        near.add(CellKey.of(0, 0, 0));
+                        for (long other : near) {
+                            double apart = Math.sqrt(square(CellKey.x(end) - CellKey.x(other))
+                                    + square(CellKey.y(end) - CellKey.y(other))
+                                    + square(CellKey.z(end) - CellKey.z(other)));
+                            assertTrue(apart >= WayPlanner.CACHE_CLEAR, what + ": a pocket " + apart + " from "
+                                    + CellKey.x(other) + " " + CellKey.y(other) + " " + CellKey.z(other));
+                        }
+                    }
+                }
+            }
+        }
+        System.out.println("Cache pockets: " + pockets + " in " + places + " places (" + withNone
+                + " with none), steps:" + steps);
+        assertTrue(withNone <= places / 6, withNone + " of " + places + " places had no pocket");
     }
 }

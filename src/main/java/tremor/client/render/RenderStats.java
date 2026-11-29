@@ -44,6 +44,28 @@ public final class RenderStats {
         nanos += frameNanos;
         copies += frameCopies;
         vertices += frameVertices;
+        worst = Math.max(worst, frameNanos);
+    }
+
+    /** The longest single frame of {@link #record}, and the named parts of its time ({@link #part}), in order. */
+    private static long worst;
+    private static final java.util.Map<String, long[]> parts = new java.util.LinkedHashMap<>();
+
+    /** Of a recorded frame's time, the part spent on {@code name} (a renderer's own breakdown, for a bench). */
+    public static void part(String name, long partNanos) {
+        long[] sum = parts.computeIfAbsent(name, k -> new long[2]);
+        sum[0] += partNanos;
+        sum[1] = Math.max(sum[1], partNanos);
+    }
+
+    /** The longest recorded frame (ms) and each part's average over the recorded frames with its longest (ms). */
+    public static String breakdown() {
+        StringBuilder out = new StringBuilder(String.format(java.util.Locale.ROOT, "worst frame %.2f ms", worst / 1e6));
+        for (java.util.Map.Entry<String, long[]> p : parts.entrySet()) {
+            out.append(String.format(java.util.Locale.ROOT, " | %s %.3f (worst %.2f)", p.getKey(),
+                    frames == 0 ? 0 : p.getValue()[0] / 1e6 / frames, p.getValue()[1] / 1e6));
+        }
+        return out.toString();
     }
 
     /** Of {@link #nanos}: the part spent handing the drawn vertices to the GPU (the batches ended). */
@@ -67,6 +89,25 @@ public final class RenderStats {
     /** Average of {@link #recordPrepare} over the recorded frames, ms. */
     public static double avgPrepareMillis() {
         return frames == 0 ? 0 : prepare / 1e6 / frames;
+    }
+
+    /** Of the recorded frames: ground columns whose height was worked out, and columns drawn raised. */
+    private static long evaluated, raised;
+
+    /** Columns of the frame's ground whose height was evaluated, and the columns of the frame drawn raised. */
+    public static void recordColumns(int frameEvaluated, int frameRaised) {
+        evaluated += frameEvaluated;
+        raised += frameRaised;
+    }
+
+    /** Average of {@link #recordColumns}' first count over the recorded frames. */
+    public static double avgEvaluated() {
+        return frames == 0 ? 0 : (double) evaluated / frames;
+    }
+
+    /** Average of {@link #recordColumns}' second count over the recorded frames. */
+    public static double avgRaised() {
+        return frames == 0 ? 0 : (double) raised / frames;
     }
 
     /** Called once per frame with the interpolated bump centre that frame was drawn with. */
@@ -107,8 +148,12 @@ public final class RenderStats {
     }
 
     public static void reset() {
+        worst = 0;
+        parts.clear();
         prepare = 0;
         upload = 0;
+        evaluated = 0;
+        raised = 0;
         frames = 0;
         nanos = 0;
         copies = 0;

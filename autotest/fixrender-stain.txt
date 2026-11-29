@@ -1,0 +1,445 @@
+# The stain of a lair seen from the air, the way the owner came on it: taken into the trial at a place among birches
+# in the ordinary world, killed there by the wave (a real death), respawned at a spawn point 180 blocks off, then
+# flown in creative to the place, where the pool has become a lair. Films: a_ the flight to the place (a frame every
+# 4 ticks), t_ the camera turning on the spot over it, w_ carried sideways past it; stills lair1_N just after the
+# death, lair2_N grown to its second stage (the crater, the heaps), u_ turning over that. The stain must lie on the
+# ground in every frame, wherever the camera is and looks.
+# With Iris among the mods (run-autotest/mods; the owner's game has Iris and Sodium, shaders on or off) the game's
+# own buffers are drawn late, at the game's own time: there the stain hung in the air, turned twice by the camera.
+# Run on a fresh world: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=fixrender-stain.txt
+cmd tremor status on
+render 12
+cmd gamemode creative
+# Where a killed player comes back: the world's spawn point, put 180 blocks north of the place (his own was 179
+# from it), with no scatter round it.
+cmd execute in minecraft:overworld run tp @s 464.5 120 425.5
+wait 60
+waitchunks
+cmd execute positioned 464 0 425 positioned over motion_blocking_no_leaves run setworldspawn ~ ~ ~
+cmd gamerule spawnRadius 0
+cmd execute in minecraft:overworld run tp @s 464.5 120 605.5
+wait 100
+waitchunks
+wait 60
+cmd gamerule sendCommandFeedback true
+cmd gamerule doImmediateRespawn false
+cmd gamerule keepInventory false
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doMobSpawning false
+cmd time set 5000
+cmd weather clear
+cmd difficulty easy
+cmd kill @e[type=!player,distance=..200]
+config spawn.baseChance 0
+config ambush.enabled false
+config lair.riseSeconds 6
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor belly clear
+cmd tremor depth autopilot off
+wait 20
+cmd kill @e[type=item,distance=..200]
+cmd execute positioned 471 0 607 positioned over motion_blocking_no_leaves run place feature minecraft:birch ~ ~ ~
+cmd execute positioned 458 0 609 positioned over motion_blocking_no_leaves run place feature minecraft:birch ~ ~ ~
+cmd execute positioned 467 0 597 positioned over motion_blocking_no_leaves run place feature minecraft:birch ~ ~ ~
+cmd execute positioned 459 0 598 positioned over motion_blocking_no_leaves run place feature minecraft:birch ~ ~ ~
+cmd execute positioned 474 0 601 positioned over motion_blocking_no_leaves run place feature minecraft:birch ~ ~ ~
+cmd execute positioned 454 0 603 positioned over motion_blocking_no_leaves run place feature minecraft:birch ~ ~ ~
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd execute positioned 464 0 605 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ 180 0
+wait 20
+hud off
+log --- taken at the place: the pool
+cmd tremor wasteland enter depth
+wait 20
+cmd tremor lair list
+waitfor 1200 wasteland: WAVE
+look 0 0
+log --- killed by the wave: the pool a lair; the runner answers the death screen
+waitfor 1200 was caught by the wave
+waitfor 400 lair: STAGE 1
+wait 60
+cmd tremor lair list
+log --- back at the spawn point; creative; flying to the place
+# Up as a spectator first, then creative in the air: so the creative player is flying, as his was.
+cmd gamemode spectator
+cmd tp @s ~ ~22 ~ 0 30
+wait 6
+cmd gamemode creative
+wait 10
+every 4 a_
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+cmd tp @s ~ ~ ~4
+wait 3
+every 0 a_
+log --- over the place, as he hung there: stills from every side
+cmd execute positioned 470 0 619 positioned over motion_blocking_no_leaves run tp @s ~0.5 ~16 ~0.5 150 38
+wait 20
+cmd tremor lair list
+screenshot lair1_0
+look 180 38
+wait 2
+screenshot lair1_1
+look 210 38
+wait 2
+screenshot lair1_2
+look 120 30
+wait 2
+screenshot lair1_3
+look 165 55
+wait 2
+screenshot lair1_4
+hud on
+look 150 38
+wait 2
+screenshot lair1_hud
+hud off
+log --- the camera turning on the spot
+look 110 40
+wait 4
+every 2 t_
+look 112 40
+wait 1
+look 114 40
+wait 1
+look 116 40
+wait 1
+look 118 40
+wait 1
+look 120 40
+wait 1
+look 122 40
+wait 1
+look 124 40
+wait 1
+look 126 40
+wait 1
+look 128 40
+wait 1
+look 130 40
+wait 1
+look 132 40
+wait 1
+look 134 40
+wait 1
+look 136 40
+wait 1
+look 138 40
+wait 1
+look 140 40
+wait 1
+look 142 40
+wait 1
+look 144 40
+wait 1
+look 146 40
+wait 1
+look 148 40
+wait 1
+look 150 40
+wait 1
+look 152 40
+wait 1
+look 154 40
+wait 1
+look 156 40
+wait 1
+look 158 40
+wait 1
+look 160 40
+wait 1
+look 162 40
+wait 1
+look 164 40
+wait 1
+look 166 40
+wait 1
+look 168 40
+wait 1
+look 170 40
+wait 1
+look 172 40
+wait 1
+look 174 40
+wait 1
+look 176 40
+wait 1
+look 178 40
+wait 1
+look 180 40
+wait 1
+look 182 40
+wait 1
+look 184 40
+wait 1
+look 186 40
+wait 1
+look 188 40
+wait 1
+look 190 40
+wait 1
+look 192 40
+wait 1
+look 194 40
+wait 1
+look 196 40
+wait 1
+look 198 40
+wait 1
+look 200 40
+wait 1
+look 202 40
+wait 1
+look 204 40
+wait 1
+look 206 40
+wait 1
+look 208 40
+wait 1
+look 210 40
+wait 1
+every 0 t_
+log --- carried sideways past it, looking north and down
+cmd execute positioned 453 0 617 positioned over motion_blocking_no_leaves run tp @s ~0.5 ~16 ~0.5 180 45
+wait 12
+every 2 w_
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+cmd tp @s ~0.5 ~ ~
+wait 1
+every 0 w_
+log --- grown to its second stage: the crater, the heaps
+cmd execute positioned 470 0 619 positioned over motion_blocking_no_leaves run tp @s ~0.5 ~16 ~0.5 150 38
+wait 12
+cmd tremor lair grow
+wait 320
+cmd tremor lair list
+screenshot lair2_0
+look 180 38
+wait 2
+screenshot lair2_1
+look 210 38
+wait 2
+screenshot lair2_2
+look 120 30
+wait 2
+screenshot lair2_3
+look 165 55
+wait 2
+screenshot lair2_4
+log --- turning over the lair
+look 120 42
+wait 4
+every 2 u_
+look 124 42
+wait 1
+look 128 42
+wait 1
+look 132 42
+wait 1
+look 136 42
+wait 1
+look 140 42
+wait 1
+look 144 42
+wait 1
+look 148 42
+wait 1
+look 152 42
+wait 1
+look 156 42
+wait 1
+look 160 42
+wait 1
+look 164 42
+wait 1
+look 168 42
+wait 1
+look 172 42
+wait 1
+look 176 42
+wait 1
+look 180 42
+wait 1
+look 184 42
+wait 1
+look 188 42
+wait 1
+look 192 42
+wait 1
+look 196 42
+wait 1
+look 200 42
+wait 1
+every 0 u_
+cmd tremor lair list
+cmd tremor lair clear
+quit

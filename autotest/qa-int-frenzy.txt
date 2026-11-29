@@ -1,0 +1,101 @@
+# Integration QA (proto/qa-int): really thrown shards -> merged tremors -> a nightmare of that many hearts.
+# f2: two shards thrown one by one (Q), none near: two answer, flow together, the one of mass 2 takes the player into
+#     a nightmare; won by walk 1000 + breaking each heart by hand. Inventory before and after, status between.
+# f3: three shards thrown, marks 2 (sleepers on top of the nightmare): mass 3; lost by standing still (a nightmare
+#     kills and takes everything). Inventory after the respawn.
+# Game log: "Frenzy: ...", "Hollow: ... heart(s)", "destroyed heart", "Outcome:".
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=qa-int-frenzy.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 300.5 215.0 -899.5 0 40
+wait 40
+waitchunks
+cmd fill 240 190 -960 360 199 -840 minecraft:stone
+cmd fill 240 200 -960 360 200 -840 minecraft:grass_block
+cmd fill 240 201 -960 360 230 -840 minecraft:air
+config ambush.enabled false
+config spawn.baseChance 0
+config awakening.lethal false
+hud on
+log --- f2: two shards thrown, none near
+cmd tremor marks Dev set 0
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd give @s minecraft:bread 7
+cmd give @s minecraft:iron_pickaxe
+cmd give @s minecraft:torch 20
+cmd item replace entity @s weapon.mainhand with tremor:tremor_shard 2
+cmd tp @s 300.5 201.0 -899.5 0 35
+wait 20
+cmd data get entity @s Inventory
+hold drop 2
+wait 8
+hold drop 2
+every 20 f2_
+wait 200
+waitchunks
+wait 60
+every 0 f2_
+cmd data get entity @s Dimension
+cmd tremor hollow status
+screenshot f2_hollow
+cmd tremor hollow walk 1000
+wait 6
+hold attack 120
+wait 30
+cmd tremor hollow status
+screenshot f2_after_heart1
+cmd tremor hollow walk 1000
+wait 6
+hold attack 120
+wait 30
+cmd tremor hollow status
+wait 100
+waitchunks
+cmd data get entity @s Dimension
+cmd data get entity @s Inventory
+screenshot f2_out
+cmd tremor awaken stop
+cmd tremor despawn all
+wait 200
+log --- f3: three shards thrown, marks 2, lost standing still
+cmd tremor marks Dev set 2
+cmd execute in minecraft:overworld run tp @s 300.5 201.0 -899.5 0 35
+cmd clear @s
+cmd give @s minecraft:bread 5
+cmd give @s minecraft:diamond 3
+cmd item replace entity @s weapon.mainhand with tremor:tremor_shard 3
+wait 40
+hold drop 2
+wait 8
+hold drop 2
+wait 8
+hold drop 2
+every 20 f3_
+wait 220
+waitchunks
+wait 60
+every 0 f3_
+cmd data get entity @s Dimension
+cmd tremor hollow status
+screenshot f3_hollow
+wait 400
+cmd tremor hollow status
+wait 400
+waitchunks
+cmd data get entity @s Dimension
+cmd data get entity @s Inventory
+cmd tremor marks Dev
+screenshot f3_after
+cmd tremor info
+quit

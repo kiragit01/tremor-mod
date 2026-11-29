@@ -41,6 +41,14 @@ public final class Ambush {
     }
 
     /**
+     * {@link #mayLurk(Stage, Vec3)} for a tremor of {@code mass}: never a huge one (the owner, 2026-11-20: "there will
+     * be no ambush from the huge one, it is huge after all").
+     */
+    public static boolean mayLurk(Stage stage, Vec3 normal, int mass) {
+        return !Mass.huge(mass) && mayLurk(stage, normal);
+    }
+
+    /**
      * Whether a player whose feet went from {@code before} to {@code now} comes for the bump at {@code bump}: within
      * {@code sense} blocks of it (horizontally), nearer by {@link #MIN_CLOSING}, or walking within half of that.
      */

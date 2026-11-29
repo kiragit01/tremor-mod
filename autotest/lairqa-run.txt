@@ -1,0 +1,144 @@
+# lairqa: generated lairs (tremor:lair) on a new world of its own seed, with the world's structures. For each of two
+# lairs (the one nearest the spawn, then the one nearest 2000 2000): over its start, adopted, its ground loaded round
+# it, its shape against the world (lairgen check: what of its air is blocked, and by what), the raid by command to
+# the node, the node taken, and a runner out at once along the way (the autotest's walker, sprinting, from the node);
+# out or caught, the closing's every second in the game log (its front, the runner's point), a frame a second. On the
+# first lair besides, the lair reset between: one who hides in a cache's pocket, and one who digs a short tunnel off
+# the way (at point 60) and hides at its end: both should be caught, as the closing's flood reaches them.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairqa-run.txt -Ptremor_autotest_world=lairqa-<seed>
+#      -Ptremor_autotest_seed=<seed> -Ptremor_autotest_fresh=true -Ptremor_autotest_structures=true -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd gamemode spectator
+log --- lair A: the nearest to the spawn
+cmd tremor lairgen go
+wait 300
+waitchunks
+wait 100
+cmd tremor worldlair list
+cmd tremor worldlair go entrance
+cmd execute at @s run forceload add ~-144 ~-144 ~-1 ~144
+cmd execute at @s run forceload add ~ ~-144 ~144 ~144
+wait 600
+waitchunks
+cmd tremor lairgen check
+cmd tremor worldlair list
+cmd kill @e[type=!player,type=!tremor:sleeper]
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tremor worldlair go
+wait 60
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 99
+waitfor 1200 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+every 20 a_
+lookat lair out
+press forward+sprint
+waitfor 2400 worldlair: (OUT|CAUGHT)
+release
+lookat lair off
+every 0 a_
+cmd tremor worldlair list
+wait 60
+cmd tremor wasteland leave
+cmd tremor depth leave
+wait 60
+log --- lair A: one who hides in a cache's pocket
+cmd tremor worldlair go
+wait 20
+cmd tremor worldlair reset
+cmd clear @s
+wait 60
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 99
+waitfor 1200 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+cmd tremor worldlair go cache 1
+waitfor 2400 worldlair: (OUT|CAUGHT)
+wait 60
+cmd tremor wasteland leave
+cmd tremor depth leave
+wait 60
+log --- lair A: one who digs a short tunnel off the way at point 60 and hides at its end
+cmd tremor worldlair go
+wait 20
+cmd tremor worldlair reset
+cmd clear @s
+wait 60
+cmd tremor worldlair go way 60
+cmd execute at @s rotated ~90 0 run fill ^ ^ ^1 ^ ^1 ^6 minecraft:cave_air
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 99
+waitfor 1200 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+cmd tremor worldlair go way 60
+cmd execute at @s rotated ~90 0 run tp @s ^ ^ ^5
+waitfor 2400 worldlair: (OUT|CAUGHT)
+wait 60
+cmd tremor wasteland leave
+cmd tremor depth leave
+wait 60
+cmd gamemode spectator
+cmd forceload remove all
+log --- lair B: the nearest to 2000 2000
+cmd execute in minecraft:overworld run tp @s 2000 200 2000
+wait 20
+cmd tremor lairgen go
+wait 300
+waitchunks
+wait 100
+cmd tremor worldlair list
+cmd tremor worldlair go entrance
+cmd execute at @s run forceload add ~-144 ~-144 ~-1 ~144
+cmd execute at @s run forceload add ~ ~-144 ~144 ~144
+wait 600
+waitchunks
+cmd tremor lairgen check
+cmd tremor worldlair list
+cmd kill @e[type=!player,type=!tremor:sleeper]
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tremor worldlair go
+wait 60
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 99
+waitfor 1200 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+every 20 b_
+lookat lair out
+press forward+sprint
+waitfor 2400 worldlair: (OUT|CAUGHT)
+release
+lookat lair off
+every 0 b_
+cmd tremor worldlair list
+wait 60
+cmd tremor wasteland leave
+cmd tremor depth leave
+wait 60
+quit

@@ -39,6 +39,8 @@ final class BlackoutFade {
     /** 0 = clear, 1 = black; linear in time while fading. */
     private double level;
     private boolean dark;
+    /** How far a fade to black goes (1 whole; less for a glare rising step by step). */
+    private double ceiling = 1;
     /** Change of {@link #level} per tick; infinite for a change at once. */
     private double rate = Double.POSITIVE_INFINITY;
     /** Running clock since the latest {@link #set} in nanoseconds (exact), counted while {@link #dark} only. */
@@ -61,7 +63,7 @@ final class BlackoutFade {
         lastNanos = nanos;
         started = true;
         if (levelLoading && dark) {
-            level = 1;
+            level = ceiling;
             return false;
         }
         if (paused || levelLoading || elapsed <= 0) {
@@ -86,13 +88,20 @@ final class BlackoutFade {
      * {@code fadeTicks <= 0} changes at once.
      */
     void set(boolean dark, int fadeTicks) {
+        set(dark ? 1 : 0, fadeTicks);
+    }
+
+    /** Fades to {@code target} (0 clear .. 1 black) over {@code fadeTicks} ticks, from wherever the fade is now. */
+    void set(double target, int fadeTicks) {
+        boolean dark = target > 0;
+        ceiling = dark ? Math.min(1, target) : 1;
         this.dark = dark;
         darkNanos = 0;
         if (fadeTicks > 0) {
             rate = 1.0 / fadeTicks;
         } else {
             rate = Double.POSITIVE_INFINITY;
-            level = dark ? 1 : 0;
+            level = dark ? ceiling : 0;
         }
     }
 
@@ -115,7 +124,8 @@ final class BlackoutFade {
     private void advance(long nanos) {
         if (nanos > 0) {
             double step = rate * (nanos * TICKS_PER_NANO);
-            level = dark ? Math.min(1, level + step) : Math.max(0, level - step);
+            level = dark ? level < ceiling ? Math.min(ceiling, level + step) : Math.max(ceiling, level - step)
+                    : Math.max(0, level - step);
         }
     }
 }

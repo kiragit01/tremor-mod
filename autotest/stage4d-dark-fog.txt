@@ -32,7 +32,7 @@ cmd effect give @s minecraft:instant_health 1 4 true
 cmd clear @s
 hud off
 config awakening.buildupSeconds 3
-config hollow.level.stillSeconds 60
+config hollow.level.standStillSeconds 60
 config hollow.level.graceSeconds 120
 
 # ---- 1. Real world: walking, then sprinting, 40 ticks each (east along z 300.5, then along z 304.5) ----

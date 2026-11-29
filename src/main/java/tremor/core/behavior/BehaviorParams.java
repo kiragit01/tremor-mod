@@ -28,7 +28,7 @@ package tremor.core.behavior;
  *                                 away from nobody
  * @param seekSearchRadius         an entity seeking in AWAKENING searches only this far around the last sound
  *                                 (instead of {@code huntSearchRadius}), so that a player who gets quietly a little
- *                                 farther than this plus its reach ({@code awakening.reachDistance}) from the noise is
+ *                                 farther than this plus its reach ({@code awakening.catchDistance}) from the noise is
  *                                 out of reach of the search (a search point is the centre of a voxel, up to half a
  *                                 voxel diagonal past this; on open ground: a route around rock may bend farther out)
  * @param wanderKeepAway           ALERT and HUNTING wander targets keep {@code minWanderDistance} from the players

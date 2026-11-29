@@ -1,0 +1,75 @@
+# proto/fix-hollow6: the owner's play test of 1128x, the hollow's part, in one hollow of two hearts with the twins forced
+# (round an obstacle, the only way now). (1) The web along the twins' way past where the twin's way comes off, facing
+# the heart, 4, 9 and 15 steps before that mouth (w<n>a and w<n>b 0.6 s apart): lit by the beats all along, not only by
+# the hearts. (2) The twins' time: the walkthrough of way 1 breaks its heart and the twin at once while the other heart
+# is left; the log says what each gave (the pair's last a heart's time). (3) A death in the hollow: the things go into
+# the belly, a shard among them gone; /tremor belly list after.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=fixhollow6.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule doImmediateRespawn true
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud on
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd give @s minecraft:iron_pickaxe
+cmd tremor hollow events force twins
+log --- a hollow of two hearts, the twins forced
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 100
+log --- 1. along the twins' way past the twin's mouth, facing the heart
+cmd tremor hollow events go 1 answer 4
+cmd tremor hollow events face 1 sense
+wait 40
+screenshot w1a
+wait 12
+screenshot w1b
+cmd tremor hollow events go 1 answer 9
+cmd tremor hollow events face 1 sense
+wait 40
+screenshot w2a
+wait 12
+screenshot w2b
+cmd tremor hollow events go 1 answer 15
+cmd tremor hollow events face 1 sense
+wait 40
+screenshot w3a
+wait 12
+screenshot w3b
+log --- 2. the walkthrough of way 1: its heart and the twin at once, the other heart left
+cmd tremor hollow events walkthrough 1
+wait 700
+cmd tremor hollow status
+cmd tremor hollow events
+log --- 3. a death in the hollow
+cmd give @s minecraft:diamond 3
+cmd give @s tremor:tremor_shard 1
+cmd kill @s
+wait 100
+cmd tremor belly list
+wait 20

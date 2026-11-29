@@ -41,6 +41,45 @@ public final class HollowField implements GroundField {
     /** Squared radius of each ring's tail, -1 while the train still covers the origin: nothing moves within it. */
     private final double[] tailSq;
     private final double maxHeight;
+    /** Distance from the node along the open ways, or null: the rings then run straight out (3D). */
+    private final Path path;
+    /** Radius of each ring's front and tail (blocks), for {@link #path}. */
+    private final double[] front, tail;
+    /** The region scanned reaches this far round its centre; the rings stand this share higher far out. */
+    private final double scanRadius, farBoost;
+    /** Round the pieces of the events the ground keeps still: {x, y, z, r} of each ({@link #still}); empty: none. */
+    private final double[] still;
+    /** The rings stand {@link #farBoost} higher from this far from the player on, rising from {@link #FAR_FROM}. */
+    public static final double FAR_FROM = 4, FAR_FULL = 10;
+
+    /** How far a point is from the node along the open ways (the mock of the pulse that leads to the node). */
+    public interface Path {
+        /**
+         * Distance in blocks along the ways from the node at {@code origin} (a ring's) to the point; NaN where it is
+         * not known (nothing moves there).
+         */
+        double at(Vec3 origin, double x, double y, double z);
+    }
+
+    /** The ground eases back in over this much past a still patch (blocks, {@link #still}). */
+    public static final double STILL_FADE = 1.5;
+
+    /**
+     * How much of its heave and rings the ground keeps at a point among the still patches {@code spheres} ({x, y, z, r}
+     * of each): none within a patch's {@code r} of its middle, all from {@link #STILL_FADE} past it, eased between; the
+     * least of them all (the owner, 2026-11-28: where an event's piece lies on the rock nothing breathes over it).
+     */
+    public static double still(double[] spheres, double x, double y, double z) {
+        double share = 1;
+        for (int i = 0; i + 3 < spheres.length; i += 4) {
+            double dx = x - spheres[i], dy = y - spheres[i + 1], dz = z - spheres[i + 2], r = spheres[i + 3];
+            double d2 = dx * dx + dy * dy + dz * dz, far = r + STILL_FADE;
+            if (d2 < far * far) {
+                share = Math.min(share, AwakeningShape.smoothstep((Math.sqrt(d2) - r) / STILL_FADE));
+            }
+        }
+        return share;
+    }
 
     /**
      * @param player      where the player is this frame
@@ -53,6 +92,36 @@ public final class HollowField implements GroundField {
      */
     public HollowField(HollowParams params, Vec3 player, Vec3 anchor, double breath, double timeSeconds,
                        List<AwakeningField.Ring> rings) {
+        this(params, player, anchor, breath, timeSeconds, rings, null);
+    }
+
+    /**
+     * As above, the rings running along the open ways by {@code path} (null: straight out), as far along them from
+     * the node as they would have run out from it.
+     */
+    public HollowField(HollowParams params, Vec3 player, Vec3 anchor, double breath, double timeSeconds,
+                       List<AwakeningField.Ring> rings, Path path) {
+        this(params, player, anchor, breath, timeSeconds, rings, path, params.ringRadius() + params.follow(), 0);
+    }
+
+    /**
+     * As above, the region scanned reaching {@code scanRadius} round the anchor however far the rings reach this
+     * frame (so that their reach may ease without the region being scanned anew), and the rings standing up to
+     * {@code farBoost} higher far from the player ({@link #FAR_FROM} to {@link #FAR_FULL} blocks: a crest seen far
+     * down a passage stands out, the one passing underfoot stays low).
+     */
+    public HollowField(HollowParams params, Vec3 player, Vec3 anchor, double breath, double timeSeconds,
+                       List<AwakeningField.Ring> rings, Path path, double scanRadius, double farBoost) {
+        this(params, player, anchor, breath, timeSeconds, rings, path, scanRadius, farBoost, new double[0]);
+    }
+
+    /** As above, the ground kept still round {@code still} ({x, y, z, r} of each patch, {@link #still}). */
+    public HollowField(HollowParams params, Vec3 player, Vec3 anchor, double breath, double timeSeconds,
+                       List<AwakeningField.Ring> rings, Path path, double scanRadius, double farBoost, double[] still) {
+        this.still = still.clone();
+        this.scanRadius = scanRadius;
+        this.farBoost = farBoost;
+        this.path = path;
         this.params = Objects.requireNonNull(params, "params");
         this.player = Objects.requireNonNull(player, "player");
         this.anchor = Objects.requireNonNull(anchor, "anchor");
@@ -70,6 +139,8 @@ public final class HollowField implements GroundField {
         ringZ = new double[n];
         frontSq = new double[n];
         tailSq = new double[n];
+        front = new double[n];
+        tail = new double[n];
         double max = breath;
         for (int i = 0; i < n; i++) {
             AwakeningField.Ring ring = this.rings.get(i);
@@ -80,13 +151,17 @@ public final class HollowField implements GroundField {
             if (!Ripple.active(p, ring.ageSeconds())) {
                 frontSq[i] = 0; // no point is closer than 0: the ring adds nothing
                 tailSq[i] = -1;
+                front[i] = -1;
+                tail[i] = 0;
                 continue;
             }
             double front = p.speed() * ring.ageSeconds();
             double tail = front - p.waves() * p.wavelength();
             frontSq[i] = front * front;
             tailSq[i] = tail > 0 ? tail * tail : -1;
-            max += p.amplitude() * (1 - ring.ageSeconds() / p.duration()) * (1 + params.crestBoost());
+            this.front[i] = front;
+            this.tail[i] = tail;
+            max += p.amplitude() * (1 - ring.ageSeconds() / p.duration()) * (1 + params.crestBoost() + farBoost);
         }
         this.maxHeight = max;
     }
@@ -108,7 +183,13 @@ public final class HollowField implements GroundField {
             double share = HollowShape.near(params.ringRadius(), params.ringFade(), distance);
             if (share > 0) {
                 double sum = 0;
-                for (int i = 0, n = ringX.length; i < n; i++) {
+                for (int i = 0, n = path == null ? 0 : ringX.length; i < n; i++) {
+                    double along = path.at(rings.get(i).origin(), x, y, z);
+                    if (along < front[i] && along > tail[i]) { // false for NaN
+                        sum += Ripple.height(rings.get(i).params(), along, rings.get(i).ageSeconds());
+                    }
+                }
+                for (int i = 0, n = path == null ? ringX.length : 0; i < n; i++) {
                     double dx = x - ringX[i], dy = y - ringY[i], dz = z - ringZ[i];
                     double r2 = dx * dx + dy * dy + dz * dz;
                     if (r2 >= frontSq[i] || r2 <= tailSq[i]) {
@@ -118,13 +199,18 @@ public final class HollowField implements GroundField {
                     sum += Ripple.height(ring.params(), Math.sqrt(r2), ring.ageSeconds());
                 }
                 if (sum != 0) {
-                    h += share * (1 + params.crestBoost() * HollowShape.crestShare(params, distance)) * sum;
+                    double far = farBoost == 0 ? 0
+                            : farBoost * AwakeningShape.smoothstep((distance - FAR_FROM) / (FAR_FULL - FAR_FROM));
+                    h += share * (1 + params.crestBoost() * HollowShape.crestShare(params, distance) + far) * sum;
                 }
             }
         }
         if (h != 0) {
             double ey = y - player.y() - HollowShape.EYE_HEIGHT;
             h *= HollowShape.eyeShare(Math.sqrt(px * px + ey * ey + pz * pz));
+            if (still.length > 0) {
+                h *= still(still, x, y, z);
+            }
         }
         return h;
     }
@@ -146,7 +232,8 @@ public final class HollowField implements GroundField {
     public double ahead(double x, double y, double z) {
         double distance = distance(x, y, z);
         return params.breathEnd() * HollowShape.near(params.breathRadius(), params.breathFade(), distance)
-                + params.ringEnd() * (1 + params.crestBoost() * HollowShape.crestShare(params, distance))
+                + params.ringEnd() * (1 + params.crestBoost() * HollowShape.crestShare(params, distance)
+                + farBoost * AwakeningShape.smoothstep((distance - FAR_FROM) / (FAR_FULL - FAR_FROM)))
                 * HollowShape.near(params.ringRadius(), params.ringFade(), distance);
     }
 
@@ -156,10 +243,10 @@ public final class HollowField implements GroundField {
         return anchor;
     }
 
-    /** The reach of the rings around the player plus the follow distance. */
+    /** The reach of the rings around the player plus the follow distance, unless given otherwise. */
     @Override
     public double scanRadius() {
-        return params.ringRadius() + params.follow();
+        return scanRadius;
     }
 
     /** {@link HollowParams#scanHeight}. */
@@ -194,6 +281,11 @@ public final class HollowField implements GroundField {
 
     public HollowParams params() {
         return params;
+    }
+
+    /** Whether the rings run along the open ways ({@link Path}) rather than straight out. */
+    public boolean alongWays() {
+        return path != null;
     }
 
     /** Where the player is this frame. */

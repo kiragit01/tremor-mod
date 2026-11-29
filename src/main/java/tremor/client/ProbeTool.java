@@ -308,11 +308,74 @@ public final class ProbeTool {
                 report();
                 return "probe: report asked for";
             }
+            case "runoff-on", "runoff-off" -> {
+                tremor.client.wasteland.BellyStainPaint.runOff = what.endsWith("on");
+                return "probe: the stain's run-off " + (what.endsWith("on") ? "on" : "off");
+            }
+            case "ride-on", "ride-off" -> {
+                tremor.client.wasteland.BellyStainPaint.ride = what.endsWith("on");
+                return "probe: the stain rides the copies " + (what.endsWith("on") ? "on" : "off");
+            }
+            case "reload" -> { // the game's resources reloaded, as F3+T or a change of resource packs does
+                mc.reloadResourcePacks();
+                return "probe: the resources reloading";
+            }
+            case "dry-on", "dry-off" -> {
+                tremor.client.render.DeformationRenderer.dryPools = what.endsWith("on");
+                return "probe: the ground under oil keeps still " + (what.endsWith("on") ? "on" : "off");
+            }
+            case "blots-hide", "blots-show" -> { // the painted oil not drawn, to tell what else a frame shows
+                tremor.client.lair.LairBlots.hidden = what.endsWith("hide");
+                return "probe: the painted oil " + (what.endsWith("hide") ? "hidden" : "shown");
+            }
+            case "peaceful-on", "peaceful-off" -> { // the peaceful rule, off in autotests (TremorSwitch.keptOnPeaceful)
+                tremor.TremorSwitch.keptOnPeaceful = what.endsWith("off");
+                return "probe: the peaceful rule " + (what.endsWith("on") ? "on" : "off");
+            }
+            case "blots-on", "blots-off" -> { // lairs made from now on: the oil painted in blots, or oiled stone
+                tremor.lair.WorldLairs.blots = what.endsWith("on");
+                return "probe: a lair's oil " + (what.endsWith("on") ? "painted in blots" : "as oiled stone");
+            }
             case "next" -> {
                 turnSelection(1);
                 return "probe: commands go to #" + selected;
             }
             default -> {
+                if (what.equals("skip-press")) { // the Depth's first frame skipped as if its key were held through
+                    return tremor.client.depth.SkipButton.press();
+                }
+                if (what.startsWith("skip-")) { // the skip button held still at a fill, for stills
+                    return tremor.client.depth.SkipButton.dev(what.substring("skip-".length()));
+                }
+                if (what.startsWith("web-edge-")) { // the web's rectangles drawn out past a face's edges, or not
+                    tremor.client.lair.LairVeins.edgeless = what.endsWith("off");
+                    tremor.client.lair.WorldLairClient.layVeinsAgain();
+                    return "probe: the web over the faces' edges " + (what.endsWith("off") ? "off" : "on");
+                }
+                if (what.startsWith("vine-")) { // the web's rare stir, its variants (both by default)
+                    return tremor.client.lair.VineStir.dev(what.substring("vine-".length()));
+                }
+                if (what.startsWith("floor-") || what.startsWith("walls-")) { // the lair web's thickness, for stills
+                    if (what.startsWith("floor-")) {
+                        tremor.core.lair.LairWeb.floor = Integer.parseInt(what.substring("floor-".length()));
+                    } else {
+                        tremor.core.lair.LairWeb.wallLeast = what.equals("walls-today") ? 0.25 : 0;
+                    }
+                    tremor.client.lair.WorldLairClient.layVeinsAgain();
+                    return "probe: lair web floor " + tremor.core.lair.LairWeb.floor + ", walls' least "
+                            + tremor.core.lair.LairWeb.wallLeast;
+                }
+                if (what.startsWith("advancements")) { // the advancement screen on the mod's tab, for stills
+                    return tremor.client.dev.AdvancementView.show(what);
+                }
+                if (what.startsWith("lang-")) { // the game's language, for stills in both
+                    return tremor.client.dev.AdvancementView.lang(what.substring("lang-".length()));
+                }
+                if (what.startsWith("glimpse-")) { // a still of the debug screen's glimpse n, held 3 s
+                    int n = Integer.parseInt(what.substring("glimpse-".length()));
+                    DebugScramble.force(n, 3000);
+                    return "probe: glimpse " + n;
+                }
                 ProbeScreen.Tab tab = ProbeScreen.Tab.valueOf(what.toUpperCase(Locale.ROOT));
                 ProbeScreen.open(tab);
                 return "probe: menu on " + tab.name().toLowerCase(Locale.ROOT);

@@ -51,14 +51,27 @@ final class Column {
     int skyLight;
     int blockLight;
     /** Block-local model of the voxel itself and of a plant/snow layer sitting on it (offset by {@link #axis}). */
-    final Map<RenderType, VertexList> meshes = new IdentityHashMap<>();
-    final Map<RenderType, VertexList> decoMeshes = new IdentityHashMap<>();
+    final Map<RenderType, VertexList> meshes = new IdentityHashMap<>(2);
+    final Map<RenderType, VertexList> decoMeshes = new IdentityHashMap<>(2);
     /** Whether the meshes were baked; columns start unbaked and are baked once they rise above the threshold. */
     boolean baked;
     /** Its block is a whole opaque block: its copies hide what lies behind their faces ({@code DeformationRenderer}). */
     boolean cube;
     /** The frame it was last drawn in (a frame's {@code stamp}). */
     int drawnStamp;
+    /**
+     * The wasteland's wall: the frame this column was last marked as one of its columns, and how many copies of it
+     * can be seen (from the lowest of its neighbours up; the rest are inside the wall), or -1 to draw them all.
+     */
+    int wallStamp;
+    int wallStack = -1;
+    /**
+     * The wasteland's wall: the columns beside this one as it was last marked, null where none stands that could
+     * cover its side.
+     */
+    Column wallNorth, wallSouth, wallWest, wallEast;
+    /** In the wasteland: the copy of the creature's oil the wall's body is drawn in under its crust, by layer. */
+    final Map<RenderType, VertexList> oilMeshes = new IdentityHashMap<>(2);
     /** Tells the columns of two collections of a bump apart, within {@code DeformationRenderer.collect} only. */
     int mark;
     /** A bump raised it before it was baked: how it comes up is settled in the frame it is first drawn. */
@@ -82,6 +95,11 @@ final class Column {
     /** Which of this frame's bumps cover it (while {@link #inBump}), by their place in the frame: bit 0 the first. */
     long bumps;
     double h;
+    /**
+     * The share of its height the column takes, from how near the creature's oil lies on the ground there (set at its
+     * bake, {@link #dry(double)}): under a pool nothing rises, toward it the hill falls away.
+     */
+    float dry = 1;
     /** h at the 8 corners of the voxel, for the warp style. Index: x + 2y + 4z. */
     final double[] corners = new double[8];
     double distanceSq;
@@ -169,14 +187,29 @@ final class Column {
 
     static final float GROW_MIN = 0.002f;
 
+    /** The ground this far (blocks, across) from oil lying on it or more rises whole ({@link #dry}). */
+    static final double DRY_REACH = 3;
+
+    /**
+     * {@link #dry} of a column whose nearest oil lies {@code distance} blocks away across (0: under it; NaN: none
+     * near): oil lies level, so the ground under a pool stays where it is and the hill eases down to it, smoothly.
+     */
+    static float dry(double distance) {
+        if (Double.isNaN(distance)) {
+            return 1;
+        }
+        double t = Math.max(0, Math.min(1, (distance - 0.5) / (DRY_REACH - 0.5)));
+        return (float) (t * t * (3 - 2 * t));
+    }
+
+    /** A copy of a seam is drawn once it stands this far out of the one it slides out of (blocks): as good as flush. */
+    static final double SEAM_MIN = 0.004;
+
     /**
      * Where along the axis row {@code k} of the seam of a column {@code h} high lies (blocks; {@code k} from 1 up to
      * the number of copies in its stack): with the copy of the stack under the top one, the one under that, and so on,
      * the last row at the block itself.
      */
-    /** A copy of a seam is drawn once it stands this far out of the one it slides out of (blocks): as good as flush. */
-    static final double SEAM_MIN = 0.004;
-
     static double seamOff(double h, int k) {
         return Math.max(0, h - k);
     }
@@ -194,8 +227,38 @@ final class Column {
         return reach * (1 - t);
     }
 
+    /**
+     * A copy kept out of the view stays this far (blocks) short of the eye ({@link #eyeRoom}); farther across than
+     * {@code EYE_FREE} from it, it may stand this much higher a block.
+     */
+    static final double EYE_CLEAR = 0.2, EYE_FREE = 0.75, EYE_SLOPE = 1.5;
+
+    /**
+     * How high (blocks) the copies of a column going along axis {@code i} (0 x, 1 y, 2 z) the way of {@code step} (1 or
+     * -1) may stand and keep out of the view, the eye at (ex, ey, ez) from its block's corner: their far face, or the
+     * top of the layer riding on them ({@code deco}), {@link #EYE_CLEAR} short of the eye where it is over the column and
+     * for a block round, more the farther across it lies past {@link #EYE_FREE}; infinite where they never come before
+     * the eye (it is behind the block's face). Negative: none may stand at all.
+     */
+    static double eyeRoom(int i, int step, double ex, double ey, double ez, boolean deco) {
+        double along = i == 0 ? ex : i == 1 ? ey : ez;
+        double up = step > 0 ? along - 1 : -along; // the eye over the block's face
+        if (up < 0) {
+            return Double.POSITIVE_INFINITY;
+        }
+        return up - (deco ? 1 : 0) - EYE_CLEAR + EYE_SLOPE * Math.max(0, across(i, ex, ey, ez) - EYE_FREE);
+    }
+
+    /** How far across axis {@code i} (blocks) the eye at (ex, ey, ez) from its block's corner is from the column: 0 over it. */
+    static double across(int i, double ex, double ey, double ez) {
+        double a = i == 0 ? ey : ex, b = i == 2 ? ey : ez;
+        double da = Math.max(0, Math.max(-a, a - 1)), db = Math.max(0, Math.max(-b, b - 1));
+        return Math.sqrt(da * da + db * db);
+    }
+
     /** Copies drawn: the stack filling the gap down to the original (one for a fill cell), plus the decoration. */
     int cost() {
-        return (meshes.isEmpty() ? 0 : fill ? 1 : (int) Math.ceil(h)) + (decoMeshes.isEmpty() ? 0 : 1);
+        int stack = wallStack >= 0 ? Math.min(wallStack, (int) Math.ceil(h)) : (int) Math.ceil(h);
+        return (meshes.isEmpty() ? 0 : fill ? 1 : stack) + (decoMeshes.isEmpty() ? 0 : 1);
     }
 }

@@ -1,0 +1,49 @@
+# Part 2b of depth-all-easy-death.txt alone: the wave on seed 3 looked back at as it comes (v_), then run off from at 45
+# degrees to its way by a sprint-jump held: the runner should be caught.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-all-wave-flank.txt
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback true
+cmd gamerule doImmediateRespawn false
+cmd gamerule keepInventory false
+cmd difficulty peaceful
+cmd difficulty easy
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd fill 480 101 480 520 101 520 minecraft:short_grass
+cmd kill @e[type=!player,distance=..80]
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd clear @s
+cmd tremor belly clear
+cmd tremor depth quiet off
+cmd tremor depth autopilot off
+wait 20
+hud on
+log --- 2b. the wave seen coming, then running off at 45 degrees by a sprint-jump (v_ every 4 ticks)
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+wait 20
+cmd tremor wasteland enter 3
+waitfor 300 wasteland: CALM
+cmd tremor wasteland status
+waitfor 1200 wasteland: WAVE
+look 116 -2
+every 4 v_
+wait 100
+look -19 0
+press forward
+press sprint
+press jump
+waitfor 1200 wasteland: (SINKING|CAUGHT)|was caught
+release
+wait 60
+every 0 v_
+cmd tremor wasteland leave
+wait 60
+quit

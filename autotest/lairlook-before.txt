@@ -1,0 +1,297 @@
+# The first pass of the lair in the world, filmed as a player sees it (no night vision), before proto/lairlook changes
+# its look: the hole on the meadow (a_), down the tunnel (b_), the cave on arrival in its own light (c0_) and with two
+# torches (c_), the pulse on the floor (d_), the first wave and small ones struck (e_), the big one rising (f_), up the
+# closing tunnel (g_), the hole shutting (h_).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairlook-before.txt
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule sendCommandFeedback false
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd time set noon
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd kill @e[type=!player]
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 540 540 660 660
+wait 100
+waitchunks
+cmd fill 540 60 540 660 69 660 minecraft:stone
+cmd fill 540 70 540 660 79 660 minecraft:stone
+cmd fill 540 80 540 660 89 660 minecraft:stone
+cmd fill 540 90 540 660 99 660 minecraft:stone
+cmd fill 540 100 540 660 100 660 minecraft:grass_block
+cmd fill 540 101 540 660 120 660 minecraft:air
+wait 20
+cmd tremor worldlair make 600 75 600 7
+cmd kill @e[type=item]
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 4 true
+wait 20
+hud off
+log --- the test world kept a pool of the old kind in the cave: with it, then without
+cmd gamerule sendCommandFeedback true
+cmd tremor lair list
+cmd gamerule sendCommandFeedback false
+cmd tremor worldlair go
+cmd effect give @s minecraft:night_vision infinite 0 true
+wait 60
+screenshot n_stale
+cmd tremor lair clear
+wait 40
+screenshot n_clean
+cmd effect clear @s minecraft:night_vision
+wait 20
+log --- a: the hole on the meadow
+cmd gamemode survival
+cmd tremor worldlair go entrance
+wait 40
+cmd gamemode creative
+cmd tp @s ~ ~ ~ ~ 24
+wait 10
+every 2 a_
+wait 20
+hold forward 20
+wait 30
+every 0 a_
+log --- b: down the tunnel
+every 2 b_
+cmd tremor worldlair go tunnel 57
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 55
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 53
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 51
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 49
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 47
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 45
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 43
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 41
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 39
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 37
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 35
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 33
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 31
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 29
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 27
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 25
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 23
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 21
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 19
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 17
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 15
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 13
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 11
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 9
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 7
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 5
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 3
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+cmd tremor worldlair go tunnel 1
+cmd tp @s ~ ~ ~ ~180 28
+wait 4
+every 0 b_
+log --- c: the cave on arrival, its own light, then two torches
+cmd tremor worldlair go
+wait 30
+every 2 c0_
+wait 100
+every 0 c0_
+cmd tremor worldlair go sleeper
+wait 5
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go
+wait 5
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+wait 20
+every 2 c_
+wait 140
+every 0 c_
+log --- d: the pulse on the floor
+cmd tp @s ~ ~ ~ ~ 42
+wait 10
+every 1 d_
+wait 70
+every 0 d_
+log --- e: the first wave
+cmd tremor worldlair go sleeper
+cmd gamemode survival
+wait 20
+cmd tremor worldlair raid
+wait 150
+every 2 e_
+wait 110
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+every 0 e_
+cmd tremor worldlair list
+log --- f: the finale, the big one rising
+cmd tremor worldlair skip 264
+every 2 f_
+waitfor 900 worldlair: LOOSE
+wait 50
+every 0 f_
+log --- g: the node, up the closing tunnel
+cmd tp @s @e[type=item,limit=1,sort=nearest]
+wait 14
+every 2 g_
+cmd tremor worldlair go tunnel 1
+wait 5
+cmd tremor worldlair go tunnel 3
+wait 5
+cmd tremor worldlair go tunnel 5
+wait 5
+cmd tremor worldlair go tunnel 7
+wait 5
+cmd tremor worldlair go tunnel 9
+wait 5
+cmd tremor worldlair go tunnel 11
+wait 5
+cmd tremor worldlair go tunnel 13
+wait 5
+cmd tremor worldlair go tunnel 15
+wait 5
+cmd tp @s ~ ~ ~ ~180 25
+wait 60
+cmd tremor worldlair go tunnel 17
+wait 5
+cmd tremor worldlair go tunnel 19
+wait 5
+cmd tremor worldlair go tunnel 21
+wait 5
+cmd tremor worldlair go tunnel 23
+wait 5
+cmd tremor worldlair go tunnel 25
+wait 5
+cmd tremor worldlair go tunnel 27
+wait 5
+cmd tremor worldlair go tunnel 29
+wait 5
+cmd tremor worldlair go tunnel 31
+wait 5
+cmd tremor worldlair go tunnel 33
+wait 5
+cmd tremor worldlair go tunnel 35
+wait 5
+cmd tremor worldlair go tunnel 37
+wait 5
+cmd tremor worldlair go tunnel 39
+wait 5
+cmd tremor worldlair go tunnel 41
+wait 5
+cmd tremor worldlair go tunnel 43
+wait 5
+cmd tremor worldlair go tunnel 45
+wait 5
+cmd tremor worldlair go tunnel 47
+wait 5
+cmd tremor worldlair go tunnel 49
+wait 5
+cmd tremor worldlair go tunnel 51
+wait 5
+cmd tremor worldlair go tunnel 53
+wait 5
+cmd tremor worldlair go tunnel 55
+wait 5
+cmd tremor worldlair go tunnel 57
+wait 5
+cmd tremor worldlair go tunnel 59
+wait 5
+every 0 g_
+log --- h: out, the hole shutting
+cmd tremor worldlair list
+cmd gamemode spectator
+cmd tremor worldlair go entrance
+every 4 h_
+wait 160
+every 0 h_
+cmd tremor worldlair list

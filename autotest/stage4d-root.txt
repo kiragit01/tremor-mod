@@ -34,7 +34,7 @@ cmd effect give @s minecraft:saturation 1 20 true
 cmd clear @s
 hud off
 config awakening.buildupSeconds 3
-config hollow.level.stillSeconds 60
+config hollow.level.standStillSeconds 60
 config hollow.level.graceSeconds 120
 
 # ---- (a) still at the end of the build-up, then every key through the swallowing ----

@@ -1,0 +1,38 @@
+# The stains of the sleeping hills' reach from above (hillreach.txt's films are from the runner): on normal, seed 3, the
+# wave come and the hills risen, the runner (dodging just outside the stains, from the eyes: p5_ every 2 ticks for ten
+# seconds) taken up 45 blocks as a spectator (the wave takes no spectator) and looking straight down over the way to the
+# oil: above_ stills, then 25 blocks higher, then as the wave comes.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hillreach-still.txt -Ptremor_autotest_timeout=600
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+hud off
+cmd tremor depth quiet off
+cmd difficulty normal
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot dodge
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+every 2 p5_
+wait 200
+every 0 p5_
+cmd tremor depth autopilot off
+cmd gamemode spectator
+cmd execute as @s at @s run tp @s ~ ~45 ~ ~ 90
+wait 30
+screenshot above_0
+cmd execute as @s at @s run tp @s ~ ~25 ~ ~ 90
+wait 20
+screenshot above_1
+wait 60
+screenshot above_2
+cmd gamemode survival
+cmd tremor wasteland leave
+wait 60
+quit

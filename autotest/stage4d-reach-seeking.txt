@@ -1,5 +1,5 @@
 # Stage 4d REACH (SPEC 8 AWAKENING, 9 phase 1): at the top of its anger the entity seeks a player and the Awakening
-# starts only once its bump has reached one (awakening.reachDistance, 8 blocks). 1. A quiet player 35 blocks away is
+# starts only once its bump has reached one (awakening.catchDistance, 8 blocks). 1. A quiet player 35 blocks away is
 # not reached: after awakening.seekSeconds (shortened to 15 here) the entity calms down to HUNTING (anger 80), then
 # the anger decays. 2. A player sprinting on stone is heard: the entity comes, and within reach the build-up starts
 # around the player. Uses the sky platform of stage3-aggression.txt (repaired here). The server log has the lines

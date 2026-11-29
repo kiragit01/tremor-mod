@@ -1,0 +1,179 @@
+# proto/hollowevents, event 5: the vault's teeth laid by the events' pool in a real hollow (the default world, seed 1337, real terrain: the hollow entered on the surface where spreadplayers puts the player): a stalactite
+# crawler on the roof of a vault raised over the way. Walked under (not sneaking), it hears, creeps over the noise,
+# crackles and drops its stalactites; a torch set under it drives it into the rock. Stills (the hollow's own light,
+# survival, the HUD on, after standing 3.5 s): s_sense (4 steps before it, facing it). The film (f_): a walk under
+# it, a jump, the drop, a step back, a torch set on the floor, it sinks away.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowevents-teeth.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud on
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd give @s minecraft:torch 4
+cmd tremor hollow events force teeth
+log --- hollow 1 of 2
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+log --- 1. stills
+cmd tremor hollow events go 1 sense 4
+wait 70
+screenshot s1_sense
+log --- 2. the film
+cmd tremor hollow events go 1 sense 5
+wait 70
+cmd gamerule sendCommandFeedback false
+every 2 f1_
+wait 16
+cmd tremor hollow events glide 1 -5 0
+wait 30
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 2
+hold forward 5
+wait 6
+hold jump 2
+wait 24
+hold jump 2
+wait 70
+cmd tremor hollow events glide 1 0 -3
+wait 40
+cmd tremor hollow events face 1 sense
+pitch 50
+wait 4
+hold use 2
+wait 6
+pitch off
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 2
+wait 100
+every 0 -
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+log --- hollow 2 of 2
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+log --- 1. stills
+cmd tremor hollow events go 1 sense 4
+wait 70
+screenshot s2_sense
+log --- 2. the film
+cmd tremor hollow events go 1 sense 5
+wait 70
+cmd gamerule sendCommandFeedback false
+every 2 f2_
+wait 16
+cmd tremor hollow events glide 1 -5 0
+wait 30
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 2
+hold forward 5
+wait 6
+hold jump 2
+wait 24
+hold jump 2
+wait 70
+cmd tremor hollow events glide 1 0 -3
+wait 40
+cmd tremor hollow events face 1 sense
+pitch 50
+wait 4
+hold use 2
+wait 6
+pitch off
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 2
+wait 100
+every 0 -
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow status

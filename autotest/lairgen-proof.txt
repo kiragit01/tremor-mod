@@ -1,0 +1,133 @@
+# The lairs of the world's generation (proto/lairgen), seed 1337, a new world with structures: /locate finds the
+# nearest; it is adopted as the player comes near (worldlair list); the mouth from above, a cave and the heart's cave;
+# its shape against the world (lairgen check: a plan PNG in the game folder); the raid's end and the run out as in
+# lairlook-end.txt; the second lair where the placement puts it; last, a region generated with the lairs switched
+# off (as a world made before them) holds none, and /locate passes it over.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairgen-proof.txt -Ptremor_autotest_world=lairgen
+#      -Ptremor_autotest_fresh=true -Ptremor_autotest_structures=true -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd gamemode spectator
+log --- before: what /locate gives, no lair adopted yet
+cmd locate structure tremor:lair
+cmd tremor worldlair list
+log --- near the first: adopted
+cmd tp @s 328 170 88 0 60
+wait 100
+waitchunks
+wait 60
+cmd tremor worldlair list
+cmd forceload add 192 -64 335 239
+cmd forceload add 336 -64 463 239
+wait 200
+waitchunks
+cmd tremor lairgen check
+cmd gamerule sendCommandFeedback false
+hud off
+cmd tremor worldlair go entrance
+wait 60
+screenshot a_mouth_from_above
+cmd tremor worldlair go mouth
+wait 40
+screenshot a_mouth_before_it
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tremor worldlair go cave 1
+wait 40
+screenshot b_cave1_nightvision
+cmd tremor worldlair go cave 3
+wait 40
+screenshot b_cave3_nightvision
+cmd tremor worldlair go cache 1
+wait 40
+screenshot b_cache1_nightvision
+cmd effect clear @s
+cmd tremor worldlair go
+wait 80
+screenshot c_heart_own_light
+cmd tremor worldlair go way 192
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 176
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 160
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 140
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 120
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 100
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 80
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 60
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 46
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 36
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 24
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd kill @e[type=item]
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tremor worldlair go
+wait 60
+log --- the raid's end
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 281
+every 4 f_
+waitfor 900 worldlair: LOOSE
+wait 56
+every 0 f_
+log --- the node, and out
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 12
+cmd tremor worldlair go way 14
+every 6 g_
+lookat lair out
+press forward+sprint
+waitfor 2400 worldlair: (OUT|CAUGHT)
+wait 20
+release
+lookat lair off
+every 0 g_
+cmd gamerule sendCommandFeedback true
+cmd tremor worldlair list
+cmd gamerule sendCommandFeedback false
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 328 170 88
+wait 20
+cmd tremor worldlair go entrance
+wait 160
+screenshot h_mouth_shut
+log --- the second lair
+cmd forceload remove all
+cmd execute in minecraft:overworld run tp @s 728 170 216 0 60
+wait 100
+waitchunks
+wait 60
+cmd gamerule sendCommandFeedback true
+cmd tremor worldlair list
+cmd tremor worldlair go entrance
+wait 60
+screenshot i_second_mouth
+log --- a region made with the lairs off, as in a world from before them
+config worldLair.enabled false
+cmd execute in minecraft:overworld run tp @s 776 200 712 0 90
+wait 100
+waitchunks
+wait 100
+config worldLair.enabled true
+cmd execute positioned 776 80 712 run locate structure tremor:lair
+wait 20
+screenshot z_old_region_from_above
+cmd gamerule sendCommandFeedback true
+cmd tremor worldlair list
+cmd execute in minecraft:overworld positioned 776 80 712 run locate structure tremor:lair

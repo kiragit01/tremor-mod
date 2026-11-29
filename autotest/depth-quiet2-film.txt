@@ -1,0 +1,115 @@
+# The Depth's quiet events round the swimmer (DepthQuietNear), filmed from their own eyes, the plain lamp in hand:
+# in the first frame's dark the small fish fleeing, the one that comes to the lamp (the lamp turned aside meanwhile:
+# it follows the light) and the current, each across the view; on the route the first shelter's lights hidden, then
+# the fleeing, the current and the visitor as they come there by themselves (the first two from behind, along the way
+# on). A frame every tick: flee_NNNN, visitor_NNNN, current_NNNN, hidden_NNNN, fleeroute_NNNN, currentroute_NNNN,
+# visitorroute_NNNN in the report's screenshots. The log says "depth quiet: <KIND> over, drawn in N frames, X ms a
+# frame" for each; the current draws nothing of its own (the game's particles), so its cost is the two benches at
+# the end, the still water against the current at its thickest.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-quiet2-film.txt
+cmd gamerule sendCommandFeedback true
+cmd tremor status on
+render 10
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd give @s tremor:lamp
+hud off
+cmd tremor depth seed 7
+cmd tremor depth autopilot off
+cmd tremor depth film camera off
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks
+cmd effect give @s minecraft:water_breathing 900 0 true
+look 180 -2
+wait 120
+log --- the small fish fleeing, across the view
+cmd tremor depth film event flee
+wait 30
+every 1 flee_
+wait 150
+every 0 -
+log --- the one that comes to the lamp
+cmd tremor depth at 4
+wait 20
+cmd tremor depth film event visitor
+every 1 visitor_
+wait 64
+look 183 -2
+wait 2
+look 186 -2
+wait 2
+look 189 -2
+wait 2
+look 192 -2
+wait 2
+look 195 -2
+wait 2
+look 198 -2
+wait 2
+look 201 -2
+wait 2
+look 204 -2
+wait 112
+every 0 -
+look 180 -2
+log --- the current
+cmd tremor depth at 4
+wait 20
+cmd tremor depth film event current
+every 1 current_
+wait 190
+every 0 -
+log --- on the route (the jump needs the world older than 79 s)
+cmd tremor depth at 79
+wait 80
+cmd effect give @s minecraft:water_breathing 900 0 true
+look -150 -8
+wait 10
+log --- the first shelter's lights hidden
+cmd tremor depth film event hidden
+every 1 hidden_
+wait 210
+every 0 -
+log --- the fleeing as it comes on the route: from behind
+cmd tremor depth at 79
+wait 80
+look -150 -8
+wait 10
+cmd tremor depth film event flee natural
+wait 30
+every 1 fleeroute_
+wait 150
+every 0 -
+log --- the current as it comes on the route
+cmd tremor depth at 79
+wait 80
+look -150 -8
+wait 10
+cmd tremor depth film event current natural
+every 1 currentroute_
+wait 190
+every 0 -
+log --- the visitor on the route
+cmd tremor depth at 79
+wait 80
+look -150 -8
+wait 10
+cmd tremor depth film event visitor natural
+every 1 visitorroute_
+wait 190
+every 0 -
+log --- the current's cost: the still water, then the current at its thickest
+cmd tremor depth at 4
+look 180 -2
+wait 40
+bench still-water 80
+cmd tremor depth film event current
+wait 60
+bench current-thickest 60
+wait 60
+quit

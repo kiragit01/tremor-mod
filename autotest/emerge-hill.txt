@@ -17,7 +17,7 @@ cmd kill @e[type=!player]
 cmd gamemode survival
 cmd effect give @s minecraft:resistance 600 4 true
 cmd effect give @s minecraft:night_vision infinite 0 true
-config hollow.level.stillSeconds 60
+config hollow.level.standStillSeconds 60
 config awakening.buildupSeconds 3
 config awakening.craterRadius 0
 config awakening.radius 128

@@ -1,0 +1,145 @@
+# The carry from the player's eyes, the copies tinted (faces turned inside out blue: the camera is in a copy), the
+# owner's word (2026-11-29 night): «полицейские иногда багуют, может произойти что тебя полицейский типа притащит к
+# большой твари, но всё время экран будет перекрыт фантомными блоками». F: on a flat floor a huge tremor (mass 4, its
+# mind off, angry) 16 blocks before a survival player, a sleuth under the feet; C: in a cave room six high, the huge one
+# at its north end; N: as F, another creature (mass 1, held) standing by the place the player is put. Frames every 4
+# ticks (f_, n_, c_) from the grab to the swallow (the wasteland's "lair: TAKEN"); the
+# carry's step in /tremor info now and then.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=world6-carry.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule doImmediateRespawn true
+cmd time set noon
+cmd gamemode spectator
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor lair clear
+cmd tremor depth autopilot off
+cmd kill @e[type=!player]
+config ambush.enabled false
+config spawn.baseChance 0
+config awakening.lethal false
+cmd tp @s 300.5 201.0 -884.5 180 12
+wait 40
+waitchunks
+cmd fill 240 194 -960 360 199 -840 minecraft:stone
+cmd fill 240 200 -960 360 200 -840 minecraft:grass_block
+cmd fill 240 201 -960 360 240 -840 minecraft:air
+hud off
+tint on
+log --- F: the carry on a flat floor, from the player's eyes
+cmd tremor spawn 300 200 -901 add
+cmd execute positioned 300 201 -901 run tremor mass 4
+cmd execute positioned 300 201 -901 run tremor ai off
+cmd execute positioned 300 201 -901 run tremor anger 85
+cmd execute positioned 300 201 -901 run tremor hold on
+wait 60
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -884.5 180 12
+wait 20
+every 4 f_
+cmd tremor sleuths 1 0
+wait 60
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+waitfor 900 lair: TAKEN
+every 0 -
+cmd tremor info
+waitfor 300 wasteland: CALM
+cmd tremor wasteland leave
+wait 100
+cmd tremor lair clear
+cmd tremor despawn all
+cmd gamemode spectator
+cmd tp @s 300.5 201.0 -884.5 180 12
+wait 60
+waitchunks
+cmd fill 240 194 -960 360 199 -840 minecraft:stone
+cmd fill 240 200 -960 360 200 -840 minecraft:grass_block
+cmd fill 240 201 -960 360 240 -840 minecraft:air
+log --- N: the same, another creature standing by the place the player is put (the owner: «твари или ещё что-либо, кто стоял на том месте рядом»)
+cmd tremor spawn 300 200 -901 add
+cmd execute positioned 300 201 -901 run tremor mass 4
+cmd execute positioned 300 201 -901 run tremor ai off
+cmd execute positioned 300 201 -901 run tremor anger 85
+cmd execute positioned 300 201 -901 run tremor hold on
+cmd tremor spawn 303 200 -907 add
+cmd execute positioned 303 201 -907 run tremor ai off
+cmd execute positioned 303 201 -907 run tremor hold on
+wait 60
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -884.5 180 12
+wait 20
+every 4 n_
+cmd tremor sleuths 1 0
+wait 60
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+waitfor 900 lair: TAKEN
+every 0 -
+cmd tremor info
+waitfor 300 wasteland: CALM
+cmd tremor wasteland leave
+wait 100
+cmd tremor lair clear
+cmd tremor despawn all
+cmd gamemode spectator
+cmd time set midnight
+cmd execute in minecraft:overworld run tp @s 3020.5 70 3012.5
+cmd forceload add 2976 2976 3071 3071
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd effect give @s minecraft:night_vision 99999 0 true
+log --- C: the carry in a cave room six high, from the player's eyes
+cmd fill 2980 30 2980 3060 60 3060 minecraft:stone
+cmd fill 2995 40 2995 3045 45 3020 minecraft:air
+wait 20
+cmd tremor spawn 3020 39 3000 add
+cmd execute positioned 3020 40 3000 run tremor mass 4
+cmd execute positioned 3020 40 3000 run tremor ai off
+cmd execute positioned 3020 40 3000 run tremor anger 85
+cmd execute positioned 3020 40 3000 run tremor hold on
+wait 60
+cmd gamemode survival
+cmd tp @s 3020.5 40 3016.5 180 10
+wait 20
+every 4 c_
+cmd tremor sleuths 1 0
+wait 60
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+waitfor 900 lair: TAKEN
+every 0 -
+cmd tremor info
+waitfor 300 wasteland: CALM
+cmd tremor wasteland leave
+wait 100
+cmd tremor lair clear
+cmd tremor despawn all
+cmd gamemode creative
+quit

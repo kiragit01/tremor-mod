@@ -21,25 +21,57 @@ public final class TremorClient {
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
 
         modBus.addListener(DeformationRenderer::onModelBakingCompleted);
+        modBus.addListener(tremor.client.render.SleuthRenderer::onModelBakingCompleted);
         modBus.addListener(tremor.client.sound.ResonanceDaze::onEngineLoaded); // a mod bus event
         modBus.addListener(tremor.client.SeismographNeedle::onClientSetup);
         modBus.addListener(tremor.client.hollow.SinkOverlay::onRegisterGuiLayers);
+        modBus.addListener(tremor.client.wasteland.ArrivalPetals::onRegisterGuiLayers);
         modBus.addListener(tremor.client.hollow.HollowTimeBar::onRegisterGuiLayers);
         modBus.addListener(tremor.client.MarksCounter::onRegisterGuiLayers);
+        modBus.addListener(tremor.client.hollow.cut.MembraneClient::onRegisterGuiLayers); // the hint at the seam
+        modBus.addListener(tremor.client.depth.SkipButton::onRegisterGuiLayers);
+        modBus.addListener(tremor.client.depth.SkipButton::onRegisterKeys);
+        tremor.client.depth.SkipButton.init();
         modBus.addListener(tremor.client.DebugProbeHud::onRegisterGuiLayers);
         modBus.addListener(tremor.client.ProbeTool::onRegisterKeys);
         modBus.addListener(tremor.client.QuicksandRenderer::onRegisterRenderers);
+        modBus.addListener(tremor.client.ThumperRenderer::onRegisterRenderers);
+        modBus.addListener(tremor.client.ThumperRenderer::onRegisterModels);
+        modBus.addListener(tremor.client.lair.WorldLairClient::onRegisterRenderers);
+        modBus.addListener(tremor.client.lair.LairPaint::onRegisterRenderers);
+        modBus.addListener(tremor.client.hollow.WallSleepers::onRegisterRenderers);
+        modBus.addListener(tremor.client.hollow.parts.PartsRenderer::onRegisterRenderers); // a mock of the look
         tremor.client.ProbeTool.init();
+        tremor.client.ItemDescriptions.init();
         modBus.addListener(tremor.client.hollow.HollowSky::onRegisterDimensionEffects);
+        modBus.addListener(tremor.client.wasteland.WastelandSky::onRegisterDimensionEffects);
+        modBus.addListener(tremor.client.depth.DepthClient::onRegisterDimensionEffects);
+        modBus.addListener(tremor.client.depth.DepthClient::onRegisterParticles);
+        modBus.addListener(tremor.client.depth.DepthClient::onClientSetup);
+        modBus.addListener(tremor.client.depth.DepthClient::onModelBakingCompleted);
+        modBus.addListener(tremor.client.OilClient::onRegisterClientExtensions);
+        modBus.addListener(tremor.client.hollow.CachePullClient::onRegisterClientExtensions); // the careful pull
+        modBus.addListener(tremor.client.render.LensType::onRegisterNamedRenderTypes);
 
         IEventBus game = NeoForge.EVENT_BUS;
         game.addListener(DeformationRenderer::onRenderLevelStage);
+        game.addListener(tremor.client.render.SleuthRenderer::onRenderLevelStage);
+        game.addListener(tremor.client.hollow.CachePullClient::onRenderLevelStage); // the careful pull (a mock)
+        game.addListener(tremor.client.hollow.CachePullClient::onClientTick);
+        // The membranes of flesh cut open with a blade (a mock).
+        game.addListener(tremor.client.hollow.cut.MembraneClient::onRenderLevelStage);
+        game.addListener(tremor.client.hollow.cut.MembraneClient::onClientTick);
+        game.addListener(tremor.client.hollow.cut.MembraneClient::onInteraction);
+        game.addListener(tremor.client.hollow.cut.MembraneClient::onHighlight);
+        game.addListener(tremor.client.hollow.cut.MembraneClient::onPlayerTickPost);
+        game.addListener(tremor.client.hollow.parts.PartsTouch::onPlayerTickPost); // the grip's tentacles, door cords
         game.addListener(tremor.client.DebugScramble::onDebugText);
         game.addListener(ClientTremor::onLoggingOut);
         game.addListener(tremor.client.DebugProbeHud::onLoggingOut);
         game.addListener(tremor.client.ProbeTool::onClientTick);
         game.addListener(tremor.client.ProbeTool::onMouseScroll);
         game.addListener(tremor.client.ProbeTool::onInteraction);
+        game.addListener(tremor.client.depth.DepthClient::onInteraction);
         game.addListener(DeformationRenderer::onLoggingOut);
         game.addListener(RustleSound::onClientTick);
         game.addListener(tremor.client.sound.SoundFades::onClientTick);
@@ -62,13 +94,72 @@ public final class TremorClient {
         game.addListener(tremor.client.awakening.ClientRoot::onPlayerTickPost);
         // The node's pulse and the pull of the ground first: the sounds of the hollow follow them in the same tick.
         game.addListener(tremor.client.hollow.HollowPulse::onClientTick);
+        game.addListener(tremor.client.hollow.HollowPaths::onClientTick);
+        game.addListener(tremor.client.hollow.HollowDraught::onClientTick);
+        game.addListener(tremor.client.hollow.HollowPulseFloor::onClientTick);
+        game.addListener(tremor.client.hollow.HollowPulseFloor::onRenderLevelStage);
+        // After the paths: the vein is traced again from the maps they walked.
+        game.addListener(tremor.client.hollow.HollowEntryFlesh::onClientTick); // before the web: under it
+        game.addListener(tremor.client.hollow.HollowEntryFlesh::onRenderLevelStage);
+        game.addListener(tremor.client.hollow.HollowVein::onClientTick);
+        game.addListener(tremor.client.hollow.HollowVein::onRenderLevelStage);
+        game.addListener(tremor.client.hollow.HollowWeb::onClientTick);
+        game.addListener(tremor.client.hollow.HollowWeb::onRenderLevelStage);
+        game.addListener(tremor.client.hollow.parts.PartsRenderer::onRenderLevelStage); // over the web: a mock of the look
         game.addListener(tremor.client.hollow.HollowSink::onClientTick);
+        game.addListener(tremor.client.hollow.HollowSight::onClientTick);
         // After the pulse: the wake of its rings counts a ring passing under the player for the sounds that follow.
         game.addListener(tremor.client.hollow.HollowWake::onClientTick);
         // The black fog of the hollow, at the lowest priority (also when cancelled): over what other mods set.
         game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.ViewportEvent.RenderFog.class,
                 tremor.client.hollow.HollowFog::onRenderFog);
         game.addListener(EventPriority.LOWEST, tremor.client.hollow.HollowFog::onComputeFogColor);
+        game.addListener(tremor.client.hollow.HollowFog::onRenderFrame); // under a shader pack: its dark to the fog's
+        // The wasteland prototype: its haze, and the pull into the black water.
+        game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.ViewportEvent.RenderFog.class,
+                tremor.client.wasteland.WastelandSky::onRenderFog);
+        game.addListener(tremor.client.wasteland.WastelandGround::onMovementInput);
+        game.addListener(tremor.client.wasteland.WastelandGround::onPlayerTickPre);
+        game.addListener(tremor.client.wasteland.WastelandGround::onLoggingOut);
+        game.addListener(tremor.client.wasteland.BellyEndingClient::onPlayerTickPre);
+        game.addListener(tremor.client.wasteland.BellyEndingClient::onLoggingOut);
+        game.addListener(tremor.client.wasteland.BellyStainPaint::onRenderLevelStage);
+        game.addListener(tremor.client.wasteland.BellyStainPaint::onLoggingOut);
+        game.addListener(tremor.client.wasteland.HillReachPaint::onRenderLevelStage);
+        tremor.client.lair.LairClient.register(game);
+        game.addListener(tremor.client.wasteland.AbyssLight::onClientTick);
+        game.addListener(tremor.client.wasteland.WastelandPilot::onClientTick);
+        // After the haze above: the wave darkens and closes it as it comes, moves the air and shakes the view.
+        game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.ViewportEvent.RenderFog.class,
+                tremor.client.wasteland.WaveDread::onRenderFog);
+        game.addListener(EventPriority.LOWEST, tremor.client.wasteland.WaveDread::onComputeFogColor);
+        game.addListener(tremor.client.wasteland.WaveDread::onComputeCameraAngles);
+        game.addListener(tremor.client.wasteland.WaveDread::onClientTick);
+        game.addListener(tremor.client.wasteland.ArrivalPetals::onClientTick);
+        // The mirage: pieces of the player's own world glitching far off as the avalanche comes.
+        game.addListener(tremor.client.render.MirageRenderer::onClientTick);
+        game.addListener(tremor.client.render.MirageRenderer::onRenderLevelStage);
+        game.addListener(tremor.client.render.MirageRenderer::onLoggingOut);
+        // The Depth prototype: its water's fog, the marine snow, the push away from the creature, the creature.
+        game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.ViewportEvent.RenderFog.class,
+                tremor.client.depth.DepthClient::onRenderFog);
+        game.addListener(EventPriority.LOWEST, tremor.client.depth.DepthClient::onComputeFogColor);
+        game.addListener(tremor.client.depth.DepthClient::onClientTick);
+        game.addListener(tremor.client.depth.DepthClient::onCameraAngles);
+        game.addListener(tremor.client.depth.DepthClient::onCameraDistance);
+        game.addListener(tremor.client.depth.DepthClient::onPlayerTickPre);
+        game.addListener(tremor.client.depth.DepthClient::onMovementInput);
+        game.addListener(tremor.client.depth.DepthClient::onLoggingOut);
+        game.addListener(tremor.client.render.DepthRenderer::onRenderLevelStage);
+        // The quiet stretches' small events, after the creature (a lantern to falter is picked as it draws them).
+        game.addListener(tremor.client.render.DepthQuietRenderer::onClientTick);
+        game.addListener(tremor.client.render.DepthQuietRenderer::onRenderLevelStage);
+        // Under a shader pack the Depth's water fog and the oil's, laid over the pack's finished frame.
+        game.addListener(tremor.client.render.PackFog::onRenderLevelStage);
+        // After it: under a pack the light over the abyss is drawn over the laid haze, as the plain game draws it.
+        game.addListener(tremor.client.wasteland.AbyssLight::onRenderLevelStage);
+        game.addListener(tremor.client.render.OilRenderer::onRenderLevelStage);
+        game.addListener(tremor.client.render.OilRenderer::onClientTick);
         // No running in the hollow: the sprint key is let go before the player's tick, a sprint stopped after it
         // (and a sprint's push taken off a jump).
         game.addListener(tremor.client.hollow.HollowStride::onPlayerTickPre);
@@ -76,12 +167,15 @@ public final class TremorClient {
         game.addListener(tremor.client.hollow.HollowStride::onJump);
         // The emerging hill's clock first too: its rumble follows it in the same tick.
         game.addListener(tremor.client.awakening.ClientEmerge::onClientTick);
+        // The trial's sounds: after the wasteland's, the Depth's and the lairs' own ticks, which tell them of this tick.
+        tremor.client.sound.TrialSoundscape.register(game);
         game.addListener(tremor.client.sound.AwakeningSounds::onClientTick);
         game.addListener(tremor.client.sound.AwakeningSounds::onLoggingOut);
         game.addListener(tremor.client.sound.WorldSilence::onClientTick);
         // Lowest priority: the silence wraps the sound other mods settled on.
         game.addListener(EventPriority.LOWEST, tremor.client.sound.WorldSilence::onPlaySound);
-        game.addListener(EventPriority.NORMAL, true, net.neoforged.neoforge.client.event.SelectMusicEvent.class,
+        // Lowest too: no other mod's pick of a track plays in the mod's own places.
+        game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.SelectMusicEvent.class,
                 tremor.client.sound.WorldSilence::onSelectMusic);
         game.addListener(tremor.client.sound.WorldSilence::onLoggingOut);
         game.addListener(tremor.client.sound.WorldSilence::onLevelUnload);

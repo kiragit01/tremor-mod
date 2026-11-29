@@ -1,0 +1,138 @@
+# The ink giving way (the owner: the blots running ahead should vanish too where one shines on them), a film on normal
+# (seed 1), HUD on, frames ui<number>: the player's head in the air of the first pocket (cell 32), the plain lamp in the
+# off hand and the ultraviolet lamp in the main hand, looking straight down its neck, a block across, while the pursuer
+# lurks under it (held off: from a pocket the light does not drive it) and its ink creeps up the neck's walls right
+# under the eyes. Shot at /tick rate 5 once it lurks and its ink shows: at frame 8 the left button held, the ultraviolet on the walls,
+# the ink shrinking texel by texel with searing texels on its edge; at frame 22 let go, the ink growing again (the
+# grace runs out near the end and the oil comes up the neck).
+render 10
+cmd gamerule sendCommandFeedback false
+cmd difficulty easy
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth quiet on
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 10
+hud on
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth way 2
+cmd tremor depth breathe 30
+cmd tremor depth way 32
+cmd tp @s 34.5 164.0 -353.5
+press jump
+look 0.00 88.00
+wait 300
+cmd tick rate 5
+screenshot ui000
+wait 2
+screenshot ui001
+wait 2
+screenshot ui002
+wait 2
+screenshot ui003
+wait 2
+screenshot ui004
+wait 2
+screenshot ui005
+wait 2
+screenshot ui006
+wait 2
+screenshot ui007
+wait 2
+log ui: ultraviolet on at frame 8
+press jump+attack
+screenshot ui008
+wait 2
+screenshot ui009
+wait 2
+screenshot ui010
+wait 2
+screenshot ui011
+wait 2
+screenshot ui012
+wait 2
+screenshot ui013
+wait 2
+screenshot ui014
+wait 2
+screenshot ui015
+wait 2
+screenshot ui016
+wait 2
+screenshot ui017
+wait 2
+screenshot ui018
+wait 2
+screenshot ui019
+wait 2
+screenshot ui020
+wait 2
+screenshot ui021
+wait 2
+log ui: let go at frame 22
+release
+press jump
+screenshot ui022
+wait 2
+screenshot ui023
+wait 2
+screenshot ui024
+wait 2
+screenshot ui025
+wait 2
+screenshot ui026
+wait 2
+screenshot ui027
+wait 2
+screenshot ui028
+wait 2
+screenshot ui029
+wait 2
+screenshot ui030
+wait 2
+screenshot ui031
+wait 2
+screenshot ui032
+wait 2
+screenshot ui033
+wait 2
+screenshot ui034
+wait 2
+screenshot ui035
+wait 2
+screenshot ui036
+wait 2
+screenshot ui037
+wait 2
+screenshot ui038
+wait 2
+screenshot ui039
+wait 2
+screenshot ui040
+wait 2
+screenshot ui041
+wait 2
+screenshot ui042
+wait 2
+screenshot ui043
+wait 2
+screenshot ui044
+wait 2
+screenshot ui045
+wait 2
+screenshot ui046
+wait 2
+screenshot ui047
+wait 2
+release
+cmd tick rate 20
+cmd tremor depth leave
+wait 100

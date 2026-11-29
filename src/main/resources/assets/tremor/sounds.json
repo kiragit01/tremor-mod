@@ -60,6 +60,12 @@
       "tremor:hum"
     ]
   },
+  "entity.tremor.draught": {
+    "subtitle": "subtitles.tremor.draught",
+    "sounds": [
+      {"name": "minecraft:item/elytra/elytra_loop", "volume": 0.6, "pitch": 0.5, "attenuation_distance": 12}
+    ]
+  },
   "entity.tremor.pull": {
     "subtitle": "subtitles.tremor.pull",
     "sounds": [
@@ -195,6 +201,799 @@
     "subtitle": "subtitles.tremor.echo_found",
     "sounds": [
       "tremor:echo_found"
+    ]
+  },
+  "trial.plain_calm.a": {
+    "sounds": [
+      "tremor:trial/plain_calm_a"
+    ]
+  },
+  "trial.plain_calm.b": {
+    "sounds": [
+      "tremor:trial/plain_calm_b"
+    ]
+  },
+  "trial.plain_calm.c": {
+    "sounds": [
+      "tremor:trial/plain_calm_c"
+    ]
+  },
+  "trial.plain_calm.d": {
+    "sounds": [
+      "tremor:trial/plain_calm_d"
+    ]
+  },
+  "trial.plain_calm.e": {
+    "sounds": [
+      "tremor:trial/plain_calm_e"
+    ]
+  },
+  "trial.plain_calm.f": {
+    "sounds": [
+      "tremor:trial/plain_calm_f"
+    ]
+  },
+  "trial.wave_far.a": {
+    "sounds": [
+      "tremor:trial/wave_far_a"
+    ]
+  },
+  "trial.wave_far.b": {
+    "sounds": [
+      "tremor:trial/wave_far_b"
+    ]
+  },
+  "trial.wave_far.c": {
+    "sounds": [
+      "tremor:trial/wave_far_c"
+    ]
+  },
+  "trial.wave_near.a": {
+    "sounds": [
+      "tremor:trial/wave_near_a"
+    ]
+  },
+  "trial.wave_near.b": {
+    "sounds": [
+      "tremor:trial/wave_near_b"
+    ]
+  },
+  "trial.wave_near.c": {
+    "sounds": [
+      "tremor:trial/wave_near_c"
+    ]
+  },
+  "trial.chaos_floor.a": {
+    "sounds": [
+      "tremor:trial/chaos_floor_a"
+    ]
+  },
+  "trial.chaos_floor.b": {
+    "sounds": [
+      "tremor:trial/chaos_floor_b"
+    ]
+  },
+  "trial.chaos_floor.c": {
+    "sounds": [
+      "tremor:trial/chaos_floor_c"
+    ]
+  },
+  "trial.oil_step.a": {
+    "sounds": [
+      {"name": "tremor:trial/oil_step_a1", "volume": 2.0, "pitch": 1.6667},
+      {"name": "tremor:trial/oil_step_a2", "volume": 2.0, "pitch": 1.6667},
+      {"name": "tremor:trial/oil_step_a3", "volume": 2.0, "pitch": 1.6667},
+      {"name": "tremor:trial/oil_step_a4", "volume": 2.0, "pitch": 1.6667}
+    ]
+  },
+  "trial.oil_step.b": {
+    "sounds": [
+      {"name": "tremor:trial/oil_step_b1", "volume": 2.0, "pitch": 1.6667},
+      {"name": "tremor:trial/oil_step_b2", "volume": 2.0, "pitch": 1.6667},
+      {"name": "tremor:trial/oil_step_b3", "volume": 2.0, "pitch": 1.6667},
+      {"name": "tremor:trial/oil_step_b4", "volume": 2.0, "pitch": 1.6667}
+    ]
+  },
+  "trial.oil_step.c": {
+    "sounds": [
+      {"name": "tremor:trial/oil_step_c1", "volume": 2.0, "pitch": 1.6667},
+      {"name": "tremor:trial/oil_step_c2", "volume": 2.0, "pitch": 1.6667},
+      {"name": "tremor:trial/oil_step_c3", "volume": 2.0, "pitch": 1.6667},
+      {"name": "tremor:trial/oil_step_c4", "volume": 2.0, "pitch": 1.6667}
+    ]
+  },
+  "trial.oil_step.d": {
+    "sounds": [
+      {"name": "tremor:trial/oil_step_d1", "volume": 2.0, "pitch": 1.6667},
+      {"name": "tremor:trial/oil_step_d2", "volume": 2.0, "pitch": 1.6667},
+      {"name": "tremor:trial/oil_step_d3", "volume": 2.0, "pitch": 1.6667},
+      {"name": "tremor:trial/oil_step_d4", "volume": 2.0, "pitch": 1.6667}
+    ]
+  },
+  "trial.oil_step.e": {
+    "sounds": [
+      {"name": "tremor:trial/oil_step_e1", "volume": 2.0, "pitch": 1.6667},
+      {"name": "tremor:trial/oil_step_e2", "volume": 2.0, "pitch": 1.6667},
+      {"name": "tremor:trial/oil_step_e3", "volume": 2.0, "pitch": 1.6667},
+      {"name": "tremor:trial/oil_step_e4", "volume": 2.0, "pitch": 1.6667}
+    ]
+  },
+  "trial.oil_step.f": {
+    "sounds": [
+      {"name": "tremor:trial/oil_step_f1", "volume": 2.0, "pitch": 1.6667},
+      {"name": "tremor:trial/oil_step_f2", "volume": 2.0, "pitch": 1.6667},
+      {"name": "tremor:trial/oil_step_f3", "volume": 2.0, "pitch": 1.6667},
+      {"name": "tremor:trial/oil_step_f4", "volume": 2.0, "pitch": 1.6667}
+    ]
+  },
+  "trial.oil_plunge.a": {
+    "sounds": [
+      "tremor:trial/oil_plunge_a"
+    ]
+  },
+  "trial.oil_plunge.b": {
+    "sounds": [
+      "tremor:trial/oil_plunge_b"
+    ]
+  },
+  "trial.oil_plunge.c": {
+    "sounds": [
+      "tremor:trial/oil_plunge_c"
+    ]
+  },
+  "trial.oil_plunge.d": {
+    "sounds": [
+      "tremor:trial/oil_plunge_d"
+    ]
+  },
+  "trial.oil_plunge.e": {
+    "sounds": [
+      "tremor:trial/oil_plunge_e"
+    ]
+  },
+  "trial.oil_plunge.f": {
+    "sounds": [
+      "tremor:trial/oil_plunge_f"
+    ]
+  },
+  "trial.oil_sink.a": {
+    "sounds": [
+      "tremor:trial/oil_sink_a"
+    ]
+  },
+  "trial.oil_sink.b": {
+    "sounds": [
+      "tremor:trial/oil_sink_b"
+    ]
+  },
+  "trial.oil_sink.c": {
+    "sounds": [
+      "tremor:trial/oil_sink_c"
+    ]
+  },
+  "trial.abyss_light.a": {
+    "sounds": [
+      "tremor:trial/abyss_light_a"
+    ]
+  },
+  "trial.abyss_light.b": {
+    "sounds": [
+      "tremor:trial/abyss_light_b"
+    ]
+  },
+  "trial.abyss_light.c": {
+    "sounds": [
+      "tremor:trial/abyss_light_c"
+    ]
+  },
+  "trial.depth_bed.a": {
+    "sounds": [
+      "tremor:trial/depth_bed_a"
+    ]
+  },
+  "trial.depth_bed.b": {
+    "sounds": [
+      "tremor:trial/depth_bed_b"
+    ]
+  },
+  "trial.depth_bed.c": {
+    "sounds": [
+      "tremor:trial/depth_bed_c"
+    ]
+  },
+  "trial.leviathan_moan.a": {
+    "sounds": [
+      "tremor:trial/leviathan_moan_a"
+    ]
+  },
+  "trial.leviathan_moan.b": {
+    "sounds": [
+      "tremor:trial/leviathan_moan_b"
+    ]
+  },
+  "trial.leviathan_moan.c": {
+    "sounds": [
+      "tremor:trial/leviathan_moan_c"
+    ]
+  },
+  "trial.leviathan_moan.d": {
+    "sounds": [
+      "tremor:trial/leviathan_moan_d"
+    ]
+  },
+  "trial.leviathan_pass.a": {
+    "sounds": [
+      "tremor:trial/leviathan_pass_a"
+    ]
+  },
+  "trial.leviathan_pass.b": {
+    "sounds": [
+      "tremor:trial/leviathan_pass_b"
+    ]
+  },
+  "trial.leviathan_pass.c": {
+    "sounds": [
+      "tremor:trial/leviathan_pass_c"
+    ]
+  },
+  "trial.eye_open.a": {
+    "sounds": [
+      "tremor:trial/eye_open_a"
+    ]
+  },
+  "trial.eye_open.b": {
+    "sounds": [
+      "tremor:trial/eye_open_b"
+    ]
+  },
+  "trial.eye_open.c": {
+    "sounds": [
+      "tremor:trial/eye_open_c"
+    ]
+  },
+  "trial.eye_open.d": {
+    "sounds": [
+      "tremor:trial/eye_open_d"
+    ]
+  },
+  "trial.eye_open.e": {
+    "sounds": [
+      "tremor:trial/eye_open_e"
+    ]
+  },
+  "trial.eye_open.f": {
+    "sounds": [
+      "tremor:trial/eye_open_f"
+    ]
+  },
+  "trial.belly_keep.a": {
+    "sounds": [
+      "tremor:trial/belly_keep_a"
+    ]
+  },
+  "trial.belly_keep.b": {
+    "sounds": [
+      "tremor:trial/belly_keep_b"
+    ]
+  },
+  "trial.belly_keep.c": {
+    "sounds": [
+      "tremor:trial/belly_keep_c"
+    ]
+  },
+  "trial.ritual_shard.a": {
+    "sounds": [
+      "tremor:trial/ritual_shard_a"
+    ]
+  },
+  "trial.ritual_hush.a": {
+    "sounds": [
+      "tremor:trial/ritual_hush_a"
+    ]
+  },
+  "trial.ritual_hush.d": {
+    "sounds": [
+      "tremor:trial/ritual_hush_d"
+    ]
+  },
+  "trial.ritual_hush.e": {
+    "sounds": [
+      "tremor:trial/ritual_hush_e"
+    ]
+  },
+  "trial.ritual_hush.f": {
+    "sounds": [
+      "tremor:trial/ritual_hush_f"
+    ]
+  },
+  "trial.ritual_call.a": {
+    "sounds": [
+      "tremor:trial/ritual_call_a"
+    ]
+  },
+  "trial.ritual_join.a": {
+    "sounds": [
+      "tremor:trial/ritual_join_a"
+    ]
+  },
+  "trial.ritual_roar.a": {
+    "sounds": [
+      "tremor:trial/ritual_roar_a"
+    ]
+  },
+  "trial.oil_grip.a": {
+    "sounds": [
+      "tremor:trial/oil_grip_a"
+    ]
+  },
+  "trial.wave_take.a": {
+    "sounds": [
+      "tremor:trial/wave_take_a"
+    ]
+  },
+  "trial.wave_take.d": {
+    "sounds": [
+      "tremor:trial/wave_take_d"
+    ]
+  },
+  "trial.wave_take.e": {
+    "sounds": [
+      "tremor:trial/wave_take_e"
+    ]
+  },
+  "trial.wave_take.f": {
+    "sounds": [
+      "tremor:trial/wave_take_f"
+    ]
+  },
+  "trial.lamp_take.a": {
+    "sounds": [
+      "tremor:trial/lamp_take_a"
+    ]
+  },
+  "trial.lamp_click.a": {
+    "sounds": [
+      "tremor:trial/lamp_click_a"
+    ]
+  },
+  "trial.uv_on.a": {
+    "sounds": [
+      "tremor:trial/uv_on_a"
+    ]
+  },
+  "trial.uv_on.d": {
+    "sounds": [
+      "tremor:trial/uv_on_d"
+    ]
+  },
+  "trial.uv_on.e": {
+    "sounds": [
+      "tremor:trial/uv_on_e"
+    ]
+  },
+  "trial.uv_on.f": {
+    "sounds": [
+      "tremor:trial/uv_on_f"
+    ]
+  },
+  "trial.uv_beam.a": {
+    "sounds": [
+      "tremor:trial/uv_beam_a"
+    ]
+  },
+  "trial.uv_beam.b": {
+    "sounds": [
+      "tremor:trial/uv_beam_b"
+    ]
+  },
+  "trial.uv_beam.d": {
+    "sounds": [
+      "tremor:trial/uv_beam_d"
+    ]
+  },
+  "trial.uv_beam.e": {
+    "sounds": [
+      "tremor:trial/uv_beam_e"
+    ]
+  },
+  "trial.uv_beam.f": {
+    "sounds": [
+      "tremor:trial/uv_beam_f"
+    ]
+  },
+  "trial.uv_dead.a": {
+    "sounds": [
+      "tremor:trial/uv_dead_a"
+    ]
+  },
+  "trial.uv_empty.a": {
+    "sounds": [
+      "tremor:trial/uv_empty_a"
+    ]
+  },
+  "trial.uv_full.a": {
+    "sounds": [
+      "tremor:trial/uv_full_a"
+    ]
+  },
+  "trial.crank.a": {
+    "sounds": [
+      "tremor:trial/crank_a"
+    ]
+  },
+  "trial.crank.d": {
+    "sounds": [
+      "tremor:trial/crank_d"
+    ]
+  },
+  "trial.crank.e": {
+    "sounds": [
+      "tremor:trial/crank_e"
+    ]
+  },
+  "trial.crank.f": {
+    "sounds": [
+      "tremor:trial/crank_f"
+    ]
+  },
+  "trial.crank.g": {
+    "sounds": [
+      "tremor:trial/crank_g"
+    ]
+  },
+  "trial.crank.h": {
+    "sounds": [
+      "tremor:trial/crank_h"
+    ]
+  },
+  "trial.crank.i": {
+    "sounds": [
+      "tremor:trial/crank_i"
+    ]
+  },
+  "trial.breath.a": {
+    "sounds": [
+      "tremor:trial/breath_a1",
+      "tremor:trial/breath_a2",
+      "tremor:trial/breath_a3"
+    ]
+  },
+  "trial.heart.a": {
+    "sounds": [
+      "tremor:trial/heart_a"
+    ]
+  },
+  "trial.leviathan_near.a": {
+    "sounds": [
+      "tremor:trial/leviathan_near_a"
+    ]
+  },
+  "trial.shelter_eaten.a": {
+    "sounds": [
+      "tremor:trial/shelter_eaten_a"
+    ]
+  },
+  "trial.lunge_warn.a": {
+    "sounds": [
+      "tremor:trial/lunge_warn_a"
+    ]
+  },
+  "trial.maw_shut.a": {
+    "sounds": [
+      "tremor:trial/maw_shut_a"
+    ]
+  },
+  "trial.wall_blow.a": {
+    "sounds": [
+      "tremor:trial/wall_blow_a"
+    ]
+  },
+  "trial.wall_blow.b": {
+    "sounds": [
+      "tremor:trial/wall_blow_b"
+    ]
+  },
+  "trial.hole_shut.a": {
+    "sounds": [
+      "tremor:trial/hole_shut_a"
+    ]
+  },
+  "trial.tunnel_bed.a": {
+    "sounds": [
+      "tremor:trial/tunnel_bed_a"
+    ]
+  },
+  "trial.air_bed.a": {
+    "sounds": [
+      "tremor:trial/air_bed_a"
+    ]
+  },
+  "trial.ink_creep.a": {
+    "sounds": [
+      "tremor:trial/ink_creep_a"
+    ]
+  },
+  "trial.ink_creep.d": {
+    "sounds": [
+      "tremor:trial/ink_creep_d"
+    ]
+  },
+  "trial.ink_creep.e": {
+    "sounds": [
+      "tremor:trial/ink_creep_e"
+    ]
+  },
+  "trial.ink_creep.f": {
+    "sounds": [
+      "tremor:trial/ink_creep_f"
+    ]
+  },
+  "trial.oil_near.a": {
+    "sounds": [
+      "tremor:trial/oil_near_a"
+    ]
+  },
+  "trial.oil_near.b": {
+    "sounds": [
+      "tremor:trial/oil_near_b"
+    ]
+  },
+  "trial.oil_near.c": {
+    "sounds": [
+      "tremor:trial/oil_near_c"
+    ]
+  },
+  "trial.oil_near.d": {
+    "sounds": [
+      "tremor:trial/oil_near_d"
+    ]
+  },
+  "trial.oil_near.e": {
+    "sounds": [
+      "tremor:trial/oil_near_e"
+    ]
+  },
+  "trial.oil_near.f": {
+    "sounds": [
+      "tremor:trial/oil_near_f"
+    ]
+  },
+  "trial.oil_gulp.a": {
+    "sounds": [
+      "tremor:trial/oil_gulp_a1",
+      "tremor:trial/oil_gulp_a2",
+      "tremor:trial/oil_gulp_a3"
+    ]
+  },
+  "trial.oil_sear.a": {
+    "sounds": [
+      "tremor:trial/oil_sear_a"
+    ]
+  },
+  "trial.oil_recoil.a": {
+    "sounds": [
+      "tremor:trial/oil_recoil_a"
+    ]
+  },
+  "trial.oil_recoil.d": {
+    "sounds": [
+      "tremor:trial/oil_recoil_d"
+    ]
+  },
+  "trial.oil_recoil.e": {
+    "sounds": [
+      "tremor:trial/oil_recoil_e"
+    ]
+  },
+  "trial.oil_recoil.f": {
+    "sounds": [
+      "tremor:trial/oil_recoil_f"
+    ]
+  },
+  "trial.oil_recoil.g": {
+    "sounds": [
+      "tremor:trial/oil_recoil_g"
+    ]
+  },
+  "trial.oil_recoil.h": {
+    "sounds": [
+      "tremor:trial/oil_recoil_h"
+    ]
+  },
+  "trial.oil_recoil.j": {
+    "sounds": [
+      "tremor:trial/oil_recoil_j"
+    ]
+  },
+  "trial.oil_recoil.k": {
+    "sounds": [
+      "tremor:trial/oil_recoil_k"
+    ]
+  },
+  "trial.oil_recoil.l": {
+    "sounds": [
+      "tremor:trial/oil_recoil_l"
+    ]
+  },
+  "trial.oil_pour.a": {
+    "sounds": [
+      "tremor:trial/oil_pour_a"
+    ]
+  },
+  "trial.bar_well.a": {
+    "sounds": [
+      "tremor:trial/bar_well_a"
+    ]
+  },
+  "trial.oil_take.a": {
+    "sounds": [
+      "tremor:trial/oil_take_a"
+    ]
+  },
+  "trial.cave_collapse.a": {
+    "sounds": [
+      "tremor:trial/cave_collapse_a"
+    ]
+  },
+  "trial.oil_rise.a": {
+    "sounds": [
+      "tremor:trial/oil_rise_a"
+    ]
+  },
+  "trial.oil_swallow.a": {
+    "sounds": [
+      "tremor:trial/oil_swallow_a"
+    ]
+  },
+  "trial.oil_swallow.d": {
+    "sounds": [
+      "tremor:trial/oil_swallow_d"
+    ]
+  },
+  "trial.oil_swallow.e": {
+    "sounds": [
+      "tremor:trial/oil_swallow_e"
+    ]
+  },
+  "trial.oil_swallow.f": {
+    "sounds": [
+      "tremor:trial/oil_swallow_f"
+    ]
+  },
+  "trial.cache_open.a": {
+    "sounds": [
+      "tremor:trial/cache_open_a"
+    ]
+  },
+  "trial.light_enter.a": {
+    "sounds": [
+      "tremor:trial/light_enter_a"
+    ]
+  },
+  "trial.oil_surface.a": {
+    "sounds": [
+      "tremor:trial/oil_surface_a"
+    ]
+  },
+  "trial.oil_surface.d": {
+    "sounds": [
+      "tremor:trial/oil_surface_d"
+    ]
+  },
+  "trial.oil_surface.e": {
+    "sounds": [
+      "tremor:trial/oil_surface_e"
+    ]
+  },
+  "trial.oil_surface.f": {
+    "sounds": [
+      "tremor:trial/oil_surface_f"
+    ]
+  },
+  "trial.stain_spread.a": {
+    "sounds": [
+      "tremor:trial/stain_spread_a"
+    ]
+  },
+  "trial.stain_spread.d": {
+    "sounds": [
+      "tremor:trial/stain_spread_d"
+    ]
+  },
+  "trial.stain_spread.e": {
+    "sounds": [
+      "tremor:trial/stain_spread_e"
+    ]
+  },
+  "trial.stain_spread.f": {
+    "sounds": [
+      "tremor:trial/stain_spread_f"
+    ]
+  },
+  "trial.stain_recede.a": {
+    "sounds": [
+      "tremor:trial/stain_recede_a"
+    ]
+  },
+  "trial.stain_recede.d": {
+    "sounds": [
+      "tremor:trial/stain_recede_d"
+    ]
+  },
+  "trial.stain_recede.e": {
+    "sounds": [
+      "tremor:trial/stain_recede_e"
+    ]
+  },
+  "trial.stain_recede.f": {
+    "sounds": [
+      "tremor:trial/stain_recede_f"
+    ]
+  },
+  "trial.lair_breath.a": {
+    "sounds": [
+      "tremor:trial/lair_breath_a"
+    ]
+  },
+  "trial.lair_breath.b": {
+    "sounds": [
+      "tremor:trial/lair_breath_b"
+    ]
+  },
+  "trial.lair_grow.a": {
+    "sounds": [
+      "tremor:trial/lair_grow_a"
+    ]
+  },
+  "trial.chase_bed.a": {
+    "sounds": [
+      "tremor:trial/chase_bed_a"
+    ]
+  },
+  "trial.lamp_falter.a": {
+    "sounds": [
+      "tremor:trial/lamp_falter_a"
+    ]
+  },
+  "trial.hunt_bed.a": {
+    "sounds": [
+      "tremor:trial/hunt_bed_a"
+    ]
+  },
+  "trial.ear_ring.a": {
+    "sounds": [
+      "tremor:trial/ear_ring_a"
+    ]
+  },
+  "trial.oil_recoil.m": {
+    "sounds": [
+      "tremor:trial/oil_recoil_j",
+      "tremor:trial/oil_recoil_k",
+      "tremor:trial/oil_recoil_l"
+    ]
+    },
+  "block.tremor.lair_grip.split": {
+    "subtitle": "subtitles.tremor.grip_split",
+    "sounds": [
+      {"name": "minecraft:block.sculk.break", "type": "event", "pitch": 0.7}
+    ]
+  },
+  "block.tremor.lair_grip.burst": {
+    "subtitle": "subtitles.tremor.grip_burst",
+    "sounds": [
+      {"name": "minecraft:block.bone_block.break", "type": "event", "pitch": 0.6}
+    ]
+  },
+  "block.tremor.lair_grip.tear": {
+    "subtitle": "subtitles.tremor.grip_tear",
+    "sounds": [
+      {"name": "minecraft:entity.warden.dig", "type": "event", "pitch": 0.8}
+    ]
+  },
+  "block.tremor.lair_grip.mend": {
+    "subtitle": "subtitles.tremor.grip_mend",
+    "sounds": [
+      {"name": "minecraft:block.sculk.spread", "type": "event", "pitch": 0.6}
     ]
   }
 }

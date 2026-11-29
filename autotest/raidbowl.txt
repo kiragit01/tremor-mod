@@ -1,0 +1,80 @@
+# 1122e: out once in the mouth's bowl, never walled in there; on the lairlook test bed (seed 21, mouth at 545 101 610).
+# The raid run on to its node by steps, the node taken, the autotest's walker sprinting out along the way: OUT should
+# come in the bowl ("in the mouth's bowl"), not CAUGHT. Standing in the bowl 10 s while the rest closes, the cells
+# round the player should stay air; up on the meadow, the bowl stays open, a cave mouth filled below ("shut and spent").
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=raidbowl.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tremor worldlair go
+wait 60
+screenshot h_cave
+cmd execute at @s run tp @s ~ ~ ~ ~180 10
+wait 10
+screenshot h_cave2
+log --- ESCAPE
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 99
+waitfor 1200 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+every 20 a_
+lookat lair out
+press forward+sprint
+waitfor 2400 worldlair: (OUT|CAUGHT)
+release
+lookat lair off
+every 0 a_
+log --- IN THE BOWL
+cmd data get entity @s Pos
+screenshot b_out
+wait 200
+cmd data get entity @s Pos
+cmd execute at @s if block ~1 ~ ~ minecraft:air
+cmd execute at @s if block ~-1 ~ ~ minecraft:air
+cmd execute at @s if block ~ ~ ~1 minecraft:air
+cmd execute at @s if block ~ ~ ~-1 minecraft:air
+cmd execute at @s if block ~ ~2 ~ minecraft:air
+screenshot b_wait
+log --- UP ON THE MEADOW
+cmd execute at @s run tp @s ~ ~9 ~ ~ 60
+wait 400
+screenshot b_healed
+cmd tremor worldlair list

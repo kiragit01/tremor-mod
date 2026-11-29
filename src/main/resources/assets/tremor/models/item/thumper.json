@@ -1,0 +1,156 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/iron_block",
+    "iron_block": "minecraft:block/iron_block",
+    "cut_copper": "minecraft:block/cut_copper",
+    "copper_block": "minecraft:block/copper_block",
+    "anvil": "minecraft:block/anvil"
+  },
+  "elements": [
+    {
+      "from": [
+        6,
+        0,
+        6
+      ],
+      "to": [
+        10,
+        14,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#iron_block"
+        },
+        "south": {
+          "texture": "#iron_block"
+        },
+        "east": {
+          "texture": "#iron_block"
+        },
+        "west": {
+          "texture": "#iron_block"
+        }
+      }
+    },
+    {
+      "from": [
+        1,
+        14,
+        1
+      ],
+      "to": [
+        15,
+        16,
+        15
+      ],
+      "faces": {
+        "north": {
+          "texture": "#cut_copper"
+        },
+        "south": {
+          "texture": "#cut_copper"
+        },
+        "east": {
+          "texture": "#cut_copper"
+        },
+        "west": {
+          "texture": "#cut_copper"
+        },
+        "up": {
+          "texture": "#cut_copper",
+          "cullface": "up"
+        },
+        "down": {
+          "texture": "#cut_copper"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        0,
+        2
+      ],
+      "to": [
+        14,
+        1,
+        14
+      ],
+      "faces": {
+        "north": {
+          "texture": "#copper_block"
+        },
+        "south": {
+          "texture": "#copper_block"
+        },
+        "east": {
+          "texture": "#copper_block"
+        },
+        "west": {
+          "texture": "#copper_block"
+        },
+        "down": {
+          "texture": "#copper_block",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        1,
+        2
+      ],
+      "to": [
+        14,
+        5,
+        14
+      ],
+      "faces": {
+        "north": {
+          "texture": "#anvil"
+        },
+        "south": {
+          "texture": "#anvil"
+        },
+        "east": {
+          "texture": "#anvil"
+        },
+        "west": {
+          "texture": "#anvil"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        5,
+        2
+      ],
+      "to": [
+        14,
+        6,
+        14
+      ],
+      "faces": {
+        "north": {
+          "texture": "#copper_block"
+        },
+        "south": {
+          "texture": "#copper_block"
+        },
+        "east": {
+          "texture": "#copper_block"
+        },
+        "west": {
+          "texture": "#copper_block"
+        },
+        "up": {
+          "texture": "#copper_block"
+        }
+      }
+    }
+  ]
+}

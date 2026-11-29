@@ -13,6 +13,13 @@ import org.junit.jupiter.api.Test;
 
 class ScriptTest {
     @Test
+    void lookatTakesTheMirage() {
+        Script.Step step = Script.parse(1, "lookat Mirage");
+        assertEquals(Script.Kind.LOOKAT, step.kind());
+        assertEquals("mirage", step.text());
+    }
+
+    @Test
     void fpsAcceptsMultiplesOfTenWithinTheOptionRange() {
         for (int limit : new int[] {10, 60, 140, 250, 260}) {
             Script.Step step = Script.parse(1, "fps " + limit);
@@ -38,6 +45,27 @@ class ScriptTest {
             Script.Step step = Script.parse(1, ("fps " + limit).strip());
             assertEquals(Script.Kind.INVALID, step.kind(), limit);
         }
+    }
+
+    @Test
+    void everyTakesThePeriodAndThePrefix() {
+        Script.Step step = Script.parse(1, "every 60 run");
+        assertEquals(Script.Kind.EVERY, step.kind());
+        assertEquals(60, step.number());
+        assertEquals("run", step.text());
+        assertEquals(0, Script.parse(1, "every 0 run").number());
+        assertEquals(Script.Kind.INVALID, Script.parse(1, "every 60").kind());
+    }
+
+    @Test
+    void viewTakesTheCameraAndMaybeItsDistance() {
+        Script.Step step = Script.parse(1, "view front 12");
+        assertEquals(Script.Kind.VIEW, step.kind(), step.text());
+        assertEquals(2, step.number());
+        assertEquals(12, step.yaw());
+        assertEquals(4, Script.parse(1, "view back").yaw(), "vanilla's distance by default");
+        assertEquals(Script.Kind.INVALID, Script.parse(1, "view front 0").kind());
+        assertEquals(Script.Kind.INVALID, Script.parse(1, "view side").kind());
     }
 
     @Test

@@ -1,0 +1,151 @@
+# lairqa: the closing as the owner asked on 2026-11-21: the heart's cave squeezes in on its door (its far side, its
+# sides and its dome first), each closing block out of a whole block beside it (never seen to start in the open), and
+# the flood through every open place joined to the lair, a player taken only as it reaches the cell they stand in.
+# The test bed of lairlook-end.txt (seed 21; heart 651 54 632). Night vision. In the game log each closing second
+# tells its front, the player's point and its longest tick. Runs, the lair reset between them:
+#   1. one who runs at once, seen from their own eyes from the take (frames s_, every other tick): out;
+#   2. one who stands 4 s by the node, from their own eyes (frames t_): the squeeze reaches them, the trial takes them;
+#   3. one who hides in a cache's pocket: caught as the flood fills the pocket, no sooner;
+#   4. one who digs a short tunnel off the way (5 blocks, at point 40) and hides at its end: the same.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairqa-squeeze.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+log --- 1. one who runs at once, from their own eyes
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tp @s 648.5 52 635.5 facing 651.5 54 632.5
+cmd tremor worldlair skip 99
+waitfor 300 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+every 2 s_
+lookat lair out
+press forward+sprint
+waitfor 2400 worldlair: (OUT|CAUGHT)
+release
+lookat lair off
+every 0 s_
+cmd tremor worldlair list
+wait 60
+cmd tremor wasteland leave
+cmd tremor depth leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 545.5 101 610.5
+wait 40
+cmd tremor worldlair reset
+cmd clear @s
+wait 40
+log --- 2. one who stands 4 s by the node, from their own eyes (frame times: the cave before, then as it squeezes in)
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tp @s 648.5 52 635.5 facing 651.5 54 632.5
+cmd tremor worldlair skip 99
+waitfor 300 worldlair: LOOSE
+wait 50
+lookat 645 53.5 630
+bench heart-cave-before 40
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+lookat 645 53.5 630
+every 2 t_
+bench heart-cave-squeezing-in 80
+lookat lair out
+press forward+sprint
+waitfor 2400 worldlair: (OUT|CAUGHT)
+wait 20
+release
+lookat lair off
+every 0 t_
+wait 60
+cmd tremor wasteland leave
+cmd tremor depth leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 545.5 101 610.5
+wait 40
+cmd tremor worldlair reset
+cmd clear @s
+wait 40
+log --- 3. one who hides in a cache's pocket
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tp @s 648.5 52 635.5 facing 651.5 54 632.5
+cmd tremor worldlair skip 99
+waitfor 300 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+cmd tremor worldlair go cache 1
+every 10 p_
+waitfor 2400 worldlair: (OUT|CAUGHT)
+every 0 p_
+wait 60
+cmd tremor wasteland leave
+cmd tremor depth leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 545.5 101 610.5
+wait 40
+cmd tremor worldlair reset
+cmd clear @s
+wait 40
+log --- 4. one who digs a short tunnel off the way at point 40 and hides at its end
+cmd tremor worldlair go way 40
+cmd execute at @s rotated ~90 0 run fill ^ ^ ^1 ^ ^1 ^6 minecraft:cave_air
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tp @s 648.5 52 635.5 facing 651.5 54 632.5
+cmd tremor worldlair skip 99
+waitfor 300 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+cmd tremor worldlair go way 40
+cmd execute at @s rotated ~90 0 run tp @s ^ ^ ^5
+every 10 d_
+waitfor 2400 worldlair: (OUT|CAUGHT)
+every 0 d_
+wait 60
+cmd gamerule sendCommandFeedback true
+cmd tremor worldlair list
+quit

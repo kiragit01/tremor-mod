@@ -1,0 +1,97 @@
+# The two lamps as drawn anew, seen in the game: a run at the hole on easy with tunnels seed 5 (the pilot off).
+#   f  the plain lamp floating beside the start, looked at from the eyes
+#   r  in the lamp room, the ultraviolet lamp in the main hand and the plain one in the off hand, looking at the lamp's
+#      barrel: as held (r_a), with the left button held (r_b, the ultraviolet), with the right button held (r_c, winding)
+#   then a death by the oil in the lamp room with both lamps and two stacks of their own, and the next run's barrel
+#   of their things (214 114 -267: the two stacks, no lamp, not discarded)
+#   p  the first pocket of tunnels seed 1 on normal, the head in its air looking at its walls, the oil lurking under
+#      the neck: its ink climbs the walls (the oil arrives some 15 s in; a frame every half second for 11 s from 13 s; the server logs the climb)
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-all-lamp-art.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd difficulty easy
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode survival
+cmd clear @s
+cmd tremor belly clear
+cmd tremor depth autopilot off
+hud on
+cmd tremor depth tunnels 5
+waitfor 300 depth: ROUTE
+wait 60
+lookat 214.5 113.4 -258.5
+wait 10
+screenshot f_000
+wait 10
+screenshot f_001
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tp @s 211.5 114 -266.5 90 10
+wait 30
+screenshot r_a000
+press attack
+wait 20
+screenshot r_b000
+wait 10
+screenshot r_b001
+release
+wait 10
+press use
+wait 15
+screenshot r_c000
+wait 8
+screenshot r_c001
+release
+wait 10
+log --- the death in the lamp room
+cmd gamerule keepInventory false
+cmd gamerule doImmediateRespawn false
+cmd give @s minecraft:cooked_beef 8
+cmd give @s minecraft:torch 12
+cmd damage @s 1000 tremor:oil
+wait 80
+cmd gamerule sendCommandFeedback true
+cmd data get entity @s Inventory
+cmd tremor belly list
+cmd gamerule sendCommandFeedback false
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+wait 40
+cmd tremor depth tunnels 5
+waitfor 300 depth: ROUTE
+wait 40
+cmd tp @s 211.5 114 -266.5 -90 15
+wait 20
+screenshot b_000
+cmd gamerule sendCommandFeedback true
+cmd data get block 214 114 -267 Items
+cmd gamerule sendCommandFeedback false
+cmd tremor depth leave
+wait 100
+log --- the pocket: the ink climbing while the oil lurks
+cmd tremor belly clear
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth tunnels 1
+waitfor 300 depth: ROUTE
+waitchunks
+wait 10
+cmd item replace entity @s weapon.mainhand with tremor:lamp
+cmd tremor depth way 2
+cmd tremor depth breathe 30
+cmd tremor depth way 32
+press jump
+look 0.00 35.00
+wait 260
+every 10 p_
+wait 220
+every 0 p_
+release
+cmd effect clear @s
+cmd tremor depth leave
+wait 80
+quit

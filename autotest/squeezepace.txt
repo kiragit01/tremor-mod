@@ -1,0 +1,305 @@
+# The squeeze's pace against a runner's (proto/squeezepace; the owner, 2026-11-27: «игрок должен типа бежать как можно
+# быстрее, а не пешочком гулять ... как минимум со скоростью обычного шага, или выше чуть»): on the lairlook test bed
+# (seed 21, mouth 545 101 610, heart 651 54 632) as squeeze.txt, night vision, the lair's small ones coming up on the
+# way as in play, the raid skipped on to the node. The node taken from beside the heart, the runner is put at the heart
+# cave's door (point 18) 2 s later and goes on from there along the way (its jumps up steps the harness's); the walker
+# past the door's bend, at point 21, 3.4 s later: the cave crossed at their paces (the harness's own way across the
+# cave lost 4 s round the socket in 3 runs of 4 and was shut in at the door; its walker turned into the door's corner).
+# The lair reset between runs. Each closing second the game log tells its front, the runner's point and the gap.
+#   1. a sprint (forward+sprint: it jumps a step only once it has run into it, and loses its sprint there)
+#   2. a walk (forward)
+#   3. a sprint that stands still 2 s, 15 s on
+#   4. a sprint that stands still 2 s, 30 s on
+#   5. a sprint with jump held (it never runs into a step: as a player in a hurry runs)
+#   6, 7. as 3 and 4 with jump held
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=squeezepace.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd attribute @s minecraft:generic.knockback_resistance base set 1
+hud off
+log --- 1. a sprint
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+cmd tremor worldlair skip 99
+waitfor 300 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+wait 38
+cmd tremor worldlair go way 18
+wait 2
+every 10 r1_
+lookat lair out
+press forward+sprint
+waitfor 2400 worldlair: (OUT|CAUGHT)
+release
+lookat lair off
+every 0 r1_
+wait 60
+cmd tremor wasteland leave
+cmd tremor depth leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 545.5 101 610.5
+wait 40
+cmd tremor worldlair reset
+cmd clear @s
+wait 40
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:saturation infinite 0 true
+log --- 2. a walk
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+cmd tremor worldlair skip 99
+waitfor 300 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+wait 68
+cmd tremor worldlair go way 21
+wait 2
+every 10 r2_
+lookat lair out
+press forward
+waitfor 2400 worldlair: (OUT|CAUGHT)
+release
+lookat lair off
+every 0 r2_
+wait 60
+cmd tremor wasteland leave
+cmd tremor depth leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 545.5 101 610.5
+wait 40
+cmd tremor worldlair reset
+cmd clear @s
+wait 40
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:saturation infinite 0 true
+log --- 3. a sprint that stands still 2 s, 15 s on
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+cmd tremor worldlair skip 99
+waitfor 300 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+wait 38
+cmd tremor worldlair go way 18
+wait 2
+every 10 r3_
+lookat lair out
+press forward+sprint
+waitfor 300 worldlair: (OUT|CAUGHT)
+log --- 3. stands still
+release
+waitfor 40 worldlair: (OUT|CAUGHT)
+log --- 3. on again
+press forward+sprint
+waitfor 2400 worldlair: (OUT|CAUGHT)
+release
+lookat lair off
+every 0 r3_
+wait 60
+cmd tremor wasteland leave
+cmd tremor depth leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 545.5 101 610.5
+wait 40
+cmd tremor worldlair reset
+cmd clear @s
+wait 40
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:saturation infinite 0 true
+log --- 4. a sprint that stands still 2 s, 30 s on
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+cmd tremor worldlair skip 99
+waitfor 300 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+wait 38
+cmd tremor worldlair go way 18
+wait 2
+every 10 r4_
+lookat lair out
+press forward+sprint
+waitfor 600 worldlair: (OUT|CAUGHT)
+log --- 4. stands still
+release
+waitfor 40 worldlair: (OUT|CAUGHT)
+log --- 4. on again
+press forward+sprint
+waitfor 2400 worldlair: (OUT|CAUGHT)
+release
+lookat lair off
+every 0 r4_
+wait 60
+cmd tremor wasteland leave
+cmd tremor depth leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 545.5 101 610.5
+wait 40
+cmd tremor worldlair reset
+cmd clear @s
+wait 40
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:saturation infinite 0 true
+log --- 5. a sprint with jump held
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+cmd tremor worldlair skip 99
+waitfor 300 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+wait 38
+cmd tremor worldlair go way 18
+wait 2
+every 10 r5_
+lookat lair out
+press forward+sprint+jump
+waitfor 2400 worldlair: (OUT|CAUGHT)
+release
+lookat lair off
+every 0 r5_
+wait 60
+cmd tremor wasteland leave
+cmd tremor depth leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 545.5 101 610.5
+wait 40
+cmd tremor worldlair reset
+cmd clear @s
+wait 40
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:saturation infinite 0 true
+log --- 6. a sprint with jump held that stands still 2 s, 15 s on
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+cmd tremor worldlair skip 99
+waitfor 300 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+wait 38
+cmd tremor worldlair go way 18
+wait 2
+every 10 r6_
+lookat lair out
+press forward+sprint+jump
+waitfor 300 worldlair: (OUT|CAUGHT)
+log --- 6. stands still
+release
+waitfor 40 worldlair: (OUT|CAUGHT)
+log --- 6. on again
+press forward+sprint+jump
+waitfor 2400 worldlair: (OUT|CAUGHT)
+release
+lookat lair off
+every 0 r6_
+wait 60
+cmd tremor wasteland leave
+cmd tremor depth leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 545.5 101 610.5
+wait 40
+cmd tremor worldlair reset
+cmd clear @s
+wait 40
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:saturation infinite 0 true
+log --- 7. a sprint with jump held that stands still 2 s, 30 s on
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+cmd tremor worldlair skip 99
+waitfor 300 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+wait 38
+cmd tremor worldlair go way 18
+wait 2
+every 10 r7_
+lookat lair out
+press forward+sprint+jump
+waitfor 600 worldlair: (OUT|CAUGHT)
+log --- 7. stands still
+release
+waitfor 40 worldlair: (OUT|CAUGHT)
+log --- 7. on again
+press forward+sprint+jump
+waitfor 2400 worldlair: (OUT|CAUGHT)
+release
+lookat lair off
+every 0 r7_
+wait 60
+cmd gamerule sendCommandFeedback true
+cmd tremor worldlair list
+quit

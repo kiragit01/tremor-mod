@@ -1,4 +1,4 @@
-# Several tremors in one dimension (1.1.0): one for each part of the world, spawn.spacing (500) apart. A command spawn
+# Several tremors in one dimension (1.1.0): one for each part of the world, spawn.distanceBetween (500) apart. A command spawn
 # near one replaces it, one far off is one more; the commands and the probe take the nearest; an Awakening takes only
 # the tremor of its part of the world, which goes deep, and pauses the natural spawn there only.
 waitchunks

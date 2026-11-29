@@ -72,6 +72,7 @@ import java.util.Set;
  * The bump's voxels are re-collected only when the bump has moved or turned noticeably (or every few ticks), over a
  * client-side {@link VoxelCache} of the level, and only as far out as the height can reach the render threshold
  * ({@link RenderReach}): a starting ripple widens the collection once, and it shrinks back once the ripple is over.
+ * A big bump's collection is spread over frames, its last one drawn meanwhile ({@link #advanceCollect}).
  * The zone's voxels are scanned once over several frames and kept ({@link ZoneColumns}); each frame evaluates only
  * those in view. A voxel's block model is tesselated into {@link VertexList}s (with the real biome tint and the
  * light of the open space next to the original block) the first time it rises above the threshold, a limited number
@@ -108,8 +109,34 @@ public final class DeformationRenderer {
      */
     private static final double RADIUS_STEP = 0.5;
     private static final double RADIUS_SHRINK = 1.0;
-    /** Columns baked per frame at most; the other newly raised ones wait for the next frames. */
-    private static final int MAX_BAKES_PER_FRAME = 48;
+    /**
+     * A bump whose collection radius is this (blocks) or more has it spread over frames ({@link #advanceCollect}): a
+     * giant's takes a hundred milliseconds and more in one go, an ordinary bump's well under one; so does one widened
+     * this far by its ripple's reach (an echo's ring some 33 blocks: 23-39 ms frames by a knocking thumper, the review),
+     * made in time for its ring ({@link Collecting#ring}).
+     */
+    private static final double SPREAD_RADIUS = 20;
+    /** Steps of a spread collection between two looks at the clock, and the time a frame spends on one at most. */
+    private static final int COLLECT_STEP = 64;
+    private static final long COLLECT_NANOS = 1_500_000;
+    /** Columns baked per frame at least; the other newly raised ones wait for the next frames ({@link #BAKE_SHARE}). */
+    private static final int MIN_BAKES_PER_FRAME = 48;
+    /**
+     * Beyond those, a frame goes on baking while its bakes have taken less than this share of the previous frame's
+     * {@link #prepare}. A hill of the usual size bakes at about the fixed pace, its frames spending little else on the
+     * deformation. A giant's tens of thousands of columns (shape x16: some 17 000, x32: 75 000) would take hundreds or
+     * thousands of frames at it, drawn meanwhile only from the top down to the highest one still waiting, so the hill
+     * stood in a wall at its foot (the benchmarks' "pot"; at x32, a tower), however far its collection reached. A frame
+     * that spends that long on the deformation anyway can spare half as long again for the bakes.
+     */
+    private static final double BAKE_SHARE = 0.5;
+    /**
+     * And a frame always may go on baking for this long (ns), those of the zone ahead of time ({@link ZoneColumns#prebake})
+     * a slice at a time: at a low frame rate 48 a frame fell behind the wasteland's wave, whose foot and carpet then came
+     * up patch by patch when the player looked back at it.
+     */
+    private static final long BAKE_NANOS = 2_000_000;
+    private static final int PREBAKE_SLICE = 16;
     /** Ticks between checks whether the blocks under the drawn copies changed. */
     private static final int VALIDATE_INTERVAL = 5;
     /** Ticks between re-reads of the light of the drawn copies. */
@@ -302,7 +329,64 @@ public final class DeformationRenderer {
     private static boolean frameWarp;
     /** This frame's ground if it is a hill swallowing a player, its copies drawn whole ({@link #draw}); else null. */
     private static AwakeningField frameSwallowing;
+    /**
+     * Whether this frame's ground is the wasteland's wave ({@link tremor.core.shape.FrontField}): a wall tens of blocks
+     * high, whose columns are drawn only where they can be seen and dark under their skin ({@link #wallShade}).
+     */
+    private static boolean frameWall;
+    /**
+     * The look of the wall (the owner compares them): its own ground all through, or a crust of ground
+     * {@code CRUST_MIN..CRUST_MAX} copies thick (by a hash of the column) over a body of the creature's oil, with a
+     * rare fleck of ground in it (FLECK of the copies, by a hash of the column and the copy's index from the top, so
+     * the crust rides on the surface as the column rises).
+     */
+    private static final int CRUST_MIN = 1, CRUST_MAX = 4;
+    private static final double FLECK = 0.03;
+    private static boolean frameOil, frameChaos;
+    /** This frame's wave of the wasteland, or null: its sleeping hills change their blocks at their own pace. */
+    private static tremor.core.shape.FrontField frameFront;
+    private static int frameChaosTicks;
+    private static long frameTick;
+    /**
+     * The chaos look's pool: the game's solid full-cube blocks with a plain model and no biome tint, each baked once
+     * (solid layer, full daylight: the wasteland's plain is lit evenly) so that a copy changing its block only picks
+     * another ready mesh; null until first needed, empty if none was found.
+     */
+    private static List<VertexList> chaosPool;
+    /**
+     * Copies the wall may draw in a frame at most: only the ones that can be seen count ({@link #markWall},
+     * {@link #hideWall}), but a wall across the whole horizon and tens high still needs many more than the Awakening's
+     * bound: up to some 19 000 from the ground, where its face hides the rest, and over 30 000 from high above, where
+     * nothing is hidden. At 16 000, with the hidden ones counted too, the budget cut it down to a mound 100 blocks
+     * across, its nearest part, however wide it stood.
+     */
+    private static final int WALL_BUDGET = 40000;
+    /**
+     * Copies a frame may draw at least while a multitude of hills or a hill of great mass is in view (the shards'
+     * ritual): two dozen hills take some 2500 copies and the huge one of mass 25 several thousand, against the 1500
+     * of {@code render.maxDeformedBlocks}, a bound made for one hill. Cut to that, the farthest hills' columns came and
+     * went frame by frame as the nearer ones moved (hundreds of pops in a run), and the huge one was drawn only as far
+     * as the bound reached from the camera: its low near skirt without its high middle.
+     */
+    private static final int CROWD_BUDGET = 12000;
+    /** This many bumps in view or more are a multitude ({@link #CROWD_BUDGET}); so is any torn one. */
+    private static final int CROWD_BUMPS = 8;
+
+    /** Whether this frame's bumps are a multitude, or one of them is torn (a hill of great mass). */
+    private static boolean crowd() {
+        if (frameBumps.size() >= CROWD_BUMPS) {
+            return true;
+        }
+        for (int b = 0; b < frameBumps.size(); b++) {
+            if (frameBumps.get(b).field.params().ragged() > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Distance from the camera at which the budget cut an Awakening's ground off ({@link RenderBudget}); NaN: none. */
+
     private static double frameCut = Double.NaN;
     private static double camX, camY, camZ;
     /**
@@ -314,13 +398,17 @@ public final class DeformationRenderer {
     private static int frameCopies;
     private static int frameVertices;
     private static long pendingNanos;
+    /** How long the last {@link #prepare} took, its bakes included ({@link #BAKE_SHARE}). */
+    private static long prepareNanos;
 
     /** The voxels one entity's bump may raise, as last collected, and where and when they were. */
     private static final class Bump {
         /** Columns of the last collection. */
-        final List<Column> active = new ArrayList<>();
+        List<Column> active = new ArrayList<>();
         boolean collected;
         boolean recollect;
+        /** The next collection while it is spread over frames ({@link #advanceCollect}); null if none. */
+        Collecting collecting;
         double collectX, collectY, collectZ;
         Vec3 collectNormal = Vec3.UNIT_Y;
         double collectRadius;
@@ -338,6 +426,8 @@ public final class DeformationRenderer {
         double normalAt = Double.NaN;
         /** The way a big bump is drawn heading, kept while its own all but vanishes in its plane; null at first. */
         Vec3 heading;
+        /** Tests only (the pops' report): its middle and heading as drawn in the frame before; null at first. */
+        Vec3 shownCenter, shownForward;
         /**
          * How far off its plane ground is still its own this frame (blocks): {@link BumpShape#PLANE} for a bump of
          * the default height, its full height for a big one ({@link #bump}).
@@ -378,6 +468,13 @@ public final class DeformationRenderer {
          */
         final Map<Column, double[]> leaving = new java.util.IdentityHashMap<>();
         /**
+         * Columns whose standing to it its latest collection changed ({@link #level}, {@link #risers}: told anew each
+         * time from where it is then), each with the share of the way it has come (from the height it stood at to the
+         * one it has now) and how far apart the two were then. A torn hill going down into a trench, its plane tilted
+         * some thirty degrees, had a row of them jump a block and a half in one frame at a collection (the escapes).
+         */
+        final Map<Column, double[]> settling = new java.util.IdentityHashMap<>();
+        /**
          * How far the ground it stands on runs along its length, as of its last collection ({@link #room}), and the
          * share of its height it is drawn at for want of room ({@link #cramped}), as of game time {@link #crampAt}.
          */
@@ -389,7 +486,7 @@ public final class DeformationRenderer {
         /** How far they move this frame (a share of the way up or down). */
         double fadeStep;
         /** Voxels of {@link #active}, to keep the ring's columns apart from them. */
-        final it.unimi.dsi.fastutil.longs.LongOpenHashSet activeKeys = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet activeKeys = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
         /**
          * The ground its running ripple runs over ({@link #scanRing}): every surface connected through the open
          * space to its centre within the ripple's reach and facing the plane of its rings, scanned a little at a
@@ -403,6 +500,45 @@ public final class DeformationRenderer {
         int ringTaken;
         final List<Column> ringColumns = new ArrayList<>();
         final it.unimi.dsi.fastutil.longs.LongOpenHashSet ringKeys = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        /**
+         * The traps' columns within its reach ({@link #traps}), by the node's place: {@link HeightField#clear}'s five
+         * numbers each, the last eased; looked for once a tick ({@link #trapsTick}, none yet: {@link Long#MIN_VALUE}),
+         * and laid out for its field ({@link #keep}, null for none).
+         */
+        final Map<Long, double[]> traps = new HashMap<>();
+        long trapsTick = Long.MIN_VALUE;
+        double[] keep;
+    }
+
+    /**
+     * A big bump's collection being made over frames ({@link #advanceCollect}): its scan, the sorting of what that
+     * finds ({@link ThinSwell.Sort}), then the columns of what is kept, made into the bump's next {@link Bump#active}
+     * and {@link Bump#activeKeys} apart from the drawn ones, which they replace at once when complete.
+     */
+    private static final class Collecting {
+        final SurfaceCollector.Scan scan;
+        final ThinSwell.Sort sort;
+        /** Where the bump was when it started, and how far out it looks. */
+        final BumpFrame frame;
+        final double radius;
+        /** Points of the scan sorted so far; of the points kept, those made into columns so far. */
+        int sorted, built;
+        /** What the sorting kept, once the scan is complete; null until then. */
+        ThinSwell.Result thin;
+        /**
+         * Spread only for its ripple's reach: it is made whole in the frame the ring's front comes near the edge of what
+         * the last collection holds, if it is not through by then, so the ring is drawn as it was made at once.
+         */
+        boolean ring;
+        final List<Column> active = new ArrayList<>();
+        final it.unimi.dsi.fastutil.longs.LongOpenHashSet activeKeys = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+
+        Collecting(SurfaceCollector.Scan scan, ThinSwell.Sort sort, BumpFrame frame, double radius) {
+            this.scan = scan;
+            this.sort = sort;
+            this.frame = frame;
+            this.radius = radius;
+        }
     }
 
     private DeformationRenderer() {
@@ -511,6 +647,152 @@ public final class DeformationRenderer {
         return String.format(Locale.ROOT, "%.3f %.3f %.3f", v.x(), v.y(), v.z());
     }
 
+    /** Whether the ground under and near the creature's oil keeps still ({@link Column#dry}); a dev switch (probe dry-off). */
+    public static boolean dryPools = true;
+
+    /**
+     * Where a copy standing for the block at (x, y, z) is drawn this frame: the top copy of its stack, {@code h}
+     * blocks out along {@code axis} (and a seam's {@code side} blocks along {@code cross}, {@link #seams}), grown by
+     * {@code grow} on every side about its middle (as {@link VertexList#emit}).
+     */
+    public record Copy(Direction axis, double h, float grow, Direction cross, double side) {
+        public Copy(Direction axis, double h, float grow) {
+            this(axis, h, grow, null, 0);
+        }
+
+        public double dx() {
+            return axis.getStepX() * h + (cross == null ? 0 : cross.getStepX() * side);
+        }
+
+        public double dy() {
+            return axis.getStepY() * h + (cross == null ? 0 : cross.getStepY() * side);
+        }
+
+        public double dz() {
+            return axis.getStepZ() * h + (cross == null ? 0 : cross.getStepZ() * side);
+        }
+    }
+
+    /**
+     * The seam's copies standing for the block at (x, y, z) this frame ({@link Column#cross}): rows of copies of it the
+     * other way, filling the corner a ledge's two faces leave as they go apart (as {@code draw} lays them). Paint riding
+     * the block is drawn on each as on its own copy (the owners, 2026-11-27: a lair's heaving dome and the hollow's
+     * breathing walls showed them bare, grey boxes and gaps in the flesh). Empty if none.
+     */
+    public static List<Copy> seams(int x, int y, int z) {
+        if (!frameReady || frameWarp) {
+            return List.of();
+        }
+        Column col = columns.get(VoxelPos.pack(x, y, z));
+        if (col == null || col.fill || col.cross == null || col.drawnStamp != frameStamp || col.meshes.isEmpty()) {
+            return List.of();
+        }
+        float bx = (float) (x - camX), by = (float) (y - camY), bz = (float) (z - camZ);
+        float grow = col.grow * Math.max(1f, (float) Math.sqrt(bx * bx + by * by + bz * bz) / GROW_DISTANCE);
+        List<Copy> out = new ArrayList<>();
+        for (int k = 1, stack = (int) Math.ceil(col.h); k <= stack; k++) {
+            double off = Column.seamOff(col.h, k), length = Column.seamLength(col.crossReach, col.h, off);
+            for (int s = 0; length - s > Column.SEAM_MIN; s++) {
+                out.add(new Copy(col.axis, off, Column.stackGrow(grow, k + s), col.cross, length - s));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * How far face {@code side} of the block at (x, y, z), on its {@code copy}, stands out past each block beside it on
+     * its plane this frame: {low u, high u, low v, high v} along the face's axes as
+     * {@link tremor.core.shape.SwallowBlots} lays them
+     * (blocks; 0 where nothing of its side shows: a neighbour as far out, or air beyond, its own face). Paint riding a
+     * copy is drawn down those sides too (the owners, 2026-11-27: oil and flesh gone where blocks breathe): between it
+     * and a neighbour heaved less only the copy's bare side showed.
+     */
+    public static float[] proud(int x, int y, int z, int side, Copy copy) {
+        float[] out = new float[4];
+        ClientLevel level = Minecraft.getInstance().level;
+        if (copy == null || level == null) {
+            return out;
+        }
+        int[] a = tremor.core.shape.SwallowBlots.AXIS_U[side], b = tremor.core.shape.SwallowBlots.AXIS_V[side];
+        Direction face = Direction.from3DDataValue(side);
+        double h = copy.dx() * face.getStepX() + copy.dy() * face.getStepY() + copy.dz() * face.getStepZ();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int e = 0; e < 4; e++) {
+            int[] axis = e < 2 ? a : b;
+            int sign = e % 2 == 0 ? -1 : 1, nx = x + sign * axis[0], ny = y + sign * axis[1], nz = z + sign * axis[2];
+            if (!level.getBlockState(pos.set(nx, ny, nz)).isSolidRender(level, pos)) {
+                continue; // air beyond: that side is a face of its own
+            }
+            Copy beside = copy(nx, ny, nz);
+            double there = beside == null ? 0 : beside.dx() * face.getStepX() + beside.dy() * face.getStepY()
+                    + beside.dz() * face.getStepZ();
+            out[e] = (float) Math.max(0, h - there);
+        }
+        return out;
+    }
+
+    /**
+     * The strip of paint down side {@code e} ({@link #proud}'s order) of face {@code side} of a copy grown {@code grown}
+     * about its block's middle: along that edge from {@code from} to {@code to} (of the face, 0..1), from the face's
+     * plane {@code depth} blocks back, {@code lift} off the side. Into {@code at}: its corners {x, y, z} relative to the
+     * block's least corner (the copy's own move left out), twice round, once each way (no side of it culled); into
+     * {@code uv}: each corner's place on the face's grid (0..1) whose texel it shows, the edge's own texel down its depth.
+     */
+    public static void skirt(int side, int e, float from, float to, float depth, float grown, float lift, float[] at,
+                             float[] uv) {
+        int[] o = tremor.core.shape.SwallowBlots.ORIGIN[side], a = tremor.core.shape.SwallowBlots.AXIS_U[side];
+        int[] b = tremor.core.shape.SwallowBlots.AXIS_V[side];
+        Direction face = Direction.from3DDataValue(side);
+        int[] axis = e < 2 ? a : b;
+        int sign = e % 2 == 0 ? -1 : 1;
+        float edge = e % 2 == 0 ? 0 : 1, texel = e % 2 == 0 ? 0.5f / 16 : 15.5f / 16;
+        for (int k = 0; k < 8; k++) {
+            int j = k < 4 ? k : 7 - k; // round one way, then back the other
+            float along = j == 1 || j == 2 ? to : from, back = j >= 2 ? depth : 0;
+            float u = e < 2 ? edge : along, v = e < 2 ? along : edge;
+            for (int i = 0; i < 3; i++) {
+                float p = o[i] + a[i] * u + b[i] * v - (i == 0 ? face.getStepX() : i == 1 ? face.getStepY() : face.getStepZ()) * back;
+                at[3 * k + i] = 0.5f + (p - 0.5f) * grown + sign * axis[i] * lift;
+            }
+            uv[2 * k] = e < 2 ? texel : along;
+            uv[2 * k + 1] = e < 2 ? along : texel;
+        }
+    }
+
+    /**
+     * The copy the block at (x, y, z) rides in this frame, for paint lying on the ground that must ride with it (the
+     * oil's stains); null if the block shows where it is. Valid from this renderer's {@code AFTER_BLOCK_ENTITIES} on
+     * (its listener runs first there); earlier in the frame it tells the frame before's.
+     */
+    public static Copy copy(int x, int y, int z) {
+        if (!frameReady || frameWarp) {
+            return null; // shortcut: the warp style bends its copies, paint stays on the still ground; rarely used
+        }
+        Column col = columns.get(VoxelPos.pack(x, y, z));
+        if (col == null || col.fill || col.drawnStamp != frameStamp || col.meshes.isEmpty()) {
+            return null;
+        }
+        float bx = (float) (x - camX), by = (float) (y - camY), bz = (float) (z - camZ);
+        return new Copy(col.axis, col.h,
+                col.grow * Math.max(1f, (float) Math.sqrt(bx * bx + by * by + bz * bz) / GROW_DISTANCE));
+    }
+
+    /**
+     * Each block whose copy is drawn this frame (packed by {@link BlockPos#asLong}), for paint lying on the ground that
+     * must ride with it, found by its blocks rather than asked of every block it lies on ({@link #copy} for where).
+     */
+    public static void copied(java.util.function.LongConsumer each) {
+        if (!frameReady || frameWarp) {
+            return;
+        }
+        for (int i = 0, n = drawn.size(); i < n; i++) {
+            Column col = drawn.get(i);
+            if (!col.fill && col.drawnStamp == frameStamp && !col.meshes.isEmpty()) {
+                each.accept(BlockPos.asLong(col.x, col.y, col.z));
+            }
+        }
+    }
+
     /** Tests only: the copies drawn tinted red, told from the real blocks on shots ({@code tint} of an autotest). */
     public static void tintCopies(boolean on) {
         VertexList.tinted = on;
@@ -552,16 +834,21 @@ public final class DeformationRenderer {
             popFrames++;
             StringBuilder in = new StringBuilder(), out = new StringBuilder(), jumped = new StringBuilder();
             int ins = 0, outs = 0, jumps = 0;
+            long theirs = 0; // the bumps that raise the columns named (their places in frameBumps)
             for (int i = 0, n = drawn.size(); i < n; i++) {
                 Column col = drawn.get(i);
                 if (col.shownStamp != frameStamp - 1) {
                     if (col.h >= POP_HEIGHT && col.inBump && ins++ < POPS_LISTED) {
                         describe(in, col, col.h);
+                        theirs |= col.bumps;
                     }
                 } else if (Math.abs(col.h - col.shownH) >= JUMP_HEIGHT && Math.abs(col.h - col.shownH) / dt >= JUMP_RATE
                         && jumps++ < POPS_LISTED) {
                     describe(jumped, col, col.h);
                     jumped.append(String.format(java.util.Locale.ROOT, " from %.2f", col.shownH));
+                    if (col.inBump) {
+                        theirs |= col.bumps;
+                    }
                 }
             }
             for (int i = 0, n = shown.size(); i < n; i++) {
@@ -575,16 +862,32 @@ public final class DeformationRenderer {
             popJumps += jumps;
             if (ins + outs + jumps > 0) {
                 StringBuilder about = new StringBuilder();
-                for (int b = 0; b < Math.min(2, frameBumps.size()); b++) {
+                // The bumps the named columns stand on (many may be drawn at once: the ritual's multitude), or with
+                // none known the two nearest the camera; four at most.
+                for (int b = 0, told = 0; b < frameBumps.size() && told < 4; b++) {
+                    if (theirs != 0 ? (theirs >> b & 1) == 0 : b >= 2) {
+                        continue;
+                    }
+                    told++;
                     Bump bump = frameBumps.get(b);
                     Vec3 c = bump.field.frame().center(), n = bump.field.frame().normal();
+                    Vec3 f = bump.field.frame().forward();
+                    // How far it moved and turned since the frame before: a step of the playback, or a turn
+                    // too fast for its length, tells itself apart from a column of its own.
+                    String since = bump.shownCenter == null ? "" : String.format(java.util.Locale.ROOT,
+                            ", moved %.3f turned %.4f", c.distance(bump.shownCenter),
+                            Math.atan2(f.cross(bump.shownForward).length(), f.dot(bump.shownForward)));
                     about.append(String.format(java.util.Locale.ROOT,
-                            " | bump at %.1f %.1f %.1f normal %.2f %.2f %.2f height %.2f, %d columns%s", c.x(), c.y(),
-                            c.z(), n.x(), n.y(), n.z(), bump.field.params().amplitude(), bump.active.size(),
+                            " | bump at %.1f %.1f %.1f normal %.2f %.2f %.2f height %.2f width %.2f ragged %.2f, %d"
+                                    + " columns%s%s", c.x(), c.y(), c.z(), n.x(), n.y(), n.z(),
+                            bump.field.params().amplitude(), bump.field.params().sigmaSide(),
+                            bump.field.params().ragged(), bump.active.size(), since,
                             bump.collectTick == (long) Math.floor(now) ? ", collected this tick" : ""));
                 }
-                popWatch.accept(String.format(java.util.Locale.ROOT, "POPS at %.2f: %d came%s; %d went%s; %d jumped%s%s",
-                        now, ins, in, outs, out, jumps, jumped, about));
+
+                popWatch.accept(String.format(java.util.Locale.ROOT,
+                        "POPS at %.2f (frame %.3f ticks): %d came%s; %d went%s; %d jumped%s%s",
+                        now, dt, ins, in, outs, out, jumps, jumped, about));
             }
         }
         shown.clear();
@@ -594,6 +897,11 @@ public final class DeformationRenderer {
             col.shownStamp = frameStamp;
             col.shownH = col.h;
             col.shownBump = col.inBump;
+        }
+        for (int b = 0, n = frameBumps.size(); b < n; b++) {
+            Bump bump = frameBumps.get(b);
+            bump.shownCenter = bump.field.frame().center();
+            bump.shownForward = bump.field.frame().forward();
         }
         shownAt = now;
     }
@@ -606,11 +914,13 @@ public final class DeformationRenderer {
     /** Forgets all baked geometry, e.g. after a resource reload moved the textures around the atlas. */
     public static void invalidate() {
         modelsChanged = true;
+        chaosPool = null; // baked anew when next asked for, by the Depth's creature too (which may ask first)
     }
 
     /** Drops everything that references the old level. */
     public static void reset() {
         groundShownAt = Long.MIN_VALUE / 2; // a new level's ground is not shown yet
+        shared.clear();
         columns.clear();
         bumps.clear();
         frameBumps.clear();
@@ -629,6 +939,9 @@ public final class DeformationRenderer {
         boundLevel = null;
         frameReady = false;
         probe.set(null, 0, 0);
+        eyeSince = Double.NaN;
+        eyeShare = 0;
+        eyeAt = Double.NaN;
     }
 
     public static void onModelBakingCompleted(ModelEvent.BakingCompleted event) {
@@ -644,11 +957,15 @@ public final class DeformationRenderer {
         if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             long start = System.nanoTime();
             frameReady = prepare(event);
+            prepareNanos = System.nanoTime() - start;
             if (frameReady) {
-                RenderStats.recordPrepare(System.nanoTime() - start);
+                RenderStats.recordPrepare(prepareNanos);
+                RenderStats.recordColumns(zone.evaluated, drawn.size());
+                long emit = System.nanoTime();
                 for (RenderType layer : OPAQUE) {
                     draw(layer);
                 }
+                lap("emit", emit);
                 RenderStats.record(System.nanoTime() - start + pendingNanos, frameCopies, frameVertices);
             }
             pendingNanos = 0;
@@ -661,6 +978,13 @@ public final class DeformationRenderer {
             draw(RenderType.tripwire());
             pendingNanos += System.nanoTime() - start;
         }
+    }
+
+    /** Counts the time since {@code from} as the part {@code name} of the frame (a bench's breakdown); returns now. */
+    private static long lap(String name, long from) {
+        long now = System.nanoTime();
+        RenderStats.part(name, now - from);
+        return now;
     }
 
     /** Brings the collections and the bakes up to date and computes this frame's heights and the columns to draw. */
@@ -676,6 +1000,7 @@ public final class DeformationRenderer {
         }
         if (modelsChanged) {
             modelsChanged = false;
+            shared.clear();
             columns.clear();
             bumps.clear();
             bridgeCells.clear();
@@ -694,15 +1019,30 @@ public final class DeformationRenderer {
         camX = cam.x;
         camY = cam.y;
         camZ = cam.z;
+        long part = System.nanoTime();
         bumps(level, partialTick, tick);
         GroundField ground = ground(level, (double) tick + partialTick, partialTick, tick);
+        part = lap("ground", part);
         frameSwallowing = AwakeningGround.swallowing(ground);
+        frameWall = ground instanceof tremor.core.shape.FrontField;
+        frameFront = frameWall ? (tremor.core.shape.FrontField) ground : null;
+        int look = tremor.client.wasteland.WastelandGround.state().look();
+        frameOil = frameWall && look == tremor.network.TremorWastelandPayload.LOOK_OIL;
+        frameChaos = frameWall && look == tremor.network.TremorWastelandPayload.LOOK_CHAOS;
+        frameChaosTicks = Math.max(1, tremor.client.wasteland.WastelandGround.state().chaosTicks());
+        frameTick = tick;
+        if (frameChaos && chaosPool == null) {
+            chaosPool = bakeChaosPool(level);
+        }
         if (frameBumps.isEmpty() && ground == null && frameBridges.isEmpty()) {
+            eyeSince = Double.NaN;
+            eyeShare = 0;
             return false;
         }
 
         frameStamp++;
         frameColumns.clear();
+        zone.evaluated = 0;
         double now = (double) tick + partialTick; // in doubles: a long and a float add as floats (ClientTremor)
         for (int b = 0; b < frameBumps.size(); b++) {
             Bump bump = frameBumps.get(b);
@@ -711,6 +1051,11 @@ public final class DeformationRenderer {
             bump.fadeStep = Double.isNaN(bump.fadeAt) ? 0
                     : Math.max(0, Math.min(COLUMN_FADE_TICKS, now - bump.fadeAt)) / COLUMN_FADE_TICKS;
             bump.fadeAt = now;
+            if (!bump.settling.isEmpty()) {
+                // The higher the hill, the farther a column may have to go: never faster than a third of a block a tick.
+                double step = bump.fadeStep * Math.min(1, ROOM_FREE / Math.max(ROOM_FREE, bump.field.params().amplitude()));
+                bump.settling.values().removeIf(s -> (s[0] += step) >= 1);
+            }
             for (int i = 0, n = bump.active.size(); i < n; i++) {
                 evaluate(bump, b, bump.active.get(i), now, false);
             }
@@ -732,15 +1077,20 @@ public final class DeformationRenderer {
                 }
                 col.lastUsed = tick;
                 // As high as it would stand were it still taken (held sideways, turned from the bump), times its share.
-                raise(col, b, sideways(bump, col, shape(bump, col, bump.leavingLevel))
+                raise(col, b, (sideways(bump, col, shape(bump, col, bump.leavingLevel)) + settled(bump, col))
                         * facing(col.normal, bump.field.frame().normal()) * share[0]);
             }
         }
+        eyeClear(now); // the bumps' heights only: an Awakening's swallow, added next, still closes over the eyes
         if (ground != null) {
-            zone.evaluate(ground, event.getFrustum(), frameStamp, frameColumns, now);
+            zone.evaluate(ground, event.getFrustum(), frameStamp, frameColumns, now, camX, camY, camZ);
+            if (frameWall) {
+                settleWayOut(level, ground, tick);
+            }
             swellZone(level, ground, tick, ((double) tick + partialTick) / 20.0);
         }
         pourBridges();
+        part = lap("heights", part);
         for (int i = 0, n = frameColumns.size(); i < n; i++) {
             Column col = frameColumns.get(i);
             if (!col.baked && col.h >= BumpShape.RENDER_THRESHOLD) {
@@ -748,6 +1098,7 @@ public final class DeformationRenderer {
             }
         }
         bakePending(level, ground);
+        part = lap("bakes", part);
         boolean bumpRipple = false;
         for (Bump bump : frameBumps) {
             bumpRipple |= bump.field.ripple() != null;
@@ -785,6 +1136,9 @@ public final class DeformationRenderer {
         BlockPos mined = minedBlock();
         for (int i = 0, n = frameColumns.size(); i < n; i++) {
             Column col = frameColumns.get(i);
+            if (dryPools) {
+                col.h *= col.dry; // oil lies level: no ground rises through a pool, and the hill eases down to it
+            }
             if (col.h < BumpShape.RENDER_THRESHOLD) {
                 continue; // the trailing depression (h < 0) needs hidden real blocks: stage 4
             }
@@ -814,19 +1168,40 @@ public final class DeformationRenderer {
             }
             // From here on its height is the one it is drawn at: it starts from its block (BumpShape.shown).
             col.h = BumpShape.shown(col.h);
+            if (frameChaos && col.inZone && !col.inBump && col.decoState != null
+                    && col.decoState.getBlock() instanceof tremor.block.WastelandLayerBlock) {
+                // A dune's layer lies on this ground: the changing copy takes its place, just over its top.
+                col.h = Math.max(col.h, col.decoState.getValue(tremor.block.WastelandLayerBlock.LAYERS) / 8.0 + 0.02);
+            }
             drawn.add(col);
             total += col.cost();
         }
         frameCut = Double.NaN;
+        markWall();
+        part = lap("pick", part);
         int budget = ground != null ? TremorConfig.CLIENT.awakeningBlocks()
                 : TremorConfig.CLIENT.deformedBlocks();
+        if (frameWall) {
+            budget = Math.max(budget, TremorConfig.CLIENT.wastelandBlocks(WALL_BUDGET));
+            // Counted again now that this frame's wall is marked: above, a column's count was last frame's.
+            total = 0;
+            for (int i = 0, n = drawn.size(); i < n; i++) {
+                total += drawn.get(i).cost();
+            }
+        }
+        if (ground == null && crowd()) {
+            budget = Math.max(budget, CROWD_BUDGET);
+        }
         if (total > budget) {
             trim(budget, ground != null);
         }
+        part = lap("trim", part);
         LevelVoxelView seams = source.begin(level);
         for (int i = 0, n = drawn.size(); i < n; i++) {
             Column col = drawn.get(i);
-            col.cross = frameWarp || col.fill ? null : seam(seams, col, ground);
+            // The wall stands on a flat plain, its stacks covering each other's sides: no seams (they drew its own
+            // ground over the body whatever the look, and cost a good part of the frame).
+            col.cross = frameWarp || col.fill || frameWall && col.inZone && !col.inBump ? null : seam(seams, col, ground);
             col.drawnStamp = frameStamp;
         }
         if (frameWarp) {
@@ -843,6 +1218,7 @@ public final class DeformationRenderer {
         if (popWatch != null) {
             lookForPops(now);
         }
+        lap("seams", part);
         frameCopies = 0;
         frameVertices = 0;
         return !drawn.isEmpty();
@@ -857,10 +1233,24 @@ public final class DeformationRenderer {
         double h = ringOnly ? bump.field.ripple(col.cx, col.cy, col.cz)
                 : col.fill ? fillCoverage(bump.field, col, rise(col, now)) : shape(bump, col, bump.level);
         if (!ringOnly && !col.fill) {
-            h = sideways(bump, col, h) * facing(col.normal, bump.field.frame().normal());
+            h = (sideways(bump, col, h) + settled(bump, col)) * facing(col.normal, bump.field.frame().normal());
             h *= coming(bump, col, h);
         }
         raise(col, b, h);
+    }
+
+    /** What is still left of the jump a change of its standing would have made {@code col} ({@link Bump#settling}). */
+    private static double settled(Bump bump, Column col) {
+        double[] s = bump.settling.isEmpty() ? null : bump.settling.get(col);
+        return s == null ? 0 : s[1] * (1 - s[0]);
+    }
+
+    /**
+     * {@code col}'s standing to {@code bump} changed and would make it jump by {@code jump}: it goes the way over
+     * ({@link Bump#settling}), from wherever it was on its way from a change before.
+     */
+    private static void unsettle(Bump bump, Column col, double jump) {
+        bump.settling.put(col, new double[]{0, jump + settled(bump, col)});
     }
 
     /**
@@ -896,9 +1286,13 @@ public final class DeformationRenderer {
      * ({@link #seam}), so it keeps to it too.
      */
     private static double sideways(Bump bump, Column col, double h) {
+        return sideways(bump, col, h, bump.risers.get(col));
+    }
+
+    /** {@link #sideways(Bump, Column, double)} for {@code col} as the side of {@code step} (null: of none). */
+    private static double sideways(Bump bump, Column col, double h, double[] step) {
         HeightField field = bump.field;
         double limit = SIDE_REACH * field.params().sigmaSide(), height = field.params().amplitude();
-        double[] step = bump.risers.get(col);
         if (height <= limit && step == null) {
             return h;
         }
@@ -1036,6 +1430,8 @@ public final class DeformationRenderer {
         List<ClientTremor.RenderState> states = new java.util.ArrayList<>(ClientTremor.renderStates(level,
                 partialTick));
         states.addAll(tremor.client.ShardMounds.states(level, partialTick));
+        states.addAll(tremor.client.lair.WorldLairClient.states(level, partialTick));
+        states.addAll(tremor.client.hollow.WallSleepers.states(level, partialTick));
         java.util.Set<Integer> known = new java.util.HashSet<>();
         frameBridges.clear();
         for (ClientTremor.RenderState state : states) {
@@ -1049,6 +1445,8 @@ public final class DeformationRenderer {
                 bump.field = bump(level, state, bump, frameBumps.isEmpty(), tick, (double) tick + partialTick);
                 if (bump.field != null) {
                     frameBumps.add(bump);
+                } else {
+                    bump.collecting = null; // dived or far off: collected anew where it shows again
                 }
             }
         }
@@ -1182,7 +1580,8 @@ public final class DeformationRenderer {
                 + Math.max(0, state.fullAmplitude() - BumpShape.PLANE) * big(state.fullAmplitude());
         BumpParams params = state.params();
         RippleParams ripple = runningRipple(state.rippleAgeSeconds(),
-                Ripple.visibility(params.amplitude(), state.fullAmplitude()), pulse);
+                Ripple.visibility(params.amplitude(), state.fullAmplitude()), pulse,
+                tremor.network.TremorStatePayload.call(state.instance()));
         if (ripple == null && bump.ring != null) {
             bump.ring = null;
             bump.ringFrame = null;
@@ -1204,18 +1603,97 @@ public final class DeformationRenderer {
         SurfaceCollector.Options options = SurfaceCollector.Options.forParams(params);
         double band = Math.max(options.normalBand(), bump.free + BAND_BEYOND);
         double radius = RenderReach.collectRadius(params, ripple, REACH_SLACK, band, RADIUS_STEP);
-        if (needsCollect(bump, frame, radius, tick)) {
-            collect(level, bump, frame, params, new SurfaceCollector.Options(radius, band,
-                    options.minNormalDot() - FACE_MARGIN), tick);
+        if (bump.collecting == null && needsCollect(bump, frame, radius, tick)) {
+            double ownRadius = RenderReach.collectRadius(params, null, REACH_SLACK, band, RADIUS_STEP);
+            boolean own = ownRadius >= SPREAD_RADIUS, ring = !own && radius >= SPREAD_RADIUS;
+            // A bump first drawn while its young ring runs is collected at once as far as its own reach, its ring's wide
+            // collection spread from the next frame on (a ring already out past that reach: the wide one at once).
+            boolean first = ring && !bump.collected && ripple != null
+                    && ripple.speed() * state.rippleAgeSeconds() + RING_AHEAD < ownRadius - REACH_SLACK;
+            collect(level, bump, frame, params, new SurfaceCollector.Options(first ? ownRadius : radius, band,
+                    options.minNormalDot() - FACE_MARGIN), bump.collected && (own || ring), tick);
+            if (bump.collecting != null) {
+                bump.collecting.ring = ring;
+            }
+        }
+        if (bump.collecting != null) {
+            // The ring's front near the edge of what the last, narrower collection holds: the next one is wanted whole.
+            advanceCollect(level, bump, tick, bump.collecting.ring && ripple != null
+                    && bump.collectRadius < bump.collecting.radius
+                    && ripple.speed() * state.rippleAgeSeconds() + RING_AHEAD >= bump.collectRadius - REACH_SLACK);
         }
         if (ripple != null) {
             scanRing(level, bump, frame, ripple, state.rippleAgeSeconds(), now, tick);
         }
-        if (!pulse) {
+        double[] cap = tremor.client.hollow.WallSleepers.cap(state.instance());
+        if (!pulse && cap == null) { // a sleeper's bump is cut at its box, not cramped
             params = cramped(bump, params, now);
         }
+        traps(level, bump, c, radius + HeightField.CLEAR_MOST * (1 + HeightField.CLEAR_RAGGED) + 1, tick);
         return new HeightField(params, frame, state.timeSeconds(), TremorConfig.CLIENT.drawJitter(), ripple,
-                state.rippleAgeSeconds(), ripple != null ? bump.ringFrame : frame);
+                state.rippleAgeSeconds(), ripple != null ? bump.ringFrame : frame, bump.keep, cap);
+    }
+
+    /** A trap's column broken (its thumper gone) gives its ground back to a hill over this many ticks. */
+    static final double TRAP_FADE_TICKS = 10;
+
+    /**
+     * Looks, once a tick, for the traps' columns within {@code reach} of {@code c} for {@code bump}'s field
+     * ({@link HeightField#clear}): read from the blocks the client has (a node with a thumper on it), as on any client.
+     * One found is kept clear at once; one no longer there (or out of reach) eases out.
+     */
+    private static void traps(ClientLevel level, Bump bump, Vec3 c, double reach, long tick) {
+        if (tick == bump.trapsTick) {
+            return;
+        }
+        double step = bump.trapsTick == Long.MIN_VALUE ? 1
+                : Math.min(1, Math.max(0, tick - bump.trapsTick) / TRAP_FADE_TICKS);
+        bump.trapsTick = tick;
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet seen = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        int x0 = (int) Math.floor(c.x() - reach) >> 4, x1 = (int) Math.floor(c.x() + reach) >> 4;
+        int z0 = (int) Math.floor(c.z() - reach) >> 4, z1 = (int) Math.floor(c.z() + reach) >> 4;
+        for (int cx = x0; cx <= x1; cx++) {
+            for (int cz = z0; cz <= z1; cz++) {
+                net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) {
+                    continue;
+                }
+                for (net.minecraft.world.level.block.entity.BlockEntity entity : chunk.getBlockEntities().values()) {
+                    if (!(entity instanceof tremor.block.NodeBlockEntity)) {
+                        continue;
+                    }
+                    BlockPos node = entity.getBlockPos();
+                    double dx = node.getX() + 0.5 - c.x(), dz = node.getZ() + 0.5 - c.z();
+                    if (dx * dx + dz * dz > reach * reach || Math.abs(node.getY() + 0.5 - c.y()) > reach
+                            || !level.getBlockState(node.above()).is(tremor.block.TremorBlocks.THUMPER.get())) {
+                        continue;
+                    }
+                    int top = node.getY() + (level.getBlockState(node.above(2))
+                            .is(tremor.item.TremorItems.GEOPHONE.get()) ? 2 : 1);
+                    seen.add(node.asLong());
+                    double[] trap = bump.traps.get(node.asLong());
+                    if (trap == null) {
+                        bump.traps.put(node.asLong(), new double[]{node.getX() + 0.5, node.getZ() + 0.5, node.getY(),
+                                top, 1}); // found, kept at once: the blocks are there already
+                    } else {
+                        trap[3] = top;
+                        trap[4] = Math.min(1, trap[4] + step);
+                    }
+                }
+            }
+        }
+        bump.traps.entrySet().removeIf(e -> !seen.contains((long) e.getKey()) && (e.getValue()[4] -= step) <= 0);
+        if (bump.traps.isEmpty()) {
+            bump.keep = null;
+            return;
+        }
+        double[] keep = new double[bump.traps.size() * 5];
+        int i = 0;
+        for (double[] trap : bump.traps.values()) {
+            System.arraycopy(trap, 0, keep, i, 5);
+            i += 5;
+        }
+        bump.keep = keep;
     }
 
     /**
@@ -1228,7 +1706,16 @@ public final class DeformationRenderer {
     private static GroundField ground(ClientLevel level, double gameTime, float partialTick, long tick) {
         GroundField ground = HollowGround.frame(gameTime, partialTick);
         if (ground == null) {
+            ground = tremor.client.wasteland.WastelandGround.frame(gameTime, partialTick);
+        }
+        if (ground == null) {
             ground = AwakeningGround.frame(gameTime);
+        }
+        if (ground == null) {
+            ground = tremor.client.awakening.ThumpRing.frame(gameTime); // a thumper's blow
+        }
+        if (ground == null) {
+            ground = tremor.client.lair.LairHeave.frame(gameTime); // a lair's heart cave flinching as its node is taken
         }
         if (ground == null || !nearCamera(ground)) {
             zone.release();
@@ -1263,10 +1750,10 @@ public final class DeformationRenderer {
      * times {@code visibility} ({@link Ripple#visibility}: it fades with the bump, so none shows around a bump hidden
      * in a dive); null if there is none, it is over, it is flat, or the client config switches it off.
      */
-    private static RippleParams runningRipple(double ageSeconds, double visibility, boolean pulse) {
-        // A resonance arrow's: small; a frozen tremor's: the big ring of its echo (as high as the config says, times
-        // its height over the default ripple's).
-        RippleParams ripple = pulse ? RippleParams.pulse() : RippleParams.echo();
+    private static RippleParams runningRipple(double ageSeconds, double visibility, boolean pulse, boolean call) {
+        // A resonance arrow's: small; a call's: wide and slow; a frozen tremor's: the big ring of its echo (as high as
+        // the config says, times its height over the default ripple's).
+        RippleParams ripple = call ? RippleParams.call() : pulse ? RippleParams.pulse() : RippleParams.echo();
         if (!Ripple.active(ripple, ageSeconds) || !TremorConfig.CLIENT.ripple.get()) {
             return null;
         }
@@ -1286,7 +1773,7 @@ public final class DeformationRenderer {
             double dx = col.cx - camX, dy = col.cy - camY, dz = col.cz - camZ;
             col.distanceSq = dx * dx + dy * dy + dz * dz;
         }
-        drawn.sort(NEAREST_FIRST);
+        sortNearestFirst();
         int used = 0, keep = 0;
         while (keep < drawn.size() && used + drawn.get(keep).cost() <= budget) {
             used += drawn.get(keep++).cost();
@@ -1311,6 +1798,41 @@ public final class DeformationRenderer {
         while (drawn.size() > kept) {
             drawn.removeLast();
         }
+    }
+
+    /** Low bits of a sort key that hold the column's place in {@link #drawn}: up to a million columns. */
+    private static final int KEY_INDEX_BITS = 20;
+    private static long[] sortKeys = new long[0];
+    private static Column[] sortColumns = new Column[0];
+
+    /**
+     * Sorts {@link #drawn} nearest first, as {@code drawn.sort(NEAREST_FIRST)} does, but on primitive keys: the wall
+     * draws tens of thousands of columns, and the comparator chasing each column's distance through memory cost a
+     * few milliseconds a frame. A key is the distance's bits (non-negative doubles order as their bits do) with the
+     * lowest ones replaced by the column's place, so equal distances keep their order, as in a stable sort;
+     * distances that differ by less than a ten-billionth part may come in their old order too, which nobody sees.
+     */
+    private static void sortNearestFirst() {
+        int n = drawn.size();
+        if (n >= 1 << KEY_INDEX_BITS) {
+            drawn.sort(NEAREST_FIRST);
+            return;
+        }
+        if (sortKeys.length < n) {
+            sortKeys = new long[n * 2];
+            sortColumns = new Column[n * 2];
+        }
+        long mask = (1L << KEY_INDEX_BITS) - 1;
+        for (int i = 0; i < n; i++) {
+            Column col = drawn.get(i);
+            sortColumns[i] = col;
+            sortKeys[i] = Double.doubleToRawLongBits(col.distanceSq) & ~mask | i;
+        }
+        java.util.Arrays.sort(sortKeys, 0, n);
+        for (int i = 0; i < n; i++) {
+            drawn.set(i, sortColumns[(int) (sortKeys[i] & mask)]);
+        }
+        java.util.Arrays.fill(sortColumns, 0, n, null);
     }
 
     /** Warp style: the height at the 8 corners of the voxel, from the fields that cover it this frame. */
@@ -1365,6 +1887,9 @@ public final class DeformationRenderer {
      * kick up no more than one ripple at its densest ({@link RippleDust#MAX_PER_TICK}) between them.
      */
     private static void spawnRingDust(ClientLevel level, GroundField ground) {
+        if (ground instanceof tremor.core.shape.HollowField hollow && hollow.alongWays()) {
+            return; // its fronts are no spheres: the hollow's wake kicks up the dust along them
+        }
         double share = dustShare(), total = 0;
         for (AwakeningField.Ring ring : ground.rings()) {
             total += Math.min(RippleDust.rate(ring.params(), ring.ageSeconds()), RippleDust.MAX_PER_TICK);
@@ -1551,25 +2076,104 @@ public final class DeformationRenderer {
 
     /**
      * Finds the voxels the bump may raise now, and the cells a thin structure the entity is on swells into
-     * ({@link ThinSwell}). New ones are not baked here but once they rise above the threshold ({@link #bakePending}).
+     * ({@link ThinSwell}): at once, or, if {@code spread}, over the next frames ({@link #advanceCollect}). New ones are
+     * not baked here but once they rise above the threshold ({@link #bakePending}).
      */
     private static void collect(ClientLevel level, Bump bump, BumpFrame frame, BumpParams params,
-                                SurfaceCollector.Options options, long tick) {
+                                SurfaceCollector.Options options, boolean spread, long tick) {
         source.begin(level);
         voxels.setTime(tick);
         refreshSections(bump, frame.center(), options.radius(), tick);
+        bump.recollect = false; // a change seen from now on, while a spread one is made too, collects again
+        if (spread) {
+            bump.collecting = new Collecting(new SurfaceCollector.Scan(voxels, frame, options),
+                    new ThinSwell.Sort(voxels, frame, params, options.radius()), frame, options.radius());
+            return;
+        }
         List<SurfacePoint> points = SurfaceCollector.collect(voxels, frame, options);
         ThinSwell.Result thin = ThinSwell.apply(voxels, frame, params, options.radius(), points);
 
-        List<Column> before = new ArrayList<>(bump.active);
+        List<Column> taken = new ArrayList<>(thin.points().size());
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet keys = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        for (SurfacePoint p : thin.points()) {
+            taken.add(column(p, tick));
+            keys.add(VoxelPos.pack(p.x(), p.y(), p.z()));
+        }
+        collected(bump, taken, keys, thin.fills(), frame, options.radius(), tick);
+    }
+
+    /**
+     * Works on a big bump's spread collection for about {@link #COLLECT_NANOS} a frame: its scan along with the
+     * sorting of what it finds, then the columns of what is kept; once they are all made they become its collection at
+     * once, the last one drawn until then, as the ground of a zone is scanned ({@link ZoneColumns}). In one frame a
+     * giant's collection stalls it for a hundred milliseconds and more, again every half block it crawls.
+     * <p>
+     * Meanwhile the giant crawls on a few blocks past its last collection: the front of its hill falls off well within
+     * the reach taken for its long back ({@link RenderReach}), so that still holds it. (shortcut: a giant as long in
+     * front as behind would show a low rim cut off at its front; add the distance crawled during a collection to the
+     * slack if such shapes are wanted.)
+     *
+     * @param whole made whole in this frame: a ring's front is about to leave what the last collection holds
+     */
+    private static void advanceCollect(ClientLevel level, Bump bump, long tick, boolean whole) {
+        Collecting next = bump.collecting;
+        source.begin(level);
+        voxels.setTime(tick);
+        for (int i = 0, n = bump.active.size(); i < n; i++) {
+            bump.active.get(i).lastUsed = tick; // drawn meanwhile, however many frames it takes: not to be evicted
+        }
+        long began = System.nanoTime();
+        do {
+            if (next.thin == null) {
+                boolean done = next.scan.advance(COLLECT_STEP);
+                List<SurfacePoint> points = next.scan.points();
+                for (; next.sorted < points.size(); next.sorted++) {
+                    next.sort.keep(points.get(next.sorted));
+                }
+                if (done) {
+                    next.thin = next.sort.result();
+                }
+                continue;
+            }
+            List<SurfacePoint> points = next.thin.points();
+            for (int end = Math.min(points.size(), next.built + COLLECT_STEP); next.built < end; next.built++) {
+                SurfacePoint p = points.get(next.built);
+                next.active.add(column(p, tick));
+                next.activeKeys.add(VoxelPos.pack(p.x(), p.y(), p.z()));
+            }
+            if (next.built == points.size()) {
+                bump.collecting = null;
+                collected(bump, next.active, next.activeKeys, next.thin.fills(), next.frame, next.radius, tick);
+                return;
+            }
+        } while (whole || System.nanoTime() - began < COLLECT_NANOS);
+    }
+
+    /** A ripple-spread collection is made whole once the ring's front is this near what the last one holds (blocks). */
+    private static final double RING_AHEAD = 2;
+
+    /**
+     * The bump's new collection is in, made at {@code frame}: {@code taken} (the columns of its points, their voxels
+     * {@code keys}) replace its columns at once, all of them at the same time, whether the collection was made in one
+     * go or over frames ({@link #advanceCollect}). Those new to it are told from those it keeps and those it drops
+     * ({@link Bump#fresh}, {@link Bump#rising}, {@link Bump#leaving}), its own ground off the plane and the sides of
+     * its steps are found ({@link Bump#level}, {@link Bump#risers}), the cells a thin structure swells into join
+     * them, those of the collection before still going down too, its room is measured, and where it was taken is
+     * kept for {@link #needsCollect}.
+     */
+    private static void collected(Bump bump, List<Column> taken, it.unimi.dsi.fastutil.longs.LongOpenHashSet keys,
+                                  List<ThinSwell.Fill> fills, BumpFrame frame, double radius, long tick) {
+        List<Column> before = bump.active;
         int was = ++marks, is = ++marks;
         for (int i = 0, n = before.size(); i < n; i++) {
             before.get(i).mark = was;
         }
-        bump.active.clear();
-        bump.activeKeys.clear();
-        for (SurfacePoint p : thin.points()) {
-            Column col = column(p, tick);
+        List<Column> kept = new ArrayList<>();
+        for (int i = 0, n = taken.size(); i < n; i++) {
+            Column col = taken.get(i);
+            if (col.mark == was) {
+                kept.add(col);
+            }
             if (col.mark != was && col.mark != is) {
                 // New to this bump. One it had dropped, still going down, comes back up from where it is; any other
                 // is judged when it is first drawn (coming).
@@ -1582,9 +2186,9 @@ public final class DeformationRenderer {
                 }
             }
             col.mark = is;
-            bump.active.add(col);
-            bump.activeKeys.add(VoxelPos.pack(p.x(), p.y(), p.z()));
         }
+        bump.active = taken;
+        bump.activeKeys = keys;
         for (int i = 0, n = before.size(); i < n; i++) {
             Column col = before.get(i);
             if (col.mark == is || col.fill) {
@@ -1598,8 +2202,20 @@ public final class DeformationRenderer {
                 if (bump.level.contains(col)) {
                     bump.leavingLevel.add(col); // it goes down from the height it stood at, not from a lower one
                 }
+                double[] step = bump.risers.get(col);
+                if (step != null && bump.field != null) {
+                    // No longer the side of a step as it goes down: from the height it stood at all the same.
+                    double h = shape(bump, col, bump.level);
+                    unsettle(bump, col, sideways(bump, col, h, step) - sideways(bump, col, h, null));
+                }
+            } else {
+                bump.settling.remove(col);
             }
         }
+        // Its standing as it was, for the columns it keeps: a change of it is gone over, not jumped (Bump.settling).
+        Set<Column> wasLevel = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        wasLevel.addAll(bump.level);
+        Map<Column, double[]> wasRisers = new java.util.IdentityHashMap<>(bump.risers);
         bump.level.clear();
         bump.risers.clear();
         if (bump.free > BumpShape.PLANE) {
@@ -1630,10 +2246,21 @@ public final class DeformationRenderer {
                 }
             }
         }
+        if (bump.field != null && !(wasLevel.isEmpty() && wasRisers.isEmpty() && bump.level.isEmpty()
+                && bump.risers.isEmpty())) {
+            for (int i = 0, n = kept.size(); i < n; i++) {
+                Column col = kept.get(i);
+                double[] wasStep = wasRisers.get(col), isStep = bump.risers.get(col);
+                if (wasLevel.contains(col) != bump.level.contains(col) || !java.util.Arrays.equals(wasStep, isStep)) {
+                    unsettle(bump, col, sideways(bump, col, shape(bump, col, wasLevel), wasStep)
+                            - sideways(bump, col, shape(bump, col, bump.level), isStep));
+                }
+            }
+        }
         for (Column col : bump.fills.values()) {
             col.swelling = false;
         }
-        for (ThinSwell.Fill f : thin.fills()) {
+        for (ThinSwell.Fill f : fills) {
             long key = VoxelPos.pack(f.x(), f.y(), f.z());
             Column old = bump.fills.get(key), col = fill(f, tick);
             if (old == null) {
@@ -1651,16 +2278,15 @@ public final class DeformationRenderer {
             col.lastUsed = tick;
             bump.active.add(col);
         }
-        bump.room = room(bump, frame, options.radius());
+        bump.room = room(bump, frame, radius);
         Vec3 c = frame.center();
         bump.collectX = c.x();
         bump.collectY = c.y();
         bump.collectZ = c.z();
         bump.collectNormal = frame.normal();
-        bump.collectRadius = options.radius();
+        bump.collectRadius = radius;
         bump.collectTick = tick;
         bump.collected = true;
-        bump.recollect = false;
     }
 
     /**
@@ -1733,7 +2359,11 @@ public final class DeformationRenderer {
         } else if (!col.hasGeometry()) {
             col.baked = false; // baked empty (no model, chunk not loaded): look again when it rises next
         }
-        col.normal = n;
+        if (!n.equals(col.normal)) {
+            // Set again only if it changed: a new one in every column at every scan was a hundred thousand fresh
+            // objects held by old ones, for each young collection to find and copy.
+            col.normal = n;
+        }
         col.lastUsed = tick;
         return col;
     }
@@ -1846,6 +2476,9 @@ public final class DeformationRenderer {
     static final double WIDE_STEP = 0.25;
     /** A big bump keeps the heading it had while its own is shorter than this in the plane it is drawn in. */
     static final double HEADING_MIN = 0.35;
+    /** A bump big all through ({@link #big}) turns its drawn heading this far a tick at most (radians): half round in 1.5 s. */
+    static final double HEADING_TURN = Math.PI / 30;
+
     /** A drawn normal this near the entity's own (cosine) was not turned upright by thin ground ({@link #drawn}). */
     static final double UPRIGHT_NOT = 1 - 1e-9;
 
@@ -1885,11 +2518,15 @@ public final class DeformationRenderer {
             return new BumpFrame(frame.center(), bump.normal, frame.forward());
         }
         // Drawn along another way than the entity lies, its heading may all but vanish in the plane it is drawn in
-        // (straight up the side of a ledge it is drawn upright on): it keeps the one it had.
+        // (straight up the side of a ledge it is drawn upright on): it keeps the one it had. And it turns to a new
+        // one no faster than a hill its size may (RenderReach.turned), the bigger the slower.
         Vec3 flat = frame.forward().projectOnPlane(bump.normal);
-        if (bump.heading == null || flat.length() >= HEADING_MIN) {
+        if (bump.heading == null || dt > DRAWN_NORMAL_GAP) {
             bump.heading = flat;
+        } else if (flat.length() >= HEADING_MIN) {
+            bump.heading = RenderReach.turned(bump.heading, flat, bump.normal, HEADING_TURN * dt / wide);
         }
+
         return new BumpFrame(frame.center(), bump.normal, bump.heading);
     }
 
@@ -1993,34 +2630,54 @@ public final class DeformationRenderer {
     }
 
     /**
-     * Bakes this frame's newly raised columns, the highest first and at most {@link #MAX_BAKES_PER_FRAME}; the rest
-     * are left unbaked (and undrawn) until a later frame. Bakes to spare go to the zone's ground that is going to rise
-     * ({@link ZoneColumns#prebake}), nearest first.
+     * Bakes this frame's newly raised columns, the highest first: {@link #MIN_BAKES_PER_FRAME} of them, and more while
+     * the frame has the time to spare ({@link #more}); the rest are left unbaked (and undrawn) until a later frame.
+     * Bakes to spare go to the zone's ground that is going to rise ({@link ZoneColumns#prebake}), nearest first.
      */
     private static void bakePending(ClientLevel level, GroundField ground) {
-        if (pending.size() > MAX_BAKES_PER_FRAME) {
+        long start = System.nanoTime();
+        if (pending.size() > MIN_BAKES_PER_FRAME) {
             pending.sort(HIGHEST_FIRST);
-            pending.subList(MAX_BAKES_PER_FRAME, pending.size()).clear();
         }
         LevelVoxelView view = null;
-        if (!pending.isEmpty()) {
-            view = source.begin(level);
-            for (int i = 0, n = pending.size(); i < n; i++) {
-                bake(level, view, pending.get(i));
-            }
-        }
-        int spare = MAX_BAKES_PER_FRAME - pending.size();
-        pending.clear();
-        if (ground != null && spare > 0) {
-            zone.prebake(ground, spare, pending);
-            if (!pending.isEmpty() && view == null) {
+        int baked = 0;
+        for (int i = 0, n = pending.size(); i < n && more(baked, start); i++, baked++) {
+            if (view == null) {
                 view = source.begin(level);
             }
-            for (int i = 0, n = pending.size(); i < n; i++) {
+            bake(level, view, pending.get(i));
+        }
+        pending.clear();
+        // Ahead of time only within the frame's fixed time: the share was a frame's more again, each slow frame
+        // making the next one slow (6 to 11 ms of the wasteland's frames went on it for seconds on end).
+        while (ground != null && System.nanoTime() - start < BAKE_NANOS) {
+            zone.prebake(ground, PREBAKE_SLICE, pending, frameStamp);
+            if (pending.isEmpty()) {
+                break;
+            }
+            if (view == null) {
+                view = source.begin(level);
+            }
+            for (int i = 0, n = pending.size(); i < n; i++, baked++) {
                 bake(level, view, pending.get(i));
             }
             pending.clear();
         }
+        bakeNanos = System.nanoTime() - start;
+    }
+
+    /** How long the last frame's bakes took ({@link #more}). */
+    private static long bakeNanos;
+
+    /**
+     * Whether a frame that baked {@code baked} columns since {@code start} may bake more ({@link #BAKE_NANOS},
+     * {@link #BAKE_SHARE}).
+     */
+    private static boolean more(int baked, long start) {
+        // The joining's giants spend long on the deformation anyway: then half of that again goes to the bakes. Half
+        // of the rest of it, not of the bakes too: else the share fed itself, and one slow frame made the next slow.
+        long allowed = Math.max(BAKE_NANOS, (long) ((prepareNanos - bakeNanos) * BAKE_SHARE));
+        return baked < MIN_BAKES_PER_FRAME || System.nanoTime() - start < allowed;
     }
 
     /** The block looked at in the frame before, or null ({@link #validateTarget}). */
@@ -2061,6 +2718,71 @@ public final class DeformationRenderer {
         Column col = target == null ? null : columns.get(VoxelPos.pack(target.getX(), target.getY(), target.getZ()));
         if (col != null && col.baked && !col.fill) {
             validateColumn(level, source.begin(level), col, false);
+        }
+    }
+
+    /** How far down a column of the wasteland's way out looks for its floor once the ground sank from under it. */
+    private static final int SINK_REACH = 20;
+    /** The way out has formed, its shore settled, well within this many ticks of the wave's start (some 15 seconds). */
+    private static final int WAY_OUT_FORMING = 600;
+
+    /**
+     * Keeps the wave's ground on the wasteland's way out on the floor as it is now, every frame before it is drawn. The
+     * shore round the pool of oil is still settling as the wave's carpet comes over it ({@code WastelandScene.Forming}
+     * lowers its dunes a layer at a time until some 14 seconds after the wave began), while the zone's columns stand
+     * where the last scan found the ground, two to five seconds before, and were checked against the level only a
+     * slice at a time ({@link #validate}): the carpet's changing blocks stood on dunes no longer there, up to a block
+     * over the floor, until the next scan dropped them onto it all at once (the owner: like a magnet to the floor). A
+     * column whose ground sank from under it gives way at once to the voxel the floor is at now in the same column
+     * ({@link ZoneColumns#resettle}), baked and drawn from this frame on, so one coming into sight is born on the floor
+     * as it is; one whose blocks changed otherwise (a dune's layer over it going down) is baked again. Nothing is
+     * hidden meanwhile: hiding them until the next scan (469444a) left holes all over the shore.
+     */
+    private static void settleWayOut(ClientLevel level, GroundField ground, long tick) {
+        var wave = tremor.client.wasteland.WastelandGround.state();
+        if (wave.waveStart() < 0 || tick - wave.waveStart() > WAY_OUT_FORMING) {
+            return; // no way out yet, or it has formed: the slices of validate are enough again
+        }
+        double reach = tremor.wasteland.WastelandScene.AREA + 1, reach2 = reach * reach;
+        LevelVoxelView view = null;
+        for (int i = 0, n = frameColumns.size(); i < n; i++) {
+            Column col = frameColumns.get(i);
+            double dx = col.cx - wave.holeX(), dz = col.cz - wave.holeZ();
+            if (!col.inZone || col.inBump || col.fill || col.h < BumpShape.RENDER_THRESHOLD || dx * dx + dz * dz >= reach2) {
+                continue;
+            }
+            if (view == null) {
+                view = source.begin(level);
+            }
+            BlockState state = view.stateAt(col.x, col.y, col.z);
+            boolean sank = state != null && !view.isSkin(state, col.pos);
+            if (col.baked || sank) {
+                validateColumn(level, view, col, false); // a sunk one: the terrain round it read afresh, a scan asked for
+            }
+            if (!sank) {
+                continue;
+            }
+            int y = col.y - 1;
+            BlockState below = view.stateAt(col.x, y, col.z);
+            while (below != null && !view.isSkin(below, new BlockPos(col.x, y, col.z)) && y > col.y - SINK_REACH) {
+                below = view.stateAt(col.x, --y, col.z);
+            }
+            if (below == null || y <= col.y - SINK_REACH) {
+                continue; // no floor found (its chunk gone): drawn as what it is now until the scan
+            }
+            Column floor = column(new SurfacePoint(col.x, y, col.z, col.normal), tick);
+            if (!zone.resettle(col, floor) || floor.stamp == frameStamp) {
+                col.h = 0; // the drawn ground has the floor's voxel already: that column is drawn there, not this one
+                continue;
+            }
+            if (!floor.baked) {
+                bake(level, view, floor);
+            }
+            floor.stamp = frameStamp;
+            floor.inZone = true;
+            floor.inBump = false;
+            floor.h = ground.at(floor.cx, floor.cy, floor.cz);
+            frameColumns.set(i, floor);
         }
     }
 
@@ -2177,6 +2899,7 @@ public final class DeformationRenderer {
             if (consumer == null) {
                 consumer = out.getBuffer(layer);
             }
+            VertexList.dim = tremor.client.lair.LairPaint.dim(col.x, col.y, col.z); // a lair's ground is dark, its hills too
             float bx = (float) (col.x - camX);
             float by = (float) (col.y - camY);
             float bz = (float) (col.z - camZ);
@@ -2194,9 +2917,59 @@ public final class DeformationRenderer {
                 int stack = (int) Math.ceil(col.h); // copies at h, h-1, ... fill the gap down to the original
                 // The hill swallowing a player draws all its faces: it is seen from inside, through the gaps between
                 // its stacks, and the faces left out showed its blocks hollow (the user, on the edge of a ledge).
-                boolean whole = col.inZone && frameSwallowing != null
-                        && frameSwallowing.hill(col.cx, col.cy, col.cz) >= BumpShape.RENDER_THRESHOLD;
+                double hill = col.inZone && frameSwallowing != null ? frameSwallowing.hill(col.cx, col.cy, col.cz) : 0;
+                boolean whole = hill >= BumpShape.RENDER_THRESHOLD;
+                boolean wall = frameWall && col.inZone && !col.inBump && !frameWarp && col.axis == Direction.UP;
+                // A copy of a thin layer under the top of the wall is drawn as a whole block of it.
+                float stretch = wall && mesh.top() > 0.05f && mesh.top() < 0.99f ? 1 / mesh.top() : 1;
+                // By the camera the wall is drawn whole, every face and the insides of the copies it is in: a player it
+                // swallows sees blocks all round, never the hollow inside of a shell.
+                boolean byCamera = wall && bx * bx + bz * bz < WALL_WHOLE * WALL_WHOLE;
+                if (wall && col.wallStack >= 0 && !byCamera) {
+                    // The wall's copies below the lowest of its four neighbours are inside it, never seen.
+                    stack = Math.min(stack, col.wallStack);
+                }
+                VertexList oil = wall && frameOil ? col.oilMeshes.get(layer) : null;
+                int crust = CRUST_MIN + (int) (unit(col.x, col.z, 0) * (CRUST_MAX - CRUST_MIN + 1));
+                boolean chaos = wall && frameChaos && !chaosPool.isEmpty();
+                if (chaos && layer != RenderType.solid()) {
+                    stack = 0; // the pool is all solid: nothing of this column in the other layers
+                }
+                // A sleeping hill's copies change slowly, a shuddering one's frantically (FrontField.churn).
+                double churn = chaos && stack > 0 && frameFront != null ? frameFront.churn(col.cx, col.cz) : 1;
                 for (int k = 0; k < stack; k++) {
+                    if (chaos) {
+                        double off = col.h - k;
+                        VertexList any = chaosPool.get(chaosPick(col.x, col.z, k, churn));
+                        frameVertices += any.emitCulled(consumer, bx, by + (float) off, bz,
+                                byCamera ? 0 : hiddenOfWall(col, k, off, bx, by + (float) off, bz, true), Column.stackGrow(grow, k));
+                        if (byCamera) {
+                            emitInsideIfIn(consumer, any, bx, by + (float) off, bz);
+                        }
+                        continue;
+                    }
+                    if (wall && frameOil && k >= crust && unit(col.x, col.z, k + 1) >= FLECK) {
+                        // The body under the crust: the creature's oil, a whole block (none in this layer: nothing).
+                        if (oil != null) {
+                            double off = col.h - k;
+                            frameVertices += oil.emitCulled(consumer, bx, by + (float) off, bz,
+                                    byCamera ? 0 : hiddenOfWall(col, k, off, bx, by + (float) off, bz, true), Column.stackGrow(grow, k));
+                            if (byCamera) {
+                                emitInsideIfIn(consumer, oil, bx, by + (float) off, bz);
+                            }
+                        }
+                        continue;
+                    }
+                    if (wall && k > 0 && stretch != 1) {
+                        double off = col.h - k;
+                        mesh.emitStretched(consumer, bx, by + (float) off, bz, Column.stackGrow(grow, k), stretch);
+                        frameVertices += mesh.size();
+                        if (byCamera && within(bx, by + (float) off, bz, INSIDE_MARGIN)) {
+                            mesh.emitInside(consumer, bx, by + (float) off, bz, insideShade, stretch);
+                            frameVertices += mesh.size();
+                        }
+                        continue;
+                    }
                     if (frameWarp) {
                         emitWarped(consumer, mesh, col, k, bx, by, bz, 0, 0, 0);
                         frameVertices += mesh.size();
@@ -2240,17 +3013,20 @@ public final class DeformationRenderer {
                     VertexList.kind = VertexList.STACK;
                 }
             }
-            if (deco != null) {
+            // The wall carries no riding layer: the real one stays on the ground and is swallowed as the column rises
+            // through it (a layer over the wall's blocks hid them).
+            if (deco != null && !(frameWall && col.inZone && !col.inBump)) {
                 if (frameWarp) {
                     emitWarped(consumer, deco, col, 0, bx, by, bz, ax, ay, az);
                 } else {
                     deco.emit(consumer, bx + ax + (float) (ax * col.h), by + ay + (float) (ay * col.h),
-                            bz + az + (float) (az * col.h));
+                            bz + az + (float) (az * col.h), 0, 1);
                 }
                 frameVertices += deco.size();
                 frameCopies++;
             }
         }
+        VertexList.dim = 255;
         if (consumer == null) {
             return;
         }
@@ -2265,15 +3041,364 @@ public final class DeformationRenderer {
 
     /** Within this distance (blocks) of the camera a copy draws all its faces ({@link #draw}). */
     private static final float NEAR_CAMERA = 2;
+    /** Within this far of the camera (blocks, across) the wasteland's wall is drawn whole, insides and all. */
+    private static final float WALL_WHOLE = 4;
     /**
      * A copy the camera is this near (blocks) is drawn inside out too: the view begins a little in front of the camera
      * (the near plane), inside the copy beside the one it is in when it stands by its edge.
      */
     private static final float INSIDE_MARGIN = 0.15f;
 
+    /**
+     * A bump's copies may stand before the eyes this long (ticks: a hill rising over the player as a police grabs them,
+     * or passing under them), then those by the eyes are drawn down out of them over {@code EYE_EASE}.
+     */
+    private static final double EYE_LONG = 20, EYE_EASE = 10;
+    /** Since when (game time) a bump's copies stand before the eyes ({@link #eyeClear}); NaN: they do not now. */
+    private static double eyeSince = Double.NaN;
+    /** How far the copies by the eyes are drawn down out of them (0..1), and the game time that was set at. */
+    private static double eyeShare, eyeAt = Double.NaN;
+
+    /**
+     * Nothing a bump draws stays before the eyes for long (the owner, 2026-11-29 night: a police carried him to the big
+     * one «но всё время экран будет перекрыт фантомными блоками»; held in its hill halfway, his eyes a tenth of a block
+     * over its top, the big one's front or a shudder of the hill put them in the copy under him, and he saw its inside
+     * all the way to the swallow). Once the copies of the column under the eyes have reached them for
+     * {@link #EYE_LONG}, the copies there and a block round sink to {@link Column#EYE_CLEAR} under the eyes, eased in
+     * and out, those farther the less ({@link Column#eyeRoom}). The bumps' heights alone (an Awakening's ground, its
+     * swallow among it, is added after): the Awakening keeps its own ({@link ZoneColumns#nearHead} for its walls and
+     * roof, measured from a block's middle, so that the floor under the eyes, two blocks off, kept nearly all of it).
+     */
+    private static void eyeClear(double now) {
+        double step = Double.isNaN(eyeAt) ? 0 : Math.max(0, Math.min(EYE_EASE, now - eyeAt)) / EYE_EASE;
+        eyeAt = now;
+        boolean covered = false;
+        for (int i = 0, n = frameColumns.size(); i < n && !covered; i++) {
+            Column col = frameColumns.get(i);
+            double ex = camX - col.x, ey = camY - col.y, ez = camZ - col.z;
+            int axis = col.axis.getAxis().ordinal();
+            covered = !col.fill && Column.across(axis, ex, ey, ez) <= INSIDE_MARGIN && col.h > Column.eyeRoom(axis,
+                    col.axis.getAxisDirection().getStep(), ex, ey, ez, !col.decoMeshes.isEmpty());
+        }
+        eyeSince = !covered ? Double.NaN : Double.isNaN(eyeSince) ? now : eyeSince;
+        eyeShare = covered && now - eyeSince >= EYE_LONG ? Math.min(1, eyeShare + step) : Math.max(0, eyeShare - step);
+        if (eyeShare <= 0) {
+            return;
+        }
+        double share = eyeShare * eyeShare * (3 - 2 * eyeShare);
+        for (int i = 0, n = frameColumns.size(); i < n; i++) {
+            Column col = frameColumns.get(i);
+            double room = col.fill ? Double.POSITIVE_INFINITY : Math.max(0, Column.eyeRoom(col.axis.getAxis().ordinal(),
+                    col.axis.getAxisDirection().getStep(), camX - col.x, camY - col.y, camZ - col.z,
+                    !col.decoMeshes.isEmpty()));
+            if (col.h > room) {
+                col.h -= share * (col.h - room);
+            }
+        }
+    }
+
     /** Whether the camera (the origin) is within {@code margin} of the copy of a voxel at {@code (x, y, z)}. */
     private static boolean within(float x, float y, float z, float margin) {
         return x <= margin && x + 1 >= -margin && y <= margin && y + 1 >= -margin && z <= margin && z + 1 >= -margin;
+    }
+
+    /**
+     * Works out, for every column of the wall about to be drawn, how many of its copies can be seen
+     * ({@link Column#wallStack}), before the budget is applied, so that only those count against it.
+     */
+    private static void markWall() {
+        for (int i = 0, n = drawn.size(); i < n; i++) {
+            Column col = drawn.get(i);
+            col.wallStack = -1;
+            col.wallStamp = frameWall ? frameStamp : 0;
+        }
+        if (!frameWall) {
+            return;
+        }
+        fillWallGrid();
+        for (int i = 0, n = drawn.size(); i < n; i++) {
+            Column col = drawn.get(i);
+            if (col.inZone && !col.inBump && !col.fill && col.axis == Direction.UP) {
+                col.wallStack = (int) Math.ceil(col.h - lowestNeighbour(col)) + 1;
+            }
+        }
+        hideWall();
+    }
+
+    /**
+     * The view all round the camera is cut into this many slices, even in {@link #slice}; a column 200 blocks off still
+     * covers the middles of two or more.
+     */
+    private static final int HIDE_SLICES = 4096;
+    /** Columns are taken in rings a block deep round the camera, the nearest first; this many and no further. */
+    private static final int HIDE_RINGS = 256;
+    /** Nearer than this (blocks) every column is drawn: the camera may be in among them. */
+    private static final double HIDE_FROM = 6;
+    /** In each slice of the view, how high the nearer columns stand against the sky (their tops' slope from the eye). */
+    private static final double[] hideHorizon = new double[HIDE_SLICES];
+    private static final int[] hideRing = new int[HIDE_RINGS + 1];
+    private static int[] hideOrder = new int[0];
+    private static double[] hideDistance = new double[0], hideSlice = new double[0];
+
+    /**
+     * Leaves out the wall's columns that stand wholly behind nearer ones, as the camera sees them (the user: draw no
+     * phantom hidden by other phantoms): their {@link Column#wallStack} is nothing. A wall across the horizon is
+     * mostly back, which its own face hides from anyone on the ground; drawn all the same it cost twice the copies
+     * and ran the budget out. The columns are taken nearest first, a ring a block deep at a time; each is looked at
+     * against the sky line of the rings nearer than its own, in every slice of the view it reaches into (taken a
+     * little wider and nearer than it is, so one that may show is drawn), then raises that line where it surely
+     * stands (its middle, taken at its far side).
+     */
+    private static void hideWall() {
+        int n = drawn.size();
+        if (hideOrder.length < n) {
+            hideOrder = new int[n * 2];
+            hideDistance = new double[n * 2];
+            hideSlice = new double[n * 2];
+        }
+        java.util.Arrays.fill(hideRing, 0);
+        for (int i = 0; i < n; i++) {
+            Column col = drawn.get(i);
+            if (col.wallStack < 0) {
+                hideDistance[i] = -1;
+                continue;
+            }
+            double dx = col.cx - camX, dz = col.cz - camZ, distance = Math.sqrt(dx * dx + dz * dz);
+            hideDistance[i] = distance;
+            hideSlice[i] = slice(dx, dz);
+            hideRing[Math.min(HIDE_RINGS - 1, (int) distance) + 1]++;
+        }
+        for (int r = 0; r < HIDE_RINGS; r++) {
+            hideRing[r + 1] += hideRing[r];
+        }
+        for (int i = 0; i < n; i++) {
+            if (hideDistance[i] >= 0) {
+                hideOrder[hideRing[Math.min(HIDE_RINGS - 1, (int) hideDistance[i])]++] = i;
+            }
+        }
+        // hideRing[r] is now where ring r ends in hideOrder (it began where ring r - 1 ends).
+        java.util.Arrays.fill(hideHorizon, Double.NEGATIVE_INFINITY);
+        for (int r = 0, from = 0; r < HIDE_RINGS; from = hideRing[r++]) {
+            for (int pass = 0; pass < 2; pass++) {
+                for (int k = from; k < hideRing[r]; k++) {
+                    int i = hideOrder[k];
+                    Column col = drawn.get(i);
+                    double distance = hideDistance[i], top = col.y + 1 + col.h - camY;
+                    if (distance < 1.5) {
+                        continue;
+                    }
+                    // A slice is as many blocks wide out there as the view's turn is fast in it (see slice).
+                    double dx = Math.abs(col.cx - camX), dz = Math.abs(col.cz - camZ);
+                    double perBlock = HIDE_SLICES / 4.0 * distance / ((dx + dz) * (dx + dz));
+                    if (pass == 0) {
+                        if (distance < HIDE_FROM) {
+                            continue;
+                        }
+                        // The most of it that may show: its top's near edge if over the eye, its far edge if under.
+                        double most = top > 0 ? top / (distance - 0.75) : top / (distance + 0.75);
+                        int first = (int) Math.floor(hideSlice[i] - 0.75 * perBlock);
+                        int last = (int) Math.floor(hideSlice[i] + 0.75 * perBlock);
+                        boolean hidden = true;
+                        for (int s = first; s <= last && hidden; s++) {
+                            hidden = most < hideHorizon[s & HIDE_SLICES - 1];
+                        }
+                        if (hidden) {
+                            col.wallStack = 0;
+                        }
+                    } else {
+                        double least = top > 0 ? top / (distance + 0.75) : top / (distance - 0.75);
+                        int first = (int) Math.ceil(hideSlice[i] - 0.5 * perBlock - 0.5);
+                        int last = (int) Math.floor(hideSlice[i] + 0.5 * perBlock - 0.5);
+                        for (int s = first; s <= last; s++) {
+                            int at = s & HIDE_SLICES - 1;
+                            hideHorizon[at] = Math.max(hideHorizon[at], least);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Which slice of the view round the camera a point lies in, 0 to {@link #HIDE_SLICES} round the circle and on
+     * without a break: not its angle but {@code dx / (|dx| + |dz|)} stitched round, which grows with the angle,
+     * half to once as fast, and costs no arctangent.
+     */
+    private static double slice(double dx, double dz) {
+        double p = dx / (Math.abs(dx) + Math.abs(dz));
+        return (dz < 0 ? 3 - p : 1 + p) * (HIDE_SLICES / 4.0);
+    }
+
+    /**
+     * The columns about to be drawn that can stand beside a column of the wall ({@link #lowestNeighbour}: upright,
+     * not a fill), by their place across the plain, so that finding the four beside each is an array read instead of
+     * a look into the map of every column (thousands of columns a frame, and the map's misses cost milliseconds).
+     * Where two such columns share a place at different heights, it holds {@link #WALL_GRID_BOTH} and the map is asked.
+     */
+    private static Object[] wallGrid = new Object[0];
+    private static int wallGridX, wallGridZ, wallGridW, wallGridD;
+    private static final Object WALL_GRID_BOTH = new Object();
+
+    private static void fillWallGrid() {
+        int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
+        for (int i = 0, n = drawn.size(); i < n; i++) {
+            Column col = drawn.get(i);
+            if (col.axis == Direction.UP && !col.fill) {
+                minX = Math.min(minX, col.x);
+                minZ = Math.min(minZ, col.z);
+                maxX = Math.max(maxX, col.x);
+                maxZ = Math.max(maxZ, col.z);
+            }
+        }
+        java.util.Arrays.fill(wallGrid, 0, wallGridW * wallGridD, null);
+        if (minX > maxX) {
+            wallGridW = wallGridD = 0;
+            return;
+        }
+        wallGridX = minX;
+        wallGridZ = minZ;
+        wallGridW = maxX - minX + 1;
+        wallGridD = maxZ - minZ + 1;
+        if (wallGrid.length < wallGridW * wallGridD) {
+            wallGrid = new Object[wallGridW * wallGridD];
+        }
+        for (int i = 0, n = drawn.size(); i < n; i++) {
+            Column col = drawn.get(i);
+            if (col.axis == Direction.UP && !col.fill) {
+                int at = (col.x - wallGridX) * wallGridD + col.z - wallGridZ;
+                wallGrid[at] = wallGrid[at] == null ? col : WALL_GRID_BOTH;
+            }
+        }
+    }
+
+    /**
+     * The lowest height among the four columns beside {@code col} (across its axis) about to be drawn this frame; 0
+     * if any of them is not, so that the whole stack is drawn there. The four are kept in the column
+     * ({@link Column#wallNorth} and the rest) for {@link #hiddenOfWall}: asking the map of every column about them
+     * for every copy drawn was a good part of drawing the wall.
+     */
+    private static double lowestNeighbour(Column col) {
+        Column north = col.wallNorth = wallSide(col, 0, -1), south = col.wallSouth = wallSide(col, 0, 1);
+        Column west = col.wallWest = wallSide(col, -1, 0), east = col.wallEast = wallSide(col, 1, 0);
+        if (north == null || south == null || west == null || east == null) {
+            return 0; // no column that could stand beside it is drawn there
+        }
+        return Math.max(0, Math.min(Math.min(north.h, south.h), Math.min(west.h, east.h)));
+    }
+
+    /** The column of the wall standing beside {@code col} that way, about to be drawn this frame; null if none. */
+    private static Column wallSide(Column col, int dx, int dz) {
+        int x = col.x + dx, z = col.z + dz, gx = x - wallGridX, gz = z - wallGridZ;
+        if (gx < 0 || gz < 0 || gx >= wallGridW || gz >= wallGridD) {
+            return null;
+        }
+        Object held = wallGrid[gx * wallGridD + gz];
+        Column side = held == WALL_GRID_BOTH ? columns.get(VoxelPos.pack(x, col.y, z))
+                : held != null && ((Column) held).y == col.y ? (Column) held : null;
+        return side == null || side.wallStamp != frameStamp || side.axis != col.axis || side.fill ? null : side;
+    }
+
+    /**
+     * {@link #hidden} for copy {@code k} of a column of the wasteland's wall, with the faces turned from the camera
+     * left out too (the game would not draw them, but each was still handed over, four vertices of it: from the
+     * ground that is the top of nearly every column of the wall). {@code (bx, y, bz)} is the copy from the camera;
+     * {@code whole}: the copy is a whole block whatever the column's own is (the chaos look's, the oil's).
+     */
+    private static int hiddenOfWall(Column col, int k, double off, float bx, float y, float bz, boolean whole) {
+        // A hair inside each face's own plane, the copies being grown a hair: a face seen edge-on is still drawn.
+        int hidden = (bz < -0.02f ? 1 << Direction.NORTH.ordinal() : 0) | (bz > -0.98f ? 1 << Direction.SOUTH.ordinal() : 0)
+                | (bx < -0.02f ? 1 << Direction.WEST.ordinal() : 0) | (bx > -0.98f ? 1 << Direction.EAST.ordinal() : 0)
+                | (y > -0.98f ? 1 << Direction.UP.ordinal() : 0);
+        // A column whose own block is a thin layer (the plain's dunes, the whole beach) drew every face of its copies
+        // that faced the camera, hidden or not, and so did the columns beside it toward it.
+        if (!col.cube && !whole) {
+            return hidden;
+        }
+        hidden |= 1 << Direction.DOWN.ordinal();
+        if (k > 0) {
+            hidden |= 1 << Direction.UP.ordinal();
+        }
+        return hidden | (covers(col.wallNorth, off) ? 1 << Direction.NORTH.ordinal() : 0)
+                | (covers(col.wallSouth, off) ? 1 << Direction.SOUTH.ordinal() : 0)
+                | (covers(col.wallWest, off) ? 1 << Direction.WEST.ordinal() : 0)
+                | (covers(col.wallEast, off) ? 1 << Direction.EAST.ordinal() : 0);
+    }
+
+    /** Whether the column beside a copy {@code off} up its own column is drawn this frame, whole and as high. */
+    private static boolean covers(Column side, double off) {
+        return side != null && side.drawnStamp == frameStamp && (side.cube || frameChaos) && side.h >= off;
+    }
+
+    /**
+     * Which block of the chaos pool copy {@code k} (from the top) of a column is now: every copy has its own period,
+     * half to one and a half times the chosen one, and its own phase, so they never all change in one tick.
+     */
+    private static int chaosPick(int x, int z, int k, double churn) {
+        double period = frameChaosTicks * churn * (0.5 + unit(x, z, 1000 + k));
+        long slot = (long) Math.floor((frameTick + period * unit(x, z, 2000 + k)) / period);
+        return (int) (unit(x * 31 + (int) slot, z * 17 - (int) (slot >>> 7), 3000 + k) * chaosPool.size());
+    }
+
+    /** The chaos look's pool of block meshes (baked on first use), for the Depth's creature too ({@link DepthRenderer}). */
+    static List<VertexList> chaosPool(ClientLevel level) {
+        if (chaosPool == null) {
+            chaosPool = bakeChaosPool(level);
+        }
+        return chaosPool;
+    }
+
+    /** The solid mesh of {@code state} as the chaos pool's are baked (full light, which a draw may replace). */
+    static VertexList bakeSolid(ClientLevel level, BlockState state) {
+        Map<RenderType, VertexList> meshes = new HashMap<>();
+        probe.set(level, 15, 0);
+        bakeBlock(Minecraft.getInstance().getBlockRenderer(), level, state, BlockPos.ZERO, meshes);
+        probe.set(null, 0, 0);
+        VertexList solid = meshes.get(RenderType.solid());
+        return solid != null ? solid : new VertexList();
+    }
+
+    private static List<VertexList> bakeChaosPool(ClientLevel level) {
+        List<VertexList> pool = new ArrayList<>();
+        BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
+        net.minecraft.client.color.block.BlockColors colours = Minecraft.getInstance().getBlockColors();
+        BlockPos at = BlockPos.ZERO;
+        probe.set(level, 15, 0);
+        for (net.minecraft.world.level.block.Block block : net.minecraft.core.registries.BuiltInRegistries.BLOCK) {
+            BlockState state = block.defaultBlockState();
+            if (state.isAir() || !state.getFluidState().isEmpty() || state.hasBlockEntity()
+                    // the mod's own blocks (the heart node, the oil) are not things it swallowed (the owner, 2026-11-19)
+                    || tremor.Tremor.MODID.equals(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).getNamespace())
+                    || state.getRenderShape() != RenderShape.MODEL
+                    || !state.isSolidRender(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, at)
+                    || !net.minecraft.world.level.block.Block.isShapeFullBlock(state.getShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, at))) {
+                continue;
+            }
+            int tinted;
+            try {
+                tinted = colours.getColor(state, null, null, 0);
+            } catch (RuntimeException e) {
+                tinted = 0;
+            }
+            if (tinted != -1) {
+                continue; // coloured by the biome (grass, leaves): would come out grey here
+            }
+            Map<RenderType, VertexList> meshes = new HashMap<>();
+            bakeBlock(dispatcher, level, state, at, meshes);
+            if (meshes.size() == 1 && meshes.get(RenderType.solid()) != null && meshes.get(RenderType.solid()).size() > 0) {
+                pool.add(meshes.get(RenderType.solid()));
+            }
+        }
+        probe.set(null, 0, 0);
+        tremor.Tremor.LOGGER.info("wasteland chaos pool: {} blocks", pool.size());
+        return pool;
+    }
+
+    /** A hash of a column and a number, 0..1. */
+    private static double unit(int x, int z, int n) {
+        long h = x * 0x9E3779B97F4A7C15L ^ z * 0xC2B2AE3D27D4EB4FL ^ n * 0x165667B19E3779F9L;
+        h = (h ^ (h >>> 31)) * 0xBF58476D1CE4E5B9L;
+        h ^= h >>> 29;
+        return (h >>> 11) * 0x1.0p-53;
     }
 
     /**
@@ -2361,6 +3486,7 @@ public final class DeformationRenderer {
         col.state = state;
         col.decoState = deco;
         col.cube = state != null && state.isSolidRender(level, source);
+        col.dry = Column.dry(oilNear(level, view, col));
         if (state == null || state.getRenderShape() != RenderShape.MODEL) {
             col.lightPos = null;
             return;
@@ -2371,14 +3497,78 @@ public final class DeformationRenderer {
         col.blockLight = level.getBrightness(LightLayer.BLOCK, col.lightPos);
         BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
         probe.set(level, col.skyLight, col.blockLight);
-        bakeBlock(dispatcher, level, state, source, col.meshes);
+        int light = col.skyLight << 4 | col.blockLight;
+        bakeInto(dispatcher, level, state, source, light, col.meshes);
+        col.oilMeshes.clear();
+        if (level.dimension() == tremor.wasteland.Wasteland.KEY && !col.fill) {
+            // The body of the wave, should it rise here: a block of the creature's oil, lit as the column is.
+            bakeInto(dispatcher, level, tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState(), source, light,
+                    col.oilMeshes);
+        }
         // Grass, flowers and snow layers ride on top of the ground they grow on.
         if (!col.fill && col.axis == Direction.UP && deco != null && !deco.isAir() && deco.getRenderShape() == RenderShape.MODEL
                 && !deco.hasBlockEntity() && deco.getFluidState().isEmpty()
                 && view.isOpen(decoPos.getX(), decoPos.getY(), decoPos.getZ())) {
-            bakeBlock(dispatcher, level, deco, decoPos, col.decoMeshes);
+            bakeInto(dispatcher, level, deco, decoPos, light, col.decoMeshes);
         }
         probe.set(null, 0, 0);
+    }
+
+    /**
+     * How far across (blocks) the nearest of the creature's oil lying on the ground is from the column of an upward
+     * copy: oil in the block over it or a block higher, within {@link Column#DRY_REACH}; NaN if none, or in the
+     * wasteland (its lake and its wave are the oil's own). A pool's ground must not rise through its oil.
+     */
+    private static double oilNear(ClientLevel level, LevelVoxelView view, Column col) {
+        if (col.fill || col.axis != Direction.UP || level.dimension() == tremor.wasteland.Wasteland.KEY) {
+            return Double.NaN;
+        }
+        int reach = (int) Math.ceil(Column.DRY_REACH);
+        double best = Double.NaN;
+        for (int dx = -reach; dx <= reach; dx++) {
+            for (int dz = -reach; dz <= reach; dz++) {
+                double d = Math.sqrt(dx * dx + dz * dz);
+                if (d > Column.DRY_REACH || d >= best) {
+                    continue;
+                }
+                for (int dy = 0; dy <= 1; dy++) {
+                    BlockState s = view.stateAt(col.x + dx, col.y + dy + (dx == 0 && dz == 0 ? 1 : 0), col.z + dz);
+                    if (s != null && s.getFluidState().getType().isSame(tremor.fluid.TremorFluids.OIL.get())) {
+                        best = d;
+                        break;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    /**
+     * The meshes of the wasteland's own blocks (its ground, its layers, the creature's oil), by state and light: a copy
+     * of one looks the same wherever it is (one model, one biome, the probe's empty world round it, evenly lit), so all
+     * the columns share them. Each column's own were most of what the young collections had to copy in the wasteland,
+     * some 3 KB a column, a hundred thousand columns, baked hundreds a frame (pauses of 10 to 30 ms, several a run).
+     */
+    private static final Map<BlockState, Map<RenderType, VertexList>[]> shared = new HashMap<>();
+
+    /** {@link #bakeBlock} into {@code into}; for the wasteland's own blocks from {@link #shared} ({@code light}: sky, block). */
+    private static void bakeInto(BlockRenderDispatcher dispatcher, ClientLevel level, BlockState state, BlockPos pos,
+                                 int light, Map<RenderType, VertexList> into) {
+        if (!(state.getBlock() instanceof tremor.block.WastelandLayerBlock)
+                && !state.is(tremor.block.TremorBlocks.WASTELAND_GROUND.get())
+                && !state.is(tremor.block.TremorBlocks.WASTELAND_GROUND_PALE.get())
+                && !state.is(tremor.block.TremorBlocks.OIL_MASS.get())) {
+            bakeBlock(dispatcher, level, state, pos, into);
+            return;
+        }
+        @SuppressWarnings("unchecked")
+        Map<RenderType, VertexList>[] byLight = shared.computeIfAbsent(state, s -> new Map[256]);
+        Map<RenderType, VertexList> meshes = byLight[light];
+        if (meshes == null) {
+            byLight[light] = meshes = new java.util.IdentityHashMap<>(2);
+            bakeBlock(dispatcher, level, state, pos, meshes);
+        }
+        into.putAll(meshes);
     }
 
     private static void bakeBlock(BlockRenderDispatcher dispatcher, ClientLevel level, BlockState state, BlockPos pos,
@@ -2392,7 +3582,13 @@ public final class DeformationRenderer {
         }
     }
 
-    private static MultiBufferSource.BufferSource buffers() {
+    /**
+     * The mod's own buffers, for whatever must be drawn at the moment it is handed over ({@code endBatch}), under the
+     * matrix and the fog set for it. The game's own ({@code RenderBuffers.bufferSource()}) are not ours to empty:
+     * with Iris among the mods, its shaders on or off, an {@code endBatch} of one layer does nothing and everything
+     * put into them waits for a later moment of the frame.
+     */
+    public static MultiBufferSource.BufferSource buffers() {
         if (buffers == null) {
             SequencedMap<RenderType, ByteBufferBuilder> fixed = new LinkedHashMap<>();
             for (RenderType layer : RenderType.chunkBufferLayers()) {

@@ -1,0 +1,64 @@
+# proto/exit2, the third run (2026-11-19). D: sinking into the wasteland's lake seen from behind (F5), kept creative
+# so the wave that went by does not catch them (seed 7, the hole at -0.5 -210.5; on the oil 18 blocks from it), frames
+# every 3 ticks. F: the hollow's mire with the HUD off and a clear fog: the oil's blot under the feet, from behind.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=exit2-check3.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd gamerule doDaylightCycle false
+cmd time set 5000
+cmd weather clear
+config spawn.baseChance 0
+config ambush.enabled false
+cmd tremor despawn all
+cmd tremor lair clear
+log --- D: sinking into the lake, seen from behind
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 520.5 110 520.5
+waitchunks
+cmd tremor wasteland enter 7
+waitfor 300 wasteland: CALM
+cmd tp @s 0.5 66 -40.5 180 0
+waitfor 300 wasteland: WAVE
+wait 200
+hud off
+view back
+cmd execute in tremor:wasteland run tp @s -0.5 65 -192.5 180 25
+waitfor 100 wasteland: SINKING
+every 3 d_f5sink
+wait 66
+every 0 d_f5sink
+view first
+hud on
+waitfor 200 Teleported|wasteland
+wait 80
+log --- F: the hollow's mire
+cmd execute in minecraft:overworld run tp @s 700.5 110 690.5
+waitchunks
+cmd fill 670 90 670 730 99 730 minecraft:stone
+cmd fill 670 100 670 730 100 730 minecraft:grass_block
+cmd fill 670 101 670 730 115 730 minecraft:air
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:instant_health 1 4 true
+cmd tp @s 700.5 101 690.5 0 0
+wait 40
+config client:effects.hollowFogDistance 32
+config awakening.buildupSeconds 3
+config awakening.craterRadius 0
+config awakening.lethal false
+cmd tremor awaken
+wait 220
+waitchunks
+hud off
+view back
+look 0 50
+every 10 f_mire
+wait 160
+every 0 f_mire
+hud on
+view first
+cmd tremor hollow status
+wait 20
+quit

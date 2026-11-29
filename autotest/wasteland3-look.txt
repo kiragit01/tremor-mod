@@ -1,0 +1,66 @@
+# The looks of proto/wasteland3 alone (the scenes A and D of wasteland3-check.txt, and the rope in hand): a pearl
+# eaten by its hill, a thing sinking into the plain and into the Depth's water, the Rope from the Depth on the hotbar.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland3-look.txt
+cmd tremor status on
+cmd gamerule sendCommandFeedback true
+render 10
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor belly clear
+cmd tremor depth autopilot off
+log --- A. a pearl and a dropped thing in the calm
+cmd tremor wasteland enter 7
+waitfor 300 wasteland: CALM
+wait 40
+cmd data get entity @s Pos
+cmd item replace entity @s weapon.mainhand with minecraft:ender_pearl 4
+hud off
+look 0 15
+wait 5
+hold use 1
+look 0 45
+every 2 pearl_
+wait 60
+every 0 -
+cmd data get entity @s Pos
+cmd item replace entity @s weapon.mainhand with minecraft:diamond 3
+look 0 50
+wait 5
+every 2 drop_
+hold drop 1
+wait 70
+every 0 -
+hud on
+cmd tremor belly list
+cmd tremor wasteland leave
+wait 60
+log --- D. a thing dropped in the Depth
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd tremor depth seed 7
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks
+cmd effect give @s minecraft:water_breathing 300 0 true
+cmd item replace entity @s weapon.mainhand with minecraft:gold_ingot 2
+look 0 30
+hud off
+wait 20
+every 3 deep_
+hold drop 1
+wait 90
+every 0 -
+hud on
+cmd tremor belly list
+wait 20
+log --- the rope in hand
+cmd item replace entity @s weapon.mainhand with tremor:belly_lure
+wait 10
+screenshot rope_hotbar
+cmd item modify entity @s weapon.mainhand {"function":"minecraft:set_damage","damage":-0.34,"add":true}
+wait 10
+screenshot rope_used
+quit

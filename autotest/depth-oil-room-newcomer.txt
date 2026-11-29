@@ -1,0 +1,411 @@
+# The lamp room as a newcomer meets it (the reviewer's A3), on easy, normal and hard (seed 1), HUD on: the pilot picks
+# up the plain lamp, then the player is put through the hole (1.2 s, as if swum in) and into the room, where they look
+# round once (six turns of 60 degrees, a frame at each, about 3 s with the frames) before the pilot goes for the barrel
+# and out down the hole in the pool's floor. The server logs when the player leaves the room or is caught. Frames
+# en/nn/hn<number> for easy, normal and hard.
+render 10
+cmd gamerule sendCommandFeedback false
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd tremor depth quiet on
+log --- newcomer easy
+cmd difficulty easy
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 10
+cmd tremor depth pilot
+screenshot en000
+wait 4
+screenshot en001
+wait 4
+screenshot en002
+wait 4
+screenshot en003
+wait 4
+screenshot en004
+wait 4
+screenshot en005
+wait 4
+screenshot en006
+wait 4
+screenshot en007
+wait 4
+screenshot en008
+wait 4
+screenshot en009
+wait 4
+cmd tremor depth pilot
+release
+log newcomer: through the hole (as if swum in, 1.2 s)
+cmd tremor depth way 2
+wait 24
+log newcomer: in the room, looking round once
+cmd tremor depth way 5
+look 0 15
+look 0 15
+screenshot en010
+wait 7
+look 60 15
+screenshot en011
+wait 7
+look 120 15
+screenshot en012
+wait 7
+look 180 15
+screenshot en013
+wait 7
+look 240 15
+screenshot en014
+wait 7
+look 300 15
+screenshot en015
+wait 7
+log newcomer: for the barrel
+cmd tremor depth pilot
+screenshot en016
+wait 4
+screenshot en017
+wait 4
+screenshot en018
+wait 4
+screenshot en019
+wait 4
+screenshot en020
+wait 4
+screenshot en021
+wait 4
+screenshot en022
+wait 4
+screenshot en023
+wait 4
+screenshot en024
+wait 4
+screenshot en025
+wait 4
+screenshot en026
+wait 4
+screenshot en027
+wait 4
+screenshot en028
+wait 4
+screenshot en029
+wait 4
+screenshot en030
+wait 4
+screenshot en031
+wait 4
+screenshot en032
+wait 4
+screenshot en033
+wait 4
+screenshot en034
+wait 4
+screenshot en035
+wait 4
+screenshot en036
+wait 4
+screenshot en037
+wait 4
+screenshot en038
+wait 4
+screenshot en039
+wait 4
+screenshot en040
+wait 4
+screenshot en041
+wait 4
+screenshot en042
+wait 4
+screenshot en043
+wait 4
+screenshot en044
+wait 4
+screenshot en045
+wait 4
+screenshot en046
+wait 4
+screenshot en047
+wait 4
+screenshot en048
+wait 4
+screenshot en049
+wait 4
+screenshot en050
+wait 4
+screenshot en051
+wait 4
+cmd tremor depth pilot
+release
+cmd tremor depth leave
+wait 80
+log --- newcomer normal
+cmd difficulty normal
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 10
+cmd tremor depth pilot
+screenshot nn000
+wait 4
+screenshot nn001
+wait 4
+screenshot nn002
+wait 4
+screenshot nn003
+wait 4
+screenshot nn004
+wait 4
+screenshot nn005
+wait 4
+screenshot nn006
+wait 4
+screenshot nn007
+wait 4
+screenshot nn008
+wait 4
+screenshot nn009
+wait 4
+cmd tremor depth pilot
+release
+log newcomer: through the hole (as if swum in, 1.2 s)
+cmd tremor depth way 2
+wait 24
+log newcomer: in the room, looking round once
+cmd tremor depth way 5
+look 0 15
+look 0 15
+screenshot nn010
+wait 7
+look 60 15
+screenshot nn011
+wait 7
+look 120 15
+screenshot nn012
+wait 7
+look 180 15
+screenshot nn013
+wait 7
+look 240 15
+screenshot nn014
+wait 7
+look 300 15
+screenshot nn015
+wait 7
+log newcomer: for the barrel
+cmd tremor depth pilot
+screenshot nn016
+wait 4
+screenshot nn017
+wait 4
+screenshot nn018
+wait 4
+screenshot nn019
+wait 4
+screenshot nn020
+wait 4
+screenshot nn021
+wait 4
+screenshot nn022
+wait 4
+screenshot nn023
+wait 4
+screenshot nn024
+wait 4
+screenshot nn025
+wait 4
+screenshot nn026
+wait 4
+screenshot nn027
+wait 4
+screenshot nn028
+wait 4
+screenshot nn029
+wait 4
+screenshot nn030
+wait 4
+screenshot nn031
+wait 4
+screenshot nn032
+wait 4
+screenshot nn033
+wait 4
+screenshot nn034
+wait 4
+screenshot nn035
+wait 4
+screenshot nn036
+wait 4
+screenshot nn037
+wait 4
+screenshot nn038
+wait 4
+screenshot nn039
+wait 4
+screenshot nn040
+wait 4
+screenshot nn041
+wait 4
+screenshot nn042
+wait 4
+screenshot nn043
+wait 4
+screenshot nn044
+wait 4
+screenshot nn045
+wait 4
+screenshot nn046
+wait 4
+screenshot nn047
+wait 4
+screenshot nn048
+wait 4
+screenshot nn049
+wait 4
+screenshot nn050
+wait 4
+screenshot nn051
+wait 4
+cmd tremor depth pilot
+release
+cmd tremor depth leave
+wait 80
+log --- newcomer hard
+cmd difficulty hard
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 10
+cmd tremor depth pilot
+screenshot hn000
+wait 4
+screenshot hn001
+wait 4
+screenshot hn002
+wait 4
+screenshot hn003
+wait 4
+screenshot hn004
+wait 4
+screenshot hn005
+wait 4
+screenshot hn006
+wait 4
+screenshot hn007
+wait 4
+screenshot hn008
+wait 4
+screenshot hn009
+wait 4
+cmd tremor depth pilot
+release
+log newcomer: through the hole (as if swum in, 1.2 s)
+cmd tremor depth way 2
+wait 24
+log newcomer: in the room, looking round once
+cmd tremor depth way 5
+look 0 15
+look 0 15
+screenshot hn010
+wait 7
+look 60 15
+screenshot hn011
+wait 7
+look 120 15
+screenshot hn012
+wait 7
+look 180 15
+screenshot hn013
+wait 7
+look 240 15
+screenshot hn014
+wait 7
+look 300 15
+screenshot hn015
+wait 7
+log newcomer: for the barrel
+cmd tremor depth pilot
+screenshot hn016
+wait 4
+screenshot hn017
+wait 4
+screenshot hn018
+wait 4
+screenshot hn019
+wait 4
+screenshot hn020
+wait 4
+screenshot hn021
+wait 4
+screenshot hn022
+wait 4
+screenshot hn023
+wait 4
+screenshot hn024
+wait 4
+screenshot hn025
+wait 4
+screenshot hn026
+wait 4
+screenshot hn027
+wait 4
+screenshot hn028
+wait 4
+screenshot hn029
+wait 4
+screenshot hn030
+wait 4
+screenshot hn031
+wait 4
+screenshot hn032
+wait 4
+screenshot hn033
+wait 4
+screenshot hn034
+wait 4
+screenshot hn035
+wait 4
+screenshot hn036
+wait 4
+screenshot hn037
+wait 4
+screenshot hn038
+wait 4
+screenshot hn039
+wait 4
+screenshot hn040
+wait 4
+screenshot hn041
+wait 4
+screenshot hn042
+wait 4
+screenshot hn043
+wait 4
+screenshot hn044
+wait 4
+screenshot hn045
+wait 4
+screenshot hn046
+wait 4
+screenshot hn047
+wait 4
+screenshot hn048
+wait 4
+screenshot hn049
+wait 4
+screenshot hn050
+wait 4
+screenshot hn051
+wait 4
+cmd tremor depth pilot
+release
+cmd tremor depth leave
+wait 80

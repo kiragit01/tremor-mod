@@ -45,10 +45,11 @@ import tremor.world.TremorTags;
  * or one beside it (a display sliding out, then the block): any open cell with something to hold on to, at random among
  * the lowest {@value #RAGGED} + 1 layers of those (a cell of the core first, mostly), every {@value #MIN_INTERVAL} to
  * {@value #MAX_INTERVAL} ticks, more at a time the bigger the plan and the longer it has built. The player building
- * higher raises it ({@link #raise}). Going aside along a bridge out of the top, the player is followed on their heels
- * ({@link #walkTo}, the user's idea): once the core is up, the walkway along their trail is filled where broken and
- * widened a block each side, from the heap on (a block slides out of the one before it), so the entity crawls after
- * them; heard too far from where they were before, it builds anew under them ({@link #retarget}), what is built stays.
+ * higher raises it ({@link #raise}). Going aside however they like, along a bridge out of the top or with a jump to
+ * another spot, the player is followed on their heels ({@link #walkTo}, the user's idea): what it builds grows on out
+ * of its nearest cell toward them at whatever angle, never a new pillar (the owner); once the core is up, the walkway
+ * is filled where broken and widened a block each side (a block slides out of the one before it), so the entity
+ * crawls after them.
  * Idle with nothing left, it waits for more until it is {@link #finish}ed. Taken from the top of the ground
  * {@value #SOURCE_MIN} to {@value #SOURCE_MAX} blocks around the column, scattered over that disc (at random, the
  * nearer the likelier: the user saw a square pit), at half a chance the one under it soon after (pits of every
@@ -60,7 +61,7 @@ import tremor.world.TremorTags;
  * into sandstone). The displays carry the tag of devoured mobs: left by a server
  * stopping mid-way, they do not come back.
  */
-final class PerchBuild {
+public final class PerchBuild {
     /** Ticks between two blocks set off, at random. */
     static final int MIN_INTERVAL = 1;
     static final int MAX_INTERVAL = 3;
@@ -114,11 +115,8 @@ final class PerchBuild {
      * (blocks, across or up): then a pillar up to their level, a bridge across to them.
      */
     static final int LEG = 2;
-    /** A pillar of the way leans a block aside from one layer to the next at this chance, at most this far. */
-    static final double LEG_LEAN_CHANCE = 0.3;
-    static final int LEG_LEAN_MAX = 2;
-    /** Heard farther than this (blocks, across) from where they were heard before, the player is built for anew. */
-    static final int MAX_STRIDE = 16;
+    /** A guard begun anew goes on with an old build whose nearest cell is this near the player (blocks, across, up). */
+    static final int MAX_STRIDE = 32;
     /** The ground is taken at random, the nearer the likelier: the share into the nearest-first list, to this power. */
     static final double SOURCE_SKEW = 1.6;
     /**
@@ -144,6 +142,22 @@ final class PerchBuild {
     private static final float DOWN = -0.98f;
 
     private final ServerLevel level;
+    /**
+     * How much faster and wilder it builds than a tremor of mass 1 ({@link GnawRules#speedup}; the owner, 2026-11-17:
+     * merged, faster and more aggressively): blocks set off that much more often and more at a time, sliding quicker;
+     * from 1 up to 3 more and more the trunk leans, and farther, more blocks stick out of it, more spikes off the heap.
+     */
+    double fury = 1;
+    /**
+     * A frenzy's build (the owner: in the frenzy more chaotically, even diagonally, to reach the player at any cost): a
+     * block holds on to one it built under it aside or at a corner, or beside it at a corner, or to the ground at the
+     * foot so ({@link #DIAGONAL}), sliding out of it slantwise: the heap climbs on diagonals, never waiting for the block
+     * straight under; and it rises unevenly, any of the lowest {@value #FRENZY_RAGGED} + 1 layers of what is ready.
+     */
+    boolean frenzy;
+    static final int FRENZY_RAGGED = 4;
+    private static final int[][] DIAGONAL = {{1, -1, 0}, {-1, -1, 0}, {0, -1, 1}, {0, -1, -1}, {1, -1, 1},
+            {-1, -1, -1}, {1, -1, -1}, {-1, -1, 1}, {1, 0, 1}, {-1, 0, -1}, {1, 0, -1}, {-1, 0, 1}};
     private int x, z, footY, topY;
     /** The heap's height, from the first top: it does not grow as the player builds higher. */
     private int heapHeight;
@@ -161,9 +175,9 @@ final class PerchBuild {
     private List<BlockPos> sources;
     /** How far out it takes the ground now ({@link #SOURCE_MAX}, farther once nothing is left there). */
     private double reach = SOURCE_MAX;
-    /** Where the player was heard in order since they went aside ({@link #walkTo}). */
-    private final List<BlockPos> trail = new ArrayList<>();
-    /** The cells of the walkway along the trail from the core's top, and those beside it, in its order. */
+    /** The legs of the way since the player went aside, in order: each from a cell of what it builds to a place ({@link #walkTo}). */
+    private final List<BlockPos[]> legs = new ArrayList<>();
+    /** The cells of the walkway along the legs, and those beside it, in its order. */
     private List<BlockPos> walk = List.of();
     /** Each cell of the walkway or beside it, and the cell it slides out of. */
     private final Map<BlockPos, BlockPos> sides = new HashMap<>();
@@ -236,73 +250,84 @@ final class PerchBuild {
     }
 
     /**
-     * The player went aside to {@code target} (the block now under their feet). Within {@value #LEG} blocks of the end
-     * of the way it waits (it can get to them from there); farther, {@code target} joins the trail, the places the way
-     * goes to in order from the core's top, and the way runs along it as the user put it: out of each place a trunk
-     * slantwise to the next one, leaning and ragged ({@link #leg}); higher again, on out of its end. Once the core is up, every open cell of the way (a gap: the player broke it behind them, or
-     * walked where it runs beside) is filled in its order, coming out of the cell before it, and around it: a 3x3 with
-     * blocks sticking out around a pillar, a block each side of a bridge, coming out of it. False, changing nothing,
-     * if the player got farther than {@value #MAX_STRIDE} blocks from the end of the way.
+     * The player went aside to {@code target} (the block now under their feet), however they got there (the owner: no
+     * new pillar from scratch, the pillar goes on toward the player at whatever angle). Within {@value #LEG} blocks of
+     * what it builds it waits (it can get to them from there); farther, a leg goes out of the nearest cell of it (the
+     * core's top, a cell of the way, a block it built) to {@code target}: a trunk slantwise, up, down and across at
+     * once, leaning and ragged ({@link #leg}). A core not yet up when the first leg goes out is cut at the layer it has
+     * reached ({@link #cut}): the leg grows out of what stands. Once the core is up, every open cell of the way (a gap:
+     * the player broke it behind them, or walked where it runs beside) is filled in its order, coming out of the cell
+     * before it, and around it: a 3x3 with blocks sticking out around a pillar, a block each side of a bridge, coming
+     * out of it. Returns the cell the new leg comes out of, or null if it waits.
      */
-    boolean walkTo(BlockPos target) {
-        BlockPos start = new BlockPos(x, topY, z);
-        BlockPos last = trail.isEmpty() ? start : trail.get(trail.size() - 1);
-        int across = Math.max(Math.abs(target.getX() - last.getX()), Math.abs(target.getZ() - last.getZ()));
-        int rise = Math.abs(target.getY() - last.getY());
-        if (across > MAX_STRIDE || rise > MAX_STRIDE) {
-            return false;
+    BlockPos walkTo(BlockPos target) {
+        if (legs.isEmpty() && !coreFilled()) {
+            cut();
         }
-        if (across <= LEG && rise <= LEG) {
-            return true; // near the end of the way: it gets to them from there
+        BlockPos from = nearest(target);
+        if (Math.max(Math.abs(target.getX() - from.getX()), Math.abs(target.getZ() - from.getZ())) <= LEG
+                && Math.abs(target.getY() - from.getY()) <= LEG) {
+            return null; // near what it builds: it gets to them from there
         }
-        trail.add(target);
-        List<BlockPos> way = new ArrayList<>();
-        BlockPos from = start;
-        for (BlockPos to : trail) {
-            leg(from, to, way);
-            from = to;
+        legs.add(new BlockPos[]{from, target});
+        Set<BlockPos> on = new HashSet<>();
+        on.add(new BlockPos(x, topY, z));
+        List<List<BlockPos>> ways = new ArrayList<>();
+        for (BlockPos[] l : legs) {
+            List<BlockPos> cells = new ArrayList<>();
+            leg(l[0], l[1], cells);
+            on.addAll(cells);
+            ways.add(cells);
         }
-        Set<BlockPos> on = new HashSet<>(way);
-        on.add(start);
         List<BlockPos> order = new ArrayList<>();
-        BlockPos before = start;
-        for (BlockPos w : way) {
-            boolean pillar = w.getY() != before.getY(); // a cell of a pillar: the whole 3x3 around it
-            sides.putIfAbsent(w, before);
-            order.add(w);
-            if (hang(w, w.below(), HANG_CHANCE, on, order)) {
-                hang(w.below(), w.below(2), DEEP_CHANCE, on, order);
-            }
-            hang(w, w.above(), OVER_CHANCE, on, order);
-            for (Direction d : Direction.Plane.HORIZONTAL) {
-                BlockPos n = w.relative(d);
-                if (!on.contains(n)) {
-                    sides.putIfAbsent(n, w);
-                    if (w.equals(sides.get(n))) {
-                        order.add(n);
-                        if (hang(n, n.below(), SIDE_UNDER_CHANCE, on, order)) {
-                            hang(n.below(), n.below(2), DEEP_CHANCE, on, order);
-                        }
-                        hang(n, n.above(), SIDE_OVER_CHANCE, on, order);
-                        BlockPos far = n.relative(d);
-                        if (hang(n, far, SIDE_FAR_CHANCE, on, order)) {
-                            hang(far, far.below(), SIDE_UNDER_CHANCE, on, order);
-                        }
-                    }
+        Set<BlockPos> laid = new HashSet<>();
+        for (int i = 0; i < legs.size(); i++) {
+            BlockPos before = legs.get(i)[0];
+            for (BlockPos w : ways.get(i)) {
+                if (laid.add(w)) {
+                    lay(w, before, on, order);
                 }
-                BlockPos corner = n.relative(d.getClockWise());
-                if (pillar && !on.contains(corner)) {
-                    sides.putIfAbsent(corner, w);
-                    if (w.equals(sides.get(corner))) {
-                        order.add(corner);
-                    }
-                }
+                before = w;
             }
-            before = w;
         }
         walk = order;
         reopen();
-        return true;
+        return from;
+    }
+
+    /** Lays a cell {@code w} of the way, coming out of {@code before}, and what goes around it, into {@code order}. */
+    private void lay(BlockPos w, BlockPos before, Set<BlockPos> on, List<BlockPos> order) {
+        boolean pillar = w.getY() != before.getY(); // a cell of a pillar: the whole 3x3 around it
+        sides.putIfAbsent(w, before);
+        order.add(w);
+        if (hang(w, w.below(), HANG_CHANCE, on, order)) {
+            hang(w.below(), w.below(2), DEEP_CHANCE, on, order);
+        }
+        hang(w, w.above(), OVER_CHANCE, on, order);
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos n = w.relative(d);
+            if (!on.contains(n)) {
+                sides.putIfAbsent(n, w);
+                if (w.equals(sides.get(n))) {
+                    order.add(n);
+                    if (hang(n, n.below(), SIDE_UNDER_CHANCE, on, order)) {
+                        hang(n.below(), n.below(2), DEEP_CHANCE, on, order);
+                    }
+                    hang(n, n.above(), SIDE_OVER_CHANCE, on, order);
+                    BlockPos far = n.relative(d);
+                    if (hang(n, far, SIDE_FAR_CHANCE, on, order)) {
+                        hang(far, far.below(), SIDE_UNDER_CHANCE, on, order);
+                    }
+                }
+            }
+            BlockPos corner = n.relative(d.getClockWise());
+            if (pillar && !on.contains(corner)) {
+                sides.putIfAbsent(corner, w);
+                if (w.equals(sides.get(corner))) {
+                    order.add(corner);
+                }
+            }
+        }
     }
 
     /**
@@ -322,41 +347,12 @@ final class PerchBuild {
         return true;
     }
 
-    /**
-     * The way from {@code a} (not included) to {@code b}: a trunk straight slantwise to it (the user: a very uneven
-     * pillar going at a slant toward where the player builds), up and across at once, leaning a block aside now and
-     * then at {@value #LEG_LEAN_CHANCE} (at most {@value #LEG_LEAN_MAX} off the straight line, back on it at {@code b}),
-     * every cell touching the one before it. Drawn from the cells, so the same way again every time it is laid.
-     */
+    /** The way from {@code a} (not included) to {@code b}, at whatever angle ({@link PerchRules#leg}). */
     private void leg(BlockPos a, BlockPos b, List<BlockPos> out) {
-        int dx = b.getX() - a.getX(), dy = b.getY() - a.getY(), dz = b.getZ() - a.getZ();
-        int steps = Math.max(Math.abs(dy), Math.max(Math.abs(dx), Math.abs(dz)));
-        int ox = 0, oz = 0;
-        BlockPos before = a;
-        for (int k = 1; k <= steps; k++) {
-            double t = (double) k / steps;
-            int bx = a.getX() + (int) Math.round(dx * t), by = a.getY() + (int) Math.round(dy * t);
-            int bz = a.getZ() + (int) Math.round(dz * t);
-            double lean = draw(new BlockPos(bx, by, bz));
-            if (lean < LEG_LEAN_CHANCE) {
-                int way = (int) (lean / LEG_LEAN_CHANCE * 4);
-                ox += way == 0 ? 1 : way == 1 ? -1 : 0;
-                oz += way == 2 ? 1 : way == 3 ? -1 : 0;
-            }
-            int room = Math.min(LEG_LEAN_MAX, steps - k); // back on the line at the end
-            ox = Math.max(-room, Math.min(room, ox));
-            oz = Math.max(-room, Math.min(room, oz));
-            BlockPos p = new BlockPos(bx + ox, by, bz + oz);
-            // A lean and a step the same way make two blocks: a cell between, so the trunk holds together.
-            while (Math.abs(p.getX() - before.getX()) > 1 || Math.abs(p.getY() - before.getY()) > 1
-                    || Math.abs(p.getZ() - before.getZ()) > 1) {
-                before = new BlockPos(before.getX() + Integer.signum(p.getX() - before.getX()),
-                        before.getY() + Integer.signum(p.getY() - before.getY()),
-                        before.getZ() + Integer.signum(p.getZ() - before.getZ()));
-                add(before, out);
-            }
-            add(p, out);
-            before = p;
+        List<Long> cells = new ArrayList<>();
+        PerchRules.leg(a.asLong(), b.asLong(), seed, cells);
+        for (long c : cells) {
+            out.add(BlockPos.of(c));
         }
     }
 
@@ -414,26 +410,38 @@ final class PerchBuild {
     }
 
     /**
-     * The player went aside (a bridge out of the pillar): the build goes under them, around column {@code x, z} from
-     * {@code foot} (the ground there) to {@code top}; what is built stays, the blocks under way go on to their place.
+     * The player left before the core was up: the core ends at the lowest layer of it not yet whole (at least its first),
+     * the same plan, shorter; the blocks under way go on to their place. A leg grows on out of its top.
      */
-    void retarget(int x, int z, int foot, int top) {
-        if (x == this.x && z == this.z) {
-            raise(top);
-            return;
+    private void cut() {
+        if (plan == null) {
+            plan();
         }
-        this.x = x;
-        this.z = z;
-        footY = foot;
-        topY = top;
-        heapHeight = (int) Math.round((top - foot) * HEAP_SHARE);
-        seed = BlockPos.asLong(x, foot, z);
-        plan = null;
-        sources = null;
-        reach = SOURCE_MAX;
-        walk = List.of();
-        trail.clear();
-        reopen();
+        int top = PerchRules.cutTop(footY, topY, this::layerFilled);
+        if (top < topY) {
+            topY = top;
+            plan = null;
+        }
+    }
+
+    private boolean layerFilled(int y) {
+        return core.stream().noneMatch(p -> p.getY() == y && open(level.getBlockState(p)));
+    }
+
+    /** The cell of what it builds nearest {@code p}: the core's top, a cell of the way, or a block it built standing. */
+    private BlockPos nearest(BlockPos p) {
+        BlockPos best = new BlockPos(x, topY, z);
+        for (BlockPos c : walk) {
+            if (c.distSqr(p) < best.distSqr(p)) {
+                best = c;
+            }
+        }
+        for (BlockPos c : built) {
+            if (c.distSqr(p) < best.distSqr(p) && !open(level.getBlockState(c))) {
+                best = c;
+            }
+        }
+        return best;
     }
 
     private void reopen() {
@@ -453,18 +461,18 @@ final class PerchBuild {
     }
 
     /**
-     * Whether the column {@code x, z} with the player's feet on {@code top} is near the end of the way (or the core's
-     * top): within twice {@value #MAX_STRIDE} blocks across and up; a guard begun anew goes on with it from there.
+     * Whether the column {@code x, z} with the player's feet on {@code top} is near what it builds: its nearest cell
+     * within {@value #MAX_STRIDE} blocks across and up; a guard begun anew goes on with it from there.
      */
     boolean near(int x, int top, int z) {
-        BlockPos end = trail.isEmpty() ? new BlockPos(this.x, topY, this.z) : trail.get(trail.size() - 1);
-        return Math.max(Math.abs(x - end.getX()), Math.abs(z - end.getZ())) <= 2 * MAX_STRIDE
-                && Math.abs(top - end.getY()) <= 2 * MAX_STRIDE;
+        BlockPos n = nearest(new BlockPos(x, top, z));
+        return Math.max(Math.abs(x - n.getX()), Math.abs(z - n.getZ())) <= MAX_STRIDE
+                && Math.abs(top - n.getY()) <= MAX_STRIDE;
     }
 
     /**
      * True once it is over: {@link #finish}ed and every block under way in place. With nothing left to fill (or to
-     * take) it is idle: more may come ({@link #raise}, {@link #walkTo}, {@link #retarget}).
+     * take) it is idle: more may come ({@link #raise}, {@link #walkTo}).
      */
     boolean tick(long now) {
         for (Iterator<Move> it = moves.iterator(); it.hasNext(); ) {
@@ -473,12 +481,13 @@ final class PerchBuild {
             }
         }
         if (!done && now >= nextAt) {
-            nextAt = now + MIN_INTERVAL + random.nextInt(MAX_INTERVAL - MIN_INTERVAL + 1);
+            nextAt = now + Math.max(1, (int) Math.round((MIN_INTERVAL
+                    + random.nextInt(MAX_INTERVAL - MIN_INTERVAL + 1)) / fury));
             if (startedAt == Long.MIN_VALUE) {
                 startedAt = now;
             }
-            int atOnce = Math.min(MAX_AT_ONCE, 1 + (plan == null ? 0 : plan.size() / CELLS_PER_BLOCK)
-                    + (int) ((now - startedAt) / SPEED_UP_TICKS));
+            int atOnce = (int) Math.min(MAX_AT_ONCE * fury, (1 + (plan == null ? 0 : plan.size() / CELLS_PER_BLOCK)
+                    + (int) ((now - startedAt) / SPEED_UP_TICKS)) * fury);
             for (int k = atOnce; k > 0 && !done; k--) {
                 BlockPos to = nextCell();
                 if (to == null) {
@@ -551,7 +560,7 @@ final class PerchBuild {
         if (ready.isEmpty()) {
             return pending.isEmpty() ? null : WAIT;
         }
-        int reach = lowest + RAGGED;
+        int reach = lowest + (frenzy ? FRENZY_RAGGED : RAGGED);
         ready.removeIf(p -> p.getY() > reach);
         if (random.nextDouble() < CORE_FIRST) {
             List<BlockPos> cores = ready.stream().filter(core::contains).toList();
@@ -576,6 +585,11 @@ final class PerchBuild {
      */
     private void plan() {
         Random r = new Random(seed);
+        // The same draws as ever, against higher chances the heavier it is: one of mass 1 builds as it always did.
+        double wild = Math.min(1, (fury - 1) / 2);
+        double leanChance = LEAN_CHANCE + (1 - LEAN_CHANCE) * 0.5 * wild, spikeChance = SPIKE_CHANCE * (1 + 2 * wild);
+        double stickChance = STICK_CHANCE + (1 - STICK_CHANCE) * 0.6 * wild, branchChance = BRANCH_CHANCE * (1 + wild);
+        int leanMax = LEAN_MAX + (int) Math.round(wild);
         int height = topY - footY;
         Set<BlockPos> cells = new HashSet<>();
         for (int dz = -HEAP_RING; dz <= HEAP_RING; dz++) {
@@ -584,7 +598,7 @@ final class PerchBuild {
                 int ring = Math.max(Math.abs(dx), Math.abs(dz));
                 if (ring > 1) {
                     double most = heapHeight * (1 - (ring - 1) / (double) HEAP_RING);
-                    int h = Math.min(height, ring == 2 && spike < SPIKE_CHANCE ? heapHeight - 1 - (int) (share * 2)
+                    int h = Math.min(height, ring == 2 && spike < spikeChance ? heapHeight - 1 - (int) (share * 2)
                             : (int) Math.floor(share * (most + 1)));
                     int base = footY + 1;
                     while (base > footY + 1 - DIP
@@ -602,9 +616,9 @@ final class PerchBuild {
         for (int h = 1; h <= height; h++) {
             double lean = r.nextDouble();
             int way = r.nextInt(4);
-            if (lean < LEAN_CHANCE) {
-                ox = Math.max(-LEAN_MAX, Math.min(LEAN_MAX, ox + (way == 0 ? 1 : way == 1 ? -1 : 0)));
-                oz = Math.max(-LEAN_MAX, Math.min(LEAN_MAX, oz + (way == 2 ? 1 : way == 3 ? -1 : 0)));
+            if (lean < leanChance) {
+                ox = Math.max(-leanMax, Math.min(leanMax, ox + (way == 0 ? 1 : way == 1 ? -1 : 0)));
+                oz = Math.max(-leanMax, Math.min(leanMax, oz + (way == 2 ? 1 : way == 3 ? -1 : 0)));
             }
             boolean solid = h >= height - 1; // the top two layers whole: it comes up there, beside the player
             int y = footY + h;
@@ -637,10 +651,10 @@ final class PerchBuild {
             }
             double stick = r.nextDouble(), branch = r.nextDouble();
             int side = r.nextInt(4), along = r.nextInt(3) - 1;
-            if (stick < STICK_CHANCE) {
+            if (stick < stickChance) {
                 int sx = side == 0 ? 2 : side == 1 ? -2 : along, sz = side == 2 ? 2 : side == 3 ? -2 : along;
                 cells.add(new BlockPos(x + ox + sx, y, z + oz + sz));
-                if (branch < BRANCH_CHANCE) {
+                if (branch < branchChance) {
                     cells.add(new BlockPos(x + ox + sx + Integer.signum(sx) * (Math.abs(sx) == 2 ? 1 : 0), y,
                             z + oz + sz + Integer.signum(sz) * (Math.abs(sz) == 2 ? 1 : 0)));
                 }
@@ -676,10 +690,7 @@ final class PerchBuild {
      * (a {@code Random} seeded so gave cells one over the other the same: the shell came in stripes all the way up).
      */
     private double draw(BlockPos cell) {
-        long h = cell.asLong() ^ seed;
-        h = (h ^ (h >>> 33)) * 0xFF51AFD7ED558CCDL;
-        h = (h ^ (h >>> 33)) * 0xC4CEB9FE1A85EC53L;
-        return ((h ^ (h >>> 33)) >>> 11) * 0x1.0p-53;
+        return PerchRules.draw(cell.asLong(), seed);
     }
 
     /**
@@ -708,8 +719,8 @@ final class PerchBuild {
     /**
      * What a block at {@code p} holds on to, so it can be put there: the block under it, or else one beside it that it
      * built itself (it slides out of that one: holes and overhangs build out of what is built, never out of the
-     * player's pillar; the user: a ring at their feet rose before the trunk got there); none on its way. Null if
-     * there is nothing.
+     * player's pillar; the user: a ring at their feet rose before the trunk got there); a frenzy's also one on a
+     * diagonal ({@link #frenzy}); none on its way. Null if there is nothing.
      */
     private BlockPos holder(BlockPos p) {
         BlockPos below = p.below();
@@ -720,6 +731,18 @@ final class PerchBuild {
             BlockPos n = p.relative(d);
             if (built.contains(n) && !pending.contains(n) && !open(level.getBlockState(n))) {
                 return n;
+            }
+        }
+        if (frenzy) {
+            // On diagonals, from a way of its own for each cell (drawn from it): now one corner, now another.
+            int first = (int) (draw(p) * DIAGONAL.length);
+            for (int k = 0; k < DIAGONAL.length; k++) {
+                int[] o = DIAGONAL[(first + k) % DIAGONAL.length];
+                BlockPos n = p.offset(o[0], o[1], o[2]);
+                if ((built.contains(n) || n.getY() <= footY) && !pending.contains(n)
+                        && !open(level.getBlockState(n))) {
+                    return n;
+                }
             }
         }
         return null;
@@ -865,10 +888,11 @@ final class PerchBuild {
         level.setBlock(from, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         level.playSound(null, from, state.getSoundType().getBreakSound(), SoundSource.BLOCKS, 0.8f, 0.6f);
         BlockPos holder = sides.containsKey(to) ? sides.get(to) : holder(to);
-        int slide = Math.max(MIN_SLIDE_TICKS, SLIDE_TICKS - (int) ((now - startedAt) / SPEED_UP_TICKS));
+        int slide = Math.max(2, (int) Math.round(Math.max(MIN_SLIDE_TICKS,
+                SLIDE_TICKS - (int) ((now - startedAt) / SPEED_UP_TICKS)) / fury));
         BlockState placed = packed(state);
         Move m = new Move(placed, from, to, holder != null ? holder : to.below(), slide);
-        m.shown = display(placed, from, 0, 0, 0);
+        m.shown = display(level, placed, from, 0, 0, 0);
         pending.add(to);
         moves.add(m);
     }
@@ -880,7 +904,7 @@ final class PerchBuild {
             slide(m.shown, 0, DOWN, 0, m.slide);
         } else if (m.ticks == m.slide + 1) {
             m.shown.discard();
-            m.shown = display(m.state, m.to, -DOWN * (m.support.getX() - m.to.getX()),
+            m.shown = display(level, m.state, m.to, -DOWN * (m.support.getX() - m.to.getX()),
                     -DOWN * (m.support.getY() - m.to.getY()), -DOWN * (m.support.getZ() - m.to.getZ()));
         } else if (m.ticks == m.slide + 2) {
             slide(m.shown, 0, 0, 0, m.slide);
@@ -905,34 +929,71 @@ final class PerchBuild {
         return false;
     }
 
-    /** A display of {@code state} at the block {@code at}, moved by {@code dx, dy, dz}. */
-    private Display.BlockDisplay display(BlockState state, BlockPos at, float dx, float dy, float dz) {
+    /** A display of {@code state} at the block {@code at}, moved by {@code dx, dy, dz} (also what {@link Gnaw} eats). */
+    public static Display.BlockDisplay display(ServerLevel level, BlockState state, BlockPos at, float dx, float dy, float dz) {
+        return join(made(level, state, at, dx, dy, dz));
+    }
+
+    /**
+     * {@link #display}, not yet in the level: what is set on it before {@link #join} goes out with it (set after, it
+     * reaches the clients a tick later, and they draw the display as it was first for that tick).
+     */
+    public static Display.BlockDisplay made(ServerLevel level, BlockState state, BlockPos at, float dx, float dy, float dz) {
         Display.BlockDisplay shown = new Display.BlockDisplay(EntityType.BLOCK_DISPLAY, level);
         shown.setPos(at.getX(), at.getY(), at.getZ());
         CompoundTag tag = shown.saveWithoutId(new CompoundTag());
         tag.put("block_state", NbtUtils.writeBlockState(state));
         tag.put("transformation", transformation(dx, dy, dz));
         shown.load(tag);
-        level.addFreshEntity(shown);
+        return shown;
+    }
+
+    /** The display {@link #made} joins its level. */
+    public static Display.BlockDisplay join(Display.BlockDisplay shown) {
+        shown.level().addFreshEntity(shown);
         shown.addTag(Devour.TAG); // after it joined: a display saved mid-way does not come back
         return shown;
     }
 
     /** Moves the display by {@code dx, dy, dz}, smoothly over {@code ticks} on the clients (as {@code /data merge}). */
     private static void slide(Display.BlockDisplay shown, float dx, float dy, float dz, int ticks) {
+        move(shown, dx, dy, dz, 1, 0, 0, 1, ticks);
+    }
+
+    /**
+     * Moves the display's middle by {@code dx, dy, dz}, turned by {@code angle} radians about the level axis
+     * {@code ax, az} (a unit vector) and scaled to {@code scale}, both about its middle, smoothly over {@code ticks} on
+     * the clients (also what {@link Gnaw} eats: it sags, tilts and shrinks into the hill).
+     */
+    public static void move(Display.BlockDisplay shown, float dx, float dy, float dz, float ax, float az, float angle,
+                     float scale, int ticks) {
+        // Turned about the axis a = (ax, 0, az) by +angle (Rodrigues, as the quaternion below turns it), the middle
+        // v = (0.5, 0.5, 0.5) goes to r = v cos + (a x v) sin + a (a.v)(1 - cos); the translation brings the scaled
+        // middle back to the middle, moved.
+        double c = Math.cos(angle), sn = Math.sin(angle), dot = 0.5 * (ax + az);
+        double rx = 0.5 * c - 0.5 * az * sn + ax * dot * (1 - c);
+        double ry = 0.5 * c + 0.5 * (az - ax) * sn;
+        double rz = 0.5 * c + 0.5 * ax * sn + az * dot * (1 - c);
         CompoundTag tag = shown.saveWithoutId(new CompoundTag());
-        tag.put("transformation", transformation(dx, dy, dz));
+        float h = (float) Math.sin(angle / 2);
+        tag.put("transformation", transformation((float) (0.5 + dx - scale * rx), (float) (0.5 + dy - scale * ry),
+                (float) (0.5 + dz - scale * rz), ax * h, 0, az * h, (float) Math.cos(angle / 2), scale));
         tag.putInt("interpolation_duration", ticks);
         tag.putInt("start_interpolation", 0);
         shown.load(tag);
     }
 
     private static CompoundTag transformation(float dx, float dy, float dz) {
+        return transformation(dx, dy, dz, 0, 0, 0, 1, 1);
+    }
+
+    private static CompoundTag transformation(float dx, float dy, float dz, float qx, float qy, float qz, float qw,
+                                              float scale) {
         CompoundTag t = new CompoundTag();
         t.put("translation", floats(dx, dy, dz));
-        t.put("left_rotation", floats(0, 0, 0, 1));
+        t.put("left_rotation", floats(qx, qy, qz, qw));
         t.put("right_rotation", floats(0, 0, 0, 1));
-        t.put("scale", floats(1, 1, 1));
+        t.put("scale", floats(scale, scale, scale));
         return t;
     }
 

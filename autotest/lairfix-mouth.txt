@@ -1,0 +1,47 @@
+# proto/lairfix item 1: every real block lying in a lair's stain painted. The world lair's mouth on a meadow: its
+# bowl, the way's steps standing in it and the descent under it, from over the meadow looking down (w_*).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairfix-mouth.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd tremor lair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 540 540 660 660
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 540 60 540 660 69 660 minecraft:stone
+cmd fill 540 70 540 660 79 660 minecraft:stone
+cmd fill 540 80 540 660 89 660 minecraft:stone
+cmd fill 540 90 540 660 96 660 minecraft:stone
+cmd fill 540 97 540 660 99 660 minecraft:dirt
+cmd fill 540 100 540 660 100 660 minecraft:grass_block
+cmd fill 540 101 540 660 120 660 minecraft:air
+wait 20
+log --- the world lair's mouth
+cmd tremor worldlair make 600 101 600 7
+cmd kill @e[type=item]
+wait 20
+hud off
+cmd tremor worldlair go entrance
+wait 100
+screenshot w_mouth
+cmd tp @s 605.5 104 600.5 90 42
+wait 30
+screenshot w_pit_east
+cmd tp @s 599.5 104 606.5 180 45
+wait 30
+screenshot w_pit_south
+cmd tp @s 593.5 104 602.5 -70 40
+wait 30
+screenshot w_pit_west
+quit

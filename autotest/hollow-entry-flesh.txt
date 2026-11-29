@@ -1,0 +1,77 @@
+# proto/hollowentry: coming into the hollow, everything round the player is flesh first and drains away from the player
+# into the copied blocks (HollowEntryFlesh). Real terrain (the default world, seed 1337), survival, the HUD on, the
+# screen clean; a frame every tick from the black of the move in on. Four entries: a_ the surface, drawing back into
+# strands; b_ the same place, breaking up into pixels (the other way, /tremor hollow entry pixels); c_ another place,
+# strands; d_ under the ground (spreadplayers under 40), strands. The log's "Hollow entry flesh" lines tell the cost.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollow-entry-flesh.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud on
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd gamerule sendCommandFeedback false
+log --- entry a: the surface, strands
+cmd tp @s ~ ~ ~ 20 18
+cmd tremor hollow entry strands
+every 1 a_
+cmd tremor hollow enter
+wait 300
+every 0 a_
+cmd tremor hollow leave
+wait 220
+log --- entry b: the same place, pixels
+cmd tp @s ~ ~ ~ 20 18
+cmd tremor hollow entry pixels
+every 1 b_
+cmd tremor hollow enter
+wait 300
+every 0 b_
+cmd tremor hollow leave
+wait 220
+log --- entry c: another place, strands
+cmd tremor hollow entry strands
+cmd gamemode creative
+cmd spreadplayers -260 180 0 5 false @s
+wait 40
+waitchunks
+cmd gamemode survival
+cmd tp @s ~ ~ ~ -110 12
+every 1 c_
+cmd tremor hollow enter
+wait 300
+every 0 c_
+cmd tremor hollow leave
+wait 220
+log --- entry d: under the ground, strands
+cmd gamemode creative
+cmd spreadplayers 40 40 0 60 under 40 false @s
+wait 40
+waitchunks
+cmd gamemode survival
+cmd tp @s ~ ~ ~ 60 5
+every 1 d_
+cmd tremor hollow enter
+wait 300
+every 0 d_
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 120
+quit

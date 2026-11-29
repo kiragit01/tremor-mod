@@ -38,8 +38,9 @@ final class RenderReach {
         double spread = Math.sqrt(Math.log(total / BumpShape.RENDER_THRESHOLD));
         double r = 0;
         if (bound.main() > 0) {
-            r = spread * bound.spread();
+            r = spread * bound.spread() + bound.warp();
         }
+
         if (bound.trail() > 0) {
             r = Math.max(r, bound.lag() + spread * bound.trailSpread());
         }
@@ -113,22 +114,26 @@ final class RenderReach {
      * @param spread      {@code s}
      * @param trailSpread {@code st}
      * @param lag         {@code L}
+     * @param warp        how far a torn hill is looked up aside at most ({@link BumpShape#warpReach}): it is the bell
+     *                    there cut down, so no higher than the bell that much nearer
      */
-    private record Bound(double main, double trail, double spread, double trailSpread, double lag) {
+    private record Bound(double main, double trail, double spread, double trailSpread, double lag, double warp) {
         static Bound of(BumpParams params) {
             double amplitude = params.amplitude(), jitter = params.jitter(), depth = params.trailDepth();
             double main = amplitude >= 0 ? amplitude * (1 + jitter) : -amplitude * Math.max(0, jitter - (1 - depth));
             return new Bound(main, 0,
                     Math.max(params.sigmaFront(), Math.max(params.sigmaBack(), params.sigmaSide())),
-                    Math.max(params.trailSigma(), params.sigmaSide()), params.trailLag());
+                    Math.max(params.trailSigma(), params.sigmaSide()), params.trailLag(),
+                    BumpShape.warpReach(params));
         }
 
         double at(double r) {
             double h = 0;
             if (main > 0) {
-                double u = r / spread;
+                double u = Math.max(0, r - warp) / spread;
                 h += main * Math.exp(-u * u);
             }
+
             if (trail > 0) {
                 double u = Math.max(0, r - lag) / trailSpread;
                 h += trail * Math.exp(-u * u);
@@ -138,7 +143,29 @@ final class RenderReach {
     }
 
     /**
+     * The heading {@code from} turned toward {@code to} about the unit {@code normal} (both taken in the plane square
+     * to it) by {@code most} radians at most, the shorter way round; {@code to} itself (in the plane, a unit) once it
+     * is within that. A big bump is drawn turning round no faster than this allows: its hill is far longer behind than
+     * in front, and one that turned round at once (the server's heading does, as it sets off the other way) swung its
+     * long back across in a tick or two, the ground on both sides jumping blocks at a time.
+     */
+    static tremor.core.math.Vec3 turned(tremor.core.math.Vec3 from, tremor.core.math.Vec3 to,
+                                        tremor.core.math.Vec3 normal, double most) {
+        tremor.core.math.Vec3 a = from.projectOnPlane(normal).normalize(), b = to.projectOnPlane(normal).normalize();
+        if (a.isNearZero() || b.isNearZero()) {
+            return b.isNearZero() ? from : b;
+        }
+        double angle = Math.atan2(a.cross(b).dot(normal), a.dot(b));
+        if (Math.abs(angle) <= most) {
+            return b;
+        }
+        double turn = Math.signum(angle) * most;
+        return a.scale(Math.cos(turn)).add(normal.cross(a).scale(Math.sin(turn)));
+    }
+
+    /**
      * How far the ground a bump stands on runs along its length through its middle, in blocks, from which of the
+
      * blocks along that line go the bump's own way ({@code own}, one per block, {@code mid} the one at its centre):
      * the unbroken run through the middle (or beside it, if the middle one is missing: the bump may sit on a
      * joint). A run that reaches either end of what was looked at has no end to speak of: infinite. None at all: 0.

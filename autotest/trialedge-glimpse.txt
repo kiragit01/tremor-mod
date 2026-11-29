@@ -1,0 +1,37 @@
+# proto/trialedge: the debug screen's glimpses in the wasteland (DebugScramble.GLIMPSES): one still each of a word
+# (YOU ARE HERE), the player's name, DOWN on Facing, a pattern (the teeth) and a face (o_o), forced by the probe; then the
+# screen left open 120 s (after one word, QUIET, filmed a frame a tick as it forms and comes apart) to see them come by themselves (the log's "debug screen: glimpse" lines).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=trialedge-glimpse.txt -Ptremor_autotest_timeout=600
+cmd tremor status on
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode creative
+cmd tremor wasteland enter
+waitfor 300 wasteland: CALM
+waitchunks
+hud debug
+wait 40
+screenshot glimpse_none
+probe glimpse-4
+wait 28
+screenshot glimpse_word_here
+probe glimpse-0
+wait 28
+screenshot glimpse_name
+probe glimpse-5
+wait 28
+screenshot glimpse_down
+probe glimpse-8
+wait 28
+screenshot glimpse_pattern_teeth
+probe glimpse-11
+wait 28
+screenshot glimpse_face
+wait 80
+log --- one word resolving and coming apart, a frame every tick (the gif)
+probe glimpse-1
+every 1 resolve_
+wait 70
+every 0 -
+wait 2400
+quit

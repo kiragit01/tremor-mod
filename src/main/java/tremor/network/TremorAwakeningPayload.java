@@ -27,7 +27,8 @@ import java.util.UUID;
  * @param ambush      an ambush ({@link tremor.core.behavior.Ambush}): no build-up, the swallowing is quicksand
  */
 public record TremorAwakeningPayload(int id, Vec3 center, float radius, Phase phase, long phaseStart, int phaseTicks,
-                                     UUID target, Vec3 focus, boolean ambush) implements CustomPacketPayload {
+                                     UUID target, Vec3 focus, boolean ambush)
+        implements CustomPacketPayload {
 
     /** Phases of an Awakening as the clients see them. */
     public enum Phase {

@@ -1,0 +1,182 @@
+# 1126b: a won world lair's web dries away round its mouth (the owner, 2026-11-26: the web stays round a won lair's mouth
+# for good; let it go bit by bit). A lair on the lairlook test bed (seed 21, mouth 545 101 610) won at once: its raid run
+# on by steps, the node taken and the runner put up on the meadow (OUT: won, the rest closing below). Then the days
+# passed with the server sprinting half a day at a time, the mouth seen from the same places after each (d<half days>_
+# from above, r_ low at the rim, c_ close on the bowl's side; a_won and d0_ the same: nothing goes as it is won): the
+# web should dry back from its farthest strands in, the dark texels first, strand by strand, down to where the way goes
+# down, nothing at once; the bowl bare after about three days, t8_ into the throat at four. At a day and a half one
+# paused frame from the web's cells on the GPU and drawn whole on the CPU (tools/same-frames.py: mid_cut and mid_whole
+# the same picture). (The OUT comes on the teleport's own tick: no waitfor can catch it, the list after says won.)
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vinefade.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd gamerule randomTickSpeed 0
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd effect give @s minecraft:night_vision infinite 0 true
+hud off
+log --- before the raid: the mouth's web as it always was
+cmd tp @s 545.5 108 603.5 facing 545.5 99 610.5
+wait 80
+screenshot a_before
+log --- won at once
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 99
+waitfor 1200 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+waitfor 200 worldlair: ESCAPE
+wait 5
+cmd tp @s 538.5 101 598.5
+wait 5
+cmd gamemode spectator
+cmd tp @s 545.5 108 603.5 facing 545.5 99 610.5
+wait 20
+screenshot a_won
+wait 600
+cmd tremor worldlair list
+cmd forceload remove all
+log --- the days passing
+cmd tp @s 545.5 108 603.5 facing 545.5 99 610.5
+wait 60
+screenshot d0_
+cmd tp @s 541.5 102.6 606.5 facing 545.5 98 610.5
+wait 30
+screenshot r0_
+cmd tp @s 543.5 101.5 608.5 facing 547.5 97 611.5
+wait 30
+screenshot c0_
+cmd tick sprint 12000
+waitfor 6000 Sprint completed
+cmd tp @s 545.5 108 603.5 facing 545.5 99 610.5
+wait 60
+screenshot d1_
+cmd tp @s 541.5 102.6 606.5 facing 545.5 98 610.5
+wait 30
+screenshot r1_
+cmd tp @s 543.5 101.5 608.5 facing 547.5 97 611.5
+wait 30
+screenshot c1_
+cmd tick sprint 12000
+waitfor 6000 Sprint completed
+cmd tp @s 545.5 108 603.5 facing 545.5 99 610.5
+wait 60
+screenshot d2_
+cmd tp @s 541.5 102.6 606.5 facing 545.5 98 610.5
+wait 30
+screenshot r2_
+cmd tp @s 543.5 101.5 608.5 facing 547.5 97 611.5
+wait 30
+screenshot c2_
+cmd tick sprint 12000
+waitfor 6000 Sprint completed
+cmd tp @s 545.5 108 603.5 facing 545.5 99 610.5
+wait 60
+screenshot d3_
+still on
+wait 5
+screenshot mid_cut
+whole on
+wait 2
+screenshot mid_whole
+whole off
+still off
+cmd tp @s 541.5 102.6 606.5 facing 545.5 98 610.5
+wait 30
+screenshot r3_
+cmd tp @s 543.5 101.5 608.5 facing 547.5 97 611.5
+wait 30
+screenshot c3_
+cmd tick sprint 12000
+waitfor 6000 Sprint completed
+cmd tp @s 545.5 108 603.5 facing 545.5 99 610.5
+wait 60
+screenshot d4_
+cmd tp @s 541.5 102.6 606.5 facing 545.5 98 610.5
+wait 30
+screenshot r4_
+cmd tp @s 543.5 101.5 608.5 facing 547.5 97 611.5
+wait 30
+screenshot c4_
+cmd tick sprint 12000
+waitfor 6000 Sprint completed
+cmd tp @s 545.5 108 603.5 facing 545.5 99 610.5
+wait 60
+screenshot d5_
+cmd tp @s 541.5 102.6 606.5 facing 545.5 98 610.5
+wait 30
+screenshot r5_
+cmd tp @s 543.5 101.5 608.5 facing 547.5 97 611.5
+wait 30
+screenshot c5_
+cmd tick sprint 12000
+waitfor 6000 Sprint completed
+cmd tp @s 545.5 108 603.5 facing 545.5 99 610.5
+wait 60
+screenshot d6_
+cmd tp @s 541.5 102.6 606.5 facing 545.5 98 610.5
+wait 30
+screenshot r6_
+cmd tp @s 543.5 101.5 608.5 facing 547.5 97 611.5
+wait 30
+screenshot c6_
+cmd tick sprint 12000
+waitfor 6000 Sprint completed
+cmd tp @s 545.5 108 603.5 facing 545.5 99 610.5
+wait 60
+screenshot d7_
+cmd tp @s 541.5 102.6 606.5 facing 545.5 98 610.5
+wait 30
+screenshot r7_
+cmd tp @s 543.5 101.5 608.5 facing 547.5 97 611.5
+wait 30
+screenshot c7_
+cmd tick sprint 12000
+waitfor 6000 Sprint completed
+cmd tp @s 545.5 108 603.5 facing 545.5 99 610.5
+wait 60
+screenshot d8_
+cmd tp @s 541.5 102.6 606.5 facing 545.5 98 610.5
+wait 30
+screenshot r8_
+cmd tp @s 545.5 103 607.5 facing 545.5 94 611.5
+wait 30
+screenshot t8_
+cmd tremor worldlair list

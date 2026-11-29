@@ -1,0 +1,166 @@
+# The big review of the hollow (proto/review-hollow, 2026-11-28), second run: the films' fixes once more and the cost of
+# the events' parts after the parts past the fog are left out, in real hollows of the default world (seed 1337), the
+# hollow's own light, survival, the HUD off.
+# 1. twins wall: the twin through the veil from the way's mouth, walking (10 ticks after standing there: the eyes not
+#    yet open) and standing; round: the twin down the slot from its opening, walking and standing.
+# 2. throat, plate, overgrown: the throat's ear from 2 steps before it (t_ear), the throat shut by a jump, its root
+#    struck from the step before its own (t_root; `tremor hollow events` says "the root burst"); the plate's plug from
+#    the plate (p_plug_opening); bench at the plate and at the overgrown passage's plug, unlimited frame rate.
+# 3. plate, knot, grip at tick rate 10 with a frame every tick (as the films were taken): the plate's bite, the knot
+#    heard: any event's tick over 5 ms is named in the log ("took ... ms of one tick").
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=review-hollow2.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud off
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+log --- hollow 1 of 4: twins wall
+cmd tremor hollow events force twins
+cmd tremor hollow events twins wall
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 100
+cmd tremor hollow events go 1 answer 0
+cmd tremor hollow events face 1 answer
+wait 10
+screenshot w_twin_walk
+wait 60
+screenshot w_twin_still
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+log --- hollow 2 of 4: twins round
+cmd tremor hollow events force twins
+cmd tremor hollow events twins round
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 100
+cmd tremor hollow events go 1 answer 0
+cmd tremor hollow events face 1 answer
+wait 10
+screenshot r_mouth_walk
+hold forward 8
+cmd tremor hollow events face 1 answer
+wait 6
+screenshot r_slot_walk
+wait 60
+screenshot r_slot_still
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+cmd clear @s
+log --- hollow 3 of 4: throat, plate, overgrown; the parts' cost
+cmd tremor hollow events force throat plate overgrown
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 100
+fps 260
+cmd tremor hollow events go 1 sense 2
+cmd tremor hollow events face 1 sense
+wait 10
+screenshot t_ear_walk
+wait 40
+screenshot t_ear_still
+cmd tremor hollow events go 1 sense 1
+wait 10
+hold jump 2
+wait 60
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+cmd tremor hollow events glideto 1 root 1
+wait 30
+cmd tremor hollow events face 1 root
+wait 3
+screenshot t_root
+hold attack 2
+wait 8
+cmd tremor hollow events face 1 root
+hold attack 2
+wait 8
+cmd tremor hollow events face 1 root
+hold attack 2
+wait 40
+cmd tremor hollow events
+cmd clear @s
+cmd tremor hollow events go 2 sense 0
+cmd tremor hollow events face 2 answer
+wait 24
+screenshot p_plug_opening
+cmd tremor hollow events go 2 sense 1
+cmd tremor hollow events face 2 answer
+wait 40
+bench plate 200
+cmd tremor hollow events go 3 answer 2
+cmd tremor hollow events face 3 answer
+wait 40
+bench plug 200
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+cmd clear @s
+log --- hollow 4 of 4: plate, knot, grip at tick rate 10, a frame every tick
+cmd tremor hollow events force plate knot grip
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 100
+fps 60
+cmd tremor hollow events go 1 sense 2
+cmd tremor hollow events face 1 sense
+wait 30
+cmd tick rate 10
+every 1 g_
+hold forward 8
+cmd tremor hollow events face 1 answer
+wait 90
+cmd tremor hollow events go 2 sense 2
+wait 12
+hold forward 6
+hold jump 2
+wait 60
+every 0 -
+cmd tick rate 20
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 40

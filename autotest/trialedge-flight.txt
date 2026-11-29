@@ -1,0 +1,442 @@
+# proto/trialedge: can a player with elytra and rockets leave their own run's region of the trial?
+# 1. The wasteland (seed 235: the wave runs toward +x): survival, elytra and rockets, a flight east (+x, toward slot 1
+#    at 4096 0) from the calm on, through the wave, over the pool and on past the ring once it has closed.
+# 2. The ending's shore (slot 0's pool at -1600 1600): elytra and rockets (as the caches give them back), a flight west
+#    (this seed's arrival lies east of the pool, so the flight went over it into the light: see trialedge-flight2).
+# The position is printed every 5 s (data get ... Pos, in the log as [CHAT]).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=trialedge-flight.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+cmd gamerule sendCommandFeedback true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd difficulty normal
+cmd gamemode survival
+cmd effect clear @s
+cmd clear @s
+cmd tremor depth autopilot off
+log --- 1. the wasteland, a flight east from the calm
+cmd tremor wasteland enter 235 depth
+waitfor 300 wasteland: CALM
+waitchunks
+cmd item replace entity @s armor.chest with elytra
+cmd item replace entity @s hotbar.0 with firework_rocket 64
+cmd item replace entity @s hotbar.1 with firework_rocket 64
+cmd item replace entity @s hotbar.2 with firework_rocket 64
+cmd tp @s ~ ~25 ~ -90 -12
+wait 4
+press jump
+wait 2
+release
+look -90 -12
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+cmd tremor wasteland status
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+cmd tremor wasteland status
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+cmd item replace entity @s hotbar.0 with firework_rocket 64
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+cmd tremor wasteland status
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+cmd tremor wasteland status
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+cmd tremor wasteland status
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+cmd data get entity @s Pos
+cmd tremor wasteland status
+log --- 2. the ending's shore, a flight west
+cmd gamemode creative
+cmd tremor wasteland leave
+wait 100
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd gamemode survival
+wait 40
+cmd tremor belly ending
+waitfor 600 belly: SHORE
+wait 60
+cmd data get entity @s Pos
+cmd item replace entity @s armor.chest with elytra
+cmd item replace entity @s hotbar.0 with firework_rocket 64
+cmd item replace entity @s hotbar.1 with firework_rocket 64
+cmd tp @s ~ ~25 ~ 90 -12
+wait 4
+press jump
+wait 2
+release
+look 90 -12
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+cmd tremor belly ending status
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+cmd tremor belly ending status
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+cmd data get entity @s Pos
+cmd data get entity @s Pos
+cmd tremor belly ending status
+wait 100
+quit

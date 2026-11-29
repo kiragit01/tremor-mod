@@ -1,0 +1,59 @@
+# The Depth's first act on easy (route seed 5), the first frame skipped to its end, then the chase by the flawless
+# autopilot to the wall's hole, for its sounds and its route: the cue log (TREMOR_CUE_LOG=<file> in the environment;
+# tools/sounds/cue_log.py reads it) must show the creature's hunting loop and the chase's tension bed on from its call
+# to the hole, the tension lower in the shelters' pockets, the open water's bed under them, all gone in the tunnels.
+# A frame a second through the chase (c_: the route's line and lanterns ahead, as they were). Then into the hole and
+# on into the lamp room by the tunnels' pilot, first person, a frame every 4 ticks (r_), the pilot let go in the
+# room, and stills there all round and up (room_*): nothing of the first act's route, its rope or a lantern of its
+# line, may be seen in the room.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=sounds-chase-tension.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty peaceful
+cmd difficulty easy
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd clear @s
+cmd tremor lair clear
+cmd tremor depth autopilot off
+cmd tremor depth seed 5
+log --- the chase to the wall's hole
+cmd tremor depth enter
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 400 depth: ROUTE
+cmd tremor depth autopilot flawless
+every 20 c_
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+every 0 c_
+log --- into the lamp room
+cmd tremor depth autopilot off
+cmd tremor depth pilot
+every 4 r_
+wait 24
+every 0 r_
+cmd tremor depth pilot
+release
+look 0 0
+wait 5
+screenshot room_s
+look 90 0
+wait 5
+screenshot room_w
+look 180 0
+wait 5
+screenshot room_n
+look 270 0
+wait 5
+screenshot room_e
+look 0 -45
+wait 5
+screenshot room_up
+wait 20
+cmd tremor depth leave
+wait 60
+quit

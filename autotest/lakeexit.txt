@@ -1,0 +1,47 @@
+# The way out in the middle of the wasteland's lake of oil (the owner, 2026-11-14: it read weakly, an even square tube
+# in its middle): a ragged funnel now, and the petals drawn in to it in a stream from the shore and the air, circling
+# over it and sinking into it. Seed 7, as a spectator: the wave starts as the player is put at 0.5 -40.5, so the hole
+# forms 170 blocks north of them, at -0.5 -210.5. The spectator goes at once to the oil by the shore, 42 blocks from
+# the hole (petals are born only within 160 blocks of it), and some 14 seconds into the wave, when a runner comes to the
+# oil, stills are taken from there (lakeexit-shore*) and from over the rim (lakeexit-rim*), then a short film from over
+# the rim, a frame every 4 ticks (lakeexit-film), and one from high over the hole (lakeexit-top).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lakeexit.txt
+cmd tremor status on
+render 14
+cmd gamerule sendCommandFeedback false
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+hud off
+cmd tremor wasteland enter 7
+waitfor 200 wasteland: CALM
+cmd gamemode spectator
+cmd tp @s 0.5 66 -40.5 180 3
+waitfor 300 wasteland: WAVE
+wait 20
+cmd execute in tremor:wasteland run tp @s -0.5 70 -168.5 180 10
+waitchunks
+wait 220
+screenshot lakeexit-shore
+cmd execute in tremor:wasteland run tp @s 28.5 69 -180.5 136 8
+wait 30
+screenshot lakeexit-shore-side
+cmd execute in tremor:wasteland run tp @s -0.5 72 -197.5 180 30
+wait 30
+screenshot lakeexit-rim
+cmd execute in tremor:wasteland run tp @s 8.5 76 -201.5 135 45
+wait 30
+screenshot lakeexit-rim-above
+every 4 lakeexit-film
+wait 120
+every 0 lakeexit-film
+cmd execute in tremor:wasteland run tp @s -0.5 95 -210.5 180 90
+wait 30
+screenshot lakeexit-top
+cmd gamemode survival
+cmd tremor wasteland leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+hud on
+quit

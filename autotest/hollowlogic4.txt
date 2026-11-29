@@ -1,0 +1,215 @@
+# proto/hollowlogic4: the owner's word of 2026-11-28 morning, checked in a real hollow (the default world, seed 1337, real
+# terrain). First, on the surface, the seam's test command in both looks (m_). Then one hollow with the throat, the
+# knot and the trap: the throat open (t1), sneaked through (it stays open), walked up to (it shuts, t3), pressed against
+# shut (t4: the eye outside its blocks, straight, aside and up), open again after a quiet while (t5), sneaked through;
+# the knot's burrow (k1), heard: its three ticks seen coming up and biting (k_ frames); the ground round the trap and
+# the throat with the deformation's copies tinted (s_: the moving blocks tinted, the still ones round the pieces plain).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowlogic4.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud off
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd give @s minecraft:iron_sword
+log --- the seam's test command: the old look, 3 by 2
+cmd tp @s ~ ~ ~ ~ 10
+cmd tremor hollow cut test 3 2 old
+wait 30
+screenshot m1_old_3x2
+cmd tp @s ~ ~ ~ ~-12 ~
+wait 6
+hold attack 2
+wait 16
+cmd tp @s ~ ~ ~ ~24 ~
+wait 6
+hold attack 2
+wait 30
+cmd tp @s ~ ~ ~ ~-12 ~
+wait 10
+screenshot m2_old_3x2_cut
+log --- the flat look, 3 by 2
+cmd tremor hollow cut test 3 2 flat
+wait 30
+screenshot m3_flat_3x2
+log --- the old look, 6 by 4
+cmd tp @s ~ ~ ~ ~ -15
+cmd tremor hollow cut test 6 4 old
+wait 30
+screenshot m4_old_6x4
+log --- the flat look, 6 by 4
+cmd tremor hollow cut test 6 4 flat
+wait 30
+screenshot m5_flat_6x4
+cmd tremor hollow cut clear
+cmd tp @s ~ ~ ~ ~ 10
+cmd effect give @s minecraft:resistance 600 4 true
+cmd tremor hollow events force throat knot trap
+log --- hollow: throat, knot, trap
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+log --- t1: the throat open, seen from before the ear
+cmd tremor hollow events go 1 sense 3
+cmd tremor hollow events face 1 answer
+wait 60
+screenshot t1_open
+log --- t2: sneaked through from two steps before it: it stays open
+cmd tremor hollow events go 1 answer 2
+cmd tremor hollow events face 1 answer
+wait 100
+hold forward+sneak 80
+wait 20
+cmd tremor hollow events
+log --- t3: walked up to: it shuts
+cmd tremor hollow events go 1 answer 3
+cmd tremor hollow events face 1 answer
+wait 120
+hold forward 10
+wait 30
+screenshot t3_shut
+log --- t4: pressed against it, shut
+hold forward 40
+wait 4
+screenshot t4_pressed
+cmd tp @s ~ ~ ~ ~40 ~
+wait 4
+screenshot t4_pressed_aside
+cmd tp @s ~ ~ ~ ~-80 ~
+wait 4
+screenshot t4_pressed_aside2
+cmd tp @s ~ ~ ~ ~40 -35
+wait 4
+screenshot t4_pressed_up
+cmd tp @s ~ ~ ~ ~ 30
+wait 4
+screenshot t4_pressed_down
+cmd tremor hollow events face 1 answer
+cmd tremor hollow events
+log --- t5: still and quiet, it opens again after 5 s
+wait 140
+screenshot t5_open_again
+cmd tremor hollow events
+log --- t6: sneaked through
+hold forward+sneak 80
+wait 20
+cmd tremor hollow events
+log --- s1: the throat's rock with the moving copies tinted
+cmd tremor hollow events go 1 answer 3
+cmd tremor hollow events face 1 answer
+wait 40
+tint on
+every 6 s1_
+wait 90
+every 0 -
+tint off
+log --- k1: the knot's burrow
+cmd tremor hollow events go 2 sense 3
+cmd tremor hollow events face 2 answer
+wait 60
+screenshot k1_burrow
+log --- k2: heard, its ticks come out, come up and bite
+cmd tremor hollow events go 2 sense 1
+cmd tremor hollow events face 2 answer
+wait 40
+every 3 k2_
+hold jump 2
+wait 30
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+cmd tremor hollow events face 2 tick 30
+wait 6
+every 0 -
+cmd tremor hollow events
+log --- s2: the trap's floor with the moving copies tinted
+cmd tremor hollow events go 3 answer 2
+cmd tremor hollow events face 3 answer
+wait 40
+screenshot s2_trap
+tint on
+every 6 s2_
+wait 90
+every 0 -
+tint off
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60

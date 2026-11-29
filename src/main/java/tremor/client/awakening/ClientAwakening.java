@@ -63,6 +63,10 @@ public final class ClientAwakening {
 
     public static void acceptRipple(TremorStepRipplePayload payload) {
         adopt(Minecraft.getInstance().level);
+        if (payload.event() == tremor.block.ThumperBlock.THUMP_RING) {
+            ThumpRing.accept(payload); // a thumper's blow
+            return;
+        }
         if (!states.containsKey(payload.event())) {
             return;
         }

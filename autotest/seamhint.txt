@@ -1,0 +1,227 @@
+# proto/seamhint: the hint at the seam for one who meets it the first time (the owner, 2026-11-28): stood 5 s at the
+# membrane without cutting it, a tooltip in the air at its edge; it goes at a blade's blow and never comes again (the
+# setting effects.seamHint turns itself off). The default world, seed 1337. A hollow lays its seam only where its way
+# doubles back past itself; from where hollowevents-seam enters (spreadplayers 40 40) none was laid in six entries on
+# this code (runs 20261128-230056, -230433: "no short way" on all 4 ways), so the hollows are entered from five other
+# places with the same steps: the first with a seam shows the hint, any later one shows that it never comes again.
+# Stills of each (survival, the HUD on, the hollow's own light): hN_wait (beside it, 3.5 s: no hint yet), hN_in
+# (5.2 s: fading in), hN_hint (6 s), hN_back (2 steps before it), hN_cut (a blow of the sword at its edge: fading
+# out), hN_gone. Run 20261128-230810: seams laid in hollows 2 (from 500 -400: the hint) and 4 (from -150 -300: no
+# hint, once only); the setting went from true to false.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=seamhint.txt -Ptremor_autotest_timeout=1500
+waitchunks
+cmd gamerule sendCommandFeedback true
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+config client:effects.seamHint true
+hud on
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd give @s minecraft:iron_sword
+cmd tremor hollow events force seam
+cmd gamemode creative
+cmd spreadplayers -300 200 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+log --- hollow 1 of 5, entered from -300 200
+cmd tremor hollow enter hearts 4
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+cmd tremor hollow events go 1 sense 0
+wait 70
+screenshot h1_wait
+wait 34
+screenshot h1_in
+wait 16
+screenshot h1_hint
+cmd tremor hollow events go 1 sense 2
+wait 20
+screenshot h1_back
+cmd tremor hollow events go 1 sense 0
+wait 10
+cmd tremor hollow events face 1 left
+wait 8
+hold attack 2
+wait 3
+screenshot h1_cut
+wait 16
+screenshot h1_gone
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode creative
+cmd spreadplayers 500 -400 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+log --- hollow 2 of 5, entered from 500 -400
+cmd tremor hollow enter hearts 4
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+cmd tremor hollow events go 1 sense 0
+wait 70
+screenshot h2_wait
+wait 34
+screenshot h2_in
+wait 16
+screenshot h2_hint
+cmd tremor hollow events go 1 sense 2
+wait 20
+screenshot h2_back
+cmd tremor hollow events go 1 sense 0
+wait 10
+cmd tremor hollow events face 1 left
+wait 8
+hold attack 2
+wait 3
+screenshot h2_cut
+wait 16
+screenshot h2_gone
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode creative
+cmd spreadplayers 200 -150 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+log --- hollow 3 of 5, entered from 200 -150
+cmd tremor hollow enter hearts 4
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+cmd tremor hollow events go 1 sense 0
+wait 70
+screenshot h3_wait
+wait 34
+screenshot h3_in
+wait 16
+screenshot h3_hint
+cmd tremor hollow events go 1 sense 2
+wait 20
+screenshot h3_back
+cmd tremor hollow events go 1 sense 0
+wait 10
+cmd tremor hollow events face 1 left
+wait 8
+hold attack 2
+wait 3
+screenshot h3_cut
+wait 16
+screenshot h3_gone
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode creative
+cmd spreadplayers -150 -300 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+log --- hollow 4 of 5, entered from -150 -300
+cmd tremor hollow enter hearts 4
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+cmd tremor hollow events go 1 sense 0
+wait 70
+screenshot h4_wait
+wait 34
+screenshot h4_in
+wait 16
+screenshot h4_hint
+cmd tremor hollow events go 1 sense 2
+wait 20
+screenshot h4_back
+cmd tremor hollow events go 1 sense 0
+wait 10
+cmd tremor hollow events face 1 left
+wait 8
+hold attack 2
+wait 3
+screenshot h4_cut
+wait 16
+screenshot h4_gone
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode creative
+cmd spreadplayers 600 300 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+log --- hollow 5 of 5, entered from 600 300
+cmd tremor hollow enter hearts 4
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+cmd tremor hollow events go 1 sense 0
+wait 70
+screenshot h5_wait
+wait 34
+screenshot h5_in
+wait 16
+screenshot h5_hint
+cmd tremor hollow events go 1 sense 2
+wait 20
+screenshot h5_back
+cmd tremor hollow events go 1 sense 0
+wait 10
+cmd tremor hollow events face 1 left
+wait 8
+hold attack 2
+wait 3
+screenshot h5_cut
+wait 16
+screenshot h5_gone
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+waitchunks

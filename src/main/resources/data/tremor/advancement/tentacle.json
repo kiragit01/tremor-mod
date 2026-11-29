@@ -1,0 +1,20 @@
+{
+  "parent": "tremor:raid",
+  "display": {
+    "icon": {
+      "id": "minecraft:weeping_vines"
+    },
+    "title": {
+      "translate": "advancements.tremor.tentacle.title"
+    },
+    "description": {
+      "translate": "advancements.tremor.tentacle.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "tentacle": {
+      "trigger": "tremor:tentacle"
+    }
+  }
+}

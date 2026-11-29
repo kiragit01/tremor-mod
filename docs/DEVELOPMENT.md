@@ -38,6 +38,8 @@
 
 Если в коде поменялось значение конфига по умолчанию, удали `run-autotest/config/tremor-*.toml`, иначе там останется старое.
 
+Тот же скрипт под шейдер-паком: `-Ptremor_shaders=true`. Gradle ничего не скачивает: jar-файлы Iris и Sodium кладутся руками в `run-autotest/shader-mods/`, пак — в `run-autotest/shaderpacks/`, а `run-autotest/config/iris.properties` называет его (`shaderPack=<файл>`, `enableShaders=true`). С флагом jar-файлы перед запуском копируются в `run-autotest/mods/`, без флага убираются оттуда, так что один и тот же дубль снимается и так и так. В отчёте строка `shader pack: in use` или `none` говорит, рисовал ли кадр пак.
+
 `tools/contact-sheet.py <папка отчёта> <out.png> <имена скриншотов...>` склеивает скриншоты в одну картинку. Для движения лучше GIF: пример — `autotest/leap-film.txt` и `autotest/shard-film.txt` (игра замедлена до 4 тиков в секунду, кадр каждый тик; только `main`, в 1.20.1 нет `/tick`).
 
 ## Сеть и сервер

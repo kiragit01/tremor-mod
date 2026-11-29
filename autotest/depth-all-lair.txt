@@ -1,0 +1,70 @@
+# The lair through the playable branch, on easy: taken on the meadow by /tremor wasteland enter depth (a pool stays
+# where the player stood), caught by the wave there (a real death: the pool becomes a lair), back by it and grown
+# by /tremor lair grow to its last stage (l_ a frame a stage from a perch over its rim), then into its oil and taken
+# again (o_ every 4 ticks), the wasteland left.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-all-lair.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback true
+cmd gamerule doImmediateRespawn false
+cmd gamerule keepInventory false
+cmd difficulty easy
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+# Stone down to 80: the crater digs to some 93, and oil let into a cave under a thin floor flowed away beneath
+# the lair's own and drowned the player instead of taking them.
+cmd fill 470 80 470 530 86 530 minecraft:stone
+cmd fill 470 87 470 530 93 530 minecraft:stone
+cmd fill 470 94 470 530 99 530 minecraft:stone
+cmd fill 470 100 470 530 100 530 minecraft:grass_block
+cmd fill 470 101 470 530 110 530 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+cmd gamemode survival
+cmd clear @s
+cmd tremor belly clear
+cmd tremor lair clear
+cmd tremor depth autopilot off
+hud on
+log --- taken on the meadow: the pool
+cmd tremor wasteland enter depth
+wait 20
+cmd tremor lair list
+waitfor 1200 wasteland: WAVE
+look 0 0
+waitfor 1200 was caught by the wave
+wait 60
+log --- the death: the pool a lair
+wait 100
+cmd tremor lair list
+log --- back by it, grown stage by stage
+cmd execute in minecraft:overworld run tp @s 500.5 112 520.5 180 30
+waitchunks
+wait 60
+screenshot l_000
+cmd tremor lair grow
+wait 100
+screenshot l_001
+cmd tremor lair grow
+wait 100
+screenshot l_002
+cmd tremor lair grow
+wait 100
+screenshot l_003
+cmd tremor lair grow
+wait 160
+screenshot l_004
+cmd tremor lair list
+log --- into its oil
+cmd gamerule sendCommandFeedback false
+every 4 o_
+cmd tp @s 500.5 104 500.5 180 60
+waitfor 400 lair: SINK
+waitfor 600 wasteland: CALM
+wait 40
+every 0 o_
+cmd tremor lair list
+cmd tremor wasteland leave
+wait 100
+quit

@@ -63,9 +63,10 @@ import java.util.WeakHashMap;
  *   player comes out at the swallow point (next to it if it is taken), and no crater opens under the player. The
  *   Awakening ends when the event does.</li>
  *   <li>{@link #defeat}: the screen goes black at once (the player is in the ground). A crater opens in the real world
- *   at the swallow point ({@link Craters}; none if {@code awakening.craterRadius} is 0); whatever the player leaves
- *   after a death goes to its bottom ({@link HollowManager#setDeathDrops}): the items into caches of rubble scattered
- *   over it, some of them buried ({@link CraterCaches}), the experience onto it. Items left while it is still being
+ *   at the swallow point ({@link Craters}; none if {@code awakening.craterRadius} is 0); what the player carried goes
+ *   into the creature's belly on a death in the hollow ({@code HollowRules#onLivingDrops}), and what is left of theirs
+ *   in the copy after a death goes to the crater's bottom ({@link HollowManager#setDeathDrops}): the items into caches
+ *   of rubble scattered over it, some of them buried ({@link CraterCaches}), the experience onto it. Items left while it is still being
  *   dug (a player who burns or withers to death in the meantime) wait for it, and go into its caches once it is dug;
  *   if it is called off, has no bottom, or the server stops first, they lie at the swallow point (or on the bottom) as
  *   items that never despawn. Once it is dug, if {@code awakening.lethal}, the ground kills the player (the damage type
@@ -79,13 +80,14 @@ import java.util.WeakHashMap;
  *   heals), nor can the player sprint before eating something. Either way the Awakening ends then. A player who logs
  *   out while the crater is dug (or on the way out) keeps everything and is not weakened (the logout ends the event,
  *   and the Awakening as a defeat); the crater is dug all the same, and the player comes back at the swallow point on
- *   the next login, let down onto whatever is under it then (the bottom of the crater, or as far as it got;
- *   {@link HollowManager}). A defeat called off before it took the player (its event ended by {@code /tremor restore},
- *   the player brought out by {@code /tremor awaken stop} or {@code /tremor hollow leave}) takes nobody: no crater is
- *   dug (or none further), the player is neither killed nor weakened, and comes out at the swallow point the same way,
- *   let down onto what is under it.</li>
+ *   the next login, let down onto whatever is under it then (the bottom of the crater, or as far as it got; their own
+ *   crater, not beside it as another's: {@link HollowManager}). A defeat called off before it took the player (its
+ *   event ended by {@code /tremor restore}, the player brought out by {@code /tremor awaken stop} or
+ *   {@code /tremor hollow leave}) takes nobody: no crater is dug (or none further), the player is neither killed nor
+ *   weakened, and comes out at the swallow point the same way, let down onto what is under it.</li>
  * </ul>
- * After a victory no crater opens.
+ * After a victory no crater opens. Where a huge tremor swallowed the player, its rift opens instead of the crater
+ * ({@link Craters#opensRift}).
  * While a decided event is still inside (the fade, the digging, the search for the exit), the level reads
  * {@link HollowEvent#outcome} and stops.
  */
@@ -174,6 +176,18 @@ public final class Outcomes {
     }
 
     /**
+     * A heart broken while others are left (a hollow of merged tremors): its shard at once, as the victory gives one
+     * ({@link #reward}); a nightmare gives none. Whatever happens to the player afterwards happens to it too.
+     */
+    public static void heart(ServerPlayer player) {
+        HollowEvent event = HollowManager.event(player);
+        if (event == null || tremor.hollow.Nightmare.is(player.getUUID())) {
+            return;
+        }
+        reward(player, player.server.getLevel(event.origin().dimension()), event.origin().position());
+    }
+
+    /**
      * The node's reward (SPEC 15, stage 5): {@code items.shardsMin}..{@code shardsMax} shards of the entity, into the
      * victor's inventory (it goes out of the hollow with the player), or dropped at the swallow point if it is full.
      */
@@ -223,9 +237,10 @@ public final class Outcomes {
         UUID id = player.getUUID();
         float yRot = player.getYRot();
         float xRot = player.getXRot();
-        EdgeExits.find(real, event, reached, Craters.footprint(TremorConfig.COMMON.awakening.craterRadius.get()),
-                exit -> getOut(server, id, event, exit == null ? null
-                        : new Origin(event.origin().dimension(), exit, yRot, xRot)));
+        tremor.entity.TremorRuntime swallower = AwakeningManager.swallower(event);
+        EdgeExits.find(real, event, reached, Craters.footprint(real, event.origin().blockPos(), riftYaw(event),
+                swallower), exit -> getOut(server, id, event, swallower, exit == null ? null
+                : new Origin(event.origin().dimension(), exit, yRot, xRot)));
         return reached;
     }
 
@@ -255,7 +270,8 @@ public final class Outcomes {
                         new TremorSavedData.WaitingDrops(at.x, at.y, at.z, List.copyOf(waiting)));
                 return true;
             });
-            Craters.dig(real, event.origin().blockPos(), "defeat of " + event.playerName(), () -> {
+            Craters.open(real, event.origin().blockPos(), riftYaw(event), AwakeningManager.swallower(event),
+                    "defeat of " + event.playerName(), () -> {
                 if (stillWanted(event)) {
                     return true;
                 }
@@ -292,7 +308,8 @@ public final class Outcomes {
      * crater opens there (the exit lies outside its footprint). A player gone meanwhile (a logout, a death, a command)
      * comes back at the swallow point later, so no crater opens then.
      */
-    private static void getOut(MinecraftServer server, UUID id, HollowEvent event, Origin exit) {
+    private static void getOut(MinecraftServer server, UUID id, HollowEvent event,
+                               tremor.entity.TremorRuntime swallower, Origin exit) {
         ServerPlayer player = server.getPlayerList().getPlayer(id);
         if (player == null || HollowManager.event(player) != event || !inside(event) || !player.isAlive()) {
             // Logged out, died, restored or brought out otherwise meanwhile: that ended (or ends) it.
@@ -316,9 +333,16 @@ public final class Outcomes {
             }
             return;
         }
-        Craters.dig(real, event.origin().blockPos(), "edge escape of " + event.playerName(), () -> true,
-                crater -> {
-                });
+        Craters.open(real, event.origin().blockPos(), riftYaw(event), swallower, "edge escape of "
+                + event.playerName(), () -> true, crater -> {
+        });
+    }
+
+    /** The way a rift at the swallow point of {@code event} would run (as a yaw). */
+    private static float riftYaw(HollowEvent event) {
+        // shortcut: the way the player faced when swallowed stands for the way the huge tremor came; take its heading
+        // when huge tremors (proto/merge, proto/police) are here.
+        return event.origin().yRot();
     }
 
     /**
@@ -337,8 +361,8 @@ public final class Outcomes {
     }
 
     /**
-     * The crater of a defeat is dug ({@code crater}: null without one): whatever the player leaves after a death goes
-     * to its bottom from now on (the items into its caches, if it has a bottom), and so do the items that waited for
+     * The crater of a defeat is dug ({@code crater}: null without one): what is left of the player's in the copy after a
+     * death goes to its bottom from now on (the items into its caches, if it has a bottom), and so do the items that waited for
      * it (where its caches have no place for them, they lie on the bottom, or at the swallow point without one); and
      * the defeat takes the player if still in the copy (the event entering or inside, not on its way out): dead, or on
      * the way out onto the rubble of the bottom (weakened once there, {@link #onHollowEnded}). Then the Awakening ends.
@@ -364,12 +388,14 @@ public final class Outcomes {
         boolean nightmare = tremor.hollow.Nightmare.is(player.getUUID());
         Difficulty difficulty = Difficulty.current();
         if (nightmare || difficulty.takesEverything()) {
-            // A nightmare takes everything, and so does a defeat at the nightmare difficulty: nothing is left on the
-            // bottom of the crater.
+            // A nightmare takes everything, and so does a defeat at the nightmare difficulty: into the belly, as a death
+            // in the hollow sends it (HollowRules.onLivingDrops), keepInventory or not; it was destroyed.
             tremor.hollow.Nightmare.clear(player.getUUID());
-            // The crafting grid and the cursor go back into the inventory first, or the death would drop them.
-            player.closeContainer();
-            player.inventoryMenu.removed(player);
+            List<ItemStack> all = tremor.hollow.HollowRules.takeLoose(player); // the cursor and the grid, closing it
+            for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+                all.add(player.getInventory().getItem(i).copy());
+            }
+            tremor.hollow.HollowRules.toBelly(player, all);
             player.getInventory().clearContent();
             player.setExperienceLevels(0);
             player.setExperiencePoints(0);
@@ -380,8 +406,8 @@ public final class Outcomes {
                     player.getAbsorptionAmount()));
         }
         if (player.isDeadOrDying()) {
-            // The items went into the caches on the bottom (CraterCaches), the experience onto it (HollowRules); the
-            // event ends when the player respawns.
+            // The items went into the belly (HollowRules), the experience onto the bottom; the event ends when the
+            // player respawns.
             AwakeningManager.defeated(event, name(player) + " was swallowed by the ground");
             return;
         }

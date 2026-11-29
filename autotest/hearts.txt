@@ -1,0 +1,234 @@
+# A hollow of three hearts (a tremor of mass 3, here by /tremor hollow enter hearts 3), at the defaults:
+# 1. the film, one take, first person, no night vision: three pips by the bar, three beats to a period; along the
+#    way to the nearest heart ("walk 3" every 14 ticks: walking pace), break it by hand (the bar gains, a pip
+#    cracks, a shard, two beats to a period), the second, the third (the victory); three shards in the end. The
+#    commands' chat is off over the frames: what happened is in the game's log ("Hollow level: ... destroyed
+#    heart", "destroyed the last of 3 hearts") and in the status of run 2.
+# 2. one more, a short clock (20 s and 10 s a heart): one heart broken, then the time runs out ("ran out of
+#    time"), with the status before and after the heart.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=hearts.txt
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.heartBonusSeconds 10
+hud on
+cmd gamemode survival
+cmd spreadplayers 1500 -1500 0 200 false @s
+wait 60
+waitchunks
+cmd kill @e[type=item]
+cmd clear @s
+cmd effect clear @s
+cmd gamerule sendCommandFeedback false
+wait 220
+log --- run 1: three hearts, the film
+every 2 film_
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 70
+screenshot 01_three_pips
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 1000
+wait 6
+hold attack 90
+wait 30
+screenshot 03_bar_after_gain
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 1000
+wait 6
+hold attack 90
+wait 30
+screenshot 04_two_pips_cracked
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 3
+wait 14
+cmd tremor hollow walk 1000
+wait 6
+hold attack 90
+wait 8
+screenshot 05_victory_last_heart
+wait 150
+screenshot 06_victory_out
+wait 20
+every 0 -
+cmd gamerule sendCommandFeedback true
+log --- run 1: the shards
+cmd clear @s tremor:tremor_shard 0
+wait 20
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 40
+waitchunks
+cmd fill 266 186 -934 334 199 -866 minecraft:stone
+cmd fill 266 200 -934 334 200 -866 minecraft:grass_block
+cmd fill 266 201 -934 334 215 -866 minecraft:air
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 20
+log --- run 2: three hearts, one broken, then the time runs out
+cmd clear @s
+config hollow.level.breathSeconds 20
+config hollow.heartBonusSeconds 10
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 20
+cmd tremor hollow status
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 30
+cmd tremor hollow status
+cmd clear @s tremor:tremor_shard 0
+screenshot 10_short_clock_one_broken
+wait 700
+log --- run 2: out after the time ran out
+cmd clear @s tremor:tremor_shard 0
+wait 40
+quit

@@ -1,0 +1,93 @@
+# exitshaft (2026-11-21): a block broken after the tunnels comes back at once, in both looks. The tunnels on easy (seed
+# 5), up the shaft by command (/tremor depth way 173), to the foot of the oil shaft (/tremor depth climb). Turned to the
+# cave, a frame every tick (r) while a block of its floor is broken (in creative, at once, before the closing comes
+# near), once smooth and once hunting; then, in survival with a pickaxe, the block under the feet (nobody falls in: a
+# barrier holds it while it comes back; the feet's height told before and after); then up the shaft and, in the shaft
+# on the shore, a wall broken with the pickaxe (s), hunting.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=exitshaft-refill.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+render 12
+hud off
+cmd gamerule sendCommandFeedback false
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doMobSpawning false
+cmd time set 5000
+cmd weather clear
+cmd difficulty easy
+config spawn.baseChance 0
+config ambush.enabled false
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor belly clear
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd clear @s
+cmd tremor belly ending seed 5
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd item replace entity @s weapon.mainhand with minecraft:diamond_pickaxe[minecraft:enchantments={levels:{"minecraft:efficiency":5}}]
+cmd tremor depth autopilot off
+log --- the tunnels, seed 5, up the shaft by command
+cmd tremor depth tunnels 5
+waitfor 2400 depth: ROUTE
+waitchunks
+wait 20
+cmd tremor depth breathe 600
+cmd tremor depth way 24
+wait 40
+cmd tremor depth way 96
+wait 40
+cmd tremor depth way 173
+wait 12
+cmd tremor depth climb
+wait 4
+log --- the cave's floor broken: smooth, then hunting
+cmd tremor depth refill smooth
+cmd tp @s ~ ~ ~ ~180 55
+cmd gamemode creative
+wait 4
+every 1 r
+hold attack 3
+wait 30
+cmd tremor depth refill hunt
+hold attack 3
+wait 40
+every 0 r
+cmd gamemode survival
+log --- the block under the feet dug with a pickaxe
+cmd tp @s ~ ~ ~ ~ 90
+wait 4
+cmd gamerule sendCommandFeedback true
+cmd data get entity @s Pos[1]
+every 1 u
+hold attack 24
+cmd data get entity @s Pos[1]
+wait 30
+cmd data get entity @s Pos[1]
+every 0 u
+cmd gamerule sendCommandFeedback false
+log --- up the shaft to the shore, a wall of the shaft there broken (hunting)
+cmd tp @s ~ ~ ~ ~180 -18
+hold forward+jump 60
+wait 60
+cmd tp @s ~ ~ ~ ~90 0
+wait 6
+every 1 s
+hold attack 28
+wait 40
+every 0 s
+release
+log --- done
+cmd tremor belly ending leave
+waitfor 600 belly: HOME
+wait 20
+quit

@@ -1,0 +1,108 @@
+# The signs of the way in the hollow, round two (hollowSigns): each heart's beat runs along the ways as light painted
+# on the floor, and the dust drifts into the mouth of the escape tunnel lit only by the light there. Swallowed on a
+# flat field in the sky, the hollow's own fog and dark (no night vision, the default fog distance).
+# Film 1 (one_NNN): one heart, two cells before an underground fork, three beats, then on along the branch to the heart.
+# Film 2 (three_NNN): the same with three hearts.
+# Film 3 (draught_NNN): five steps out of the escape tunnel's mouth, facing it, then walking into it.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=hollowsign2.txt
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 40
+waitchunks
+cmd fill 266 186 -934 334 199 -866 minecraft:stone
+cmd fill 266 200 -934 334 200 -866 minecraft:grass_block
+cmd fill 266 201 -934 334 215 -866 minecraft:air
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 4 true
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+hud off
+log --- one heart
+cmd tremor hollow enter
+wait 120
+waitchunks
+wait 80
+cmd tremor hollow status
+cmd tremor hollow fork 2
+log --- the bands along the ways reaching this far
+wait 300
+every 2 one_
+wait 100
+log --- on along the branch to the heart
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~ 20
+wait 5
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~ 20
+wait 5
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~ 20
+wait 5
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~ 20
+wait 5
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~ 20
+wait 5
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~ 20
+wait 5
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~ 20
+wait 5
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~ 20
+wait 40
+every 0 -
+log --- the draught at the escape tunnel
+cmd tremor hollow totunnel out 5
+wait 40
+every 2 draught_
+wait 120
+hold forward 40
+wait 50
+every 0 -
+cmd tremor hollow leave
+wait 100
+log --- three hearts
+cmd tremor hollow enter hearts 3
+wait 120
+waitchunks
+wait 80
+cmd tremor hollow status
+cmd tremor hollow fork 2
+wait 300
+every 2 three_
+wait 120
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~ 20
+wait 5
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~ 20
+wait 5
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~ 20
+wait 5
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~ 20
+wait 5
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~ 20
+wait 5
+cmd tremor hollow walk 1
+cmd tp @s ~ ~ ~ ~ 20
+wait 40
+every 0 -
+cmd tremor hollow leave
+wait 60
+quit

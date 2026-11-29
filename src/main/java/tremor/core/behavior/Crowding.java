@@ -2,10 +2,11 @@ package tremor.core.behavior;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiPredicate;
 
 /**
  * Entities do not stay near each other (there is one for each part of the world where players are,
- * {@code spawn.spacing} apart): of two that come within {@code spawn.crowdDistance} of each other (horizontally), one
+ * {@code spawn.distanceBetween} apart): of two that come within {@code spawn.giveWayDistance} of each other (horizontally), one
  * gives way, turning away, calming and sinking into the ground ({@code tremor.entity.TremorMind#yieldTo}). The one that
  * stays is one held by something else (an Awakening took it, a frenzy drives it, its brain is off, it follows a
  * command); else the angrier one, then a command's before a natural one, then the older. One leaving already counts no
@@ -36,6 +37,14 @@ public final class Crowding {
      * others); none if {@code distance} is not above 0.
      */
     public static List<Yield> yields(List<Entity> entities, double distance) {
+        return yields(entities, distance, (a, b) -> false);
+    }
+
+    /**
+     * {@link #yields(List, double)}, except that two for which {@code together} holds (in either order) stay near each
+     * other: two that are joining into one ({@link Mass}), or that are about to.
+     */
+    public static List<Yield> yields(List<Entity> entities, double distance, BiPredicate<Entity, Entity> together) {
         List<Yield> yields = new ArrayList<>();
         if (!(distance > 0)) {
             return yields;
@@ -48,7 +57,7 @@ public final class Crowding {
             for (int j = i + 1; j < entities.size() && !gone[i]; j++) {
                 Entity a = entities.get(i);
                 Entity b = entities.get(j);
-                if (gone[j] || Math.hypot(a.x() - b.x(), a.z() - b.z()) > distance) {
+                if (gone[j] || Math.hypot(a.x() - b.x(), a.z() - b.z()) > distance || together.test(a, b)) {
                     continue;
                 }
                 Entity yielder = yielder(a, b);

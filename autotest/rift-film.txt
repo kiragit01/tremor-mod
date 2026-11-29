@@ -1,0 +1,240 @@
+# Films a rift opening for GIFs (main only: /tick): the game slowed to 2 ticks a second, a screenshot a step, so a
+# frame a tick or so (a frame takes a client tick, and the client keeps up at that rate); the same rift twice (its
+# ground cloned back from a copy kept 200 blocks east), filmed from the rim (r000..) and from above (t000..), from
+# the start of its crack to its end; stills before and after.
+# The rift is 50 long, along z, at 60 120 (badlands of the autotest seed). Run it on a fresh world:
+#   JAVA_TOOL_OPTIONS=-Dtremor.autotest.fresh=true ./gradlew runClientAutotest -Ptremor_autotest_script=rift-film.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamemode spectator
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd kill @e[type=!player]
+hud off
+cmd tp @s 39.5 120 120.5 270 30
+wait 40
+waitchunks
+cmd forceload add 36 80 84 160
+cmd forceload add 236 80 284 160
+wait 40
+cmd clone 36 24 80 84 134 160 236 24 80
+# A marker on the ground at the swallow point: the views stay where they are while the ground goes
+cmd execute positioned 60.5 0 120.5 positioned over motion_blocking_no_leaves run summon minecraft:marker ~ ~ ~ {Tags:["rift"]}
+cmd execute at @e[tag=rift,limit=1] run tp @s ~-21 ~13 ~ 270 33
+wait 40
+waitchunks
+screenshot r_before
+cmd tick rate 2
+cmd execute at @e[tag=rift,limit=1] rotated 0 0 run tremor crater rift 50
+screenshot r000
+screenshot r001
+screenshot r002
+screenshot r003
+screenshot r004
+screenshot r005
+screenshot r006
+screenshot r007
+screenshot r008
+screenshot r009
+screenshot r010
+screenshot r011
+screenshot r012
+screenshot r013
+screenshot r014
+screenshot r015
+screenshot r016
+screenshot r017
+screenshot r018
+screenshot r019
+screenshot r020
+screenshot r021
+screenshot r022
+screenshot r023
+screenshot r024
+screenshot r025
+screenshot r026
+screenshot r027
+screenshot r028
+screenshot r029
+screenshot r030
+screenshot r031
+screenshot r032
+screenshot r033
+screenshot r034
+screenshot r035
+screenshot r036
+screenshot r037
+screenshot r038
+screenshot r039
+screenshot r040
+screenshot r041
+screenshot r042
+screenshot r043
+screenshot r044
+screenshot r045
+screenshot r046
+screenshot r047
+screenshot r048
+screenshot r049
+screenshot r050
+screenshot r051
+screenshot r052
+screenshot r053
+screenshot r054
+screenshot r055
+screenshot r056
+screenshot r057
+screenshot r058
+screenshot r059
+screenshot r060
+screenshot r061
+screenshot r062
+screenshot r063
+screenshot r064
+screenshot r065
+screenshot r066
+screenshot r067
+screenshot r068
+screenshot r069
+screenshot r070
+screenshot r071
+screenshot r072
+screenshot r073
+screenshot r074
+screenshot r075
+screenshot r076
+screenshot r077
+screenshot r078
+screenshot r079
+screenshot r080
+screenshot r081
+screenshot r082
+screenshot r083
+screenshot r084
+screenshot r085
+screenshot r086
+screenshot r087
+screenshot r088
+screenshot r089
+cmd tick rate 20
+wait 60
+cmd tremor info
+screenshot r_after
+cmd clone 236 24 80 284 134 160 36 24 80
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute at @e[tag=rift,limit=1] run tp @s ~0.5 ~52 ~ 0 89.9
+wait 40
+waitchunks
+screenshot t_before
+cmd tick rate 2
+cmd execute at @e[tag=rift,limit=1] rotated 0 0 run tremor crater rift 50
+screenshot t000
+screenshot t001
+screenshot t002
+screenshot t003
+screenshot t004
+screenshot t005
+screenshot t006
+screenshot t007
+screenshot t008
+screenshot t009
+screenshot t010
+screenshot t011
+screenshot t012
+screenshot t013
+screenshot t014
+screenshot t015
+screenshot t016
+screenshot t017
+screenshot t018
+screenshot t019
+screenshot t020
+screenshot t021
+screenshot t022
+screenshot t023
+screenshot t024
+screenshot t025
+screenshot t026
+screenshot t027
+screenshot t028
+screenshot t029
+screenshot t030
+screenshot t031
+screenshot t032
+screenshot t033
+screenshot t034
+screenshot t035
+screenshot t036
+screenshot t037
+screenshot t038
+screenshot t039
+screenshot t040
+screenshot t041
+screenshot t042
+screenshot t043
+screenshot t044
+screenshot t045
+screenshot t046
+screenshot t047
+screenshot t048
+screenshot t049
+screenshot t050
+screenshot t051
+screenshot t052
+screenshot t053
+screenshot t054
+screenshot t055
+screenshot t056
+screenshot t057
+screenshot t058
+screenshot t059
+screenshot t060
+screenshot t061
+screenshot t062
+screenshot t063
+screenshot t064
+screenshot t065
+screenshot t066
+screenshot t067
+screenshot t068
+screenshot t069
+screenshot t070
+screenshot t071
+screenshot t072
+screenshot t073
+screenshot t074
+screenshot t075
+screenshot t076
+screenshot t077
+screenshot t078
+screenshot t079
+screenshot t080
+screenshot t081
+screenshot t082
+screenshot t083
+screenshot t084
+screenshot t085
+screenshot t086
+screenshot t087
+screenshot t088
+screenshot t089
+cmd tick rate 20
+wait 60
+cmd tremor info
+screenshot t_after
+# Along it from its south end, and from the bottom at the swallow point looking up and north
+cmd execute at @e[tag=rift,limit=1] run tp @s ~3 ~8 ~30 160 25
+wait 20
+screenshot along_after
+cmd execute at @e[tag=rift,limit=1] run tp @s ~ ~-20 ~ 180 -30
+wait 20
+screenshot bottom_after
+cmd forceload remove 36 80 84 160
+cmd forceload remove 236 80 284 160
+hud on
+quit

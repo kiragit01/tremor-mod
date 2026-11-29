@@ -1,0 +1,335 @@
+# The proof for proto/review-depth 4af7b613: with the pop counter off (as in play) the creature's hide out of view is
+# left out within 27 blocks of the camera too, and the picture must not change. The first act's frozen pairs of
+# perf-same.txt (a47, e54 with its bench, e54b, e54u, l54 lit whole, f62), each shot as drawn now (<name>_cut) and as
+# drawn before the frame-time pass (<name>_whole: every face and copy, the light block by block); the two must be the
+# same pixel for pixel: python tools/same-frames.py <report>. Then its two chase pairs (teeth, whirl), from where the
+# route is laid (perf-same.txt's old places lay off today's route: re-aimed there too).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=review-depth-same.txt
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tp @s 500.5 101 500.5 160 0
+cmd difficulty normal
+# The film's 'at' sets the scene's start to now less the seconds: on a fresh world the game's time must be past them.
+wait 500
+hud off
+whole off
+cmd tremor depth autopilot off
+cmd tremor depth film pops off
+cmd tremor depth film clock 0
+cmd tremor depth film snow off
+cmd tremor depth film light 0
+log --- the first act, frozen
+cmd tremor depth seed 7
+cmd tremor status on
+cmd tremor depth enter
+waitfor 200 depth: VOID
+cmd tremor status off
+waitchunks
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd gamemode spectator
+cmd tp @s 0.5 110 0.5
+look 120 0
+wait 20
+cmd tick freeze
+cmd tremor depth at 20
+# The scene's place follows the player eased, and the water's colour and the eyes' getting used to it ease too: held
+# until all have come to rest.
+wait 600
+cmd tremor depth at 29.5
+wait 4
+cmd tremor depth at 30
+wait 4
+cmd tremor depth at 30.5
+wait 4
+cmd tremor depth at 31
+wait 4
+cmd tremor depth at 31.5
+wait 4
+cmd tremor depth at 32
+wait 4
+cmd tremor depth at 32.5
+wait 4
+cmd tremor depth at 33
+wait 4
+cmd tremor depth at 33.5
+wait 4
+cmd tremor depth at 34
+wait 4
+cmd tremor depth at 34.5
+wait 4
+cmd tremor depth at 35
+wait 4
+cmd tremor depth at 35.5
+wait 4
+cmd tremor depth at 36
+wait 4
+cmd tremor depth at 36.5
+wait 4
+cmd tremor depth at 37
+wait 4
+cmd tremor depth at 37.5
+wait 4
+cmd tremor depth at 38
+wait 4
+cmd tremor depth at 38.5
+wait 4
+cmd tremor depth at 39
+wait 4
+cmd tremor depth at 39.5
+wait 4
+cmd tremor depth at 40
+wait 4
+cmd tremor depth at 40.5
+wait 4
+cmd tremor depth at 41
+wait 4
+cmd tremor depth at 41.5
+wait 4
+cmd tremor depth at 42
+wait 4
+cmd tremor depth at 42.5
+wait 4
+cmd tremor depth at 43
+wait 4
+cmd tremor depth at 43.5
+wait 4
+cmd tremor depth at 44
+wait 4
+cmd tremor depth at 44.5
+wait 4
+cmd tremor depth at 45
+wait 4
+cmd tremor depth at 45.5
+wait 4
+cmd tremor depth at 46
+wait 4
+cmd tremor depth at 46.5
+wait 4
+cmd tremor depth at 47
+wait 4
+wait 20
+still on
+wait 200
+screenshot a47_cut
+whole on
+wait 10
+screenshot a47_whole
+whole off
+wait 4
+still off
+wait 4
+cmd tremor depth at 47.5
+wait 4
+cmd tremor depth at 48
+wait 4
+cmd tremor depth at 48.5
+wait 4
+cmd tremor depth at 49
+wait 4
+cmd tremor depth at 49.5
+wait 4
+cmd tremor depth at 50
+wait 4
+cmd tremor depth at 50.5
+wait 4
+cmd tremor depth at 51
+wait 4
+cmd tremor depth at 51.5
+wait 4
+cmd tremor depth at 52
+wait 4
+cmd tremor depth at 52.5
+wait 4
+cmd tremor depth at 53
+wait 4
+cmd tremor depth at 53.5
+wait 4
+cmd tremor depth at 54
+wait 4
+wait 20
+still on
+wait 200
+screenshot e54_cut
+bench e54_cut 40
+whole on
+wait 10
+screenshot e54_whole
+bench e54_whole 40
+whole off
+wait 4
+still off
+wait 4
+view back
+wait 20
+still on
+wait 200
+screenshot e54b_cut
+whole on
+wait 10
+screenshot e54b_whole
+whole off
+wait 4
+still off
+wait 4
+view first
+look 75 -35
+wait 40
+still on
+wait 200
+screenshot e54u_cut
+whole on
+wait 10
+screenshot e54u_whole
+whole off
+wait 4
+still off
+wait 4
+look 120 0
+wait 40
+cmd tremor depth film light 10
+wait 20
+still on
+wait 200
+screenshot l54_cut
+whole on
+wait 10
+screenshot l54_whole
+whole off
+wait 4
+still off
+wait 4
+cmd tremor depth film light 0
+wait 20
+cmd tremor depth at 54.5
+wait 4
+cmd tremor depth at 55
+wait 4
+cmd tremor depth at 55.5
+wait 4
+cmd tremor depth at 56
+wait 4
+cmd tremor depth at 56.5
+wait 4
+cmd tremor depth at 57
+wait 4
+cmd tremor depth at 57.5
+wait 4
+cmd tremor depth at 58
+wait 4
+cmd tremor depth at 58.5
+wait 4
+cmd tremor depth at 59
+wait 4
+cmd tremor depth at 59.5
+wait 4
+cmd tremor depth at 60
+wait 4
+cmd tremor depth at 60.5
+wait 4
+cmd tremor depth at 61
+wait 4
+cmd tremor depth at 61.5
+wait 4
+cmd tremor depth at 62
+wait 4
+wait 20
+still on
+wait 200
+screenshot f62_cut
+whole on
+wait 10
+screenshot f62_whole
+whole off
+wait 4
+still off
+wait 4
+cmd tick unfreeze
+cmd gamemode survival
+cmd tremor depth leave
+wait 60
+log --- the chase, teeth
+cmd tremor depth seed 7
+cmd tremor status on
+cmd tremor depth enter
+waitfor 200 depth: VOID
+waitchunks
+cmd item replace entity @s weapon.offhand with tremor:lamp
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd tremor status off
+cmd effect give @s minecraft:water_breathing 600 0 true
+wait 100
+# Where the route was laid (0.5 110.9 0.5 for seed 7 with the view at yaw 160), looking back along its first legs
+# where the creature comes from: the old places (15 168 -41, 20.49 163.5 -43.61) lie off today's route, out of its
+# bounds, where the Depth comes up from below instead and the run ends before the frames.
+lookat 4.2 110.9 15.0
+cmd tremor depth chase 0.00
+wait 190
+cmd tick freeze
+wait 20
+still on
+wait 200
+screenshot teeth_cut
+bench teeth_cut 40
+whole on
+wait 10
+screenshot teeth_whole
+bench teeth_whole 40
+whole off
+wait 4
+still off
+wait 4
+cmd tick unfreeze
+cmd tremor depth leave
+wait 60
+log --- the chase, whirl
+cmd tremor depth seed 7
+cmd tremor status on
+cmd tremor depth enter
+waitfor 200 depth: VOID
+waitchunks
+cmd item replace entity @s weapon.offhand with tremor:lamp
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd tremor status off
+cmd effect give @s minecraft:water_breathing 600 0 true
+wait 100
+# Where the route was laid (0.5 110.9 0.5 for seed 7 with the view at yaw 160), looking back along its first legs
+# where the creature comes from: the old places (15 168 -41, 20.49 163.5 -43.61) lie off today's route, out of its
+# bounds, where the Depth comes up from below instead and the run ends before the frames.
+lookat 4.2 110.9 15.0
+cmd tremor depth chase 0.00
+wait 190
+cmd tick freeze
+wait 20
+still on
+wait 200
+screenshot whirl_cut
+bench whirl_cut 40
+whole on
+wait 10
+screenshot whirl_whole
+bench whirl_whole 40
+whole off
+wait 4
+still off
+wait 4
+cmd tick unfreeze
+cmd tremor depth leave
+wait 60
+cmd tremor depth film pops on
+cmd tremor depth film clock off
+cmd tremor depth film snow on
+cmd gamerule sendCommandFeedback true
+quit

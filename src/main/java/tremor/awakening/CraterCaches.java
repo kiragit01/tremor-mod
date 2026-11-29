@@ -2,17 +2,12 @@ package tremor.awakening;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import tremor.Tremor;
 import tremor.block.RubbleCacheBlockEntity;
 import tremor.block.TremorBlocks;
-import tremor.hollow.HollowDimension;
-import tremor.hollow.HollowEvent;
 import tremor.hollow.HollowManager;
 
 import java.util.ArrayList;
@@ -25,11 +20,9 @@ import java.util.List;
  * the bottom that have rubble (any column of the bottom if none has): a cache on top of the rubble, or under one or two
  * more blocks of it. Server thread only.
  * <p>
- * The keeper of a defeat ({@link HollowManager#setDeathDrops}) calls {@link #bury} with what the player leaves: the
- * death drops ({@link #onLivingDrops}: what the player carried, the crafting grid and the carried stack included, as
- * the hollow's rules gather it; nothing with {@code keepInventory}, and the curse of vanishing has already taken its
- * share, as in vanilla), and what is left of the player's in the copy when it is cleared. The experience is not kept:
- * its orbs lie on the bottom.
+ * The keeper of a defeat ({@link HollowManager#setDeathDrops}) calls {@link #bury} with what is left of the player's
+ * in the copy when it is cleared; what the player carried goes into the creature's belly
+ * ({@code tremor.hollow.HollowRules#onLivingDrops}). The experience is not kept: its orbs lie on the bottom.
  */
 public final class CraterCaches {
     private CraterCaches() {
@@ -105,41 +98,6 @@ public final class CraterCaches {
         Tremor.LOGGER.info("Crater #{}: {} stacks hidden in {} caches on its bottom ({} in all){}", crater.id,
                 things.size(), placed.size(), crater.caches.size(), where.isEmpty() ? "" : ": " + where);
         return true;
-    }
-
-    /**
-     * The items of a player who dies in the hollow during an event whose things a crater keeps
-     * ({@link HollowManager#deathKeeper}) go into its caches, with what was in the crafting grids and on the cursor:
-     * the drops are cancelled. If the crater has no place for them, they are left to the hollow's rules (they lie at
-     * the drop site). High priority: before {@code HollowRules} moves them.
-     */
-    public static void onLivingDrops(LivingDropsEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !HollowDimension.is(player.level())) {
-            return;
-        }
-        HollowEvent hollow = HollowManager.event(player);
-        HollowManager.DeathKeeper keeper = hollow == null ? null : HollowManager.deathKeeper(hollow);
-        if (keeper == null) {
-            return;
-        }
-        List<ItemStack> stacks = new ArrayList<>();
-        for (ItemEntity drop : event.getDrops()) {
-            stacks.add(drop.getItem().copy());
-        }
-        List<ItemStack> loose = tremor.hollow.HollowRules.takeLoose(player);
-        stacks.addAll(loose);
-        stacks.removeIf(ItemStack::isEmpty);
-        if (stacks.isEmpty()) {
-            return;
-        }
-        if (keeper.keep(stacks)) {
-            event.setCanceled(true);
-            return;
-        }
-        // Back to the drops, which the hollow's rules take to the drop site.
-        for (ItemStack stack : loose) {
-            event.getDrops().add(new ItemEntity(player.level(), player.getX(), player.getY(), player.getZ(), stack));
-        }
     }
 
     /**

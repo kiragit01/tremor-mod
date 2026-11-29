@@ -1,0 +1,70 @@
+# A frenzy over a few shards brings as many tremors (proto/trapfix, the owner 2026-11-20). The player on a low pillar
+# on a field, in survival, looking south. f1: /tremor frenzy 1 with none near: one rises and takes them, as before.
+# f2: /tremor frenzy 2 with one near: it and a risen one, which flow together on the way. f3: /tremor frenzy 3 with
+# three near to the south: all three rush in mad and flow together into one of mass 3 before it reaches the player.
+# Each Awakening is stopped as it starts. The game log: "Frenzy: N shard(s) ...: M tremor(s) answer", "Frenzy: tremor
+# #a flows into tremor #b", "Frenzy: tremor #n of mass M takes Dev".
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=trapfix-frenzy.txt
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 300.5 215.0 -899.5 0 40
+wait 40
+waitchunks
+cmd fill 240 190 -960 360 199 -840 minecraft:stone
+cmd fill 240 200 -960 360 200 -840 minecraft:grass_block
+cmd fill 240 201 -960 360 230 -840 minecraft:air
+cmd fill 300 201 -900 300 203 -900 minecraft:stone
+config ambush.enabled false
+config spawn.giveWayDistance 0
+config spawn.baseChance 0
+config awakening.craterRadius 0
+config awakening.lethal false
+hud off
+log --- f1: one shard, none near
+cmd gamemode survival
+cmd tp @s 300.5 204.0 -899.5 0 35
+wait 20
+cmd tremor frenzy 1
+every 10 f1_
+wait 400
+every 0 f1_
+cmd tremor awaken stop
+wait 40
+cmd execute in minecraft:overworld run tp @s 300.5 204.0 -899.5 0 35
+cmd tremor despawn all
+wait 60
+log --- f2: two shards, one near
+cmd tremor spawn 290 200 -882 add
+wait 40
+cmd tp @s 300.5 204.0 -899.5 0 35
+cmd tremor frenzy 2
+every 10 f2_
+wait 500
+every 0 f2_
+cmd tremor awaken stop
+wait 40
+cmd execute in minecraft:overworld run tp @s 300.5 204.0 -899.5 0 35
+cmd tremor despawn all
+wait 60
+log --- f3: three shards, three near to the south
+cmd tremor spawn 286 200 -880 add
+cmd tremor spawn 300 200 -876 add
+cmd tremor spawn 314 200 -881 add
+wait 40
+cmd tp @s 300.5 204.0 -899.5 0 35
+cmd tremor frenzy 3
+every 5 f3_
+wait 500
+every 0 f3_
+cmd tremor awaken stop
+wait 40
+cmd execute in minecraft:overworld run tp @s 300.5 204.0 -899.5 0 35
+cmd tremor despawn all

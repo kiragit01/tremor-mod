@@ -78,6 +78,8 @@ public final class WorldSilence {
     private static volatile boolean on;
     /** Gain of the sounds of the world now: 1 when there is no silence. Also read on the sound thread. */
     private static volatile float gain = 1;
+    /** The stillness of the shards' ritual is on ({@link #ritualStill}). */
+    private static boolean ritualStill, ritualQuiet;
     /** The sound engine, as the last sound played showed it; every playing sound was played through it. */
     private static SoundEngine engine;
     private static boolean channelsResolved;
@@ -115,6 +117,12 @@ public final class WorldSilence {
         boolean hollow = HollowSounds.heard(mc) != null || HollowSounds.arriving(mc);
         boolean heard = hollow || AwakeningSounds.heard(mc) != null;
         double floor = heard || depth > 0 ? TremorConfig.CLIENT.silenceFloor.get() : 1;
+        // The stillness of the shards' ritual: the world falls wholly silent, and comes back from that silence.
+        ritualQuiet = ritualStill || ritualQuiet && depth > 0;
+        if (ritualQuiet) {
+            heard |= ritualStill;
+            floor = 0;
+        }
         silenced = heard && floor < 1;
         if (!mc.isPaused()) {
             depth = hollow && silenced ? 1 : AwakeningTone.silenceDepth(depth, silenced, TICK_SECONDS);
@@ -163,17 +171,52 @@ public final class WorldSilence {
     }
 
     /**
-     * Game bus, cancelled events included: only if the channels cannot be reached (so the music cannot fade), stops
-     * the playing track once the silence starts; the music manager then waits its usual pause before the next one.
-     * The event is where the manager shows its current track.
+     * Game bus, last, cancelled events included: no music at all in the mod's own places (by the level's namespace).
+     * Elsewhere, only if the channels cannot be reached (so the music cannot fade), stops the playing track once the
+     * silence starts; the music manager then waits its usual pause before the next one. The event is where the
+     * manager shows its current track.
      */
     public static void onSelectMusic(SelectMusicEvent event) {
+        ClientLevel here = Minecraft.getInstance().level;
+        net.minecraft.client.player.LocalPlayer me = Minecraft.getInstance().player;
+        // ...and none by a lair either (the owner, 2026-11-24: the game's music off as one comes to a lair).
+        boolean ours = here != null && (Tremor.MODID.equals(here.dimension().location().getNamespace())
+                || me != null && tremor.client.lair.WorldLairClient.nearLair(me.getX(), me.getY(), me.getZ(),
+                TrialTone.WORLD_LAIR_REACH));
+        if (ours) {
+            // The game's music never plays in the mod's own places, the trial's and the hollow (the owner: it came on
+            // in the Depth). Turned off so, the music manager stops the track and drops its pause to nothing.
+            if (!musicOff) {
+                Tremor.LOGGER.info("music: none in {} (was playing {})", here.dimension().location(),
+                        event.getPlayingMusic() == null ? "nothing" : event.getPlayingMusic().getLocation());
+            }
+            event.setMusic(null);
+        } else if (musicOff && event.getMusic() != null) {
+            // Home again: the usual pause before a track, not one at once.
+            pause(event.getMusic());
+        }
+        musicOff = ours;
         SoundInstance playing = event.getPlayingMusic();
         if (playing == null || playing == stoppedMusic || !silenced || channels() != null) {
             return;
         }
         stoppedMusic = playing;
         Minecraft.getInstance().getSoundManager().stop(playing);
+    }
+
+    /** Whether the music was turned off for one of the mod's places on the last pick of a track. */
+    private static boolean musicOff;
+
+    /** Sets the music manager's pause before its next track as after a track ends ({@code nextSongDelay}, private). */
+    private static void pause(net.minecraft.sounds.Music music) {
+        try {
+            Field delay = net.minecraft.client.sounds.MusicManager.class.getDeclaredField("nextSongDelay");
+            delay.setAccessible(true);
+            delay.setInt(Minecraft.getInstance().getMusicManager(),
+                    Mth.nextInt(net.minecraft.util.RandomSource.create(), music.getMinDelay(), music.getMaxDelay()));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            // Out of reach: the next track comes at once, as NeoForge leaves it.
+        }
     }
 
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
@@ -308,8 +351,15 @@ public final class WorldSilence {
                 + "it started with while the world falls silent", e.toString());
     }
 
+    /** The shards' ritual's stillness begins or ends ({@code tremor.network.TremorRitualPayload}). */
+    public static void ritualStill(boolean still) {
+        ritualStill = still;
+    }
+
     /** Back to no silence at once: the sound engine has stopped every sound. */
     private static void reset() {
+        ritualStill = false;
+        ritualQuiet = false;
         silenced = false;
         depth = 0;
         on = false;

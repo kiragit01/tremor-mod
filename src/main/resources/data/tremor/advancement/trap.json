@@ -1,0 +1,20 @@
+{
+  "parent": "tremor:out",
+  "display": {
+    "icon": {
+      "id": "tremor:thumper"
+    },
+    "title": {
+      "translate": "advancements.tremor.trap.title"
+    },
+    "description": {
+      "translate": "advancements.tremor.trap.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "trap": {
+      "trigger": "tremor:trap"
+    }
+  }
+}

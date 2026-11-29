@@ -65,11 +65,13 @@ view back
 bench zone_breathing 200
 cmd tick query
 log --- 4. the swallowing hill
-wait 150
-bench swallow_hill 40
+# The swallowing begins 25 s after the awaken: the window opens a quarter second into it (it used to close 0.2 s
+# before it, measuring the breathing again; review-core-perf.txt's A-swallow is timed the same way).
+wait 205
+bench swallow_hill 80
 cmd tick query
 log --- 5. the hollow
-wait 120
+wait 25
 waitchunks
 bench hollow 200
 cmd tick query

@@ -1,0 +1,26 @@
+# A lamp of a finished run is never met again: a lamp marked with an old run's tag (as one saved in an unloaded chunk
+# would come back) is discarded as it joins, inside a run and outside one; the run's own floating lamp stays.
+render 6
+cmd gamerule sendCommandFeedback false
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd summon minecraft:item ~ ~1 ~2 {Item:{id:"tremor:lamp",count:1},NoGravity:1b,Tags:["tremor_depth_lamp","tremor_depth_run_old"]}
+wait 5
+cmd execute if entity @e[type=item,tag=tremor_depth_run_old] run say STALE outside a run: still there
+cmd execute unless entity @e[type=item,tag=tremor_depth_run_old] run say STALE outside a run: gone
+cmd tremor depth quiet on
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 20
+cmd execute in tremor:depth positioned 38 160 -324 run summon minecraft:item ~ ~ ~ {Item:{id:"tremor:lamp",count:1},NoGravity:1b,Tags:["tremor_depth_lamp","tremor_depth_run_old"]}
+wait 5
+cmd execute in tremor:depth if entity @e[type=item,tag=tremor_depth_run_old] run say STALE in a run: still there
+cmd execute in tremor:depth unless entity @e[type=item,tag=tremor_depth_run_old] run say STALE in a run: gone
+cmd execute in tremor:depth if entity @e[type=item,tag=tremor_depth_lamp] run say STALE the run's own lamp floats
+cmd tremor depth leave
+wait 80

@@ -1,0 +1,211 @@
+# proto/sleeper3, the sleeper in the wall that hears steps: in three hollows, a straight way dug 10 blocks along its wall
+# each way before every walk (atsleeper ... straight; the hollow fills it back in) so that the walks are the same; first person, the hollow's own fog and
+# light, a frame every tick (20 fps = real time):
+# film A (A?_NNNN): from 9 blocks along the wall, walking into the outer ring (it flinches at each step heard), standing
+# a moment, sneaking through the inner ring past it, walking on;
+# film B (B?_NNNN): the blunder, walking on into it from 9 blocks (it wakes, shuts, sinks, lies slack, the player passes);
+# then four walk-ins at full walking pace from 9 blocks: where the first inner step lands and whether the swell stops the
+# walker. The log: "heard a step N blocks away at game time T: flinched/woke", "comes into the inner ring of", "is by ...
+# (swollen S, out O)", "is 4 blocks past".
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=sleeper3.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.breathSeconds 300
+config hollow.level.graceSeconds 300
+hud off
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 40
+waitchunks
+cmd fill 266 186 -934 334 199 -866 minecraft:stone
+cmd fill 266 200 -934 334 200 -866 minecraft:grass_block
+cmd fill 266 201 -934 334 215 -866 minecraft:air
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 20
+cmd tremor hollow complication caches off
+cmd tremor hollow complication darkness off
+cmd tremor hollow complication sleepers on
+log --- hollow a
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow atsleeper 0 9 0.5 straight
+wait 60
+log film A: flinches, sneak through, walk on
+cmd time query gametime
+every 1 Aa_
+hold forward 15
+wait 30
+hold forward 5
+wait 30
+cmd time query gametime
+hold sneak+forward 230
+hold forward 20
+wait 10
+every 0 -
+cmd tremor hollow atsleeper 0 9 0.5 straight
+wait 100
+log film B: the blunder
+cmd time query gametime
+every 1 Ba_
+hold forward 250
+wait 10
+every 0 -
+cmd tremor hollow atsleeper 0 9 0.5 straight
+wait 20
+log walk-in a0
+cmd time query gametime
+hold forward 70
+wait 130
+cmd tremor hollow atsleeper 0 9 0.5 straight
+wait 23
+log walk-in a1
+cmd time query gametime
+hold forward 70
+wait 130
+cmd tremor hollow atsleeper 0 9 0.5 straight
+wait 26
+log walk-in a2
+cmd time query gametime
+hold forward 70
+wait 130
+cmd tremor hollow atsleeper 0 9 0.5 straight
+wait 29
+log walk-in a3
+cmd time query gametime
+hold forward 70
+wait 130
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 30
+log --- hollow b
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow atsleeper 0 9 0.5 straight
+wait 60
+log film A: flinches, sneak through, walk on
+cmd time query gametime
+every 1 Ab_
+hold forward 15
+wait 30
+hold forward 5
+wait 30
+cmd time query gametime
+hold sneak+forward 230
+hold forward 20
+wait 10
+every 0 -
+cmd tremor hollow atsleeper 0 9 0.5 straight
+wait 100
+log film B: the blunder
+cmd time query gametime
+every 1 Bb_
+hold forward 250
+wait 10
+every 0 -
+cmd tremor hollow atsleeper 0 9 0.5 straight
+wait 20
+log walk-in b0
+cmd time query gametime
+hold forward 70
+wait 130
+cmd tremor hollow atsleeper 0 9 0.5 straight
+wait 23
+log walk-in b1
+cmd time query gametime
+hold forward 70
+wait 130
+cmd tremor hollow atsleeper 0 9 0.5 straight
+wait 26
+log walk-in b2
+cmd time query gametime
+hold forward 70
+wait 130
+cmd tremor hollow atsleeper 0 9 0.5 straight
+wait 29
+log walk-in b3
+cmd time query gametime
+hold forward 70
+wait 130
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 30
+log --- hollow c
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow atsleeper 0 9 0.5 straight
+wait 60
+log film A: flinches, sneak through, walk on
+cmd time query gametime
+every 1 Ac_
+hold forward 15
+wait 30
+hold forward 5
+wait 30
+cmd time query gametime
+hold sneak+forward 230
+hold forward 20
+wait 10
+every 0 -
+cmd tremor hollow atsleeper 0 9 0.5 straight
+wait 100
+log film B: the blunder
+cmd time query gametime
+every 1 Bc_
+hold forward 250
+wait 10
+every 0 -
+cmd tremor hollow atsleeper 0 9 0.5 straight
+wait 20
+log walk-in c0
+cmd time query gametime
+hold forward 70
+wait 130
+cmd tremor hollow atsleeper 0 9 0.5 straight
+wait 23
+log walk-in c1
+cmd time query gametime
+hold forward 70
+wait 130
+cmd tremor hollow atsleeper 0 9 0.5 straight
+wait 26
+log walk-in c2
+cmd time query gametime
+hold forward 70
+wait 130
+cmd tremor hollow atsleeper 0 9 0.5 straight
+wait 29
+log walk-in c3
+cmd time query gametime
+hold forward 70
+wait 130
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 30

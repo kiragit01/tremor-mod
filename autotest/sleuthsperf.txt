@@ -1,0 +1,307 @@
+# The sleuths' cost to the server and the network (the owner, 2026-11-28: the server stalls when they scatter, and
+# they send each player near a lot; "they need not all spawn in one tick"). The same two caves as sleuths2-bench.txt:
+# the boxy one, then the ragged one of the film from its tunnel toward the chamber (most of them in sight, the worst
+# view). In each: no sleuths, then 128 scattered by command with a short bench over the scatter (the server's ticks),
+# then the frames with them, then a wait for the line 'Sleuths: ...' (autotest runs tally their words: bytes a
+# second to each player). The scatter's own time is in its log line ('scatters N sleuths ... ms').
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=sleuthsperf.txt -Ptremor_autotest_timeout=1500
+# Measured 2026-11-28 (not alone: other agents' games ran too). Before (run 20261128-222641, 8ead0d7e): the scatter
+# in one go, 59.6 ms in the boxy cave (126, the first scatter after the game started), 17.5 ms in the ragged cave (128);
+# 63.0 and 64.0 KB/s to the player (50 bytes a word, a word for each sleuth every other tick); frames 0.58 and 0.93 ms.
+# After (run 20261128-223716): the scatter over 21 ticks (64.8 ms of work, the longest tick of it 5.7 ms) and over 7
+# (19.2 ms, the longest 3.1 ms); the server's longest tick over the scatter 8.1 and 5.4 ms, against up to 12.1 with no
+# sleuths at all in the same run; 8.7 and 8.9 KB/s (one word a player every other tick for all of them); frames 0.59
+# and 0.87 ms (run 20261128-223426: 0.51 and 0.85): the same within the noise.
+cmd tremor status on
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd time set midnight
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd gamemode spectator
+cmd effect clear @s
+waitchunks
+cmd execute in minecraft:overworld run tp @s 2030.5 70 2030.5
+cmd forceload add 1984 1984 2079 2079
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 1996 26 1996 2064 64 2064 minecraft:stone
+cmd fill 2015 40 2015 2045 46 2045 minecraft:air
+cmd fill 2009 41 2020 2016 45 2040 minecraft:air
+cmd fill 2044 40 2024 2053 44 2036 minecraft:air
+cmd fill 2020 47 2021 2040 49 2039 minecraft:air
+cmd fill 2024 39 2024 2036 39 2036 minecraft:air
+cmd fill 2030 41 2008 2036 45 2016 minecraft:air
+cmd fill 2022 40 2045 2028 43 2054 minecraft:air
+cmd fill 2027 40 2027 2029 46 2029 minecraft:stone
+cmd fill 2038 40 2019 2039 44 2020 minecraft:stone
+cmd setblock 2018 40 2018 minecraft:torch
+cmd setblock 2042 40 2042 minecraft:torch
+cmd setblock 2018 40 2042 minecraft:torch
+cmd setblock 2042 40 2018 minecraft:torch
+cmd setblock 2033 41 2010 minecraft:torch
+cmd setblock 2050 40 2030 minecraft:torch
+cmd kill @e[type=item]
+wait 40
+cmd tremor spawn 2034 39 2036
+cmd tremor ai off
+cmd gamemode creative
+cmd tp @s 2032.5 40 2032.5 -135 10
+hud off
+wait 100
+waitchunks
+log --- the boxy cave, no sleuths
+bench empty 100
+log --- 128 sleuths: the scatter, then the frames
+cmd tremor sleuths 128
+bench scatter128 60
+wait 40
+bench s128 200
+wait 220
+cmd tremor despawn all
+wait 30
+cmd forceload remove 1984 1984 2079 2079
+log --- the ragged cave of the film
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 3140.5 70 3030.5
+cmd forceload add 3088 2988 3203 3071
+wait 100
+waitchunks
+cmd fill 3090 20 2990 3200 62 3070 minecraft:stone
+cmd fill 3107 33 3013 3111 35 3021 minecraft:andesite
+cmd fill 3152 42 3018 3156 44 3024 minecraft:andesite
+cmd fill 3113 33 3016 3117 35 3022 minecraft:andesite
+cmd fill 3122 30 3003 3128 34 3011 minecraft:andesite
+cmd fill 3107 32 3055 3115 38 3063 minecraft:andesite
+cmd fill 3175 36 3022 3183 40 3026 minecraft:andesite
+cmd fill 3116 27 3028 3124 33 3034 minecraft:andesite
+cmd fill 3101 45 3026 3109 47 3034 minecraft:andesite
+cmd fill 3145 34 3018 3151 36 3022 minecraft:andesite
+cmd fill 3147 43 3039 3151 47 3045 minecraft:tuff
+cmd fill 3142 45 3014 3146 47 3020 minecraft:tuff
+cmd fill 3168 35 3046 3172 37 3050 minecraft:tuff
+cmd fill 3098 37 3037 3106 43 3043 minecraft:tuff
+cmd fill 3104 43 3010 3112 47 3018 minecraft:tuff
+cmd fill 3117 45 3050 3125 49 3054 minecraft:tuff
+cmd fill 3177 41 3023 3183 45 3029 minecraft:tuff
+cmd fill 3122 35 2996 3126 39 3002 minecraft:tuff
+cmd fill 3179 46 3023 3185 48 3031 minecraft:tuff
+cmd fill 3157 44 2992 3165 48 2998 minecraft:dirt
+cmd fill 3179 39 3003 3183 43 3007 minecraft:dirt
+cmd fill 3164 30 3007 3168 36 3015 minecraft:dirt
+cmd fill 3130 45 3050 3134 47 3054 minecraft:dirt
+cmd fill 3113 43 3003 3119 49 3009 minecraft:dirt
+cmd fill 3156 43 3041 3162 47 3049 minecraft:dirt
+cmd fill 3099 38 3021 3107 42 3029 minecraft:dirt
+cmd fill 3164 45 3039 3172 47 3045 minecraft:dirt
+cmd fill 3104 48 3042 3110 52 3048 minecraft:dirt
+cmd fill 3110 31 3044 3114 33 3048 minecraft:diorite
+cmd fill 3131 42 3018 3135 48 3022 minecraft:diorite
+cmd fill 3171 46 3053 3175 50 3057 minecraft:diorite
+cmd fill 3122 31 3008 3128 33 3012 minecraft:diorite
+cmd fill 3184 36 3053 3190 40 3059 minecraft:diorite
+cmd fill 3137 33 2995 3143 39 3003 minecraft:diorite
+cmd fill 3115 29 3035 3123 31 3039 minecraft:diorite
+cmd fill 3138 31 2999 3146 33 3007 minecraft:diorite
+cmd fill 3111 45 3024 3119 49 3030 minecraft:diorite
+cmd fill 3174 43 3015 3178 47 3021 minecraft:granite
+cmd fill 3166 37 3018 3172 39 3024 minecraft:granite
+cmd fill 3155 44 3019 3161 48 3027 minecraft:granite
+cmd fill 3127 37 3039 3135 39 3045 minecraft:granite
+cmd fill 3131 30 3032 3139 32 3040 minecraft:granite
+cmd fill 3133 46 3040 3137 50 3048 minecraft:granite
+cmd fill 3113 38 3055 3117 44 3061 minecraft:granite
+cmd fill 3091 30 3032 3099 32 3038 minecraft:granite
+cmd fill 3131 36 3026 3137 40 3030 minecraft:granite
+cmd fill 3142 31 3053 3146 33 3059 minecraft:cobblestone
+cmd fill 3185 36 3035 3193 42 3039 minecraft:cobblestone
+cmd fill 3150 48 3014 3156 52 3022 minecraft:cobblestone
+cmd fill 3140 30 3056 3146 34 3062 minecraft:cobblestone
+cmd fill 3162 48 3028 3166 50 3032 minecraft:cobblestone
+cmd fill 3145 41 3018 3149 47 3022 minecraft:cobblestone
+cmd fill 3127 35 3010 3131 41 3014 minecraft:cobblestone
+cmd fill 3174 38 3021 3182 40 3025 minecraft:cobblestone
+cmd fill 3154 39 3045 3160 45 3053 minecraft:cobblestone
+cmd fill 3165 47 3022 3169 51 3028 minecraft:andesite
+cmd fill 3145 29 3024 3151 31 3030 minecraft:andesite
+cmd fill 3128 48 3016 3132 54 3020 minecraft:andesite
+cmd fill 3131 44 3022 3135 46 3026 minecraft:andesite
+cmd fill 3110 32 3018 3116 36 3024 minecraft:andesite
+cmd fill 3106 32 3019 3110 34 3027 minecraft:andesite
+cmd fill 3186 30 3036 3192 32 3040 minecraft:andesite
+cmd fill 3128 36 3024 3136 40 3032 minecraft:andesite
+cmd fill 3177 45 3043 3183 51 3049 minecraft:andesite
+cmd fill 3163 42 3009 3169 48 3013 minecraft:tuff
+cmd fill 3136 35 2995 3140 41 2999 minecraft:tuff
+cmd fill 3100 47 3011 3106 53 3015 minecraft:tuff
+cmd fill 3093 43 3030 3097 45 3036 minecraft:tuff
+cmd fill 3163 39 3017 3169 43 3025 minecraft:tuff
+cmd fill 3131 39 3018 3135 43 3026 minecraft:tuff
+cmd fill 3131 44 2996 3139 50 3004 minecraft:tuff
+cmd fill 3093 27 2997 3101 33 3005 minecraft:tuff
+cmd fill 3173 47 3014 3179 53 3022 minecraft:tuff
+cmd fill 3124 40 3029 3130 48 3035 minecraft:air
+cmd fill 3115 40 3027 3123 48 3033 minecraft:air
+cmd fill 3120 41 3021 3130 48 3029 minecraft:air
+cmd fill 3124 40 3021 3130 45 3027 minecraft:air
+cmd fill 3118 39 3023 3128 45 3029 minecraft:air
+cmd fill 3117 39 3024 3129 44 3036 minecraft:air
+cmd fill 3120 40 3024 3128 46 3034 minecraft:air
+cmd fill 3113 40 3027 3121 47 3033 minecraft:air
+cmd fill 3109 40 3026 3119 47 3032 minecraft:air
+cmd fill 3111 39 3021 3117 45 3029 minecraft:air
+cmd fill 3122 40 3030 3128 47 3042 minecraft:air
+cmd fill 3114 41 3020 3122 47 3028 minecraft:air
+cmd fill 3109 40 3026 3119 45 3036 minecraft:air
+cmd fill 3117 40 3032 3123 45 3040 minecraft:air
+cmd fill 3124 40 3026 3130 47 3032 minecraft:air
+cmd fill 3122 40 3022 3128 48 3028 minecraft:air
+cmd fill 3111 40 3024 3119 47 3036 minecraft:air
+cmd fill 3110 40 3022 3116 46 3028 minecraft:air
+cmd fill 3118 39 3023 3124 47 3029 minecraft:air
+cmd fill 3117 40 3025 3127 46 3035 minecraft:air
+cmd fill 3107 40 3024 3119 47 3034 minecraft:air
+cmd fill 3112 40 3021 3118 47 3031 minecraft:air
+cmd fill 3111 41 3023 3119 46 3031 minecraft:air
+cmd fill 3121 40 3024 3131 47 3030 minecraft:air
+cmd fill 3113 40 3023 3121 47 3033 minecraft:air
+cmd fill 3117 40 3025 3123 46 3035 minecraft:air
+cmd fill 3112 40 3023 3128 45 3037 minecraft:air
+cmd fill 3128 40 3027 3128 44 3033 minecraft:air
+cmd fill 3129 39 3027 3129 44 3033 minecraft:air
+cmd fill 3129 41 3034 3131 43 3034 minecraft:air
+cmd fill 3130 39 3028 3130 43 3032 minecraft:air
+cmd fill 3130 40 3033 3130 42 3033 minecraft:air
+cmd fill 3131 39 3028 3131 43 3032 minecraft:air
+cmd fill 3131 40 3033 3133 42 3033 minecraft:air
+cmd fill 3132 39 3028 3132 44 3032 minecraft:air
+cmd fill 3132 40 3027 3134 43 3027 minecraft:air
+cmd fill 3133 39 3027 3133 45 3033 minecraft:air
+cmd fill 3134 39 3029 3134 45 3033 minecraft:air
+cmd fill 3135 39 3028 3135 44 3034 minecraft:air
+cmd fill 3136 40 3028 3136 46 3034 minecraft:air
+cmd fill 3137 40 3030 3137 46 3034 minecraft:air
+cmd fill 3137 42 3029 3137 45 3029 minecraft:air
+cmd fill 3138 40 3029 3138 44 3035 minecraft:air
+cmd fill 3139 40 3030 3139 44 3034 minecraft:air
+cmd fill 3139 41 3035 3139 43 3035 minecraft:air
+cmd fill 3140 40 3029 3140 46 3035 minecraft:air
+cmd fill 3141 40 3029 3141 44 3035 minecraft:air
+cmd fill 3142 40 3029 3142 44 3035 minecraft:air
+cmd fill 3143 39 3029 3143 45 3035 minecraft:air
+cmd fill 3143 41 3036 3143 44 3036 minecraft:air
+cmd fill 3144 39 3029 3144 43 3035 minecraft:air
+cmd fill 3145 39 3028 3145 45 3034 minecraft:air
+cmd fill 3145 41 3027 3146 44 3027 minecraft:air
+cmd fill 3146 39 3028 3146 44 3034 minecraft:air
+cmd fill 3147 39 3029 3147 44 3033 minecraft:air
+cmd fill 3148 39 3028 3148 44 3034 minecraft:air
+cmd fill 3148 41 3035 3150 43 3035 minecraft:air
+cmd fill 3149 39 3028 3149 43 3034 minecraft:air
+cmd fill 3150 39 3028 3150 44 3034 minecraft:air
+cmd fill 3151 39 3027 3151 45 3033 minecraft:air
+cmd fill 3152 39 3029 3152 45 3033 minecraft:air
+cmd fill 3153 39 3028 3153 43 3034 minecraft:air
+cmd fill 3153 41 3027 3154 42 3027 minecraft:air
+cmd fill 3154 39 3029 3154 44 3033 minecraft:air
+cmd fill 3154 40 3034 3156 43 3034 minecraft:air
+cmd fill 3155 39 3029 3155 44 3033 minecraft:air
+cmd fill 3156 39 3028 3156 44 3034 minecraft:air
+cmd fill 3157 40 3030 3157 46 3034 minecraft:air
+cmd fill 3157 41 3029 3157 45 3029 minecraft:air
+cmd fill 3158 40 3029 3158 44 3033 minecraft:air
+cmd fill 3159 40 3028 3159 44 3034 minecraft:air
+cmd fill 3160 40 3029 3160 46 3035 minecraft:air
+cmd fill 3161 40 3030 3161 45 3034 minecraft:air
+cmd fill 3162 40 3030 3162 44 3034 minecraft:air
+cmd fill 3163 40 3030 3163 44 3036 minecraft:air
+cmd fill 3163 41 3029 3163 43 3029 minecraft:air
+cmd fill 3164 39 3029 3164 45 3035 minecraft:air
+cmd fill 3164 40 3036 3164 44 3036 minecraft:air
+cmd fill 3165 39 3030 3165 45 3034 minecraft:air
+cmd fill 3166 39 3030 3166 45 3034 minecraft:air
+cmd fill 3167 39 3029 3167 43 3035 minecraft:air
+cmd fill 3168 39 3030 3168 45 3034 minecraft:air
+cmd fill 3169 39 3030 3169 43 3034 minecraft:air
+cmd fill 3169 40 3035 3169 42 3035 minecraft:air
+cmd fill 3170 39 3029 3170 45 3035 minecraft:air
+cmd fill 3171 40 3030 3171 46 3036 minecraft:air
+cmd fill 3172 40 3029 3172 45 3035 minecraft:air
+cmd fill 3172 41 3036 3173 44 3036 minecraft:air
+cmd fill 3173 40 3030 3173 45 3034 minecraft:air
+cmd fill 3174 40 3030 3174 45 3034 minecraft:air
+cmd fill 3175 40 3030 3175 46 3034 minecraft:air
+cmd fill 3175 41 3035 3177 45 3035 minecraft:air
+cmd fill 3176 40 3030 3176 46 3034 minecraft:air
+cmd fill 3176 41 3029 3178 45 3029 minecraft:air
+cmd fill 3177 40 3030 3177 44 3036 minecraft:air
+cmd fill 3178 40 3030 3178 46 3036 minecraft:air
+cmd fill 3179 40 3030 3179 45 3034 minecraft:air
+cmd fill 3179 42 3029 3179 44 3029 minecraft:air
+cmd fill 3180 40 3030 3180 45 3034 minecraft:air
+cmd fill 3181 40 3029 3181 46 3035 minecraft:air
+cmd fill 3182 40 3030 3182 45 3034 minecraft:air
+cmd fill 3183 40 3029 3183 45 3035 minecraft:air
+cmd fill 3183 42 3028 3185 44 3028 minecraft:air
+cmd fill 3184 40 3030 3184 44 3034 minecraft:air
+cmd fill 3185 40 3029 3185 44 3035 minecraft:air
+cmd setblock 3145 39 3032 minecraft:cobblestone
+cmd setblock 3135 39 3032 minecraft:cobblestone
+cmd setblock 3183 40 3031 minecraft:cobblestone
+cmd setblock 3179 40 3030 minecraft:cobblestone
+cmd setblock 3169 39 3030 minecraft:cobblestone
+cmd setblock 3162 40 3030 minecraft:cobblestone
+cmd setblock 3156 39 3031 minecraft:cobblestone
+cmd setblock 3129 39 3032 minecraft:cobblestone
+cmd setblock 3152 39 3032 minecraft:cobblestone
+cmd setblock 3144 39 3032 minecraft:cobblestone
+cmd setblock 3154 39 3029 minecraft:cobblestone
+cmd setblock 3166 39 3033 minecraft:cobblestone
+cmd setblock 3148 39 3030 minecraft:cobblestone
+cmd setblock 3183 40 3033 minecraft:cobblestone
+cmd setblock 3112 39 3024 minecraft:torch
+cmd setblock 3128 39 3036 minecraft:torch
+cmd setblock 3125 40 3022 minecraft:torch
+cmd setblock 3120 39 3030 minecraft:torch
+cmd setblock 3110 40 3032 minecraft:torch
+cmd setblock 3118 40 3022 minecraft:torch
+cmd setblock 3124 39 3034 minecraft:torch
+cmd setblock 3114 39 3028 minecraft:torch
+cmd setblock 3129 39 3028 minecraft:torch
+cmd setblock 3133 39 3032 minecraft:torch
+cmd setblock 3137 40 3030 minecraft:torch
+cmd setblock 3141 40 3034 minecraft:torch
+cmd setblock 3145 39 3029 minecraft:torch
+cmd setblock 3149 39 3033 minecraft:torch
+cmd setblock 3153 39 3029 minecraft:torch
+cmd setblock 3157 40 3034 minecraft:torch
+cmd setblock 3161 40 3030 minecraft:torch
+cmd setblock 3165 39 3034 minecraft:torch
+cmd setblock 3169 40 3030 minecraft:torch
+cmd setblock 3173 40 3034 minecraft:torch
+cmd setblock 3177 40 3031 minecraft:torch
+cmd setblock 3181 40 3034 minecraft:torch
+cmd setblock 3185 40 3030 minecraft:torch
+cmd kill @e[type=item]
+wait 40
+cmd tremor spawn 3110 38 3030
+cmd tremor ai off
+cmd gamemode creative
+cmd tp @s 3136.5 40 3031.5 90 18
+wait 100
+waitchunks
+log --- the ragged cave toward the chamber, no sleuths
+bench cave-empty 100
+log --- 128 sleuths: the scatter, then the frames
+cmd tremor sleuths 128
+bench cavescatter128 60
+wait 40
+bench cave128 200
+wait 220
+cmd tremor despawn all
+cmd forceload remove 3088 2988 3203 3071
+quit

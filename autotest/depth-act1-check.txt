@@ -1,0 +1,43 @@
+# The first act played through by the autopilot on normal (route seed 7): the creature swimming up from where the
+# player looks, its eye, its leaving; the route laid from where the player is, the first light far off; the chase to
+# the wall. A few shots along the way; the hunt's lines and its report are in the log.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-act1-check.txt
+cmd tremor status on
+render 10
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd difficulty normal
+cmd effect clear @s
+hud on
+cmd tremor depth seed 7
+cmd tremor depth autopilot flawless
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks
+look 180 0
+cmd tremor depth at 26
+wait 160
+screenshot a01_approach_34s
+wait 160
+screenshot a02_approach_42s
+wait 140
+screenshot a03_approach_49s
+wait 50
+screenshot a04_eye_52s
+wait 120
+screenshot a05_leaving_58s
+cmd tremor depth at 74
+waitfor 200 depth: ROUTE
+wait 20
+screenshot a06_first_light
+wait 100
+screenshot a07_swimming_to_it
+waitfor 600 depth: CHASE
+wait 60
+screenshot a08_in_shelter
+cmd tremor depth status
+waitfor 4000 depth: (TUNNELS|CAUGHT)
+screenshot a09_end
+wait 60
+quit

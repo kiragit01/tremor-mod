@@ -1,0 +1,60 @@
+# The wasteland's sky and the light over the abyss, checked by stills (seed 7): straight up (where the noon sun
+# stands), at the horizon and toward both ends of the sun's path, before the haze darkens and with the wall near: nothing in the
+# sky but the haze's tone and the petals. The light from the start point (about 170 blocks) and from the pool.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland-sky.txt
+cmd tremor status on
+render 14
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+hud off
+cmd tremor wasteland enter 7
+waitfor 200 wasteland: CALM
+cmd gamemode spectator
+cmd tp @s 0.5 66 -40.5 180 3
+# The wave and the light begin a moment after the calm; the light grows over two seconds.
+waitchunks
+wait 60
+screenshot l01_light_from_start
+look 180 -12
+wait 2
+screenshot l01b_light_from_start_higher
+# The haze has not darkened yet.
+look 0 -90
+wait 2
+screenshot s01_calm_up
+look 0 0
+wait 2
+screenshot s02_calm_horizon
+look -90 -40
+wait 2
+screenshot s03_calm_east
+look 90 -40
+wait 2
+screenshot s04_calm_west
+wait 60
+look 0 -90
+wait 2
+screenshot s05_near_up
+look 0 8
+wait 2
+screenshot s06_near_horizon_wall
+look 90 -40
+wait 2
+screenshot s07_near_west
+look 180 3
+wait 2
+screenshot s08_near_away
+wait 300
+cmd execute in tremor:wasteland run tp @s 0.5 67 -178.5 180 8
+waitchunks
+wait 40
+screenshot l02_light_from_pool
+cmd tp @s 0.5 67 -100.5 180 4
+wait 20
+screenshot l03_light_from_90
+cmd gamemode survival
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+hud on
+quit

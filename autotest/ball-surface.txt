@@ -1,0 +1,99 @@
+# 1126g (surface): the eye taken down through the oil's surface at the pool's middle a quarter block a frame (frames
+# s_<eye y*100>), looking out low over the rim, under the shader pack.
+# 1126c: the dark round ball fixed on screen by the creature's oil pools under a shader pack (the owner, 2026-11-22: always
+# where oil puddles are, a lair's after a loss and a generated one, at some spot a round ball shows, maybe only with
+# shaders; it keeps its place on the screen as the camera turns). A home lair's pool on a flat test bed, the camera
+# round it near and far, low and high, in it and looking away (frames p_), the hud off.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_shaders=true -Ptremor_autotest_script=ball-check.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd execute in minecraft:overworld run tp @s 700.5 110 700.5
+wait 60
+waitchunks
+cmd fill 670 90 670 730 99 730 minecraft:stone
+cmd fill 670 100 670 730 100 730 minecraft:grass_block
+cmd fill 670 101 670 730 115 730 minecraft:air
+cmd gamemode creative
+cmd tp @s 700.5 101 700.5 0 0
+wait 10
+cmd tremor lair make 11
+wait 40
+cmd tremor lair grow
+wait 40
+cmd tremor lair grow
+wait 100
+cmd gamerule sendCommandFeedback false
+cmd gamemode spectator
+hud off
+cmd tp @s 700.5 101.38 700.5 30 8
+wait 8
+screenshot s_10300
+cmd tp @s 700.5 101.13 700.5 30 8
+wait 8
+screenshot s_10275
+cmd tp @s 700.5 100.88 700.5 30 8
+wait 8
+screenshot s_10250
+cmd tp @s 700.5 100.63 700.5 30 8
+wait 8
+screenshot s_10225
+cmd tp @s 700.5 100.38 700.5 30 8
+wait 8
+screenshot s_10200
+cmd tp @s 700.5 100.13 700.5 30 8
+wait 8
+screenshot s_10175
+cmd tp @s 700.5 99.88 700.5 30 8
+wait 8
+screenshot s_10150
+cmd tp @s 700.5 99.63 700.5 30 8
+wait 8
+screenshot s_10125
+cmd tp @s 700.5 99.38 700.5 30 8
+wait 8
+screenshot s_10100
+cmd tp @s 700.5 99.13 700.5 30 8
+wait 8
+screenshot s_10075
+cmd tp @s 700.5 98.88 700.5 30 8
+wait 8
+screenshot s_10050
+cmd tp @s 700.5 98.63 700.5 30 8
+wait 8
+screenshot s_10025
+cmd tp @s 700.5 98.38 700.5 30 8
+wait 8
+screenshot s_10000
+cmd tp @s 700.5 98.13 700.5 30 8
+wait 8
+screenshot s_9975
+cmd tp @s 700.5 97.88 700.5 30 8
+wait 8
+screenshot s_9950
+cmd tp @s 700.5 97.63 700.5 30 8
+wait 8
+screenshot s_9925
+cmd tp @s 700.5 97.38 700.5 30 8
+wait 8
+screenshot s_9900
+cmd tp @s 700.5 97.13 700.5 30 8
+wait 8
+screenshot s_9875
+cmd tp @s 700.5 96.88 700.5 30 8
+wait 8
+screenshot s_9850
+cmd tp @s 700.5 96.63 700.5 30 8
+wait 8
+screenshot s_9825
+cmd tp @s 700.5 96.38 700.5 30 8
+wait 8
+screenshot s_9800
+quit

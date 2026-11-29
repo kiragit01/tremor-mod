@@ -45,6 +45,31 @@ class HollowFieldTest {
     }
 
     @Test
+    void theGroundKeepsStillRoundAnEventsPieceAndEasesBackInPastIt() {
+        double[] trap = {PLAYER.x() + 3.5, PLAYER.y(), PLAYER.z() + 0.5, 1.0};
+        HollowField plain = field(0.2, List.of());
+        HollowField still = new HollowField(P, PLAYER, ANCHOR, 0.2, TIME, List.of(), null, P.ringRadius() + P.follow(), 0,
+                trap);
+        Random random = new Random(7);
+        for (int i = 0; i < 3000; i++) {
+            double x = trap[0] + random.nextGaussian() * 3, y = trap[1] + random.nextGaussian() * 2;
+            double z = trap[2] + random.nextGaussian() * 3;
+            double d = distance(new Vec3(trap[0], trap[1], trap[2]), x, y, z);
+            if (d <= trap[3]) {
+                assertEquals(0, still.at(x, y, z), "nothing moves over the piece");
+            } else if (d >= trap[3] + HollowField.STILL_FADE) {
+                assertEquals(plain.at(x, y, z), still.at(x, y, z), 1e-12, "as ever past the patch");
+            } else {
+                assertTrue(Math.abs(still.at(x, y, z)) <= Math.abs(plain.at(x, y, z)) + 1e-12, "eased between");
+            }
+        }
+        assertEquals(1, HollowField.still(new double[0], 0, 0, 0), "no patches: all of it");
+        double[] two = {0, 0, 0, 1, 2.5, 0, 0, 1};
+        assertEquals(0, HollowField.still(two, 2.5, 0.5, 0), "the nearer patch counts");
+        assertEquals(0.5, HollowField.still(new double[]{0, 0, 0, 1}, 1 + HollowField.STILL_FADE / 2, 0, 0), 1e-12);
+    }
+
+    @Test
     void theGroundHeavesAroundThePlayerOnly() {
         HollowField f = field(0.2, List.of());
         Random random = new Random(5);

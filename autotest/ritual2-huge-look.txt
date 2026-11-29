@@ -1,0 +1,73 @@
+# The look of a huge tremor (NeoForge only): one tremor grown to the mass of sixteen by /tremor ritual mass on a
+# flattened field, seen standing from high above, from the side and from close (s), with the copies tinted (t), then
+# crawling forty blocks across the view with the pops counted (m, every 4 ticks), and at mass 6 and 10 for the way
+# there (g). Then the same on rough natural ground beside the field (n).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=ritual2-huge-look.txt
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 300.5 240.0 -880.5 0 70
+wait 100
+waitchunks
+cmd fill 220 190 -960 380 199 -800 minecraft:stone
+cmd fill 220 200 -960 380 200 -800 minecraft:grass_block
+cmd fill 220 201 -960 380 222 -800 minecraft:air
+cmd fill 220 223 -960 380 250 -800 minecraft:air
+cmd kill @e[type=item]
+config ambush.enabled false
+config spawn.baseChance 0
+config spawn.giveWayDistance 0
+hud off
+cmd tremor spawn 300 200 -880 add
+cmd execute positioned 300 201 -880 run tremor ai off
+cmd execute positioned 300 201 -880 run tremor stage hunting
+cmd execute positioned 300 201 -880 run tremor hold on
+log --- g: growing: mass 6, then 10
+cmd tp @s 300.5 206.0 -856.5 180 12
+cmd execute positioned 300 201 -880 run tremor ritual mass 6
+wait 70
+screenshot g06
+cmd execute positioned 300 201 -880 run tremor ritual mass 10
+wait 70
+screenshot g10
+log --- s: mass 16, standing
+cmd execute positioned 300 201 -880 run tremor ritual mass 16
+wait 70
+screenshot s-side
+cmd tp @s 300.5 203.0 -866.5 180 0
+wait 10
+screenshot s-close
+cmd tp @s 318.5 212.0 -862.5 135 22
+wait 10
+screenshot s-corner
+cmd tp @s 300.5 236.0 -880.5 180 90
+wait 10
+screenshot s-above
+wait 80
+screenshot s-above-later
+tint on
+wait 5
+screenshot t-above
+cmd tp @s 300.5 206.0 -856.5 180 12
+wait 10
+screenshot t-side
+tint off
+log --- m: mass 16 crawling across the view
+cmd tp @s 330.5 210.0 -900.5 90 14
+wait 20
+pops on
+every 4 m
+cmd execute positioned 300 201 -880 run tremor goto 300 200 -922
+wait 320
+every 0 -
+pops off
+cmd tremor info
+cmd tremor despawn all
+quit
+

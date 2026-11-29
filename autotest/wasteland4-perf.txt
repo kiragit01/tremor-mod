@@ -1,0 +1,82 @@
+# The wasteland's frame times (proto/wasteland4): frame ms over each stretch, its worst frames and what the renderer
+# built and spent (the bench lines: copies, vertices, columns, and the parts ground / heights / bakes / pick / trim /
+# seams / emit). Seed 3, render distance 12 (the autotest's), unlimited fps.
+# A. a creative camera standing on the plain, facing the wave as it rises out of the haze 200 blocks off, comes on and
+#    passes over it, then facing the way it rolls on to the lake; B. the same camera on the beach inside the ring,
+#    the ring risen round it, looking four ways; C. a survival player on that beach once the ring has closed (the beach
+#    rule: the oil should take them, then the lake's sinking, on into the Depth); D. the sprint-jump autopilot's run
+#    on normal, as it is played, the wave behind, the ring rising round the lake as the runner comes into the oil.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland4-perf.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+cmd gamerule sendCommandFeedback true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor depth autopilot off
+hud off
+log --- A. the wave rising, coming on and passing over a camera
+cmd gamemode creative
+cmd tremor wasteland enter 3 depth
+waitfor 300 wasteland: CALM
+waitchunks
+look 115.6 4
+bench A-calm 100
+cmd tp @s ~41 ~3 ~
+waitfor 100 wasteland: WAVE
+look 115.6 4
+bench A-rise 200
+screenshot A_rise
+bench A-approach 200
+screenshot A_approach
+bench A-pass 300
+screenshot A_pass
+look -64.4 4
+bench A-onward 300
+screenshot A_onward
+log --- B. the camera on the beach inside the ring
+cmd tremor wasteland beach
+wait 40
+look 115.6 2
+bench B-ring-near 200
+screenshot B_ring_near
+look 25.6 2
+bench B-ring-side 200
+screenshot B_ring_side
+look -64.4 2
+bench B-lake 200
+screenshot B_lake
+look -154.4 2
+bench B-ring-other-side 200
+screenshot B_ring_other
+log --- C. a survival player on the beach once the ring has closed
+look 115.6 55
+every 10 beach_
+cmd gamemode survival
+# The beach's cell turns to the oil's bed in the stain's first tick: BORDER and SINKING come before a waitfor on the
+# next line could start; the Depth's arrival comes after the sinking.
+waitfor 400 depth: VOID
+wait 40
+every 0 -
+cmd gamemode creative
+cmd tremor wasteland leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+wait 60
+log --- D. the sprint-jump autopilot's run on normal
+cmd gamemode survival
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd tremor depth autopilot jump
+cmd tremor wasteland enter 3
+waitfor 300 wasteland: CALM
+waitfor 900 wasteland: WAVE
+bench D-run-0-10s 200
+bench D-run-10-20s 200
+screenshot D_run
+bench D-run-20-30s 200
+screenshot D_lake
+bench D-run-30-40s 200
+cmd tremor depth autopilot off
+wait 20
+quit

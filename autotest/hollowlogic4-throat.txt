@@ -1,0 +1,153 @@
+# proto/hollowlogic4, second run: on the surface the seam's test command in both looks in a cleared space, cut with a
+# sword (m_); then a hollow with only the throat: open from two steps before it (t1), a jump there: it hears it and
+# shuts (t2), pressed against it shut, straight, left, right, up, down and from behind in third person (t3, the
+# player's position printed), quiet: it opens again (t4), sneaked through (t5, the position printed), and a walk by
+# it: its steps heard (t6).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowlogic4-throat.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud off
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd give @s minecraft:iron_sword
+log --- the seam's test command, in a cleared space
+cmd tp @s ~ ~ ~ 0 8
+cmd fill ~-5 ~ ~1 ~5 ~6 ~8 minecraft:air
+cmd fill ~-5 ~-1 ~1 ~5 ~-1 ~8 minecraft:stone
+wait 30
+cmd tremor hollow cut test 2 3 old
+wait 30
+screenshot m1_old_2x3
+cmd tp @s ~ ~ ~ -7 8
+wait 4
+hold attack 2
+wait 20
+cmd tp @s ~ ~ ~ 14 8
+wait 4
+hold attack 2
+wait 20
+cmd tp @s ~ ~ ~ 0 8
+wait 4
+hold attack 2
+wait 40
+screenshot m2_old_2x3_cut
+cmd tremor hollow cut test 2 3 flat
+wait 30
+screenshot m3_flat_2x3
+cmd tp @s ~ ~ ~ -7 8
+wait 4
+hold attack 2
+wait 20
+cmd tp @s ~ ~ ~ 14 8
+wait 4
+hold attack 2
+wait 20
+cmd tp @s ~ ~ ~ 0 8
+wait 4
+hold attack 2
+wait 40
+screenshot m4_flat_2x3_cut
+cmd tp @s ~ ~ ~ 0 -14
+cmd tremor hollow cut test 6 4 old
+wait 30
+screenshot m5_old_6x4
+cmd tremor hollow cut test 6 4 flat
+wait 30
+screenshot m6_flat_6x4
+cmd tremor hollow cut test 1 2 old
+cmd tp @s ~ ~ ~ 0 12
+wait 30
+screenshot m7_old_1x2
+cmd tremor hollow cut test 1 2 flat
+wait 30
+screenshot m8_flat_1x2
+cmd tremor hollow cut clear
+cmd effect give @s minecraft:resistance 600 4 true
+cmd tremor hollow events force throat
+log --- a hollow with the throat alone
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+log --- t1: open, two steps before it
+cmd tremor hollow events go 1 answer 2
+cmd tremor hollow events face 1 answer
+cmd tp @s ~ ~ ~ ~ 5
+wait 60
+screenshot t1_open
+cmd data get entity @s Pos
+log --- t2: a jump two steps before it: it hears and shuts
+hold jump 2
+wait 30
+screenshot t2_shut
+cmd tremor hollow events
+log --- t3: pressed against it shut
+hold forward 30
+wait 4
+cmd data get entity @s Pos
+screenshot t3_pressed
+cmd tp @s ~ ~ ~ ~45 ~
+wait 3
+screenshot t3_pressed_left
+cmd tp @s ~ ~ ~ ~-90 ~
+wait 3
+screenshot t3_pressed_right
+cmd tp @s ~ ~ ~ ~45 -40
+wait 3
+screenshot t3_pressed_up
+cmd tp @s ~ ~ ~ ~ 45
+wait 3
+screenshot t3_pressed_down
+cmd tp @s ~ ~ ~ ~ 5
+view back 2
+wait 4
+screenshot t3_pressed_behind
+view first
+cmd tremor hollow events
+log --- t4: quiet five seconds: it opens again
+wait 140
+screenshot t4_open_again
+cmd tremor hollow events
+log --- t5: sneaked through
+hold forward+sneak 90
+wait 10
+cmd data get entity @s Pos
+cmd tremor hollow events
+log --- t6: walking two steps before it: its steps heard
+cmd tremor hollow events go 1 answer 2
+cmd tremor hollow events face 1 answer
+wait 120
+hold back 12
+wait 30
+cmd tremor hollow events
+cmd tremor hollow events go 1 answer 2
+cmd tremor hollow events face 1 answer
+wait 140
+hold left 10
+hold right 10
+wait 30
+screenshot t6_after_steps
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60

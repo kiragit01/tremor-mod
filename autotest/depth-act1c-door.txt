@@ -1,0 +1,106 @@
+# The first shelter's door seen from the side one comes from (third pass; the critic's C1: a newcomer swimming
+# straight at its light met a closed lump and drowned looking for the way in underneath). On normal, route seed 7,
+# visibility 48, eaten skin, at the game's own brightness. The autopilot as a newcomer who knows nothing of the door
+# (autopilot naive): straight at the first shelter's light from where the route is laid, stopping beside it.
+#   na  from the eyes on the way, a frame every 0.3 s
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-act1c-door.txt
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd difficulty normal
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+hud off
+cmd tremor depth seed 7
+cmd tremor depth autopilot off
+cmd tremor depth film camera off
+cmd tremor depth film light 0
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks
+cmd tremor depth quiet on
+cmd tremor depth at 79
+cmd effect give @s minecraft:water_breathing 120 0 true
+cmd tremor depth quiet off
+cmd tremor depth autopilot naive
+wait 4
+cmd tick rate 5
+screenshot na000
+wait 6
+screenshot na001
+wait 6
+screenshot na002
+wait 6
+screenshot na003
+wait 6
+screenshot na004
+wait 6
+screenshot na005
+wait 6
+screenshot na006
+wait 6
+screenshot na007
+wait 6
+screenshot na008
+wait 6
+screenshot na009
+wait 6
+screenshot na010
+wait 6
+screenshot na011
+wait 6
+screenshot na012
+wait 6
+screenshot na013
+wait 6
+screenshot na014
+wait 6
+screenshot na015
+wait 6
+screenshot na016
+wait 6
+screenshot na017
+wait 6
+screenshot na018
+wait 6
+screenshot na019
+wait 6
+screenshot na020
+wait 6
+screenshot na021
+wait 6
+screenshot na022
+wait 6
+screenshot na023
+wait 6
+screenshot na024
+wait 6
+screenshot na025
+wait 6
+screenshot na026
+wait 6
+screenshot na027
+wait 6
+screenshot na028
+wait 6
+screenshot na029
+wait 6
+screenshot na030
+wait 6
+screenshot na031
+wait 6
+screenshot na032
+wait 6
+screenshot na033
+wait 6
+screenshot na034
+wait 6
+cmd tick rate 20
+cmd tremor depth autopilot off
+cmd tremor depth leave
+wait 80
+cmd gamerule sendCommandFeedback true
+quit

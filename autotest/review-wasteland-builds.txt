@@ -1,0 +1,42 @@
+# The trial's heavy builds and the server's ticks over them (the bench's "server" line), for the review
+# (proto/review-wasteland): no tick should come near 50 ms. A creative camera on seed 3 (the wave takes nobody):
+# A. the wasteland entered and the wave started at once: the way out built (its log line tells over how many ticks);
+# B. entered again in the same session: the slot's last way out put back under the black of the arrival;
+# C. the belly's ending by command (the store empty: old caches only): its shore built under the black.
+# Run twice on the same world for the worst cases: the second launch's way out forms where the first one's pool lies
+# (no longer remembered after a restart) and its shore over the first one's drained bed.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=review-wasteland-builds.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode creative
+log --- A. the way out built
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitchunks
+cmd tp @s ~41 ~3 ~
+bench A-way-out 100
+wait 300
+cmd tremor wasteland leave
+wait 60
+log --- B. entered again: the last way out put back under the black
+cmd tremor wasteland enter 3
+bench B-entry 100
+wait 20
+cmd tremor wasteland leave
+wait 60
+log --- C. the belly's shore by command
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+wait 40
+cmd tremor belly clear
+cmd tremor belly ending seed 7
+cmd tremor belly ending
+bench C-shore-built 160
+wait 40
+cmd tremor belly ending leave
+waitfor 400 belly: DONE
+wait 20
+quit

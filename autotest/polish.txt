@@ -1,0 +1,103 @@
+# proto/polish: the thumper's ring and chips and the geophone hearing, then the Depth's tunnels. A column (a node in the
+# grass, the thumper, the geophone on top) powered by the geophone hearing a tremor 14 blocks off with its AI off:
+# films of the blows from 8 blocks by day (far_day), from 3.5 blocks by day (close_day) and by night with the geophone
+# against the sky (close_night). Then the tunnels alone on easy, seed 2: a crack in the roof called two cells ahead
+# (seep*: no ink out of it), the first pocket's springs from two blocks off (pb*); and again with the pilot, the plain
+# lamp already in hand, into the lamp room to the barrel (barrel*: a few frames show it open, its lamp, cobwebs, bones).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=polish.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback false
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doWeatherCycle false
+cmd weather clear
+cmd time set 6000
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+config ambush.enabled false
+config spawn.baseChance 0
+config spawn.giveWayDistance 0
+cmd gamemode spectator
+cmd tp @s 300.5 212.0 -890.5 180 38
+wait 40
+waitchunks
+cmd fill 280 194 -920 320 198 -880 minecraft:stone
+cmd fill 280 199 -920 320 199 -880 minecraft:grass_block
+cmd fill 280 200 -920 320 215 -880 minecraft:air
+wait 5
+hud off
+log --- the column, heard: the geophone powers the thumper
+cmd setblock 300 199 -898 tremor:node
+cmd setblock 300 200 -898 tremor:thumper
+cmd setblock 300 201 -898 tremor:geophone
+wait 5
+cmd tremor spawn 300 200 -884 add
+cmd tremor ai off
+wait 60
+log --- films
+cmd tp @s 303.5 200.0 -890.1
+lookat 300.5 200.6 -897.5
+wait 3
+every 1 far_day
+wait 92
+every 0 -
+cmd tp @s 302.0 199.4 -894.3
+lookat 300.5 200.75 -897.5
+wait 3
+every 1 close_day
+wait 50
+every 0 -
+cmd time set 18000
+wait 10
+every 1 close_night
+wait 50
+every 0 -
+cmd tremor despawn all
+cmd time set 6000
+log --- the tunnels on easy, seed 2: a crack called two cells ahead (no ink)
+cmd difficulty easy
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tremor depth autopilot off
+cmd tremor depth tunnels 2
+wait 40
+waitchunks
+cmd tremor depth breathe 120
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth way 12
+look 180 0
+wait 30
+cmd tremor depth seep
+every 2 seep
+wait 70
+every 0 -
+log --- the first pocket's springs, two blocks ahead
+cmd tremor depth way 28
+look 180 -15
+wait 5
+every 1 pb
+wait 80
+every 0 -
+cmd tremor depth way 22
+look 180 0
+wait 15
+screenshot pb_far
+cmd tremor depth leave
+wait 60
+log --- again, the pilot into the lamp room: the barrel opened (its lamp taken)
+cmd tremor depth tunnels 2
+wait 40
+waitchunks
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth pilot
+every 1 barrel
+wait 240
+every 0 -
+cmd tremor depth pilot
+cmd tremor depth leave
+wait 40
+quit

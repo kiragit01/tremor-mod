@@ -1,0 +1,93 @@
+# 1126a: the lair's veins seen from the surface (the owner, 2026-11-26: at times the whole vein render is gone while the
+# black stain stays). A lair on the lairlook test bed (seed 21, mouth 545 101 610); the camera on the surface round the
+# mouth, low and high, near and far, and walked past it (frames w_ a few ticks apart), the hud off. Then the raid's bar
+# 3 px lower (frames b_, a third of its breath apart: its title must stay clear of the screen's top).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=veins-surface.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+cmd effect give @s minecraft:night_vision infinite 0 true
+hud off
+cmd tp @s 545.5 104 600.5 facing 545.5 99 610.5
+wait 80
+screenshot s_low
+cmd tp @s 541.5 102.6 606.5 facing 545.5 98 610.5
+wait 40
+screenshot s_rim
+cmd tp @s 538.5 108 603.5 facing 545.5 99 610.5
+wait 40
+screenshot s_up6
+cmd tp @s 536.5 114 601.5 facing 545.5 99 610.5
+wait 40
+screenshot s_up12
+cmd tp @s 530.5 102.6 595.5 facing 545.5 99 610.5
+wait 40
+screenshot s_far
+cmd tp @s 534.5 104 610.5 facing 545.5 99 610.5
+wait 30
+screenshot w_0
+cmd tp @s 535.5 104 609.5 facing 545.5 99 610.5
+wait 3
+screenshot w_1
+cmd tp @s 536.5 104 608.5 facing 545.5 99 610.5
+wait 3
+screenshot w_2
+cmd tp @s 537.5 104 607.5 facing 545.5 99 610.5
+wait 3
+screenshot w_3
+cmd tp @s 538.5 105 606.5 facing 545.5 99 610.5
+wait 3
+screenshot w_4
+cmd tp @s 539.5 106 605.5 facing 545.5 99 610.5
+wait 3
+screenshot w_5
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+cmd tremor worldlair go
+hud on
+wait 40
+cmd tp @s 651.5 52 626.5 facing 648.4 53.8 629.8
+cmd tremor worldlair raid
+wait 60
+screenshot b_0
+wait 17
+screenshot b_1
+wait 17
+screenshot b_2
+wait 16
+screenshot b_3

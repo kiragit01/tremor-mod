@@ -1,0 +1,108 @@
+# The big review of the hollow (proto/review-hollow, 2026-11-28), third run: the twin behind the veil, and the cost of
+# the events' parts standing and walking, in real hollows of the default world (seed 1337), the hollow's own light,
+# survival, the HUD off.
+# 1, 2. twins wall, twice (a hollow whose rock takes no niche lays the twin apart instead: `tremor hollow events` says
+#    which): the twin through the veil from the way's mouth, walking (10 ticks after standing there: the eyes not yet
+#    open) and standing (w<n>_twin_walk, w<n>_twin_still), and the veil faced (w<n>_veil).
+# 3. throat, plate, overgrown: bench standing at the plate and at the overgrown passage's plug (the eyes open), and
+#    walking along the overgrown passage's way past its boils to its plug (the eyes shut), unlimited frame rate.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=review-hollow3.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud off
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+log --- hollow 1 of 3: twins wall
+cmd tremor hollow events force twins
+cmd tremor hollow events twins wall
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 100
+cmd tremor hollow events go 1 answer 0
+cmd tremor hollow events face 1 answer
+wait 10
+screenshot w1_twin_walk
+wait 60
+screenshot w1_twin_still
+cmd tremor hollow events face 1 veil
+wait 10
+screenshot w1_veil
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+log --- hollow 2 of 3: twins wall
+cmd tremor hollow events force twins
+cmd tremor hollow events twins wall
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 100
+cmd tremor hollow events go 1 answer 0
+cmd tremor hollow events face 1 answer
+wait 10
+screenshot w2_twin_walk
+wait 60
+screenshot w2_twin_still
+cmd tremor hollow events face 1 veil
+wait 10
+screenshot w2_veil
+cmd tremor hollow events twins draw
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+cmd clear @s
+log --- hollow 3 of 3: throat, plate, overgrown; the parts' cost
+cmd tremor hollow events force throat plate overgrown
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 100
+fps 260
+cmd tremor hollow events go 2 sense 1
+cmd tremor hollow events face 2 answer
+wait 40
+bench plate 200
+cmd tremor hollow events go 3 answer 2
+cmd tremor hollow events face 3 answer
+wait 40
+bench plug 200
+cmd tremor hollow events go 3 sense 12
+wait 20
+cmd tremor hollow events glide 3 -12 10
+bench walk 100
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 40

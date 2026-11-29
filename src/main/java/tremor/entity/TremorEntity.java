@@ -6,9 +6,11 @@ import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import tremor.core.behavior.DespawnClock;
+import tremor.core.behavior.Mass;
 import tremor.core.behavior.Stage;
 import tremor.core.math.Vec3;
 import tremor.core.motion.Crawler;
+import tremor.core.shape.BumpParams;
 import tremor.core.shape.BumpShape;
 
 import java.util.Locale;
@@ -58,6 +60,40 @@ public final class TremorEntity {
     private boolean leaving;
     private boolean absorbed;
     private final DespawnClock despawnClock;
+    /** How many tremors it is ({@link Mass}): 1 until it joins with another. Saved. */
+    private int mass = 1;
+    /** The mass its hill is drawn at, easing from {@link #massFrom} to {@link #massTo} since {@link #massSince}. */
+    private double shownMass = 1, massFrom = 1, massTo = 1;
+    private long massSince;
+    /** How long that easing takes (game ticks): {@link Mass#FLOW_TICKS} unless {@link #easeMass} was told another. */
+    private int massTicks = Mass.FLOW_TICKS;
+    /**
+     * Shared by tremors that divided from one another (the instance of the first that divided), 0 for none: they are
+     * one being and do not keep apart (Joining). Saved.
+     */
+    private int brood;
+    /**
+     * Let out of a trap's node (a burst or a spill, {@link Traps}): a cleansed place does not send it away (the owner,
+     * 2026-11-22: those let out of a node by a lair he had won sank away at once). Saved.
+     */
+    private boolean released;
+    /**
+     * Came up by itself while the entity was young (spawn.smoothStart, {@code tremor.spawn.NaturalSpawner#reluctance}):
+     * reluctant to climb, it hears what is above the height the entity has risen to only faintly. Saved.
+     */
+    private boolean young;
+    /**
+     * The huge tremor that emitted it, as its police ({@link Police}), 0 for none; set back to 0 once that one is gone,
+     * and it is an ordinary tremor. Saved.
+     */
+    private int parent;
+    /** Game time since which it has been calm (DORMANT and free), or -1; it divides after a while (Joining). Not saved. */
+    long calmSince = -1;
+    /**
+     * Its top speed while it flows into another (blocks a second, Joining): so slow that it arrives as its hill is
+     * gone, never sooner, else the two hills stack into a tower. Not saved.
+     */
+    double speedCap = Double.POSITIVE_INFINITY;
 
     /**
      * A new entity standing at {@code position} (a surface voxel centre) with the surface normal there.
@@ -188,6 +224,91 @@ public final class TremorEntity {
         this.absorbed = absorbed;
     }
 
+    /** How many tremors it is, at least 1 ({@link Mass}). */
+    public int mass() {
+        return mass;
+    }
+
+    /** Sets how many tremors it is (at least 1); its hill does not change size until {@link #easeMass} says so. */
+    public void setMass(int mass) {
+        this.mass = Math.max(1, mass);
+    }
+
+    /** {@link #brood}: 0 for a tremor that never divided from another. */
+    public int brood() {
+        return brood;
+    }
+
+    public void setBrood(int brood) {
+        this.brood = brood;
+    }
+
+    /** {@link #released}. */
+    public boolean released() {
+        return released;
+    }
+
+    public void setReleased(boolean released) {
+        this.released = released;
+    }
+
+    /** {@link #young}. */
+    public boolean young() {
+        return young;
+    }
+
+    public void setYoung(boolean young) {
+        this.young = young;
+    }
+
+    /** {@link #parent}: 0 for a tremor that is nobody's police. */
+    public int parent() {
+        return parent;
+    }
+
+    public void setParent(int parent) {
+        this.parent = parent;
+    }
+
+    /** The mass its hill is drawn at now:a fraction while it grows or shrinks, 0 for one flowing into another. */
+    public double shownMass() {
+        return shownMass;
+    }
+
+    /**
+     * Its hill goes from the size of mass {@code from} to that of {@code to} over {@link Mass#FLOW_TICKS} from
+     * {@code now} (which may lie ahead: it keeps {@code from} until then), eased at both ends ({@link #tickMass}), so
+     * that it never jumps in size.
+     */
+    public void easeMass(double from, double to, long now) {
+        easeMass(from, to, now, Mass.FLOW_TICKS);
+    }
+
+    /** {@link #easeMass(double, double, long)} over {@code ticks} game ticks (the shards' ritual: they flow together fast). */
+    public void easeMass(double from, double to, long now, int ticks) {
+        massFrom = from;
+        massTo = to;
+        massSince = now;
+        massTicks = Math.max(1, ticks);
+        shownMass = from;
+    }
+
+    /** Moves the drawn mass on to game time {@code now}. */
+    public void tickMass(long now) {
+        shownMass = Mass.eased(massFrom, massTo, (now - massSince) / (double) massTicks);
+    }
+
+    /** Whether its hill is still growing or shrinking at game time {@code now}. */
+    public boolean massEasing(long now) {
+        return massFrom != massTo && now - massSince < massTicks;
+    }
+
+
+    /** The shape of its hill as the clients draw it: its parameters at its drawn mass ({@link Mass#shape}). */
+    public BumpParams shape() {
+        return Mass.shape(params.bumpParams(), shownMass);
+    }
+
     /** How long no player was near and nothing happened (SPEC 11); only used for a {@link #natural()} entity. */
     public DespawnClock despawnClock() {
         return despawnClock;
@@ -222,6 +343,11 @@ public final class TremorEntity {
         tag.putBoolean("absorbed", absorbed);
         tag.putDouble("despawnFar", despawnClock.farSeconds());
         tag.putDouble("despawnQuiet", despawnClock.quietSeconds());
+        tag.putInt("mass", mass);
+        tag.putInt("brood", brood);
+        tag.putBoolean("released", released);
+        tag.putBoolean("young", young);
+        tag.putInt("parent", parent);
         return tag;
     }
 
@@ -245,6 +371,14 @@ public final class TremorEntity {
         entity.absorbed = tag.getBoolean("absorbed");
         entity.setAnger(Float.isFinite(tag.getFloat("anger")) ? tag.getFloat("anger") : 0);
         entity.stage = parseStage(tag.getString("stage"));
+        // Saves before 1.5.0 have no mass: every tremor then was one. A load shows the whole mass at once, as the
+        // hill is not drawn before it.
+        entity.setMass(tag.contains("mass", Tag.TAG_INT) ? tag.getInt("mass") : 1);
+        entity.easeMass(entity.mass, entity.mass, 0);
+        entity.brood = tag.getInt("brood");
+        entity.released = tag.getBoolean("released");
+        entity.young = tag.getBoolean("young");
+        entity.parent = tag.getInt("parent");
         if (tag.contains("target", Tag.TAG_LONG)) {
             // Stage 1 saves have no kind: their targets came from /tremor goto.
             entity.setTarget(BlockPos.of(tag.getLong("target")), parseKind(tag.getString("targetKind")));

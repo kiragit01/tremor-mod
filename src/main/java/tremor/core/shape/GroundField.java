@@ -33,6 +33,16 @@ public interface GroundField {
     /** Displacement along the surface normal at the point. */
     double at(double x, double y, double z);
 
+    /**
+     * Whether {@link #at} can reach {@link BumpShape#RENDER_THRESHOLD} this frame at some point whose x and z lie
+     * within the box, at any height. Where it says no, the renderer leaves the columns out without working out their
+     * heights (below the threshold nothing is drawn), so it must never say no where the field may lift ground into
+     * sight; saying yes everywhere is always right.
+     */
+    default boolean mayRaise(double minX, double minZ, double maxX, double maxZ) {
+        return true;
+    }
+
     /** Upper bound of {@code |at(p)|} anywhere this frame. */
     double maxHeight();
 

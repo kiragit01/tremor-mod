@@ -1,0 +1,72 @@
+{
+  "variants": {
+    "pulse=0": [
+      {
+        "model": "tremor:block/lair_vein"
+      },
+      {
+        "model": "tremor:block/lair_vein",
+        "y": 90
+      },
+      {
+        "model": "tremor:block/lair_vein",
+        "y": 180
+      },
+      {
+        "model": "tremor:block/lair_vein",
+        "y": 270
+      }
+    ],
+    "pulse=1": [
+      {
+        "model": "tremor:block/lair_vein_lit"
+      },
+      {
+        "model": "tremor:block/lair_vein_lit",
+        "y": 90
+      },
+      {
+        "model": "tremor:block/lair_vein_lit",
+        "y": 180
+      },
+      {
+        "model": "tremor:block/lair_vein_lit",
+        "y": 270
+      }
+    ],
+    "pulse=2": [
+      {
+        "model": "tremor:block/lair_vein_dim"
+      },
+      {
+        "model": "tremor:block/lair_vein_dim",
+        "y": 90
+      },
+      {
+        "model": "tremor:block/lair_vein_dim",
+        "y": 180
+      },
+      {
+        "model": "tremor:block/lair_vein_dim",
+        "y": 270
+      }
+    ],
+    "pulse=3": [
+      {
+        "model": "tremor:block/lair_vein_lit"
+      },
+      {
+        "model": "tremor:block/lair_vein_lit",
+        "y": 90
+      },
+      {
+        "model": "tremor:block/lair_vein_lit",
+        "y": 180
+      },
+      {
+        "model": "tremor:block/lair_vein_lit",
+        "y": 270
+      }
+    ]
+  }
+}

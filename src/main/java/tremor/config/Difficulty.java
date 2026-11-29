@@ -168,4 +168,19 @@ public enum Difficulty {
                         + "ambush x%.2f, strikes x%.2f; a defeat %s", id(), hearing, anger, speed, spawns, moreTremors,
                 buildup, hollowTime, nodeDistance, closing, ambush, damage, what);
     }
+
+    /**
+     * The game's difficulty this level stands for, for the parts tuned by the game's own steps (the Depth, the
+     * wasteland's front, a lair raid's bite): calm as easy, normal as normal, hard and nightmare as hard; the game's
+     * peaceful ({@code game} 0) stays peaceful (the owner, 2026-11-28: those numbers follow the mod's difficulty, as
+     * the rest does: «верни эту привязку к настройкам мода»). {@code game} is the game's own difficulty id.
+     */
+    public int gameLevel(int game) {
+        // shortcut: nightmare plays these parts as hard; give them a fourth step if they should be harder there too
+        return game == 0 ? 0 : switch (this) {
+            case CALM -> 1;
+            case NORMAL -> 2;
+            case HARD, NIGHTMARE -> 3;
+        };
+    }
 }

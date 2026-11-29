@@ -1,0 +1,43 @@
+# The tunnels' air pockets found by their bubbles: the tunnels alone on easy, seed 2, the plain lamp held, at the
+# game's own brightness, all within the oil's first 15 seconds (it comes then). The first pocket stands over way
+# cell 30 at the end of a straight stretch from cell 12.
+# Frames pb<number>: from cell 12, the pocket 18 blocks ahead (two, a second apart); from cell 22, 8 blocks ahead;
+# from cell 28, the column two blocks ahead; from cell 29, looking up through the neck into the air.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=pocket-bubbles.txt
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd difficulty easy
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tremor depth autopilot off
+cmd tremor depth quiet on
+cmd tremor depth tunnels 2
+wait 40
+waitchunks
+hud off
+cmd tremor depth breathe 120
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth way 12
+look 180 0
+wait 60
+screenshot pb000
+wait 10
+screenshot pb001
+cmd tremor depth way 22
+wait 15
+screenshot pb002
+cmd tremor depth way 28
+look 180 -15
+wait 10
+screenshot pb003
+cmd tremor depth way 29
+look 180 -50
+wait 10
+screenshot pb004
+cmd tremor depth leave
+wait 40
+quit

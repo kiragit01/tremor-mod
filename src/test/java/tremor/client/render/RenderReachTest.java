@@ -166,6 +166,22 @@ class RenderReachTest {
         }
     }
 
+    @Test
+    void giantsAreCollectedAsFarAsTheyRise() {
+        // The benchmarks' giants (shape x8..x32, as high as hunting makes them, A up to 80): the reach, not the
+        // influence radius, sizes their collection, and they rise nowhere beyond it. Their "pot" (a wall at the foot)
+        // was not the collection's: it was the bakes' (DeformationRenderer).
+        for (int size : new int[] {8, 16, 32}) {
+            BumpParams p = DEFAULTS.scaled(size).withAmplitude(1.25 * size * DEFAULTS.amplitude());
+            double reach = RenderReach.reach(p);
+            assertTrue(reach < p.influenceRadius(), p + ": reach " + reach);
+            double radius = RenderReach.collectRadius(p, null, 1.5, 2.5, 0.5);
+            assertTrue(radius >= reach + 1.5 && radius < reach + 2.5, p + ": radius " + radius);
+            double farthest = farthestRaised(p, 1.2 * reach, 600);
+            assertTrue(farthest > 0.75 * reach && farthest <= reach, p + ": rises to " + farthest + " of " + reach);
+        }
+    }
+
     private static RippleParams randomRipple(Random random) {
         return new RippleParams(random.nextDouble() * 0.6, 1 + random.nextDouble() * 9, 0.5 + random.nextDouble() * 4,
                 1 + random.nextInt(4), 0.5 + random.nextDouble() * 4);
@@ -272,4 +288,29 @@ class RenderReachTest {
         assertEquals(Double.POSITIVE_INFINITY, RenderReach.room(new boolean[]{t, t, t, t, t, t, t, t, t}, 4), 0);
         assertEquals(Double.POSITIVE_INFINITY, RenderReach.room(new boolean[]{f, f, t, t, t, t, t, t, t}, 4), 0);
     }
+
+    @Test
+    void aBigBumpsHeadingTurnsOnlySoFarATick() {
+        Vec3 up = Vec3.UNIT_Y, east = new Vec3(1, 0, 0), north = new Vec3(0, 0, -1), west = new Vec3(-1, 0, 0);
+        double most = Math.PI / 30;
+        // Within reach it is there; else it has turned by exactly the most, the shorter way round.
+        Vec3 near = new Vec3(Math.cos(0.05), 0, Math.sin(0.05));
+        assertEquals(0, RenderReach.turned(east, near, up, most).distance(near), 1e-12);
+        Vec3 a = RenderReach.turned(east, north, up, most);
+        assertEquals(most, Math.acos(a.dot(east)), 1e-9);
+        assertTrue(a.dot(north) > 0, "toward the new heading");
+        assertEquals(1, a.length(), 1e-12);
+        assertEquals(0, a.dot(up), 1e-12);
+        // Right round: it gets there in thirty ticks, turning the whole way and never jumping.
+        Vec3 heading = east;
+        for (int tick = 0; tick < 30; tick++) {
+            Vec3 next = RenderReach.turned(heading, west, up, most);
+            assertTrue(Math.acos(Math.max(-1, Math.min(1, next.dot(heading)))) <= most + 1e-9);
+            heading = next;
+        }
+        assertEquals(0, heading.distance(west), 1e-9);
+        // A heading with a part along the normal is taken in the plane.
+        assertEquals(0, RenderReach.turned(east, new Vec3(0, 5, -1), up, 10).distance(north), 1e-12);
+    }
+
 }

@@ -1,0 +1,76 @@
+# exitstairs (2026-11-27): the way out after the Depth's tunnels after the owner's word on it: plain steps, the oil
+# painted on the cave's own rock in blots and puddles, breathing; the oil over the eyes coming a share a step stood on,
+# half on the last step but one and from there on by itself. One take from the player's eyes, a frame every 2 ticks
+# (x): the tunnels on easy (seed 5) moved along by command (/tremor depth way 173: the head out in the cave's pool, the
+# shore made ready), at the foot of the way out (/tremor depth climb) a still of the steps (y_foot), then up with the
+# game's keys: two steps or so, jumping in place on a step (the oil holds), a step on, jumping again, on up, half
+# way, the oil finishing by itself, the move under it, the shaft on the shore, climbed out onto the drained bed.
+# First a setblock of the old block's name shows it resolves to cobbled deepslate (the alias an old world loads by).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=exitstairs.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+render 12
+hud off
+cmd gamerule sendCommandFeedback false
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doMobSpawning false
+cmd time set 5000
+cmd weather clear
+cmd difficulty easy
+config spawn.baseChance 0
+config ambush.enabled false
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor belly clear
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd clear @s
+cmd tremor belly fill
+cmd tremor belly ending seed 5
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth autopilot off
+log --- an old world's tremor:oil_wall (the block is gone) loads as the cave's rock: the registry's alias
+cmd setblock 505 101 500 tremor:oil_wall
+cmd execute if block 505 101 500 minecraft:cobbled_deepslate run say oil_wall resolves to cobbled_deepslate
+cmd setblock 505 101 500 minecraft:air
+log --- the tunnels, seed 5, up the shaft by command
+cmd tremor depth tunnels 5
+waitfor 2400 depth: ROUTE
+waitchunks
+wait 20
+cmd tremor depth breathe 600
+cmd tremor depth way 24
+wait 40
+cmd tremor depth way 96
+wait 40
+cmd tremor depth way 173
+wait 12
+cmd tremor depth climb
+wait 40
+screenshot y_foot
+log --- up the steps, jumping in place on them
+every 2 x
+hold forward+jump 26
+hold jump 50
+hold forward+jump 12
+hold jump 40
+hold forward+jump 90
+log --- on the shore, up out of its shaft
+hold forward+jump 70
+wait 50
+every 0 x
+release
+log --- done
+cmd tremor belly ending leave
+waitfor 600 belly: HOME
+wait 20
+quit

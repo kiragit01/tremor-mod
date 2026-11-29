@@ -29,10 +29,15 @@ public final class NoticeMotion {
     public static Pose at(double t, double length, double clock) {
         double in = clamp(t / IN), out = clamp((t - length + OUT) / OUT);
         double alpha = Math.min(in * 1.5, 1) * (1 - clamp((out - 0.35) / 0.65));
-        double breath = BREATH * Math.sin(2 * Math.PI * clock / BREATH_TICKS);
+        double breath = breath(clock);
         // In it drops into place with a little spring past it; out the lift and the fall: 12t² - 7t.
         double dy = -DROP * (1 - backOut(in)) + 12 * out * out - 7 * out + breath;
         return new Pose(alpha, dy, 1 + POP * (1 - in) * (1 - in));
+    }
+
+    /** How far a notice breathes up and down at {@code clock} (pixels): the raid's bar breathes so too. */
+    public static double breath(double clock) {
+        return BREATH * Math.sin(2 * Math.PI * clock / BREATH_TICKS);
     }
 
     /** Eases out past the end and back (a spring): 0 at 0, 1 at 1, a little over 1 between. */

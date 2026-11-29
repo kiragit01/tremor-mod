@@ -52,7 +52,8 @@ public final class HollowSink {
      */
     private static double quicksand(LocalPlayer player) {
         tremor.network.TremorAwakeningPayload ambush = tremor.client.awakening.ClientAwakening.state();
-        if (ambush == null || !ambush.ambush() || ambush.phase() != tremor.network.TremorAwakeningPayload.Phase.SWALLOWING
+        if (ambush == null || !ambush.ambush()
+                || ambush.phase() != tremor.network.TremorAwakeningPayload.Phase.SWALLOWING
                 || !player.getUUID().equals(ambush.target())) {
             return 0;
         }
