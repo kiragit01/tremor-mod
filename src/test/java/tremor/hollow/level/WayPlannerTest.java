@@ -812,12 +812,12 @@ class WayPlannerTest {
     void severalNodesLieInDifferentEndsEachWithItsOwnWay() {
         int plans = 0;
         int short_ = 0;
-        int shortOfFour = 0;
+        int shortOfMore = 0;
         StringBuilder tours = new StringBuilder();
         StringBuilder fewer = new StringBuilder();
         for (int nodes = 2; nodes <= HeartClock.MAX_HEARTS; nodes++) {
             WayPlanner.Params params = new WayPlanner.Params(40, 60, 12, 3, 5, nodes);
-            // The copy of the game for that many hearts: wider for four (HeartClock.radius).
+            // The copy of the game for that many hearts: wider for three and four (HeartClock.radius).
             int r = HeartClock.radius(32, nodes);
             VoxelGrid.Region region = game(r);
             for (long seed = 0; seed < 8; seed++) {
@@ -834,7 +834,7 @@ class WayPlannerTest {
                     assertEquals(plan.node(), (long) plan.nodes().get(0), what);
                     if (plan.nodes().size() < nodes) {
                         short_++;
-                        shortOfFour += nodes == 4 ? 1 : 0;
+                        shortOfMore += nodes >= 3 ? 1 : 0;
                         fewer.append(" ").append(what).append(" (").append(plan.nodes().size()).append(")");
                     }
                     VoxelGrid reach = dug.copy();
@@ -866,9 +866,63 @@ class WayPlannerTest {
         System.out.println("Several nodes: " + short_ + " of " + plans + " places had room for fewer:" + fewer
                 + "%nThe clean runs:".formatted() + tours);
         assertTrue(short_ <= plans / 4, short_ + " of " + plans + " places had room for fewer nodes:" + fewer);
-        // Four hearts, in their wider copy, all four: none of these 24 places short (in the 65-block copy 36 of 64
-        // such places had room for all four, in this one 64 of 64).
-        assertTrue(shortOfFour <= 1, shortOfFour + " of 24 places had room for fewer than four:" + fewer);
+        // Three and four hearts, in their wider copy, all of them: none of these 48 places short (in the 65-block copy
+        // 36 of 64 such places had room for all four, in the 81-block one 64 of 64; three were short in 4 of 24).
+        assertTrue(shortOfMore <= 1, shortOfMore + " of 48 places had room for fewer than three or four:" + fewer);
+    }
+
+    /**
+     * Several hearts by an old crater (the owner, 2026-11-29: one heart's way at the crater's bottom, the other's on
+     * top, «и вверх я бы никак не забрался»): the crater's terraces drop two blocks each, walked down but never up. No
+     * way may set out from down there: from every heart the player walks back to where they came in, and on to the rest.
+     */
+    @Test
+    void byACraterEveryHeartWalksBackToTheStart() {
+        for (int nodes = 2; nodes <= 3; nodes++) {
+            for (long seed = 0; seed < 12; seed++) {
+                VoxelGrid crater = field();
+                for (int z = -14; z <= 14; z++) {
+                    for (int x = 2; x <= 30; x++) {
+                        double d = Math.hypot(x - 16, z);
+                        if (d < 14) {
+                            open(crater, x, -2 * (1 + (int) ((14 - d) / 3)), z, x, -1, z);
+                        }
+                    }
+                }
+                String what = "crater, " + nodes + " nodes, seed " + seed;
+                WayPlanner.Plan plan = WayPlanner.plan(crater, GAME, 0, 0, 0,
+                        new WayPlanner.Params(40, 60, 12, 3, 5, nodes), seed);
+                VoxelGrid reach = check(crater, GAME, plan, what);
+                plan.nodes().forEach(reach::carve);
+                boolean[] home = WalkBack.to(reach, List.of(CellKey.of(0, 0, 0)));
+                WayPlanner.Walk walk = WayPlanner.distances(reach, 0, 0, 0, 400);
+                for (long node : plan.nodes()) {
+                    assertTrue(distance(walk, node) > 0, what + ": no way to the heart at " + text(node));
+                    assertTrue(home[reach.index(CellKey.x(node), CellKey.y(node), CellKey.z(node))],
+                            what + ": no way back up from the heart at " + text(node));
+                }
+            }
+        }
+    }
+
+    /**
+     * Three hearts at a nightmare's lengths (its nodes half as far again, 60 to 90 steps: a frenzy over three shards
+     * makes such a hollow) in their wider copy: all three in every place but one at most (in the 65-block copy 17 of
+     * these 24 places had room for two only).
+     */
+    @Test
+    void threeHeartsOfANightmareFitTheirCopy() {
+        int r = HeartClock.radius(32, 3);
+        int short_ = 0;
+        for (long seed = 0; seed < 8; seed++) {
+            VoxelGrid hills = ground((x, z) -> (int) Math.round(4 * Math.sin(x / 7.0) * Math.cos(z / 9.0)), r);
+            for (VoxelGrid grid : new VoxelGrid[] {widenedTunnel(seed, r), field(r), hills}) {
+                WayPlanner.Plan plan = WayPlanner.plan(grid, game(r), 0, 0, 0,
+                        new WayPlanner.Params(60, 90, 12, 3, 5, 3), seed);
+                short_ += plan.nodes().size() < 3 ? 1 : 0;
+            }
+        }
+        assertTrue(short_ <= 1, short_ + " of 24 places had room for fewer than three");
     }
 
     @Test

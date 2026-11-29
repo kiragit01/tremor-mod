@@ -19,7 +19,7 @@ cmd clear @s
 cmd effect clear @s
 cmd effect give @s minecraft:night_vision infinite 0 true
 cmd effect give @s minecraft:resistance 600 3 true
-config hollow.level.stillSeconds 60
+config hollow.level.standStillSeconds 60
 config awakening.buildupSeconds 3
 config awakening.craterRadius 0
 config awakening.lethal false

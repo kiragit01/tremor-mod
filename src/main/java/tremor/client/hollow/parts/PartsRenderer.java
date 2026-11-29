@@ -231,7 +231,7 @@ public final class PartsRenderer {
             if (geom.getBoolean("tentacle")) {
                 built.chain = EventLooks.tentacle(faces, line, geom, seed, 0.14, 0.42);
             } else if (geom.contains("target")) {
-                // A cord to what it sets off: drawn in blocks too when that is a door and the switch says so.
+                // A cord to what it sets off: drawn in blocks too when that is a door.
                 built.chain = EventLooks.tentacle(faces, line, geom, seed, 0.1, 0.22);
             }
             if (kind == HollowPart.BUD) {

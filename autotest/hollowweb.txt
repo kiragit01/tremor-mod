@@ -27,7 +27,7 @@ cmd gamemode survival
 cmd effect clear @s
 config hollow.level.breathSeconds 600
 config hollow.level.graceSeconds 300
-config hollow.level.stillSeconds 60
+config hollow.level.standStillSeconds 60
 config hollow.level.sinkSeconds 120
 hud off
 log --- film a: two hearts, the arrival, looking round

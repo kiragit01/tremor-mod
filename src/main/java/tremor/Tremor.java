@@ -21,7 +21,6 @@ import net.minecraftforge.event.level.PistonEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
 import org.slf4j.Logger;
 import tremor.awakening.AwakeningManager;
-import tremor.awakening.CraterCaches;
 import tremor.awakening.Craters;
 import tremor.awakening.EdgeExits;
 import tremor.awakening.Outcomes;
@@ -214,7 +213,8 @@ public final class Tremor {
         game.addListener(HollowRules::onEntityLeaveLevel);
         game.addListener(HollowRules::onTravelToDimension);
         game.addListener(HollowRules::onEnderPearl);
-        game.addListener(HollowRules::onLivingDrops);
+        // High priority: a player dead in the hollow has their things go into the belly before anyone else takes them.
+        game.addListener(EventPriority.HIGH, false, LivingDropsEvent.class, HollowRules::onLivingDrops);
         game.addListener(HollowRules::onExperienceDrop);
         // High priority: before HollowManager's listener ends the event (the place to drop at is still known).
         game.addListener(EventPriority.HIGH, false, PlayerEvent.PlayerLoggedOutEvent.class, HollowRules::onPlayerLoggedOut);
@@ -245,9 +245,6 @@ public final class Tremor {
         game.addListener(Craters::onServerStopped);
         // The things that waited for the crater of a defeat lie at its swallow point, while the levels are there.
         game.addListener(Outcomes::onServerStopping);
-        // High priority: the things of a player the ground killed go into the crater's caches before HollowRules
-        // moves them.
-        game.addListener(EventPriority.HIGH, false, LivingDropsEvent.class, CraterCaches::onLivingDrops);
         game.addListener(EventPriority.LOW, false, LivingDropsEvent.class, tremor.entity.Frenzy::onPlayerDrops);
         // Where escapes through the edge come out (SPEC 9 "Побег"), once the real chunks there are loaded.
         game.addListener(EdgeExits::onServerTick);

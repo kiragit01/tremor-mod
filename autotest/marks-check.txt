@@ -12,7 +12,7 @@ cmd tremor despawn all
 cmd tremor awaken stop
 config marks.enabled false
 config awakening.lethal false
-config hollow.level.stillSeconds 60
+config hollow.level.standStillSeconds 60
 hud off
 cmd tp @s 300.5 201.0 -899.5 0 10
 wait 40

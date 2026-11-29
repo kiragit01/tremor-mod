@@ -295,7 +295,10 @@ public final class WayPlanner {
     private Walk near;
     /** The open space of the start ({@value #START_STEPS}), by the index of the cell in the grid. */
     private boolean[] startAir;
-    /** The cells of {@link #near} (indices of the grid): the start, where the way to the node walks back to. */
+    /**
+     * The cells of {@link #near} (indices of the grid): the start, where the way to the node walks back to (with
+     * several hearts, only those the player comes back up from, no pit of the copy).
+     */
     private int[] startCells;
     /** ...and the cells stood in along the way to the node: where a dead end walks back to. */
     private int[] returnCells;
@@ -429,6 +432,11 @@ public final class WayPlanner {
             natural[scratchOrder[i]] = scratchBack[scratchOrder[i]] < 0;
         }
         clear(reached, found);
+        if (params.nodes() > 1) {
+            // Several hearts: the ways walk back to where the player comes back up to, never into a pit of the copy
+            // (the foot of a crater's terraces), from which the other hearts are out of reach.
+            startCells = Arrays.stream(startCells).filter(cell -> !natural[cell]).toArray();
+        }
         phase = Phase.WAY;
     }
 
@@ -1322,7 +1330,9 @@ public final class WayPlanner {
 
     /**
      * Whether a way may start at the walk cell {@code cell}: the region allows it and the one above it (the player's
-     * feet and head), and both are dry (a tunnel from the bed of a lake would be sealed off from it).
+     * feet and head), and both are dry (a tunnel from the bed of a lake would be sealed off from it); with several
+     * hearts, not in a pit of the copy ({@link #natural}: a heart's way down there leaves the others out of reach, the
+     * owner, 2026-11-29: «и вверх я бы никак не забрался»).
      */
     private boolean allowed(int cell) {
         long key = key(base, cell);
@@ -1330,7 +1340,7 @@ public final class WayPlanner {
         int cy = CellKey.y(key);
         int cz = CellKey.z(key);
         return region.allows(cx, cy, cz) && region.allows(cx, cy + 1, cz) && base.dry(cx, cy, cz)
-                && base.dry(cx, cy + 1, cz);
+                && base.dry(cx, cy + 1, cz) && (params.nodes() == 1 || !natural[cell]);
     }
 
     private static long key(VoxelGrid grid, int cell) {

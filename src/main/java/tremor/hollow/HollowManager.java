@@ -184,7 +184,7 @@ public final class HollowManager {
     /**
      * The same, the tremor that took the player of {@code mass} (several merged): its hollow has that many hearts, 4
      * at most (a huge one's too, when it swallows into the hollow), or one with {@code hollow.heartsByMass} off; one
-     * of four is copied wider ({@link tremor.hollow.level.HeartClock#radius}).
+     * of three or four is copied wider ({@link tremor.hollow.level.HeartClock#radius}).
      */
     public static HollowEvent enter(ServerPlayer player, Origin origin, int mass) throws Refusal {
         State s = require(player.server);
@@ -854,7 +854,7 @@ public final class HollowManager {
             }
             HollowBox box = event.hollowBox();
             Vec3 arrival = event.toHollow(event.origin().position());
-            // The copy's own radius: a hollow of four hearts is wider than the config's (HeartClock.radius).
+            // The copy's own radius: a hollow of three or four hearts is wider than the config's (HeartClock.radius).
             HollowVault vault = new HollowVault(arrival.x, Math.floor(arrival.y), arrival.z,
                     (box.sizeX() - 1) / 2, event.player().getMostSignificantBits() ^ event.createdGameTime());
             if (!work(event, event.copyStats, now, piece -> TerrainCopier.copy(origin, hollow, piece, box,

@@ -5,8 +5,13 @@ package tremor.hollow.events;
  * дверь проходил», in place of the root's boil that opened it): what it hears and when it opens again. Plain Java.
  */
 public final class ThroatRules {
-    /** A shut throat opens again after this long of quiet (ticks: 5 s), counted from the last noise heard or its shutting. */
-    public static final int QUIET_TICKS = 100;
+    /**
+     * A shut throat opens again after this long of quiet (ticks: 3 s; it was 5 s, and a player who ran up to it and
+     * waited was being pulled in by the ground: the owner, 2026-11-29, «дверь которая ждет тишины наверное чтоб
+     * побыстрее активировалась»), counted from the last noise heard or its shutting. Under the time standing still
+     * takes to soften the ground ({@code hollow.level.standStillSeconds}, the nightmare's own).
+     */
+    public static final int QUIET_TICKS = 60;
     /** It hears a step this near (blocks from the noise to the ear's middle, or to the throat's own): the ear's reach. */
     public static final double HEAR = Ear.HEAR;
 

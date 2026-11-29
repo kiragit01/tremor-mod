@@ -454,26 +454,45 @@ public final class HollowRules {
     // ---- death and logout ----
 
     /**
-     * The items of a player who dies inside the hollow during an event go to the place the player comes back to, with
+     * The items of a player who dies inside the hollow go into the creature's belly, as what it swallows does, with
      * what was in the crafting grids and on the cursor (vanilla drops those later, at the player's feet, where they
-     * would be swept away with the copy, or fall into the void).
+     * would be swept away with the copy): they no longer lie at the swallow point or in the crater's caches (the owner,
+     * 2026-11-29: «если умер в изнанке то вещи в брюхо пусть идут»). With {@code keepInventory} nothing drops, and the
+     * grids go back into the inventory. High priority: before anyone else takes the drops.
      */
     public static void onLivingDrops(LivingDropsEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
-            HollowManager.DropSite site = HollowManager.dropSite(player);
-            if (site != null) {
-                for (ItemEntity drop : event.getDrops()) {
-                    dropAt(site, drop.getItem().copy(), true);
-                }
-                for (ItemStack loose : takeLoose(player)) {
-                    dropAt(site, loose, true);
-                }
-                event.setCanceled(true);
+        if (event.getEntity() instanceof ServerPlayer player && HollowDimension.is(player.level())) {
+            List<ItemStack> things = new ArrayList<>();
+            for (ItemEntity drop : event.getDrops()) {
+                things.add(drop.getItem());
             }
+            List<ItemStack> loose = takeLoose(player);
+            if (player.level().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY)) {
+                loose.forEach(player.getInventory()::placeItemBackInInventory);
+            } else {
+                things.addAll(loose);
+            }
+            toBelly(player, things);
+            event.setCanceled(true);
         }
     }
 
-    /** ...and so does the experience. */
+    /**
+     * {@code things} of {@code player} go into the creature's belly as theirs, but a shard: that is the ground's, as any
+     * shard a dead player drops ({@link tremor.entity.Frenzy#takeAway}), gone.
+     */
+    public static void toBelly(ServerPlayer player, List<ItemStack> things) {
+        List<ItemStack> kept = things.stream().filter(s -> !s.isEmpty() && !s.is(tremor.item.TremorItems.SHARD.get()))
+                .toList();
+        tremor.entity.Belly.keepThings(player.server, player.getUUID(), kept);
+        Tremor.LOGGER.info("Hollow: {} died, {} stacks of theirs go into the belly", player.getGameProfile().getName(),
+                kept.size());
+    }
+
+    /**
+     * The experience of a player who dies inside the hollow during an event goes to the place the player comes back to
+     * (the bottom of the crater after a defeat), not into the belly.
+     */
     public static void onExperienceDrop(LivingExperienceDropEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             HollowManager.DropSite site = HollowManager.dropSite(player);
@@ -500,7 +519,7 @@ public final class HollowRules {
             player.getInventory().add(stack);
             if (!stack.isEmpty()) {
                 if (site != null) {
-                    dropAt(site, stack, false);
+                    dropAt(site, stack);
                 } else {
                     player.drop(stack, false);
                 }
@@ -665,26 +684,15 @@ public final class HollowRules {
     }
 
     /**
-     * Lays {@code stack} at the drop site, as an item that never despawns (the player may be dead and far away for
-     * long, or offline, and what despawns the bump may eat too), as the other things the mod gives back lie: a defeat
-     * with no place for a cache (the bottom of the world, the spawn protection, a crater given up) left all the player
-     * carried there for five minutes.
-     *
-     * @param dead the player died: a shard among the things is the ground's, as any shard a dead player drops
-     *             ({@link tremor.entity.Frenzy#takeAway}; gone in a moment, so it keeps its lifetime). Not so for one
-     *             who only logged out: what did not fit into the inventory is theirs when they are back, a shard too
+     * Lays {@code stack} at the drop site, as an item that never despawns (the player may be far away for long, or
+     * offline, and what despawns the bump may eat too), as the other things the mod gives back lie: what did not fit
+     * into the inventory of one who logged out is theirs when they are back, a shard too.
      */
-    private static void dropAt(HollowManager.DropSite site, ItemStack stack, boolean dead) {
+    private static void dropAt(HollowManager.DropSite site, ItemStack stack) {
         ItemEntity moved = new ItemEntity(site.level(), site.position().x, site.position().y, site.position().z, stack);
         moved.setDefaultPickUpDelay();
-        boolean grounds = dead && stack.is(tremor.item.TremorItems.SHARD.get());
-        if (!grounds) {
-            moved.setUnlimitedLifetime();
-        }
+        moved.setUnlimitedLifetime();
         site.level().addFreshEntity(moved);
-        if (grounds) {
-            tremor.entity.Frenzy.takeAway(site.level(), moved);
-        }
     }
 
     /**

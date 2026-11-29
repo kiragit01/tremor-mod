@@ -18,7 +18,7 @@ cmd data get entity @s Pos
 
 log --- a death while held in the hill
 config awakening.buildupSeconds 3
-config hollow.level.stillSeconds 60
+config hollow.level.standStillSeconds 60
 config hollow.level.graceSeconds 120
 cmd effect give @s minecraft:night_vision infinite 0 true
 cmd tp @s 300.5 201.0 300.5 0 10

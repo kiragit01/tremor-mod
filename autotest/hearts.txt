@@ -17,7 +17,7 @@ cmd tremor despawn all
 cmd tremor awaken stop
 config marks.enabled false
 config awakening.lethal false
-config hollow.level.stillSeconds 60
+config hollow.level.standStillSeconds 60
 config hollow.heartBonusSeconds 10
 hud on
 cmd gamemode survival

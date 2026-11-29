@@ -142,7 +142,7 @@ You end up in a copy of the place you were taken from, in this creature's own di
 - After 10 seconds the edges start closing in. In silence they creep at less than a tenth of a block a second, and your noise adds to that: walking on stone makes them about two and a half times faster, and the noise fades over 3 seconds. Sneaking adds nothing. They stop 6 blocks from where you arrived, and the way to the node always stays open.
 - Throw something (an item, an arrow, a snowball) so it lands at least 4 blocks from you, and the closing stops for 4 seconds. It works once in 8 seconds.
 - The walls 5 to 14 blocks from you bulge and draw back every couple of seconds, so the passages never look quite the same.
-- Don't stand still. After 3 seconds in one spot (within a quarter of a block) the ground under you softens and starts pulling you in; stay on it for 10 seconds and the ground swallows you. Step off and it sets again 4 seconds later.
+- Don't stand still. After 5 seconds in one spot (within a quarter of a block) the ground under you softens and starts pulling you in; stay on it for 10 seconds and the ground swallows you. Step off and it sets again 4 seconds later.
 - You can dig, but about seven times slower than usual.
 - There's a ceiling over you, so you can't escape over the top.
 - The coordinates in F3 won't help you there: random characters flicker in their place, and now and then something readable comes through. The same during the Awakening, while you're being pulled in, and in the trial.
@@ -156,11 +156,11 @@ The hollow doesn't just let you walk to the heart. There's one thing on the way 
 - A passage overgrown with flesh, a plug across it. A cord runs back along the wall to a boil some steps before it: three blows burst the boil, and the plug withers open for good.
 - A membrane over a short way through the rock, where the passage comes close to itself. Two cuts with a sword or an axe from its edge and the way is 8 or more steps shorter. Without a blade, take the long way round: nobody gets locked in.
 - A mouth in the floor. Step on it and it bites for 6 hearts and stays shut for 3 seconds. Throw any thing onto it and it snaps shut for good, and if a plug 4 steps ahead is tied to it, the plug opens. What you threw goes into its belly.
-- An ear on the floor, and a throat of flesh ahead. Any step that isn't sneaking (walking, running, jumping) and the throat closes; the throat itself also hears such a step within 4.5 blocks. It opens again after 5 seconds of quiet. Sneak through. Breaking the ear kills it.
+- An ear on the floor, and a throat of flesh ahead. Any step that isn't sneaking (walking, running, jumping) and the throat closes; the throat itself also hears such a step within 4.5 blocks. It opens again after 3 seconds of quiet. Sneak through. Breaking the ear kills it.
 - An ear and a knot on the wall or the ceiling. Heard, the knot bursts and three ticks drop out; they bite for 10 seconds, then go under. Sneak past, or break the ear first and the knot never stirs.
 - A stalactite crawler on the vault of a hall over the way, the same as in caves. It doesn't hear sneaking and sinks into the rock from a torch. Its stalactites don't break through the hollow's floor.
 - A heart held by tentacles from two boils on the walls of the last steps. While they hold, the heart can't be broken: three blows on each boil.
-- Twin hearts with a cord between them. Break one and signals run along the cord: you have about 10 seconds to break the other (13 when it's round an obstacle), or the first grows back. Break both in time and they both go. The other one isn't always next to it: it may be in a room apart, behind a wall of flesh you break by hand, round an obstacle, or down a tunnel 5 to 7 blocks long. The first of the pair gives no time; the pair gives as much as one heart.
+- Twin hearts with a cord between them. The twin stands a few steps back along the heart's way, round an obstacle: a block stops a short tunnel, you see the twin over it, and you get to it through a passage beside the block. Break one and signals run along the cord: you have about 16 seconds to break the other, or the first grows back. Break both in time and they both go. The first of the pair gives no time; the pair gives as much as one heart.
 
 From the second mark there are also sleepers in the walls: a bulge of the wall breathing slowly, dust trickling off it. A walking step 4 to 7 blocks away makes it flinch (a jerk, a dry click, a puff of dust: start sneaking), a step within 4 blocks or anything loud (a landing, a broken block) wakes it, and it swells across the way, shutting it for about 4 seconds. Then it sinks back and stays deaf for 3 seconds, so you can walk past. Sneaking is never heard. Asleep, it gives way under your shoulder when you brush past.
 
@@ -170,7 +170,7 @@ From the first mark there are side pockets off the way with things from the crea
 
 - You broke the heart — victory. You come back out where you were swallowed: a hill rises and lets you go, and there's a shard in your inventory.
 - You got out through the tunnel at the edge — you're alive, you keep everything, and you come out a little away from where you were taken. But a crater forms in that place. The heart saves the place, the edge only saves you.
-- Time ran out or the soft ground pulled you in — defeat. In the real world, where you were swallowed, a crater forms: an uneven funnel with steep walls, about 12 blocks in radius and 20 deep in the middle, caving in from the top down. On the surface it also takes everything standing over it, hills and trees too. By default you die, and your things end up in rubble caches scattered over the bottom of the crater, some of them buried. Your experience lies there too.
+- Time ran out or the soft ground pulled you in — defeat. In the real world, where you were swallowed, a crater forms: an uneven funnel with steep walls, about 12 blocks in radius and 20 deep in the middle, caving in from the top down. On the surface it also takes everything standing over it, hills and trees too. By default you die, and everything you carried goes into the creature's belly, as whatever it swallows does (side pockets in later hollows give back what it swallowed). Your experience lies on the bottom of the crater. Die in the hollow any other way and your things go into its belly too.
 
 The crater takes everything: chests, furnaces, beds and everything else break and drop along with what they held. Only the rubble caches of an earlier crater stay whole: they sink to the new bottom with everything in them. It only leaves unbreakable blocks and blocks tagged `#tremor:protected`, and it doesn't let water or lava in. Spawn protection can be turned on in the config (`awakening.spawnProtection`). A totem of undying still saves you; `keepInventory` and the curse of vanishing work as usual. If the config says a defeat doesn't kill (`awakening.lethal`), or a totem saved you, you come out on the bottom of the crater alive and with all your things, but badly weakened: 1 health, blindness, nausea, weakness and slowness for half a minute, plus hunger, so you can't sprint until you eat.
 
@@ -305,7 +305,7 @@ Besides the geophone, the thumper and the node (above), these are the blocks you
 - Oiled Stone: rock soaked in oil, in lairs. Steps on it thud wetly.
 - Wasteland Ground (pale, soaked, wet, dried) and its layers: the wasteland's ground.
 - Lair Vein and Lair Heart: the creature's flesh grown into the stone round a lair's heart, flashing with every beat, and the heart itself. The heart can't be broken or carried off, only touched; at the raid's end it comes loose as the node.
-- Hollow Ear and Hollow Veil: the ear on the hollow's floor (break it and it dies) and the wall of flesh in front of a twin heart (break it by hand).
+- Hollow Ear: the ear on the hollow's floor (break it and it dies).
 
 ## Advancements
 

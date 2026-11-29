@@ -8,7 +8,7 @@ import tremor.hollow.parts.HollowPart;
 import tremor.hollow.parts.PartRules;
 
 /**
- * The blocks of a grip's tentacles, and of the cords to the doors when the switch draws them, as this client's player
+ * The blocks of a grip's tentacles, and of the cords to the doors, as this client's player
  * meets them (the owner, 2026-11-28: «в сплетения которые объемные из произвольных блоков игрок тоже не может
  * "заглянуть" и они может тоже слегка отталкивают но не мешают проходить в проходах в 1 блок и на полу не мешают»):
  * one beside a block on a wall (or on a heart's side) is kept off it straight out from that face, as far as the block
