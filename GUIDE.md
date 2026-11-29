@@ -160,7 +160,7 @@ The hollow doesn't just let you walk to the heart. There's one thing on the way 
 - An ear and a knot on the wall or the ceiling. Heard, the knot bursts and three ticks drop out; they bite for 10 seconds, then go under. Sneak past, or break the ear first and the knot never stirs.
 - A stalactite crawler on the vault of a hall over the way, the same as in caves. It doesn't hear sneaking and sinks into the rock from a torch. Its stalactites don't break through the hollow's floor.
 - A heart held by tentacles from two boils on the walls of the last steps. While they hold, the heart can't be broken: three blows on each boil.
-- Twin hearts with a cord between them. Break one and signals run along the cord: you have about 10 seconds to break the other (13 when it's round an obstacle), or the first grows back. Break both in time and they both go. The other one isn't always next to it: it may be in a room apart, behind a wall of flesh you break by hand, round an obstacle, or down a tunnel 5 to 7 blocks long. The first of the pair gives no time; the pair gives as much as one heart.
+- Twin hearts with a cord between them. The twin stands a few steps back along the heart's way, round an obstacle: a block stops a short tunnel, you see the twin over it, and you get to it through a passage beside the block. Break one and signals run along the cord: you have about 16 seconds to break the other, or the first grows back. Break both in time and they both go. The first of the pair gives no time; the pair gives as much as one heart.
 
 From the second mark there are also sleepers in the walls: a bulge of the wall breathing slowly, dust trickling off it. A walking step 4 to 7 blocks away makes it flinch (a jerk, a dry click, a puff of dust: start sneaking), a step within 4 blocks or anything loud (a landing, a broken block) wakes it, and it swells across the way, shutting it for about 4 seconds. Then it sinks back and stays deaf for 3 seconds, so you can walk past. Sneaking is never heard. Asleep, it gives way under your shoulder when you brush past.
 
@@ -305,7 +305,7 @@ Besides the geophone, the thumper and the node (above), these are the blocks you
 - Oiled Stone: rock soaked in oil, in lairs. Steps on it thud wetly.
 - Wasteland Ground (pale, soaked, wet, dried) and its layers: the wasteland's ground.
 - Lair Vein and Lair Heart: the creature's flesh grown into the stone round a lair's heart, flashing with every beat, and the heart itself. The heart can't be broken or carried off, only touched; at the raid's end it comes loose as the node.
-- Hollow Ear and Hollow Veil: the ear on the hollow's floor (break it and it dies) and the wall of flesh in front of a twin heart (break it by hand).
+- Hollow Ear: the ear on the hollow's floor (break it and it dies).
 
 ## Advancements
 
