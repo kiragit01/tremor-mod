@@ -488,7 +488,10 @@ public final class HollowRules {
                 kept.size());
     }
 
-    /** ...and so does the experience. */
+    /**
+     * The experience of a player who dies inside the hollow during an event goes to the place the player comes back to
+     * (the bottom of the crater after a defeat), not into the belly.
+     */
     public static void onExperienceDrop(LivingExperienceDropEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             HollowManager.DropSite site = HollowManager.dropSite(player);
