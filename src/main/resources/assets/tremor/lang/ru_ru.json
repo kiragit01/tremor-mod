@@ -338,7 +338,7 @@
   "tremor.configuration.hollow.level.fillsPerTick": "Блоков засыпается за тик",
   "tremor.configuration.hollow.level.wallShiftSeconds": "Стены двигаются каждые (с)",
   "tremor.configuration.hollow.level.wallShifts": "Блоков стен за раз",
-  "tremor.configuration.hollow.level.stillSeconds": "Стоять на месте до размягчения земли (с)",
+  "tremor.configuration.hollow.level.standStillSeconds": "Стоять на месте до размягчения земли (с)",
   "tremor.configuration.hollow.level.sinkSeconds": "Затягивает с головой за (с)",
   "tremor.configuration.hollow.level.breathSeconds": "Время в изнанке (с, 0 = без предела)",
   "tremor.configuration.hollow.level.digFactor": "Скорость копания в изнанке (доля)",

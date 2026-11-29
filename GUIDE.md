@@ -142,7 +142,7 @@ You end up in a copy of the place you were taken from, in this creature's own di
 - After 10 seconds the edges start closing in. In silence they creep at less than a tenth of a block a second, and your noise adds to that: walking on stone makes them about two and a half times faster, and the noise fades over 3 seconds. Sneaking adds nothing. They stop 6 blocks from where you arrived, and the way to the node always stays open.
 - Throw something (an item, an arrow, a snowball) so it lands at least 4 blocks from you, and the closing stops for 4 seconds. It works once in 8 seconds.
 - The walls 5 to 14 blocks from you bulge and draw back every couple of seconds, so the passages never look quite the same.
-- Don't stand still. After 3 seconds in one spot (within a quarter of a block) the ground under you softens and starts pulling you in; stay on it for 10 seconds and the ground swallows you. Step off and it sets again 4 seconds later.
+- Don't stand still. After 5 seconds in one spot (within a quarter of a block) the ground under you softens and starts pulling you in; stay on it for 10 seconds and the ground swallows you. Step off and it sets again 4 seconds later.
 - You can dig, but about seven times slower than usual.
 - There's a ceiling over you, so you can't escape over the top.
 - The coordinates in F3 won't help you there: random characters flicker in their place, and now and then something readable comes through. The same during the Awakening, while you're being pulled in, and in the trial.
@@ -156,7 +156,7 @@ The hollow doesn't just let you walk to the heart. There's one thing on the way 
 - A passage overgrown with flesh, a plug across it. A cord runs back along the wall to a boil some steps before it: three blows burst the boil, and the plug withers open for good.
 - A membrane over a short way through the rock, where the passage comes close to itself. Two cuts with a sword or an axe from its edge and the way is 8 or more steps shorter. Without a blade, take the long way round: nobody gets locked in.
 - A mouth in the floor. Step on it and it bites for 6 hearts and stays shut for 3 seconds. Throw any thing onto it and it snaps shut for good, and if a plug 4 steps ahead is tied to it, the plug opens. What you threw goes into its belly.
-- An ear on the floor, and a throat of flesh ahead. Any step that isn't sneaking (walking, running, jumping) and the throat closes; the throat itself also hears such a step within 4.5 blocks. It opens again after 5 seconds of quiet. Sneak through. Breaking the ear kills it.
+- An ear on the floor, and a throat of flesh ahead. Any step that isn't sneaking (walking, running, jumping) and the throat closes; the throat itself also hears such a step within 4.5 blocks. It opens again after 3 seconds of quiet. Sneak through. Breaking the ear kills it.
 - An ear and a knot on the wall or the ceiling. Heard, the knot bursts and three ticks drop out; they bite for 10 seconds, then go under. Sneak past, or break the ear first and the knot never stirs.
 - A stalactite crawler on the vault of a hall over the way, the same as in caves. It doesn't hear sneaking and sinks into the rock from a torch. Its stalactites don't break through the hollow's floor.
 - A heart held by tentacles from two boils on the walls of the last steps. While they hold, the heart can't be broken: three blows on each boil.

@@ -18,7 +18,7 @@ cmd tremor despawn
 cmd kill @e[type=!player]
 cmd effect clear @s
 cmd effect give @s minecraft:night_vision infinite 0 true
-config hollow.level.stillSeconds 60
+config hollow.level.standStillSeconds 60
 config hollow.level.sinkSeconds 120
 hud off
 

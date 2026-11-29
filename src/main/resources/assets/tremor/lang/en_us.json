@@ -338,7 +338,7 @@
   "tremor.configuration.hollow.level.fillsPerTick": "Blocks filled per tick",
   "tremor.configuration.hollow.level.wallShiftSeconds": "Walls move every (s)",
   "tremor.configuration.hollow.level.wallShifts": "Wall blocks moved each time",
-  "tremor.configuration.hollow.level.stillSeconds": "Standing still before the ground softens (s)",
+  "tremor.configuration.hollow.level.standStillSeconds": "Standing still before the ground softens (s)",
   "tremor.configuration.hollow.level.sinkSeconds": "Pulled in over the eyes after (s)",
   "tremor.configuration.hollow.level.breathSeconds": "Time in the hollow (s, 0 = no limit)",
   "tremor.configuration.hollow.level.digFactor": "Digging speed in the hollow (share)",

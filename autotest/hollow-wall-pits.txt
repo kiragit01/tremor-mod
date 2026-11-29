@@ -8,7 +8,7 @@
 #     start where he stands?
 # Each: the status (the scree, the throat, where the escape tunnel starts), "walk" from where he arrived (the node on
 # foot, or not) and stills; for the pits, a still from the tunnel's entrance along it ("totunnel"). The sinking is put
-# off (stillSeconds 60), or "walk" would start inside the softened block under a player standing still.
+# off (standStillSeconds 60), or "walk" would start inside the softened block under a player standing still.
 # Run: gradlew runClientAutotest -Ptremor_autotest_script=hollow-wall-pits.txt
 cmd gamerule sendCommandFeedback true
 waitchunks
@@ -25,7 +25,7 @@ cmd effect give @s minecraft:night_vision infinite 0 true
 cmd effect give @s minecraft:instant_health 1 4 true
 config marks.enabled false
 config client:effects.hollowFogDistance 32
-config hollow.level.stillSeconds 60
+config hollow.level.standStillSeconds 60
 config hollow.level.graceSeconds 60
 config hollow.level.fillsPerTick 600
 hud off

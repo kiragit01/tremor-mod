@@ -151,7 +151,7 @@ cmd fill 290 198 290 330 200 330 minecraft:stone
 cmd fill 290 201 290 330 210 330 minecraft:air
 cmd tp @s 310.5 201.0 310.5 0 15
 cmd gamemode survival
-config hollow.level.stillSeconds 60
+config hollow.level.standStillSeconds 60
 config hollow.level.graceSeconds 120
 wait 20
 waitchunks

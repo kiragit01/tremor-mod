@@ -35,7 +35,7 @@ cmd clear @s
 cmd give @s minecraft:iron_pickaxe
 # No closing and no sinking while the network is looked at
 config hollow.level.graceSeconds 600
-config hollow.level.stillSeconds 60
+config hollow.level.standStillSeconds 60
 config hollow.level.sinkSeconds 120
 config awakening.buildupSeconds 3
 wait 20
