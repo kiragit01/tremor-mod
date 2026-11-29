@@ -37,9 +37,14 @@ abstract class Crawler extends Entity {
 
     @Override
     public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps, boolean teleport) {
-        lerpX = x;
-        lerpY = y;
-        lerpZ = z;
+        // 1.20.1 tells a turn with no move as a place where the client has it now (1.21.1 asks lerpTargetX/Y/Z, the
+        // place last told, which 1.20.1's Entity lacks): the told place stands. Taken, a small one turning as it came
+        // up after a move stayed where it was drawn a few ticks behind, in the rock after a dig: unseen for its bite.
+        if (!told || teleport || x != getX() || y != getY() || z != getZ()) {
+            lerpX = x;
+            lerpY = y;
+            lerpZ = z;
+        }
         lerpYRot = yRot;
         lerpSteps = steps;
         told = true;
@@ -47,7 +52,6 @@ abstract class Crawler extends Entity {
             MotionTrace.line("U", mini, 0, x, y, z, Integer.toString(steps));
         }
     }
-    // 1.21.1's lerpTargetX/Y/Z/YRot overrides are gone: 1.20.1's Entity has no such methods to override.
 
     @Override
     public void tick() {
