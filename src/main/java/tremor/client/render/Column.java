@@ -227,6 +227,35 @@ final class Column {
         return reach * (1 - t);
     }
 
+    /**
+     * A copy kept out of the view stays this far (blocks) short of the eye ({@link #eyeRoom}); farther across than
+     * {@code EYE_FREE} from it, it may stand this much higher a block.
+     */
+    static final double EYE_CLEAR = 0.2, EYE_FREE = 0.75, EYE_SLOPE = 1.5;
+
+    /**
+     * How high (blocks) the copies of a column going along axis {@code i} (0 x, 1 y, 2 z) the way of {@code step} (1 or
+     * -1) may stand and keep out of the view, the eye at (ex, ey, ez) from its block's corner: their far face, or the
+     * top of the layer riding on them ({@code deco}), {@link #EYE_CLEAR} short of the eye where it is over the column and
+     * for a block round, more the farther across it lies past {@link #EYE_FREE}; infinite where they never come before
+     * the eye (it is behind the block's face). Negative: none may stand at all.
+     */
+    static double eyeRoom(int i, int step, double ex, double ey, double ez, boolean deco) {
+        double along = i == 0 ? ex : i == 1 ? ey : ez;
+        double up = step > 0 ? along - 1 : -along; // the eye over the block's face
+        if (up < 0) {
+            return Double.POSITIVE_INFINITY;
+        }
+        return up - (deco ? 1 : 0) - EYE_CLEAR + EYE_SLOPE * Math.max(0, across(i, ex, ey, ez) - EYE_FREE);
+    }
+
+    /** How far across axis {@code i} (blocks) the eye at (ex, ey, ez) from its block's corner is from the column: 0 over it. */
+    static double across(int i, double ex, double ey, double ez) {
+        double a = i == 0 ? ey : ex, b = i == 2 ? ey : ez;
+        double da = Math.max(0, Math.max(-a, a - 1)), db = Math.max(0, Math.max(-b, b - 1));
+        return Math.sqrt(da * da + db * db);
+    }
+
     /** Copies drawn: the stack filling the gap down to the original (one for a fill cell), plus the decoration. */
     int cost() {
         int stack = wallStack >= 0 ? Math.min(wallStack, (int) Math.ceil(h)) : (int) Math.ceil(h);
