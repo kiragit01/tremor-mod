@@ -82,8 +82,11 @@ public final class BellyEnding {
      * places first.
      */
     static final int FIRST_RISE = 170, RISE_EVERY = 22, RISE_TICKS = 50;
-    /** Mobs come up out of the drained bed RISE_OUT..+RISE_SPAN blocks past the oil's edge; every other one stops half out. */
-    static final double RISE_OUT = 1.5, RISE_SPAN = 2.5;
+    /**
+     * Mobs come up out of the oil RISE_IN..+RISE_SPAN blocks in from its edge (every other one stops half out) and wade
+     * out onto the drained bed, to RISE_OUT..+RISE_SPAN blocks past the edge and WADE_OUT on.
+     */
+    static final double RISE_IN = 2, RISE_OUT = 1.5, RISE_SPAN = 2.5;
     /** The half-out ones hold there this long (ticks) before the rest of them comes up. */
     static final int HALF_HOLD = 30;
     /** Black specks drip off one risen for this long (ticks), thinning out. */
@@ -97,6 +100,8 @@ public final class BellyEnding {
      * later is steered out at WADE_SPEED of its own speed (a villager's 0.5 would be a run at 1).
      */
     static final double WADE_STEP = 0.07, WADE_OUT = 1.5, WADE_SPEED = 0.8;
+    /** In the oil it wades this deep (blocks), its feet under the surface; its height eases by WADE_CLIMB a tick. */
+    static final double WADE_SINK = 0.5, WADE_CLIMB = 0.1;
     /**
      * Taken: the stain wells up under it, it sinks after SINK_DELAY over SINK_TICKS, and the stain draws back
      * STAIN_STAY after over STAIN_RECEDE.
@@ -772,6 +777,18 @@ public final class BellyEnding {
         return WastelandScene.TOP + (Double.isNaN(eighths) ? 8 : eighths) / 8.0;
     }
 
+    /** Whether column (x, z) is the drained lake's oil, its bed on top: not ground, a crack or the funnel. */
+    private static boolean oil(ServerLevel level, int x, int z) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int y = WastelandScene.TOP; y >= WastelandScene.TOP - WastelandScene.DRAIN_DROP; y--) {
+            net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos.set(x, y, z));
+            if (!state.isAir() && !state.is(net.minecraft.world.level.block.Blocks.LIGHT)) {
+                return state.is(TremorBlocks.OIL_BED.get());
+            }
+        }
+        return false;
+    }
+
     /**
      * The point at {@code angle} round the abyss, {@code beyond} blocks past the drained oil's edge (negative: inside
      * it), at the height of its bed.
@@ -952,24 +969,33 @@ public final class BellyEnding {
         mob.setUUID(UUID.randomUUID()); // a copy: the one in the store stays there until it comes home
         double r = WastelandScene.drainedOuter(e.arriveAngle, e.phaseOfEdge);
         double angle = e.arriveAngle + e.slotAt[slot] / r;
-        // Up out of the drained bed it lay in, just past the oil's edge; out until the ring's ground (not a crack or a
-        // pool), never two out of one place.
+        // Up out of the lake a little way in from the oil's edge, never two out of one place, then out of it onto the
+        // shore: where they came up before, on the ring's ground (not a crack or a pool). The owner, 2026-11-29: «выходят
+        // мобы не из мазута на берег ... а просто рядом там где осушено появляются. лучше из озера на берег пусть».
         double beyond = RISE_OUT + RISE_SPAN * BellyLayout.hash(slot, 7, e.seed);
-        BlockPos cell = edge(e, angle, beyond);
         for (int k = 0; k < 8; k++) {
             BlockPos c = edge(e, angle, beyond + 0.8 * k);
-            boolean taken = false;
-            for (Riser other : e.risers) {
-                taken |= other.state < 3 && Math.hypot(other.x - c.getX() - 0.5, other.z - c.getZ() - 0.5) < 1.2;
-            }
-            if (!taken && WastelandScene.ringTop(level, c.getX(), c.getZ()) != Integer.MIN_VALUE) {
-                cell = c;
+            if (WastelandScene.ringTop(level, c.getX(), c.getZ()) != Integer.MIN_VALUE) {
                 beyond += 0.8 * k;
                 break;
             }
         }
+        double in = RISE_IN + RISE_SPAN * BellyLayout.hash(slot, 17, e.seed);
+        BlockPos cell = edge(e, angle, -in);
+        for (int k = 0; k < 8; k++) {
+            BlockPos c = edge(e, angle, -in - 0.8 * k);
+            boolean taken = false;
+            for (Riser other : e.risers) {
+                taken |= other.state < 3 && Math.hypot(other.x - c.getX() - 0.5, other.z - c.getZ() - 0.5) < 1.2;
+            }
+            if (!taken && oil(level, c.getX(), c.getZ())) {
+                cell = c;
+                break;
+            }
+        }
         double top = surface(level, cell.getX(), cell.getZ());
-        Riser riser = new Riser(kept, mob, cell.getX() + 0.5, cell.getZ() + 0.5, top - mob.getBbHeight() - 0.3, top);
+        Riser riser = new Riser(kept, mob, cell.getX() + 0.5, cell.getZ() + 0.5, top - mob.getBbHeight() - 0.3,
+                top - (oil(level, cell.getX(), cell.getZ()) ? WADE_SINK : 0));
         riser.slot = slot;
         riser.half = slot % 2 == 1;
         riser.wade = edge(e, angle, beyond + WADE_OUT);
@@ -1017,7 +1043,9 @@ public final class BellyEnding {
         }
         double x = r.mob.getX() + dx / d * WADE_STEP, z = r.mob.getZ() + dz / d * WADE_STEP;
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-        r.mob.setPos(x, surface(level, (int) Math.floor(x), (int) Math.floor(z)), z);
+        int ix = (int) Math.floor(x), iz = (int) Math.floor(z);
+        double to = surface(level, ix, iz) - (oil(level, ix, iz) ? WADE_SINK : 0);
+        r.mob.setPos(x, r.mob.getY() + Math.max(-WADE_CLIMB, Math.min(WADE_CLIMB, to - r.mob.getY())), z);
         r.mob.setYRot(yaw);
         r.mob.setYHeadRot(yaw);
         r.mob.setYBodyRot(yaw);

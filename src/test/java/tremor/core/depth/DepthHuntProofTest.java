@@ -102,7 +102,7 @@ class DepthHuntProofTest {
                     zone = i;
                 }
             }
-            boolean lurking = zone > 0 && !eaten[zone] && ChasePace.lurks(tuning, sheltered[zone]);
+            boolean lurking = zone > 0 && !eaten[zone] && DepthHunt.lurks(tuning, sheltered[zone]);
             double[] hold = lurking ? DepthHunt.holdPoint(Math.floor(r.x(zone)) + 1, Math.floor(r.y(zone)) - 6,
                     Math.floor(r.z(zone)) + 1, r.x(zone) - r.x(zone + 1), r.z(zone) - r.z(zone + 1), tuning, DepthRoute.SWIM) : null;
             hunt.step(DT, tuning, DepthRoute.SWIM, p[0], p[1], p[2], v[0], v[1], v[2], hold);
