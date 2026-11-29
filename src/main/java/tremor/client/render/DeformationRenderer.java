@@ -939,6 +939,9 @@ public final class DeformationRenderer {
         boundLevel = null;
         frameReady = false;
         probe.set(null, 0, 0);
+        eyeSince = Double.NaN;
+        eyeShare = 0;
+        eyeAt = Double.NaN;
     }
 
     public static void onModelBakingCompleted(ModelEvent.BakingCompleted event) {
@@ -1059,6 +1062,8 @@ public final class DeformationRenderer {
             chaosPool = bakeChaosPool(level);
         }
         if (frameBumps.isEmpty() && ground == null && frameBridges.isEmpty()) {
+            eyeSince = Double.NaN;
+            eyeShare = 0;
             return false;
         }
 
@@ -1103,6 +1108,7 @@ public final class DeformationRenderer {
                         * facing(col.normal, bump.field.frame().normal()) * share[0]);
             }
         }
+        eyeClear(now); // the bumps' heights only: an Awakening's swallow, added next, still closes over the eyes
         if (ground != null) {
             zone.evaluate(ground, event.getFrustum(), frameStamp, frameColumns, now, camX, camY, camZ);
             if (frameWall) {
@@ -3069,6 +3075,54 @@ public final class DeformationRenderer {
      * (the near plane), inside the copy beside the one it is in when it stands by its edge.
      */
     private static final float INSIDE_MARGIN = 0.15f;
+
+    /**
+     * A bump's copies may stand before the eyes this long (ticks: a hill rising over the player as a police grabs them,
+     * or passing under them), then those by the eyes are drawn down out of them over {@code EYE_EASE}.
+     */
+    private static final double EYE_LONG = 20, EYE_EASE = 10;
+    /** Since when (game time) a bump's copies stand before the eyes ({@link #eyeClear}); NaN: they do not now. */
+    private static double eyeSince = Double.NaN;
+    /** How far the copies by the eyes are drawn down out of them (0..1), and the game time that was set at. */
+    private static double eyeShare, eyeAt = Double.NaN;
+
+    /**
+     * Nothing a bump draws stays before the eyes for long (the owner, 2026-11-29 night: a police carried him to the big
+     * one «но всё время экран будет перекрыт фантомными блоками»; held in its hill halfway, his eyes a tenth of a block
+     * over its top, the big one's front or a shudder of the hill put them in the copy under him, and he saw its inside
+     * all the way to the swallow). Once the copies of the column under the eyes have reached them for
+     * {@link #EYE_LONG}, the copies there and a block round sink to {@link Column#EYE_CLEAR} under the eyes, eased in
+     * and out, those farther the less ({@link Column#eyeRoom}). The bumps' heights alone (an Awakening's ground, its
+     * swallow among it, is added after): the Awakening keeps its own ({@link ZoneColumns#nearHead} for its walls and
+     * roof, measured from a block's middle, so that the floor under the eyes, two blocks off, kept nearly all of it).
+     */
+    private static void eyeClear(double now) {
+        double step = Double.isNaN(eyeAt) ? 0 : Math.max(0, Math.min(EYE_EASE, now - eyeAt)) / EYE_EASE;
+        eyeAt = now;
+        boolean covered = false;
+        for (int i = 0, n = frameColumns.size(); i < n && !covered; i++) {
+            Column col = frameColumns.get(i);
+            double ex = camX - col.x, ey = camY - col.y, ez = camZ - col.z;
+            int axis = col.axis.getAxis().ordinal();
+            covered = !col.fill && Column.across(axis, ex, ey, ez) <= INSIDE_MARGIN && col.h > Column.eyeRoom(axis,
+                    col.axis.getAxisDirection().getStep(), ex, ey, ez, !col.decoMeshes.isEmpty());
+        }
+        eyeSince = !covered ? Double.NaN : Double.isNaN(eyeSince) ? now : eyeSince;
+        eyeShare = covered && now - eyeSince >= EYE_LONG ? Math.min(1, eyeShare + step) : Math.max(0, eyeShare - step);
+        if (eyeShare <= 0) {
+            return;
+        }
+        double share = eyeShare * eyeShare * (3 - 2 * eyeShare);
+        for (int i = 0, n = frameColumns.size(); i < n; i++) {
+            Column col = frameColumns.get(i);
+            double room = col.fill ? Double.POSITIVE_INFINITY : Math.max(0, Column.eyeRoom(col.axis.getAxis().ordinal(),
+                    col.axis.getAxisDirection().getStep(), camX - col.x, camY - col.y, camZ - col.z,
+                    !col.decoMeshes.isEmpty()));
+            if (col.h > room) {
+                col.h -= share * (col.h - room);
+            }
+        }
+    }
 
     /** Whether the camera (the origin) is within {@code margin} of the copy of a voxel at {@code (x, y, z)}. */
     private static boolean within(float x, float y, float z, float margin) {
