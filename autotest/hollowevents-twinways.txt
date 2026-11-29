@@ -87,12 +87,10 @@ cmd tremor hollow events face 1 sense
 wait 70
 screenshot s2_heart
 log --- the veil in the rock's blocks, then broken
-config client:effects.hollowLook 2
 cmd tremor hollow events go 1 answer 0
 cmd tremor hollow events face 1 veil
 wait 40
 screenshot s2_veil_rock
-config client:effects.hollowLook 0
 cmd tremor hollow events face 1 veil
 hold attack 40
 wait 10

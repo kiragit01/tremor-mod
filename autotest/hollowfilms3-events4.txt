@@ -20,7 +20,6 @@ config hollow.level.standStillSeconds 60
 config hollow.level.sinkSeconds 120
 config hollow.level.breathSeconds 600
 config hollow.level.graceSeconds 300
-config client:effects.hollowLook 0
 hud off
 cmd spreadplayers 40 40 0 5 false @s
 wait 40
@@ -49,68 +48,56 @@ cmd tremor hollow events face 2 sense
 wait 30
 screenshot eart1_still
 cmd tick rate 10
-config client:effects.hollowLook 0
 wait 10
 every 1 eart1_0_
 wait 60
 every 0 -
-config client:effects.hollowLook 1
 wait 10
 every 1 eart1_1_
 wait 60
 every 0 -
-config client:effects.hollowLook 0
 cmd tick rate 20
 cmd tremor hollow events go 2 sense 2
 cmd tremor hollow events face 2 sense
 wait 30
 screenshot eart2_still
 cmd tick rate 10
-config client:effects.hollowLook 0
 wait 10
 every 1 eart2_0_
 wait 60
 every 0 -
-config client:effects.hollowLook 1
 wait 10
 every 1 eart2_1_
 wait 60
 every 0 -
-config client:effects.hollowLook 0
 cmd tick rate 20
 cmd tremor hollow events go 3 sense 1
 cmd tremor hollow events face 3 sense
 wait 30
 screenshot eark1_still
 cmd tick rate 10
-config client:effects.hollowLook 0
 wait 10
 every 1 eark1_0_
 wait 60
 every 0 -
-config client:effects.hollowLook 1
 wait 10
 every 1 eark1_1_
 wait 60
 every 0 -
-config client:effects.hollowLook 0
 cmd tick rate 20
 cmd tremor hollow events go 3 sense 2
 cmd tremor hollow events face 3 sense
 wait 30
 screenshot eark2_still
 cmd tick rate 10
-config client:effects.hollowLook 0
 wait 10
 every 1 eark2_0_
 wait 60
 every 0 -
-config client:effects.hollowLook 1
 wait 10
 every 1 eark2_1_
 wait 60
 every 0 -
-config client:effects.hollowLook 0
 cmd tick rate 20
 log --- film: the overgrown passage, the boils from the back
 cmd tremor hollow events go 1 sense 3
@@ -197,7 +184,6 @@ cmd tremor hollow leave
 wait 60
 waitchunks
 cmd gamemode survival
-config client:effects.hollowLook 4
 log --- hollow 2 of 2: overgrown, throat under the look switch at 4
 cmd tremor hollow events force overgrown throat
 cmd tremor hollow enter hearts 2
@@ -209,7 +195,6 @@ cmd tremor hollow events
 wait 60
 waitchunks
 wait 100
-config client:effects.hollowLook 4
 log --- film at 4: the overgrown passage
 cmd tremor hollow events go 1 sense 3
 cmd tremor hollow events face 1 answer
@@ -362,4 +347,3 @@ waitchunks
 cmd gamemode survival
 cmd tremor hollow events boils draw
 cmd tremor hollow events force draw
-config client:effects.hollowLook 0

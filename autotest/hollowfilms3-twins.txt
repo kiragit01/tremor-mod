@@ -23,7 +23,6 @@ config hollow.level.standStillSeconds 60
 config hollow.level.sinkSeconds 120
 config hollow.level.breathSeconds 600
 config hollow.level.graceSeconds 300
-config client:effects.hollowLook 0
 hud off
 cmd spreadplayers 40 40 0 5 false @s
 wait 40
@@ -146,27 +145,22 @@ cmd tremor hollow events go 1 answer 0
 cmd tremor hollow events face 1 veil
 wait 30
 cmd tick rate 10
-config client:effects.hollowLook 0
 wait 10
 every 1 vl0_
 wait 30
 every 0 -
-config client:effects.hollowLook 1
 wait 10
 every 1 vl1_
 wait 30
 every 0 -
-config client:effects.hollowLook 2
 wait 10
 every 1 vl2_
 wait 30
 every 0 -
-config client:effects.hollowLook 4
 wait 10
 every 1 vl4_
 wait 30
 every 0 -
-config client:effects.hollowLook 0
 cmd tick rate 20
 cmd tremor hollow events go 1 sense 2
 cmd tremor hollow events face 1 sense
@@ -426,4 +420,3 @@ waitchunks
 cmd gamemode survival
 cmd tremor hollow events twins draw
 cmd tremor hollow events force draw
-config client:effects.hollowLook 0

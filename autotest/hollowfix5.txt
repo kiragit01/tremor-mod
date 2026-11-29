@@ -21,7 +21,6 @@ config hollow.level.standStillSeconds 60
 config hollow.level.sinkSeconds 120
 config hollow.level.breathSeconds 600
 config hollow.level.graceSeconds 300
-config client:effects.hollowLook 0
 hud off
 sounds on
 cmd spreadplayers 40 40 0 5 false @s
@@ -61,23 +60,18 @@ cmd tremor hollow events go 1 answer 3
 cmd tremor hollow events face 1 answer
 wait 40
 screenshot d0_overgrown
-config client:effects.hollowLook 1
 wait 10
 screenshot d1_overgrown
-config client:effects.hollowLook 0
 cmd tremor hollow events go 2 answer 3
 cmd tremor hollow events face 2 answer
 wait 40
 screenshot d0_tied
-config client:effects.hollowLook 1
 wait 10
 screenshot d1_tied
-config client:effects.hollowLook 0
 cmd tremor hollow events go 3 answer 3
 cmd tremor hollow events face 3 answer
 wait 40
 screenshot d0_throat
-config client:effects.hollowLook 1
 wait 10
 screenshot d1_throat
 cmd tremor hollow events go 3 answer 6
@@ -126,7 +120,6 @@ cmd tremor hollow events
 cmd tremor hollow leave
 wait 60
 waitchunks
-config client:effects.hollowLook 0
 cmd gamemode survival
 cmd tremor hollow events force grip
 log --- hollow B: the grip

@@ -14,7 +14,6 @@ config hollow.level.standStillSeconds 60
 config hollow.level.sinkSeconds 120
 config hollow.level.breathSeconds 600
 config hollow.level.graceSeconds 300
-config client:effects.hollowLook 0
 hud off
 sounds on
 cmd spreadplayers 40 40 0 5 false @s
@@ -41,7 +40,6 @@ wait 60
 waitchunks
 wait 100
 log --- 1. film ear_: look 1 (the cords to the doors of blocks), the ear swaying, a jump by it: it hears with its wet sound, along the way to the throat: shut, its cord of blocks
-config client:effects.hollowLook 1
 cmd tremor hollow events go 3 sense 1
 cmd tremor hollow events face 3 sense
 wait 80
@@ -61,27 +59,21 @@ wait 50
 every 0 -
 cmd tremor hollow events
 screenshot d1_throat_shut
-config client:effects.hollowLook 0
 wait 10
 screenshot d0_throat_shut
 log --- 2. the doors from farther back: their cords of blocks (look 1) and as made (0)
-config client:effects.hollowLook 1
 cmd tremor hollow events go 2 sense 2
 cmd tremor hollow events face 2 answer
 wait 40
 screenshot d1_tied_far
-config client:effects.hollowLook 0
 wait 10
 screenshot d0_tied_far
-config client:effects.hollowLook 1
 cmd tremor hollow events go 1 answer 6
 cmd tremor hollow events face 1 answer
 wait 40
 screenshot d1_overgrown_far
-config client:effects.hollowLook 0
 wait 10
 screenshot d0_overgrown_far
-config client:effects.hollowLook 1
 cmd tremor hollow events go 1 boil1 1
 cmd tremor hollow events face 1 boil1
 wait 30
@@ -90,7 +82,6 @@ cmd tremor hollow events go 1 boil2 1
 cmd tremor hollow events face 1 boil2
 wait 30
 screenshot d1_overgrown_boil2
-config client:effects.hollowLook 0
 cmd tremor hollow events
 cmd tremor hollow leave
 wait 60

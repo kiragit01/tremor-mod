@@ -1324,7 +1324,6 @@ public final class TremorConfig {
         public final ModConfigSpec.BooleanValue hollowPulsePaint;
         public final ModConfigSpec.BooleanValue hollowWave;
         public final ModConfigSpec.BooleanValue hollowVein;
-        public final ModConfigSpec.IntValue hollowLook;
         public final ModConfigSpec.BooleanValue seamOldLook;
         public final ModConfigSpec.BooleanValue hints;
         public final ModConfigSpec.BooleanValue seamHint;
@@ -1448,10 +1447,6 @@ public final class TremorConfig {
                             "near a heart; each heart's beat runs out through it, so the way shows only in where the",
                             "light comes from")
                     .translation(KEY + "effects.hollowVein").define("hollowVein", true);
-            hollowLook = b.comment("For trying a look of the hollow's events: 1: the cord to each door (a wall, the throat)",
-                            "also of small blocks in free poses, as the grip's tentacles are; they keep the player off",
-                            "them a little. 0: as made")
-                    .translation(KEY + "effects.hollowLook").defineInRange("hollowLook", 0, 0, 1);
             seamOldLook = b.comment("Experimental: the membrane of flesh across a way in the hollow (the seam) drawn in its",
                             "older look, of slabs a texel square, in place of the flat sheet (the owner, 2026-11-28, likes",
                             "both). Only the drawing changes")

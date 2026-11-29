@@ -25,7 +25,6 @@ config hollow.level.standStillSeconds 60
 config hollow.level.sinkSeconds 120
 config hollow.level.breathSeconds 600
 config hollow.level.graceSeconds 300
-config client:effects.hollowLook 0
 hud off
 cmd spreadplayers 40 40 0 5 false @s
 wait 40
@@ -53,61 +52,50 @@ cmd tremor hollow events go 3 sense 2
 cmd tremor hollow events face 3 sense
 wait 40
 cmd tick rate 10
-config client:effects.hollowLook 0
 wait 10
 every 1 lk_ear0_
 wait 60
 every 0 -
-config client:effects.hollowLook 1
 wait 10
 every 1 lk_ear1_
 wait 60
 every 0 -
-config client:effects.hollowLook 2
 wait 10
 every 1 lk_ear2_
 wait 60
 every 0 -
-config client:effects.hollowLook 4
 wait 10
 every 1 lk_ear4_
 wait 60
 every 0 -
-config client:effects.hollowLook 0
 cmd tick rate 20
 log --- the look switch: the plate's mouth
 cmd tremor hollow events go 2 sense 1
 cmd tremor hollow events face 2 sense
 wait 40
 cmd tick rate 10
-config client:effects.hollowLook 0
 wait 10
 every 1 lk_lips0_
 wait 60
 every 0 -
-config client:effects.hollowLook 1
 wait 10
 every 1 lk_lips1_
 wait 60
 every 0 -
-config client:effects.hollowLook 2
 wait 10
 every 1 lk_lips2_
 wait 60
 every 0 -
-config client:effects.hollowLook 4
 wait 10
 every 1 lk_lips4_
 wait 60
 every 0 -
-config client:effects.hollowLook 0
 cmd tick rate 20
 log --- the look switch: the plate's plug shutting and opening
 cmd tremor hollow events go 2 answer 6
 cmd tremor hollow events face 2 answer
 wait 40
 cmd tick rate 10
-config client:effects.hollowLook 0
 wait 10
 every 1 lk_pp0_
 wait 14
@@ -118,7 +106,6 @@ cmd tremor hollow events go 2 answer 6
 cmd tremor hollow events face 2 answer
 wait 46
 every 0 -
-config client:effects.hollowLook 1
 wait 10
 every 1 lk_pp1_
 wait 14
@@ -129,7 +116,6 @@ cmd tremor hollow events go 2 answer 6
 cmd tremor hollow events face 2 answer
 wait 46
 every 0 -
-config client:effects.hollowLook 2
 wait 10
 every 1 lk_pp2_
 wait 14
@@ -140,7 +126,6 @@ cmd tremor hollow events go 2 answer 6
 cmd tremor hollow events face 2 answer
 wait 46
 every 0 -
-config client:effects.hollowLook 4
 wait 10
 every 1 lk_pp4_
 wait 14
@@ -151,34 +136,28 @@ cmd tremor hollow events go 2 answer 6
 cmd tremor hollow events face 2 answer
 wait 46
 every 0 -
-config client:effects.hollowLook 0
 cmd tick rate 20
 log --- the look switch: the overgrown passage's plug
 cmd tremor hollow events go 1 answer 3
 cmd tremor hollow events face 1 answer
 wait 40
 cmd tick rate 10
-config client:effects.hollowLook 0
 wait 10
 every 1 lk_plug0_
 wait 60
 every 0 -
-config client:effects.hollowLook 1
 wait 10
 every 1 lk_plug1_
 wait 60
 every 0 -
-config client:effects.hollowLook 2
 wait 10
 every 1 lk_plug2_
 wait 60
 every 0 -
-config client:effects.hollowLook 4
 wait 10
 every 1 lk_plug4_
 wait 60
 every 0 -
-config client:effects.hollowLook 0
 cmd tick rate 20
 log --- film: the overgrown passage
 cmd tremor hollow events go 1 sense 3
@@ -347,27 +326,22 @@ cmd tremor hollow events go 3 answer 3
 cmd tremor hollow events face 3 answer
 wait 30
 cmd tick rate 10
-config client:effects.hollowLook 0
 wait 10
 every 1 lk_throat0_
 wait 60
 every 0 -
-config client:effects.hollowLook 1
 wait 10
 every 1 lk_throat1_
 wait 60
 every 0 -
-config client:effects.hollowLook 2
 wait 10
 every 1 lk_throat2_
 wait 60
 every 0 -
-config client:effects.hollowLook 4
 wait 10
 every 1 lk_throat4_
 wait 60
 every 0 -
-config client:effects.hollowLook 0
 cmd tick rate 20
 log --- film: the throat's root burst
 cmd tremor hollow events go 3 answer 3
@@ -761,4 +735,3 @@ wait 60
 waitchunks
 cmd gamemode survival
 cmd tremor hollow events force draw
-config client:effects.hollowLook 0

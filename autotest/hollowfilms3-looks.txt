@@ -18,7 +18,6 @@ config hollow.level.standStillSeconds 60
 config hollow.level.sinkSeconds 120
 config hollow.level.breathSeconds 600
 config hollow.level.graceSeconds 300
-config client:effects.hollowLook 0
 hud off
 cmd spreadplayers 40 40 0 5 false @s
 wait 40
@@ -46,54 +45,44 @@ cmd tremor hollow events go 2 sense 1
 cmd tremor hollow events face 2 sense
 wait 40
 cmd tick rate 10
-config client:effects.hollowLook 0
 wait 10
 every 1 lk2_ear0_
 wait 60
 every 0 -
-config client:effects.hollowLook 1
 wait 10
 every 1 lk2_ear1_
 wait 60
 every 0 -
-config client:effects.hollowLook 2
 wait 10
 every 1 lk2_ear2_
 wait 60
 every 0 -
-config client:effects.hollowLook 4
 wait 10
 every 1 lk2_ear4_
 wait 60
 every 0 -
-config client:effects.hollowLook 0
 cmd tick rate 20
 log --- the look switch: the overgrown passage's plug
 cmd tremor hollow events go 1 answer 2
 cmd tremor hollow events face 1 answer
 wait 40
 cmd tick rate 10
-config client:effects.hollowLook 0
 wait 10
 every 1 lk2_plug0_
 wait 60
 every 0 -
-config client:effects.hollowLook 1
 wait 10
 every 1 lk2_plug1_
 wait 60
 every 0 -
-config client:effects.hollowLook 2
 wait 10
 every 1 lk2_plug2_
 wait 60
 every 0 -
-config client:effects.hollowLook 4
 wait 10
 every 1 lk2_plug4_
 wait 60
 every 0 -
-config client:effects.hollowLook 0
 cmd tick rate 20
 cmd tremor hollow events
 cmd tremor hollow leave

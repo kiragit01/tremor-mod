@@ -146,7 +146,6 @@
   "tremor.configuration.effects.hollowPulsePaint": "The beat's light painted on the floor",
   "tremor.configuration.effects.hollowWave": "The wave of the ground along the passages",
   "tremor.configuration.effects.hollowVein": "The creature's web in the passages",
-  "tremor.configuration.effects.hollowLook": "Try an event look (1: door cords of blocks)",
   "tremor.configuration.effects.seamOldLook": "Experimental: the seam's wall of small slabs (the older look)",
   "tremor.configuration.effects.gripEnding": "How a broken tentacle of a lair's grip ends",
   "tremor.configuration.effects.gripEnding.petrify": "Dies into stone where it stands",
