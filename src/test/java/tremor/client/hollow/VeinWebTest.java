@@ -138,6 +138,21 @@ class VeinWebTest {
         assertEquals(0, VeinWeb.level(0.8, 0.5, 0.4), "a weak tail does not");
     }
 
+    /**
+     * A way leading to a heart and its twin, about as far (the owner, 2026-11-29: the web lit only by the heart): the
+     * border put out both all along it, so there their beats run together and the nearer lights it. Two beats meeting
+     * head-on, or a place with no slope known (a shaft), keep the border.
+     */
+    @Test
+    void twoHeartsDownOneWayDoNotPutEachOtherOut() {
+        assertTrue(VeinWeb.border(20, 20.2) < 0.05 && VeinWeb.border(20.2, 20) == 0, "the border alone: dark");
+        assertTrue(VeinWeb.together(new float[]{20f, 1f, 0f, 20.2f, 1f, 0.1f}, 0, 1));
+        assertTrue(VeinWeb.together(new float[]{20f, 0.7f, 0.7f, 20.2f, 1f, 0.2f}, 1, 0));
+        assertFalse(VeinWeb.together(new float[]{20f, 1f, 0f, 20.2f, -1f, 0f}, 0, 1), "head-on");
+        assertFalse(VeinWeb.together(new float[]{20f, 1f, 0f, 20.2f, 0f, 1f}, 0, 1), "across");
+        assertFalse(VeinWeb.together(new float[]{5f, 0f, 0f, 5f, 0f, 0f}, 0, 1), "a shaft");
+    }
+
     @Test
     void aTexelsLightLevelIsTheSameWithItsPairLookedUp() {
         for (int own = 0; own < 256; own++) {

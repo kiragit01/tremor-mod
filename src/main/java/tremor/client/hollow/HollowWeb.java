@@ -45,7 +45,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * beat a front of the heart's light ({@code lair_vein_lit}, full brightness, head and tail as {@link PulseShade}
  * shades them) leaves the heart and runs out through the web at {@link HollowPaths#SPEED} by way from it, into every
  * way, dimmer the farther it runs, each strand a little out of step; each place belongs to the nearest living heart by
- * way, and where two hearts' regions meet their fronts die out. {@code /tremor hollow vein flow in} turns the fronts
+ * way, and where two hearts' regions meet their fronts die out (not where their beats run the same way, down a way
+ * that leads to both: there the nearer lights it, {@link VeinWeb#together}). {@code /tremor hollow vein flow in} turns the fronts
  * toward the heart, arriving on its beat. A broken heart: the fronts in its region run back into it and go out, and its
  * places join the regions of the others, their fronts coming in from the next beat on.
  * <p>
@@ -566,12 +567,20 @@ public final class HollowWeb {
                     continue;
                 }
                 double other = Double.NaN;
+                boolean nearer = false; // a heart whose beat runs this way too is nearer: it alone lights here
                 for (int g = 0; g < hearts; g++) {
                     double broke = brokenAt.get(g), there = w[3 * g];
-                    if (g != h && (Double.isNaN(broke) || broke > frontBorn[h][j]) && !Double.isNaN(there)
-                            && !(there >= other)) {
+                    if (g == h || !(Double.isNaN(broke) || broke > frontBorn[h][j]) || Double.isNaN(there)) {
+                        continue;
+                    }
+                    if (VeinWeb.together(w, h, g)) {
+                        nearer |= there < s || there == s && g < h;
+                    } else if (!(there >= other)) {
                         other = there;
                     }
+                }
+                if (nearer) {
+                    continue;
                 }
                 double share = strength * VeinWeb.border(s, other);
                 if (share < 0.05) {
