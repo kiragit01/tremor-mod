@@ -457,13 +457,11 @@ public final class HollowEvents {
         return false;
     }
 
-    /** The heart at {@code pos} was broken: whether the time it gives is held back for now (a twin's first). */
-    public boolean heartBroken(ServerLevel level, BlockPos pos, long now) {
-        boolean held = false;
+    /** The heart at {@code pos} was broken (a twin's starts its count). */
+    public void heartBroken(ServerLevel level, BlockPos pos, long now) {
         for (Placed event : placed) {
-            held |= event.heartBroken(level, pos, now);
+            event.heartBroken(level, pos, now);
         }
-        return held;
     }
 
     public void end(ServerLevel level) {

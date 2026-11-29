@@ -27,8 +27,9 @@ import tremor.hollow.parts.SurfacePath;
 /**
  * Event 8, twin hearts (the draft, 2026-11-27): a heart and its twin, a living web cord over the rock between them.
  * Broken, one sets the count running along the cord; if the other is not broken within the count, the first grows
- * back. The count fits the way between them ({@link TwinWays#seconds(int)}): tight but fair. A twin's first gives no time (or
- * breaking and waiting would be time without end); the pair's last gives it as any heart does.
+ * back. The count fits the way between them ({@link TwinWays#seconds(int)}): tight but fair. Each of the pair gives its
+ * time as any heart does, once ({@code EventLevel}: one grown back gives none again, or breaking and waiting would be
+ * time without end).
  * <p>
  * How the twin stands off its heart is one of four ways, by the hollow's seed ({@link TwinWays.Way}; the owner, 2026-11-28:
  * «я думал будут новые комнаты типа которые подальше будут или которые будут заставлены блоком между друг другом
@@ -300,9 +301,9 @@ final class Twins extends Placed {
     }
 
     @Override
-    boolean heartBroken(ServerLevel level, BlockPos pos, long now) {
+    void heartBroken(ServerLevel level, BlockPos pos, long now) {
         if (!pos.equals(one) && !pos.equals(two) || cord.gone()) {
-            return false;
+            return;
         }
         if (first == null) {
             first = pos;
@@ -310,14 +311,13 @@ final class Twins extends Placed {
             cord.countdown(pos.equals(one) ? 1 : 2);
             tremor.Tremor.LOGGER.info("Hollow events: one of the twins at {} broken, the other within {} s", text(pos),
                     seconds);
-            return true; // no time for half a pair
+            return;
         }
         if (!pos.equals(first)) {
             cord.end();
             first = null;
             tremor.Tremor.LOGGER.info("Hollow events: both twins broken in time");
         }
-        return false;
     }
 
     /** The heart a twin's growing back brings back into the level (set by it: {@link #grown}). */
