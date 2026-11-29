@@ -33,9 +33,10 @@ The biggest update so far: the creature grows, it has lairs under the ground, an
 ## The hollow
 
 - Signs of the way: the heart's beats run along the passages from it (walk against them), the creature's web lies over the passages, thicker near a heart, and dust drifts into the escape tunnel on a faint draught.
-- Things on the way, one more for every mark: a passage overgrown with flesh, a membrane over a shortcut, a mouth in the floor, an ear that shuts a throat ahead of you, an ear that bursts a knot of ticks, a stalactite crawler on the vault, a heart held by tentacles, twin hearts. What blocks the way is tied by a thick cord to what opens it.
+- Things on the way, one more for every mark: a passage overgrown with flesh, a membrane over a shortcut, a mouth in the floor, an ear that shuts a door of flesh ahead of you, an ear that bursts a knot of ticks, a stalactite crawler on the vault, a heart held by tentacles, twin hearts. What blocks the way is tied by a thick cord to what opens it.
 - Up to four hearts when it was a merged tremor that took you. Each heart broken while others are left adds 20 seconds and gives its shard right away.
 - From the first mark there are side pockets with things from the creature's belly, from the second, sleepers in the walls that swell across the way when they hear you, from the fourth, the dark closes in when you make noise.
+- Die in the hollow and everything you carried goes into the creature's belly.
 - Marks no longer cut your time in the hollow: they add things on the way instead.
 
 ## The wasteland
