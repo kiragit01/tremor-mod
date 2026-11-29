@@ -27,9 +27,16 @@ public final class HeartClock {
      */
     public static final int MOST_HEARTS_RADIUS = 40;
 
-    /** The copy's horizontal radius for a hollow of {@code hearts}: {@code radius} (the config's), wider for the most. */
+    /**
+     * A hollow of three hearts is copied at least this far around (blocks; 73 wide): in the 65-block copy the third
+     * way found no room in 4 of the planner's 24 test places, a hollow of two hearts for three shards (the owner,
+     * 2026-11-29: «почему на 3 осколка тоже 2 сердца»); in this one in none.
+     */
+    public static final int THREE_HEARTS_RADIUS = 36;
+
+    /** The copy's horizontal radius for a hollow of {@code hearts}: {@code radius} (the config's), wider for 3 and 4. */
     public static int radius(int radius, int hearts) {
-        return hearts >= MAX_HEARTS ? Math.max(radius, MOST_HEARTS_RADIUS) : radius;
+        return Math.max(radius, hearts >= MAX_HEARTS ? MOST_HEARTS_RADIUS : hearts == 3 ? THREE_HEARTS_RADIUS : 0);
     }
 
     /** Added time is taken in over this many ticks (a second). */

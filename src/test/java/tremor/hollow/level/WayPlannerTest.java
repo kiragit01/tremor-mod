@@ -812,12 +812,12 @@ class WayPlannerTest {
     void severalNodesLieInDifferentEndsEachWithItsOwnWay() {
         int plans = 0;
         int short_ = 0;
-        int shortOfFour = 0;
+        int shortOfMore = 0;
         StringBuilder tours = new StringBuilder();
         StringBuilder fewer = new StringBuilder();
         for (int nodes = 2; nodes <= HeartClock.MAX_HEARTS; nodes++) {
             WayPlanner.Params params = new WayPlanner.Params(40, 60, 12, 3, 5, nodes);
-            // The copy of the game for that many hearts: wider for four (HeartClock.radius).
+            // The copy of the game for that many hearts: wider for three and four (HeartClock.radius).
             int r = HeartClock.radius(32, nodes);
             VoxelGrid.Region region = game(r);
             for (long seed = 0; seed < 8; seed++) {
@@ -834,7 +834,7 @@ class WayPlannerTest {
                     assertEquals(plan.node(), (long) plan.nodes().get(0), what);
                     if (plan.nodes().size() < nodes) {
                         short_++;
-                        shortOfFour += nodes == 4 ? 1 : 0;
+                        shortOfMore += nodes >= 3 ? 1 : 0;
                         fewer.append(" ").append(what).append(" (").append(plan.nodes().size()).append(")");
                     }
                     VoxelGrid reach = dug.copy();
@@ -866,9 +866,9 @@ class WayPlannerTest {
         System.out.println("Several nodes: " + short_ + " of " + plans + " places had room for fewer:" + fewer
                 + "%nThe clean runs:".formatted() + tours);
         assertTrue(short_ <= plans / 4, short_ + " of " + plans + " places had room for fewer nodes:" + fewer);
-        // Four hearts, in their wider copy, all four: none of these 24 places short (in the 65-block copy 36 of 64
-        // such places had room for all four, in this one 64 of 64).
-        assertTrue(shortOfFour <= 1, shortOfFour + " of 24 places had room for fewer than four:" + fewer);
+        // Three and four hearts, in their wider copies, all of them: none of these 48 places short (in the 65-block
+        // copy 36 of 64 such places had room for all four, in the 81-block one 64 of 64; three were short in 4 of 24).
+        assertTrue(shortOfMore <= 1, shortOfMore + " of 48 places had room for fewer than three or four:" + fewer);
     }
 
     /**

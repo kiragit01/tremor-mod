@@ -201,7 +201,9 @@ public final class Frenzy {
 
     /**
      * {@code more} tremors besides the first answer as well: the nearest free ones within {@link TremorManager#REGION}, and
-     * where there are too few, risen as the first one is while the dimension is under its cap (else fewer come).
+     * where there are too few, risen as the first one is, past the dimension's cap too (they flow into one on the way,
+     * as the ritual's multitude does; with the cap two or three shards often brought fewer, the owner, 2026-11-29:
+     * «почему на 3 осколка тоже 2 сердца»).
      */
     private static void gather(ServerLevel level, ServerPlayer player, State state, int more) {
         if (more <= 0) {
@@ -220,8 +222,7 @@ public final class Frenzy {
         for (int i = 0; i < near.size() && state.others.size() < more; i++) {
             state.others.add(near.get(i));
         }
-        while (state.others.size() < more && TremorManager.runtimes(level).size()
-                < Difficulty.current().maxTremors(TremorConfig.COMMON.spawn.maxEntities.get())) {
+        while (state.others.size() < more) {
             TremorEntity risen = rise(level, player, false);
             TremorRuntime r = risen == null ? null : TremorManager.byInstance(level, risen.instance());
             if (r == null) {
