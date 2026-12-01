@@ -644,7 +644,8 @@ public final class HollowWeb {
                 if (!on || proud[e] < 0.002f) {
                     continue;
                 }
-                DeformationRenderer.skirt(f.dir, e, (e < 2 ? v0 : u0) / 16f, (e < 2 ? v1 : u1) / 16f, proud[e], grown,
+                DeformationRenderer.skirt(f.dir, e, (e < 2 ? v0 : u0) / 16f, (e < 2 ? v1 : u1) / 16f,
+                        Math.min(proud[e], DeformationRenderer.SKIRT_MOST), grown,
                         lift, SKIRT, SKIRT_UV);
                 int[] axis = e < 2 ? SwallowBlots.AXIS_U[f.dir] : SwallowBlots.AXIS_V[f.dir];
                 int sign = e % 2 == 0 ? -1 : 1;

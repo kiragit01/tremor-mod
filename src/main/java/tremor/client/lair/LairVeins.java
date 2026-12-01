@@ -871,7 +871,8 @@ public final class LairVeins {
                     continue;
                 }
                 float from = (e < 2 ? r[i + 1] : r[i]) / 16f, to = (e < 2 ? r[i + 3] : r[i + 2]) / 16f;
-                tremor.client.render.DeformationRenderer.skirt(side, e, from, to, proud[e], grown, off, SKIRT, SKIRT_UV);
+                tremor.client.render.DeformationRenderer.skirt(side, e, from, to,
+                        Math.min(proud[e], tremor.client.render.DeformationRenderer.SKIRT_MOST), grown, off, SKIRT, SKIRT_UV);
                 int[] axis = e < 2 ? SwallowBlots.AXIS_U[side] : SwallowBlots.AXIS_V[side];
                 int sign = e % 2 == 0 ? -1 : 1;
                 int g = Math.min(255, Math.round(255 * shade[LairBlots.side(sign * axis[0], sign * axis[1],
