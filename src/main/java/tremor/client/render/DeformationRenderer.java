@@ -3623,7 +3623,10 @@ public final class DeformationRenderer {
             for (RenderType layer : RenderType.chunkBufferLayers()) {
                 fixed.put(layer, new BufferBuilder(layer.bufferSize()));
             }
-            buffers = MultiBufferSource.immediateWithBuffers(fixed, new BufferBuilder(256));
+            // Made, not asked of immediateWithBuffers: ImmediatelyFast answers that with buffers that hold layers back
+            // past their endBatch, drawn later under another matrix (the owner, 2026-11-29: the picture broken with it).
+            buffers = new MultiBufferSource.BufferSource(new BufferBuilder(256), fixed) {
+            };
         }
         return buffers;
     }

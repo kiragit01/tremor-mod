@@ -1,0 +1,72 @@
+# The hollow with EntityCulling and ImmediatelyFast in the game (the owner, 2026-11-29, Forge: «попробовал запустить
+# отдельно с ImmediatelyFast - рендер был сломан. попробовал запустить отдельно с Entity Culling, рендер ещё сильнее
+# сломан и клещи в изнанке из своих орбит вылетали»; before, items thrown with Q went wrong «будто привязаны к
+# взгляду»). The knot's tick let out by walking past the ear (k_), then a stack thrown a piece at a time (q_), the
+# head turned away and back (q_back). Run with the two jars in run-forge-autotest/shader-mods:
+# bash tools/gradle-locked.sh runClientAutotest -Ptremor_shaders=true -Ptremor_autotest_script=compat-hollow.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud on
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tremor belly clear
+cmd tremor hollow events force knot
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+log --- k: the knot's tick let out
+cmd tremor hollow events go 1 sense 4
+wait 70
+cmd tremor hollow events glide 1 -4 1
+wait 30
+hold jump 2
+wait 10
+cmd tremor hollow events face 1 answer 8
+wait 40
+screenshot k_answer
+cmd tremor hollow events face 1 tick 12
+wait 10
+screenshot k_tick_0
+wait 20
+screenshot k_tick_1
+wait 20
+screenshot k_tick_2
+log --- q: a stack thrown
+cmd item replace entity @s weapon.mainhand with minecraft:gold_block 16
+cmd tp @s ~ ~ ~ ~ 15
+wait 5
+every 3 q_
+hold drop 8
+wait 30
+every 0 -
+screenshot q_after
+cmd tp @s ~ ~ ~ ~180 15
+wait 40
+cmd tp @s ~ ~ ~ ~180 15
+wait 3
+screenshot q_back
+wait 20
+screenshot q_back2
+cmd tremor hollow leave
+wait 40
+quit
