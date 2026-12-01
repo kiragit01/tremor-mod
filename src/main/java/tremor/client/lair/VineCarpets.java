@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -50,7 +51,9 @@ import tremor.core.shape.WebTexels;
  * обрезки по блоку, можно сразу вот делать анимацию плавное распространения по изначальному блоку и побокам»): at once,
  * quick at first and slowing, over its own block in a few seconds and on over the sides, whole in {@link #GROW} ticks
  * ({@link #front}); each strand's tip pointed as it grows (its middle ahead of its edges), so nothing is ever cut off
- * straight, at its block's edge or anywhere.
+ * straight, at its block's edge or anywhere. Where carpets lie near each other (2026-12-01: «если лоза замечала другую лозу в
+ * ближайшем радиусе то было там более крепкое сплетение»), a thick braid runs between them ({@link VineTendrils#braids},
+ * drawn by the one of the two lower in the world), worked out with the ways.
  * Only drawn: no block is placed (glow lichen does not spread by itself either, and the server has nothing to do for
  * it). Its strands are worked out once a carpet, again only when the server says blocks near it changed
  * ({@link VineCarpetBlockEntity#version}), its own faces did or the reach was set anew, a few carpets a frame at
@@ -76,6 +79,10 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     /** The ways of the nodes' signals along the carpets ({@link LairShape#key} of each), and whether to work them out. */
     private static java.util.Map<Long, VineSignal.Way> ways = java.util.Map.of();
     private static boolean waysStale = true;
+    /** The braids each carpet draws (the other carpets' sources), and whether to work them out, for which reach. */
+    private static Map<VineCarpetBlockEntity, List<double[]>> braids = Map.of();
+    private static boolean braidsStale = true;
+    private static int braidsFor = -1;
     /** How many times the ways were worked out: a face's places along them kept for the latest. */
     private static int waysMade;
     /** A carpet laid grows its strands out whole over this many ticks ({@link #front})... */
@@ -126,9 +133,50 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         changed();
     }
 
-    /** A carpet's strands or a node came or went: the signals' ways are worked out again before the next is drawn. */
+    /**
+     * A carpet's strands or a node came or went: the signals' ways and the braids are worked out again before the next
+     * is drawn.
+     */
     public static void changed() {
         waysStale = true;
+        braidsStale = true;
+    }
+
+    /** The braids {@code carpet} draws: to the source of each carpet it braids with that lies higher in the world. */
+    private static List<double[]> braids(Level level, VineCarpetBlockEntity carpet, int reach) {
+        if (braidsStale || braidsFor != reach) {
+            braidsStale = false;
+            braidsFor = reach;
+            List<VineCarpetBlockEntity> carpets = new ArrayList<>();
+            for (VineCarpetBlockEntity c : LAID) {
+                if (c.getLevel() == level) {
+                    carpets.add(c);
+                }
+            }
+            carpets.sort(java.util.Comparator.comparingLong(c -> c.getBlockPos().asLong()));
+            List<VineCarpetBlockEntity> laid = new ArrayList<>();
+            List<double[]> sources = new ArrayList<>();
+            for (VineCarpetBlockEntity c : carpets) {
+                BlockPos p = c.getBlockPos();
+                double[] source = VineTendrils.source(p.getX(), p.getY(), p.getZ(), sides(c.getBlockState()));
+                if (source != null) {
+                    laid.add(c);
+                    sources.add(source);
+                }
+            }
+            Map<VineCarpetBlockEntity, List<double[]>> out = new IdentityHashMap<>();
+            for (int[] pair : VineTendrils.braids(sources, reach)) {
+                out.computeIfAbsent(laid.get(pair[0]), k -> new ArrayList<>()).add(sources.get(pair[1]));
+            }
+            braids = out;
+        }
+        return braids.getOrDefault(carpet, List.of());
+    }
+
+    /** The faces of its cell a carpet lies on (Direction ordinals). */
+    private static int[] sides(BlockState state) {
+        return java.util.Arrays.stream(Direction.values()).filter(d -> MultifaceBlock.hasFace(state, d))
+                .mapToInt(Direction::ordinal).toArray();
     }
 
     /** The way of a node's signal into {@code carpet}, or null: none reaches it. */
@@ -158,6 +206,8 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     static final class Look {
         final int version, reach;
         final BlockState state;
+        /** Which braids it was worked out with ({@link java.util.Arrays#deepHashCode} of them). */
+        int braided;
         final List<Face> faces = new ArrayList<>();
         /** Points along its strands, for the signal. */
         List<VineTendrils.Point> points = List.of();
@@ -203,10 +253,11 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         BlockPos at = carpet.getBlockPos();
         BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
         tremor.core.path.PathMap.Cells open = (x, y, z) -> !level.getBlockState(probe.set(x, y, z)).isSolidRender(level, probe);
-        int[] sides = java.util.Arrays.stream(Direction.values()).filter(d -> MultifaceBlock.hasFace(state, d))
-                .mapToInt(Direction::ordinal).toArray();
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
-        VineTendrils.Strands strands = VineTendrils.grow(open, at.getX(), at.getY(), at.getZ(), sides, reach);
+        List<double[]> braids = braids(level, carpet, reach);
+        look.braided = java.util.Arrays.deepHashCode(braids.toArray());
+        VineTendrils.Strands strands = VineTendrils.grow(open, at.getX(), at.getY(), at.getZ(), sides(state), reach,
+                braids);
         look.points = strands.points();
         for (VineTendrils.Face f : strands.faces()) {
             look.faces.add(new Face(f, net.minecraft.client.renderer.LevelRenderer.getLightColor(level, cell.set(
@@ -224,7 +275,8 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         }
         Look look = carpet.look instanceof Look l ? l : null;
         if (look == null || look.version != carpet.version() || look.state != carpet.getBlockState()
-                || look.reach != tremor.config.TremorConfig.CLIENT.vineReach.get()) {
+                || look.reach != tremor.config.TremorConfig.CLIENT.vineReach.get()
+                || look.braided != java.util.Arrays.deepHashCode(braids(level, carpet, look.reach).toArray())) {
             long began = System.nanoTime();
             if (began - window > 16_000_000) {
                 window = began;
@@ -253,6 +305,9 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         Matrix4f m = pose.last().pose();
         float tx = m.m30(), ty = m.m31(), tz = m.m32(); // the carpet's block from the camera
         BlockPos at = carpet.getBlockPos();
+        // Each carpet's strands a little higher or lower off the faces than its neighbours', where theirs cross: never
+        // the two at one depth, flickering.
+        float lift = 1 + 0.3f * Math.floorMod(at.getX() * 3 + at.getY() * 7 + at.getZ() * 5, 4);
         VertexConsumer out = buffers.getBuffer(RenderType.solid());
         // A node's beat it carries: how full the node is, read off its block each frame (an empty one carries nothing).
         VineSignal.Way signal = way(level, carpet);
@@ -278,7 +333,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             if (face.bright.length + face.dark.length == 0) {
                 continue;
             }
-            float off = LIFT * Math.max(1f, (float) Math.sqrt(cx * cx + cy * cy + cz * cz) / LIFT_DISTANCE);
+            float off = LIFT * Math.max(1f, (float) Math.sqrt(cx * cx + cy * cy + cz * cz) / LIFT_DISTANCE) * lift;
             for (int i = 0; i < face.bright.length; i += 4) {
                 quad(out, pose.last(), fx, fy, fz, s, face.bright, i, off, face.light, 1, flesh);
             }
@@ -438,6 +493,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
 
     @Override
     public AABB getRenderBoundingBox(VineCarpetBlockEntity carpet) {
-        return new AABB(carpet.getBlockPos()).inflate(1 + tremor.config.TremorConfig.CLIENT.vineReach.get());
+        return new AABB(carpet.getBlockPos()).inflate(1 + Math.max(VineTendrils.BRAID,
+                tremor.config.TremorConfig.CLIENT.vineReach.get()));
     }
 }

@@ -20,7 +20,10 @@ import tremor.core.path.PathMap;
  * a block. Each strand {@link #reach} blocks long at most (the client's {@code effects.vineReach}). Inked texel by texel
  * on each face's 16-texel grid as {@link SwallowBlots} lays it, ragged by each texel's own number. For each texel, how
  * far along its strand it lies from the source ({@code arc}, blocks), so it grows in and the beat runs along the strand,
- * never face by face. Plain Java ({@code tremor.client.lair.VineCarpets} draws it).
+ * never face by face. Where another carpet lies near (2026-12-01: «а может вообще как редстоун сделать так чтоб если лоза
+ * замечала другую лозу в ближайшем радиусе то было там более крепкое сплетение грубо говоря»), a braid runs from its
+ * source to the other's: two strands twisted round each other, thick, steered over the faces toward it ({@link #braid};
+ * which carpets braid, {@link #braids}). Plain Java ({@code tremor.client.lair.VineCarpets} draws it).
  */
 public final class VineTendrils {
     /** A strand's step over a face (blocks): half a texel, so no texel is stepped over. */
@@ -33,6 +36,12 @@ public final class VineTendrils {
     private static final double WANDER = 3.5;
     /** The signal's points along the strands, one every this much of way (blocks). */
     public static final double EVERY = 0.25;
+    /** Carpets braid with each other this near at most (blocks between their sources, straight; and no farther than their reach). */
+    public static final double BRAID = 3;
+    /** A braid's strands' twist: a whole turn every this long (blocks), each this far off its middle at most (blocks). */
+    private static final double BRAID_PITCH = 1, BRAID_WIDE = 2.4 / 16;
+    /** How sharply a braid turns toward the carpet it goes to (radians a block, at most). */
+    private static final double BRAID_TURN = 6;
 
     /**
      * A face the strands lie on: the block, its side (Direction ordinal) looking into the open cell, and for each of its
@@ -74,9 +83,9 @@ public final class VineTendrils {
     /**
      * The strands of the carpet in the open cell {@code x, y, z} lying on each face of it in {@code sides} (Direction
      * ordinals from the cell: the block that way, its face looking back), out to {@code reach} blocks at most (0: they
-     * stay on its own faces).
+     * stay on its own faces); and a braid to each of {@code braids} (the other carpets' {@link #source}s).
      */
-    public static Strands grow(PathMap.Cells open, int x, int y, int z, int[] sides, int reach) {
+    public static Strands grow(PathMap.Cells open, int x, int y, int z, int[] sides, int reach, List<double[]> braids) {
         Ink ink = new Ink();
         List<Point> points = new ArrayList<>();
         int root = 0;
@@ -98,8 +107,120 @@ public final class VineTendrils {
                         x * 7919L + y * 31L + z * 104729L + root * 15485863L);
             }
         }
+        for (int k = 0; k < braids.size() && sides.length > 0 && root < 127; k++, root++) {
+            double[] to = braids.get(k);
+            int d = sides[0];
+            Walker from = Walker.source(x + WebTexels.DX[d], y + WebTexels.DY[d], z + WebTexels.DZ[d], d ^ 1,
+                    WebTexels.hash(x, y, z, 70 + d) - 0.5, WebTexels.hash(x, y, z, 80 + d) - 0.5);
+            double gx = to[0] - from.px, gy = to[1] - from.py, gz = to[2] - from.pz;
+            braid(open, ink, points, from, to[0], to[1], to[2], 2.5 * Math.sqrt(gx * gx + gy * gy + gz * gz) + 1, root,
+                    x * 31L + y * 7919L + z * 15485863L + k);
+        }
         return new Strands(ink.faces(), points);
     }
+
+    /** Where the strands of the carpet in {@code x, y, z} lying on {@code sides} come from: {x, y, z}, or null (none). */
+    public static double[] source(int x, int y, int z, int[] sides) {
+        if (sides.length == 0) {
+            return null;
+        }
+        int d = sides[0];
+        Walker at = Walker.source(x + WebTexels.DX[d], y + WebTexels.DY[d], z + WebTexels.DZ[d], d ^ 1,
+                WebTexels.hash(x, y, z, 70 + d) - 0.5, WebTexels.hash(x, y, z, 80 + d) - 0.5);
+        return new double[]{at.px, at.py, at.pz};
+    }
+
+    /**
+     * Which of the carpets (their {@link #source}s) braid with which, {@code reach} their strands' length: those this
+     * near each other ({@link #BRAID}, and no farther than the reach), as few as tie them all that can be tied, the
+     * nearest first (a braid between each two side by side, not one from each to every other near it). Pairs of
+     * indices, the lower first.
+     */
+    public static List<int[]> braids(List<double[]> sources, int reach) {
+        double most = Math.min(BRAID, reach);
+        List<double[]> pairs = new ArrayList<>();
+        for (int i = 0; i < sources.size(); i++) {
+            for (int j = i + 1; j < sources.size(); j++) {
+                double[] a = sources.get(i), b = sources.get(j);
+                double dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                if (d <= most) {
+                    pairs.add(new double[]{d, i, j});
+                }
+            }
+        }
+        pairs.sort((p, q) -> Double.compare(p[0], q[0]));
+        int[] group = new int[sources.size()];
+        for (int i = 0; i < group.length; i++) {
+            group[i] = i;
+        }
+        List<int[]> out = new ArrayList<>();
+        for (double[] p : pairs) {
+            int a = top(group, (int) p[1]), b = top(group, (int) p[2]);
+            if (a != b) {
+                group[a] = b;
+                out.add(new int[]{(int) p[1], (int) p[2]});
+            }
+        }
+        return out;
+    }
+
+    private static int top(int[] group, int i) {
+        while (group[i] != i) {
+            group[i] = group[group[i]];
+            i = group[i];
+        }
+        return i;
+    }
+
+    /**
+     * A braid from {@code from} (its heading anywhere) to the point {@code tx, ty, tz} on the faces: two strands
+     * twisted round each other, each turn over and under, thick, steered over the faces as they lie toward it; none if
+     * it cannot get there in {@code most} blocks of way. Root strand {@code root}.
+     */
+    private static boolean braid(PathMap.Cells open, Ink ink, List<Point> points, Walker from, double tx, double ty,
+                                 double tz, double most, int root, long seed) {
+        java.util.Random random = new java.util.Random(seed);
+        // Walked once to find its way (a dry run), then inked along it.
+        List<double[]> way = new ArrayList<>();
+        List<Walker> at = new ArrayList<>();
+        Walker w = from.copy();
+        double phase = random.nextDouble() * 100;
+        for (double s = 0; s < most; s += STEP) {
+            double dx = tx - w.px, dy = ty - w.py, dz = tz - w.pz;
+            if (dx * dx + dy * dy + dz * dz < 0.1 * 0.1) {
+                break;
+            }
+            at.add(w.copy());
+            w.steer(dx, dy, dz, BRAID_TURN * STEP);
+            w.turn(0.8 * STEP * PerlinNoise.noise(s * 1.3 + phase, phase * 0.3, 9.1));
+            w.move(open, STEP);
+        }
+        double dx = tx - w.px, dy = ty - w.py, dz = tz - w.pz;
+        if (dx * dx + dy * dy + dz * dz >= 0.1 * 0.1) {
+            return false;
+        }
+        int n = at.size();
+        double length = n * STEP, twist = random.nextDouble() * 2 * Math.PI;
+        for (int k = 0; k < n; k++) {
+            Walker c = at.get(k);
+            double s = k * STEP, end = Math.min(1, Math.min(s, length - s) / 0.35), env = end * end * (3 - 2 * end);
+            double nx = WebTexels.DX[c.side], ny = WebTexels.DY[c.side], nz = WebTexels.DZ[c.side];
+            double mx = ny * c.hz - nz * c.hy, my = nz * c.hx - nx * c.hz, mz = nx * c.hy - ny * c.hx; // across it
+            for (int j = 0; j < 2; j++) {
+                double turn = 2 * Math.PI * s / BRAID_PITCH + twist + j * Math.PI;
+                double off = BRAID_WIDE * env * Math.sin(turn);
+                // The strand coming over the other bright and on top where they cross, the one going under it dark.
+                boolean over = Math.cos(turn) > 0;
+                ink.at(c, c.px + mx * off, c.py + my * off, c.pz + mz * off, 1 + 0.3 * env, (float) s, (float) s,
+                        root, over ? 1 : 0.3, over ? 0 : 0.6);
+            }
+            if (k % (int) (EVERY / STEP) == 0) {
+                points.add(new Point(c.px, c.py, c.pz, (float) s, (float) s, root));
+            }
+        }
+        return true;
+    }
+
 
     /**
      * One strand from {@code w} (its heading set), from {@code arc} on, {@code length} blocks, {@code width} texels
@@ -272,6 +393,21 @@ public final class VineTendrils {
             }
         }
 
+        /** Its heading turned toward the way {@code dx, dy, dz} as it lies over its face, by {@code most} radians at most. */
+        void steer(double dx, double dy, double dz, double most) {
+            double nx = WebTexels.DX[side], ny = WebTexels.DY[side], nz = WebTexels.DZ[side];
+            double in = dx * nx + dy * ny + dz * nz;
+            dx -= in * nx;
+            dy -= in * ny;
+            dz -= in * nz;
+            if (dx * dx + dy * dy + dz * dz < 1e-9) {
+                return; // straight off its face: on as it goes
+            }
+            double cross = nx * (hy * dz - hz * dy) + ny * (hz * dx - hx * dz) + nz * (hx * dy - hy * dx);
+            double angle = Math.atan2(cross, hx * dx + hy * dy + hz * dz);
+            turn(Math.max(-most, Math.min(most, angle)));
+        }
+
         static int side(int dx, int dy, int dz) {
             for (int k = 0; k < 6; k++) {
                 if (WebTexels.DX[k] == dx && WebTexels.DY[k] == dy && WebTexels.DZ[k] == dz) {
@@ -312,6 +448,12 @@ public final class VineTendrils {
          * strand darker. Its arc is the strand's where the texel lies across it.
          */
         void at(Walker w, double px, double py, double pz, double radius, float arc, float base, int root, double tone) {
+            at(w, px, py, pz, radius, arc, base, root, tone, 0);
+        }
+
+        /** As above, its texels {@code sink} farther from its middle than they are: under another strand's crossing it. */
+        void at(Walker w, double px, double py, double pz, double radius, float arc, float base, int root, double tone,
+                double sink) {
             int side = w.side;
             int[] o = SwallowBlots.ORIGIN[side], a = SwallowBlots.AXIS_U[side], b = SwallowBlots.AXIS_V[side];
             double ox = w.bx + o[0], oy = w.by + o[1], oz = w.bz + o[2], rx = px - ox, ry = py - oy, rz = pz - oz;
@@ -346,7 +488,7 @@ public final class VineTendrils {
                         face.root[i] = (byte) root;
                         face.n[i] = (int) (WebTexels.hash(tx, ty, tz, 1) * 256);
                     }
-                    float edge = (float) Math.min(1, Math.abs(du * hv - dv * hu) / r);
+                    float edge = (float) Math.min(1, Math.abs(du * hv - dv * hu) / r + sink);
                     if (edge < face.edge[i]) {
                         face.edge[i] = edge;
                         face.tone[i] = (float) tone;
