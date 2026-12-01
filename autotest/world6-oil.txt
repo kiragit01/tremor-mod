@@ -1,0 +1,131 @@
+# The lair's oil after its closing caught the player (the owner, 2026-11-29 night: «мазут не обновляется после того как
+# лавина тебя завалила, типа мазутные лужи там остались по пещерам, и если блоки ломать, то срез резкий получается»).
+# The lair of avalanche.txt (seed 21), its raid skipped to the finale, the node taken; the player waits at the way's
+# point 50 till the closing takes them, the trial lets them go home at once, and they look back at where it stopped
+# (a_: its blocks' faces), break a block of it (b_), then turn to the rock of the passage and break a block of the
+# oiled floor (c_) and one under it (d_), and one of the wall at the eyes (e_). Survival, night vision, a pickaxe. Each
+# ends on one still frame with the oil drawn and hidden (_shown, _hidden): where it lies. The game log tells what each
+# broken block laid ("Lair blots: a block of its ...") and how many faces of the closing's blocks show ("closing over").
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=world6-oil.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+hud off
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd item replace entity @s weapon.mainhand with minecraft:netherite_pickaxe{Enchantments:[{id:"minecraft:efficiency",lvl:5s}]}
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 30
+cmd tremor worldlair skip 281
+waitfor 900 worldlair: LOOSE
+wait 36
+log --- the node taken; waiting at the way's point 50 for the closing
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 12
+cmd tremor worldlair go way 50 in
+waitfor 1200 worldlair: CAUGHT
+waitfor 400 wasteland: CALM
+cmd tremor wasteland leave
+wait 100
+waitchunks
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd item replace entity @s weapon.mainhand with minecraft:netherite_pickaxe{Enchantments:[{id:"minecraft:efficiency",lvl:5s}]}
+log --- a: home where it caught them, looking back in at where its closing stopped
+cmd tremor worldlair list
+lookat 651 54 632
+wait 60
+still on
+screenshot a_shown
+probe blots-hide
+wait 2
+screenshot a_hidden
+probe blots-show
+wait 2
+still off
+cmd tp @s ~ ~ ~ ~ 30
+wait 20
+screenshot a_down
+cmd tp @s ~ ~ ~ ~ 0
+wait 10
+log --- b: a block of it broken
+every 2 b_
+hold attack 14
+wait 20
+every 0 -
+still on
+screenshot b_shown
+probe blots-hide
+wait 2
+screenshot b_hidden
+probe blots-show
+wait 2
+still off
+log --- c, d: a block of the passage's floor broken, then the one under it
+cmd tp @s ~ ~ ~ ~180 55
+wait 20
+screenshot c_before
+every 2 c_
+hold attack 14
+wait 20
+every 0 -
+screenshot c_after
+every 2 d_
+hold attack 14
+wait 20
+every 0 -
+still on
+screenshot d_shown
+probe blots-hide
+wait 2
+screenshot d_hidden
+probe blots-show
+wait 2
+still off
+log --- e: a block of the passage's wall at the eyes
+cmd tp @s ~ ~ ~ ~90 0
+wait 20
+screenshot e_before
+every 2 e_
+hold attack 14
+wait 20
+every 0 -
+screenshot e_after
+cmd tp @s ~ ~ ~ ~ 20
+wait 10
+still on
+screenshot e_shown
+probe blots-hide
+wait 2
+screenshot e_hidden
+probe blots-show
+wait 2
+still off
+cmd gamemode creative
+quit

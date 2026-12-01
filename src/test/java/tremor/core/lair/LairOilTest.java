@@ -222,6 +222,84 @@ class LairOilTest {
         assertTrue(cut < 0.005 * edges, cut + " of " + edges + " outer edges black to the edge on one face, bare on the other");
     }
 
+    @Test
+    void aBrokenBlocksHoleTakesTheOilOnFromItsRimAndLosesItDeeperIn() {
+        LairShape shape = new LairShape(21, 5, 5, 2, 3);
+        java.util.Set<Long> socket = Grip.socket(shape, 21);
+        int[] rows = new int[48], other = new int[48];
+        int edges = 0, cut = 0, along = 0, same = 0, hard = 0;
+        double[] black = new double[4];
+        int[] walls = new int[4];
+        double rimBlack = 0;
+        int rims = 0;
+        for (long key : shape.air.keySet()) {
+            int[] c = LairShape.cell(key);
+            int x = c[0], y = c[1] - 1, z = c[2]; // the floor under this air cell, broken out and dug on down
+            if (open(shape, socket, x, y, z) || open(shape, socket, x, y - 1, z) || open(shape, socket, x, y - 2, z)) {
+                continue;
+            }
+            int zone = LairOil.zone(shape, x, y, z);
+            java.util.Map<Long, int[]> holes = new java.util.HashMap<>();
+            for (int d = 1; d <= 3; d++) {
+                holes.put(LairShape.key(x, y + 1 - d, z), new int[]{d, zone, 1}); // dug down from the floor
+            }
+            for (int k = 2; k < 6; k++) {
+                int wx = x + DX[k], wz = z + DZ[k];
+                // The rim: the floor block beside the hole, the lair's air over it; its face into the hole and its top
+                // both laid with the hole open (laid as it was, the top cut a seventh of the rim's texels black on bare).
+                if (!open(shape, socket, wx, y, wz) && open(shape, socket, wx, y + 1, wz)) {
+                    boolean wall = LairOil.face(shape, 21, socket, wx, y, wz, k ^ 1, holes, rows);
+                    boolean top = LairOil.face(shape, 21, socket, wx, y, wz, 1, holes, other);
+                    rims++; // all rims, oiled or not, as the walls are counted
+                    if (top) {
+                        for (int t = 0; t < 256; t++) {
+                            rimBlack += tone(other, t & 15, t >> 4) == 0 ? 1 / 256.0 : 0;
+                        }
+                    }
+                    if (wall || top) {
+                        java.util.Map<Long, Integer> mine = tones(wx, y, wz, k ^ 1, rows), theirs = tones(wx, y, wz, 1, other);
+                        int dark = 0, bare = 0, darkThere = 0, bareHere = 0, n = 0;
+                        for (java.util.Map.Entry<Long, Integer> e : mine.entrySet()) {
+                            Integer there = theirs.get(e.getKey());
+                            if (there != null) {
+                                n++;
+                                along++;
+                                same += there.equals(e.getValue()) ? 1 : 0;
+                                hard += (there == 0 && e.getValue() == -1 || there == -1 && e.getValue() == 0) ? 1 : 0;
+                                dark += e.getValue() == 0 ? 1 : 0;
+                                bareHere += e.getValue() == -1 ? 1 : 0;
+                                darkThere += there == 0 ? 1 : 0;
+                                bare += there == -1 ? 1 : 0;
+                            }
+                        }
+                        edges++;
+                        cut += n == 16 && (dark == 16 && bare == 16 || darkThere == 16 && bareHere == 16) ? 1 : 0;
+                    }
+                }
+                // The tunnel's walls at each depth, where rock stands beside it.
+                for (int d = 1; d <= 3; d++) {
+                    int wy = y + 1 - d;
+                    if (!open(shape, socket, wx, wy, wz)) {
+                        walls[d]++;
+                        if (LairOil.face(shape, 21, socket, wx, wy, wz, k ^ 1, holes, rows)) {
+                            for (int t = 0; t < 256; t++) {
+                                black[d] += tone(rows, t & 15, t >> 4) == 0 ? 1 / 256.0 : 0;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(edges > 300, edges + " rims with oil on one side or both");
+        assertTrue(same > 0.85 * along, same + " of " + along + " texels the same tone round the rims");
+        assertTrue(cut < 0.01 * edges, cut + " of " + edges + " rims black to the edge on one face, bare on the other");
+        assertTrue(hard < 0.005 * along, hard + " of " + along + " rim texels black on one face, bare on the other");
+        double first = black[1] / walls[1], second = black[2] / walls[2], third = black[3] / walls[3];
+        double floor = rimBlack / rims;
+        assertTrue(first > 0.6 * floor, "the first block's walls oiled as the floor round it: " + first + ", " + floor);
+        assertTrue(second < first && third < 0.25 * first, "thinning out deeper in: " + first + ", " + second + ", " + third);
+    }
+
     /** Open to the oil: the lair's air but the socket's blocks. */
     private static boolean open(LairShape shape, java.util.Set<Long> socket, int x, int y, int z) {
         return shape.air(x, y, z) && !socket.contains(LairShape.key(x, y, z));

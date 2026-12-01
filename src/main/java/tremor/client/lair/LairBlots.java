@@ -62,7 +62,10 @@ import tremor.core.shape.SwallowBlots;
  * then, a few a frame: its block gone or covered (the lair closing), its light changed, or oiled stone (a lair made
  * before, or with the dev switch off, {@code tremor.lair.WorldLairs#blots}: such a lair keeps its stone and is not
  * painted at all, which is told by the rock its stone would be). Where the ground breathes, a face on the copy of its
- * block is drawn on the copy, as the web is. Render thread but for the working out.
+ * block is drawn on the copy, as the web is. The oil follows the world as it changes: the faces of its closing's blocks
+ * that show keep their oil once it is over ({@link #closed}), and a block of its rock this player breaks out leaves a
+ * hole the oil lies on into, the rim round it laid again with it open ({@link #opened}). Render thread but for the
+ * working out.
  */
 public final class LairBlots {
     private static final ResourceLocation OIL = new ResourceLocation(Tremor.MODID, "block/oil_still");
@@ -113,6 +116,10 @@ public final class LairBlots {
         /** The seam's copies of its block this frame ({@link DeformationRenderer#seams}): drawn on each too. */
         List<DeformationRenderer.Copy> seams = List.of();
         Cell cell;
+        /** A closing block's face found showing once its closing was over ({@link Lair#exposed}). */
+        boolean kept;
+        /** Laid again round a hole ({@link Lair#holeFaces} has its new self): never drawn from its cell again. */
+        boolean redone;
 
         Face(int x, int y, int z, int side, int[] rects, int[] count) {
             this.x = x;
@@ -140,6 +147,8 @@ public final class LairBlots {
         final Long2ObjectOpenHashMap<Face[]> laid = new Long2ObjectOpenHashMap<>();
         Face[] laidOrder = new Face[0];
         float[] laidAt = new float[0];
+        /** The blocks of the heart's socket ({@link tremor.core.lair.Grip#socket}). */
+        java.util.Set<Long> socket = java.util.Set.of();
     }
 
     /** What is kept of one lair. */
@@ -149,6 +158,15 @@ public final class LairBlots {
         Mesh mesh;
         Cell[] cells;
         int verdict = UNSURE, plain, probed;
+        /**
+         * Blocks of its rock this player broke out ({@link #opened}), each {depth, zone} by its key ({@link
+         * LairOil#face}'s holes), and the faces round them with the oil, by {@link #holeKey}.
+         */
+        final Map<Long, int[]> holes = new HashMap<>();
+        final Map<Long, Face> holeFaces = new HashMap<>();
+        /** Its closing over: how far the faces of its blocks have been looked through, and those found showing. */
+        int scanned;
+        final List<Face> exposed = new ArrayList<>();
 
         Lair(WorldLairClient.Known known) {
             this.known = known;
@@ -323,6 +341,7 @@ public final class LairBlots {
         // Spread over the lair: every so many of them in turn, so that those looked at first lie all over it.
         java.util.Collections.shuffle(probes, new java.util.Random(seed));
         mesh.probes = probes.stream().mapToLong(Long::longValue).toArray();
+        mesh.socket = socket;
         return mesh;
     }
 
@@ -413,6 +432,7 @@ public final class LairBlots {
             }
         }
         look(mc.level, seen, pos);
+        broke(mc, pos);
         ride();
         laid(mc.level, cam, pos);
         for (Cell cell : seen) {
@@ -506,7 +526,7 @@ public final class LairBlots {
         boolean solid = state.isSolidRender(level, pos) && !state.is(TremorBlocks.OILED_STONE.get())
                 && !state.is(TremorBlocks.LAIR_VEIN.get());
         pos.set(wx + VeinWeb.DX[face.side], wy + VeinWeb.DY[face.side], wz + VeinWeb.DZ[face.side]);
-        face.shown = solid && !level.getBlockState(pos).isSolidRender(level, pos);
+        face.shown = solid && !face.redone && !level.getBlockState(pos).isSolidRender(level, pos);
         face.light = LevelRenderer.getLightColor(level, pos);
         return face.shown != shown || face.shown && face.light != light;
     }
@@ -609,20 +629,36 @@ public final class LairBlots {
 
     /** The closing blocks' faces looked at again a frame at most (round the front: {@link #laid}). */
     private static final int LAID_LOOKS = 1500;
-    /** This frame's faces of blocks the closing laid that show ({@link Mesh#laid}). */
+    /** This frame's faces of blocks the closing laid that show ({@link Mesh#laid}), and of the rock round holes. */
     private static final List<Face> LAID = new ArrayList<>();
 
     /**
      * The faces of the blocks a lair's closing has laid, where they can show: the points of its way round its front
-     * (behind it all is shut, ahead of it nothing laid yet), within {@link #FAR}; a share of them looked at again a
-     * frame, those that show this frame into {@link #LAID}, on the copy of their block where the ground breathes.
+     * (behind it all is shut, ahead of it nothing laid yet), within {@link #FAR}, or, its closing over, those found
+     * showing ({@link #closed}); and those round the holes dug in its rock ({@link #opened}). A share of them looked at
+     * again a frame, those that show this frame into {@link #LAID}, on the copy of their block where the ground breathes.
      */
     private static void laid(ClientLevel level, Vec3 cam, BlockPos.MutableBlockPos pos) {
         LAID.clear();
         for (Lair lair : LAIRS.values()) {
             WorldLairClient.Known k = lair.known;
-            if (lair.mesh == null || lair.verdict != PAINTED || k.level != level || k.front <= 0) {
+            if (lair.mesh == null || lair.verdict != PAINTED || k.level != level) {
                 continue;
+            }
+            int n = 0, often = Math.max(1, lair.holeFaces.size() / HOLE_LOOKS);
+            for (Face face : lair.holeFaces.values()) {
+                lay(level, k, face, cam, pos, (n++ + frame) % often == 0);
+            }
+            if (k.front <= 0) {
+                if (LairClient.spent(k)) {
+                    closed(level, lair, cam, pos); // spent and no front: its closing is over (a new one's heart is not there yet either)
+                }
+                continue;
+            }
+            if (lair.scanned > 0) { // closing (again): what its blocks show is told by the front from here on
+                lair.exposed.forEach(face -> face.kept = false);
+                lair.exposed.clear();
+                lair.scanned = 0;
             }
             float[] at = lair.mesh.laidAt;
             int from = Arrays.binarySearch(at, (float) k.front - 8), to = Arrays.binarySearch(at, (float) k.front + 16);
@@ -630,24 +666,230 @@ public final class LairBlots {
             to = to < 0 ? -to - 1 : to;
             int every = Math.max(1, (to - from + LAID_LOOKS - 1) / LAID_LOOKS);
             for (int i = from; i < to; i++) {
-                Face face = lair.mesh.laidOrder[i];
-                double dx = k.x + face.x + 0.5 - cam.x, dy = k.y + face.y + 0.5 - cam.y, dz = k.z + face.z + 0.5 - cam.z;
-                if (dx * dx + dy * dy + dz * dz > FAR * FAR) {
-                    continue;
+                lay(level, k, lair.mesh.laidOrder[i], cam, pos, (i + frame) % every == 0);
+            }
+        }
+    }
+
+    /** Faces of holes, or of a closed lair's blocks found showing, looked at again a frame at most ({@link #laid}). */
+    private static final int HOLE_LOOKS = 200;
+    /** A lair keeps this many holes at most ({@link #opened}). */
+    private static final int HOLES_MOST = 256;
+
+    /**
+     * Into {@link #LAID} if it shows within {@link #FAR}, on the copy of its block where the ground breathes: a face of
+     * a block the closing laid, or of the rock round a hole; looked at again first if {@code look}.
+     */
+    private static void lay(ClientLevel level, WorldLairClient.Known k, Face face, Vec3 cam, BlockPos.MutableBlockPos pos,
+                            boolean look) {
+        double dx = k.x + face.x + 0.5 - cam.x, dy = k.y + face.y + 0.5 - cam.y, dz = k.z + face.z + 0.5 - cam.z;
+        if (dx * dx + dy * dy + dz * dz > FAR * FAR) {
+            return;
+        }
+        if (look) {
+            look(level, k, face, pos);
+        }
+        if (face.shown) {
+            int bx = k.x + face.x, by = k.y + face.y, bz = k.z + face.z;
+            face.copy = DeformationRenderer.copy(bx, by, bz);
+            face.proud = face.copy == null ? null : DeformationRenderer.proud(bx, by, bz, face.side, face.copy);
+            face.seams = face.copy == null ? List.of() : DeformationRenderer.seams(bx, by, bz);
+            face.in = k;
+            LAID.add(face);
+        }
+    }
+
+    /**
+     * A lair whose closing is over (the owner, 2026-11-29 night: «мазут не обновляется после того как лавина тебя
+     * завалила»): the faces of its blocks that show keep their oil, the front it stopped at and anything dug open in it
+     * since; found once, {@link #LAID_LOOKS} of them looked at a frame, then those found ({@link Lair#exposed}) and those
+     * a broken block lays bare ({@link #opened}). Its closing told nothing more once it stopped, and they lost it at once.
+     */
+    private static void closed(ClientLevel level, Lair lair, Vec3 cam, BlockPos.MutableBlockPos pos) {
+        Face[] order = lair.mesh.laidOrder;
+        boolean looking = lair.scanned < order.length;
+        for (int n = 0; lair.scanned < order.length && n < LAID_LOOKS; n++) {
+            expose(level, lair, order[lair.scanned++], pos);
+        }
+        if (looking && lair.scanned == order.length) {
+            Tremor.LOGGER.info("Lair blots: lair at {} {} {}, its closing over: {} faces of its blocks show", lair.known.x,
+                    lair.known.y, lair.known.z, lair.exposed.size());
+        }
+        int often = Math.max(1, lair.exposed.size() / HOLE_LOOKS);
+        for (int i = 0, n = lair.exposed.size(); i < n; i++) {
+            lay(level, lair.known, lair.exposed.get(i), cam, pos, (i + frame) % often == 0);
+        }
+    }
+
+    /** Looks at a closing block's face: kept if it shows. */
+    private static void expose(ClientLevel level, Lair lair, Face face, BlockPos.MutableBlockPos pos) {
+        look(level, lair.known, face, pos);
+        if (face.shown && !face.kept) {
+            face.kept = true;
+            lair.exposed.add(face);
+        }
+    }
+
+    /** The block under the crosshair as of the frame before, and whether it stood then: one this player broke. */
+    private static BlockPos aimed;
+    private static boolean aimedSolid;
+
+    /** A block this player broke since the frame before, if any, opened ({@link #opened}); the block aimed at now. */
+    private static void broke(Minecraft mc, BlockPos.MutableBlockPos pos) {
+        ClientLevel level = mc.level;
+        if (aimed != null && aimedSolid && !level.getBlockState(aimed).isSolidRender(level, aimed)
+                && level.getChunkSource().hasChunk(aimed.getX() >> 4, aimed.getZ() >> 4)) {
+            opened(level, aimed, pos);
+        }
+        aimed = mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit
+                && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK ? hit.getBlockPos() : null;
+        aimedSolid = aimed != null && level.getBlockState(aimed).isSolidRender(level, aimed);
+    }
+
+    /**
+     * The block at {@code at} is broken out. In a lair's air (its closing's, or one brought in) the faces round it of
+     * the rock and of its closing's blocks show, with their oil, at once. In its rock by its air or by a hole dug before
+     * (the owner, 2026-11-29 night: «если блоки ломать, то срез резкий получается»; a heart's cave alive mends its own,
+     * {@link MendVines}), a hole: the oil lies on over its walls and bottom as on any open face, and the faces round its
+     * rim are laid again with it open, drawn so instead of as they were, so the oil runs on over the rim; dug on
+     * deeper, it thins out ({@link LairOil#face}'s holes).
+     */
+    private static void opened(ClientLevel level, BlockPos at, BlockPos.MutableBlockPos pos) {
+        for (Lair lair : LAIRS.values()) {
+            WorldLairClient.Known k = lair.known;
+            if (lair.mesh == null || lair.verdict != PAINTED || k.level != level || !k.near(at.getX(), at.getY(), at.getZ(), 2)) {
+                continue;
+            }
+            LairShape shape = k.shape();
+            java.util.Set<Long> socket = lair.mesh.socket;
+            int x = at.getX() - k.x, y = at.getY() - k.y, z = at.getZ() - k.z;
+            long key = LairShape.key(x, y, z);
+            if (shape.air(x, y, z) && !socket.contains(key)) {
+                int rock = 0, laid = 0;
+                for (int d = 0; d < 6; d++) {
+                    long by = LairShape.key(x + VeinWeb.DX[d], y + VeinWeb.DY[d], z + VeinWeb.DZ[d]);
+                    for (Face face : faces(lair.mesh.blocks.get(by))) {
+                        if (face.side == (d ^ 1) && look(level, k, face, pos) && face.cell != null) {
+                            face.cell.stale = true;
+                        }
+                        rock += face.side == (d ^ 1) && face.shown ? 1 : 0;
+                    }
+                    for (Face face : faces(lair.mesh.laid.get(by))) {
+                        if (face.side == (d ^ 1)) {
+                            expose(level, lair, face, pos);
+                            laid += face.shown ? 1 : 0;
+                        }
+                    }
                 }
-                if ((i + frame) % every == 0) {
-                    look(level, k, face, pos);
+                Tremor.LOGGER.info("Lair blots: a block of its air broken at {} {} {}: {} faces of its rock and {} of its "
+                        + "closing's blocks round it show their oil", at.getX(), at.getY(), at.getZ(), rock, laid);
+                return;
+            }
+            if (k.stage >= 0 && (shape.heartGround(x, y, z) || socket.contains(key)) || lair.holes.size() >= HOLES_MOST) {
+                return; // shortcut: a lair dug out by more than HOLES_MOST blocks lays no more; raise it if one ever is
+            }
+            int depth = Integer.MAX_VALUE, zone = Integer.MAX_VALUE, floor = 0;
+            for (int d = 0; d < 6; d++) {
+                int nx = x + VeinWeb.DX[d], ny = y + VeinWeb.DY[d], nz = z + VeinWeb.DZ[d];
+                int[] hole = lair.holes.get(LairShape.key(nx, ny, nz));
+                if (shape.air(nx, ny, nz) && !socket.contains(LairShape.key(nx, ny, nz))) {
+                    depth = 1;
+                    zone = LairOil.zone(shape, x, y, z);
+                } else if (hole != null && hole[0] + 1 < depth) {
+                    depth = hole[0] + 1;
+                    zone = hole[1];
+                    floor = hole[2];
                 }
-                if (face.shown) {
-                    int bx = k.x + face.x, by = k.y + face.y, bz = k.z + face.z;
-                    face.copy = DeformationRenderer.copy(bx, by, bz);
-                    face.proud = face.copy == null ? null : DeformationRenderer.proud(bx, by, bz, face.side, face.copy);
-                    face.seams = face.copy == null ? List.of() : DeformationRenderer.seams(bx, by, bz);
-                    face.in = k;
-                    LAID.add(face);
+            }
+            if (depth > 3 || zone == Integer.MAX_VALUE) {
+                return; // not by this lair, or so deep in that no oil reaches it
+            }
+            if (depth == 1) { // dug down from a floor if the lair's air is over it
+                floor = open(lair, x, y + 1, z) ? 1 : 0;
+            }
+            lair.holes.put(key, new int[]{depth, zone, floor});
+            Tremor.LOGGER.info("Lair blots: a block of its rock broken at {} {} {}: a hole {} deep, {} faces round it laid"
+                    + " again with the oil", at.getX(), at.getY(), at.getZ(), depth, relay(level, lair, x, y, z, pos));
+            return;
+        }
+    }
+
+    /** The faces of a block ({@link Mesh#blocks}, {@link Mesh#laid}), none if null. */
+    private static Face[] faces(Face[] faces) {
+        return faces == null ? NONE : faces;
+    }
+
+    private static final Face[] NONE = new Face[0];
+
+    /**
+     * Lays again, with its holes open, every face of the rock within a block of the hole (x, y, z) (the lair's grid)
+     * that looks into the open (the hole's walls and bottom, the rim round it): into {@link Lair#holeFaces}, the faces
+     * they were before put out of their cells for good ({@link Face#redone}); how many have oil.
+     */
+    private static int relay(ClientLevel level, Lair lair, int x, int y, int z, BlockPos.MutableBlockPos pos) {
+        LairShape shape = lair.known.shape();
+        java.util.Set<Long> socket = lair.mesh.socket;
+        int[] rows = new int[48], out = new int[4 * 256], all = new int[3 * 4 * 256];
+        int laid = 0;
+        for (int s = 0; s < 6; s++) {
+            lair.holeFaces.remove(holeKey(x, y, z, s)); // the hole's own block is gone
+        }
+        for (Face face : faces(lair.mesh.blocks.get(LairShape.key(x, y, z)))) {
+            redo(level, lair, face, pos);
+        }
+        for (int cx = x - 1; cx <= x + 1; cx++) {
+            for (int cy = y - 1; cy <= y + 1; cy++) {
+                for (int cz = z - 1; cz <= z + 1; cz++) {
+                    if (open(lair, cx, cy, cz)) {
+                        continue;
+                    }
+                    for (int s = 0; s < 6; s++) {
+                        if (!open(lair, cx + VeinWeb.DX[s], cy + VeinWeb.DY[s], cz + VeinWeb.DZ[s])) {
+                            continue;
+                        }
+                        for (Face face : faces(lair.mesh.blocks.get(LairShape.key(cx, cy, cz)))) {
+                            if (face.side == s) {
+                                redo(level, lair, face, pos);
+                            }
+                        }
+                        if (!LairOil.face(shape, lair.known.seed, socket, cx, cy, cz, s, lair.holes, rows)) {
+                            lair.holeFaces.remove(holeKey(cx, cy, cz, s));
+                            continue;
+                        }
+                        Face face = face(shape, cx, cy, cz, s, rows, out, all);
+                        for (int e = 0; e < 4; e++) { // its edges with a hole beyond them are outer edges too
+                            int[] axis = e < 2 ? SwallowBlots.AXIS_U[s] : SwallowBlots.AXIS_V[s];
+                            int sign = e % 2 == 0 ? -1 : 1;
+                            face.round |= lair.holes.containsKey(LairShape.key(cx + sign * axis[0], cy + sign * axis[1],
+                                    cz + sign * axis[2])) ? 1 << e : 0;
+                        }
+                        look(level, lair.known, face, pos);
+                        lair.holeFaces.put(holeKey(cx, cy, cz, s), face);
+                        laid++;
+                    }
                 }
             }
         }
+        return laid;
+    }
+
+    /** A face of the rock laid again round a hole: out of its cell for good, the cell built again without it. */
+    private static void redo(ClientLevel level, Lair lair, Face face, BlockPos.MutableBlockPos pos) {
+        face.redone = true;
+        if (look(level, lair.known, face, pos) && face.cell != null) {
+            face.cell.stale = true;
+        }
+    }
+
+    /** Whether the lair's cell (x, y, z) is open to its oil: its air but the socket, or a hole dug in its rock. */
+    private static boolean open(Lair lair, int x, int y, int z) {
+        long key = LairShape.key(x, y, z);
+        return lair.holes.containsKey(key) || lair.known.shape().air(x, y, z) && !lair.mesh.socket.contains(key);
+    }
+
+    /** The key of face {@code side} of the lair's cell (x, y, z) among {@link Lair#holeFaces}. */
+    private static long holeKey(int x, int y, int z, int side) {
+        return LairShape.key(x, y, z) | (long) side << 60;
     }
 
     /** How much shows {@code far} blocks off of what is drawn out to {@code reach}: fading over its last {@link #FADE}. */
