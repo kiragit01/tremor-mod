@@ -68,6 +68,7 @@ public final class HollowPart extends Entity {
         super(type, level);
         noPhysics = true;
         setNoGravity(true);
+        noCulling = true; // in the rock: occlusion mods (EntityCulling) would neither draw nor tick it
     }
 
     @Override
