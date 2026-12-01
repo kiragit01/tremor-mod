@@ -35,7 +35,7 @@ public final class VineTendrils {
     /** How much a strand turns as it wanders (radians a block, at most about). */
     private static final double WANDER = 3.5;
     /** The signal's points along the strands, one every this much of way (blocks). */
-    public static final double EVERY = 0.25;
+    public static final double EVERY = 0.5;
     /** Carpets braid with each other this near at most (blocks between their sources, straight; and no farther than their reach). */
     public static final double BRAID = 3;
     /** A braid's strands' twist: a whole turn every this long (blocks), each this far off its middle at most (blocks). */
@@ -214,7 +214,7 @@ public final class VineTendrils {
                 ink.at(c, c.px + mx * off, c.py + my * off, c.pz + mz * off, 1 + 0.3 * env, (float) s, (float) s,
                         root, over ? 1 : 0.3, over ? 0 : 0.6);
             }
-            if (k % (int) (EVERY / STEP) == 0) {
+            if (k % (int) (EVERY / STEP) == 0 || k == n - 1) {
                 points.add(new Point(c.px, c.py, c.pz, (float) s, (float) s, root));
             }
         }

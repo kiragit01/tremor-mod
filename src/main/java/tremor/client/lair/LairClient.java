@@ -68,6 +68,7 @@ public final class LairClient {
         game.addListener(LairBlots::onRenderLevelStage); // the oil on the rock, under the web
         game.addListener(ShaftBlots::onRenderLevelStage); // the same oil on the shaft out of the Depth's cave
         game.addListener(LairVeins::onRenderLevelStage);
+        game.addListener(VineCarpets::onRenderLevelStage); // the vine carpets' strands at rest, from the video card
         game.addListener(MendVines::onRenderLevelStage); // a block mended, over the web
         game.addListener(LairBar::onBossBar);
         game.addListener(LairKnots::onRenderLevelStage);

@@ -44,57 +44,88 @@ public final class VineSignal {
      * way; {@code nodes} the nodes' cells.
      */
     public static Map<Long, Way> ways(Map<Long, List<VineTendrils.Point>> carpets, List<Long> nodes) {
-        Map<Long, Way> ways = new HashMap<>();
-        PriorityQueue<Object[]> next = new PriorityQueue<>((a, b) -> Double.compare(((Way) a[1]).way(), ((Way) b[1]).way()));
-        // The points by the NEAR-wide cell they are in: whose, which.
-        Map<Long, List<long[]>> grid = new HashMap<>();
+        int n = carpets.size(), i = 0;
+        long[] keys = new long[n];
+        List<List<VineTendrils.Point>> points = new ArrayList<>(n);
         for (Map.Entry<Long, List<VineTendrils.Point>> c : carpets.entrySet()) {
-            List<VineTendrils.Point> points = c.getValue();
-            for (int i = 0; i < points.size(); i++) {
-                VineTendrils.Point p = points.get(i);
-                grid.computeIfAbsent(cell(p.x(), p.y(), p.z()), k -> new ArrayList<>()).add(new long[]{c.getKey(), i});
+            keys[i++] = c.getKey();
+            points.add(c.getValue());
+        }
+        Way[] best = new Way[n];
+        boolean[] done = new boolean[n];
+        PriorityQueue<Object[]> next = new PriorityQueue<>((a, b) -> Double.compare(((Way) a[1]).way(), ((Way) b[1]).way()));
+        // The points by the NEAR-wide cell they are in, carpet by carpet: whose, which.
+        Map<Long, List<int[]>> cells = new HashMap<>();
+        for (int c = 0; c < n; c++) {
+            List<VineTendrils.Point> on = points.get(c);
+            for (int k = 0; k < on.size(); k++) {
+                VineTendrils.Point p = on.get(k);
+                cells.computeIfAbsent(cell(p.x(), p.y(), p.z()), key -> new ArrayList<>()).add(new int[]{c, k});
             }
             for (long node : nodes) {
-                int[] n = LairShape.cell(node);
-                for (VineTendrils.Point p : points) {
-                    double dx = p.x() - Math.max(n[0], Math.min(n[0] + 1, p.x()));
-                    double dy = p.y() - Math.max(n[1], Math.min(n[1] + 1, p.y()));
-                    double dz = p.z() - Math.max(n[2], Math.min(n[2] + 1, p.z()));
+                int[] at = LairShape.cell(node);
+                for (VineTendrils.Point p : on) {
+                    double dx = p.x() - Math.max(at[0], Math.min(at[0] + 1, p.x()));
+                    double dy = p.y() - Math.max(at[1], Math.min(at[1] + 1, p.y()));
+                    double dz = p.z() - Math.max(at[2], Math.min(at[2] + 1, p.z()));
                     double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
                     if (d <= NEAR) {
-                        offer(ways, next, c.getKey(), new Way(node, d, p.arc(), p.base(), p.root()));
+                        offer(best, next, c, new Way(node, d, p.arc(), p.base(), p.root()));
                     }
                 }
             }
         }
+        Map<Long, int[][]> grid = new HashMap<>(); // each cell's {carpets, points}, a carpet's run together
+        for (Map.Entry<Long, List<int[]>> e : cells.entrySet()) {
+            List<int[]> in = e.getValue();
+            in.sort((a, b) -> Integer.compare(a[0], b[0]));
+            int[][] runs = new int[2][in.size()];
+            for (int k = 0; k < in.size(); k++) {
+                runs[0][k] = in.get(k)[0];
+                runs[1][k] = in.get(k)[1];
+            }
+            grid.put(e.getKey(), runs);
+        }
         while (!next.isEmpty()) {
             Object[] head = next.poll();
-            long carpet = (long) head[0];
+            int c = (int) head[0];
             Way way = (Way) head[1];
-            if (ways.get(carpet) != way) {
+            if (done[c] || best[c] != way) {
                 continue; // reached sooner since
             }
-            for (VineTendrils.Point p : carpets.get(carpet)) {
+            done[c] = true;
+            for (VineTendrils.Point p : points.get(c)) {
                 double at = way.way() + way.to(p.arc(), p.base(), p.root());
                 int gx = (int) Math.floor(p.x() / NEAR), gy = (int) Math.floor(p.y() / NEAR);
                 int gz = (int) Math.floor(p.z() / NEAR);
                 for (int dx = -1; dx <= 1; dx++) {
                     for (int dy = -1; dy <= 1; dy++) {
                         for (int dz = -1; dz <= 1; dz++) {
-                            for (long[] q : grid.getOrDefault(LairShape.key(gx + dx, gy + dy, gz + dz), List.of())) {
-                                if (q[0] == carpet) {
+                            int[][] runs = grid.get(LairShape.key(gx + dx, gy + dy, gz + dz));
+                            for (int k = 0; runs != null && k < runs[0].length; ) {
+                                int o = runs[0][k];
+                                if (done[o] || best[o] != null && best[o].way() <= at) {
+                                    while (k < runs[0].length && runs[0][k] == o) {
+                                        k++; // none of its points can be reached sooner from here
+                                    }
                                     continue;
                                 }
-                                VineTendrils.Point o = carpets.get(q[0]).get((int) q[1]);
-                                double ex = o.x() - p.x(), ey = o.y() - p.y(), ez = o.z() - p.z();
+                                VineTendrils.Point q = points.get(o).get(runs[1][k++]);
+                                double ex = q.x() - p.x(), ey = q.y() - p.y(), ez = q.z() - p.z();
                                 double d = Math.sqrt(ex * ex + ey * ey + ez * ez);
                                 if (d <= NEAR) {
-                                    offer(ways, next, q[0], new Way(way.node(), at + d, o.arc(), o.base(), o.root()));
+                                    offer(best, next, o, new Way(way.node(), at + d, q.arc(), q.base(), q.root()));
                                 }
                             }
                         }
                     }
                 }
+            }
+        }
+        Map<Long, Way> ways = new HashMap<>();
+        for (int c = 0; c < n; c++) {
+            if (best[c] != null) {
+                ways.put(keys[c], best[c]);
             }
         }
         return ways;
@@ -104,10 +135,9 @@ public final class VineSignal {
         return LairShape.key((int) Math.floor(x / NEAR), (int) Math.floor(y / NEAR), (int) Math.floor(z / NEAR));
     }
 
-    private static void offer(Map<Long, Way> ways, PriorityQueue<Object[]> next, long carpet, Way way) {
-        Way had = ways.get(carpet);
-        if (had == null || way.way() < had.way()) {
-            ways.put(carpet, way);
+    private static void offer(Way[] best, PriorityQueue<Object[]> next, int carpet, Way way) {
+        if (best[carpet] == null || way.way() < best[carpet].way()) {
+            best[carpet] = way;
             next.add(new Object[]{carpet, way});
         }
     }
