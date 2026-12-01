@@ -367,6 +367,27 @@ public final class TremorBlocks {
                     .noLootTable()
                     .isValidSpawn((state, level, pos, type) -> false));
 
+    /**
+     * The lair's vine set down as a carpet ({@link VineCarpetBlock}), placed as glow lichen is and as soft: no collision,
+     * broken in a moment, shears take it whole (a vine a face, {@code loot_table/blocks/lair_vine.json}); it sounds of
+     * the sculk's veins. Its item is the vine scraped off a won lair ({@code tremor.lair.VineScrape}): nothing makes it.
+     */
+    public static final DeferredBlock<VineCarpetBlock> LAIR_VINE = BLOCKS.registerBlock("lair_vine", VineCarpetBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.CRIMSON_HYPHAE)
+                    .replaceable()
+                    .noCollission()
+                    .strength(0.2F)
+                    .sound(SoundType.SCULK_VEIN)
+                    .pushReaction(PushReaction.DESTROY));
+
+    public static final DeferredItem<BlockItem> LAIR_VINE_ITEM = ITEMS.registerSimpleBlockItem(LAIR_VINE);
+
+    /** What a {@link #LAIR_VINE} keeps for its clients. */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<VineCarpetBlockEntity>>
+            LAIR_VINE_ENTITY = BLOCK_ENTITIES.register("lair_vine",
+            () -> BlockEntityType.Builder.of(VineCarpetBlockEntity::new, LAIR_VINE.get()).build(null));
+
     /** What a {@link #QUICKSAND} was. */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<QuicksandBlockEntity>>
             QUICKSAND_ENTITY = BLOCK_ENTITIES.register("quicksand",

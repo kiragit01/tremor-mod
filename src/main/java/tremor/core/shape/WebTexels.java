@@ -113,6 +113,14 @@ public final class WebTexels {
      * beside it, packed ({@link #u} and the rest); {@code heart} 0..1, how near a heart it is ({@link #heart}).
      */
     public static int[] texels(PathMap.Cells cells, int bx, int by, int bz, int dir, double heart) {
+        return texels(cells, bx, by, bz, dir, heart, 1);
+    }
+
+    /**
+     * As above, its strands {@code dense} times as close together: the vine set down as a carpet (a block of it carries
+     * a web of its own, where the lair's is laid for whole caves; {@code tremor.client.lair.VineCarpets}).
+     */
+    public static int[] texels(PathMap.Cells cells, int bx, int by, int bz, int dir, double heart, double dense) {
         int ax = bx + DX[dir], ay = by + DY[dir], az = bz + DZ[dir];
         int[] o = SwallowBlots.ORIGIN[dir], a = SwallowBlots.AXIS_U[dir], b = SwallowBlots.AXIS_V[dir];
         double ox = bx + o[0], oy = by + o[1], oz = bz + o[2];
@@ -187,9 +195,10 @@ public final class WebTexels {
                     double w2 = g > 0.42 ? (0.55 + 0.6 * near) * ramp(g, 0.42, 0.8) + 0.35 * heart : 0;
                     // A cross strand breaks off a texel short of a strand it meets (away from creases): the two sets
                     // crossing twice closed little rings between them (the owner, 2026-11-22).
-                    kind = strand(px, py, pz, a, b, STRANDS, 1, w1, edge > 2) ? STRAND
-                            : w2 > 0 && strand(px, py, pz, a, b, CROSS, 2, w2, edge > 2)
-                            && (edge <= 2 || !strand(px, py, pz, a, b, STRANDS, 1, w1 + GAP, false)) ? CROSS_STRAND : -1;
+                    kind = strand(px, py, pz, a, b, STRANDS * dense, 1, w1, edge > 2) ? STRAND
+                            : w2 > 0 && strand(px, py, pz, a, b, CROSS * dense, 2, w2, edge > 2)
+                            && (edge <= 2 || !strand(px, py, pz, a, b, STRANDS * dense, 1, w1 + GAP, false))
+                            ? CROSS_STRAND : -1;
                 }
                 if (kind < 0) {
                     continue;
