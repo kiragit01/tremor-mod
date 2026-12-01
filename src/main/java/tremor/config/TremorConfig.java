@@ -1330,6 +1330,8 @@ public final class TremorConfig {
         public final ModConfigSpec.BooleanValue skipButton;
         public final ModConfigSpec.EnumValue<GripEnding> gripEnding;
         public final ModConfigSpec.BooleanValue packWaterFog;
+        public final ModConfigSpec.IntValue vineReach;
+        public final ModConfigSpec.IntValue vineDistance;
         public final ModConfigSpec.DoubleValue rustleVolume;
         public final ModConfigSpec.DoubleValue silenceFloor;
         public final ModConfigSpec.DoubleValue heartbeatVolume;
@@ -1463,6 +1465,12 @@ public final class TremorConfig {
                             "in. Off: only the pack's own water fog. The black inside the oil is laid either way; without",
                             "a shader pack this changes nothing")
                     .translation(KEY + "effects.packWaterFog").define("packWaterFog", false);
+            vineReach = b.comment("How far the lair's vine set down as a carpet grows out over the blocks round it (blocks",
+                            "of way along the open air, round corners and steps); it grows a block in half a minute and",
+                            "thins out to nothing there. Only drawn: 0 keeps it on its own faces")
+                    .translation(KEY + "effects.vineReach").defineInRange("vineReach", 4, 0, 8);
+            vineDistance = b.comment("How far off the lair's vine set down as a carpet is drawn (blocks)")
+                    .translation(KEY + "effects.vineDistance").defineInRange("vineDistance", 48, 16, 128);
             b.pop();
 
             b.comment("Sounds of the entity").translation(KEY + "sound").push("sound");

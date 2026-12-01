@@ -28,8 +28,11 @@ public final class WebTexels {
     private static final double STRANDS = 0.42, CROSS = 0.78, GROWTH = 0.11, CORD = 0.85, CORD_RUN = 0.32, LAG = 0.3;
     /** How much the strands' noise changes across a texel, a unit of frequency, about: for a quick no. */
     private static final double SLOPE = 1.7 / 16;
-    /** No strand where the noise changes slower than this share of {@link #SLOPE}: there its line would close in a ring. */
-    private static final double FLAT = 0.25;
+    /**
+     * No strand where the noise changes slower than this share of {@link #SLOPE}: there its line would close in a ring;
+     * where the strands lie closer together ({@code dense} over 1) the second, or they closed small rings all over.
+     */
+    private static final double FLAT = 0.25, FLAT_DENSE = 0.45;
     /** How far short of a strand a cross strand breaks off (texels). */
     private static final double GAP = 1.5;
     /**
@@ -162,7 +165,7 @@ public final class WebTexels {
                 }
             }
         }
-        double cordWidth = 0.6 + 0.4 * heart;
+        double cordWidth = 0.6 + 0.4 * heart, flat = dense > 1 ? FLAT_DENSE : FLAT;
         int[] out = new int[64];
         int count = 0;
         for (int v = 0; v < 16; v++) {
@@ -195,9 +198,9 @@ public final class WebTexels {
                     double w2 = g > 0.42 ? (0.55 + 0.6 * near) * ramp(g, 0.42, 0.8) + 0.35 * heart : 0;
                     // A cross strand breaks off a texel short of a strand it meets (away from creases): the two sets
                     // crossing twice closed little rings between them (the owner, 2026-11-22).
-                    kind = strand(px, py, pz, a, b, STRANDS * dense, 1, w1, edge > 2) ? STRAND
-                            : w2 > 0 && strand(px, py, pz, a, b, CROSS * dense, 2, w2, edge > 2)
-                            && (edge <= 2 || !strand(px, py, pz, a, b, STRANDS * dense, 1, w1 + GAP, false))
+                    kind = strand(px, py, pz, a, b, STRANDS * dense, 1, w1, edge > 2, flat) ? STRAND
+                            : w2 > 0 && strand(px, py, pz, a, b, CROSS * dense, 2, w2, edge > 2, flat)
+                            && (edge <= 2 || !strand(px, py, pz, a, b, STRANDS * dense, 1, w1 + GAP, false, flat))
                             ? CROSS_STRAND : -1;
                 }
                 if (kind < 0) {
@@ -222,7 +225,7 @@ public final class WebTexels {
      * texel, so a strand is about as wide where the noise is flat (a knot, not a puddle).
      */
     private static boolean strand(double px, double py, double pz, int[] a, int[] b, double f, int salt, double half,
-                                  boolean open) {
+                                  boolean open, double flat) {
         double n = noise(px, py, pz, f, salt);
         if (Math.abs(n) >= half * 1.8 * SLOPE * f) {
             return false; // too far off even where the noise changes fastest
@@ -233,7 +236,7 @@ public final class WebTexels {
         // Where the noise is nearly flat its naught line curls shut round a low peak (the owner, 2026-11-22: the
         // breathing lines made closed circles): no strand there, so the line breaks off instead of closing. Not by a
         // crease ({@code open} false), where the strand must run on over it to the next face.
-        if (open && slope < FLAT * SLOPE * f) {
+        if (open && slope < flat * SLOPE * f) {
             return false;
         }
         return Math.abs(n) < half * Math.max(slope, 0.08 * SLOPE * f);

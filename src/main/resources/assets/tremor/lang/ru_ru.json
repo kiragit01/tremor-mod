@@ -147,6 +147,8 @@
   "tremor.configuration.effects.hollowWave": "Волна земли по ходам",
   "tremor.configuration.effects.hollowVein": "Сплетения существа по ходам",
   "tremor.configuration.effects.seamCubic": "Стена шва из кубиков (выкл. — ровная плёнка)",
+  "tremor.configuration.effects.vineReach": "Настил лозы: насколько разрастается (блоков)",
+  "tremor.configuration.effects.vineDistance": "Настил лозы: дальность отрисовки (блоков)",
   "tremor.configuration.effects.gripEnding": "Как кончается отбитое щупальце хватки логова",
   "tremor.configuration.effects.gripEnding.petrify": "Каменеет на месте",
   "tremor.configuration.effects.gripEnding.recoil": "Рвётся назад в свой корень",

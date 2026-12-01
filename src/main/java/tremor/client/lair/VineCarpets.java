@@ -29,6 +29,7 @@ import tremor.Tremor;
 import tremor.block.TremorBlocks;
 import tremor.block.VineCarpetBlockEntity;
 import tremor.core.shape.SwallowBlots;
+import tremor.core.shape.VineSpread;
 import tremor.core.shape.WebTexels;
 
 /**
@@ -37,9 +38,15 @@ import tremor.core.shape.WebTexels;
  * ({@link WebTexels}, as {@link LairVeins} lays it: ragged cords in the creases, strands crossing over the face, laid by
  * noise in the world's own coordinates, so carpets side by side make one web and a strand runs on round a corner),
  * hard pixels of the flesh just off the face, its bright texels and its dark ones, lit by the light in the carpet's
- * cell. Laid, it grows in texel by texel over {@link #GROW_IN} ticks: nothing pops in. Its strands are worked out once
- * a carpet, again only when the server says blocks near it changed ({@link VineCarpetBlockEntity#version}) or its own
- * faces did. Render thread.
+ * cell. Laid, it grows in texel by texel over {@link #GROW_IN} ticks: nothing pops in. Then its web grows out past its
+ * own block over the faces round it (the owner, 2026-11-25: «будет вот красивое разростание визуальное, типа вот будет
+ * выходить за рамки своей сетки и адаптироваться к окружению»): along the open cells from its own, so round corners, up
+ * and down steps and over edges, never through a wall, a block of way every {@link #SPREAD} ticks, thinner the farther,
+ * thinning out to nothing at the reach the client's config sets ({@code effects.vineReach}); each face drawn by the
+ * carpet nearest it. Only drawn: no block is placed (glow lichen does not spread by itself either, and the server has
+ * nothing to do for it). Its strands are worked out once a carpet, again only when the server says blocks near it
+ * changed ({@link VineCarpetBlockEntity#version}), its own faces did or the reach was set anew, a few carpets a frame at
+ * most. Render thread.
  */
 public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEntity> {
     private static final ResourceLocation FLESH = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/lair_vein");
@@ -48,12 +55,15 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
      * {@link #DENSE} times as close together as a lair's (there, a block of floor was crossed by a strand or none).
      */
     static final double OWN = 1, DENSE = 2;
-    /** A carpet laid grows its web in over this many ticks. */
+    /** A carpet laid grows its web in over this many ticks... */
     static final int GROW_IN = 30;
+    /** ...and on out over the faces round it a block of way every this many ticks ({@link VineSpread#grown}). */
+    static final int SPREAD = 600;
+    /** Strands worked out in a frame, at most this long (ns): the rest wait for the next frames. */
+    private static final long BUDGET = 2_000_000;
+    private static long window, spent;
     /** As the lair's web: a strand's dark texels keep this much of the flesh's colour; how far off its face it lies. */
     private static final float RIM = 0.55f, LIFT = 0.003f, LIFT_DISTANCE = 16;
-    /** Drawn this far off at most (blocks), as a lair's web at rest. */
-    private static final int VIEW = 48;
     /** The carpets this client has, for the ways along them (every one loaded). */
     static final Set<VineCarpetBlockEntity> LAID = Collections.newSetFromMap(new IdentityHashMap<>());
 
@@ -79,21 +89,29 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
 
     /** A carpet's strands as worked out: for which of the server's words and faces, and on each face. */
     static final class Look {
-        final int version;
+        final int version, reach;
         final BlockState state;
         final List<Face> faces = new ArrayList<>();
 
-        Look(int version, BlockState state) {
+        Look(int version, BlockState state, int reach) {
             this.version = version;
             this.state = state;
+            this.reach = reach;
         }
     }
 
-    /** A face the web lies on: the block's (from the carpet's), which of its sides, its texels, its rectangles grown. */
+    /**
+     * A face the web lies on: the block's (from the carpet's), which of its sides, its texels, its rectangles as grown
+     * at {@link #at} (MAX_VALUE: grown whole); out past the carpet's own faces, how far its cell is by way from the
+     * carpet's (blocks) and the light there (-1: one of its own, lit as its cell).
+     */
     static final class Face {
         final int x, y, z, side;
         final int[] texels;
         int[] bright, dark;
+        long at = Long.MIN_VALUE;
+        double way;
+        int light = -1;
 
         Face(int x, int y, int z, int side, int[] texels) {
             this.x = x;
@@ -107,7 +125,8 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     /** The strands of {@code carpet} worked out anew: its web on each face of the blocks round its cell it lies on. */
     static Look look(Level level, VineCarpetBlockEntity carpet) {
         BlockState state = carpet.getBlockState();
-        Look look = new Look(carpet.version(), state);
+        int reach = tremor.config.TremorConfig.CLIENT.vineReach.get();
+        Look look = new Look(carpet.version(), state, reach);
         BlockPos at = carpet.getBlockPos();
         BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
         tremor.core.path.PathMap.Cells open = (x, y, z) -> !level.getBlockState(probe.set(x, y, z)).isSolidRender(level, probe);
@@ -123,7 +142,40 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                 look.faces.add(new Face(d.getStepX(), d.getStepY(), d.getStepZ(), side, texels));
             }
         }
+        if (reach > 0) {
+            spread(level, carpet, look, open, reach);
+        }
         return look;
+    }
+
+    /**
+     * Its web out over the faces round it within {@code reach} blocks of way ({@link VineSpread}), each with the light in
+     * the open cell before it.
+     */
+    private static void spread(Level level, VineCarpetBlockEntity carpet, Look look, tremor.core.path.PathMap.Cells open,
+                               int reach) {
+        BlockPos at = carpet.getBlockPos();
+        int ax = at.getX(), ay = at.getY(), az = at.getZ();
+        List<int[]> others = new ArrayList<>();
+        for (VineCarpetBlockEntity c : LAID) {
+            BlockPos p = c.getBlockPos();
+            if (c != carpet && c.getLevel() == level && Math.abs(p.getX() - ax) <= 2 * reach + 1
+                    && Math.abs(p.getY() - ay) <= 2 * reach + 1 && Math.abs(p.getZ() - az) <= 2 * reach + 1) {
+                others.add(new int[]{p.getX(), p.getY(), p.getZ()});
+            }
+        }
+        BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+        VineSpread.Laid laid = (x, y, z, side) -> {
+            BlockState in = level.getBlockState(cell.set(x, y, z));
+            return in.is(TremorBlocks.LAIR_VINE.get()) && MultifaceBlock.hasFace(in, Direction.from3DDataValue(side));
+        };
+        for (VineSpread.Face f : VineSpread.faces(open, laid, ax, ay, az, reach, others, OWN, DENSE)) {
+            Face face = new Face(f.x() - ax, f.y() - ay, f.z() - az, f.side(), f.texels());
+            face.way = f.way();
+            face.light = net.minecraft.client.renderer.LevelRenderer.getLightColor(level, cell.set(
+                    f.x() + WebTexels.DX[f.side()], f.y() + WebTexels.DY[f.side()], f.z() + WebTexels.DZ[f.side()]));
+            look.faces.add(face);
+        }
     }
 
     @Override
@@ -133,14 +185,28 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         if (level == null) {
             return;
         }
-        Look look = carpet.look instanceof Look l && l.version == carpet.version() && l.state == carpet.getBlockState()
-                ? l : null;
-        if (look == null) {
-            look = look(level, carpet);
-            carpet.look = look;
+        Look look = carpet.look instanceof Look l ? l : null;
+        if (look == null || look.version != carpet.version() || look.state != carpet.getBlockState()
+                || look.reach != tremor.config.TremorConfig.CLIENT.vineReach.get()) {
+            long began = System.nanoTime();
+            if (began - window > 16_000_000) {
+                window = began;
+                spent = 0;
+            }
+            if (spent < BUDGET) {
+                look = look(level, carpet);
+                carpet.look = look;
+                spent += System.nanoTime() - began;
+            }
+            if (look == null) {
+                return; // its turn comes in a frame or two
+            }
         }
         double now = level.getGameTime() + partialTick;
         float grown = (float) Math.min(1, Math.max(0, (now - carpet.placedAt()) / GROW_IN));
+        // How far out its web has grown (blocks of way), in steps of 5 ticks: its faces' rectangles made anew as often.
+        long step = (long) Math.floor(now / 5);
+        double front = (5 * step - carpet.placedAt()) / (double) SPREAD;
         TextureAtlasSprite flesh = Minecraft.getInstance().getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS)
                 .getSprite(FLESH);
         for (Direction d : Direction.values()) {
@@ -156,25 +222,36 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             if (cx * WebTexels.DX[s] + cy * WebTexels.DY[s] + cz * WebTexels.DZ[s] > 0.01f) {
                 continue; // facing away
             }
-            if (face.bright == null || grown < 1) {
-                face.bright = rects(face.texels, true, grown);
-                face.dark = rects(face.texels, false, grown);
+            boolean own = face.light < 0;
+            if (face.at != Long.MAX_VALUE && (own || face.at != step)) {
+                face.bright = rects(face, true, grown, front);
+                face.dark = rects(face, false, grown, front);
+                face.at = (own ? grown >= 1 : front - VineSpread.RAGGED > face.way + WebTexels.LAG_MOST) ? Long.MAX_VALUE
+                        : step;
             }
+            if (face.bright.length + face.dark.length == 0) {
+                continue;
+            }
+            int lit = own ? light : face.light;
             float off = LIFT * Math.max(1f, (float) Math.sqrt(cx * cx + cy * cy + cz * cz) / LIFT_DISTANCE);
             for (int i = 0; i < face.bright.length; i += 4) {
-                quad(out, pose.last(), face, face.bright, i, off, light, 1, flesh);
+                quad(out, pose.last(), face, face.bright, i, off, lit, 1, flesh);
             }
             for (int i = 0; i < face.dark.length; i += 4) {
-                quad(out, pose.last(), face, face.dark, i, off, light, RIM, flesh);
+                quad(out, pose.last(), face, face.dark, i, off, lit, RIM, flesh);
             }
         }
     }
 
-    /** The texels of the bright or the dark shades grown in by {@code grown} (by their own numbers), as rectangles. */
-    private int[] rects(int[] texels, boolean bright, float grown) {
+    /**
+     * The face's texels of the bright or the dark shades grown in, as rectangles: on its own faces by {@code grown}
+     * (by their own numbers), out past them as far as its web has grown ({@code front}, blocks of way).
+     */
+    private int[] rects(Face face, boolean bright, float grown, double front) {
         java.util.Arrays.fill(rows, 0);
-        for (int t : texels) {
-            if (VeinMesh.bright(t) == bright && WebTexels.n(t) < grown) {
+        boolean own = face.light < 0;
+        for (int t : face.texels) {
+            if (VeinMesh.bright(t) == bright && (own ? WebTexels.n(t) < grown : VineSpread.grown(t, face.way, front))) {
                 rows[WebTexels.v(t)] |= 1 << WebTexels.u(t);
             }
         }
@@ -206,13 +283,14 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         }
     }
 
+    /** As far as the client's config has it drawn ({@code effects.vineDistance}). */
     @Override
     public int getViewDistance() {
-        return VIEW;
+        return tremor.config.TremorConfig.CLIENT.vineDistance.get();
     }
 
     @Override
     public AABB getRenderBoundingBox(VineCarpetBlockEntity carpet) {
-        return new AABB(carpet.getBlockPos()).inflate(1);
+        return new AABB(carpet.getBlockPos()).inflate(1 + tremor.config.TremorConfig.CLIENT.vineReach.get());
     }
 }
