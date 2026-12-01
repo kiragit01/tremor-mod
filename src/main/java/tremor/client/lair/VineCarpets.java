@@ -30,7 +30,6 @@ import org.joml.Matrix4f;
 import tremor.Tremor;
 import tremor.block.TremorBlocks;
 import tremor.block.VineCarpetBlockEntity;
-import tremor.client.hollow.VeinWeb;
 import tremor.core.lair.LairShape;
 import tremor.core.shape.SwallowBlots;
 import tremor.core.shape.VineSignal;
@@ -57,8 +56,10 @@ import tremor.core.shape.WebTexels;
  * own (2026-12-01: «сигнал от узла или другой лозы принимала на расстоянии блока-двух смотря как визуально она
  * располагается»; {@link VineSignal}, worked out again only once a carpet's strands or a node came or went): with each
  * beat of the node its light runs along their strands from where it came in, as a lair's beat runs through its web, at
- * {@link LairVeins#SPEED}, the band lit texel by texel; brighter and fuller the fuller the node (an empty one carries
- * nothing), and as often as it beats.
+ * {@link LairVeins#SPEED}; soft (2026-12-01: «импульс который распространяется от сердца он типа должен быть мягким и
+ * плавным +- чтоб не чувствовалось что он по сетке блоков мерцает условно»): on along each strand as it lies, never face
+ * by face, its light easing up at the band's head and easing away behind it ({@link #band}); brighter the fuller the node
+ * (an empty one carries nothing), and as often as it beats.
  * At its last stage the vine never goes dark between the beats: its bright strands smoulder in the dim light, breathing,
  * so the last stage is read off it far from the node. Render thread.
  */
@@ -66,8 +67,8 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     private static final ResourceLocation FLESH = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/lair_vein"),
             DIM = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/lair_vein_dim"),
             LIT = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/lair_vein_lit");
-    /** A beat's light, its head and its tail, is this long (blocks), as a lair's. */
-    private static final double TAIL = 2.4;
+    /** A beat's light, its head and its tail, is this long (blocks), as a lair's; its head this share of it. */
+    private static final double TAIL = 2.4, HEAD = 0.25;
     /** The ways of the nodes' signals along the carpets ({@link LairShape#key} of each), and whether to work them out. */
     private static java.util.Map<Long, VineSignal.Way> ways = java.util.Map.of();
     private static boolean waysStale = true;
@@ -292,8 +293,8 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     }
 
     /**
-     * The node's beat on one face: the band of each beat as it passes, texel by texel ({@link VeinWeb#level}), as
-     * strong as the node is full; at its last stage, its bright texels smouldering in the dim light between the beats.
+     * The node's beat on one face: the band of each beat as it passes along the strands ({@link #band}), as strong as
+     * the node is full; at its last stage, its bright texels smouldering in the dim light between the beats.
      */
     private void beat(VertexConsumer out, PoseStack.Pose pose, Face face, int fx, int fy, int fz, VineSignal.Way signal,
                       int fill, double now, double front, float off) {
@@ -329,9 +330,11 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             }
             double at = Mth.positiveModulo(now - (signal.way() + face.along[i]) * perBlock - phase, period)
                     * LairVeins.SPEED / 20 / TAIL;
-            int glow = at < 1 ? VeinWeb.level(at, t, strength) : 0;
-            if (glow > 0) {
-                lit[16 * (glow >= 5 ? 0 : glow >= 3 ? 1 : 2) + WebTexels.v(t)] |= 1 << WebTexels.u(t);
+            // Three looks, the lit flesh, the dim, the flesh's own, by how bright the band is there; the bounds between
+            // them a little ragged by the texel's own number, never straight across the strand.
+            double glow = 3 * band(at) * strength + 0.5 * (WebTexels.n(t) - 0.5);
+            if (glow >= 0.6) {
+                lit[16 * (glow >= 2.3 ? 0 : glow >= 1.4 ? 1 : 2) + WebTexels.v(t)] |= 1 << WebTexels.u(t);
                 any = true;
             }
         }
@@ -342,6 +345,18 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                         atlas.getSprite(look == 0 ? LIT : look == 1 ? DIM : FLESH));
             }
         }
+    }
+
+    /**
+     * How bright a beat's band is {@code at} along it (0 its head, 1 its end; 0 to 1): easing up over its head, easing
+     * away behind it.
+     */
+    static double band(double at) {
+        if (!(at >= 0 && at < 1)) {
+            return 0;
+        }
+        double x = at < HEAD ? at / HEAD : (1 - at) / (1 - HEAD);
+        return x * x * (3 - 2 * x);
     }
 
     /**

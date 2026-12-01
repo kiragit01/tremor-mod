@@ -7,7 +7,7 @@
 # on, one carpet far apart from the rest (ten blocks). The node set to each fill: 0 (nothing carried), 1 to 4, a frame
 # every 2 ticks over a beat (bN_), and one still frame each (sN); at 4, the last stage, the vine smoulders between the
 # beats (s4 and the frames between bands). g_: a carpet of the line taken away (the gap now four blocks), then laid back.
-# d_: the same at noon; n4_: close by the node.
+# c3_: close by the line at fill 3, a frame a tick. d_: the same at noon; n4_: close by the node.
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-signal.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
@@ -68,6 +68,13 @@ wait 40
 every 2 b3_
 wait 18
 every 0 -
+cmd tp @s 501.5 103.2 501.5 facing 501.5 100 505
+wait 20
+log --- c: close by the line, fill 3, a frame a tick
+every 1 c3_
+wait 24
+every 0 -
+cmd tp @s 504.5 108.5 498.5 facing 503 100 506
 cmd setblock 500 100 500 tremor:node[fill=4]
 wait 40
 every 1 b4_
