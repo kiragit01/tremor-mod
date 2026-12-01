@@ -1,0 +1,56 @@
+# The web's strip down the sides of blocks a hill heaves (the owner, 2026-12-01: «баг наслоения иногда вот боковых
+# граней когда выдвигаются ... там баг был из-за лозы на стене»): a hunting tremor held still in the oiled, webbed
+# floor of the lair of avalanche.txt at the way's point 50, its hill's sides seen close (h_), plain and tinted.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=web-skirt.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+hud off
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd item replace entity @s weapon.mainhand with minecraft:netherite_pickaxe[minecraft:enchantments={levels:{"minecraft:efficiency":5}}]
+cmd tremor worldlair go way 50 in
+wait 40
+cmd gamemode spectator
+cmd execute at @s run tremor spawn ~3 ~-1 ~
+cmd tremor ai off
+cmd tremor anger 100
+cmd tremor stage hunting
+wait 80
+cmd tremor info
+cmd execute at @s run tp @s ~0.5 ~0.6 ~1.8 -120 30
+wait 20
+screenshot h1
+tint on
+screenshot h1_tint
+tint off
+cmd execute at @s run tp @s ~0 ~0 ~-3.6 -60 30
+wait 20
+screenshot h2
+cmd tremor despawn all
+quit
