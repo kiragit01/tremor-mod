@@ -11,9 +11,12 @@ import tremor.core.path.PathMap;
 
 /**
  * The strands of a carpet of the lair's vine set down anywhere (the owner, 2026-12-01: «я думал чтобы оно именно как
- * тентакли расползалось от своего источника на ближайшие блоки»): from where it was set, on each face it lies on, a few
- * strands crawl out like tentacles, thick at the source and thinning out, wandering, branching, with short twigs off
- * them; over the faces as they lie: on along a floor, up a wall they meet, over an edge and down its side, never through
+ * тентакли расползалось от своего источника на ближайшие блоки»): from where it was set, on each face it lies on, strands
+ * crawl out like tentacles, wandering, branching, now and then a short twig off them; thin as the lair's own vine and
+ * many, long, with no thick knot where they start (2026-12-01: «хотел бы чтоб всё же не было такое очень плотное в цетре
+ * лоза, типа наверное более тонкую но чтоб распростронялась да длинно так. то просто сильно отличается от лозы в логове»;
+ * «типа можно тоньне но например больше жгутиков чтоб шло»): each starts a little out from the middle, its own way, two
+ * texels across or so and thinning to one; over the faces as they lie: on along a floor, up a wall they meet, over an edge and down its side, never through
  * a block. Each strand {@link #reach} blocks long at most (the client's {@code effects.vineReach}). Inked texel by texel
  * on each face's 16-texel grid as {@link SwallowBlots} lays it, ragged by each texel's own number. For each texel, how
  * far along its strand it lies from the source ({@code arc}, blocks), so it grows in and the beat runs along the strand,
@@ -22,8 +25,8 @@ import tremor.core.path.PathMap;
 public final class VineTendrils {
     /** A strand's step over a face (blocks): half a texel, so no texel is stepped over. */
     static final double STEP = 1 / 32.0;
-    /** A strand's width (texels across) at the source, and at its tip. */
-    static final double ROOT = 6, TIP = 1;
+    /** A strand's width (texels across) at the source, and at its tip: as the lair's vine's. */
+    static final double ROOT = 2.2, TIP = 1;
     /** How far a texel's own number moves a strand's edge in or out (texels). */
     private static final double RAG = 0.7;
     /** How much a strand turns as it wanders (radians a block, at most about). */
@@ -82,14 +85,16 @@ public final class VineTendrils {
             Walker at = Walker.source(x + WebTexels.DX[d], y + WebTexels.DY[d], z + WebTexels.DZ[d], d ^ 1,
                     WebTexels.hash(x, y, z, 70 + d) - 0.5, WebTexels.hash(x, y, z, 80 + d) - 0.5);
             points.add(new Point(at.px, at.py, at.pz, 0, 0, root));
-            int mains = f == 0 ? 3 + (int) (3 * WebTexels.hash(x, y, z, 90 + d)) : 3;
+            int mains = f == 0 ? 8 + (int) (5 * WebTexels.hash(x, y, z, 90 + d)) : 5;
             double turn = 2 * Math.PI * WebTexels.hash(x, y, z, 100 + d);
             for (int i = 0; i < mains && root < 127; i++, root++) {
                 double r = WebTexels.hash(x, y, z, 200 + 16 * d + i), q = WebTexels.hash(x, y, z, 300 + 16 * d + i);
-                double length = reach <= 0 ? 0.28 + 0.14 * r : reach * (0.55 + 0.45 * r);
+                double length = reach <= 0 ? 0.3 + 0.14 * r : reach * (0.8 + 0.2 * r);
                 Walker w = at.copy();
-                w.turn(turn + i * 2 * Math.PI / mains + (q - 0.5) * 0.9);
-                walk(open, ink, points, w, 0, length, ROOT * (0.9 + 0.2 * q), root, -1, 0, reach <= 0 ? 0 : 2,
+                w.turn(turn + i * 2 * Math.PI / mains + (q - 0.5) * 2.5 / mains);
+                // Each starts its own way out from the middle: no knot of them all there.
+                double bare = reach <= 0 ? 0.05 : 0.1 + 0.4 * WebTexels.hash(x, y, z, 400 + 16 * d + i);
+                walk(open, ink, points, w, 0, length, ROOT * (0.85 + 0.3 * q), bare, root, -1, 0, reach <= 0 ? 0 : 1,
                         x * 7919L + y * 31L + z * 104729L + root * 15485863L);
             }
         }
@@ -98,16 +103,17 @@ public final class VineTendrils {
 
     /**
      * One strand from {@code w} (its heading set), from {@code arc} on, {@code length} blocks, {@code width} texels
-     * across at its start thinning to {@link #TIP}; {@code base} its branch's base (-1: it is the root strand itself).
+     * across at its start thinning to {@link #TIP}, nothing drawn of its first {@code bare} blocks; {@code base} its
+     * branch's base (-1: it is the root strand itself).
      * {@code depth} 0 a strand from the source, 1 a branch, 2 a twig; it puts off branches ({@code branches} at most)
      * and twigs.
      */
     private static void walk(PathMap.Cells open, Ink ink, List<Point> points, Walker w, double arc, double length,
-                             double width, int root, double base, int depth, int branches, long seed) {
+                             double width, double bare, int root, double base, int depth, int branches, long seed) {
         java.util.Random random = new java.util.Random(seed);
         double[] forks = new double[branches];
         for (int i = 0; i < branches; i++) {
-            forks[i] = length * (0.22 + 0.6 * random.nextDouble());
+            forks[i] = Math.max(bare, length * (0.22 + 0.6 * random.nextDouble()));
         }
         Arrays.sort(forks);
         int fork = random.nextInt(branches + 1); // how many of them it puts off
@@ -116,10 +122,12 @@ public final class VineTendrils {
         int nf = 0;
         for (double s = 0; s < length; s += STEP) {
             double share = s / length, across = TIP + (width - TIP) * Math.pow(1 - share, 0.9);
-            double tone = 0.4 + 0.6 * (across - TIP) / (ROOT - TIP);
+            double tone = 0.4 + 0.6 * Math.min(1, (across - TIP) / (ROOT - TIP));
             double on = arc + s;
-            ink.at(w, w.px, w.py, w.pz, across / 2, (float) on, (float) (base < 0 ? on : base), root, tone);
-            if (depth < 2 && s >= nextPoint) {
+            if (s >= bare) {
+                ink.at(w, w.px, w.py, w.pz, across / 2, (float) on, (float) (base < 0 ? on : base), root, tone);
+            }
+            if (depth < 2 && s >= nextPoint && s >= bare) {
                 points.add(new Point(w.px, w.py, w.pz, (float) on, (float) (base < 0 ? on : base), root));
                 nextPoint += EVERY;
             }
@@ -127,15 +135,15 @@ public final class VineTendrils {
                 nf++;
                 Walker b = w.copy();
                 b.turn((random.nextBoolean() ? 1 : -1) * (0.45 + 0.6 * random.nextDouble()));
-                walk(open, ink, points, b, on, (length - s) * (0.4 + 0.4 * random.nextDouble()) + 0.15, 0.75 * across,
-                        root, base < 0 ? on : base, 1, 0, random.nextLong());
+                walk(open, ink, points, b, on, (length - s) * (0.4 + 0.4 * random.nextDouble()) + 0.15,
+                        Math.max(TIP, 0.8 * across), 0, root, base < 0 ? on : base, 1, 0, random.nextLong());
             }
-            if (s >= twig) {
+            if (s >= twig && s >= bare) {
                 twig += 0.35 + 0.6 * random.nextDouble();
                 if (random.nextDouble() < 0.3 && length - s > 0.2) {
                     Walker t = w.copy();
                     t.turn((random.nextBoolean() ? 1 : -1) * (0.7 + 0.7 * random.nextDouble()));
-                    walk(open, ink, points, t, on, 0.1 + 0.15 * random.nextDouble(), Math.min(1.6, 0.6 * across), root,
+                    walk(open, ink, points, t, on, 0.1 + 0.15 * random.nextDouble(), TIP, 0, root,
                             base < 0 ? on : base, 2, 0, random.nextLong());
                 }
             }
