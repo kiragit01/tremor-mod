@@ -1,53 +1,61 @@
 package tremor.core.shape;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import tremor.core.lair.LairShape;
 
 class VineSignalTest {
-    @Test
-    void theSignalGoesOnAlongTouchingCarpetsUpAStepAndNoFarther() {
-        // A node at 0 0 0; carpets from beside it along x, a step up at x = 4, a gap at x = 7, one more past it.
-        Set<Long> carpets = new HashSet<>();
-        for (int x = 1; x <= 3; x++) {
-            carpets.add(LairShape.key(x, 0, 0));
+    /** A carpet's strand as points every quarter block from {@code x0} to {@code x1} along x at y 100.0, z 0.5. */
+    private static List<VineTendrils.Point> strand(double x0, double x1) {
+        List<VineTendrils.Point> points = new ArrayList<>();
+        for (double x = x0; x <= x1 + 1e-9; x += VineTendrils.EVERY) {
+            float arc = (float) Math.abs(x - x0);
+            points.add(new VineTendrils.Point(x, 100, 0.5, arc, arc, 0));
         }
-        carpets.add(LairShape.key(4, 1, 0));
-        carpets.add(LairShape.key(5, 1, 0));
-        carpets.add(LairShape.key(6, 1, 0));
-        carpets.add(LairShape.key(8, 1, 0));
-        carpets.add(LairShape.key(1, 0, 5)); // touching nothing
-        Map<Long, VineSignal.Way> ways = VineSignal.ways(carpets, (x, y, z) -> x == 0 && y == 0 && z == 0);
-        VineSignal.Way first = ways.get(LairShape.key(1, 0, 0));
-        assertEquals(0.5, first.way(), 1e-9, "from the node's face");
-        assertEquals(1, first.dx(), 1e-6, "coming in from the node");
-        assertEquals(LairShape.key(0, 0, 0), first.node());
-        assertEquals(2.5, ways.get(LairShape.key(3, 0, 0)).way(), 1e-9);
-        VineSignal.Way up = ways.get(LairShape.key(4, 1, 0));
-        assertEquals(2.5 + Math.sqrt(2), up.way(), 1e-6, "a step up, as dust goes");
-        assertEquals(up.dx(), up.dy(), 1e-6);
-        assertEquals(4.5 + Math.sqrt(2), ways.get(LairShape.key(6, 1, 0)).way(), 1e-6);
-        assertNull(ways.get(LairShape.key(8, 1, 0)), "past a gap: not carried");
-        assertNull(ways.get(LairShape.key(1, 0, 5)), "touching no node and no carpet that carries");
-        assertFalse(VineSignal.ways(carpets, (x, y, z) -> false).containsKey(LairShape.key(1, 0, 0)), "no node: nothing");
+        return points;
     }
 
     @Test
-    void eachCarpetTakesTheNearestNodeByItsWay() {
-        Set<Long> carpets = new HashSet<>();
-        for (int x = 1; x <= 9; x++) {
-            carpets.add(LairShape.key(x, 0, 0));
+    void aCarpetTakesTheBeatWhereItsStrandsComeNearNotOnlyWhereTheBlocksTouch() {
+        // A node at 0 99 0 (its top at y 100); carpet A's strand from x 1.5 to 4; B's from x 7 back to 5.25, its tip
+        // 1.25 off A's; C's from 10 to 8, 3 off B's: too far.
+        Map<Long, List<VineTendrils.Point>> carpets = new HashMap<>();
+        long a = LairShape.key(1, 100, 0), b = LairShape.key(7, 100, 0), c = LairShape.key(11, 100, 0);
+        carpets.put(a, strand(1.5, 4));
+        List<VineTendrils.Point> bs = new ArrayList<>();
+        for (VineTendrils.Point p : strand(5.25, 7)) {
+            bs.add(new VineTendrils.Point(p.x(), p.y(), p.z(), (float) (7 - p.x()), (float) (7 - p.x()), 0));
         }
-        Map<Long, VineSignal.Way> ways = VineSignal.ways(carpets, (x, y, z) -> y == 0 && z == 0 && (x == 0 || x == 10));
-        assertEquals(LairShape.key(0, 0, 0), ways.get(LairShape.key(3, 0, 0)).node());
-        assertEquals(LairShape.key(10, 0, 0), ways.get(LairShape.key(8, 0, 0)).node());
-        assertEquals(-1, ways.get(LairShape.key(8, 0, 0)).dx(), 1e-6, "coming in from the far node");
+        carpets.put(b, bs);
+        List<VineTendrils.Point> cs = new ArrayList<>();
+        for (VineTendrils.Point p : strand(10, 11)) {
+            cs.add(new VineTendrils.Point(p.x(), p.y(), p.z(), (float) (p.x() - 10), (float) (p.x() - 10), 0));
+        }
+        carpets.put(c, cs);
+        Map<Long, VineSignal.Way> ways = VineSignal.ways(carpets, List.of(LairShape.key(0, 99, 0)));
+        VineSignal.Way wa = ways.get(a), wb = ways.get(b);
+        assertEquals(LairShape.key(0, 99, 0), wa.node());
+        assertEquals(0.5, wa.way(), 1e-6, "A's source half a block off the node's corner");
+        assertEquals(0, wa.arc(), 1e-6, "into A at its source");
+        assertEquals(1.75, wb.arc(), 1e-6, "into B at its strand's tip, nearest A's");
+        assertEquals(0.5 + 2.5 + 1.25, wb.way(), 1e-6, "along A's strand, over the gap");
+        assertEquals(0.5 + 2.5 + 1.25 + 1.75, wb.way() + wb.to(0, 0, 0), 1e-6, "on back along B's to its source");
+        assertNull(ways.get(c), "three blocks off: not carried");
+    }
+
+    @Test
+    void theBeatRunsOnAlongTheStrandItCameByAndOutAlongTheOthers() {
+        VineSignal.Way in = new VineSignal.Way(0, 2, 1.5f, 1.5f, 3);
+        assertEquals(0.5, in.to(2, 2, 3), 1e-6, "on out along its strand");
+        assertEquals(1.5, in.to(0, 0, 3), 1e-6, "back to the source");
+        assertEquals(1.5 + 0.7, in.to(0.7f, 0.7f, 1), 1e-6, "out along another from the source");
+        assertEquals(0.5 + 0.4, in.to(1.4f, 1f, 3), 1e-6, "up a branch off it");
     }
 }
