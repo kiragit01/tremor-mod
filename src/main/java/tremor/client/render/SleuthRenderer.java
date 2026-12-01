@@ -461,7 +461,8 @@ public final class SleuthRenderer {
         if (buffers == null) {
             SequencedMap<RenderType, ByteBufferBuilder> fixed = new LinkedHashMap<>();
             fixed.put(RenderType.solid(), new ByteBufferBuilder(RenderType.solid().bufferSize()));
-            buffers = MultiBufferSource.immediateWithBuffers(fixed, new ByteBufferBuilder(256));
+            buffers = new MultiBufferSource.BufferSource(new ByteBufferBuilder(256), fixed) { // not ImmediatelyFast's (DeformationRenderer#buffers)
+            };
         }
         return buffers;
     }
