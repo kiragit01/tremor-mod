@@ -630,6 +630,7 @@
   "tremor.probe.report.copied": "Отчёт скопирован в буфер обмена: %s строк, %s символов",
   "block.tremor.oiled_stone": "Камень в мазуте",
   "block.tremor.lair_vein": "Жила логова",
+  "item.tremor.lair_vine": "Лоза логова",
   "block.tremor.lair_heart": "Сердце логова",
   "block.tremor.lair_grip": "Хватка логова",
   "block.tremor.hollow_ear": "Ухо изнанки",

@@ -630,6 +630,7 @@
   "tremor.probe.report.copied": "Report copied to the clipboard: %s lines, %s characters",
   "block.tremor.oiled_stone": "Oiled Stone",
   "block.tremor.lair_vein": "Lair Vein",
+  "item.tremor.lair_vine": "Lair Vine",
   "block.tremor.lair_heart": "Lair Heart",
   "block.tremor.lair_grip": "Lair Grip",
   "block.tremor.hollow_ear": "Hollow Ear",

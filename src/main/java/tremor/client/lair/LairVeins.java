@@ -93,7 +93,7 @@ public final class LairVeins {
      * mouth's bowl from the strands on the meadow down to where the way goes down in about three days, its throat after
      * ({@link VeinMesh.Face#dry}; the deep lair, shut and unseen, last, over weeks).
      */
-    private static final float DRY_PACE = 7;
+    private static final float DRY_PACE = tremor.core.lair.LairWeb.DRY_PACE;
     /** How far a texel lies out of its face (blocks), more far off, as the lair's stain. */
     private static final float LIFT = 0.003f, LIFT_DISTANCE = 16;
     /** A face is looked at again (is its block there, is it open, what light falls on it) every this many frames. */
@@ -583,17 +583,25 @@ public final class LairVeins {
         face.looked = frame - (int) (Math.floorMod(BlockPos.asLong(wx, wy, wz) * 31, LOOK_EVERY));
         boolean solid = level.getBlockState(pos.set(wx, wy, wz)).isSolidRender(level, pos);
         pos.set(wx + VeinWeb.DX[side], wy + VeinWeb.DY[side], wz + VeinWeb.DZ[side]);
-        face.shown = solid && !level.getBlockState(pos).isSolidRender(level, pos);
+        float scraped = known.scraped(face, level.getGameTime());
+        face.shown = solid && !level.getBlockState(pos).isSolidRender(level, pos) && scraped < 1;
         face.light = LevelRenderer.getLightColor(level, pos);
         int cut = face.shown ? cut(level, known, face, pos) : face.cut;
         float dry = dry(known, level.getGameTime());
         boolean dries = face.shown && dry != face.dry && face.dried(dry) != face.dried;
-        boolean changed = face.shown != shown || face.shown && (face.light != light || cut != face.cut || dries);
+        boolean scrapes = face.shown && scraped != face.scraped;
+        boolean changed = face.shown != shown || face.shown && (face.light != light || cut != face.cut || dries || scrapes);
         if (cut != face.cut) {
             face.cut(cut);
         }
         if (dries) {
             face.dry(dry);
+        }
+        if (scrapes) {
+            face.scrape(scraped);
+        }
+        if (scraped > 0 && scraped < 1) {
+            face.looked = frame - LOOK_EVERY; // looked at again next frame while the shears' cut thins it out
         }
         return changed;
     }
@@ -801,8 +809,8 @@ public final class LairVeins {
             } else {
                 on = mesh.at(x, y, z, side(dx, dy, dz));
             }
-            if (on == null) {
-                cut |= 1 << e;
+            if (on == null || known.scraped(on, level.getGameTime()) > 0) {
+                cut |= 1 << e; // a face the shears took its web off thins its neighbours' strands out toward it too
             }
         }
         return cut;
@@ -992,16 +1000,25 @@ public final class LairVeins {
             if (far > REST_FAR * REST_FAR || cx * VeinWeb.DX[side] + cy * VeinWeb.DY[side] + cz * VeinWeb.DZ[side] > 0.01) {
                 continue;
             }
+            // The shears took it off (VineScrape): its rectangles go one by one over the cut's ticks, then all of it.
+            float scraped = known.scraped(c[0], c[1], c[2], side, level.getGameTime());
+            if (scraped >= 1) {
+                continue;
+            }
             int light = LevelRenderer.getLightColor(level, pos);
             float off = LIFT * Math.max(1f, (float) Math.sqrt(far) / LIFT_DISTANCE);
             tremor.client.render.DeformationRenderer.Copy copy = tremor.client.render.DeformationRenderer.copy(wx, wy, wz);
             for (int i = 0; i < web[0].length; i += 4) {
-                quad(out, side, ox, oy, oz, web[0], i, off, light, 1, flesh, copy);
+                if (scraped == 0 || (i * 0.1545f) % 1 >= scraped) {
+                    quad(out, side, ox, oy, oz, web[0], i, off, light, 1, flesh, copy);
+                }
             }
             n += web[0].length / 4;
             if (far <= RIM_FAR * RIM_FAR) {
                 for (int i = 0; i < web[1].length; i += 4) {
-                    quad(out, side, ox, oy, oz, web[1], i, off, light, RIM, flesh, copy);
+                    if (scraped == 0 || (i * 0.1545f) % 1 >= scraped) {
+                        quad(out, side, ox, oy, oz, web[1], i, off, light, RIM, flesh, copy);
+                    }
                 }
                 n += web[1].length / 4;
             }

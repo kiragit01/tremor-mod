@@ -66,6 +66,11 @@ public final class TremorItems {
             ResonantHelmetItem::new, new Item.Properties());
 
     /**
+     * The vine of a won world lair, scraped off its walls with shears ({@code tremor.lair.VineScrape}); nothing makes it.
+     */
+    public static final DeferredItem<Item> LAIR_VINE = ITEMS.registerSimpleItem("lair_vine");
+
+    /**
      * The mod's own creative tab, all its things in one place, the node too (the owner, 2026-11-26); the debug probe
      * stays in the operators' tab, as vanilla keeps its debug stick there.
      */
@@ -86,6 +91,7 @@ public final class TremorItems {
                         out.accept(GEOPHONE_ITEM);
                         out.accept(tremor.block.TremorBlocks.THUMPER_ITEM);
                         out.accept(tremor.block.TremorBlocks.NODE_ITEM);
+                        out.accept(LAIR_VINE);
                     })
                     .build());
 
