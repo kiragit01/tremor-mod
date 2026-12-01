@@ -732,6 +732,15 @@ public final class DeformationRenderer {
     }
 
     /**
+     * A web's strip down a side ({@link #skirt}) reaches this far down it at most (blocks: two texels): its threads over
+     * the edge and no farther. Down a side standing far out (a tick's hill out of a wall of the hollow's web) the edge's
+     * texels drawn all the way down streaked the whole side (the owner, 2026-12-01: «баг наслоения иногда вот боковых
+     * граней когда выдвигаются ... там баг был из-за лозы на стене»). The oil's stains go all the way down: a black
+     * side, as the stain it comes from (cut short, the hill's sides showed bare rock in lines round every block).
+     */
+    public static final float SKIRT_MOST = 2 / 16f;
+
+    /**
      * The strip of paint down side {@code e} ({@link #proud}'s order) of face {@code side} of a copy grown {@code grown}
      * about its block's middle: along that edge from {@code from} to {@code to} (of the face, 0..1), from the face's
      * plane {@code depth} blocks back, {@code lift} off the side. Into {@code at}: its corners {x, y, z} relative to the
@@ -3594,7 +3603,10 @@ public final class DeformationRenderer {
             for (RenderType layer : RenderType.chunkBufferLayers()) {
                 fixed.put(layer, new ByteBufferBuilder(layer.bufferSize()));
             }
-            buffers = MultiBufferSource.immediateWithBuffers(fixed, new ByteBufferBuilder(256));
+            // Made, not asked of immediateWithBuffers: ImmediatelyFast answers that with buffers that hold layers back
+            // past their endBatch, drawn later under another matrix (the owner, 2026-11-29: the picture broken with it).
+            buffers = new MultiBufferSource.BufferSource(new ByteBufferBuilder(256), fixed) {
+            };
         }
         return buffers;
     }

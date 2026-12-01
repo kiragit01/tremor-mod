@@ -114,9 +114,63 @@ public final class LairOil {
                 return LairOil.level(shape, px, py, pz, by == Integer.MAX_VALUE ? zone : by, s == 1);
             }
         };
+        return paint(lair, seed, x, y, z, side, rows);
+    }
+
+    /** The oil on the walls of a hole this many steps into the rock past the first thins by this much (of the level). */
+    static final double HOLE_FADE = 0.3;
+
+    /**
+     * As {@link #face}, with {@code holes} open too: blocks of the lair's rock broken out and left open (the owner,
+     * 2026-11-29 night, after its closing: «если блоки ломать, то срез резкий получается»), each {depth, zone, floor}
+     * by its {@link LairShape#key}: 1 by the lair's air, one more each block on into the rock, the part of the lair it
+     * stands by, and 1 if it was dug down from a floor. A rock cell by them alone stands by the least of their zones. A
+     * face looking into a hole takes the oil of the face the hole was dug from (a floor's, a wall's: its walls as
+     * black as the floor round its rim, not a wall's thinner oil), less {@link #HOLE_FADE} a step past the first, so it
+     * lies on into the hole and thins out a block or two in, never ending at a cut.
+     */
+    public static boolean face(LairShape shape, long seed, java.util.Set<Long> socket, int x, int y, int z, int side,
+                               java.util.Map<Long, int[]> holes, int[] rows) {
+        Field lair = new Field() {
+            @Override
+            public boolean open(int cx, int cy, int cz) {
+                long key = LairShape.key(cx, cy, cz);
+                return holes.containsKey(key) || shape.air(cx, cy, cz) && !socket.contains(key);
+            }
+
+            @Override
+            public double level(int rx, int ry, int rz, int s, double px, double py, double pz) {
+                int by = zone(shape, rx, ry, rz);
+                boolean alone = by == Integer.MAX_VALUE; // by holes alone: the least of their zones
+                for (int j = 0; alone && j < 6; j++) {
+                    int[] hole = holes.get(LairShape.key(rx + DX[j], ry + DY[j], rz + DZ[j]));
+                    by = hole == null ? by : Math.min(by, hole[1]);
+                }
+                int[] into = holes.get(LairShape.key(rx + DX[s], ry + DY[s], rz + DZ[s]));
+                if (into != null) {
+                    double fade = HOLE_FADE * Math.max(0, into[0] - 1);
+                    if (into[2] != 1) {
+                        return LairOil.level(shape, px, py, pz, into[1], false) - fade;
+                    }
+                    // Dug down from a floor: the oil of the floor right over the point, its zones' noise as there
+                    // (owned by the point's own height, it left the walls bare under a black stain: the owner,
+                    // 2026-12-01, «мазут не адаптивен и до лавины»).
+                    double over = ry + DY[s] + into[0];
+                    return LairOil.level(shape, px, over, pz, into[1], true) - fade
+                            + noise(seed ^ 0x51ED, (px - 0.5) / ZONE_XZ, (py - 0.5) / ZONE_Y, (pz - 0.5) / ZONE_XZ)
+                            - noise(seed ^ 0x51ED, (px - 0.5) / ZONE_XZ, (over - 0.5) / ZONE_Y, (pz - 0.5) / ZONE_XZ);
+                }
+                return by == Integer.MAX_VALUE ? -1 : LairOil.level(shape, px, py, pz, by, s == 1);
+            }
+        };
+        return paint(lair, seed, x, y, z, side, rows);
+    }
+
+    /** The oil of {@code field} on face {@code side} of the rock cell (x, y, z) into {@code rows} ({@link #face}'s). */
+    private static boolean paint(Field field, long seed, int x, int y, int z, int side, int[] rows) {
         java.util.Arrays.fill(rows, 0, 48, 0);
         double[] d = new double[256];
-        if (!depths(lair, seed, x, y, z, side, 0, d)) {
+        if (!depths(field, seed, x, y, z, side, 0, d)) {
             return false;
         }
         boolean any = false;

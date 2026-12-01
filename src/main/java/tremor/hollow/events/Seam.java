@@ -112,12 +112,17 @@ final class Seam extends Placed {
         return cells;
     }
 
-    /** The blocks to open for {@code tunnel}: each cell two high, three where the way on goes up (room for the jump). */
+    /**
+     * The blocks to open for {@code tunnel}: each cell two high, three where the cell before or after it is higher
+     * (room for the jump up, and for the head stepping down: the owner, 2026-11-29, «сразу начинался спуск вниз и
+     * игрок в один блок бы не пролез»).
+     */
     private static java.util.Set<BlockPos> carve(List<BlockPos> tunnel, BlockPos b) {
         java.util.Set<BlockPos> carve = new java.util.LinkedHashSet<>();
         for (int k = 0; k < tunnel.size(); k++) {
             BlockPos cell = tunnel.get(k), next = k + 1 < tunnel.size() ? tunnel.get(k + 1) : b;
-            int high = next.getY() > cell.getY() ? 3 : 2;
+            int before = k > 0 ? tunnel.get(k - 1).getY() : cell.getY(); // the first cell is level with a
+            int high = next.getY() > cell.getY() || before > cell.getY() ? 3 : 2;
             for (int up = 0; up < high; up++) {
                 carve.add(cell.above(up));
             }

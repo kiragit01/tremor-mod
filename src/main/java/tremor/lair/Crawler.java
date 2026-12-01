@@ -33,6 +33,8 @@ abstract class Crawler extends Entity {
 
     Crawler(EntityType<?> type, Level level) {
         super(type, level);
+        // In the rock: occlusion mods (EntityCulling) would neither draw nor tick it (the owner, 2026-11-29, on Forge).
+        noCulling = true;
     }
 
     @Override
