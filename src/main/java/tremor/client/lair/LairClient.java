@@ -135,6 +135,17 @@ public final class LairClient {
         }
     }
 
+    /** Whether the lair in the world {@code known} is spent, as its stain says: drawing back (no reach to go to). */
+    static boolean spent(WorldLairClient.Known known) {
+        for (Seen seen : LAIRS.values()) {
+            if ((seen.p.flags() & TremorLairPayload.WORLD) != 0 && seen.level == known.level && seen.p.seed() == known.seed
+                    && (int) Math.floor(seen.p.x()) == known.x && (int) Math.floor(seen.p.z()) == known.z) {
+                return seen.p.r1() <= 0;
+            }
+        }
+        return false;
+    }
+
     /** While sinking, nothing lifts the player: no jumping or swimming up. */
     private static void onMovementInput(MovementInputUpdateEvent event) {
         if (sinking && event.getEntity() instanceof LocalPlayer) {
