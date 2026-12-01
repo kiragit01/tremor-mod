@@ -774,7 +774,7 @@ public final class AwakeningManager {
             return false;
         }
         tremor.hollow.Nightmare.mark(target.getUUID());
-        start(level, target, false, Math.max(1, TremorConfig.COMMON.frenzyBuildupTicks.get()), entity);
+        start(level, target, false, Math.max(1, TremorConfig.COMMON.frenzyBuildupTicks.get()), entity).frenzy = true;
         return true;
     }
 

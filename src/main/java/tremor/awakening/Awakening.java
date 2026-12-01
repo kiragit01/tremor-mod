@@ -155,6 +155,13 @@ final class Awakening {
     private HollowEvent hollowEvent;
     /** A huge one swallowed the target into the trial; ends once the wasteland has moved them ({@link End#TRIAL}). */
     private boolean trial;
+    /**
+     * Started by a frenzy over a few shards ({@link AwakeningManager#frenzy}): its hollow, whatever its mass, never the
+     * trial. Four shards make one of mass four, huge, and it took the player into the Depth (the owner, 2026-12-01, on
+     * «почему с 4 осколков начинается глубина»: «ну а 4 сердца у нас рабочая система в изнанке? если рабочая, то делай
+     * изнанку»).
+     */
+    boolean frenzy;
     private final Root root = new Root();
     /** Game time the Darkness given last ends at; {@link #NO_DARKNESS} if none was given or it was taken away. */
     private long darknessEnd = NO_DARKNESS;
@@ -646,7 +653,7 @@ final class Awakening {
         root.hold(player);
         darken(player);
         if (hollowEvent == null && !trial && clock.over(now)) {
-            if (AwakeningManager.intoTrial(player, TremorManager.byInstance(level, entity))) {
+            if (!frenzy && AwakeningManager.intoTrial(player, TremorManager.byInstance(level, entity))) {
                 // A huge one's swallow: held under the trial's black until it moves them.
                 trial = true;
                 Tremor.LOGGER.info("Awakening #{}: tremor #{} is huge, {} goes into the trial", id, entity, targetName);
