@@ -74,7 +74,7 @@ import tremor.core.shape.WebTexels;
  * {@link LairVeins#SPEED}; soft (2026-12-01: «импульс который распространяется от сердца он типа должен быть мягким и
  * плавным +- чтоб не чувствовалось что он по сетке блоков мерцает условно»): on along each strand as it lies, never face
  * by face, its light easing up at the band's head and easing away behind it ({@link #band}); brighter the fuller the node
- * (an empty one carries nothing), and as often as it beats.
+ * (an empty one carries nothing), and the more often the fuller, if more seldom than the node beats ({@link #period}).
  * At its last stage the vine never goes dark between the beats: its bright strands smoulder in the dim light, breathing,
  * so the last stage is read off it far from the node. Grown whole, a carpet's strands at rest (and their smoulder) are
  * kept on the video card, as a lair's web is, and drawn from there after the block entities ({@link #onRenderLevelStage});
@@ -509,7 +509,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         if (face.alongFor != waysMade) {
             along(face, signal);
         }
-        int period = tremor.core.behavior.TrapRules.beatTicks(fill);
+        int period = period(fill);
         double perBlock = 20 / LairVeins.SPEED, phase = Math.floorMod(signal.node() * 31, period);
         // A quarter full: a dim flicker in the darker shades; full: all of a lair's beat.
         double strength = 0.4 + 0.6 * (fill - 1) / (tremor.core.behavior.TrapRules.STAGES - 1);
@@ -572,6 +572,15 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             }
         }
         return lo;
+    }
+
+    /**
+     * Ticks between two beats along the vine from a node {@code fill} full: half as long again as between the node's own
+     * (the owner, 2026-12-02: «кстати частоту импульсов наверное можно чуть снизить, то слегка по глазам мерцание если
+     * долго будет то неприятно»), still the sooner the fuller: a quarter full 72 ticks, half 48, three quarters 24, full 15.
+     */
+    static int period(int fill) {
+        return tremor.core.behavior.TrapRules.beatTicks(fill) * 3 / 2;
     }
 
     /** How bright the last stage's smoulder is now: breathing slowly, each node's in its own time. */
