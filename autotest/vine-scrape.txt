@@ -9,6 +9,7 @@
 cmd tremor status on
 waitchunks
 cmd gamerule doDaylightCycle false
+cmd gamerule commandModificationBlockLimit 2147483647
 cmd gamerule doMobSpawning false
 cmd gamerule keepInventory true
 cmd gamerule randomTickSpeed 0
