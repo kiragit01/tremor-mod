@@ -1,0 +1,92 @@
+# A vine carpet broken dies away (the owner, 2026-12-02: «при ломании желательно сделать анимацию типа отмирания лозы»):
+# its strands die from their tips back to where they came from, ragged, darkening and thinning, over a moment, never in
+# one frame. A stone yard at noon, carpets grown whole: h_ broken by hand (a frame every tick; no vine dropped: "Test
+# failed"), s_ by shears (a vine dropped: "Test passed"), w_ one on a wall's face by hand, t_ by an explosion, p_ by a
+# piston (a frame every 2 ticks); x_after: nothing left of them.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-die.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule randomTickSpeed 0
+cmd time set noon
+cmd weather clear
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 880.5 110 720.5
+cmd forceload add 855 695 905 745
+wait 60
+waitchunks
+cmd fill 855 90 695 905 99 745 minecraft:stone
+cmd fill 855 100 695 905 115 745 minecraft:air
+cmd kill @e[type=item]
+cmd setblock 865 100 710 tremor:lair_vine[down=true]
+cmd setblock 880 100 710 tremor:lair_vine[down=true]
+cmd fill 895 100 705 895 102 715 minecraft:stone
+cmd setblock 894 101 710 tremor:lair_vine[east=true]
+cmd setblock 865 100 730 tremor:lair_vine[down=true]
+cmd setblock 880 100 730 tremor:lair_vine[down=true]
+cmd setblock 880 100 732 minecraft:piston[facing=north]
+cmd setblock 880 100 731 minecraft:stone
+hud off
+cmd tick sprint 3000
+waitfor 6000 Sprint completed
+log --- h: by hand
+cmd gamemode survival
+cmd tp @s 865.5 100 707.5 facing 865.5 100 710.5
+wait 30
+lookat 865.5 100.02 710.5
+screenshot h_before
+every 1 h_
+hold attack 12
+wait 36
+every 0 -
+cmd execute if entity @e[type=item,nbt={Item:{id:"tremor:lair_vine"}}]
+log --- s: by shears
+cmd item replace entity @s weapon.mainhand with minecraft:shears
+cmd tp @s 880.5 100 707.5 facing 880.5 100 710.5
+wait 30
+lookat 880.5 100.02 710.5
+screenshot s_before
+every 2 s_
+hold attack 12
+wait 36
+every 0 -
+cmd execute if entity @e[type=item,nbt={Item:{id:"tremor:lair_vine"}}]
+cmd kill @e[type=item]
+log --- w: on a wall's face, by hand
+cmd item replace entity @s weapon.mainhand with minecraft:air
+cmd tp @s 891.5 100 710.5 facing 894.9 101.5 710.5
+wait 30
+lookat 894.98 101.5 710.5
+screenshot w_before
+every 2 w_
+hold attack 12
+wait 36
+every 0 -
+log --- t: by an explosion
+cmd gamemode spectator
+cmd tp @s 865.5 108 723.5 facing 865.5 100 730.5
+wait 30
+screenshot t_before
+every 2 t_
+cmd summon minecraft:tnt 866.5 101 730.5 {fuse:1}
+wait 40
+every 0 -
+log --- p: by a piston
+cmd tp @s 880.5 106 724.5 facing 880.5 100 730.5
+wait 30
+screenshot p_before
+every 2 p_
+cmd setblock 880 100 733 minecraft:redstone_block
+wait 40
+every 0 -
+cmd execute if entity @e[type=item,nbt={Item:{id:"tremor:lair_vine"}}]
+cmd kill @e[type=item]
+cmd tp @s 880.5 116 712.5 facing 880.5 100 720.5
+wait 20
+screenshot x_after
+quit

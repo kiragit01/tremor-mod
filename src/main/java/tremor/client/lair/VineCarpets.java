@@ -43,6 +43,7 @@ import tremor.block.TremorBlocks;
 import tremor.block.VineCarpetBlockEntity;
 import tremor.core.lair.LairShape;
 import tremor.core.shape.SwallowBlots;
+import tremor.core.shape.VineFace;
 import tremor.core.shape.VineSignal;
 import tremor.core.shape.VineTendrils;
 import tremor.core.shape.WebTexels;
@@ -57,9 +58,10 @@ import tremor.core.shape.WebTexels;
  * through a block ({@link VineTendrils}), as long as the client's config lets them ({@code effects.vineReach}). Laid, they
  * grow out along themselves from its middle (2026-12-01: «когда чел ставит лозу опять же не должно быть сразу ровной
  * обрезки по блоку, можно сразу вот делать анимацию плавное распространения по изначальному блоку и побокам»): at once,
- * quick at first and slowing, over its own block in a few seconds and on over the sides, whole in {@link #GROW} ticks
- * ({@link #front}); each strand's tip pointed as it grows (its middle ahead of its edges), so nothing is ever cut off
- * straight, at its block's edge or anywhere. Where carpets lie near each other (2026-12-01: «если лоза замечала другую лозу в
+ * quick at first and slowing, over its own block in a few seconds and on over the sides, whole in
+ * {@link VineFace#GROW} ticks ({@link VineFace#front}); each strand's tip pointed as it grows (its middle ahead of its
+ * edges), so nothing is ever cut off straight, at its block's edge or anywhere. Broken, they die away where they lay
+ * ({@link #gone}). Where carpets lie near each other (2026-12-01: «если лоза замечала другую лозу в
  * ближайшем радиусе то было там более крепкое сплетение»), a thick braid runs between them ({@link VineTendrils#braids},
  * drawn by the one of the two lower in the world), worked out with the ways.
  * Only drawn: no block is placed (glow lichen does not spread by itself either, and the server has nothing to do for
@@ -100,10 +102,9 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     private static Map<VineCarpetBlockEntity, Braids> braids = Map.of();
     private static boolean braidsStale = true;
     private static int braidsFor = -1;
-    /** A carpet laid grows its strands out whole over this many ticks ({@link #front})... */
-    static final int GROW = 1200;
-    /** ...a growing strand's tip this long (blocks): its edges this far behind its middle. */
-    static final float TIP = 0.3f;
+    /** The carpets broken (not let go with their chunk), dying away where they lay; who draws them. */
+    private static final List<Dead> DEAD = new ArrayList<>();
+    private static final VineCarpets OWN = new VineCarpets(null);
     /** Strands worked out in a frame, at most this long (ns): the rest wait for the next frames. */
     private static final long BUDGET = 2_000_000;
     private static long window, spent;
@@ -146,12 +147,36 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         changed();
     }
 
+    /**
+     * A carpet gone: broken, its strands die away where they lay (the owner, 2026-12-02: «при ломании желательно сделать
+     * анимацию типа отмирания лозы»), from their tips back to its source ({@link VineFace#back}); let go with its chunk,
+     * they go.
+     */
     public static void gone(VineCarpetBlockEntity carpet) {
         LAID.remove(carpet);
+        Level level = carpet.getLevel();
         if (carpet.look instanceof Look look) {
             look.close();
+            if (!carpet.unloaded && level != null) {
+                long now = level.getGameTime();
+                double front = VineFace.front(now - carpet.placedAt(), look.far);
+                float far = 0;
+                for (Face face : look.faces) {
+                    far = Math.max(far, face.die(new float[face.web.texels.length], now, front));
+                    face.at = Long.MIN_VALUE;
+                }
+                for (Face face : look.faces) {
+                    face.dieFar = far;
+                }
+                look.dying.addAll(look.faces);
+                DEAD.add(new Dead(look, carpet.getBlockPos(), level, carpet.placedAt()));
+            }
         }
         changed();
+    }
+
+    /** A carpet broken, dying away where it lay: its look, its block, its level, when it was laid. */
+    private record Dead(Look look, BlockPos at, Level level, long placedAt) {
     }
 
     /** A node came (set down, or its chunk loaded): the carpets whose strands come near it carry its beat. */
@@ -185,6 +210,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             return true;
         });
         NODES.removeIf(n -> n.getLevel() == event.getLevel());
+        DEAD.removeIf(d -> d.level() == event.getLevel());
         ways = java.util.Map.of();
         braids = Map.of();
         changed();
@@ -337,6 +363,8 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         /** Which braids it was worked out with ({@link java.util.Arrays#deepHashCode} of them). */
         int braided;
         final List<Face> faces = new ArrayList<>();
+        /** Faces of its strands dying away ({@link Face#dies}). */
+        final List<Face> dying = new ArrayList<>();
         /** Points along its strands, for the signal. */
         List<VineTendrils.Point> points = List.of();
         /** Its farthest strand's length (blocks along it): grown whole once it is out that far. */
@@ -389,10 +417,8 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
      * A face the strands lie on ({@link VineTendrils.Face}: its block, side and texels), the light in the open cell
      * before it, its rectangles as grown at {@link #at} (MAX_VALUE: grown whole), the farthest arc on it.
      */
-    static final class Face {
-        final VineTendrils.Face web;
+    static final class Face extends VineFace {
         final int light;
-        final float far;
         int[] bright, dark;
         long at = Long.MIN_VALUE;
         /** Its block, for the view's frustum. */
@@ -414,14 +440,9 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         int holdsFor = -1;
 
         Face(VineTendrils.Face web, int light) {
-            this.web = web;
+            super(web);
             this.light = light;
             this.box = new AABB(web.x, web.y, web.z, web.x + 1, web.y + 1, web.z + 1);
-            float far = 0;
-            for (float a : web.arc) {
-                far = Math.max(far, a);
-            }
-            this.far = far;
         }
     }
 
@@ -469,7 +490,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         // How far out along its strands it has grown (blocks), in steps of 5 ticks: its faces' rectangles made anew as
         // often.
         long step = (long) Math.floor(now / 5);
-        double front = front(5 * step - carpet.placedAt(), look.far);
+        double front = VineFace.front(5 * step - carpet.placedAt(), look.far);
         var atlas = Minecraft.getInstance().getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS);
         TextureAtlasSprite flesh = atlas.getSprite(FLESH);
         for (Direction d : Direction.values()) {
@@ -478,9 +499,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         Matrix4f m = pose.last().pose();
         float tx = m.m30(), ty = m.m31(), tz = m.m32(); // the carpet's block from the camera
         BlockPos at = carpet.getBlockPos();
-        // Each carpet's strands a little higher or lower off the faces than its neighbours', where theirs cross: never
-        // the two at one depth, flickering.
-        float lift = 1 + 0.3f * Math.floorMod(at.getX() * 3 + at.getY() * 7 + at.getZ() * 5, 4);
+        float lift = lift(at);
         VertexConsumer out = buffers.getBuffer(RenderType.solid());
         // A node's beat it carries: how full the node is, read off its block each frame (an empty one carries nothing).
         VineSignal.Way signal = way(level, carpet);
@@ -492,7 +511,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             signal = fill > 0 ? signal : null;
         }
         // Grown whole: its strands at rest from the video card (put there a few carpets a frame at most).
-        look.whole |= front > look.far + TIP + 0.05;
+        look.whole |= front > look.far + VineFace.TIP + 0.05;
         if (look.whole && (look.rest == null || look.builtWith != flesh)) {
             if (buildsIn != frame) {
                 buildsIn = frame;
@@ -516,21 +535,18 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         net.minecraft.client.renderer.culling.Frustum frustum = Minecraft.getInstance().levelRenderer.getFrustum();
         for (Face face : look.faces) {
             int s = face.web.side, fx = face.web.x - at.getX(), fy = face.web.y - at.getY(), fz = face.web.z - at.getZ();
-            float cx = tx + fx + 0.5f + 0.5f * WebTexels.DX[s], cy = ty + fy + 0.5f + 0.5f * WebTexels.DY[s];
-            float cz = tz + fz + 0.5f + 0.5f * WebTexels.DZ[s];
-            if (cx * WebTexels.DX[s] + cy * WebTexels.DY[s] + cz * WebTexels.DZ[s] > 0.01f
-                    || frustum != null && !frustum.isVisible(face.box)) {
+            float off = off(face, at, tx, ty, tz, frustum, lift);
+            if (Float.isNaN(off)) {
                 continue; // facing away, or out of view
             }
             if (face.at != Long.MAX_VALUE && face.at != step) {
-                face.bright = rects(face, true, front);
-                face.dark = rects(face, false, front);
-                face.at = front > face.far + TIP + 0.05 ? Long.MAX_VALUE : step;
+                face.bright = rects(face, true, front, now);
+                face.dark = rects(face, false, front, now);
+                face.at = front > face.far + VineFace.TIP + 0.05 ? Long.MAX_VALUE : step;
             }
             if (face.bright.length + face.dark.length == 0) {
                 continue;
             }
-            float off = LIFT * Math.max(1f, (float) Math.sqrt(cx * cx + cy * cy + cz * cz) / LIFT_DISTANCE) * lift;
             if (!kept) {
                 plane(pose.last(), fx, fy, fz, s, off);
                 int bright = colour(s, 1), dark = colour(s, RIM);
@@ -549,18 +565,93 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     }
 
     /**
-     * How far out along its strands a carpet whose farthest strand is {@code far} long has grown {@code ticks} after it
-     * was laid (blocks): quick at first, slowing, whole at {@link #GROW}.
+     * Each carpet's strands a little higher or lower off the faces than its neighbours', where theirs cross: never the
+     * two at one depth, flickering. In lifts of the lair's ({@link #LIFT}).
      */
-    static double front(double ticks, double far) {
-        double x = 1 - Math.min(1, Math.max(0, ticks / GROW));
-        return (Math.max(1, far) + TIP + 0.1) * (1 - x * x * Math.sqrt(x));
+    private static float lift(BlockPos at) {
+        return 1 + 0.3f * Math.floorMod(at.getX() * 3 + at.getY() * 7 + at.getZ() * 5, 4);
     }
 
-    /** Whether texel {@code i} of the face has grown in with its strands grown out to {@code front}: its middle first. */
-    private static boolean shows(Face face, int i, double front) {
-        VineTendrils.Face web = face.web;
-        return web.arc[i] + TIP * web.edge[i] + 0.06 * (WebTexels.n(web.texels[i]) - 0.5) < front;
+    /**
+     * How far off {@code face} of the carpet at {@code at} its strands lie (blocks), {@code tx, ty, tz} its block from
+     * the camera; NaN: the face looks away or is out of view.
+     */
+    private static float off(Face face, BlockPos at, float tx, float ty, float tz,
+                             net.minecraft.client.renderer.culling.Frustum frustum, float lift) {
+        int s = face.web.side;
+        float cx = tx + face.web.x - at.getX() + 0.5f + 0.5f * WebTexels.DX[s];
+        float cy = ty + face.web.y - at.getY() + 0.5f + 0.5f * WebTexels.DY[s];
+        float cz = tz + face.web.z - at.getZ() + 0.5f + 0.5f * WebTexels.DZ[s];
+        if (cx * WebTexels.DX[s] + cy * WebTexels.DY[s] + cz * WebTexels.DZ[s] > 0.01f
+                || frustum != null && !frustum.isVisible(face.box)) {
+            return Float.NaN;
+        }
+        return LIFT * Math.max(1f, (float) Math.sqrt(cx * cx + cy * cy + cz * cz) / LIFT_DISTANCE) * lift;
+    }
+
+    /**
+     * The dying faces of the carpet at {@code at} ({@link VineFace#dies}), each frame what is left of them: from their tips
+     * back, dark where they wither, the whole of them darkening as they go.
+     */
+    private void dying(List<Face> faces, VertexConsumer out, PoseStack.Pose pose, BlockPos at,
+                       net.minecraft.client.renderer.culling.Frustum frustum, double now, double front, float lift,
+                       TextureAtlasSprite flesh) {
+        Matrix4f m = pose.pose();
+        for (Face face : faces) {
+            float off = off(face, at, m.m30(), m.m31(), m.m32(), frustum, lift);
+            if (Float.isNaN(off)) {
+                continue;
+            }
+            int[] bright = rects(face, true, front, now), dark = rects(face, false, front, now);
+            if (bright.length + dark.length == 0) {
+                continue;
+            }
+            int s = face.web.side;
+            float tone = (float) (1 - 0.5 * Math.min(1, 2 * (now - face.diedAt) / VineFace.DIE));
+            plane(pose, face.web.x - at.getX(), face.web.y - at.getY(), face.web.z - at.getZ(), s, off);
+            for (int i = 0; i < bright.length; i += 4) {
+                quad(out, bright, i, face.light, colour(s, tone), flesh);
+            }
+            for (int i = 0; i < dark.length; i += 4) {
+                quad(out, dark, i, face.light, colour(s, RIM * tone), flesh);
+            }
+        }
+    }
+
+    /**
+     * The carpets broken, dying away where they lay ({@link #gone}), drawn as their renderers drew them; let go once
+     * died away, or their level left.
+     */
+    private static void dead(RenderLevelStageEvent event) {
+        Level level = Minecraft.getInstance().level;
+        if (DEAD.isEmpty() || level == null) {
+            return;
+        }
+        double now = level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        DEAD.removeIf(d -> {
+            d.look().dying.removeIf(f -> f.dead(now));
+            return d.level() != level || d.look().dying.isEmpty();
+        });
+        if (DEAD.isEmpty()) {
+            return;
+        }
+        Vec3 cam = event.getCamera().getPosition();
+        TextureAtlasSprite flesh = Minecraft.getInstance().getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS)
+                .getSprite(FLESH);
+        for (Direction d : Direction.values()) {
+            OWN.shade[d.ordinal()] = level.getShade(d, true);
+        }
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        VertexConsumer out = buffers.getBuffer(RenderType.solid());
+        PoseStack pose = new PoseStack();
+        for (Dead d : DEAD) {
+            pose.pushPose();
+            pose.translate(d.at().getX() - cam.x, d.at().getY() - cam.y, d.at().getZ() - cam.z);
+            OWN.dying(d.look().dying, out, pose.last(), d.at(), Minecraft.getInstance().levelRenderer.getFrustum(), now,
+                    VineFace.front(now - d.placedAt(), d.look().far), lift(d.at()), flesh);
+            pose.popPose();
+        }
+        buffers.endBatch(RenderType.solid());
     }
 
     /**
@@ -605,7 +696,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                 // between them a little ragged by the texel's own number, never straight across the strand.
                 double behind = h - face.sorted[j];
                 int b = 6 * j;
-                if (behind < holds[b + 4] || behind > holds[b + 5] || !kept && !shows(face, face.order[j], front)) {
+                if (behind < holds[b + 4] || behind > holds[b + 5] || !kept && !face.shows(face.order[j], front, now)) {
                     continue;
                 }
                 int look = behind >= holds[b] && behind <= holds[b + 1] ? 0
@@ -669,8 +760,8 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         BufferBuilder buffer = new BufferBuilder(building, VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
         for (Face face : look.faces) {
             if (face.at != Long.MAX_VALUE) {
-                face.bright = rects(face, true, Double.MAX_VALUE);
-                face.dark = rects(face, false, Double.MAX_VALUE);
+                face.bright = rects(face, true, Double.MAX_VALUE, 0);
+                face.dark = rects(face, false, Double.MAX_VALUE, 0);
                 face.at = Long.MAX_VALUE;
             }
             int s = face.web.side, fx = face.web.x - at.getX(), fy = face.web.y - at.getY(), fz = face.web.z - at.getZ();
@@ -724,6 +815,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         }
         frame++;
         lookUnseen();
+        dead(event);
         if (KEPT.isEmpty()) {
             return;
         }
@@ -847,13 +939,16 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         face.holdsFor = fill;
     }
 
-    /** The face's texels of the bright or the dark shades grown in as far as {@code front} along their strands, as rectangles. */
-    private int[] rects(Face face, boolean bright, double front) {
+    /**
+     * The face's texels of the bright or the dark shades showing {@code now} ({@link #shows}), grown in as far as
+     * {@code front} along their strands, as rectangles; those withering dark.
+     */
+    private int[] rects(Face face, boolean bright, double front, double now) {
         java.util.Arrays.fill(rows, 0);
         int[] texels = face.web.texels;
         for (int i = 0; i < texels.length; i++) {
             int t = texels[i];
-            if (VeinMesh.bright(t) == bright && shows(face, i, front)) {
+            if ((VeinMesh.bright(t) && !face.withers(i, now)) == bright && face.shows(i, front, now)) {
                 rows[WebTexels.v(t)] |= 1 << WebTexels.u(t);
             }
         }
