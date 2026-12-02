@@ -4,9 +4,10 @@
 # the review it did not: the carpets never drawn had no strands worked out, and the beat went through none of them).
 # n_: to the Nether and back: the carpets and nodes of the level left are forgotten (the game log: "a level left"), the
 # beat runs again on the line. r_: close by the node, how often the beats run along the vine. e_: at noon a carpet
-# whose own block's section is out of the view while its strands are in it (e_edge; e_whole from aside): its strands
-# drawn (before the review they were not, and popped out at the view's edge). d_: carpets broken by an explosion, by water and by a piston: gone with their strands, no
-# vine dropped, no error; the one left beside them drawn anew.
+# whose own block's section is just behind the player while its strands are in view (e_edge; e_whole from aside): its
+# strands drawn (the game counts the sections just behind the player in view: nothing to mend). d_: carpets broken by
+# water, by an explosion and by a piston: gone with their strands, no vine dropped, no error; the one left beside them
+# drawn anew.
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-review.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
@@ -61,7 +62,8 @@ wait 40
 every 2 n_
 wait 12
 every 0 -
-log --- e: a carpet's strands at the edge of the view, its own block's section out of it (before the review: not drawn)
+log --- e: a carpet's strands at the edge of the view, its own block's section out of it
+config client:effects.vineDistance 48
 cmd time set noon
 cmd fill 726 100 614 746 103 614 minecraft:stone
 cmd fill 726 100 616 746 103 616 minecraft:stone
