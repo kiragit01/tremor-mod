@@ -1,0 +1,44 @@
+# A vine carpet laid takes a node's beat once its strand has grown out to where the beat comes into it (the owner,
+# 2026-12-02: «и новый настил я думаю не смертельно если сразу будет с анимацией, типа если это легко исправить - то
+# можешь, если это доп лишние проверки - то забей»). At midnight a full node, a carpet by it grown whole and beating;
+# a carpet laid nine blocks off, only its own long strands reaching the other's: e_, a frame every 10 ticks over its
+# first 16 seconds, seen from above it; e_still: a minute on.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-early.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule randomTickSpeed 0
+cmd time set midnight
+cmd weather clear
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+config client:effects.vineReach 6
+cmd execute in minecraft:overworld run tp @s 975.5 110 720.5
+cmd forceload add 955 700 1000 740
+wait 60
+waitchunks
+cmd fill 955 90 700 1000 99 740 minecraft:stone
+cmd fill 955 100 700 1000 115 740 minecraft:air
+cmd kill @e[type=item]
+cmd setblock 970 100 720 tremor:node[fill=4]
+cmd setblock 971 100 720 tremor:lair_vine[down=true]
+hud off
+cmd tick sprint 3000
+waitfor 6000 Sprint completed
+cmd tp @s 978.5 108 714.5 facing 978 100 720.5
+wait 60
+screenshot e_before
+log --- e: a carpet laid nine blocks off
+cmd setblock 980 100 720 tremor:lair_vine[down=true]
+every 10 e_
+wait 320
+every 0 -
+cmd tick sprint 1200
+waitfor 4000 Sprint completed
+wait 20
+screenshot e_still
+quit
