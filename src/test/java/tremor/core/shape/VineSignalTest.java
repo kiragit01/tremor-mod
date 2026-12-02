@@ -58,4 +58,19 @@ class VineSignalTest {
         assertEquals(1.5 + 0.7, in.to(0.7f, 0.7f, 1), 1e-6, "out along another from the source");
         assertEquals(0.5 + 0.4, in.to(1.4f, 1f, 3), 1e-6, "up a branch off it");
     }
+
+    @Test
+    void whereABandIsAtLeastSoBrightIsWhereItsCurveIs() {
+        // The band's three looks are drawn by how far behind a band's head each texel lies (VineCarpets.holds): the
+        // same texels as the curve itself gives, at each strength and each texel's own share.
+        for (double least = 0.02; least <= 1.2; least += 0.013) {
+            double[] at = VineSignal.bright(least, 0.25);
+            for (double x = 0; x < 1; x += 0.0007) {
+                double b = VineSignal.band(x, 0.25);
+                if (Math.abs(b - least) > 1e-9) {
+                    assertEquals(b >= least, x >= at[0] && x <= at[1], "least " + least + " at " + x);
+                }
+            }
+        }
+    }
 }

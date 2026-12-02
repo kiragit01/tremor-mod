@@ -131,6 +131,30 @@ public final class VineSignal {
         return ways;
     }
 
+    /**
+     * How bright a beat's band is {@code at} along it (0 its head, 1 its end; 0 to 1), its brightest {@code peak} of the
+     * way along: easing up to there, easing away behind it.
+     */
+    public static double band(double at, double peak) {
+        if (!(at >= 0 && at < 1)) {
+            return 0;
+        }
+        double x = at < peak ? at / peak : (1 - at) / (1 - peak);
+        return x * x * (3 - 2 * x);
+    }
+
+    /**
+     * Where along a band ({@link #band}, brightest {@code peak} of the way) it is at least {@code least} bright
+     * ({@code least} over naught): {from, to}, or from past to if it never is.
+     */
+    public static double[] bright(double least, double peak) {
+        if (least > 1) {
+            return new double[]{Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY};
+        }
+        double x = 0.5 - Math.sin(Math.asin(1 - 2 * least) / 3); // the inverse of x x (3 - 2 x)
+        return new double[]{peak * x, 1 - (1 - peak) * x};
+    }
+
     private static long cell(double x, double y, double z) {
         return LairShape.key((int) Math.floor(x / NEAR), (int) Math.floor(y / NEAR), (int) Math.floor(z / NEAR));
     }
