@@ -1,0 +1,28 @@
+# The vine's icon, the third draft (the owner, 2026-12-01: «давай третий визуал»): on the hotbar beside glow lichen,
+# vines, a node and sculk veins (hotbar), held in the hand (hand), and the hotbar close (close is cut from hotbar).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-icon.txt -Ptremor_autotest_timeout=600
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd time set noon
+cmd weather clear
+cmd clear @s
+cmd tremor despawn all
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 300.5 101 300.5
+cmd forceload add 290 290 310 310
+wait 60
+waitchunks
+cmd fill 295 90 295 305 99 305 minecraft:stone
+cmd fill 295 100 295 305 110 305 minecraft:air
+cmd tp @s 300.5 100 300.5 facing 300.5 100 305
+cmd item replace entity @s hotbar.0 with tremor:lair_vine 12
+cmd item replace entity @s hotbar.1 with minecraft:glow_lichen 12
+cmd item replace entity @s hotbar.2 with minecraft:vine 12
+cmd item replace entity @s hotbar.3 with tremor:node
+cmd item replace entity @s hotbar.4 with minecraft:sculk_vein 12
+hud on
+wait 20
+screenshot hotbar
+quit
