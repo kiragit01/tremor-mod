@@ -1,0 +1,16 @@
+# The review of the vine carpets, part 2 of 2 (run vine-review-scrape.txt first): the world loaded again, the won lair's
+# faces the shears took the vine off are still bare from the same place (q_after_relog against q_before_quit).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-review-relog.txt -Ptremor_autotest_timeout=900
+waitchunks
+cmd gamemode spectator
+cmd effect give @s minecraft:night_vision infinite 0 true
+hud off
+cmd tp @s 541.5 102.5 606.5 facing 544 98.5 609
+wait 100
+waitchunks
+still on
+screenshot q_after_relog
+still off
+cmd tremor worldlair list
+cmd gamemode creative
+quit
