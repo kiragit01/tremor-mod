@@ -1,6 +1,7 @@
 # What the vine carpets cost a frame: 66 carpets in view (a line of 30 from a full node, its beat running along it, and
-# a patch of 36), grown out (reach 4), against the same yard with none (frame times, the frame rate unlimited), and the
-# frames as 36 are laid at once (their strands worked out, a few a frame). Run alone: mc-client.sh exclusive.
+# a patch of 36), grown out (reach 4), against the same yard with none (frame times, the frame rate unlimited): with the
+# beat (carpets), the node emptied (still), only their own faces (own, the reach 0); and the frames as 36 are laid at
+# once (their strands worked out, a few a frame). Run alone: mc-client.sh exclusive.
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-bench.txt -Ptremor_autotest_timeout=1200
 cmd tremor status on
 waitchunks
@@ -31,6 +32,14 @@ cmd tp @s 612.5 112 590.5 facing 612.5 100 603
 wait 60
 screenshot view
 bench carpets 400
+cmd setblock 600 100 600 tremor:node[fill=0]
+wait 20
+bench still 400
+config client:effects.vineReach 0
+wait 20
+bench own 400
+config client:effects.vineReach 4
+wait 20
 cmd fill 601 100 600 630 100 600 minecraft:air
 cmd fill 600 100 605 605 100 610 minecraft:air
 wait 40
