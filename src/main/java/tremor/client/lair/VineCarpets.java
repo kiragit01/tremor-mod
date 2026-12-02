@@ -158,6 +158,33 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     }
 
     /**
+     * Game bus: a level of this client left (another dimension, or the game left): its carpets and nodes forgotten, their
+     * strands let go of the video card. The game never tells the block entities of a level left that they are gone.
+     */
+    public static void onLevelUnload(net.minecraftforge.event.level.LevelEvent.Unload event) {
+        if (!event.getLevel().isClientSide()) {
+            return;
+        }
+        int carpets = LAID.size(), nodes = NODES.size();
+        LAID.removeIf(c -> {
+            if (c.getLevel() != event.getLevel()) {
+                return false;
+            }
+            if (c.look instanceof Look look) {
+                look.close();
+            }
+            c.look = null;
+            return true;
+        });
+        NODES.removeIf(n -> n.getLevel() == event.getLevel());
+        ways = java.util.Map.of();
+        braids = Map.of();
+        changed();
+        Tremor.LOGGER.debug("Vine carpets: a level left, {} carpets and {} nodes forgotten", carpets - LAID.size(),
+                nodes - NODES.size());
+    }
+
+    /**
      * A carpet's strands or a node came or went: the signals' ways and the braids are worked out again before the next
      * is drawn.
      */
