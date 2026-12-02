@@ -147,6 +147,8 @@
   "tremor.configuration.effects.hollowWave": "The wave of the ground along the passages",
   "tremor.configuration.effects.hollowVein": "The creature's web in the passages",
   "tremor.configuration.effects.seamCubic": "The seam's wall of little cubes (off: a smooth sheet)",
+  "tremor.configuration.effects.vineReach": "The vine carpet: how far it grows out (blocks)",
+  "tremor.configuration.effects.vineDistance": "The vine carpet: draw distance (blocks)",
   "tremor.configuration.effects.gripEnding": "How a broken tentacle of a lair's grip ends",
   "tremor.configuration.effects.gripEnding.petrify": "Dies into stone where it stands",
   "tremor.configuration.effects.gripEnding.recoil": "Torn back into its root",
