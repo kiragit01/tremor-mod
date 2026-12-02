@@ -1,0 +1,107 @@
+# A mined node's signal along the vine carpets (the owner, 2026-11-25: «если поставить эти блоки возле блока узла который
+# игрок добыл, то можно из этих блоков провети как редстоун сигнал себе куда-то ... короче типа визуально пульсации будут
+# от лазы видны и чем больше заполнен узел, тем сильнее пульсация, а вообще надо подумать как можно понимать что последняя
+# стадия, может как раз благодаря лазе это сделать»). A stone yard at night: a node, a line of carpets from beside it,
+# ragged, up a block and down again and on, one carpet apart from the rest. The node set to each fill: 0 (nothing
+# carried), 1 to 4, a frame every 2 ticks over a beat (bN_), and one still frame each (sN); at 4, the last stage, the
+# vine smoulders between the beats (s4 and the frames between bands). g_: a carpet of the line taken away (the beat stops
+# at the gap), then laid back. d_: the same at noon.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-signal.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule randomTickSpeed 0
+cmd time set midnight
+cmd weather clear
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 503.5 108 496.5
+cmd forceload add 480 480 530 530
+wait 60
+waitchunks
+cmd fill 488 90 488 520 99 525 minecraft:stone
+cmd fill 488 100 488 520 120 525 minecraft:air
+cmd kill @e[type=item]
+cmd setblock 500 100 500 tremor:node[fill=0]
+cmd setblock 503 100 506 minecraft:stone
+cmd setblock 504 100 506 minecraft:stone
+cmd setblock 500 101 500 tremor:lair_vine[down=true]
+cmd setblock 500 100 501 tremor:lair_vine[down=true]
+cmd setblock 500 100 502 tremor:lair_vine[down=true]
+cmd setblock 501 100 503 tremor:lair_vine[down=true]
+cmd setblock 501 100 504 tremor:lair_vine[down=true]
+cmd setblock 502 100 505 tremor:lair_vine[down=true]
+cmd setblock 503 101 506 tremor:lair_vine[down=true]
+cmd setblock 504 101 506 tremor:lair_vine[down=true]
+cmd setblock 505 100 507 tremor:lair_vine[down=true]
+cmd setblock 505 100 508 tremor:lair_vine[down=true]
+cmd setblock 506 100 509 tremor:lair_vine[down=true]
+cmd setblock 506 100 510 tremor:lair_vine[down=true]
+cmd setblock 506 100 511 tremor:lair_vine[down=true]
+cmd setblock 507 100 512 tremor:lair_vine[down=true]
+cmd setblock 507 100 513 tremor:lair_vine[down=true]
+cmd setblock 510 100 500 tremor:lair_vine[down=true]
+hud off
+wait 20
+cmd tick sprint 3000
+waitfor 6000 Sprint completed
+cmd tp @s 504.5 108.5 498.5 facing 503 100 505
+wait 40
+log --- fill 0: nothing carried
+still on
+screenshot s0
+still off
+log --- fill 1 to 4
+cmd setblock 500 100 500 tremor:node[fill=1]
+wait 60
+every 2 b1_
+wait 50
+every 0 -
+still on
+screenshot s1
+still off
+cmd setblock 500 100 500 tremor:node[fill=2]
+wait 40
+every 2 b2_
+wait 34
+every 0 -
+cmd setblock 500 100 500 tremor:node[fill=3]
+wait 40
+every 2 b3_
+wait 18
+every 0 -
+cmd setblock 500 100 500 tremor:node[fill=4]
+wait 40
+every 1 b4_
+wait 12
+every 0 -
+still on
+screenshot s4
+still off
+log --- g: a carpet of the line taken away, then laid back
+cmd setblock 502 100 505 minecraft:air
+wait 30
+every 1 g_gap_
+wait 12
+every 0 -
+cmd setblock 502 100 505 tremor:lair_vine[down=true]
+wait 30
+every 1 g_back_
+wait 12
+every 0 -
+log --- d: at noon, the last stage
+cmd time set noon
+wait 20
+every 1 d4_
+wait 12
+every 0 -
+cmd tp @s 500.5 102.6 497.5 facing 500.5 100.5 501
+wait 20
+every 1 n4_
+wait 12
+every 0 -
+quit
