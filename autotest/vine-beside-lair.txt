@@ -43,8 +43,7 @@ cmd effect give @s minecraft:night_vision infinite 0 true
 hud off
 log --- l: a carpet in the lair's bowl, beside its vine
 cmd setblock 544 99 609 tremor:lair_vine[down=true] keep
-cmd tick sprint 1300
-waitfor 6000 Sprint completed
+wait 1300
 cmd tp @s 543.5 104.5 605.5 facing 544.5 99 609.5
 wait 40
 screenshot l_
@@ -56,8 +55,7 @@ cmd fill 600 100 680 616 110 696 minecraft:air
 cmd fill 600 99 680 616 99 696 minecraft:stone
 cmd fill 610 100 684 610 101 692 minecraft:stone
 cmd setblock 607 100 688 tremor:lair_vine[down=true]
-cmd tick sprint 1300
-waitfor 6000 Sprint completed
+wait 1300
 cmd tp @s 604.5 104.5 683.5 facing 607.5 100 688
 wait 40
 screenshot y_

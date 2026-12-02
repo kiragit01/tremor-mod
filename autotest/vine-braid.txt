@@ -42,8 +42,7 @@ cmd setblock 804 100 812 tremor:lair_vine[down=true]
 cmd setblock 815 100 815 tremor:lair_vine[down=true]
 hud off
 wait 20
-cmd tick sprint 1500
-waitfor 6000 Sprint completed
+wait 1500
 wait 20
 cmd tp @s 791 104.5 788.5 facing 791 100 790.8
 wait 30
@@ -69,8 +68,7 @@ cmd setblock 792 100 791 minecraft:air
 wait 20
 screenshot x_gone
 cmd setblock 792 100 791 tremor:lair_vine[down=true]
-cmd tick sprint 1500
-waitfor 6000 Sprint completed
+wait 1500
 wait 20
 screenshot x_back
 quit

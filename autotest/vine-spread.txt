@@ -39,32 +39,27 @@ wait 40
 still on
 screenshot f0_
 still off
-cmd tick sprint 600
-waitfor 2000 Sprint completed
+wait 600
 wait 20
 still on
 screenshot f1_
 still off
-cmd tick sprint 600
-waitfor 2000 Sprint completed
+wait 600
 wait 20
 still on
 screenshot f2_
 still off
-cmd tick sprint 600
-waitfor 2000 Sprint completed
+wait 600
 wait 20
 still on
 screenshot f3_
 still off
-cmd tick sprint 600
-waitfor 2000 Sprint completed
+wait 600
 wait 20
 still on
 screenshot f4_
 still off
-cmd tick sprint 1500
-waitfor 4000 Sprint completed
+wait 1500
 wait 20
 still on
 screenshot f6_

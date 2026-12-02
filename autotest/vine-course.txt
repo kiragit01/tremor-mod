@@ -29,8 +29,7 @@ cmd setblock 925 100 715 tremor:lair_vine[down=true]
 cmd setblock 940 100 730 tremor:lair_vine[down=true]
 cmd setblock 942 100 731 tremor:lair_vine[down=true]
 hud off
-cmd tick sprint 3000
-waitfor 6000 Sprint completed
+wait 3000
 cmd tp @s 925.5 106.5 709.5 facing 926 100 715.5
 wait 40
 screenshot c_before
@@ -41,8 +40,7 @@ wait 40
 every 20 c_s
 wait 360
 every 0 -
-cmd tick sprint 800
-waitfor 4000 Sprint completed
+wait 800
 screenshot c60
 log --- r: the stone taken away
 every 2 r_
@@ -51,8 +49,7 @@ wait 40
 every 20 r_s
 wait 360
 every 0 -
-cmd tick sprint 800
-waitfor 4000 Sprint completed
+wait 800
 screenshot r60
 log --- k: a stone in the air near it, off its strands: kept
 cmd setblock 925 104 717 minecraft:stone

@@ -21,8 +21,7 @@ cmd fill 755 95 605 785 99 635 minecraft:stone
 cmd fill 755 100 605 785 120 635 minecraft:air
 cmd setblock 770 100 620 tremor:lair_vine[down=true]
 hud off
-cmd tick sprint 3000
-waitfor 6000 Sprint completed
+wait 3000
 cmd tp @s 770.5 108 613.5 facing 770.5 100 620.5
 wait 40
 screenshot k_before

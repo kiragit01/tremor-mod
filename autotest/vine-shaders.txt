@@ -37,8 +37,7 @@ cmd setblock 826 100 604 tremor:lair_vine[down=true]
 cmd setblock 828 100 605 tremor:lair_vine[down=true]
 hud off
 wait 20
-cmd tick sprint 3000
-waitfor 6000 Sprint completed
+wait 3000
 cmd tp @s 833.5 108 592.5 facing 835 100 601
 wait 60
 log --- d: noon

@@ -28,8 +28,7 @@ cmd fill 600 100 612 605 100 617 tremor:lair_vine[down=true]
 hud off
 fps 260
 wait 20
-cmd tick sprint 3000
-waitfor 6000 Sprint completed
+wait 3000
 cmd tp @s 612.5 112 590.5 facing 612.5 100 603
 wait 60
 screenshot view

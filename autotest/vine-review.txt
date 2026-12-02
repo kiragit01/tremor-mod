@@ -35,8 +35,7 @@ cmd setblock 700 100 600 tremor:node[fill=4]
 cmd fill 701 100 600 760 100 600 tremor:lair_vine[down=true]
 hud off
 wait 20
-cmd tick sprint 3000
-waitfor 6000 Sprint completed
+wait 3000
 log --- a: at the line's far end, the node 60 blocks off, never seen
 cmd tp @s 768.5 104 600.5 facing 750 100 600
 wait 60
@@ -68,8 +67,7 @@ cmd time set noon
 cmd fill 726 100 614 746 103 614 minecraft:stone
 cmd fill 726 100 616 746 103 616 minecraft:stone
 cmd setblock 735 100 615 tremor:lair_vine[down=true]
-cmd tick sprint 3000
-waitfor 6000 Sprint completed
+wait 3000
 cmd tp @s 727.5 110 615.5 facing 737 100 615.5
 wait 40
 screenshot e_whole
@@ -83,8 +81,7 @@ cmd setblock 720 100 620 tremor:lair_vine[down=true]
 cmd setblock 726 100 620 tremor:lair_vine[down=true]
 cmd setblock 720 100 622 minecraft:piston[facing=north]
 cmd setblock 720 100 621 minecraft:stone
-cmd tick sprint 3000
-waitfor 6000 Sprint completed
+wait 3000
 cmd tp @s 715.5 112 608.5 facing 715 100 620
 wait 40
 screenshot d_before

@@ -28,8 +28,7 @@ cmd fill 836 100 708 836 102 722 minecraft:stone
 cmd setblock 830 100 715 tremor:lair_vine[down=true]
 cmd setblock 835 101 713 tremor:lair_vine[east=true]
 hud off
-cmd tick sprint 3000
-waitfor 6000 Sprint completed
+wait 3000
 cmd tp @s 829.5 106 708.5 facing 832 100.5 714.5
 wait 40
 screenshot f_before
@@ -60,8 +59,7 @@ wait 10
 cmd execute if block 825 100 727 tremor:lair_vine[down=true,waterlogged=true]
 cmd execute if block 827 100 726 tremor:lair_vine[east=true,waterlogged=true]
 cmd gamemode spectator
-cmd tick sprint 3000
-waitfor 6000 Sprint completed
+wait 3000
 cmd tp @s 825.5 105 722.5 facing 826 100 727
 wait 40
 screenshot p_above

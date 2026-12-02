@@ -27,8 +27,7 @@ cmd kill @e[type=item]
 cmd setblock 970 100 720 tremor:node[fill=4]
 cmd setblock 971 100 720 tremor:lair_vine[down=true]
 hud off
-cmd tick sprint 3000
-waitfor 6000 Sprint completed
+wait 3000
 cmd tp @s 978.5 108 714.5 facing 978 100 720.5
 wait 60
 screenshot e_before
@@ -37,8 +36,7 @@ cmd setblock 980 100 720 tremor:lair_vine[down=true]
 every 10 e_
 wait 320
 every 0 -
-cmd tick sprint 1200
-waitfor 4000 Sprint completed
+wait 1200
 wait 20
 screenshot e_still
 quit

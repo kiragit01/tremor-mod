@@ -32,8 +32,7 @@ cmd setblock 880 100 730 tremor:lair_vine[down=true]
 cmd setblock 880 100 732 minecraft:piston[facing=north]
 cmd setblock 880 100 731 minecraft:stone
 hud off
-cmd tick sprint 3000
-waitfor 6000 Sprint completed
+wait 3000
 log --- h: by hand
 cmd gamemode survival
 cmd tp @s 865.5 100 707.5 facing 865.5 100 710.5

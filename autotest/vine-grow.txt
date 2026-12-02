@@ -36,23 +36,19 @@ every 0 -
 still on
 screenshot s06
 still off
-cmd tick sprint 80
-waitfor 2000 Sprint completed
+wait 80
 still on
 screenshot s10
 still off
-cmd tick sprint 200
-waitfor 2000 Sprint completed
+wait 200
 still on
 screenshot s20
 still off
-cmd tick sprint 400
-waitfor 2000 Sprint completed
+wait 400
 still on
 screenshot s40
 still off
-cmd tick sprint 400
-waitfor 2000 Sprint completed
+wait 400
 still on
 screenshot s60
 still off
@@ -63,8 +59,7 @@ cmd setblock 701 101 701 tremor:lair_vine[east=true]
 every 4 w_
 wait 120
 every 0 -
-cmd tick sprint 1100
-waitfor 4000 Sprint completed
+wait 1100
 still on
 screenshot w60
 still off

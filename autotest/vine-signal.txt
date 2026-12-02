@@ -41,8 +41,7 @@ cmd setblock 507 100 515 tremor:lair_vine[down=true]
 cmd setblock 512 100 500 tremor:lair_vine[down=true]
 hud off
 wait 20
-cmd tick sprint 3000
-waitfor 6000 Sprint completed
+wait 3000
 cmd tp @s 504.5 108.5 498.5 facing 503 100 506
 wait 40
 log --- fill 0: nothing carried
@@ -90,8 +89,7 @@ every 1 g_gap_
 wait 12
 every 0 -
 cmd setblock 501 100 506 tremor:lair_vine[down=true]
-cmd tick sprint 3000
-waitfor 6000 Sprint completed
+wait 3000
 wait 30
 every 1 g_back_
 wait 12
