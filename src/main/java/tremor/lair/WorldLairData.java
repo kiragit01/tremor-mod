@@ -46,6 +46,11 @@ public final class WorldLairData extends SavedData {
         long cleansedUntil;
         /** When its raid was last over (game time): a won one's web dries away round its mouth from then. */
         long wonAt;
+        /**
+         * The faces of its web the shears took off once it was won ({@link VineScrape}): the block's
+         * {@code LairShape.key} (from its mouth) shifted by 3, its side.
+         */
+        final it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet scraped = new it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet();
         /** How many raids on it failed, nobody left at its heart, since its heart was last taken: it grows stronger. */
         int failed;
         /** The fingers of its grip broken away, a bit each by their place in {@code Grip.fingers}: its stone claws. */
@@ -152,6 +157,9 @@ public final class WorldLairData extends SavedData {
             if (l.wonKnown) {
                 t.putBoolean("won", l.won);
             }
+            if (!l.scraped.isEmpty()) {
+                t.putLongArray("scraped", l.scraped.toLongArray());
+            }
             list.add(t);
         }
         tag.put("lairs", list);
@@ -204,6 +212,9 @@ public final class WorldLairData extends SavedData {
             l.outline = outline.length == WorldLairs.OUTLINE ? outline : null;
             l.won = t.getBoolean("won");
             l.wonKnown = t.contains("won");
+            for (long face : t.getLongArray("scraped")) {
+                l.scraped.add(face);
+            }
             data.lairs.add(l);
         }
         for (Tag raw : tag.getList("caught", Tag.TAG_COMPOUND)) {

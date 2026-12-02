@@ -50,6 +50,11 @@ public final class VeinMesh {
          */
         public float dry = Float.POSITIVE_INFINITY;
         public int dried;
+        /**
+         * The painter's too: how much of it the shears have taken off, 0 (none) to 1 (all of it), its texels going by
+         * their own numbers (the owner, 2026-11-26: the vine of a won lair gathered off its walls; {@code VineScrape}).
+         */
+        public float scraped;
         /** How far its air lies from the mouth by the lair's ways (blocks; NaN: no way): the way out runs down it. */
         public float out = Float.NaN;
         /**
@@ -99,6 +104,12 @@ public final class VeinMesh {
             rest();
         }
 
+        /** Its web taken off by the shears as far as {@code share} ({@link #scraped}). */
+        public void scrape(float share) {
+            scraped = share;
+            rest();
+        }
+
         /** It stirs: {@code extra} texels laid besides its own, its own {@code hidden} not drawn (none: still again). */
         void stir(int[] extra, int[] hidden) {
             this.extra = extra;
@@ -118,7 +129,7 @@ public final class VeinMesh {
         }
 
         private void rest() {
-            boolean whole = cut == 0 && dried == 0 && extra.length == 0 && hidden.length == 0;
+            boolean whole = cut == 0 && dried == 0 && scraped == 0 && extra.length == 0 && hidden.length == 0;
             restMiddle = whole ? middle : rects(texels, true, this);
             restRim = whole ? rim : rects(texels, false, this);
         }
@@ -148,7 +159,7 @@ public final class VeinMesh {
                     return false;
                 }
             }
-            return !gone(i, dry) && kept(texels[i]);
+            return !gone(i, dry) && kept(texels[i]) && VeinWeb.n(texels[i]) >= scraped;
         }
 
         /**
@@ -172,7 +183,7 @@ public final class VeinMesh {
     /** A strand that leads onto no web thins out over this many texels. */
     static final int TAPER = 4;
     /** A won lair's web dries away over this many blocks of way behind its drying's front ({@link Face#dry}). */
-    static final float DRYING = 3;
+    static final float DRYING = LairWeb.DRYING;
 
     /** The faces by the 16-block cell of the lair they are in ({@link LairShape#key} of the cell), and by their key. */
     public final Map<Long, List<Face>> cells = new HashMap<>();

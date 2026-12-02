@@ -83,6 +83,13 @@ public final class WorldLairClient {
         int more;
         /** When it was won (game time; MIN_VALUE: it was not): its web dries away from then ({@link LairVeins}). */
         long wonAt = Long.MIN_VALUE;
+        /**
+         * The faces of its web the shears took off ({@code tremor.lair.VineScrape}: {@link LairShape#key} of the block
+         * shifted by 3, its side), each with the game time this client was told (MIN_VALUE: before it knew the lair, gone
+         * already); and whether it has been told them yet.
+         */
+        final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap scraped = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap();
+        boolean scrapedTold;
 
         Known(ClientLevel level, TremorLairPayload p) {
             this.level = level;
@@ -118,6 +125,21 @@ public final class WorldLairClient {
                 veins = working.getNow(null);
             }
             return veins;
+        }
+
+        /** How much of face {@code face}'s web the shears have taken off at game time {@code now}, 0..1 ({@link #SCRAPE_TICKS}). */
+        float scraped(tremor.client.lair.VeinMesh.Face face, long now) {
+            return scraped(face.x, face.y, face.z, face.side, now);
+        }
+
+        /** The same for face {@code side} of its block {@code x, y, z} (a block its closing laid too). */
+        float scraped(int x, int y, int z, int side, long now) {
+            long key = LairShape.key(x, y, z) << 3 | side;
+            if (scraped.isEmpty() || !scraped.containsKey(key)) {
+                return 0;
+            }
+            long at = scraped.get(key);
+            return at == Long.MIN_VALUE ? 1 : Math.min(1, Math.max(0, now - at) / (float) SCRAPE_TICKS);
         }
 
         /** Its veins worked out anew (a dev switch changed how they are laid). */
@@ -158,6 +180,8 @@ public final class WorldLairClient {
         }
     }
 
+    /** The shears take a face's web off over this many ticks, texel by texel: it thins out, it never blinks out. */
+    static final int SCRAPE_TICKS = 8;
     /** As many of a heart's latest beats are kept: at its fastest, the pulses of the last half minute. */
     private static final int BEATS = 64;
     /** A lair this far from the player (blocks, from the box its air fills) is let go ({@link #onClientTick}). */
@@ -202,10 +226,38 @@ public final class WorldLairClient {
         known.toldAt = level.getGameTime();
         known.gripState = p.grip();
         known.wonAt = p.won();
+        if (known.wonAt == Long.MIN_VALUE && known.scrapedTold) {
+            known.scraped.clear(); // alive again (a command's): its web whole
+            known.scrapedTold = false;
+        }
         if (known.more != p.more()) {
             known.more = p.more(); // its grip grew a finger (its raids failed) or came back as its own: drawn anew
             known.grip = null;
         }
+    }
+
+    /**
+     * The server tells which faces of a won lair's web the shears took off (with every word of it): those new since it
+     * last told are thinned out from now, each looked at again at once; those it told first, gone already.
+     */
+    public static void acceptScraped(tremor.network.TremorVinePayload p) {
+        Known known = KNOWN.get(p.id());
+        ClientLevel level = Minecraft.getInstance().level;
+        if (known == null || known.level != level) {
+            return;
+        }
+        VeinMesh mesh = known.veins();
+        for (long face : p.faces()) {
+            if (!known.scraped.containsKey(face)) {
+                known.scraped.put(face, known.scrapedTold ? level.getGameTime() : Long.MIN_VALUE);
+                int[] c = LairShape.cell(face >> 3);
+                VeinMesh.Face on = mesh == null ? null : mesh.at(c[0], c[1], c[2], (int) (face & 7));
+                if (on != null) {
+                    on.looked = Integer.MIN_VALUE / 2; // looked at again in the next frame it is drawn
+                }
+            }
+        }
+        known.scrapedTold = true;
     }
 
     /** A client tick: each heart that is due beats (its clock runs on between the server's words). */

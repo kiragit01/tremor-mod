@@ -277,6 +277,7 @@ public final class WorldLairs {
         game.addListener(WorldLairs::onLoggedOut);
         game.addListener(WorldLairs::onDrops);
         LairMend.register(game);
+        VineScrape.register(game);
         // Lowest priority: a placing is the player's once everyone else let it be.
         game.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, false, BlockEvent.EntityPlaceEvent.class,
                 WorldLairs::onPlaced);
@@ -1233,10 +1234,15 @@ public final class WorldLairs {
                 lair.sleepers, lair.sentries, lair.caches, beats ? live.stage : -1, live.nextBeat,
                 beats ? TrapRules.beatTicks(live.stage) : 0, (float) live.told, live.gripTold,
                 RaidRules.moreFingers(lair.failed), lair.spent && lair.won ? lair.wonAt : Long.MIN_VALUE);
+        // A won one's: which faces of its web the shears took off (VineScrape), however few.
+        tremor.network.TremorVinePayload scraped = lair.spent && lair.won ? VineScrape.told(lair) : null;
         for (ServerPlayer player : level.players()) {
             if (about(lair, player.getX(), player.getZ(), STAIN_TRACK)) {
                 TremorNetwork.sendToPlayer(player, stain);
                 TremorNetwork.sendToPlayer(player, heart);
+                if (scraped != null) {
+                    TremorNetwork.sendToPlayer(player, scraped);
+                }
             }
         }
     }
@@ -4511,6 +4517,7 @@ public final class WorldLairs {
         live.phase = Phase.ASLEEP;
         lair.spent = false;
         lair.cleansedUntil = 0;
+        lair.scraped.clear(); // its web whole again
         WorldLairData.get(level).setDirty();
         tell(level, lair, live, level.getGameTime());
         Tremor.LOGGER.info("Lair #{} restored by command", lair.id);
