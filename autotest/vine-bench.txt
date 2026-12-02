@@ -1,7 +1,8 @@
 # What the vine carpets cost a frame: 66 carpets in view (a line of 30 from a full node, its beat running along it, and
-# a patch of 36), grown out (reach 4), against the same yard with none (frame times, the frame rate unlimited): with the
-# beat (carpets), the node emptied (still), only their own faces (own, the reach 0); and the frames as 36 are laid at
-# once (their strands worked out, a few a frame). Run alone: mc-client.sh exclusive.
+# a patch of 36 twelve blocks off it, out of the reach of the line's strands, so the beat runs along 30), grown out (reach 4, as the first pass measured it), against the same yard with none (frame times, the
+# frame rate unlimited): with the beat (carpets), the node emptied (still), only their own faces (own, the reach 0); at
+# the reach's new default 6 with the beat and without (carpets6, still6); and the frames as 36 are laid at once (their
+# strands worked out, a few a frame). Run alone: mc-client.sh exclusive.
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-bench.txt -Ptremor_autotest_timeout=1200
 cmd tremor status on
 waitchunks
@@ -13,16 +14,17 @@ cmd weather clear
 cmd tremor despawn all
 cmd tremor worldlair clear
 cmd gamemode spectator
+config client:effects.vineReach 4
 cmd execute in minecraft:overworld run tp @s 612.5 118 590.5
-cmd forceload add 590 590 640 620
+cmd forceload add 590 590 640 624
 wait 60
 waitchunks
-cmd fill 592 90 592 636 99 616 minecraft:stone
-cmd fill 592 100 592 636 120 616 minecraft:air
+cmd fill 592 90 592 636 99 620 minecraft:stone
+cmd fill 592 100 592 636 120 620 minecraft:air
 cmd kill @e[type=item]
 cmd setblock 600 100 600 tremor:node[fill=4]
 cmd fill 601 100 600 630 100 600 tremor:lair_vine[down=true]
-cmd fill 600 100 605 605 100 610 tremor:lair_vine[down=true]
+cmd fill 600 100 612 605 100 617 tremor:lair_vine[down=true]
 hud off
 fps 260
 wait 20
@@ -38,12 +40,19 @@ bench still 400
 config client:effects.vineReach 0
 wait 20
 bench own 400
+config client:effects.vineReach 6
+wait 60
+bench still6 400
+cmd setblock 600 100 600 tremor:node[fill=4]
+wait 20
+bench carpets6 400
+screenshot view6
 config client:effects.vineReach 4
 wait 20
 cmd fill 601 100 600 630 100 600 minecraft:air
-cmd fill 600 100 605 605 100 610 minecraft:air
+cmd fill 600 100 612 605 100 617 minecraft:air
 wait 40
 bench bare 400
-cmd fill 600 100 605 605 100 610 tremor:lair_vine[down=true]
+cmd fill 600 100 612 605 100 617 tremor:lair_vine[down=true]
 bench laying 40
 quit
