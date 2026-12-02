@@ -525,7 +525,7 @@ public final class VineTendrils {
     }
 
     /** A face's key: its block and side. */
-    static long key(int x, int y, int z, int side) {
+    public static long key(int x, int y, int z, int side) {
         return ((long) x & 0xFFFFFF) << 39 | ((long) z & 0xFFFFFF) << 15 | (long) (y & 0xFFF) << 3 | side;
     }
 }
