@@ -516,7 +516,10 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             int[] n = LairShape.cell(signal.node());
             BlockState node = level.getBlockState(new BlockPos(n[0], n[1], n[2]));
             fill = node.is(TremorBlocks.NODE.get()) ? node.getValue(tremor.block.NodeBlock.FILL) : 0;
-            signal = fill > 0 ? signal : null;
+            // Laid, it takes the beat once its strand has grown out to where the beat comes into it (the owner,
+            // 2026-12-02: «новый настил я думаю не смертельно если сразу будет с анимацией, типа если это легко
+            // исправить - то можешь»): by the growth it keeps anyway, nothing more worked out.
+            signal = fill > 0 && front > signal.arc() ? signal : null;
         }
         // Grown whole, nothing of it dying or growing in anew: its strands at rest from the video card (put there a few
         // carpets a frame at most).
