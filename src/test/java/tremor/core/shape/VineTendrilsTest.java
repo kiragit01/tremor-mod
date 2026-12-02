@@ -52,26 +52,32 @@ class VineTendrilsTest {
     }
 
     @Test
-    void thickAtTheSourceThinningOut() {
+    void thinAsTheLairsVineManyAndNoKnotAtTheSource() {
         VineTendrils.Strands strands = VineTendrils.grow(YARD, 3, 100, 0, FLOOR, 4);
-        java.util.Set<Integer> nearRoots = new java.util.HashSet<>(), farRoots = new java.util.HashSet<>();
-        int near = 0, far = 0;
+        java.util.Set<Integer> roots = new java.util.HashSet<>(), nearRoots = new java.util.HashSet<>();
+        java.util.Set<Integer> farRoots = new java.util.HashSet<>();
+        int near = 0, far = 0, own = 0;
         for (VineTendrils.Face f : strands.faces()) {
             for (int i = 0; i < f.arc.length; i++) {
+                roots.add((int) f.root[i]);
+                own += f.x == 3 && f.y == 99 && f.z == 0 && f.side == 1 ? 1 : 0;
                 if (f.base[i] != f.arc[i]) {
                     continue; // a branch's
                 }
                 if (f.arc[i] >= 0.5 && f.arc[i] < 1) {
                     near++;
                     nearRoots.add((int) f.root[i]);
-                } else if (f.arc[i] >= 2 && f.arc[i] < 2.5) {
+                } else if (f.arc[i] >= 2.5 && f.arc[i] < 3) {
                     far++;
                     farRoots.add((int) f.root[i]);
                 }
             }
         }
-        double nearWidth = near / (double) nearRoots.size(), farWidth = far / (double) farRoots.size();
-        assertTrue(far > 0 && nearWidth > 1.5 * farWidth, "texels a strand near the source " + nearWidth + ", out " + farWidth);
+        assertTrue(roots.size() >= 8, "many strands: " + roots.size());
+        double nearWidth = near / (double) nearRoots.size() / 8, farWidth = far / (double) farRoots.size() / 8;
+        assertTrue(nearWidth < 3, "thin: " + nearWidth + " texels across by the source");
+        assertTrue(far > 0 && nearWidth > 1.1 * farWidth, "thinning out: " + nearWidth + " by the source, " + farWidth + " out");
+        assertTrue(own < 0.35 * 256, "no mass on its own face: " + own + " texels of 256");
     }
 
     @Test

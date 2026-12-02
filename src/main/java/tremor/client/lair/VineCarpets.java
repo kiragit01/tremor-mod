@@ -43,8 +43,8 @@ import tremor.core.shape.WebTexels;
  * noise in the world's own coordinates, so carpets side by side make one web and a strand runs on round a corner),
  * hard pixels of the flesh just off the face, its bright texels and its dark ones, lit by the light in the carpet's
  * cell. Its web crawls out from where it was set like tentacles (the owner, 2026-12-01: «я думал чтобы оно именно как
- * тентакли расползалось от своего источника на ближайшие блоки»): a few strands from the middle of each face it lies on,
- * thick there and thinning out, wandering and branching, over the faces as they lie, round corners and over edges, never
+ * тентакли расползалось от своего источника на ближайшие блоки»): many thin strands from the middle of each face it lies on,
+ * as thin as the lair's own and long, wandering and branching, over the faces as they lie, round corners and over edges, never
  * through a block ({@link VineTendrils}), as long as the client's config lets them ({@code effects.vineReach}). Laid, they
  * grow out along themselves from its middle (2026-12-01: «когда чел ставит лозу опять же не должно быть сразу ровной
  * обрезки по блоку, можно сразу вот делать анимацию плавное распространения по изначальному блоку и побокам»): at once,
