@@ -1,0 +1,71 @@
+# A vine carpet set down grows in (the owner, 2026-12-01: «когда чел ставит лозу опять же не должно быть сразу ровной
+# обрезки по блоку, можно сразу вот делать анимацию плавное распространения по изначальному блоку и побокам»). A stone
+# yard at noon, a wall two high to the east and a step to the north: a carpet laid on the floor by them, seen close from
+# above: a frame every 4 ticks over its first 6 seconds (g_), then at 10, 20, 40 and 60 seconds (s10 .. s60), and one
+# laid on the wall's face (w_), the same.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-grow.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule randomTickSpeed 0
+cmd time set noon
+cmd weather clear
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 700.5 106 700.5
+cmd forceload add 690 690 712 712
+wait 60
+waitchunks
+cmd fill 692 90 692 710 99 710 minecraft:stone
+cmd fill 692 100 692 710 115 710 minecraft:air
+cmd fill 702 100 696 702 101 704 minecraft:stone
+cmd fill 697 100 698 701 100 698 minecraft:stone
+cmd kill @e[type=item]
+hud off
+cmd tp @s 700.5 104.2 702.5 facing 700.5 100 700.2
+wait 40
+log --- g: laid, a frame every 4 ticks
+cmd setblock 700 100 700 tremor:lair_vine[down=true]
+every 4 g_
+wait 120
+every 0 -
+still on
+screenshot s06
+still off
+cmd tick sprint 80
+waitfor 2000 Sprint completed
+still on
+screenshot s10
+still off
+cmd tick sprint 200
+waitfor 2000 Sprint completed
+still on
+screenshot s20
+still off
+cmd tick sprint 400
+waitfor 2000 Sprint completed
+still on
+screenshot s40
+still off
+cmd tick sprint 400
+waitfor 2000 Sprint completed
+still on
+screenshot s60
+still off
+log --- w: laid on the wall's west face
+cmd tp @s 698.5 101.5 703.5 facing 701.9 100.8 701
+wait 20
+cmd setblock 701 101 701 tremor:lair_vine[east=true]
+every 4 w_
+wait 120
+every 0 -
+cmd tick sprint 1100
+waitfor 4000 Sprint completed
+still on
+screenshot w60
+still off
+quit

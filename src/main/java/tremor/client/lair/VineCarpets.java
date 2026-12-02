@@ -45,8 +45,12 @@ import tremor.core.shape.WebTexels;
  * cell. Its web crawls out from where it was set like tentacles (the owner, 2026-12-01: «я думал чтобы оно именно как
  * тентакли расползалось от своего источника на ближайшие блоки»): a few strands from the middle of each face it lies on,
  * thick there and thinning out, wandering and branching, over the faces as they lie, round corners and over edges, never
- * through a block ({@link VineTendrils}), as long as the client's config lets them ({@code effects.vineReach}); laid, they
- * grow out along themselves, the first half block over {@link #GROW_IN} ticks and on a block every {@link #SPREAD}.
+ * through a block ({@link VineTendrils}), as long as the client's config lets them ({@code effects.vineReach}). Laid, they
+ * grow out along themselves from its middle (2026-12-01: «когда чел ставит лозу опять же не должно быть сразу ровной
+ * обрезки по блоку, можно сразу вот делать анимацию плавное распространения по изначальному блоку и побокам»): at once,
+ * quick at first and slowing, over its own block in a few seconds and on over the sides, whole in {@link #GROW} ticks
+ * ({@link #front}); each strand's tip pointed as it grows (its middle ahead of its edges), so nothing is ever cut off
+ * straight, at its block's edge or anywhere.
  * Only drawn: no block is placed (glow lichen does not spread by itself either, and the server has nothing to do for
  * it). Its strands are worked out once a carpet, again only when the server says blocks near it changed
  * ({@link VineCarpetBlockEntity#version}), its own faces did or the reach was set anew, a few carpets a frame at
@@ -74,10 +78,10 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     private static boolean waysStale = true;
     /** How many times the ways were worked out: a face's places along them kept for the latest. */
     private static int waysMade;
-    /** A carpet laid grows its strands out the first half block along them over this many ticks... */
-    static final int GROW_IN = 30;
-    /** ...and on a block along them every this many ticks. */
-    static final int SPREAD = 600;
+    /** A carpet laid grows its strands out whole over this many ticks ({@link #front})... */
+    static final int GROW = 1200;
+    /** ...a growing strand's tip this long (blocks): its edges this far behind its middle. */
+    static final float TIP = 0.3f;
     /** Strands worked out in a frame, at most this long (ns): the rest wait for the next frames. */
     private static final long BUDGET = 2_000_000;
     private static long window, spent;
@@ -240,7 +244,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         // How far out along its strands it has grown (blocks), in steps of 5 ticks: its faces' rectangles made anew as
         // often.
         long step = (long) Math.floor(now / 5);
-        double front = front(5 * step - carpet.placedAt());
+        double front = front(5 * step - carpet.placedAt(), look.reach);
         TextureAtlasSprite flesh = Minecraft.getInstance().getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS)
                 .getSprite(FLESH);
         for (Direction d : Direction.values()) {
@@ -270,7 +274,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             if (face.at != Long.MAX_VALUE && face.at != step) {
                 face.bright = rects(face, true, front);
                 face.dark = rects(face, false, front);
-                face.at = front > face.far ? Long.MAX_VALUE : step;
+                face.at = front > face.far + TIP + 0.05 ? Long.MAX_VALUE : step;
             }
             if (face.bright.length + face.dark.length == 0) {
                 continue;
@@ -288,9 +292,19 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         }
     }
 
-    /** How far out along its strands a carpet has grown {@code ticks} after it was laid (blocks). */
-    static double front(double ticks) {
-        return 0.5 * Math.min(1, Math.max(0, ticks / GROW_IN)) + Math.max(0, ticks - GROW_IN) / SPREAD;
+    /**
+     * How far out along its strands a carpet with strands {@code reach} long has grown {@code ticks} after it was laid
+     * (blocks): quick at first, slowing, whole at {@link #GROW}.
+     */
+    static double front(double ticks, int reach) {
+        double x = 1 - Math.min(1, Math.max(0, ticks / GROW));
+        return (Math.max(1, reach) + TIP + 0.1) * (1 - x * x * Math.sqrt(x));
+    }
+
+    /** Whether texel {@code i} of the face has grown in with its strands grown out to {@code front}: its middle first. */
+    private static boolean shows(Face face, int i, double front) {
+        VineTendrils.Face web = face.web;
+        return web.arc[i] + TIP * web.edge[i] + 0.06 * (WebTexels.n(web.texels[i]) - 0.5) < front;
     }
 
     /**
@@ -326,7 +340,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         int[] texels = face.web.texels;
         for (int i = 0; i < texels.length; i++) {
             int t = texels[i];
-            if (!(face.web.arc[i] < front)) {
+            if (!shows(face, i, front)) {
                 continue;
             }
             double at = Mth.positiveModulo(now - (signal.way() + face.along[i]) * perBlock - phase, period)
@@ -385,7 +399,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         int[] texels = face.web.texels;
         for (int i = 0; i < texels.length; i++) {
             int t = texels[i];
-            if (VeinMesh.bright(t) == bright && face.web.arc[i] < front) {
+            if (VeinMesh.bright(t) == bright && shows(face, i, front)) {
                 rows[WebTexels.v(t)] |= 1 << WebTexels.u(t);
             }
         }
