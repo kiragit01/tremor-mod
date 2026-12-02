@@ -32,6 +32,7 @@ public final class TremorClient {
         modBus.addListener(tremor.client.ProbeTool::onRegisterKeys);
         modBus.addListener(tremor.client.QuicksandRenderer::onRegisterRenderers);
         modBus.addListener(tremor.client.ThumperRenderer::onRegisterRenderers);
+        modBus.addListener(tremor.client.lair.VineCarpets::onRegisterRenderers);
         modBus.addListener(tremor.client.ThumperRenderer::onRegisterModels);
         modBus.addListener(tremor.client.lair.WorldLairClient::onRegisterRenderers);
         modBus.addListener(tremor.client.lair.LairPaint::onRegisterRenderers);

@@ -129,6 +129,8 @@ public final class Tremor {
         // Lowest priority, cancelled ones included: what matters is the final state of the world.
         game.addListener(EventPriority.LOWEST, true, BlockEvent.NeighborNotifyEvent.class,
                 TremorManager::onNeighborNotify);
+        game.addListener(EventPriority.LOWEST, true, BlockEvent.NeighborNotifyEvent.class,
+                tremor.block.VineCarpetBlockEntity::onNeighborNotify);
         game.addListener(EventPriority.LOWEST, false, ExplosionEvent.Detonate.class, TremorManager::onExplosion);
         game.addListener(EventPriority.LOWEST, false, PistonEvent.Post.class, TremorManager::onPistonMoved);
         game.addListener(TremorManager::onChunkLoad);

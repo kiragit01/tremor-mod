@@ -368,6 +368,28 @@ public final class TremorBlocks {
                     .noLootTable()
                     .isValidSpawn((state, level, pos, type) -> false), true));
 
+    /**
+     * The lair's vine set down as a carpet ({@link VineCarpetBlock}), placed as glow lichen is and as soft: no collision,
+     * broken in a moment, shears take it whole (a vine a face, {@code loot_table/blocks/lair_vine.json}); it sounds of
+     * the sculk's veins. Its item is the vine scraped off a won lair ({@code tremor.lair.VineScrape}): nothing makes it.
+     */
+    public static final RegistryObject<VineCarpetBlock> LAIR_VINE = BLOCKS.register("lair_vine",
+            () -> new VineCarpetBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.CRIMSON_HYPHAE)
+                    .replaceable()
+                    .noCollission()
+                    .strength(0.2F)
+                    .sound(SoundType.SCULK_VEIN)
+                    .pushReaction(PushReaction.DESTROY)));
+
+    public static final RegistryObject<BlockItem> LAIR_VINE_ITEM = ITEMS.register("lair_vine",
+            () -> new BlockItem(LAIR_VINE.get(), new Item.Properties()));
+
+    /** What a {@link #LAIR_VINE} keeps for its clients. */
+    public static final RegistryObject<BlockEntityType<VineCarpetBlockEntity>> LAIR_VINE_ENTITY = BLOCK_ENTITIES.register(
+            "lair_vine",
+            () -> BlockEntityType.Builder.of(VineCarpetBlockEntity::new, LAIR_VINE.get()).build(null));
+
     /** What a {@link #QUICKSAND} was. */
     public static final RegistryObject<BlockEntityType<QuicksandBlockEntity>> QUICKSAND_ENTITY = BLOCK_ENTITIES.register(
             "quicksand", () -> BlockEntityType.Builder.of(QuicksandBlockEntity::new, QUICKSAND.get()).build(null));

@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "tremor:block/lair_vein"
+    "layer0": "tremor:item/lair_vine"
   }
 }

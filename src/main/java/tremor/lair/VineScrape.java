@@ -32,7 +32,7 @@ import tremor.network.TremorVinePayload;
  * The vine of a won world lair is gathered with shears, as vanilla's vines are (the owner, 2026-11-26: «может как раз
  * давать возможность собирать лозу в целом со стен и тд и чтоб чел потом мог куда угодно поставить чтоб
  * распростронялась типа»): shears used on a face the vine still lies on as its clients draw it take the vine off that
- * face, drop one vine ({@code tremor.item.TremorItems#LAIR_VINE}) out of it and wear the shears by one, with the sound of
+ * face, drop one vine ({@code tremor.block.TremorBlocks#LAIR_VINE_ITEM}) out of it and wear the shears by one, with the sound of
  * shears cutting a vine. The vine lies on the faces of the lair's rock until it dries away ({@link LairWeb#shows}), and on
  * the faces of the blocks its closing laid toward the open way, which carry on the web of the rock behind them, never
  * drying ({@code tremor.client.lair.ClosingCoat}). A living lair's vine cannot be taken. The faces taken are kept with
@@ -130,7 +130,7 @@ final class VineScrape {
             }
             lair.scraped.add(face);
             WorldLairData.get(level).setDirty();
-            Block.popResourceFromFace(level, pos, side, new ItemStack(tremor.item.TremorItems.LAIR_VINE.get()));
+            Block.popResourceFromFace(level, pos, side, new ItemStack(tremor.block.TremorBlocks.LAIR_VINE_ITEM.get()));
             shears.hurtAndBreak(1, player, p -> p.broadcastBreakEvent(hand));
             level.playSound(null, pos, SoundEvents.GROWING_PLANT_CROP, SoundSource.BLOCKS, 1.0F, 1.0F);
             level.gameEvent(player, GameEvent.SHEAR, pos);
