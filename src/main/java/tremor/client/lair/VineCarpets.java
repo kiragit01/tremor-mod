@@ -62,8 +62,8 @@ import tremor.core.shape.WebTexels;
  * drawn by the one of the two lower in the world), worked out with the ways.
  * Only drawn: no block is placed (glow lichen does not spread by itself either, and the server has nothing to do for
  * it). Its strands are worked out once a carpet, again only when the server says blocks near it changed
- * ({@link VineCarpetBlockEntity#version}), its own faces did or the reach was set anew, a few carpets a frame at
- * most. By a mined node (the owner, 2026-11-25: «короче типа визуально пульсации будут от лазы видны и чем больше заполнен
+ * ({@link VineCarpetBlockEntity#version}) and they changed what its strands lie on or by or the light on them
+ * ({@link Look#lies}), its own faces did or the reach was set anew, a few carpets a frame at most. By a mined node (the owner, 2026-11-25: «короче типа визуально пульсации будут от лазы видны и чем больше заполнен
  * узел, тем сильнее пульсация, а вообще надо подумать как можно понимать что последняя стадия, может как раз благодаря
  * лазе это сделать») a carpet whose strands come near it carries its beat on to the carpets whose strands come near its
  * own (2026-12-01: «сигнал от узла или другой лозы принимала на расстоянии блока-двух смотря как визуально она
@@ -242,8 +242,19 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
      * changed, the reach was set anew, or its braids changed.
      */
     private static boolean stale(Level level, VineCarpetBlockEntity carpet, Look look, int reach) {
-        return look == null || look.version != carpet.version() || look.state != carpet.getBlockState()
-                || look.reach != reach || look.braided != braids(level, carpet, reach).hash();
+        if (look == null || look.state != carpet.getBlockState() || look.reach != reach
+                || look.braided != braids(level, carpet, reach).hash()) {
+            return true;
+        }
+        if (look.version != carpet.version()) {
+            if (!look.lies(level)) {
+                return true;
+            }
+            look.version = carpet.version(); // blocks near it changed, none its strands lie on or by: they stay
+            Tremor.LOGGER.debug("Vine carpet at {}: blocks near it changed, its strands kept",
+                    carpet.getBlockPos().toShortString());
+        }
+        return false;
     }
 
     /**
@@ -312,7 +323,14 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
 
     /** A carpet's strands as worked out: for which of the server's words and faces, and on each face. */
     static final class Look {
-        final int version, reach;
+        /** The server's count of the changes near it it was worked out for, or found unchanged by ({@link #lies}). */
+        int version;
+        final int reach;
+        /**
+         * The cells its strands asked of as they were worked out, each {@link LairShape#key} shifted by 1, whether open
+         * in the low bit: the same answers, the same strands.
+         */
+        long[] asked = new long[0];
         final BlockState state;
         /** Which braids it was worked out with ({@link java.util.Arrays#deepHashCode} of them). */
         int braided;
@@ -334,6 +352,28 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                 glow.close();
             }
             rest = glow = null;
+        }
+
+        /**
+         * Whether its strands still lie as worked out: each cell they asked of open or not as it was, each face lit as it
+         * was (else blocks near it changed what they lie on, or the light on them).
+         */
+        boolean lies(Level level) {
+            BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+            for (long a : asked) {
+                int[] c = LairShape.cell(a >> 1);
+                if (level.getBlockState(at.set(c[0], c[1], c[2])).isSolidRender(level, at) == ((a & 1) != 0)) {
+                    return false;
+                }
+            }
+            for (Face face : faces) {
+                VineTendrils.Face f = face.web;
+                if (net.minecraft.client.renderer.LevelRenderer.getLightColor(level, at.set(f.x + WebTexels.DX[f.side],
+                        f.y + WebTexels.DY[f.side], f.z + WebTexels.DZ[f.side])) != face.light) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         Look(int version, BlockState state, int reach) {
@@ -390,13 +430,19 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         Look look = new Look(carpet.version(), state, reach);
         BlockPos at = carpet.getBlockPos();
         BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
-        tremor.core.path.PathMap.Cells open = (x, y, z) -> !level.getBlockState(probe.set(x, y, z)).isSolidRender(level, probe);
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet asked = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        tremor.core.path.PathMap.Cells open = (x, y, z) -> {
+            boolean o = !level.getBlockState(probe.set(x, y, z)).isSolidRender(level, probe);
+            asked.add(LairShape.key(x, y, z) << 1 | (o ? 1 : 0));
+            return o;
+        };
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
         Braids braids = braids(level, carpet, reach);
         look.braided = braids.hash();
         VineTendrils.Strands strands = VineTendrils.grow(open, at.getX(), at.getY(), at.getZ(), sides(state), reach,
                 braids.to());
         look.points = strands.points();
+        look.asked = asked.toLongArray();
         for (VineTendrils.Face f : strands.faces()) {
             Face face = new Face(f, net.minecraft.client.renderer.LevelRenderer.getLightColor(level, cell.set(
                     f.x + WebTexels.DX[f.side], f.y + WebTexels.DY[f.side], f.z + WebTexels.DZ[f.side])));
