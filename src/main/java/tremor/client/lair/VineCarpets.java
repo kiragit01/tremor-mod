@@ -84,6 +84,8 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             LIT = new ResourceLocation(Tremor.MODID, "block/lair_vein_lit");
     /** A beat's light, its head and its tail, is this long (blocks), as a lair's; its head this share of it. */
     private static final double TAIL = 2.4, HEAD = 0.25;
+    /** A band's three looks, the lit flesh, the dim and the flesh's own: from how bright on each is ({@link #beat}). */
+    private static final double[] LOOKS = {2.3, 1.4, 0.6};
     /** The ways of the nodes' signals along the carpets ({@link LairShape#key} of each), and whether to work them out. */
     private static java.util.Map<Long, VineSignal.Way> ways = java.util.Map.of();
     private static boolean waysStale = true;
@@ -96,8 +98,6 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     private static Map<VineCarpetBlockEntity, Braids> braids = Map.of();
     private static boolean braidsStale = true;
     private static int braidsFor = -1;
-    /** How many times the ways were worked out: a face's places along them kept for the latest. */
-    private static int waysMade;
     /** A carpet laid grows its strands out whole over this many ticks ({@link #front})... */
     static final int GROW = 1200;
     /** ...a growing strand's tip this long (blocks): its edges this far behind its middle. */
@@ -126,7 +126,10 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
 
     private final float[] shade = new float[6];
     private final int[] rows = new int[16], rects = new int[4 * 256], lit = new int[3 * 16];
-    private final org.joml.Vector3f p = new org.joml.Vector3f(), n = new org.joml.Vector3f();
+    /** The face being drawn under the pose ({@link #plane}): its corner, its axes, its normal, its edge's overhang. */
+    private final org.joml.Vector3f corner = new org.joml.Vector3f(), axisU = new org.joml.Vector3f(),
+            axisV = new org.joml.Vector3f(), n = new org.joml.Vector3f();
+    private float over;
 
     public VineCarpets(BlockEntityRendererProvider.Context context) {
     }
@@ -289,7 +292,6 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         if (waysStale && System.nanoTime() - waysAt > 250_000_000L) {
             waysStale = false;
             waysAt = System.nanoTime();
-            waysMade++;
             java.util.Map<Long, List<VineTendrils.Point>> strands = new java.util.HashMap<>();
             for (VineCarpetBlockEntity c : LAID) {
                 if (c.getLevel() == level && c.look instanceof Look l) {
@@ -351,17 +353,28 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         final float far;
         int[] bright, dark;
         long at = Long.MIN_VALUE;
-        /** How far along each texel lies past the carpet's own place on its signal's way (blocks), for which ways. */
-        float[] along;
-        float least, most;
-        /** Its texels by how far along they lie, nearest first ({@link #along} of each in that order too). */
+        /** Its block, for the view's frustum. */
+        final AABB box;
+        /**
+         * Its texels by how far along they lie past the carpet's own place on its signal's way (blocks), nearest first:
+         * which ({@code order}), how far ({@code sorted}), their u and v; the least and the most; for which way.
+         */
         int[] order;
         float[] sorted;
-        int alongFor;
+        byte[] uv;
+        float least, most;
+        VineSignal.Way alongFor;
+        /**
+         * Of each texel in that order, how far behind a band's head (blocks) its three looks hold for a node
+         * {@link #holdsFor} full ({@link #holds}): {lit from, to, dim from, to, any from, to}.
+         */
+        float[] holds;
+        int holdsFor = -1;
 
         Face(VineTendrils.Face web, int light) {
             this.web = web;
             this.light = light;
+            this.box = new AABB(web.x, web.y, web.z, web.x + 1, web.y + 1, web.z + 1);
             float far = 0;
             for (float a : web.arc) {
                 far = Math.max(far, a);
@@ -453,12 +466,14 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                 return;
             }
         }
+        net.minecraft.client.renderer.culling.Frustum frustum = Minecraft.getInstance().levelRenderer.getFrustum();
         for (Face face : look.faces) {
             int s = face.web.side, fx = face.web.x - at.getX(), fy = face.web.y - at.getY(), fz = face.web.z - at.getZ();
             float cx = tx + fx + 0.5f + 0.5f * WebTexels.DX[s], cy = ty + fy + 0.5f + 0.5f * WebTexels.DY[s];
             float cz = tz + fz + 0.5f + 0.5f * WebTexels.DZ[s];
-            if (cx * WebTexels.DX[s] + cy * WebTexels.DY[s] + cz * WebTexels.DZ[s] > 0.01f) {
-                continue; // facing away
+            if (cx * WebTexels.DX[s] + cy * WebTexels.DY[s] + cz * WebTexels.DZ[s] > 0.01f
+                    || frustum != null && !frustum.isVisible(face.box)) {
+                continue; // facing away, or out of view
             }
             if (face.at != Long.MAX_VALUE && face.at != step) {
                 face.bright = rects(face, true, front);
@@ -470,11 +485,13 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             }
             float off = LIFT * Math.max(1f, (float) Math.sqrt(cx * cx + cy * cy + cz * cz) / LIFT_DISTANCE) * lift;
             if (!kept) {
+                plane(pose.last(), fx, fy, fz, s, off);
+                int bright = colour(s, 1), dark = colour(s, RIM);
                 for (int i = 0; i < face.bright.length; i += 4) {
-                    quad(out, pose.last(), fx, fy, fz, s, face.bright, i, off, face.light, 1, flesh);
+                    quad(out, face.bright, i, face.light, bright, flesh);
                 }
                 for (int i = 0; i < face.dark.length; i += 4) {
-                    quad(out, pose.last(), fx, fy, fz, s, face.dark, i, off, face.light, RIM, flesh);
+                    quad(out, face.dark, i, face.light, dark, flesh);
                 }
             }
             if (signal != null) {
@@ -500,25 +517,24 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     }
 
     /**
-     * The node's beat on one face: the band of each beat as it passes along the strands ({@link #band}), as strong as
+     * The node's beat on one face: the band of each beat as it passes along the strands ({@link VineSignal#band}), as strong as
      * the node is full; at its last stage, its bright texels smouldering in the dim light between the beats.
      */
     private void beat(VertexConsumer out, PoseStack.Pose pose, Face face, int fx, int fy, int fz, VineSignal.Way signal,
                       int fill, double now, double front, float off, boolean kept, float top, TextureAtlasSprite[] looks) {
-        if (face.alongFor != waysMade) {
+        if (!signal.equals(face.alongFor)) {
             along(face, signal);
         }
         int period = period(fill);
         double perBlock = 20 / LairVeins.SPEED, phase = Math.floorMod(signal.node() * 31, period);
-        // A quarter full: a dim flicker in the darker shades; full: all of a lair's beat.
-        double strength = 0.4 + 0.6 * (fill - 1) / (tremor.core.behavior.TrapRules.STAGES - 1);
         boolean last = fill >= tremor.core.behavior.TrapRules.STAGES;
         int side = face.web.side;
         if (last && !kept) {
             // Between the beats its strands smoulder, breathing slowly: the last stage, read off it anywhere along it.
-            float tone = smoulder(now, signal, fill);
+            int colour = colour(side, smoulder(now, signal, fill));
+            plane(pose, fx, fy, fz, side, 1.5f * off);
             for (int i = 0; i < face.bright.length; i += 4) {
-                quad(out, pose, fx, fy, fz, side, face.bright, i, 1.5f * off, LightTexture.FULL_BRIGHT, tone, looks[1]);
+                quad(out, face.bright, i, LightTexture.FULL_BRIGHT, colour, looks[1]);
             }
         }
         double since = Mth.positiveModulo(now - (signal.way() + face.least) * perBlock - phase, period);
@@ -526,35 +542,41 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             return; // no band on it now
         }
         int any = 0; // which looks have texels lit (the rows of those not are naught: rects clears those it reads)
-        int[] texels = face.web.texels;
+        // A quarter full: a dim flicker in the darker shades; full: all of a lair's beat (how far each look holds).
+        if (face.holdsFor != fill) {
+            holds(face, fill);
+        }
+        float[] holds = face.holds;
+        byte[] uv = face.uv;
         // Where the bands' heads are along the strands now (blocks), one every this far: only the texels behind a head
         // by less than the band's length looked at, found among them sorted.
         double every = period / perBlock, head = Mth.positiveModulo((now - phase) / perBlock - signal.way(), every);
         for (long k = (long) Math.floor((face.least - head) / every); head + k * every - TAIL <= face.most; k++) {
             double h = head + k * every;
             for (int j = from(face.sorted, (float) (h - TAIL)); j < face.sorted.length && face.sorted[j] <= h; j++) {
-                int i = face.order[j], t = texels[i];
-                if (!kept && !shows(face, i, front)) {
-                    continue;
-                }
                 // Three looks, the lit flesh, the dim, the flesh's own, by how bright the band is there; the bounds
                 // between them a little ragged by the texel's own number, never straight across the strand.
-                double glow = 3 * band((h - face.sorted[j]) / TAIL) * strength + 0.5 * (WebTexels.n(t) - 0.5);
-                if (glow >= 0.6) {
-                    int look = glow >= 2.3 ? 0 : glow >= 1.4 ? 1 : 2;
-                    lit[16 * look + WebTexels.v(t)] |= 1 << WebTexels.u(t);
-                    any |= 1 << look;
+                double behind = h - face.sorted[j];
+                int b = 6 * j;
+                if (behind < holds[b + 4] || behind > holds[b + 5] || !kept && !shows(face, face.order[j], front)) {
+                    continue;
                 }
+                int look = behind >= holds[b] && behind <= holds[b + 1] ? 0
+                        : behind >= holds[b + 2] && behind <= holds[b + 3] ? 1 : 2;
+                lit[16 * look + (uv[j] >> 4 & 15)] |= 1 << (uv[j] & 15);
+                any |= 1 << look;
             }
+        }
+        if (any != 0) {
+            plane(pose, fx, fy, fz, side, top);
         }
         for (int look = 0; look < 3; look++) {
             if ((any & 1 << look) == 0) {
                 continue;
             }
-            int count = SwallowBlots.rects(lit, 16 * look, rects);
+            int count = SwallowBlots.rects(lit, 16 * look, rects), colour = colour(side, look < 2 ? 1 : RIM);
             for (int k = 0; k < count; k++) {
-                quad(out, pose, fx, fy, fz, side, rects, 4 * k, top, LightTexture.FULL_BRIGHT, look < 2 ? 1 : RIM,
-                        looks[look]);
+                quad(out, rects, 4 * k, LightTexture.FULL_BRIGHT, colour, looks[look]);
             }
         }
     }
@@ -606,19 +628,23 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                 face.at = Long.MAX_VALUE;
             }
             int s = face.web.side, fx = face.web.x - at.getX(), fy = face.web.y - at.getY(), fz = face.web.z - at.getZ();
+            plane(still, fx, fy, fz, s, REST * LIFT * lift);
+            int bright = colour(s, 1), dark = colour(s, RIM);
             for (int i = 0; i < face.bright.length; i += 4) {
-                quad(buffer, still, fx, fy, fz, s, face.bright, i, REST * LIFT * lift, face.light, 1, flesh);
+                quad(buffer, face.bright, i, face.light, bright, flesh);
             }
             for (int i = 0; i < face.dark.length; i += 4) {
-                quad(buffer, still, fx, fy, fz, s, face.dark, i, REST * LIFT * lift, face.light, RIM, flesh);
+                quad(buffer, face.dark, i, face.light, dark, flesh);
             }
         }
         look.rest = upload(buffer.endOrDiscardIfEmpty(), look.rest);
         buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
         for (Face face : look.faces) {
             int s = face.web.side, fx = face.web.x - at.getX(), fy = face.web.y - at.getY(), fz = face.web.z - at.getZ();
+            plane(still, fx, fy, fz, s, GLOW * LIFT * lift);
+            int bright = colour(s, 1);
             for (int i = 0; i < face.bright.length; i += 4) {
-                quad(buffer, still, fx, fy, fz, s, face.bright, i, GLOW * LIFT * lift, LightTexture.FULL_BRIGHT, 1, dim);
+                quad(buffer, face.bright, i, LightTexture.FULL_BRIGHT, bright, dim);
             }
         }
         look.glow = upload(buffer.endOrDiscardIfEmpty(), look.glow);
@@ -707,28 +733,20 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         if (level == null || !node) {
             return;
         }
+        // One a frame at most, and only while the budget's window has had none worked out: the carpets seen first.
+        if (!budgetLeft() || spent > 0) {
+            return;
+        }
         int reach = tremor.config.TremorConfig.CLIENT.vineReach.get(), r = reach + 2;
         for (VineCarpetBlockEntity c : LAID) {
-            if (!budgetLeft()) {
-                return;
-            }
             BlockPos p = c.getBlockPos();
             if (c.getLevel() == level && level.hasChunksAt(p.getX() - r, p.getZ() - r, p.getX() + r, p.getZ() + r)) {
                 looked(level, c, reach);
+                if (spent > 0) {
+                    return;
+                }
             }
         }
-    }
-
-    /**
-     * How bright a beat's band is {@code at} along it (0 its head, 1 its end; 0 to 1): easing up over its head, easing
-     * away behind it.
-     */
-    static double band(double at) {
-        if (!(at >= 0 && at < 1)) {
-            return 0;
-        }
-        double x = at < HEAD ? at / HEAD : (1 - at) / (1 - HEAD);
-        return x * x * (3 - 2 * x);
     }
 
     /**
@@ -737,28 +755,49 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
      */
     private static void along(Face face, VineSignal.Way signal) {
         VineTendrils.Face web = face.web;
-        face.along = new float[web.texels.length];
-        float least = Float.MAX_VALUE, most = -Float.MAX_VALUE;
-        for (int i = 0; i < web.texels.length; i++) {
-            float a = (float) signal.to(web.arc[i], web.base[i], web.root[i]);
-            face.along[i] = a;
-            least = Math.min(least, a);
-            most = Math.max(most, a);
+        int n = web.texels.length;
+        // Sorted by how far along, then by which texel (as a stable sort of them): never less than naught, so the bits
+        // of the float sort as it does.
+        long[] keys = new long[n];
+        for (int i = 0; i < n; i++) {
+            float a = (float) signal.to(web.arc[i], web.base[i], web.root[i]) + 0f;
+            keys[i] = (long) Float.floatToIntBits(a) << 32 | i;
         }
-        face.least = least;
-        face.most = most;
-        Integer[] order = new Integer[web.texels.length];
-        for (int i = 0; i < order.length; i++) {
-            order[i] = i;
+        java.util.Arrays.sort(keys);
+        face.order = new int[n];
+        face.sorted = new float[n];
+        face.uv = new byte[n];
+        for (int j = 0; j < n; j++) {
+            int i = (int) keys[j], t = web.texels[i];
+            face.order[j] = i;
+            face.sorted[j] = Float.intBitsToFloat((int) (keys[j] >>> 32));
+            face.uv[j] = (byte) (WebTexels.u(t) | WebTexels.v(t) << 4);
         }
-        java.util.Arrays.sort(order, (x, y) -> Float.compare(face.along[x], face.along[y]));
-        face.order = new int[order.length];
-        face.sorted = new float[order.length];
-        for (int i = 0; i < order.length; i++) {
-            face.order[i] = order[i];
-            face.sorted[i] = face.along[order[i]];
+        face.least = n == 0 ? 0 : face.sorted[0];
+        face.most = n == 0 ? 0 : face.sorted[n - 1];
+        face.alongFor = signal;
+        face.holdsFor = -1;
+    }
+
+    /**
+     * For each texel of the face in its order along, how far behind a band's head its three looks hold (blocks) at a
+     * node {@code fill} full: where {@code 3 band(x) strength + its own number's share} is at least the look's least
+     * ({@link VineSignal#bright}).
+     */
+    private static void holds(Face face, int fill) {
+        double strength = 0.4 + 0.6 * (fill - 1) / (tremor.core.behavior.TrapRules.STAGES - 1);
+        int n = face.order.length;
+        float[] holds = new float[6 * n];
+        for (int j = 0; j < n; j++) {
+            double own = 0.5 * (WebTexels.n(face.web.texels[face.order[j]]) - 0.5);
+            for (int k = 0; k < 3; k++) {
+                double[] at = VineSignal.bright((LOOKS[k] - own) / (3 * strength), HEAD);
+                holds[6 * j + 2 * k] = (float) (TAIL * at[0]);
+                holds[6 * j + 2 * k + 1] = (float) (TAIL * at[1]);
+            }
         }
-        face.alongFor = waysMade;
+        face.holds = holds;
+        face.holdsFor = fill;
     }
 
     /** The face's texels of the bright or the dark shades grown in as far as {@code front} along their strands, as rectangles. */
@@ -775,27 +814,39 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     }
 
     /**
-     * The texels {@code r[i]..r[i + 3]} ({u0, v0, u1, v1} on the face's grid as {@link SwallowBlots} lays it) of the
-     * face of the block at {@code fx, fy, fz} (from the carpet's) looking along {@code side}, {@code off} off it, in the
-     * flesh's own pixels there, its colour times {@code tone}; as {@link LairVeins} lays a lair's, a rectangle on the
-     * face's edge drawn out past it by the lift and a hair.
+     * The face of the block at {@code fx, fy, fz} (from the carpet's) looking along {@code side}, {@code off} off it, as
+     * {@code pose} sets it: its corner, its two axes and its normal there, for {@link #quad} (once a face, not a vertex).
      */
-    private void quad(VertexConsumer out, PoseStack.Pose pose, int fx, int fy, int fz, int side, int[] r, int i,
-                      float off, int light, float tone, TextureAtlasSprite sprite) {
+    private void plane(PoseStack.Pose pose, int fx, int fy, int fz, int side, float off) {
         int[] o = SwallowBlots.ORIGIN[side], a = SwallowBlots.AXIS_U[side], b = SwallowBlots.AXIS_V[side];
         float nx = WebTexels.DX[side], ny = WebTexels.DY[side], nz = WebTexels.DZ[side];
+        Matrix4f m = pose.pose();
+        m.transformPosition(fx + o[0] + nx * off, fy + o[1] + ny * off, fz + o[2] + nz * off, corner);
+        m.transformDirection(a[0], a[1], a[2], axisU);
+        m.transformDirection(b[0], b[1], b[2], axisV);
+        pose.normal().transform(nx, ny, nz, n);
+        over = off + 0.001f;
+    }
+
+    /** The colour of the flesh's pixels on a face looking along {@code side}, times {@code tone}. */
+    private int colour(int side, float tone) {
         int g = Math.min(255, Math.round(255 * shade[side] * tone));
-        int colour = 0xFF000000 | g << 16 | g << 8 | g;
-        float over = off + 0.001f;
-        org.joml.Vector3f p = this.p, n = pose.normal().transform(nx, ny, nz, this.n);
+        return 0xFF000000 | g << 16 | g << 8 | g;
+    }
+
+    /**
+     * The texels {@code r[i]..r[i + 3]} ({u0, v0, u1, v1} on the face's grid as {@link SwallowBlots} lays it) of the
+     * face {@link #plane} last set, in the flesh's own pixels there of {@code sprite}, in {@code colour}; as
+     * {@link LairVeins} lays a lair's, a rectangle on the face's edge drawn out past it by the lift and a hair.
+     */
+    private void quad(VertexConsumer out, int[] r, int i, int light, int colour, TextureAtlasSprite sprite) {
+        org.joml.Vector3f c = corner, a = axisU, b = axisV;
         for (int j = 0; j < 4; j++) {
             int ru = j == 1 || j == 2 ? r[i + 2] : r[i], rv = j >= 2 ? r[i + 3] : r[i + 1];
             float u = ru / 16f, v = rv / 16f;
             float pu = u + (ru == 0 ? -over : ru == 16 ? over : 0), pv = v + (rv == 0 ? -over : rv == 16 ? over : 0);
-            pose.pose().transformPosition(fx + o[0] + a[0] * pu + b[0] * pv + nx * off,
-                    fy + o[1] + a[1] * pu + b[1] * pv + ny * off, fz + o[2] + a[2] * pu + b[2] * pv + nz * off, p);
-            put(out, p.x, p.y, p.z, colour, sprite.getU(u * 16), sprite.getV(v * 16), OverlayTexture.NO_OVERLAY, light, n.x,
-                    n.y, n.z);
+            put(out, c.x + a.x * pu + b.x * pv, c.y + a.y * pu + b.y * pv, c.z + a.z * pu + b.z * pv, colour,
+                    sprite.getU(u * 16), sprite.getV(v * 16), OverlayTexture.NO_OVERLAY, light, n.x, n.y, n.z);
         }
     }
 
