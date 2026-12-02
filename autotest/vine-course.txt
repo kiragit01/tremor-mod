@@ -1,0 +1,72 @@
+# A vine carpet's strands on a changed course (the owner, 2026-12-02: «ну если это происходить плавно чисто для нового
+# блока, то норм. типа прошлый путь может наверное проигрывать анимацию отмирания и новый захватываться»): a block set
+# or taken away where its strands lie changes only the runs of them it touched: the old run there dies away, the new
+# grows in from where the strand goes on, the rest stay as they are. A stone yard at noon, a carpet grown whole.
+# c_: a stone set on the floor two blocks off its middle, on its strands (a frame every 2 ticks over 2 seconds, then
+# every second to 20; c60 a minute on); r_: the stone taken away, the same. b_: two carpets braided, one broken: its
+# strands die, the other's braid to it dies too. k_kept: a stone set in the air near it, off its strands: nothing changes.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-course.txt -Ptremor_autotest_timeout=1200
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule randomTickSpeed 0
+cmd time set noon
+cmd weather clear
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 930.5 110 720.5
+cmd forceload add 908 698 952 742
+wait 60
+waitchunks
+cmd fill 908 90 698 952 99 742 minecraft:stone
+cmd fill 908 100 698 952 115 742 minecraft:air
+cmd kill @e[type=item]
+cmd setblock 925 100 715 tremor:lair_vine[down=true]
+cmd setblock 940 100 730 tremor:lair_vine[down=true]
+cmd setblock 942 100 731 tremor:lair_vine[down=true]
+hud off
+cmd tick sprint 3000
+waitfor 6000 Sprint completed
+cmd tp @s 925.5 106.5 709.5 facing 926 100 715.5
+wait 40
+screenshot c_before
+log --- c: a stone set on its strands
+every 2 c_
+cmd setblock 927 100 716 minecraft:stone
+wait 40
+every 20 c_s
+wait 360
+every 0 -
+cmd tick sprint 800
+waitfor 4000 Sprint completed
+screenshot c60
+log --- r: the stone taken away
+every 2 r_
+cmd setblock 927 100 716 minecraft:air
+wait 40
+every 20 r_s
+wait 360
+every 0 -
+cmd tick sprint 800
+waitfor 4000 Sprint completed
+screenshot r60
+log --- k: a stone in the air near it, off its strands: kept
+cmd setblock 925 104 717 minecraft:stone
+wait 20
+screenshot k_kept
+cmd setblock 925 104 717 minecraft:air
+log --- b: two braided, one broken
+cmd tp @s 941.5 106.5 724.5 facing 941 100 730.5
+wait 40
+screenshot b_before
+every 2 b_
+cmd setblock 942 100 731 minecraft:air
+wait 40
+every 20 b_s
+wait 200
+every 0 -
+quit

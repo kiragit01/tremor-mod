@@ -287,7 +287,9 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
 
     /**
      * {@code carpet}'s look, its strands worked out anew first if they are stale and this frame's budget lets them be
-     * (else the stale one, or null: its turn comes in a frame or two).
+     * (else the stale one, or null: its turn comes in a frame or two). Worked out anew as what they lie on changed, only
+     * the runs of them that changed change, the old dying away, the new growing in ({@link VineFace#shift}); for another
+     * reach, all at once.
      */
     private static Look looked(Level level, VineCarpetBlockEntity carpet, int reach) {
         Look look = carpet.look instanceof Look l ? l : null;
@@ -299,10 +301,16 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         }
         long began = System.nanoTime();
         boolean moved = look != null && look.state != carpet.getBlockState();
+        Look fresh = look(level, carpet);
         if (look != null) {
             look.close();
+            if (look.reach == fresh.reach) {
+                long now = level.getGameTime();
+                fresh.dying.addAll(VineFace.shift(look.faces, look.dying, fresh.faces, now,
+                        VineFace.front(now - carpet.placedAt(), look.far), fresh.far));
+            }
         }
-        look = look(level, carpet);
+        look = fresh;
         carpet.look = look;
         waysStale = true; // its strands lie anew: the beat's ways along them too
         braidsStale |= moved; // its faces changed: where its strands come from may have
@@ -510,8 +518,11 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             fill = node.is(TremorBlocks.NODE.get()) ? node.getValue(tremor.block.NodeBlock.FILL) : 0;
             signal = fill > 0 ? signal : null;
         }
-        // Grown whole: its strands at rest from the video card (put there a few carpets a frame at most).
-        look.whole |= front > look.far + VineFace.TIP + 0.05;
+        // Grown whole, nothing of it dying or growing in anew: its strands at rest from the video card (put there a few
+        // carpets a frame at most).
+        if (!look.whole && settled(look, now) && front > look.far + VineFace.TIP + 0.05) {
+            look.whole = true;
+        }
         if (look.whole && (look.rest == null || look.builtWith != flesh)) {
             if (buildsIn != frame) {
                 buildsIn = frame;
@@ -542,7 +553,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             if (face.at != Long.MAX_VALUE && face.at != step) {
                 face.bright = rects(face, true, front, now);
                 face.dark = rects(face, false, front, now);
-                face.at = front > face.far + VineFace.TIP + 0.05 ? Long.MAX_VALUE : step;
+                face.at = front > face.far + VineFace.TIP + 0.05 && face.from == null ? Long.MAX_VALUE : step;
             }
             if (face.bright.length + face.dark.length == 0) {
                 continue;
@@ -562,6 +573,22 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                         kept ? Math.max(2 * off, BAND * LIFT * lift) : 2 * off, looks);
             }
         }
+        if (!look.dying.isEmpty()) {
+            dying(look.dying, out, pose.last(), at, frustum, now, front, lift, flesh);
+        }
+    }
+
+    /**
+     * Its faces died away let go, its faces' new runs grown whole done with ({@link VineFace#settled}): whether none of
+     * either is left.
+     */
+    private static boolean settled(Look look, double now) {
+        look.dying.removeIf(f -> f.dead(now));
+        boolean settled = look.dying.isEmpty();
+        for (Face face : look.faces) {
+            settled &= face.settled(now);
+        }
+        return settled;
     }
 
     /**

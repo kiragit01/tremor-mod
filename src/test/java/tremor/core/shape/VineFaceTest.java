@@ -64,6 +64,88 @@ class VineFaceTest {
         assertTrue(faces.stream().allMatch(f -> f.dead(at + VineFace.DIE + 1)));
     }
 
+    private static float far(List<VineFace> faces) {
+        float far = 0;
+        for (VineFace f : faces) {
+            far = Math.max(far, f.far);
+        }
+        return far;
+    }
+
+    @Test
+    void workedOutAnewTheSameNothingChanges() {
+        List<VineFace> fresh = faces(YARD);
+        List<VineFace> dying = VineFace.shift(faces(YARD), List.of(), fresh, 5000, 1e9, far(fresh));
+        assertTrue(dying.isEmpty(), "none dying");
+        assertTrue(fresh.stream().allMatch(f -> f.from == null), "none growing in");
+    }
+
+    @Test
+    void aBlockSetByItChangesOnlyTheRunsOfTheStrandsThatTouchedItTheOldDyingTheNewGrowingIn() {
+        List<VineFace> old = faces(YARD);
+        // A stone set on the floor beside its middle: the strands heading that way climb it now.
+        List<VineFace> fresh = faces((x, y, z) -> y >= 100 && !(x == 1 && y == 100 && z == 0));
+        long now = 5000;
+        List<VineFace> dying = VineFace.shift(old, List.of(), fresh, now, 1e9, far(fresh));
+        java.util.Set<Integer> roots = new java.util.HashSet<>(), changed = new java.util.HashSet<>();
+        int growing = 0, dead = 0;
+        for (VineFace f : fresh) {
+            for (int j = 0; j < f.web.texels.length; j++) {
+                roots.add((int) f.web.root[j]);
+                if (f.from != null && f.from[j] >= 0) {
+                    growing++;
+                    changed.add((int) f.web.root[j]);
+                    assertTrue(f.from[j] <= f.web.arc[j], "grows in from where its run changed, out");
+                    assertTrue(f.from[j] > 0, "not from its very source");
+                }
+            }
+        }
+        for (VineFace f : dying) {
+            for (int i = 0; i < f.web.texels.length; i++) {
+                if (f.dies[i] >= 0) {
+                    dead++;
+                    changed.add((int) f.web.root[i]);
+                    assertTrue(f.dies[i] <= f.web.arc[i], "dies back to where its run changed");
+                }
+            }
+        }
+        assertTrue(growing > 0 && dead > 0, "a new run grows in, an old one dies: " + growing + " " + dead);
+        assertTrue(changed.size() < roots.size(), "the strands that did not touch it stay: " + changed + " of " + roots);
+        // At first none of the new runs shows (they grow in from where they changed), the old ones all do; a moment
+        // on the old are gone; in a minute the new have grown in whole.
+        double front = 1e9;
+        int newNow = 0, newLater = 0, oldNow = 0, oldLater = 0;
+        for (VineFace f : fresh) {
+            for (int j = 0; j < f.web.texels.length; j++) {
+                if (f.from != null && f.from[j] >= 0) {
+                    newNow += f.shows(j, front, now) && f.web.arc[j] - f.from[j] > 0.2 ? 1 : 0;
+                    newLater += f.shows(j, front, now + VineFace.GROW) ? 1 : 0;
+                }
+            }
+        }
+        for (VineFace f : dying) {
+            for (int i = 0; i < f.web.texels.length; i++) {
+                if (f.dies[i] >= 0) {
+                    oldNow += f.shows(i, front, now) ? 1 : 0;
+                    oldLater += f.shows(i, front, now + VineFace.DIE + 1) ? 1 : 0;
+                }
+            }
+        }
+        assertEquals(0, newNow, "the new runs grow in from where they changed");
+        assertEquals(growing, newLater, "grown in whole in a minute");
+        assertEquals(dead, oldNow, "the old runs all there as they begin to die");
+        assertEquals(0, oldLater, "and gone a moment on");
+        assertTrue(fresh.stream().allMatch(f -> f.settled(now + VineFace.GROW + 1)), "settled once grown");
+        // Changed again before it settled (the stone taken away): what was growing in and stays grows on as it was.
+        List<VineFace> again = faces(YARD);
+        VineFace.shift(fresh, dying, again, now + 40, 1e9, far(again));
+        for (VineFace f : again) {
+            for (int j = 0; f.from != null && j < f.from.length; j++) {
+                assertTrue(f.from[j] < 0 || f.since[j] == now || f.since[j] == now + 40);
+            }
+        }
+    }
+
     @Test
     void brokenWhileGrowingItDiesFromWhereItHadGrownNotFromItsFullLength() {
         List<VineFace> faces = faces(YARD);
