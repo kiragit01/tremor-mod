@@ -13,7 +13,7 @@ class VineTendrilsTest {
 
     @Test
     void itsStrandsLieOnRealFacesWithinItsReachUpTheWallAndNeverThroughIt() {
-        VineTendrils.Strands strands = VineTendrils.grow(YARD, 4, 100, 0, FLOOR, 4);
+        VineTendrils.Strands strands = VineTendrils.grow(YARD, 4, 100, 0, FLOOR, 4, java.util.List.of());
         boolean wall = false;
         for (VineTendrils.Face f : strands.faces()) {
             assertFalse(YARD.open(f.x, f.y, f.z), "on air: " + f.x + " " + f.y + " " + f.z);
@@ -53,7 +53,7 @@ class VineTendrilsTest {
 
     @Test
     void thinAsTheLairsVineManyAndNoKnotAtTheSource() {
-        VineTendrils.Strands strands = VineTendrils.grow(YARD, 3, 100, 0, FLOOR, 4);
+        VineTendrils.Strands strands = VineTendrils.grow(YARD, 3, 100, 0, FLOOR, 4, java.util.List.of());
         java.util.Set<Integer> roots = new java.util.HashSet<>(), nearRoots = new java.util.HashSet<>();
         java.util.Set<Integer> farRoots = new java.util.HashSet<>();
         int near = 0, far = 0, own = 0;
@@ -82,10 +82,37 @@ class VineTendrilsTest {
 
     @Test
     void reachNoughtKeepsItOnItsOwnFace() {
-        VineTendrils.Strands strands = VineTendrils.grow(YARD, 3, 100, 0, FLOOR, 0);
+        VineTendrils.Strands strands = VineTendrils.grow(YARD, 3, 100, 0, FLOOR, 0, java.util.List.of());
         assertFalse(strands.faces().isEmpty());
         for (VineTendrils.Face f : strands.faces()) {
             assertTrue(f.x == 3 && f.y == 99 && f.z == 0 && f.side == 1, "off its own face: " + f.x + " " + f.y + " " + f.z);
+        }
+    }
+
+    @Test
+    void carpetsNearEachOtherBraidSideBySideNotEachWithEvery() {
+        java.util.List<double[]> sources = java.util.List.of(new double[]{0.5, 100, 0.5}, new double[]{2.5, 100, 0.5},
+                new double[]{4.5, 100, 1.5}, new double[]{6.5, 100, 0.5}, new double[]{3.5, 100, 2}, new double[]{20, 100, 0});
+        java.util.List<int[]> braids = VineTendrils.braids(sources, 4);
+        assertTrue(braids.size() == 4, "the four in a row and the one beside them, tied once each: " + braids.size());
+        for (int[] b : braids) {
+            assertTrue(b[0] < b[1] && b[1] != 5, "the one far off braids with none");
+        }
+        assertTrue(VineTendrils.braids(sources, 0).isEmpty(), "reach 0: none");
+    }
+
+    @Test
+    void aBraidGoesOverTheFacesToTheOtherCarpetUpTheWall() {
+        double[] wall = VineTendrils.source(4, 101, 0, new int[]{5}); // on the wall's west face, a block up
+        VineTendrils.Strands strands = VineTendrils.grow(YARD, 2, 100, 0, FLOOR, 1, java.util.List.of(wall));
+        boolean there = false;
+        for (VineTendrils.Point p : strands.points()) {
+            double dx = p.x() - wall[0], dy = p.y() - wall[1], dz = p.z() - wall[2];
+            there |= dx * dx + dy * dy + dz * dz < 0.3 * 0.3;
+        }
+        assertTrue(there, "it reaches the carpet on the wall (its strands a block long could not)");
+        for (VineTendrils.Face f : strands.faces()) {
+            assertFalse(YARD.open(f.x, f.y, f.z), "on air: " + f.x + " " + f.y + " " + f.z);
         }
     }
 }

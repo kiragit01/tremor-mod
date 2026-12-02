@@ -1,0 +1,76 @@
+# Where two vine carpets lie near, a braid between them (the owner, 2026-12-01: «а может вообще как редстоун сделать так
+# чтоб если лоза замечала другую лозу в ближайшем радиусе то было там более крепкое сплетение грубо говоря»). A stone yard
+# at noon: two carpets two blocks apart on the floor (p_, p_close), one on the floor by a step and one on the step's top (s_), one
+# on the floor and one on the face of a wall two blocks off (w_), a ragged line of five one to two blocks apart (l_), and
+# a carpet alone (a_, no braid); all grown whole. Then one of the pair taken away (its braid goes; x_) and laid back.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-braid.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule randomTickSpeed 0
+cmd time set noon
+cmd weather clear
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+config client:effects.vineReach 6
+cmd execute in minecraft:overworld run tp @s 800.5 110 800.5
+cmd forceload add 780 780 830 830
+wait 60
+waitchunks
+cmd fill 782 90 782 826 99 826 minecraft:stone
+cmd fill 782 100 782 826 115 826 minecraft:air
+cmd fill 782 116 782 826 135 804 minecraft:air
+cmd fill 782 116 805 826 135 826 minecraft:air
+cmd fill 792 100 800 794 100 802 minecraft:stone
+cmd fill 806 100 790 806 102 796 minecraft:stone
+cmd kill @e[type=item]
+cmd setblock 790 100 790 tremor:lair_vine[down=true]
+cmd setblock 792 100 791 tremor:lair_vine[down=true]
+cmd setblock 791 100 801 tremor:lair_vine[down=true]
+cmd setblock 793 101 801 tremor:lair_vine[down=true]
+cmd setblock 803 100 793 tremor:lair_vine[down=true]
+cmd setblock 805 101 793 tremor:lair_vine[east=true]
+cmd setblock 798 100 806 tremor:lair_vine[down=true]
+cmd setblock 800 100 807 tremor:lair_vine[down=true]
+cmd setblock 801 100 809 tremor:lair_vine[down=true]
+cmd setblock 803 100 810 tremor:lair_vine[down=true]
+cmd setblock 804 100 812 tremor:lair_vine[down=true]
+cmd setblock 815 100 815 tremor:lair_vine[down=true]
+hud off
+wait 20
+cmd tick sprint 1500
+waitfor 6000 Sprint completed
+wait 20
+cmd tp @s 791 104.5 788.5 facing 791 100 790.8
+wait 30
+screenshot p_
+cmd tp @s 791.5 102.6 789.5 facing 791.6 100 791
+wait 20
+screenshot p_close
+cmd tp @s 790 104 799.5 facing 792 100.5 801.3
+wait 20
+screenshot s_
+cmd tp @s 801.5 103.8 790.5 facing 804.5 100.8 793.3
+wait 20
+screenshot w_
+cmd tp @s 797.5 108 803 facing 801 100 809
+wait 20
+screenshot l_
+cmd tp @s 815.5 104 813 facing 815.5 100 815.5
+wait 20
+screenshot a_
+log --- x: one of the pair taken away, then laid back
+cmd tp @s 791 104.5 788.5 facing 791 100 790.8
+cmd setblock 792 100 791 minecraft:air
+wait 20
+screenshot x_gone
+cmd setblock 792 100 791 tremor:lair_vine[down=true]
+cmd tick sprint 1500
+waitfor 6000 Sprint completed
+wait 20
+screenshot x_back
+quit
