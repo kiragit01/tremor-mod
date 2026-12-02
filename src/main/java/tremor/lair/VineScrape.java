@@ -119,6 +119,9 @@ final class VineScrape {
                 rz -= WebTexels.DZ[s];
             }
             boolean laid = rx != x || ry != y || rz != z;
+            if (laid && WorldLairs.bowlCell(new int[]{x, y, z})) {
+                return 0; // the closing leaves the mouth's bowl open: a block there is a player's, with no web drawn on it
+            }
             Boolean shows = LairWeb.shows(shape, rx, ry, rz, s, laid ? 0 : (now - lair.wonAt) / 24000.0);
             if (shows == null) {
                 return -1;
