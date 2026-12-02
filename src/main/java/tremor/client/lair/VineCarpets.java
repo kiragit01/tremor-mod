@@ -89,8 +89,11 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     private static boolean waysStale = true;
     /** When the ways were last worked out (ns): while carpets keep coming, once a quarter second at most. */
     private static long waysAt = Long.MIN_VALUE / 2;
-    /** The braids each carpet draws (the other carpets' sources), and whether to work them out, for which reach. */
-    private static Map<VineCarpetBlockEntity, List<double[]>> braids = Map.of();
+    /**
+     * The braids each carpet draws (the other carpets' sources, and {@link java.util.Arrays#deepHashCode} of them), and
+     * whether to work them out, for which reach.
+     */
+    private static Map<VineCarpetBlockEntity, Braids> braids = Map.of();
     private static boolean braidsStale = true;
     private static int braidsFor = -1;
     /** How many times the ways were worked out: a face's places along them kept for the latest. */
@@ -193,8 +196,13 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         braidsStale = true;
     }
 
+    /** The braids a carpet draws, and their hash (which braids its strands were worked out with). */
+    private record Braids(List<double[]> to, int hash) {
+        static final Braids NONE = new Braids(List.of(), java.util.Arrays.deepHashCode(new Object[0]));
+    }
+
     /** The braids {@code carpet} draws: to the source of each carpet it braids with that lies higher in the world. */
-    private static List<double[]> braids(Level level, VineCarpetBlockEntity carpet, int reach) {
+    private static Braids braids(Level level, VineCarpetBlockEntity carpet, int reach) {
         if (braidsStale || braidsFor != reach) {
             braidsStale = false;
             braidsFor = reach;
@@ -215,13 +223,59 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                     sources.add(source);
                 }
             }
-            Map<VineCarpetBlockEntity, List<double[]>> out = new IdentityHashMap<>();
+            Map<VineCarpetBlockEntity, List<double[]>> to = new IdentityHashMap<>();
             for (int[] pair : VineTendrils.braids(sources, reach)) {
-                out.computeIfAbsent(laid.get(pair[0]), k -> new ArrayList<>()).add(sources.get(pair[1]));
+                to.computeIfAbsent(laid.get(pair[0]), k -> new ArrayList<>()).add(sources.get(pair[1]));
             }
+            Map<VineCarpetBlockEntity, Braids> out = new IdentityHashMap<>();
+            to.forEach((c, list) -> out.put(c, new Braids(list, java.util.Arrays.deepHashCode(list.toArray()))));
             braids = out;
         }
-        return braids.getOrDefault(carpet, List.of());
+        return braids.getOrDefault(carpet, Braids.NONE);
+    }
+
+    /**
+     * Whether {@code look} no longer fits {@code carpet}: none yet, the server said blocks near it changed, its faces
+     * changed, the reach was set anew, or its braids changed.
+     */
+    private static boolean stale(Level level, VineCarpetBlockEntity carpet, Look look, int reach) {
+        return look == null || look.version != carpet.version() || look.state != carpet.getBlockState()
+                || look.reach != reach || look.braided != braids(level, carpet, reach).hash();
+    }
+
+    /**
+     * {@code carpet}'s look, its strands worked out anew first if they are stale and this frame's budget lets them be
+     * (else the stale one, or null: its turn comes in a frame or two).
+     */
+    private static Look looked(Level level, VineCarpetBlockEntity carpet, int reach) {
+        Look look = carpet.look instanceof Look l ? l : null;
+        if (!stale(level, carpet, look, reach)) {
+            return look;
+        }
+        if (!budgetLeft()) {
+            return look;
+        }
+        long began = System.nanoTime();
+        boolean moved = look != null && look.state != carpet.getBlockState();
+        if (look != null) {
+            look.close();
+        }
+        look = look(level, carpet);
+        carpet.look = look;
+        waysStale = true; // its strands lie anew: the beat's ways along them too
+        braidsStale |= moved; // its faces changed: where its strands come from may have
+        spent += System.nanoTime() - began;
+        return look;
+    }
+
+    /** Whether the budget for working strands out has some left in this window of 16 ms of the clock. */
+    private static boolean budgetLeft() {
+        long now = System.nanoTime();
+        if (now - window > 16_000_000) {
+            window = now;
+            spent = 0;
+        }
+        return spent < BUDGET;
     }
 
     /** The faces of its cell a carpet lies on (Direction ordinals). */
@@ -325,10 +379,10 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
         tremor.core.path.PathMap.Cells open = (x, y, z) -> !level.getBlockState(probe.set(x, y, z)).isSolidRender(level, probe);
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
-        List<double[]> braids = braids(level, carpet, reach);
-        look.braided = java.util.Arrays.deepHashCode(braids.toArray());
+        Braids braids = braids(level, carpet, reach);
+        look.braided = braids.hash();
         VineTendrils.Strands strands = VineTendrils.grow(open, at.getX(), at.getY(), at.getZ(), sides(state), reach,
-                braids);
+                braids.to());
         look.points = strands.points();
         for (VineTendrils.Face f : strands.faces()) {
             Face face = new Face(f, net.minecraft.client.renderer.LevelRenderer.getLightColor(level, cell.set(
@@ -346,27 +400,9 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         if (level == null) {
             return;
         }
-        Look look = carpet.look instanceof Look l ? l : null;
-        if (look == null || look.version != carpet.version() || look.state != carpet.getBlockState()
-                || look.reach != tremor.config.TremorConfig.CLIENT.vineReach.get()
-                || look.braided != java.util.Arrays.deepHashCode(braids(level, carpet, look.reach).toArray())) {
-            long began = System.nanoTime();
-            if (began - window > 16_000_000) {
-                window = began;
-                spent = 0;
-            }
-            if (spent < BUDGET) {
-                if (look != null) {
-                    look.close();
-                }
-                look = look(level, carpet);
-                carpet.look = look;
-                changed(); // its strands lie anew: the beat's ways along them too
-                spent += System.nanoTime() - began;
-            }
-            if (look == null) {
-                return; // its turn comes in a frame or two
-            }
+        Look look = looked(level, carpet, tremor.config.TremorConfig.CLIENT.vineReach.get());
+        if (look == null) {
+            return; // its turn comes in a frame or two
         }
         double now = level.getGameTime() + partialTick;
         // How far out along its strands it has grown (blocks), in steps of 5 ticks: its faces' rectangles made anew as
@@ -606,6 +642,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             return;
         }
         frame++;
+        lookUnseen();
         if (KEPT.isEmpty()) {
             return;
         }
@@ -644,6 +681,33 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         VertexBuffer.unbind();
         solid.clearRenderState();
         KEPT.clear();
+    }
+
+    /**
+     * While a node is in this level, the carpets never drawn (behind the player, past the draw distance, out of sight)
+     * have their strands worked out all the same, within the frame's budget: the beat runs on through them to the carpets
+     * seen. Only those whose chunks round them are here: strands worked out over a chunk not yet come would fall off its
+     * edge.
+     */
+    private static void lookUnseen() {
+        Level level = Minecraft.getInstance().level;
+        boolean node = false;
+        for (var n : NODES) {
+            node |= n.getLevel() == level;
+        }
+        if (level == null || !node) {
+            return;
+        }
+        int reach = tremor.config.TremorConfig.CLIENT.vineReach.get(), r = reach + 2;
+        for (VineCarpetBlockEntity c : LAID) {
+            if (!budgetLeft()) {
+                return;
+            }
+            BlockPos p = c.getBlockPos();
+            if (c.getLevel() == level && level.hasChunksAt(p.getX() - r, p.getZ() - r, p.getX() + r, p.getZ() + r)) {
+                looked(level, c, reach);
+            }
+        }
     }
 
     /**

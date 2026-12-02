@@ -1,0 +1,97 @@
+# The review of the vine carpets, part 1 of 2 (part 2: vine-review-relog.txt, run next on the same world). The lair of
+# vine-scrape.txt (seed 21, mouth 545 101 610), won at once. p_: a block put down in its bowl on a face its vine lies on,
+# the shears on that block's top: no vine (the closing never lays a block in the bowl; before the review the server gave
+# one there, and would again and again on blocks put one over another, its vine dried or not); then the shears on the
+# rock's own face beside it: one vine. The game log says what was scraped ("scrapes the vine off"); the report counts
+# the vines picked up (clear ... 0). q_before_quit: the bowl from one place, to be seen again after the relog.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-review-scrape.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule keepInventory true
+cmd gamerule randomTickSpeed 0
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd effect give @s minecraft:night_vision infinite 0 true
+hud off
+log --- won at once
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 99
+waitfor 1200 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 5
+cmd tp @s 538.5 101 598.5
+wait 600
+cmd clear @s
+cmd tremor worldlair list
+log --- p: a block put down in the bowl on its vine: the shears take nothing off it
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tp @s 543.5 101 608.5
+wait 40
+cmd setblock 544 99 609 minecraft:stone
+wait 5
+cmd item replace entity @s weapon.mainhand with minecraft:shears
+lookat 544.5 100 609.5
+wait 2
+screenshot p_block
+hold use 2
+wait 20
+cmd clear @s tremor:lair_vine 0
+log --- r: the rock's own faces round it: a vine each
+lookat 544.8 99 608.2
+hold use 2
+wait 5
+lookat 543.3 99 609.9
+hold use 2
+wait 5
+lookat 542.2 99 608.6
+hold use 2
+wait 5
+lookat 543.6 99 607.1
+hold use 2
+wait 20
+cmd clear @s tremor:lair_vine 0
+cmd item replace entity @s weapon.mainhand with minecraft:air
+log --- q: the bowl from one place before the relog
+cmd gamemode spectator
+cmd tp @s 541.5 102.5 606.5 facing 544 98.5 609
+wait 40
+still on
+screenshot q_before_quit
+still off
+cmd gamemode creative
+quit
