@@ -36,6 +36,8 @@ public final class VineCarpetBlockEntity extends BlockEntity {
     private int version;
     /** Its clients' drawing of it, kept with it (client only). */
     public Object look;
+    /** Let go with its chunk, not broken: its strands go with it, not dying away (client only). */
+    public boolean unloaded;
 
     public VineCarpetBlockEntity(BlockPos pos, BlockState state) {
         super(TremorBlocks.LAIR_VINE_ENTITY.get(), pos, state);
@@ -66,6 +68,12 @@ public final class VineCarpetBlockEntity extends BlockEntity {
             LAID.computeIfAbsent(level, l -> new Long2ObjectOpenHashMap<>())
                     .computeIfAbsent(SectionPos.asLong(worldPosition), k -> new LongOpenHashSet()).add(worldPosition.asLong());
         }
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        super.onChunkUnloaded();
+        unloaded = true;
     }
 
     @Override
