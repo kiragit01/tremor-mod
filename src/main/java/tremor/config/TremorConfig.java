@@ -1458,9 +1458,9 @@ public final class TremorConfig {
                             "in. Off: only the pack's own water fog. The black inside the oil is laid either way; without",
                             "a shader pack this changes nothing")
                     .translation(KEY + "effects.packWaterFog").define("packWaterFog", false);
-            vineReach = b.comment("How far the lair's vine set down as a carpet grows out over the blocks round it (blocks",
-                            "of way along the open air, round corners and steps); it grows a block in half a minute and",
-                            "thins out to nothing there. Only drawn: 0 keeps it on its own faces")
+            vineReach = b.comment("How far the strands of the lair's vine set down as a carpet crawl out over the blocks",
+                            "round it, like tentacles from where it was set (blocks along them, over the faces as they lie,",
+                            "round corners and steps); thick at it, thinning out. Only drawn: 0 keeps it on its own faces")
                     .translation(KEY + "effects.vineReach").defineInRange("vineReach", 4, 0, 8);
             vineDistance = b.comment("How far off the lair's vine set down as a carpet is drawn (blocks)")
                     .translation(KEY + "effects.vineDistance").defineInRange("vineDistance", 48, 16, 128);

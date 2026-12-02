@@ -1,6 +1,7 @@
 # The vine carpet's web grows out past its own block (the owner, 2026-11-25: «будет вот красивое разростание визуальное,
 # типа вот будет выходить за рамки своей сетки и адаптироваться к окружению. и в конфиг дальность прорисовки лозы можно
-# вывести мб»). A stone yard at noon: carpet A on the floor before three steps, carpet B on the floor and the east face
+# вывести мб»), as tentacles from its source (2026-12-01: «я думал чтобы оно именно как тентакли расползалось от своего
+# источника на ближайшие блоки»). A stone yard at noon: carpet A on the floor before three steps, carpet B on the floor and the east face
 # of a short wall. f0_ as laid, then the server sprinting half a minute at a time (a block of way each): f1_ .. f4_, f6_
 # grown out whole (reach 4): over the steps' sides and tops and edges, up the wall, round the wall's end onto its far
 # side, never through it (w_: the far side, bare behind B). a_: a block set down by A (its strands worked out anew:
@@ -95,4 +96,8 @@ screenshot r_0
 config client:effects.vineReach 4
 wait 20
 screenshot r_4
+log --- t: from above
+cmd tp @s 399.5 108 397.5 facing 399.5 100 398.5
+wait 10
+screenshot t_above
 quit
