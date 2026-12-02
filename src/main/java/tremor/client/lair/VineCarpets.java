@@ -53,10 +53,12 @@ import tremor.core.shape.WebTexels;
  * ({@link VineCarpetBlockEntity#version}), its own faces did or the reach was set anew, a few carpets a frame at
  * most. By a mined node (the owner, 2026-11-25: «короче типа визуально пульсации будут от лазы видны и чем больше заполнен
  * узел, тем сильнее пульсация, а вообще надо подумать как можно понимать что последняя стадия, может как раз благодаря
- * лазе это сделать») the carpets touching it carry its beat on along the carpets touching them ({@link VineSignal}, worked
- * out again only once a carpet or a node came or went): with each beat of the node its light runs out along their
- * strands as a lair's beat runs through its web, at {@link LairVeins#SPEED}, the band lit texel by texel, each strand a
- * little out of step; brighter and fuller the fuller the node (an empty one carries nothing), and as often as it beats.
+ * лазе это сделать») a carpet whose strands come near it carries its beat on to the carpets whose strands come near its
+ * own (2026-12-01: «сигнал от узла или другой лозы принимала на расстоянии блока-двух смотря как визуально она
+ * располагается»; {@link VineSignal}, worked out again only once a carpet's strands or a node came or went): with each
+ * beat of the node its light runs along their strands from where it came in, as a lair's beat runs through its web, at
+ * {@link LairVeins#SPEED}, the band lit texel by texel; brighter and fuller the fuller the node (an empty one carries
+ * nothing), and as often as it beats.
  * At its last stage the vine never goes dark between the beats: its bright strands smoulder in the dim light, breathing,
  * so the last stage is read off it far from the node. Render thread.
  */
@@ -80,8 +82,11 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     private static long window, spent;
     /** As the lair's web: a strand's dark texels keep this much of the flesh's colour; how far off its face it lies. */
     private static final float RIM = 0.55f, LIFT = 0.003f, LIFT_DISTANCE = 16;
-    /** The carpets this client has, for the ways along them (every one loaded). */
+    /** The carpets this client has, for the ways along them (every one loaded)... */
     static final Set<VineCarpetBlockEntity> LAID = Collections.newSetFromMap(new IdentityHashMap<>());
+    /** ...and the nodes. */
+    static final Set<net.minecraft.world.level.block.entity.BlockEntity> NODES =
+            Collections.newSetFromMap(new IdentityHashMap<>());
 
     private final float[] shade = new float[6];
     private final int[] rows = new int[16], rects = new int[4 * 256], lit = new int[3 * 16];
@@ -105,7 +110,18 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         changed();
     }
 
-    /** A carpet or a node came or went: the signals' ways are worked out again before the next is drawn. */
+    /** A node came (set down, or its chunk loaded): the carpets whose strands come near it carry its beat. */
+    public static void nodeCame(net.minecraft.world.level.block.entity.BlockEntity node) {
+        NODES.add(node);
+        changed();
+    }
+
+    public static void nodeGone(net.minecraft.world.level.block.entity.BlockEntity node) {
+        NODES.remove(node);
+        changed();
+    }
+
+    /** A carpet's strands or a node came or went: the signals' ways are worked out again before the next is drawn. */
     public static void changed() {
         waysStale = true;
     }
@@ -115,15 +131,19 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         if (waysStale) {
             waysStale = false;
             waysMade++;
-            java.util.Set<Long> cells = new java.util.HashSet<>();
+            java.util.Map<Long, List<VineTendrils.Point>> strands = new java.util.HashMap<>();
             for (VineCarpetBlockEntity c : LAID) {
-                if (c.getLevel() == level) {
-                    cells.add(LairShape.key(c.getBlockPos().getX(), c.getBlockPos().getY(), c.getBlockPos().getZ()));
+                if (c.getLevel() == level && c.look instanceof Look l) {
+                    strands.put(LairShape.key(c.getBlockPos().getX(), c.getBlockPos().getY(), c.getBlockPos().getZ()), l.points);
                 }
             }
-            BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
-            ways = cells.isEmpty() ? java.util.Map.of()
-                    : VineSignal.ways(cells, (x, y, z) -> level.getBlockState(probe.set(x, y, z)).is(TremorBlocks.NODE.get()));
+            List<Long> nodes = new ArrayList<>();
+            for (var n : NODES) {
+                if (n.getLevel() == level) {
+                    nodes.add(LairShape.key(n.getBlockPos().getX(), n.getBlockPos().getY(), n.getBlockPos().getZ()));
+                }
+            }
+            ways = strands.isEmpty() || nodes.isEmpty() ? java.util.Map.of() : VineSignal.ways(strands, nodes);
         }
         BlockPos p = carpet.getBlockPos();
         return ways.get(LairShape.key(p.getX(), p.getY(), p.getZ()));
@@ -134,6 +154,8 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         final int version, reach;
         final BlockState state;
         final List<Face> faces = new ArrayList<>();
+        /** Points along its strands, for the signal. */
+        List<VineTendrils.Point> points = List.of();
 
         Look(int version, BlockState state, int reach) {
             this.version = version;
@@ -179,7 +201,9 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         int[] sides = java.util.Arrays.stream(Direction.values()).filter(d -> MultifaceBlock.hasFace(state, d))
                 .mapToInt(Direction::ordinal).toArray();
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
-        for (VineTendrils.Face f : VineTendrils.grow(open, at.getX(), at.getY(), at.getZ(), sides, reach).faces()) {
+        VineTendrils.Strands strands = VineTendrils.grow(open, at.getX(), at.getY(), at.getZ(), sides, reach);
+        look.points = strands.points();
+        for (VineTendrils.Face f : strands.faces()) {
             look.faces.add(new Face(f, net.minecraft.client.renderer.LevelRenderer.getLightColor(level, cell.set(
                     f.x + WebTexels.DX[f.side], f.y + WebTexels.DY[f.side], f.z + WebTexels.DZ[f.side]))));
         }
@@ -204,6 +228,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             if (spent < BUDGET) {
                 look = look(level, carpet);
                 carpet.look = look;
+                changed(); // its strands lie anew: the beat's ways along them too
                 spent += System.nanoTime() - began;
             }
             if (look == null) {
@@ -274,7 +299,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     private void beat(VertexConsumer out, PoseStack.Pose pose, Face face, int fx, int fy, int fz, VineSignal.Way signal,
                       int fill, double now, double front, float off) {
         if (face.alongFor != waysMade) {
-            along(face);
+            along(face, signal);
         }
         int period = tremor.core.behavior.TrapRules.beatTicks(fill);
         double perBlock = 20 / LairVeins.SPEED, phase = Math.floorMod(signal.node() * 31, period);
@@ -320,11 +345,17 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         }
     }
 
-    /** How far along past the carpet's own place each texel of the face lies on the signal's way (blocks): its arc. */
-    private static void along(Face face) {
-        face.along = face.web.arc;
+    /**
+     * How far along past where the beat comes into the carpet's strands each texel of the face lies (blocks): along the
+     * strands, back to the source and out again where it is another's.
+     */
+    private static void along(Face face, VineSignal.Way signal) {
+        VineTendrils.Face web = face.web;
+        face.along = new float[web.texels.length];
         float least = Float.MAX_VALUE, most = -Float.MAX_VALUE;
-        for (float a : face.along) {
+        for (int i = 0; i < web.texels.length; i++) {
+            float a = (float) signal.to(web.arc[i], web.base[i], web.root[i]);
+            face.along[i] = a;
             least = Math.min(least, a);
             most = Math.max(most, a);
         }
