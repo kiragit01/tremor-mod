@@ -1,0 +1,174 @@
+# Proof that the node's beat along the vine carpets is drawn the same after its frame-time pass on Forge (the owner,
+# 2026-12-03: «лоза на форге грузит сильно. когда пульсирует вроде»). Every pair is one frame shot twice with the game
+# held still between and through the two shots (still on): <name>_cut as the carpets are drawn now, <name>_whole as they
+# were drawn before the pass (whole on, DepthFilm.whole). The two must be the same pixel for pixel:
+#   python tools/same-frames.py <report>
+# The yard of vine-bench.txt (a node, a line of 30 carpets from it, a patch of 36 out of its reach), grown out, a layer
+# of stone round it over the sea below; the node out of sight in every shot: its texture and the water's run on while
+# the game is held still, the only pixels of a pair that would differ.
+#   a1..a4  the line from above at reach 6, the node full (its last stage: the strands smoulder between the bands)
+#   n1..n3  close by the line's start, looking along it away from the node
+#   h1, h2  the node half full; q1 a quarter full
+#   r1, r2  reach 4, the node full
+#   g1, g2  a carpet laid at the line's end, growing (its strands drawn on the CPU), the beat on it once grown far enough
+#   d1, d2  a carpet of the line broken, dying away
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-same.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule sendCommandFeedback false
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule randomTickSpeed 0
+cmd time set midnight
+cmd weather clear
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+config client:effects.vineReach 6
+cmd execute in minecraft:overworld run tp @s 612.5 118 590.5
+cmd forceload add 590 590 640 624
+wait 60
+waitchunks
+cmd fill 592 90 592 636 99 620 minecraft:stone
+cmd fill 592 100 592 636 120 620 minecraft:air
+cmd fill 560 99 560 680 99 660 minecraft:stone
+cmd kill @e[type=item]
+cmd setblock 600 100 600 tremor:node[fill=4]
+cmd fill 601 100 600 630 100 600 tremor:lair_vine[down=true]
+cmd fill 600 100 612 605 100 617 tremor:lair_vine[down=true]
+hud off
+wait 20
+wait 3000
+cmd tp @s 621.5 112 590.5 facing 621.5 100 603
+wait 60
+log --- the line from above, reach 6, full
+still on
+screenshot a1_cut
+whole on
+screenshot a1_whole
+whole off
+still off
+wait 3
+still on
+screenshot a2_cut
+whole on
+screenshot a2_whole
+whole off
+still off
+wait 5
+still on
+screenshot a3_cut
+whole on
+screenshot a3_whole
+whole off
+still off
+wait 7
+still on
+screenshot a4_cut
+whole on
+screenshot a4_whole
+whole off
+still off
+log --- close by the line's start
+cmd tp @s 606.5 105 598.5 facing 610.5 100 600.5
+wait 40
+still on
+screenshot n1_cut
+whole on
+screenshot n1_whole
+whole off
+still off
+wait 4
+still on
+screenshot n2_cut
+whole on
+screenshot n2_whole
+whole off
+still off
+wait 6
+still on
+screenshot n3_cut
+whole on
+screenshot n3_whole
+whole off
+still off
+log --- half full, a quarter full
+cmd setblock 600 100 600 tremor:node[fill=2]
+wait 60
+still on
+screenshot h1_cut
+whole on
+screenshot h1_whole
+whole off
+still off
+wait 11
+still on
+screenshot h2_cut
+whole on
+screenshot h2_whole
+whole off
+still off
+cmd setblock 600 100 600 tremor:node[fill=1]
+wait 60
+still on
+screenshot q1_cut
+whole on
+screenshot q1_whole
+whole off
+still off
+log --- reach 4, full
+cmd setblock 600 100 600 tremor:node[fill=4]
+config client:effects.vineReach 4
+cmd tp @s 621.5 112 590.5 facing 621.5 100 603
+wait 100
+still on
+screenshot r1_cut
+whole on
+screenshot r1_whole
+whole off
+still off
+wait 5
+still on
+screenshot r2_cut
+whole on
+screenshot r2_whole
+whole off
+still off
+log --- a carpet laid at the line's end, growing
+config client:effects.vineReach 6
+cmd setblock 631 100 600 tremor:lair_vine[down=true]
+cmd tp @s 627.5 105 597.5 facing 631.5 100 600.5
+wait 400
+still on
+screenshot g1_cut
+whole on
+screenshot g1_whole
+whole off
+still off
+wait 300
+still on
+screenshot g2_cut
+whole on
+screenshot g2_whole
+whole off
+still off
+log --- a carpet of the line broken
+cmd tp @s 627.5 104 595.5 facing 625.5 100 600.5
+wait 40
+cmd setblock 625 100 600 minecraft:air
+wait 6
+still on
+screenshot d1_cut
+whole on
+screenshot d1_whole
+whole off
+still off
+wait 8
+still on
+screenshot d2_cut
+whole on
+screenshot d2_whole
+whole off
+still off
+cmd gamerule sendCommandFeedback true
+quit
