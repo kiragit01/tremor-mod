@@ -154,7 +154,7 @@ cmd tremor depth leave
 wait 100
 log --- the belly's shore
 cmd tremor belly ending
-waitfor 900 \[The Belly's Shore\]
+waitfor 900 \[The Ebb\]
 wait 30
 screenshot t_shore
 cmd tremor belly ending leave

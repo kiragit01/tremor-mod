@@ -23,7 +23,7 @@ Everything in detail, with numbers and all the small stuff, is in the [guide](GU
 - **The hollow.** Where it takes you: a dark copy of the place you were taken from. Find its heart and break it before the walls close in. On the way there are things that block the passages, and every time it takes you there are more of them.
 - **Merging and the huge ones.** Tremors that hunt the same player merge into one, bigger and with a longer reach. A huge one doesn't fit into narrow places, so it sends small ones, its police, and scatters sleuths, points of dust that squeak under your feet.
 - **Lairs under the ground.** Rare places deep down: a string of caves with nests of ticks and a heart in the last one. Sneak to the heart, touch it, break the tentacles that hold it, take the node and run while the lair closes behind you.
-- **The trial.** Where a huge one takes you, or a lair that caught you: the wasteland, where a wave of hills chases you to a pool of oil, the Depth, black water with something in it and tunnels where the oil hunts you, and the belly's shore, where the creature gives back what it swallowed.
+- **The trial.** Where a huge one takes you, or a lair that caught you: the wasteland, where a wave of hills chases you to a pool of oil, the Depth, black water with something in it and tunnels where the oil hunts you, and the Ebb, where the creature gives back what it swallowed.
 - **Small creatures.** Listeners it leaves where it lost you, and stalactite crawlers on dark cave ceilings.
 - **Things made from it.** Shards make a seismograph, a geophone, a resonant helmet and boots that muffle your steps. From a lair you carry out a node: with a thumper it becomes a trap for tremors.
 
