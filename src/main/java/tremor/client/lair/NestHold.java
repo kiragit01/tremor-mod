@@ -97,6 +97,12 @@ public final class NestHold {
     private static final double HIDE = 0.7;
     /** Arms over the head (a hair forward of straight up: lying, never into the floor with the sway), a little apart. */
     private static final float ARMS_UP = (float) (0.12 - Math.PI), ARMS_APART = 0.22F;
+    /**
+     * Hung, the body turns about the vertical toward its front facing the player's look as a weight on a rope: pulled
+     * this much a tick per degree off, keeping this share of its speed, at most so fast (degrees a tick); some 2 s round,
+     * a little past and back. Its head turns at most this far from its front (degrees).
+     */
+    private static final double SPIN_PULL = 0.007, SPIN_KEEP = 0.915, SPIN_MOST = 6, HEAD_TURN = 75;
 
     private static final int NONE = 0, CINE = 1, HANG = 2;
 
@@ -111,6 +117,11 @@ public final class NestHold {
     private static int armsOf = -1;
     private static float armsUp;
     private static HumanoidModel.ArmPose rightWas, leftWas;
+    /** Its head: how far turned to look where the player looks (head down), that turn and nod (radians), done once. */
+    private static float headDown, headYaw, headPitch;
+    private static boolean headDone;
+    /** A hung body's turn ({@link #spin}), by entity: {its hold's holdAt, the turn now, a tick before, its speed}. */
+    private static final Map<Integer, double[]> SPINS = new HashMap<>();
 
     /**
      * A body's pose: its feet (world), its facing (degrees, as a body's yaw), how far it is tipped back (degrees:
@@ -249,17 +260,22 @@ public final class NestHold {
      */
     static Pose pose(WorldLairClient.Known known, LairNests.Nest nest, Entity e, double now, float pt, boolean alive) {
         double own = e instanceof LivingEntity l ? Mth.rotLerp(pt, l.yBodyRotO, l.yBodyRot) : e.getYRot();
+        double[] s = SPINS.get(e.getId());
+        double spin = s == null || s[0] != nest.holdAt ? 0 : Mth.lerp(pt, s[2], s[1]);
         return pose(known, nest, Mth.lerp(pt, e.xo, e.getX()), Mth.lerp(pt, e.yo, e.getY()), Mth.lerp(pt, e.zo, e.getZ()), own,
-                now, alive);
+                spin, now, alive);
     }
 
-    /** The same of a body standing at {@code x, y, z} facing {@code own} (degrees) of itself. */
-    static Pose pose(WorldLairClient.Known known, LairNests.Nest nest, double x, double y, double z, double own, double now,
-                     boolean alive) {
+    /**
+     * The same of a body standing at {@code x, y, z} facing {@code own} (degrees) of itself, hung turned {@code spin}
+     * (degrees) about the vertical from the way's facing ({@link #spin}); standing up after the drop it turns to its own.
+     */
+    static Pose pose(WorldLairClient.Known known, LairNests.Nest nest, double x, double y, double z, double own, double spin,
+                     double now, boolean alive) {
         NestDrag d = nest.drag;
         double t = now - nest.holdAt;
         double way = wayYaw(known, nest, d.arc(Math.min(t, d.end())));
-        double yaw = own + Mth.wrapDegrees(way - own) * smooth(t / (NestDrag.COIL + NestDrag.FALL));
+        double yaw = own + Mth.wrapDegrees(way - own) * smooth(t / (NestDrag.COIL + NestDrag.FALL)) + spin;
         double tilt, lift;
         double hung = nest.freeAt >= 0 ? Math.min(now, nest.freeAt) : now;
         double sway = smooth((hung - nest.holdAt - d.hang()) / 20.0);
@@ -279,6 +295,7 @@ public final class NestHold {
                 tilt = 90 * (1 - k);
                 lift = BACK * (1 - k);
                 sway = 0;
+                yaw += Mth.wrapDegrees(own - yaw) * k; // standing, it faces as the game has it once the film ends
             }
         } else if (t < d.end() + NestDrag.GROW) {
             double k = smooth((t - d.off()) / NestDrag.FALL);
@@ -308,8 +325,9 @@ public final class NestHold {
             return null;
         }
         double k = 1 - smooth((now - r.at) / RELEASE);
+        double own = e instanceof LivingEntity l ? Mth.rotLerp(pt, l.yBodyRotO, l.yBodyRot) : e.getYRot();
         return new Pose(Mth.lerp(pt, e.xo, e.getX()), Mth.lerp(pt, e.yo, e.getY()) + r.lift * k, Mth.lerp(pt, e.zo, e.getZ()),
-                r.yaw, r.tilt * k, alive ? r.swayX * k : 0, alive ? r.swayZ * k : 0);
+                own + Mth.wrapDegrees(r.yaw - own) * k, r.tilt * k, alive ? r.swayX * k : 0, alive ? r.swayZ * k : 0);
     }
 
     /** Hold the body: the film's pose instead of vanilla's standing, its legs still and together. */
@@ -340,6 +358,13 @@ public final class NestHold {
             rightWas = m.rightArmPose;
             leftWas = m.leftArmPose;
             m.rightArmPose = m.leftArmPose = HELD.getValue();
+            // Tipped over its back, the body is vanilla's upside-down one turned half round: its head's turn and nod
+            // mirrored, it looks where the player looks (as far as a neck turns), eased in with the lift.
+            headDown = (float) smooth((p.tilt - 90) / 90);
+            headDone = false;
+            headYaw = (float) Math.toRadians(Mth.clamp(Mth.wrapDegrees(p.yaw + 180 - Mth.rotLerp(pt, e.yHeadRotO, e.yHeadRot)),
+                    -HEAD_TURN, HEAD_TURN));
+            headPitch = (float) Math.toRadians(-Mth.lerp(pt, e.xRotO, e.getXRot()));
         }
         if (e == mc.player && mc.gameRenderer.getMainCamera().getPosition().distanceTo(vec(p.at(0, EYE, 0))) < HIDE) {
             m.head.visible = m.hat.visible = m.body.visible = m.jacket.visible = false; // the camera in the head: legs only
@@ -358,6 +383,41 @@ public final class NestHold {
         arm.xRot = Mth.lerp(armsUp, from, ARMS_UP);
         arm.yRot = 0;
         arm.zRot = Mth.lerp(armsUp, 0, right ? -ARMS_APART : ARMS_APART);
+        if (!headDone && headDown > 0) { // once a body: the model set its head from vanilla's numbers just before
+            headDone = true;
+            model.head.yRot = Mth.lerp(headDown, model.head.yRot, headYaw);
+            model.head.xRot = Mth.lerp(headDown, model.head.xRot, headPitch);
+        }
+    }
+
+    /**
+     * Each tick: every hung body turned a step about the vertical toward its front facing where its player looks (a body
+     * tipped over its back faces away from its yaw), as a weight dangling from the tentacles: pulled round, slowing, a
+     * little past and back. Before the hang it stays as the drag left it, through the drop as it was when cut free.
+     */
+    private static void spin(ClientLevel level) {
+        long now = level.getGameTime();
+        for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
+            LairNests.Nest[] nests = LairNests.cached(known);
+            for (int c = 0; nests != null && c < nests.length; c++) {
+                LairNests.Nest nest = nests[c];
+                if (nest == null || nest.phase != MainNest.HOLD || nest.drag == null || nest.way == null
+                        || !(level.getEntity(nest.held) instanceof LivingEntity e)) {
+                    continue;
+                }
+                double[] s = SPINS.get(e.getId());
+                if (s == null || s[0] != nest.holdAt) {
+                    SPINS.put(e.getId(), s = new double[]{nest.holdAt, 0, 0, 0});
+                }
+                s[2] = s[1];
+                if (now - nest.holdAt < nest.drag.hang() || nest.freeAt >= 0 && now >= nest.freeAt) {
+                    continue;
+                }
+                double off = Mth.wrapDegrees(e.getYHeadRot() + 180 - wayYaw(known, nest, nest.drag.to) - s[1]);
+                s[3] = Mth.clamp(s[3] * SPIN_KEEP + off * SPIN_PULL, -SPIN_MOST, SPIN_MOST);
+                s[1] += s[3];
+            }
+        }
     }
 
     private static final java.util.Set<Integer> PUSHED = new java.util.HashSet<>();
@@ -430,6 +490,9 @@ public final class NestHold {
     static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         attackDown = mc.options.keyAttack.isDown();
+        if (mc.level != null && !WorldLairClient.KNOWN.isEmpty()) {
+            spin(mc.level);
+        }
         if (turn != null && mc.player != null) { // probe nestgrab-aim-k: the player's own look turned there smoothly
             double k = 1.0 / turnLeft--;
             mc.player.setYRot((float) (mc.player.getYRot() + Mth.wrapDegrees(turn[0] - mc.player.getYRot()) * k));
@@ -547,7 +610,7 @@ public final class NestHold {
         for (int i = 0; i < n; i++) {
             double[] p = h.nest.way.along(d.arc(Math.min(i, d.end())));
             floors[i] = h.known.y + p[1];
-            poses[i] = pose(h.known, h.nest, h.known.x + p[0], floors[i], h.known.z + p[2], own, h.nest.holdAt + i, false);
+            poses[i] = pose(h.known, h.nest, h.known.x + p[0], floors[i], h.known.z + p[2], own, 0, h.nest.holdAt + i, false);
             for (int k = 0; k < ANGLES; k++) {
                 double th = Math.PI * k / (ANGLES - 1), local = 10 * (1 - room(mc, spot(poses[i], floors[i], th))) + 0.6 * Math.sin(th);
                 double best = Double.MAX_VALUE;
@@ -1081,5 +1144,6 @@ public final class NestHold {
         lastArch = 0;
         RELEASED.clear();
         PUSHED.clear();
+        SPINS.clear();
     }
 }
