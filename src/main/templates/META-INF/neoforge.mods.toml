@@ -8,6 +8,7 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="kiragit01"
 logoFile="tremor_logo.png"
+enumExtensions="META-INF/enumextensions.json"
 description='''The ground itself is listening: a creature under the ground hears every step, merges into ever bigger ones, keeps lairs deep below, and swallows you into the hollow or the trial beyond it.'''
 
 [[dependencies.${mod_id}]]

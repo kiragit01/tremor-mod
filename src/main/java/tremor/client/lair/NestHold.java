@@ -12,18 +12,23 @@ import com.mojang.math.Axis;
 import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.common.asm.enumextension.EnumProxy;
+import net.neoforged.neoforge.client.IArmPoseTransformer;
 import net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
@@ -90,8 +95,22 @@ public final class NestHold {
      * so they go and come aside of the view, never popping in it.
      */
     private static final double HIDE = 0.7;
+    /** Arms over the head (a hair forward of straight up: lying, never into the floor with the sway), a little apart. */
+    private static final float ARMS_UP = (float) (0.12 - Math.PI), ARMS_APART = 0.22F;
 
     private static final int NONE = 0, CINE = 1, HANG = 2;
+
+    /**
+     * The held body's arms: a pose of NeoForge's own, applied in the model's own setting up (no mixin; Forge 1.20.1 has
+     * the same as {@code ArmPose.create}), the vanilla idle sway on top. Set while the body is drawn
+     * ({@link #onRenderPlayerPre}); META-INF/enumextensions.json adds it to the game's arm poses.
+     */
+    public static final EnumProxy<HumanoidModel.ArmPose> HELD = new EnumProxy<>(HumanoidModel.ArmPose.class, false,
+            (IArmPoseTransformer) NestHold::posed);
+    /** The body being drawn with {@link #HELD}: its entity, how far its arms are over its head, the poses vanilla gave. */
+    private static int armsOf = -1;
+    private static float armsUp;
+    private static HumanoidModel.ArmPose rightWas, leftWas;
 
     /**
      * A body's pose: its feet (world), its facing (degrees, as a body's yaw), how far it is tipped back (degrees:
@@ -312,11 +331,33 @@ public final class NestHold {
         stack.mulPose(Axis.YP.rotationDegrees(-(180 - Mth.rotLerp(pt, e.yBodyRotO, e.yBodyRot)))); // vanilla turns it so
         e.walkAnimation.setSpeed(0); // the legs held together: no stride while dragged
         PUSHED.add(e.getId());
+        PlayerModel<?> m = event.getRenderer().getModel();
+        // The arms go over the head as the body falls onto its back (hung head down, they dangle to the floor) and come
+        // down as it stands up.
+        armsUp = (float) (Math.min(p.tilt, 90) / 90);
+        if (armsUp > 0) {
+            armsOf = e.getId();
+            rightWas = m.rightArmPose;
+            leftWas = m.leftArmPose;
+            m.rightArmPose = m.leftArmPose = HELD.getValue();
+        }
         if (e == mc.player && mc.gameRenderer.getMainCamera().getPosition().distanceTo(vec(p.at(0, EYE, 0))) < HIDE) {
-            PlayerModel<?> m = event.getRenderer().getModel(); // the camera in the head: only the legs are drawn
-            m.head.visible = m.hat.visible = m.body.visible = m.jacket.visible = false;
+            m.head.visible = m.hat.visible = m.body.visible = m.jacket.visible = false; // the camera in the head: legs only
             m.leftArm.visible = m.rightArm.visible = m.leftSleeve.visible = m.rightSleeve.visible = false;
         }
+    }
+
+    /** {@link #HELD} on one arm: from where vanilla's own pose (empty or holding something) would have it, over the head. */
+    private static void posed(HumanoidModel<?> model, LivingEntity entity, HumanoidArm side) {
+        if (entity.getId() != armsOf) {
+            return;
+        }
+        boolean right = side == HumanoidArm.RIGHT;
+        ModelPart arm = right ? model.rightArm : model.leftArm;
+        float from = (right ? rightWas : leftWas) == HumanoidModel.ArmPose.ITEM ? arm.xRot * 0.5F - (float) (Math.PI / 10) : arm.xRot;
+        arm.xRot = Mth.lerp(armsUp, from, ARMS_UP);
+        arm.yRot = 0;
+        arm.zRot = Mth.lerp(armsUp, 0, right ? -ARMS_APART : ARMS_APART);
     }
 
     private static final java.util.Set<Integer> PUSHED = new java.util.HashSet<>();
@@ -325,6 +366,7 @@ public final class NestHold {
         if (PUSHED.remove(event.getEntity().getId())) {
             event.getPoseStack().popPose();
         }
+        armsOf = -1;
     }
 
     private static Vec3 vec(double[] p) {
