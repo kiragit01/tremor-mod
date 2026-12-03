@@ -73,7 +73,7 @@ public final class NestHold {
      * {@link #CAM_OUT} from {@link #OUT_EARLY} before the hang. Dropped free, it eases out over {@link #DROP_OUT} and
      * back as the body stands up.
      */
-    private static final int HAND = 4, CLOSE = 12, CAM_IN = 14, CAM_OUT = 16, OUT_EARLY = 2, DROP_OUT = 10;
+    private static final int HAND = 3, CLOSE = 8, CAM_IN = 14, CAM_OUT = 16, OUT_EARLY = 2, DROP_OUT = 10;
     /** Walls in its way: the camera comes nearer the body (and goes back out) at this share of its way a tick at most. */
     private static final double REACH_RATE = 0.06;
     /**
@@ -84,8 +84,12 @@ public final class NestHold {
     private static final double RISE = 2.0;
     /** Let go before the end, the body stands up from where it was and the coil withers over this long (ticks). */
     private static final int RELEASE = 14;
-    /** The camera this near the eyes: the head, body and arms shrink away toward the neck, gone at the nearest (blocks). */
-    private static final double HIDE_NEAR = 0.3, HIDE_OVER = 0.7;
+    /**
+     * The camera this near the eyes: the head, body and arms are not drawn (blocks). The film's camera keeps the
+     * player's own look until it is this far out, and is looking their own way again before it comes back this near,
+     * so they go and come aside of the view, never popping in it.
+     */
+    private static final double HIDE = 0.7;
 
     private static final int NONE = 0, CINE = 1, HANG = 2;
 
@@ -308,38 +312,18 @@ public final class NestHold {
         stack.mulPose(Axis.YP.rotationDegrees(-(180 - Mth.rotLerp(pt, e.yBodyRotO, e.yBodyRot)))); // vanilla turns it so
         e.walkAnimation.setSpeed(0); // the legs held together: no stride while dragged
         PUSHED.add(e.getId());
-        if (e == mc.player) { // the camera at the eyes: all but the legs shrinks away toward the neck, never popping
-            double k = smooth((mc.gameRenderer.getMainCamera().getPosition().distanceTo(vec(p.at(0, EYE, 0))) - HIDE_NEAR)
-                    / HIDE_OVER);
-            if (k < 1) {
-                PlayerModel<?> m = event.getRenderer().getModel();
-                for (net.minecraft.client.model.geom.ModelPart part : upper(m)) {
-                    part.xScale = part.yScale = part.zScale = (float) k;
-                    part.visible &= k > 0.02;
-                }
-                shrunk = true;
-            }
+        if (e == mc.player && mc.gameRenderer.getMainCamera().getPosition().distanceTo(vec(p.at(0, EYE, 0))) < HIDE) {
+            PlayerModel<?> m = event.getRenderer().getModel(); // the camera in the head: only the legs are drawn
+            m.head.visible = m.hat.visible = m.body.visible = m.jacket.visible = false;
+            m.leftArm.visible = m.rightArm.visible = m.leftSleeve.visible = m.rightSleeve.visible = false;
         }
     }
 
     private static final java.util.Set<Integer> PUSHED = new java.util.HashSet<>();
-    /** The local body's upper parts are shrunk this frame (put back after it is drawn). */
-    private static boolean shrunk;
-
-    private static net.minecraft.client.model.geom.ModelPart[] upper(PlayerModel<?> m) {
-        return new net.minecraft.client.model.geom.ModelPart[]{m.head, m.hat, m.body, m.jacket, m.leftArm, m.rightArm,
-                m.leftSleeve, m.rightSleeve};
-    }
 
     static void onRenderPlayerPost(RenderPlayerEvent.Post event) {
         if (PUSHED.remove(event.getEntity().getId())) {
             event.getPoseStack().popPose();
-        }
-        if (shrunk) {
-            shrunk = false;
-            for (net.minecraft.client.model.geom.ModelPart part : upper(event.getRenderer().getModel())) {
-                part.xScale = part.yScale = part.zScale = 1;
-            }
         }
     }
 
@@ -474,10 +458,13 @@ public final class NestHold {
         return w;
     }
 
-    /** The share of the film camera's look turned from the player's own: at the legs as soon as it leaves the eyes. */
+    /**
+     * The share of the film camera's look turned from the player's own: at the grab, down at the legs once it is out of
+     * the head ({@link #HIDE}); else as far as it is out.
+     */
     private static double looks(Held h, double now, double w) {
         double t = h.t(now);
-        return h.nest.freeAt < 0 && t < NestDrag.COIL + CAM_IN ? smooth((t - HAND) / CLOSE) : w;
+        return h.nest.freeAt < 0 && t < NestDrag.COIL + CAM_IN ? smooth((t - HAND - CLOSE / 2.0) / CLOSE) : w * w;
     }
 
     /**
@@ -1019,10 +1006,11 @@ public final class NestHold {
             return "probe: no main nest known";
         }
         double dx = best[0] - p.getX(), dz = best[2] - p.getZ(), n = Math.max(1e-3, Math.hypot(dx, dz));
-        Vec3 mid = new Vec3((p.getX() + best[0]) / 2, p.getEyeY(), (p.getZ() + best[2]) / 2);
+        double k = Math.max(0, n - NestDrag.HANG_OFF) / 2 / n; // halfway between where they stand and where they will hang
+        Vec3 mid = new Vec3(p.getX() + dx * k, p.getEyeY(), p.getZ() + dz * k);
         Vec3 pick = null;
         for (double sign : new double[]{1, -1}) {
-            for (double far = 4.5; far >= 2.5 && pick == null; far -= 0.5) {
+            for (double far = 3; far >= 2 && pick == null; far -= 0.5) {
                 Vec3 at = mid.add(-dz / n * far * sign, 0, dx / n * far * sign);
                 if (mc.level.clip(new ClipContext(mid, at, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, p)).getType()
                         == HitResult.Type.MISS) {
@@ -1031,7 +1019,7 @@ public final class NestHold {
             }
         }
         if (pick == null) {
-            pick = mid.add(-dz / n * 2.5, 0, dx / n * 2.5);
+            pick = mid.add(-dz / n * 2, 0, dx / n * 2);
         }
         watch = new double[]{pick.x, pick.y, pick.z};
         return String.format(java.util.Locale.ROOT, "probe: the film watched from %.1f %.1f %.1f", pick.x, pick.y, pick.z);
