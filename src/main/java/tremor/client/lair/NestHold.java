@@ -302,21 +302,26 @@ public final class NestHold {
         double hung = nest.freeAt >= 0 ? Math.min(now, nest.freeAt) : now;
         double sway = smooth((hung - nest.holdAt - d.hang()) / 20.0);
         if (nest.freeAt >= 0 && now >= nest.freeAt) {
-            double u = now - nest.freeAt;
+            // Falling, its chest comes round to the nest (it faced the look) while its feet go back along the way
+            // (onMovementInput): it tips onto its back with its head where it hung, never into the nest.
+            double u = now - nest.freeAt, turn = Mth.wrapDegrees(180 - spin);
             if (u < NestDrag.DROP_FALL) {
                 double k = smooth(u / NestDrag.DROP_FALL);
                 tilt = 180 - 90 * k;
                 lift = NestDrag.FEET_UP + (BACK - NestDrag.FEET_UP) * k;
                 sway *= 1 - k;
+                yaw += turn * k;
             } else if (u < NestDrag.DROP_FALL + NestDrag.DROP_LIE) {
                 tilt = 90;
                 lift = BACK;
                 sway = 0;
+                yaw += turn;
             } else {
                 double k = smooth((u - NestDrag.DROP_FALL - NestDrag.DROP_LIE) / NestDrag.DROP_STAND);
                 tilt = 90 * (1 - k);
                 lift = BACK * (1 - k);
                 sway = 0;
+                yaw += turn;
                 yaw += Mth.wrapDegrees(own - yaw) * k; // standing, it faces as the game has it once the film ends
             }
         } else if (t < d.end() + NestDrag.GROW) {
@@ -472,7 +477,10 @@ public final class NestHold {
 
     // ---- the held player's own client: the body moved, the camera ----
 
-    /** The drag: the held player's own body moved along the strand's way, feet first, a step up climbed. */
+    /**
+     * The drag: the held player's own body moved along the strand's way, feet first, a step up climbed; dropped free,
+     * its feet go back along the way as it falls onto its back ({@link NestDrag#back}).
+     */
     static void onMovementInput(MovementInputUpdateEvent event) {
         if (!(event.getEntity() instanceof LocalPlayer player)) {
             return;
@@ -481,16 +489,25 @@ public final class NestHold {
         if (h == null) {
             return;
         }
-        double t = h.t(player.level().getGameTime());
+        long now = player.level().getGameTime();
+        double t = h.t(now), arc;
         NestDrag d = h.nest.drag;
-        if (t < d.off() || t > d.end() + 4) {
+        if (h.nest.freeAt >= 0) {
+            if (now < h.nest.freeAt || now > h.nest.freeAt + NestDrag.DROP_FALL + NestDrag.DROP_LIE) {
+                return;
+            }
+            arc = d.to + NestDrag.back(now - h.nest.freeAt + 1);
+        } else if (t >= d.off() && t <= d.end() + 4) {
+            arc = d.arc(t + 1);
+        } else {
             return;
         }
-        double[] p = h.nest.way.along(d.arc(t + 1));
+        double[] p = h.nest.way.along(arc);
         double dx = h.known.x + p[0] - player.getX(), dz = h.known.z + p[2] - player.getZ(), n = Math.hypot(dx, dz);
-        if (n > 0.35) {
-            dx *= 0.35 / n;
-            dz *= 0.35 / n;
+        double most = h.nest.freeAt >= 0 ? 0.6 : 0.35; // the drop's feet keep up with the falling head's swing
+        if (n > most) {
+            dx *= most / n;
+            dz *= most / n;
         }
         double vy = player.getDeltaMovement().y;
         if (player.onGround() && player.horizontalCollision && h.known.y + p[1] > player.getY() + 0.55) {

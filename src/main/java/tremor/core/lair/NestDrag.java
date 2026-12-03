@@ -33,8 +33,13 @@ public final class NestDrag {
      * the closest (4 a second).
      */
     public static final int THROUGH = 24, TOOL = 8, BARE = 3, GAP = 5;
-    /** The player hangs this far from the nest's middle (blocks of the way), their feet this high over the floor. */
-    public static final double HANG_OFF = 1.4, FEET_UP = 3.24;
+    /**
+     * The player hangs this far from the nest's middle (blocks of the way), their feet this high over the floor; cut
+     * free, their feet go back along the way as the body falls, at most this far (blocks), so the head lands where it
+     * hung, clear of the nest, and they lie and stand up on the floor they were dragged over ({@link #back}). The owner,
+     * 2026-12-03: «падает он пока плохо прям в само гнездо».
+     */
+    public static final double HANG_OFF = 1.9, FEET_UP = 3.24, DROP_BACK = 1.6;
 
     /** The feet's arc along the way at the grab and where the drag ends; how long it takes (ticks). */
     public final double from, to;
@@ -115,6 +120,15 @@ public final class NestDrag {
     public static double roll(double tilt, double eyes) {
         double k = Math.max(0, Math.min(1, (tilt - 90) / 90));
         return 180 * k * k * (3 - 2 * k) * Math.max(0, Math.min(1, eyes));
+    }
+
+    /**
+     * How far back along the way from where they hung the feet are {@code u} ticks after the drop: as far as the falling
+     * body's head swings out over them (it tips onto its back over {@link #DROP_FALL}, eased), then lying, still.
+     */
+    public static double back(double u) {
+        double k = Math.max(0, Math.min(1, u / DROP_FALL));
+        return DROP_BACK * Math.sin(Math.PI / 2 * k * k * (3 - 2 * k));
     }
 
     /** How far through ({@link #THROUGH}) a tentacle struck so far {@code hits} is after one more strike, with a tool or not. */

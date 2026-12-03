@@ -87,4 +87,19 @@ class NestDragTest {
             last = roll;
         }
     }
+
+    @Test
+    void droppedTheFeetGoBackAsFarAsTheHeadSwingsOutSoItLandsWhereItHungClearOfTheNest() {
+        assertEquals(0, NestDrag.back(0), 1e-9, "cut free: where they hung");
+        assertEquals(NestDrag.DROP_BACK, NestDrag.back(NestDrag.DROP_FALL), 1e-9, "on the back");
+        assertEquals(NestDrag.DROP_BACK, NestDrag.back(NestDrag.DROP), 1e-9, "lying and standing up there");
+        double last = 0;
+        for (double u = 0; u <= NestDrag.DROP_FALL; u += 0.25) {
+            double back = NestDrag.back(u), k = u / NestDrag.DROP_FALL, eased = k * k * (3 - 2 * k);
+            assertEquals(NestDrag.DROP_BACK * Math.sin(Math.toRadians(180 - 90 * eased)), back, 1e-9, "the head over where it hung");
+            assertTrue(back >= last && back - last < 0.35, "a quarter tick moves the feet " + (back - last));
+            last = back;
+        }
+        assertTrue(NestDrag.HANG_OFF - 0.25 > 1.2, "the head lands off the clump (some 1.2 blocks out)");
+    }
 }
