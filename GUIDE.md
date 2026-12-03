@@ -207,7 +207,7 @@ Not everything ends in the hollow. You go into the trial when:
 - a lair under the ground closes on you;
 - you walk into the middle of a lair's pool and stand there.
 
-It's three places one after another: the wasteland, the Depth and the belly's shore. Where you were taken, a pool of black oil stays in the world.
+It's three places one after another: the wasteland, the Depth and the Ebb. Where you were taken, a pool of black oil stays in the world.
 
 The rules there are harsh. Being taken (by the wave, by the creature of the Depth, by the oil, or drowning) is a real death, with its own death message: you respawn at your spawn point, and what you carried goes into the creature's belly (unless `keepInventory` is on); on your next run it waits for you in the lamp room. A totem of undying still saves you: it's spent as usual and puts you back at the start of the place you were in. Whatever you drop there sinks and goes into the belly too. Your hunger stays full the whole way, so you can always sprint. If you leave the game in the middle, you come back at home, but the run counts as lost.
 
@@ -240,7 +240,7 @@ The route ends at a huge wall of rough dark stone with a hole one block wide, fa
 
 These Depth numbers follow the mod's difficulty: Calm and Normal play the same, Hard and Nightmare are harder.
 
-## The belly's shore
+## The Ebb
 
 The creature gives back what it couldn't digest. You come up a stair onto the shore of a calm pool of oil, with a light hanging over the abyss in its middle.
 
@@ -325,7 +325,7 @@ Besides the geophone, the thumper and the node (above), these are the blocks you
 - The Lair Closes: a lair closes on you and the trial takes you.
 - The Wasteland: the trial takes you, any way.
 - Down into the Depth: reach the Depth.
-- The Belly's Shore: reach the belly's shore.
+- The Ebb: reach the Ebb.
 
 ## Difficulty
 
