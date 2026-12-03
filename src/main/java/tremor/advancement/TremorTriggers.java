@@ -21,8 +21,9 @@ public final class TremorTriggers {
 
     /** A tremor's hill within the reach of its rustle ({@code tremor.entity.TremorManager}): heard or seen. */
     public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> TREMOR_NEAR = moment("tremor_near");
-    /** An Awakening begins on the player: the hollow's hint, before it swallows them. */
-    public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> AWAKENING = moment("awakening");
+    /** The player is in the hollow (the owner, 2026-12-03: only once they are in it); the id stays "awakening" so
+     *  the hollow's advancement already earned stays earned. */
+    public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> HOLLOW = moment("awakening");
     /** The shards' ritual is called for the player. */
     public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> RITUAL = moment("ritual");
     /** In a living lair's ways: the raid's hint, before its heart is touched. */
