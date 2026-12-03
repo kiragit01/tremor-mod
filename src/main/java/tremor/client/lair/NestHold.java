@@ -324,13 +324,13 @@ public final class NestHold {
                 yaw += turn;
                 yaw += Mth.wrapDegrees(own - yaw) * k; // standing, it faces as the game has it once the film ends
             }
-        } else if (t < d.end() + NestDrag.GROW) {
+        } else if (t < d.end() + NestDrag.GROW) { // lying on the ground under it, up over a step behind the feet
             double k = smooth((t - d.off()) / NestDrag.FALL);
-            tilt = 90 * k;
+            tilt = (90 - NestDrag.slope(nest.way, d.arc(Math.min(t, d.end())))) * k;
             lift = BACK * k;
         } else {
             double k = smooth((t - d.end() - NestDrag.GROW) / NestDrag.LIFT);
-            tilt = 90 + 90 * k;
+            tilt = 90 - NestDrag.slope(nest.way, d.to) * (1 - k) + 90 * k;
             lift = BACK + (NestDrag.FEET_UP - BACK) * k;
         }
         if (!alive) {

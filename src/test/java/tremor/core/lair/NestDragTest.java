@@ -102,4 +102,23 @@ class NestDragTest {
         }
         assertTrue(NestDrag.HANG_OFF - 0.25 > 1.2, "the head lands off the clump (some 1.2 blocks out)");
     }
+
+    @Test
+    void lyingTheBodyRisesOverAStepBehindItsFeetSmoothlyAndLiesFlatElsewhere() {
+        PathMap.Cells open = (x, y, z) -> y >= (x >= 5 ? 101 : 100); // a step up a block, 5 out from the nest
+        int[] at = {0, 100, 0};
+        NestStrand.Way way = NestStrand.out(open, at, new int[]{11, 101, 0}, 30, 3);
+        assertEquals(0, NestDrag.slope(way, 1.0), 1e-9, "flat ground, the step far behind");
+        double most = 0, last = NestDrag.slope(way, 0.5);
+        for (double arc = 0.5; arc < way.length() - 3; arc += 0.05) {
+            double slope = NestDrag.slope(way, arc);
+            assertTrue(slope >= -NestDrag.DIP && slope <= NestDrag.RISE, slope + " at " + arc);
+            assertTrue(Math.abs(slope - last) < 6, "a twentieth of a block slides it by " + (slope - last) + " at " + arc);
+            if (way.along(arc)[1] < 100.5) {
+                most = Math.max(most, slope); // the feet on the lower floor, the step behind them
+            }
+            last = slope;
+        }
+        assertTrue(most > 25, "up over the step: " + most);
+    }
 }
