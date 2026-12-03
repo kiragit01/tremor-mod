@@ -376,6 +376,7 @@ public final class LairNests {
                     quads += curls(out, level, known, nest, cam, fleshTex, pos, far <= RIM_FAR);
                 }
                 quads += strand(out, level, known, nest, cam, fleshTex, pos, now);
+                quads += NestGrabMock.draw(out, pose, level, known, nest, cam);
             }
         }
         // The texels' depth bias, as the web's and the knots'; the lumps share it.
@@ -469,7 +470,9 @@ public final class LairNests {
         int n = 0;
         if (nest.strand != null && nest.phase != MainNest.REST) {
             double tip = Math.max(0, nest.tip + nest.rate * Math.max(0, now - nest.told));
-            n += texels(out, level, known, nest.strand, Double.NEGATIVE_INFINITY, tip, cam, sprite, pos);
+            double land = NestGrabMock.land(known, nest, tip); // MOCK: its end lifted off the floor
+            n += texels(out, level, known, nest.strand, Double.NEGATIVE_INFINITY,
+                    Double.isNaN(land) ? tip : Math.min(tip, land + 0.12), cam, sprite, pos);
         }
         if (nest.dying != null) {
             double front = nest.cut + DIE * (now - nest.cutAt);
