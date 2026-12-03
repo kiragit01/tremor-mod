@@ -88,6 +88,15 @@ public final class LairNests {
         Strand dying;
         double cut, cutEnd;
         long cutAt = Long.MIN_VALUE;
+        /**
+         * Whom it holds (an entity id; -1: none) since {@code holdAt} and the film of it ({@link NestHold}), its
+         * tentacles struck so far, when the last went through (-1: not yet); when this client saw each go through and
+         * last saw each struck (-1: not yet).
+         */
+        int held = -1, hits;
+        long holdAt = Long.MIN_VALUE, freeAt = -1;
+        tremor.core.lair.NestDrag drag;
+        final double[] cutSeen = new double[tremor.core.lair.NestDrag.TENTACLES], hitSeen = new double[tremor.core.lair.NestDrag.TENTACLES];
 
         Nest(LairShape shape, long lairSeed, int cave, int look) {
             this.cave = cave;
@@ -174,6 +183,11 @@ public final class LairNests {
         });
     }
 
+    /** The main nests of {@code known} if this client has worked them out (null: not yet). */
+    static Nest[] cached(WorldLairClient.Known known) {
+        return NESTS.get(known);
+    }
+
     /**
      * The server tells of a main nest's strand ({@code tremor.lair.MainNests}): its way worked out anew when the sounds it
      * was sent to changed (the same as there, from the lair's shape); a new cut keeps the strand as it lay, its part from
@@ -203,6 +217,27 @@ public final class LairNests {
             // Told of it late (come near after): what is left of it then.
             nest.dying = level.getGameTime() - p.cutAt() > (p.cutEnd() - p.cut() + WITHER) / DIE ? null : nest.strand;
         }
+        NestHold.told(known, nest, p.held(), p.phase());
+        if (p.phase() == MainNest.HOLD && p.holdAt() != nest.holdAt && nest.way != null) {
+            nest.drag = new tremor.core.lair.NestDrag(p.tip(), tremor.core.lair.NestDrag.hangArc(nest.way, nest.at, p.tip()));
+            nest.hits = 0;
+            java.util.Arrays.fill(nest.cutSeen, -1);
+            java.util.Arrays.fill(nest.hitSeen, -1);
+        }
+        double now = level.getGameTime();
+        for (int k = 0; k < tremor.core.lair.NestDrag.TENTACLES; k++) {
+            int was = tremor.core.lair.NestDrag.hits(nest.hits, k), is = tremor.core.lair.NestDrag.hits(p.hits(), k);
+            if (p.phase() == MainNest.HOLD && is > was) {
+                nest.hitSeen[k] = now;
+                if (is >= tremor.core.lair.NestDrag.THROUGH && nest.cutSeen[k] < 0) {
+                    nest.cutSeen[k] = now;
+                }
+            }
+        }
+        nest.held = p.held();
+        nest.holdAt = p.holdAt();
+        nest.hits = p.hits();
+        nest.freeAt = p.freeAt();
         nest.phase = p.phase();
         nest.tip = p.tip();
         nest.told = p.at();
@@ -366,17 +401,19 @@ public final class LairNests {
                 double mx = known.x + nest.at[0] + 0.5, my = known.y + nest.at[1], mz = known.z + nest.at[2] + 0.5;
                 double far = Math.sqrt((mx - cam.x) * (mx - cam.x) + (my - cam.y) * (my - cam.y) + (mz - cam.z) * (mz - cam.z));
                 pos.set(known.x + nest.at[0], known.y + nest.at[1], known.z + nest.at[2]);
-                if (far > FAR || !event.getFrustum().isVisible(new AABB(mx - 4, my - 1, mz - 4, mx + 4, my + 3, mz + 4))
-                        || !level.isLoaded(pos) || level.getBlockState(pos).isSolidRender(level, pos)) {
-                    continue; // far, out of sight, or its cave filled (a closing)
+                if (far > FAR || !level.isLoaded(pos) || level.getBlockState(pos).isSolidRender(level, pos)) {
+                    continue; // far, or its cave filled (a closing)
                 }
-                int light = LevelRenderer.getLightColor(level, pos);
-                quads += clump(out, pose, mc, nest, mx, my, mz, now, light, cam);
-                if (far <= STRANDS_FAR) {
-                    quads += curls(out, level, known, nest, cam, fleshTex, pos, far <= RIM_FAR);
+                if (event.getFrustum().isVisible(new AABB(mx - 4, my - 1, mz - 4, mx + 4, my + 3, mz + 4))) {
+                    int light = LevelRenderer.getLightColor(level, pos);
+                    quads += clump(out, pose, mc, nest, mx, my, mz, now, light, cam);
+                    if (far <= STRANDS_FAR) {
+                        quads += curls(out, level, known, nest, cam, fleshTex, pos, far <= RIM_FAR);
+                    }
                 }
+                // Its strand and whoever it holds may lie out of sight of the clump (the camera on them alone).
                 quads += strand(out, level, known, nest, cam, fleshTex, pos, now);
-                quads += NestGrabMock.draw(out, pose, level, known, nest, cam);
+                quads += NestHold.draw(out, pose, level, known, nest, cam, now);
             }
         }
         // The texels' depth bias, as the web's and the knots'; the lumps share it.
@@ -469,10 +506,9 @@ public final class LairNests {
                               TextureAtlasSprite sprite, BlockPos.MutableBlockPos pos, double now) {
         int n = 0;
         if (nest.strand != null && nest.phase != MainNest.REST) {
-            double tip = Math.max(0, nest.tip + nest.rate * Math.max(0, now - nest.told));
-            double land = NestGrabMock.land(known, nest, tip); // MOCK: its end lifted off the floor
-            n += texels(out, level, known, nest.strand, Double.NEGATIVE_INFINITY,
-                    Double.isNaN(land) ? tip : Math.min(tip, land + 0.12), cam, sprite, pos);
+            double tip = nest.phase == MainNest.HOLD && nest.drag != null ? NestHold.flatTip(nest, now) // its end lifted off
+                    : Math.max(0, nest.tip + nest.rate * Math.max(0, now - nest.told));
+            n += texels(out, level, known, nest.strand, Double.NEGATIVE_INFINITY, tip, cam, sprite, pos);
         }
         if (nest.dying != null) {
             double front = nest.cut + DIE * (now - nest.cutAt);

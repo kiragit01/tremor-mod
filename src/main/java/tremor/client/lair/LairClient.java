@@ -75,6 +75,16 @@ public final class LairClient {
         game.addListener(LairKnots::onRenderLevelStage);
         game.addListener(LairNests::onRenderLevelStage); // the caves' main nests
         game.addListener(LairNests::onPlayerTickPost); // their clumps keep the player off
+        // A main nest's strand takes a player as a film: their body drawn in it, moved along it, its camera, the strikes.
+        game.addListener(NestHold::onRenderPlayerPre);
+        game.addListener(NestHold::onRenderPlayerPost);
+        game.addListener(NestHold::onMovementInput);
+        game.addListener(NestHold::onClientTick);
+        game.addListener(net.neoforged.bus.api.EventPriority.HIGH, NestHold::onCameraAngles); // others' shakes on top
+        game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, NestHold::onCameraDistance); // after the autotest's
+        game.addListener(NestHold::onRenderLevelStage);
+        game.addListener(NestHold::onInteraction);
+        game.addListener(NestHold::onRenderHand);
         game.addListener(AvalancheClient::onClientTick);
         game.addListener(AvalancheClient::onCameraAngles);
         game.addListener(GripTouch::onPlayerTickPost);
@@ -115,6 +125,7 @@ public final class LairClient {
         WorldLairClient.forget();
         AvalancheClient.forget();
         MendVines.forget();
+        NestHold.reset();
         sinking = false;
     }
 

@@ -68,6 +68,14 @@ public final class NestStrand {
             return new double[]{w.px, w.py, w.pz};
         }
 
+        /** Where it lies {@code arc} blocks along, between its samples (a thing drawn along it moves smoothly). */
+        public double[] along(double arc) {
+            double i = Math.max(0, Math.min(at.size() - 1, arc / STEP));
+            VineTendrils.Walker a = at.get((int) Math.floor(i)), b = at.get((int) Math.ceil(i));
+            double k = i - Math.floor(i);
+            return new double[]{a.px + (b.px - a.px) * k, a.py + (b.py - a.py) * k, a.pz + (b.pz - a.pz) * k};
+        }
+
         /** The face sample {@code i} lies on: {x, y, z, side}. */
         public int[] face(int i) {
             VineTendrils.Walker w = at.get(i);

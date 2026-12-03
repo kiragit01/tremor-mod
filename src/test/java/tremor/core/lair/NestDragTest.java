@@ -1,0 +1,75 @@
+package tremor.core.lair;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+import tremor.core.path.PathMap;
+import tremor.core.shape.NestStrand;
+
+class NestDragTest {
+    @Test
+    void theFeetGoFromTheGrabToTheHangEasedInAndOutNeverFasterThanThePace() {
+        for (double[] c : new double[][]{{9, 1.4}, {3.4, 1.4}, {1.9, 1.4}, {1.4, 1.4}}) {
+            NestDrag d = new NestDrag(c[0], c[1]);
+            assertEquals(c[0], d.arc(0), 1e-9);
+            assertEquals(c[0], d.arc(NestDrag.COIL), 1e-9, "still while it coils");
+            assertEquals(c[1], d.arc(d.end()), 1e-9, "at the nest when the drag ends");
+            assertEquals(c[1], d.arc(d.hang() + 500), 1e-9);
+            double before = d.arc(NestDrag.COIL);
+            for (double t = NestDrag.COIL + 0.25; t <= d.end() + 1; t += 0.25) {
+                double now = d.arc(t), speed = (before - now) / 0.25;
+                assertTrue(speed >= -1e-9 && speed <= NestDrag.PACE + 1e-9, "speed " + speed + " at " + t + " of " + c[0]);
+                before = now;
+            }
+            // Eased: its first and last tick barely move it.
+            assertTrue(d.from - d.arc(NestDrag.COIL + 1) <= NestDrag.PACE / 4 + 1e-9);
+            assertTrue(d.arc(d.end() - 1) - d.to <= NestDrag.PACE / 4 + 1e-9);
+        }
+        NestDrag long9 = new NestDrag(9, 1.4);
+        assertEquals((int) Math.ceil(7.6 / NestDrag.PACE + NestDrag.EASE), long9.drag, "7.6 blocks at 2.5 a second");
+        assertEquals(0, new NestDrag(1.0, 1.4).drag, "grabbed nearer than the hang: no drag");
+    }
+
+    @Test
+    void itEndsTheFirstPointOfTheWayFarEnoughFromTheNest() {
+        PathMap.Cells open = (x, y, z) -> y >= 100;
+        int[] at = {0, 100, 0};
+        NestStrand.Way way = NestStrand.out(open, at, new int[]{8, 100, 0}, 20, 3);
+        double arc = NestDrag.hangArc(way, at, way.length());
+        double[] p = way.point(arc);
+        assertTrue(Math.hypot(p[0] - 0.5, p[2] - 0.5) >= NestDrag.HANG_OFF);
+        assertTrue(Math.hypot(way.point(arc - NestStrand.STEP)[0] - 0.5, way.point(arc - NestStrand.STEP)[2] - 0.5)
+                < NestDrag.HANG_OFF, "the first such");
+        assertEquals(0.8, NestDrag.hangArc(way, at, 0.8), 1e-9, "not out so far: where its tip is");
+    }
+
+    @Test
+    void shearsASwordOrAnAxeCutFreeInTimeABareHandHardly() {
+        int tool = 0, bare = 0, toolStrikes = 0, bareStrikes = 0;
+        while (!NestDrag.free(tool)) {
+            int k = 0;
+            while (NestDrag.hits(tool, k) >= NestDrag.THROUGH) {
+                k++;
+            }
+            tool = NestDrag.hits(tool, k, NestDrag.strike(NestDrag.hits(tool, k), true));
+            toolStrikes++;
+        }
+        while (!NestDrag.free(bare)) {
+            int k = 0;
+            while (NestDrag.hits(bare, k) >= NestDrag.THROUGH) {
+                k++;
+            }
+            bare = NestDrag.hits(bare, k, NestDrag.strike(NestDrag.hits(bare, k), false));
+            bareStrikes++;
+        }
+        assertEquals(9, toolStrikes, "three each");
+        assertEquals(24, bareStrikes, "eight each");
+        // Struck as fast as they count: shears in under half the time, a bare hand only just, never with a miss.
+        int toolTicks = (toolStrikes - 1) * NestDrag.GAP, bareTicks = (bareStrikes - 1) * NestDrag.GAP;
+        assertTrue(toolTicks <= NestDrag.WAKE / 2, toolTicks + " ticks");
+        assertTrue(bareTicks > NestDrag.WAKE - 2 * NestDrag.GAP && bareTicks + 10 > NestDrag.WAKE, bareTicks + " ticks");
+        assertFalse(NestDrag.free(NestDrag.hits(0, 0, NestDrag.THROUGH)), "one through of three");
+    }
+}

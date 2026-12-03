@@ -352,8 +352,8 @@ public final class ProbeTool {
                     tremor.client.lair.WorldLairClient.layVeinsAgain();
                     return "probe: the web over the faces' edges " + (what.endsWith("off") ? "off" : "on");
                 }
-                if (what.startsWith("nestgrab-")) { // MOCK: a strand's end coiled round the held player's legs
-                    return tremor.client.lair.NestGrabMock.dev(what.substring("nestgrab-".length()));
+                if (what.startsWith("nestgrab-")) { // a camera standing still a few blocks off for the film of the vine's grab
+                    return tremor.client.lair.NestHold.dev(what.substring("nestgrab-".length()));
                 }
                 if (what.startsWith("nest-")) { // the caves' main nests, their looks to choose from
                     return tremor.client.lair.LairNests.dev(what.substring("nest-".length()));

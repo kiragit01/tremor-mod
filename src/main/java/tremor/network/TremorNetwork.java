@@ -13,8 +13,9 @@ public final class TremorNetwork {
     // walls and roofs too); 54: a membrane's look may carry the seam's old test look (Membrane.STEPPED); 55: one sleuths'
     // word a tick to each player for all of them, packed small (Compact); 56: the lair payload's MEND kind, a block a
     // world lair mends (the clients draw its vines); 57: the faces of a won world lair's web the shears took off (vine);
-    // 58: the strand of a lair cave's main nest (nest)
-    private static final String PROTOCOL = "58";
+    // 58: the strand of a lair cave's main nest (nest); 59: who it holds, its tentacles struck (nest), a stroke at one
+    // (nest_strike)
+    private static final String PROTOCOL = "59";
 
     private TremorNetwork() {
     }
@@ -64,6 +65,9 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.lair.WorldLairClient.acceptScraped(payload));
         registrar.playToClient(TremorNestPayload.TYPE, TremorNestPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.lair.LairNests.accept(payload));
+        registrar.playToServer(TremorNestStrikePayload.TYPE, TremorNestStrikePayload.STREAM_CODEC,
+                (payload, context) -> tremor.lair.MainNests.strike((net.minecraft.server.level.ServerPlayer) context.player(),
+                        payload.id(), payload.cave(), payload.tentacle()));
         registrar.playToClient(TremorCuePayload.TYPE, TremorCuePayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.sound.TrialSounds.accept(payload));
         registrar.playToClient(TremorDebugPayload.TYPE, TremorDebugPayload.STREAM_CODEC,

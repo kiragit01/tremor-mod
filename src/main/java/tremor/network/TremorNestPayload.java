@@ -12,10 +12,13 @@ import tremor.Tremor;
  * ({@code phase}), its tip {@code tip} blocks out at game time {@code at}, going out or back {@code rate} blocks a tick
  * from then; the sounds it was sent to, each {x, y, z, the sample of its way it set out from} (its way follows from
  * them and the lair's shape, worked out the same on the client); the part cut off it last, from {@code cut} to
- * {@code cutEnd} blocks out at {@code cutAt} (cut below 0: none).
+ * {@code cutEnd} blocks out at {@code cutAt} (cut below 0: none); the player it holds ({@code held}, an entity id; -1:
+ * none) since {@code holdAt} (its tip then {@code tip}), its tentacles struck so far ({@code hits}, 8 bits each) and
+ * when the last went through ({@code freeAt}; -1: not yet).
  */
 public record TremorNestPayload(int id, int cave, int phase, float tip, long at, float rate, int[] legs, float cut,
-                                float cutEnd, long cutAt) implements CustomPacketPayload {
+                                float cutEnd, long cutAt, int held, long holdAt, int hits, long freeAt)
+        implements CustomPacketPayload {
     /** No more legs than this are told (the server keeps fewer). */
     public static final int MOST = 64;
 
@@ -39,6 +42,10 @@ public record TremorNestPayload(int id, int cave, int phase, float tip, long at,
         buf.writeFloat(cut);
         buf.writeFloat(cutEnd);
         buf.writeLong(cutAt);
+        buf.writeVarInt(held);
+        buf.writeLong(holdAt);
+        buf.writeInt(hits);
+        buf.writeLong(freeAt);
     }
 
     private static TremorNestPayload read(FriendlyByteBuf buf) {
@@ -54,7 +61,8 @@ public record TremorNestPayload(int id, int cave, int phase, float tip, long at,
         for (int i = 0; i < n; i++) {
             legs[i] = buf.readInt();
         }
-        return new TremorNestPayload(id, cave, phase, tip, at, rate, legs, buf.readFloat(), buf.readFloat(), buf.readLong());
+        return new TremorNestPayload(id, cave, phase, tip, at, rate, legs, buf.readFloat(), buf.readFloat(), buf.readLong(),
+                buf.readVarInt(), buf.readLong(), buf.readInt(), buf.readLong());
     }
 
     @Override

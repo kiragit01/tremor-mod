@@ -3717,7 +3717,8 @@ public final class WorldLairs {
      */
     public static void vibration(ServerLevel level, tremor.hearing.Vibration vibration, ServerPlayer player) {
         Map<Integer, Live> lives = LIVE.get(level.dimension());
-        if (lives == null || vibration.mob() || player != null && (player.isSpectator() || player.isCreative())) {
+        if (lives == null || vibration.mob() || player != null && (player.isSpectator() || player.isCreative()
+                || MainNests.holds(level, player))) {
             return;
         }
         long now = level.getGameTime();
@@ -3951,7 +3952,10 @@ public final class WorldLairs {
                         .then(Commands.literal("cave").then(Commands.argument("n", IntegerArgumentType.integer(1, 8))
                                 .executes(ctx -> go(ctx, "cave", IntegerArgumentType.getInteger(ctx, "n")))))
                         .then(Commands.literal("nest").then(Commands.argument("n", IntegerArgumentType.integer(1, 8))
-                                .executes(ctx -> go(ctx, "nest", IntegerArgumentType.getInteger(ctx, "n")))))
+                                .executes(ctx -> go(ctx, "nest", IntegerArgumentType.getInteger(ctx, "n")))
+                                .then(Commands.argument("far", IntegerArgumentType.integer(2, 12)) // blocks before it
+                                        .executes(ctx -> go(ctx, "nest", IntegerArgumentType.getInteger(ctx, "n")
+                                                + 100 * IntegerArgumentType.getInteger(ctx, "far"))))))
                         .then(Commands.literal("cache").then(Commands.argument("n", IntegerArgumentType.integer(1, 8))
                                 .executes(ctx -> go(ctx, "cache", IntegerArgumentType.getInteger(ctx, "n")))))
                         .then(Commands.literal("knot").then(Commands.argument("n", IntegerArgumentType.integer(1, 64))
@@ -4201,7 +4205,10 @@ public final class WorldLairs {
                 lz = lair.z + cave.z + 0.5;
             }
             case "nest" -> {
-                // On the way into cave n, the point of it nearest 3 blocks before its main nest, facing the nest.
+                // On the way into cave n, the point of it nearest 3 blocks (or far: n's hundreds) before its main nest,
+                // facing the nest.
+                int far = n >= 100 ? n / 100 : 3;
+                n %= 100;
                 LairShape.Chamber cave = shape.chambers.get(Math.min(n, shape.chambers.size()) - 1);
                 int[] nest = tremor.core.lair.MainNest.at(shape, Math.min(n, shape.chambers.size()) - 1);
                 if (nest == null) {
@@ -4211,7 +4218,7 @@ public final class WorldLairs {
                 double[] p = shape.route.get(cave.first);
                 for (int i = cave.first; i <= cave.last; i++) {
                     double[] q = shape.route.get(i);
-                    if (Math.abs(Math.hypot(q[0] - nest[0], q[2] - nest[2]) - 3) < Math.abs(Math.hypot(p[0] - nest[0], p[2] - nest[2]) - 3)) {
+                    if (Math.abs(Math.hypot(q[0] - nest[0], q[2] - nest[2]) - far) < Math.abs(Math.hypot(p[0] - nest[0], p[2] - nest[2]) - far)) {
                         p = q;
                     }
                     if (Math.hypot(q[0] - nest[0], q[2] - nest[2]) < 1.5) {
