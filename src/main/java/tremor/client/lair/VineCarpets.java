@@ -565,12 +565,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             }
         }
         net.minecraft.client.renderer.culling.Frustum frustum = Minecraft.getInstance().levelRenderer.getFrustum();
-        int period = signal == null ? 0 : period(fill);
-        boolean asBefore = tremor.core.depth.DepthFilm.whole; // a film's check: every face looked at, as before
         for (Face face : look.faces) {
-            if (kept && !asBefore && sortedAlong(face, signal) && !banded(face, signal, period, now)) {
-                continue; // its strands from the video card, and no band on it now: nothing to lay
-            }
             int s = face.web.side, fx = face.web.x - at.getX(), fy = face.web.y - at.getY(), fz = face.web.z - at.getZ();
             float off = off(face, at, tx, ty, tz, frustum, lift);
             if (Float.isNaN(off)) {
@@ -718,6 +713,9 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
      */
     private void beat(VertexConsumer out, PoseStack.Pose pose, Face face, int fx, int fy, int fz, VineSignal.Way signal,
                       int fill, double now, double front, float off, boolean kept, float top, TextureAtlasSprite[] looks) {
+        if (!signal.equals(face.alongFor)) {
+            along(face, signal);
+        }
         int period = period(fill);
         double perBlock = 20 / LairVeins.SPEED, phase = Math.floorMod(signal.node() * 31, period);
         boolean last = fill >= tremor.core.behavior.TrapRules.STAGES;
@@ -730,10 +728,8 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                 quad(out, face.bright, i, LightTexture.FULL_BRIGHT, colour, looks[1]);
             }
         }
-        if (!sortedAlong(face, signal)) {
-            along(face, signal);
-        }
-        if (!banded(face, signal, period, now)) {
+        double since = Mth.positiveModulo(now - (signal.way() + face.least) * perBlock - phase, period);
+        if (since * LairVeins.SPEED / 20 > TAIL + (face.most - face.least)) {
             return; // no band on it now
         }
         int any = 0; // which looks have texels lit (the rows of those not are naught: rects clears those it reads)
@@ -774,28 +770,6 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                 quad(out, rects, 4 * k, LightTexture.FULL_BRIGHT, colour, looks[look]);
             }
         }
-    }
-
-    /**
-     * Whether {@code face}'s texels are sorted along {@code signal}'s way ({@link #along}); a way worked out anew the same
-     * is taken for it, so that the frames after see it at a glance.
-     */
-    private static boolean sortedAlong(Face face, VineSignal.Way signal) {
-        if (face.alongFor == signal) {
-            return true;
-        }
-        if (!signal.equals(face.alongFor)) {
-            return false;
-        }
-        face.alongFor = signal;
-        return true;
-    }
-
-    /** Whether a band of the beat {@code period} ticks apart is on {@code face} now (its texels sorted along its way). */
-    private static boolean banded(Face face, VineSignal.Way signal, int period, double now) {
-        double since = Mth.positiveModulo(now - (signal.way() + face.least) * (20 / LairVeins.SPEED)
-                - Math.floorMod(signal.node() * 31, period), period);
-        return since * LairVeins.SPEED / 20 <= TAIL + (face.most - face.least);
     }
 
     /** The first of {@code sorted} over {@code least}. */
