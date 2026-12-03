@@ -22,6 +22,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
@@ -135,9 +136,12 @@ public final class NestHold {
     private static int armsOf = -1;
     private static float armsUp;
     private static HumanoidModel.ArmPose rightWas, leftWas;
-    /** Its head: how far turned to look where the player looks (head down), that turn and nod (radians), done once. */
-    private static float headDown, headYaw, headPitch;
-    private static boolean headDone;
+    /**
+     * Its head: how far turned to look where the player looks (head down), that turn and nod (radians); the time of its
+     * strike's swing (0..1, 0: none), taken from the model's own; both done once a body.
+     */
+    private static float headDown, headYaw, headPitch, swing;
+    private static boolean done;
     /** A hung body's turn ({@link #spin}), by entity: {its hold's holdAt, the turn now, a tick before, its speed}. */
     private static final Map<Integer, double[]> SPINS = new HashMap<>();
 
@@ -379,7 +383,7 @@ public final class NestHold {
             // Tipped over its back, the body is vanilla's upside-down one turned half round: its head's turn and nod
             // mirrored, it looks where the player looks (as far as a neck turns), eased in with the lift.
             headDown = (float) smooth((p.tilt - 90) / 90);
-            headDone = false;
+            done = false;
             headYaw = (float) Math.toRadians(Mth.clamp(Mth.wrapDegrees(p.yaw + 180 - Mth.rotLerp(pt, e.yHeadRotO, e.yHeadRot)),
                     -HEAD_TURN, HEAD_TURN));
             headPitch = (float) Math.toRadians(-Mth.lerp(pt, e.xRotO, e.getXRot()));
@@ -390,10 +394,22 @@ public final class NestHold {
         }
     }
 
-    /** {@link #HELD} on one arm: from where vanilla's own pose (empty or holding something) would have it, over the head. */
+    /**
+     * {@link #HELD} on one arm: from where vanilla's own pose (empty or holding something) would have it, over the head.
+     * A strike swings the striking arm from there forward and up at where the player looks (hung: at the tentacle above,
+     * at the feet), out quick and back slow as vanilla's swing; vanilla's own is left out, it would carry the arm on past
+     * the head. The owner, 2026-12-03: «почему-то удары рукой у него идут будто он рукой бьёт в другую сторону».
+     */
     private static void posed(HumanoidModel<?> model, LivingEntity entity, HumanoidArm side) {
         if (entity.getId() != armsOf) {
             return;
+        }
+        if (!done) { // once a body: the model set its head from vanilla's numbers and took the swing's time just before
+            done = true;
+            swing = model.attackTime;
+            model.attackTime = 0;
+            model.head.yRot = Mth.lerp(headDown, model.head.yRot, headYaw);
+            model.head.xRot = Mth.lerp(headDown, model.head.xRot, headPitch);
         }
         boolean right = side == HumanoidArm.RIGHT;
         ModelPart arm = right ? model.rightArm : model.leftArm;
@@ -401,10 +417,13 @@ public final class NestHold {
         arm.xRot = Mth.lerp(armsUp, from, ARMS_UP);
         arm.yRot = 0;
         arm.zRot = Mth.lerp(armsUp, 0, right ? -ARMS_APART : ARMS_APART);
-        if (!headDone && headDown > 0) { // once a body: the model set its head from vanilla's numbers just before
-            headDone = true;
-            model.head.yRot = Mth.lerp(headDown, model.head.yRot, headYaw);
-            model.head.xRot = Mth.lerp(headDown, model.head.xRot, headPitch);
+        HumanoidArm striking = entity.swingingArm == InteractionHand.OFF_HAND ? entity.getMainArm().getOpposite() : entity.getMainArm();
+        if (swing > 0 && side == striking) {
+            float back = 1 - swing, out = Mth.sin((1 - back * back * back * back) * (float) Math.PI);
+            // Out from the body's front, as far up and round as the player looks (lying: straight up off the chest).
+            arm.xRot = Mth.lerp(out, arm.xRot, (float) (-Math.PI / 2) + headDown * headPitch);
+            arm.yRot = out * headDown * headYaw;
+            arm.zRot = Mth.lerp(out, arm.zRot, 0);
         }
     }
 
