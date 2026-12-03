@@ -6,8 +6,8 @@
 # every tick; the thing gone): its end rises and coils round both legs, the hand sinks, the camera eases out low and
 # aside, the body falls on its back and is dragged feet first to the nest, three tentacles rise and hang it head down by
 # the feet, the view eases back to the player's own eyes, hung; they look up at each tentacle in turn and strike it
-# three times with the shears; the last through, they drop onto their back and stand up. At /tick rate 4: docs GIF at
-# 100 ms a frame.
+# three times with the shears; the last through, they drop onto their back and stand up, then look down at their feet,
+# where the struck tentacles' pieces lie drying until they die away. At /tick rate 4: docs GIF at 100 ms a frame.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nestdrag-film.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
@@ -85,6 +85,8 @@ hold attack 1
 wait 4
 hold attack 1
 waitfor 60 worldlair: NEST FREE
+wait 40
+pitch 60
 wait 44
 every 0 g_
 cmd tick rate 20

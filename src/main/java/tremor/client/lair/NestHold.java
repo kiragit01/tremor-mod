@@ -19,6 +19,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
@@ -27,6 +28,7 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.fml.common.asm.enumextension.EnumProxy;
 import net.neoforged.neoforge.client.IArmPoseTransformer;
 import net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent;
@@ -68,6 +70,21 @@ public final class NestHold {
     private static final double ROOT_SIZE = 0.22, TIP_SIZE = 0.14, ROOT_OUT = 0.5, ROOT_UP = 0.55;
     /** A lump grows in over this many lumps' worth of the front passing; one struck through dies over these ticks. */
     private static final double GROW_OVER = 3, DIE_SPREAD = 8, DIE_OVER = 5;
+    /**
+     * A piece of a tentacle struck through ({@link Rope}): falling this much faster a tick (blocks), keeping this share of
+     * its speed, losing this share of it rubbing along a floor, held to itself in so many passes a tick, kept out of the
+     * blocks by this share of a lump's size. Lying, it dries after {@link #SETTLE} ticks over {@link #DRY}, shrinking by
+     * {@link #SHRINK} and darkening toward {@link #DEAD}, then dies away from the cut as a struck tentacle did.
+     */
+    private static final double WEIGHT = 0.05, KEEP = 0.96, RUB = 0.45, HALF = 0.7, SHRINK = 0.15;
+    private static final int PASSES = 12, SETTLE = 24, DRY = 30;
+    private static final float[] DEAD = {0.5F, 0.42F, 0.38F};
+    /**
+     * What it is kept off besides the blocks (both drawn, not blocks): the clump as a dome this wide from its middle and
+     * this high, so a piece slides down it onto the floor instead of sinking out of sight in it; the hung body as a round
+     * pillar this wide from its middle, from the feet this far down past the hands.
+     */
+    private static final double DOME_WIDE = 1.05, DOME_HIGH = 1.0, BODY_WIDE = 0.25, BODY_LONG = 2.3;
     /** The body's eyes over its feet, its back over the floor lying (blocks). */
     private static final double EYE = 1.62, BACK = 0.15;
     /** The low camera aside: this far from the body's middle, this high over the floor; its path out arched this high. */
@@ -928,9 +945,7 @@ public final class NestHold {
         hx /= hn;
         hz /= hn;
         double a = Math.atan2(hz, hx) + (k - 1) * 0.75, ox = Math.cos(a), oz = Math.sin(a);
-        double[] p0 = {mx + ox * ROOT_OUT, my + ROOT_UP, mz + oz * ROOT_OUT};
-        List<double[]> coil = coil(nest.seed);
-        double[] c = coil.get(Math.min(coil.size() - 1, 2 + k * coil.size() / 5)), p3 = body.at(c[0], c[1] * 0.5, c[2]);
+        double[] p0 = {mx + ox * ROOT_OUT, my + ROOT_UP, mz + oz * ROOT_OUT}, p3 = foot(nest, body, k);
         double[] p1 = {p0[0] + ox * 0.2, p0[1] + 1.2, p0[2] + oz * 0.2}, p2 = {p3[0] - hx * 0.25, p3[1] + 0.45, p3[2] - hz * 0.25};
         Random random = new Random(nest.seed * 31 + k);
         double t = now - nest.holdAt;
@@ -952,13 +967,21 @@ public final class NestHold {
         return out;
     }
 
+    /** Where tentacle {@code k} of {@code nest} holds the legs of a body posed {@code body}: low on the coil. */
+    private static double[] foot(LairNests.Nest nest, Pose body, int k) {
+        List<double[]> coil = coil(nest.seed);
+        double[] c = coil.get(Math.min(coil.size() - 1, 2 + k * coil.size() / 5));
+        return body.at(c[0], c[1] * 0.5, c[2]);
+    }
+
     /**
      * The coil round the legs of whoever {@code nest} holds (or let go of a moment ago), the strand's lifted end coming
      * up to it off the floor, and the tentacles from the clump to the feet: lumps of flesh, each grown in as the front
-     * of its growth passes and dying away when it is struck through or let go. Quads.
+     * of its growth passes; one struck through comes apart at the cut into two limp pieces ({@link Rope}). Quads.
      */
     static int draw(VertexConsumer out, PoseStack pose, ClientLevel level, WorldLairClient.Known known, LairNests.Nest nest,
                     Vec3 cam, double now) {
+        int fallen = ROPES.isEmpty() ? 0 : ropes(out, pose, level, nest, cam, now);
         float pt = (float) (now - Math.floor(now));
         Release release = null;
         Entity e;
@@ -974,11 +997,11 @@ public final class NestHold {
             }
         }
         if (e == null || e instanceof LivingEntity l && l.isDeadOrDying() || nest.drag == null || nest.way == null) {
-            return 0;
+            return fallen;
         }
         Pose body = release != null ? pose(e, now, pt, true) : pose(known, nest, e, now, pt, true);
         if (body == null) {
-            return 0;
+            return fallen;
         }
         double t = now - nest.holdAt, gone = release == null ? 1 : 1 - smooth((now - release.at) / RELEASE);
         NestDrag d = nest.drag;
@@ -1022,32 +1045,43 @@ public final class NestHold {
             double[] l = i < come.size() ? come.get(i) : world(body, coil.get(i - come.size()));
             quads += lump(out, pose, level, cell, blocks, l, l[3] * grown, l[7] > 0 ? dark : flesh, cam);
         }
-        // The tentacles, once at the nest: grown from the clump up to the feet, a gash where struck, dying back once through.
+        // The tentacles, once at the nest: grown from the clump up to the feet, a gash where struck; once through, torn
+        // into two pieces as they are drawn this frame, which fall from then on.
         if (t >= d.end()) {
             double up = smooth((t - d.end()) / NestDrag.GROW) * (TENTACLE_LUMPS + GROW_OVER);
             for (int k = 0; k < NestDrag.TENTACLES; k++) {
                 int hits = NestDrag.hits(nest.hits, k);
-                double cut = nest.cutSeen[k], struck = nest.hitSeen[k];
+                double struck = nest.hitSeen[k];
                 double jolt = struck < 0 ? 0 : 0.08 * Math.max(0, 1 - (now - struck) / 6);
-                List<double[]> lumps = tentacle(known, nest, body, k, now);
+                boolean cut = nest.cutSeen[k] >= 0;
+                if (cut && torn(nest, k)) {
+                    continue;
+                }
+                List<double[]> lumps = tentacle(known, nest, body, k, now), apart = cut ? new ArrayList<>() : null;
                 for (int i = 0; i < lumps.size(); i++) {
                     double[] l = lumps.get(i);
                     double u = l[8], gash = Math.exp(-sq((u - 0.5) / 0.08));
                     double grown = smooth((up - i) / GROW_OVER) * gone * (1 - 0.45 * gash * hits / NestDrag.THROUGH);
-                    if (cut >= 0) {
-                        grown *= 1 - smooth((now - cut - DIE_SPREAD * Math.abs(u - 0.5) / 0.5) / DIE_OVER);
-                    }
                     if (grown <= 0.01) {
                         continue;
                     }
                     l[0] += jolt * gash * Math.sin(now * 2.1 + k);
                     l[1] += jolt * gash * 0.5;
-                    quads += lump(out, pose, level, cell, blocks, l, l[3] * grown,
-                            l[7] > 0 || gash * hits > NestDrag.THROUGH * 0.3 ? dark : flesh, cam);
+                    boolean darker = l[7] > 0 || gash * hits > NestDrag.THROUGH * 0.3;
+                    if (cut) {
+                        apart.add(new double[]{l[0], l[1], l[2], l[3] * grown, l[4], l[5], l[6], darker ? 1 : 0, u});
+                    } else {
+                        quads += lump(out, pose, level, cell, blocks, l, l[3] * grown, darker ? dark : flesh, cam);
+                    }
+                }
+                if (cut) {
+                    for (Rope r : tear(known, nest, k, e.getId(), apart, now)) {
+                        quads += r.draw(out, pose, level, cell, blocks, cam, now, r.legs ? foot(nest, body, k) : null);
+                    }
                 }
             }
         }
-        return quads;
+        return quads + fallen;
     }
 
     private static double[] world(Pose body, double[] l) {
@@ -1058,17 +1092,329 @@ public final class NestHold {
     private static int lump(VertexConsumer out, PoseStack pose, ClientLevel level, BlockPos.MutableBlockPos cell,
                             net.minecraft.client.renderer.block.BlockRenderDispatcher blocks, double[] l, double size,
                             BlockState state, Vec3 cam) {
+        return lump(out, pose, level, cell, blocks, l, size, state, cam, null, 0);
+    }
+
+    /** The same turned first by {@code turn} (null: not), {@code dry} of the way dried to a dead colour. */
+    private static int lump(VertexConsumer out, PoseStack pose, ClientLevel level, BlockPos.MutableBlockPos cell,
+                            net.minecraft.client.renderer.block.BlockRenderDispatcher blocks, double[] l, double size,
+                            BlockState state, Vec3 cam, Quaternionf turn, float dry) {
         int light = LevelRenderer.getLightColor(level, cell.set(l[0], l[1] + 0.05, l[2]));
         pose.pushPose();
         pose.translate(l[0] - cam.x, l[1] - cam.y, l[2] - cam.z);
+        if (turn != null) {
+            pose.mulPose(turn);
+        }
         pose.mulPose(Axis.YP.rotation((float) l[4]));
         pose.mulPose(Axis.XP.rotation((float) l[5]));
         pose.mulPose(Axis.YP.rotation((float) l[6]));
         pose.scale((float) size, (float) size, (float) size);
         pose.translate(-0.5, -0.5, -0.5);
-        LairVeins.cube(out, pose.last(), blocks.getBlockModel(state), state, light);
+        LairVeins.cube(out, pose.last(), blocks.getBlockModel(state), state, light, 1 - (1 - DEAD[0]) * dry,
+                1 - (1 - DEAD[1]) * dry, 1 - (1 - DEAD[2]) * dry);
         pose.popPose();
         return 6;
+    }
+
+    // ---- a tentacle struck through: its two pieces, limp ----
+
+    /**
+     * A piece of a tentacle struck through, gone limp under its weight as a rope of its lumps, each keeping its cube
+     * shape and turned as the rope turns: from its root on the nest's clump (held there) to the cut, or from the cut to
+     * the legs (held by them while they hang, falling when they drop). It swings, falls and settles on the floor (kept off
+     * the clump, the hung body and the blocks), dries there and dies away from the cut as a struck tentacle did. Stepped a tick at a time from the
+     * same start on every client.
+     */
+    private static final class Rope {
+        final LairNests.Nest nest;
+        final WorldLairClient.Known known;
+        final long holdAt;
+        final int k, entity, n;
+        final boolean legs;
+        /** Its lumps now, a step before (their speed), a tick before (drawn between the two); their size, place along. */
+        final double[] x, y, z, px, py, pz, ox, oy, oz, size, u;
+        /** How far apart each lump and the next were when cut; each lump's own turn and look, as drawn then. */
+        final double[] rest;
+        final float[] yaw, tilt, spin;
+        final boolean[] dark;
+        /** Each lump's way along the rope when cut: its cube turns as the rope turns from it. The root's place, held. */
+        final Vector3f[] along;
+        final double[] root;
+        /** The tick it is stepped to; whether the legs let go of it; when it lay down to dry (-1: not yet). */
+        long tick;
+        boolean loose;
+        double dryAt = -1;
+
+        Rope(WorldLairClient.Known known, LairNests.Nest nest, int k, int entity, boolean legs, List<double[]> lumps, double now) {
+            this.known = known;
+            this.nest = nest;
+            this.k = k;
+            this.entity = entity;
+            this.legs = legs;
+            holdAt = nest.holdAt;
+            n = lumps.size();
+            x = new double[n];
+            y = new double[n];
+            z = new double[n];
+            size = new double[n];
+            u = new double[n];
+            yaw = new float[n];
+            tilt = new float[n];
+            spin = new float[n];
+            dark = new boolean[n];
+            for (int i = 0; i < n; i++) {
+                double[] l = lumps.get(i);
+                x[i] = l[0];
+                y[i] = l[1];
+                z[i] = l[2];
+                size[i] = l[3];
+                yaw[i] = (float) l[4];
+                tilt[i] = (float) l[5];
+                spin[i] = (float) l[6];
+                dark[i] = l[7] > 0;
+                u[i] = l[8];
+            }
+            px = x.clone();
+            py = y.clone();
+            pz = z.clone();
+            ox = x.clone();
+            oy = y.clone();
+            oz = z.clone();
+            rest = new double[Math.max(0, n - 1)];
+            for (int i = 0; i + 1 < n; i++) {
+                rest[i] = Math.sqrt(sq(x[i + 1] - x[i]) + sq(y[i + 1] - y[i]) + sq(z[i + 1] - z[i]));
+            }
+            along = new Vector3f[n];
+            for (int i = 0; i < n; i++) {
+                along[i] = way(i, x, y, z);
+            }
+            root = new double[]{x[0], y[0], z[0]};
+            tick = (long) Math.floor(now);
+            if (!legs) {
+                dryAt = tick + SETTLE;
+            }
+        }
+
+        /** The way along the rope at lump {@code i} of the lumps at {@code ax, ay, az}: from the one before to the one after. */
+        Vector3f way(int i, double[] ax, double[] ay, double[] az) {
+            int a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
+            Vector3f v = new Vector3f((float) (ax[b] - ax[a]), (float) (ay[b] - ay[a]), (float) (az[b] - az[a]));
+            return v.lengthSquared() < 1e-10F ? new Vector3f(0, 1, 0) : v.normalize();
+        }
+
+        /**
+         * One tick: each lump on as it went, falling; held to its neighbours as far apart as they were; its held end at
+         * the root or in the legs of {@code body} (null: they let go); off the clump, the hung body and the blocks.
+         */
+        void step(ClientLevel level, Pose body, BlockPos.MutableBlockPos cell) {
+            int fixed = legs ? n - 1 : 0;
+            double[] hold = !legs ? root : body == null ? null : foot(nest, body, k);
+            double[] feet = body == null ? null : body.at(0, 0, 0), hands = body == null ? null : body.at(0, BODY_LONG, 0);
+            for (int i = 0; i < n; i++) {
+                ox[i] = x[i];
+                oy[i] = y[i];
+                oz[i] = z[i];
+                if (hold != null && i == fixed) {
+                    continue;
+                }
+                double vx = (x[i] - px[i]) * KEEP, vy = (y[i] - py[i]) * KEEP, vz = (z[i] - pz[i]) * KEEP;
+                px[i] = x[i];
+                py[i] = y[i];
+                pz[i] = z[i];
+                x[i] += vx;
+                y[i] += vy - WEIGHT;
+                z[i] += vz;
+            }
+            if (hold != null) {
+                x[fixed] = px[fixed] = hold[0];
+                y[fixed] = py[fixed] = hold[1];
+                z[fixed] = pz[fixed] = hold[2];
+            }
+            for (int pass = 0; pass < PASSES; pass++) {
+                for (int i = 0; i + 1 < n; i++) {
+                    double dx = x[i + 1] - x[i], dy = y[i + 1] - y[i], dz = z[i + 1] - z[i];
+                    double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                    if (d < 1e-6) {
+                        continue;
+                    }
+                    boolean a = hold != null && i == fixed, b = hold != null && i + 1 == fixed;
+                    double off = (d - rest[i]) / d, wa = a ? 0 : b ? 1 : 0.5, wb = b ? 0 : a ? 1 : 0.5;
+                    x[i] += dx * off * wa;
+                    y[i] += dy * off * wa;
+                    z[i] += dz * off * wa;
+                    x[i + 1] -= dx * off * wb;
+                    y[i + 1] -= dy * off * wb;
+                    z[i + 1] -= dz * off * wb;
+                }
+            }
+            for (int i = 0; i < n; i++) {
+                if (hold == null || i != fixed) {
+                    collide(level, i, cell, feet, hands);
+                }
+            }
+        }
+
+        /**
+         * Lump {@code i} out of what it came into: off the clump's dome and the hung body from {@code feet} to
+         * {@code hands} (null: none), keeping only its motion along them, rubbed; off a wall either way; onto a floor.
+         */
+        void collide(ClientLevel level, int i, BlockPos.MutableBlockPos cell, double[] feet, double[] hands) {
+            double h = size[i] * HALF;
+            double cx = known.x + nest.at[0] + 0.5, cy = known.y + nest.at[1], cz = known.z + nest.at[2] + 0.5;
+            double dx = x[i] - cx, dy = Math.max(0, y[i] - cy), dz = z[i] - cz, wide = DOME_WIDE + h, high = DOME_HIGH + h;
+            double q = (dx * dx + dz * dz) / (wide * wide) + dy * dy / (high * high);
+            if (q < 1 && q > 1e-8) {
+                double s = 1 / Math.sqrt(q);
+                off(i, cx + dx * s - x[i], cy + dy * s - y[i], cz + dz * s - z[i],
+                        dx / (wide * wide), dy / (high * high), dz / (wide * wide));
+            }
+            if (feet != null) {
+                double ex = hands[0] - feet[0], ey = hands[1] - feet[1], ez = hands[2] - feet[2];
+                double t = Mth.clamp(((x[i] - feet[0]) * ex + (y[i] - feet[1]) * ey + (z[i] - feet[2]) * ez)
+                        / (ex * ex + ey * ey + ez * ez), 0, 1);
+                double ax = x[i] - feet[0] - ex * t, ay = y[i] - feet[1] - ey * t, az = z[i] - feet[2] - ez * t;
+                double d = Math.sqrt(ax * ax + ay * ay + az * az), r = BODY_WIDE + h;
+                if (d < r && d > 1e-6) {
+                    off(i, ax * (r / d - 1), ay * (r / d - 1), az * (r / d - 1), ax, ay, az);
+                }
+            }
+            for (int side = 0; side < 4; side++) {
+                double ex = x[i] + (side == 0 ? h : side == 1 ? -h : 0), ez = z[i] + (side == 2 ? h : side == 3 ? -h : 0);
+                if (level.getBlockState(cell.set(Mth.floor(ex), Mth.floor(y[i]), Mth.floor(ez))).getCollisionShape(level, cell).isEmpty()) {
+                    continue;
+                }
+                if (side < 2) {
+                    x[i] = px[i] = side == 0 ? cell.getX() - h : cell.getX() + 1 + h;
+                } else {
+                    z[i] = pz[i] = side == 2 ? cell.getZ() - h : cell.getZ() + 1 + h;
+                }
+            }
+            cell.set(Mth.floor(x[i]), Mth.floor(y[i] - h), Mth.floor(z[i]));
+            VoxelShape shape = level.getBlockState(cell).getCollisionShape(level, cell);
+            if (!shape.isEmpty() && y[i] - h < cell.getY() + shape.max(Direction.Axis.Y)) {
+                y[i] = py[i] = cell.getY() + shape.max(Direction.Axis.Y) + h;
+                px[i] += (x[i] - px[i]) * RUB;
+                pz[i] += (z[i] - pz[i]) * RUB;
+            }
+        }
+
+        /** Lump {@code i} moved by {@code mx, my, mz} off a face looking along {@code nx, ny, nz}: its motion across the face dropped, the rest rubbed. */
+        void off(int i, double mx, double my, double mz, double nx, double ny, double nz) {
+            x[i] += mx;
+            y[i] += my;
+            z[i] += mz;
+            double nn = Math.sqrt(nx * nx + ny * ny + nz * nz);
+            double vx = x[i] - px[i], vy = y[i] - py[i], vz = z[i] - pz[i], vn = (vx * nx + vy * ny + vz * nz) / (nn * nn);
+            px[i] = x[i] - (vx - vn * nx) * (1 - RUB);
+            py[i] = y[i] - (vy - vn * ny) * (1 - RUB);
+            pz[i] = z[i] - (vz - vn * nz) * (1 - RUB);
+        }
+
+        /** Its lumps drawn between the last two ticks, dried and dying as far as they are {@code now}; the held end at {@code hold}. */
+        int draw(VertexConsumer out, PoseStack pose, ClientLevel level, BlockPos.MutableBlockPos cell,
+                 net.minecraft.client.renderer.block.BlockRenderDispatcher blocks, Vec3 cam, double now, double[] hold) {
+            double f = Mth.clamp(now - tick, 0, 1), dry = dryAt < 0 ? 0 : smooth((now - dryAt) / DRY), dies = dryAt + DRY;
+            double[] ax = new double[n], ay = new double[n], az = new double[n];
+            for (int i = 0; i < n; i++) {
+                ax[i] = Mth.lerp(f, ox[i], x[i]);
+                ay[i] = Mth.lerp(f, oy[i], y[i]);
+                az[i] = Mth.lerp(f, oz[i], z[i]);
+            }
+            if (legs && !loose && hold != null) { // where the legs are this frame
+                ax[n - 1] = hold[0];
+                ay[n - 1] = hold[1];
+                az[n - 1] = hold[2];
+            }
+            BlockState flesh = TremorBlocks.LAIR_VEIN.get().defaultBlockState(), darker = TremorBlocks.LAIR_GRIP.get().defaultBlockState();
+            int quads = 0;
+            for (int i = 0; i < n; i++) {
+                double grown = dryAt < 0 ? 1 : 1 - smooth((now - dies - DIE_SPREAD * Math.abs(u[i] - 0.5) / 0.5) / DIE_OVER);
+                double s = size[i] * grown * (1 - SHRINK * dry);
+                if (s <= 0.01) {
+                    continue;
+                }
+                quads += lump(out, pose, level, cell, blocks, new double[]{ax[i], ay[i], az[i], 0, yaw[i], tilt[i], spin[i]}, s,
+                        dark[i] ? darker : flesh, cam, new Quaternionf().rotationTo(along[i], way(i, ax, ay, az)), (float) dry);
+            }
+            return quads;
+        }
+
+        boolean gone(double now) {
+            return dryAt >= 0 && now > dryAt + DRY + DIE_SPREAD + DIE_OVER + 1;
+        }
+    }
+
+    /** The pieces of tentacles struck through, every nest's, dead ones kept while their hold lasts (the tentacle stays torn). */
+    private static final List<Rope> ROPES = new ArrayList<>();
+
+    /** Whether tentacle {@code k} of what {@code nest} holds now is torn already. */
+    private static boolean torn(LairNests.Nest nest, int k) {
+        for (Rope r : ROPES) {
+            if (r.nest == nest && r.holdAt == nest.holdAt && r.k == k) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Tentacle {@code k} struck through, its lumps {@code lumps} as drawn now: torn at the cut into its two pieces. */
+    private static List<Rope> tear(WorldLairClient.Known known, LairNests.Nest nest, int k, int entity, List<double[]> lumps,
+                                   double now) {
+        int cut = 0;
+        while (cut < lumps.size() && lumps.get(cut)[8] < 0.5) {
+            cut++;
+        }
+        List<Rope> out = new ArrayList<>(2);
+        if (cut > 0) {
+            out.add(new Rope(known, nest, k, entity, false, lumps.subList(0, cut), now));
+        }
+        if (cut < lumps.size()) {
+            out.add(new Rope(known, nest, k, entity, true, lumps.subList(cut, lumps.size()), now));
+        }
+        ROPES.addAll(out);
+        return out;
+    }
+
+    /** The body still hung that rope {@code r} came from, at client time {@code at} (position {@code pt} of a tick); null: let go. */
+    private static Pose hung(ClientLevel level, Rope r, double at, float pt) {
+        LairNests.Nest nest = r.nest;
+        Entity e = level.getEntity(r.entity);
+        if (e == null || nest.phase != MainNest.HOLD || nest.holdAt != r.holdAt || nest.drag == null || nest.way == null
+                || nest.freeAt >= 0 && at >= nest.freeAt) {
+            return null;
+        }
+        return pose(r.known, nest, e, at, pt, true);
+    }
+
+    /** {@code nest}'s pieces of tentacles struck through, stepped up to {@code now} and drawn. Quads. */
+    private static int ropes(VertexConsumer out, PoseStack pose, ClientLevel level, LairNests.Nest nest, Vec3 cam, double now) {
+        var blocks = Minecraft.getInstance().getBlockRenderer();
+        BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+        int quads = 0;
+        for (var it = ROPES.iterator(); it.hasNext(); ) {
+            Rope r = it.next();
+            if (r.nest != nest) {
+                continue;
+            }
+            if (r.gone(now)) {
+                if (nest.phase != MainNest.HOLD || nest.holdAt != r.holdAt) {
+                    it.remove();
+                }
+                continue;
+            }
+            for (int steps = 0; r.tick < (long) Math.floor(now) && steps < 400; steps++) {
+                r.tick++;
+                Pose body = r.loose ? null : hung(level, r, r.tick, 1);
+                if (r.legs && body == null && !r.loose) {
+                    r.loose = true;
+                    r.dryAt = r.tick + SETTLE;
+                }
+                r.step(level, body, cell);
+            }
+            Pose body = r.legs && !r.loose ? hung(level, r, now, (float) (now - Math.floor(now))) : null;
+            quads += r.draw(out, pose, level, cell, blocks, cam, now, body == null ? null : foot(nest, body, r.k));
+        }
+        return quads;
     }
 
     private static double sq(double x) {
@@ -1157,5 +1503,6 @@ public final class NestHold {
         RELEASED.clear();
         PUSHED.clear();
         SPINS.clear();
+        ROPES.clear();
     }
 }
