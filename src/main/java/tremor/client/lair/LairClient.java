@@ -74,6 +74,7 @@ public final class LairClient {
         game.addListener(LairBar::onBossBar);
         game.addListener(LairKnots::onRenderLevelStage);
         game.addListener(LairNests::onRenderLevelStage); // the caves' main nests
+        game.addListener(LairNests::onPlayerTickPost); // their clumps keep the player off
         game.addListener(AvalancheClient::onClientTick);
         game.addListener(AvalancheClient::onCameraAngles);
         game.addListener(GripTouch::onPlayerTickPost);

@@ -190,6 +190,8 @@ public final class WorldLairs {
         /** The grip as its players were last told of it ({@link Grip#pack}); its cells set to it since it came near. */
         long gripTold = -1;
         boolean gripSet;
+        /** The main nests of its caves and their strands, while it sleeps ({@link MainNests}). */
+        MainNests.Nest[] nests;
 
         Live(ResourceKey<Level> level, int id) {
             this.level = level;
@@ -274,6 +276,7 @@ public final class WorldLairs {
         game.addListener(WorldLairs::onDrops);
         LairMend.register(game);
         VineScrape.register(game);
+        MainNests.register(game);
         // Lowest priority: a placing is the player's once everyone else let it be.
         game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, BlockEvent.EntityPlaceEvent.class,
                 WorldLairs::onPlaced);
@@ -996,7 +999,7 @@ public final class WorldLairs {
                         failed(level, lair, "everyone went far from it"); // stronger for its next raid
                     }
                     unwait(level, lair, live); // nobody near to see them slide
-                    forget(live);
+                    forget(level, live);
                     lives.remove(lair.id);
                     continue;
                 }
@@ -1063,6 +1066,7 @@ public final class WorldLairs {
             case ASLEEP -> {
                 sleepers(level, lair, live);
                 live.minis.removeIf(MiniTremor::isRemoved);
+                MainNests.tick(level, lair, live, now);
                 if (now >= live.nextBeat) {
                     beat(level, lair, live, 0, false);
                     live.nextBeat = now + TrapRules.beatTicks(0);
@@ -1229,7 +1233,8 @@ public final class WorldLairs {
     }
 
     /** No player near any more: its sleepers go (nobody sees), what it was doing is dropped. */
-    private static void forget(Live live) {
+    private static void forget(ServerLevel level, Live live) {
+        MainNests.drop(level, live); // whoever a strand held let go
         if (live.bar != null) {
             live.bar.removeAllPlayers();
             live.bar = null;
@@ -1271,7 +1276,7 @@ public final class WorldLairs {
     static final double ASLEEP_NEAR = 24;
 
     /** Whether a sleeping lair may let one more small one out at {@code player} ({@link #ASLEEP_MINIS}). */
-    private static boolean roomFor(Live live, ServerPlayer player) {
+    static boolean roomFor(Live live, ServerPlayer player) {
         live.minis.removeIf(MiniTremor::isRemoved);
         long near = live.minis.stream().filter(m -> m.distanceToSqr(player) < ASLEEP_NEAR * ASLEEP_NEAR).count();
         return near < ASLEEP_MINIS && live.minis.size() < ASLEEP_MOST;
@@ -1297,6 +1302,7 @@ public final class WorldLairs {
         if (tremor.TremorSwitch.peaceful(level)) {
             return; // no raid begins on peaceful
         }
+        MainNests.drop(level, live); // its nests' strands let go and lie still (they belong to its sleep)
         live.phase = Phase.RAID;
         live.runner = player.getUUID();
         live.start = now;
@@ -1786,7 +1792,7 @@ public final class WorldLairs {
         status(level, "worldlair: ASLEEP");
     }
 
-    private static void status(ServerLevel level, String text) {
+    static void status(ServerLevel level, String text) {
         for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
             tremor.command.ScriptStatus.bar(player, text);
         }
@@ -3325,7 +3331,7 @@ public final class WorldLairs {
                 }
             }
             unwait(level, lair, live);
-            forget(live);
+            forget(level, live);
             Tremor.LOGGER.info("Lair #{}: shut and spent", lair.id);
         }
     }
@@ -3686,7 +3692,7 @@ public final class WorldLairs {
     public static boolean listens(ServerLevel level) {
         Map<Integer, Live> lives = LIVE.get(level.dimension());
         return lives != null && lives.values().stream().anyMatch(l -> l.phase == Phase.ASLEEP
-                && !(l.sleepers.isEmpty() && l.sentries.isEmpty()));
+                && (!(l.sleepers.isEmpty() && l.sentries.isEmpty()) || MainNests.listens(l)));
     }
 
     /** Whether a sound at {@code pos} is near enough a listening lair. */
@@ -3697,8 +3703,8 @@ public final class WorldLairs {
         }
         for (Live live : lives.values()) {
             Lair lair = lair(level, live.id);
-            if (lair != null && live.phase == Phase.ASLEEP && !(live.sleepers.isEmpty() && live.sentries.isEmpty())
-                    && about(lair, pos.x, pos.z, 16) && pos.y <= lair.y + 16) {
+            if (lair != null && live.phase == Phase.ASLEEP && (!(live.sleepers.isEmpty() && live.sentries.isEmpty())
+                    || MainNests.listens(live)) && about(lair, pos.x, pos.z, 16) && pos.y <= lair.y + 16) {
                 return true;
             }
         }
@@ -3711,7 +3717,7 @@ public final class WorldLairs {
      */
     public static void vibration(ServerLevel level, tremor.hearing.Vibration vibration, ServerPlayer player) {
         Map<Integer, Live> lives = LIVE.get(level.dimension());
-        if (lives == null || player == null || vibration.mob() || player.isSpectator() || player.isCreative()) {
+        if (lives == null || vibration.mob() || player != null && (player.isSpectator() || player.isCreative())) {
             return;
         }
         long now = level.getGameTime();
@@ -3721,6 +3727,16 @@ public final class WorldLairs {
             Lair lair = lair(level, live.id);
             if (lair == null || live.phase != Phase.ASLEEP) {
                 continue;
+            }
+            // Its main nests hear whatever made it, a thing thrown or an arrow too, not the player's own sounds alone.
+            if (about(lair, vibration.source().x(), vibration.source().z(), MainNests.HEARS)) {
+                if (view == null) {
+                    view = new tremor.world.LevelVoxelView(level);
+                }
+                MainNests.heard(level, lair, live, vibration, view, params, now);
+            }
+            if (player == null) {
+                continue; // a sleeper answers a player's sounds alone
             }
             List<SleeperEntity> asleep = new ArrayList<>(live.sleepers);
             asleep.addAll(live.sentries.values());
@@ -3878,6 +3894,11 @@ public final class WorldLairs {
                 (int) Math.floor(player.getY() + 0.1), (int) Math.floor(player.getZ()), (int) Math.floor(sleeper.homeX),
                 (int) Math.round(sleeper.homeY), (int) Math.floor(sleeper.homeZ));
         status(level, status);
+    }
+
+    /** The lairs of {@code level} a player is near. */
+    static java.util.Collection<Live> lives(ServerLevel level) {
+        return LIVE.getOrDefault(level.dimension(), Map.of()).values();
     }
 
     static Lair lair(ServerLevel level, int id) {
@@ -4205,6 +4226,8 @@ public final class WorldLairs {
                 lx = lair.x + nest[0] + 0.5;
                 ly = lair.y + nest[1] + 0.4;
                 lz = lair.z + nest[2] + 0.5;
+                Tremor.LOGGER.info("Lair #{}: the main nest of cave {} at {} {} {}, the player put at {} {} {}", lair.id, n,
+                        lair.x + nest[0], lair.y + nest[1], lair.z + nest[2], x, y, z);
             }
             case "cache" -> {
                 if (shape.caches.isEmpty()) {
@@ -4511,7 +4534,7 @@ public final class WorldLairs {
             }
         }
         socket(level, lair, live.shape, new Random(SeedMix.of(lair.seed, 0xCA7E)));
-        forget(live);
+        forget(level, live);
         unglow(level, live);
         lair.failed = 0; // alive again: the strength its failed raids gave it went with its heart (and its claws now)
         regrip(level, lair, live); // every finger standing again
@@ -4630,7 +4653,7 @@ public final class WorldLairs {
         ServerLevel level = ctx.getSource().getLevel();
         Map<Integer, Live> lives = LIVE.remove(level.dimension());
         if (lives != null) {
-            lives.values().forEach(WorldLairs::forget);
+            lives.values().forEach(live -> forget(level, live));
         }
         WAITING.removeIf(w -> w.level == level);
         FORMING.removeIf(f -> {

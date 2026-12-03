@@ -23,7 +23,7 @@ public final class NestStrand {
     /** A strand's step over the faces (blocks): half a texel, as the placed vine's. */
     public static final double STEP = VineTendrils.STEP;
     /** The creeping strand's width (texels across) at the nest, far from it, and how fast it thins (blocks). */
-    static final double ROOT = 3.6, TIP = 1.1, THIN = 4;
+    static final double ROOT = 4, TIP = 1.6, THIN = 7;
     /** How sharply it turns toward the next cell of its way, and how much it wanders (radians a block). */
     static final double STEER = 5, WANDER = 2.6;
     /** Its way is searched this far from where it sets out at most (blocks either way), over so many cells. */

@@ -54,6 +54,13 @@ public final class LairNests {
     private static final double RISE = 0.035, SWELL = 0.035, ROCK = 0.05;
     /** A strand's texels lie this far off their face (blocks), more far off; its dark texels keep this much colour. */
     private static final float LIFT = 0.0045f, LIFT_DISTANCE = 16, RIM = 0.55f;
+    /**
+     * The creeping strand's tip: its middle reaches as far as it is out, its edges this much less (blocks), so it ends
+     * in a point; each texel's own number moves that this much either way, so the point is ragged.
+     */
+    private static final double POINT = 0.45, RAG = 0.3;
+    /** A part cut off dies away from the cut out this fast (blocks a tick), darkening this far ahead of where it is gone. */
+    private static final double DIE = 0.2, WITHER = 0.9;
     /** The look of the clumps, {@code probe nest-a|b|c}: a heap, a pod, a crown (the lead's pick for now; the owner chooses). */
     static int look = 2;
     private static final String[] LOOKS = {"a heap of lumps", "a pod on its roots", "a crown round a lit core"};
@@ -70,6 +77,17 @@ public final class LairNests {
         final List<Lump> lumps;
         final List<VineTendrils.Face> curls;
         final int[][] bright, dark;
+        /** Its strand as last told: what it does, its tip at game time {@code told} and how fast it goes from there. */
+        int phase;
+        double tip, rate;
+        long told;
+        int[] legs = new int[0];
+        NestStrand.Way way;
+        Strand strand;
+        /** The part cut off it last, dying from {@code cut} out to {@code cutEnd} from {@code cutAt}. */
+        Strand dying;
+        double cut, cutEnd;
+        long cutAt = Long.MIN_VALUE;
 
         Nest(LairShape shape, long lairSeed, int cave, int look) {
             this.cave = cave;
@@ -86,6 +104,36 @@ public final class LairNests {
         }
     }
 
+    /**
+     * A strand's texels by face as {@link NestStrand.Way#ink} lays them, and for each face its texels' least and most
+     * reach along it and their rectangles whole (most faces are drawn whole: worked out once).
+     */
+    static final class Strand {
+        final List<VineTendrils.Face> faces;
+        final float[] least, most;
+        final int[][] bright, dark;
+
+        Strand(List<VineTendrils.Face> faces) {
+            this.faces = faces;
+            least = new float[faces.size()];
+            most = new float[faces.size()];
+            bright = new int[faces.size()][];
+            dark = new int[faces.size()][];
+            for (int f = 0; f < faces.size(); f++) {
+                VineTendrils.Face face = faces.get(f);
+                float lo = Float.MAX_VALUE, hi = -Float.MAX_VALUE;
+                for (int i = 0; i < face.texels.length; i++) {
+                    lo = Math.min(lo, face.arc[i]);
+                    hi = Math.max(hi, face.arc[i]);
+                }
+                least[f] = lo - (float) RAG;
+                most[f] = hi + (float) (POINT + RAG);
+                bright[f] = rects(face, true);
+                dark[f] = rects(face, false);
+            }
+        }
+    }
+
     private static final Map<WorldLairClient.Known, Nest[]> NESTS = new WeakHashMap<>();
     private static final int[] ROWS = new int[16];
     private static final float[] shade = new float[6];
@@ -95,13 +143,20 @@ public final class LairNests {
     private LairNests() {
     }
 
-    /** The dev switch: {@code a}, {@code b} or {@code c}. */
+    /** Whether the nests are drawn at all ({@code probe nest-off|nest-on}: their frame's cost against none, as in 2.1.0). */
+    static boolean drawn = true;
+
+    /** The dev switch: {@code a}, {@code b} or {@code c}; {@code off} or {@code on}. */
     public static String dev(String what) {
+        if (what.equals("off") || what.equals("on")) {
+            drawn = what.equals("on");
+            return "probe: the main nests " + (drawn ? "drawn" : "not drawn");
+        }
         look = switch (what) {
             case "a" -> 0;
             case "b" -> 1;
             case "c" -> 2;
-            default -> throw new IllegalArgumentException("nest-a|nest-b|nest-c");
+            default -> throw new IllegalArgumentException("nest-a|nest-b|nest-c|nest-off|nest-on");
         };
         NESTS.clear();
         return "probe: the main nests as " + LOOKS[look];
@@ -117,6 +172,86 @@ public final class LairNests {
             }
             return out;
         });
+    }
+
+    /**
+     * The server tells of a main nest's strand ({@code tremor.lair.MainNests}): its way worked out anew when the sounds it
+     * was sent to changed (the same as there, from the lair's shape); a new cut keeps the strand as it lay, its part from
+     * the cut out dying away.
+     */
+    public static void accept(tremor.network.TremorNestPayload p) {
+        ClientLevel level = Minecraft.getInstance().level;
+        WorldLairClient.Known known = WorldLairClient.KNOWN.get(p.id());
+        if (level == null || known == null || known.level != level) {
+            return;
+        }
+        Nest[] nests = nests(known);
+        Nest nest = p.cave() >= 0 && p.cave() < nests.length ? nests[p.cave()] : null;
+        if (nest == null) {
+            return;
+        }
+        if (!java.util.Arrays.equals(nest.legs, p.legs())) {
+            nest.legs = p.legs();
+            nest.way = nest.legs.length == 0 ? null : MainNest.way(known.shape()::air, nest.at, nest.legs, nest.seed);
+            nest.strand = nest.way == null || nest.way.size() < 2 ? null
+                    : new Strand(nest.way.ink(tremor.core.math.SeedMix.of(nest.seed, 0x1C4)));
+        }
+        if (p.cut() >= 0 && p.cutAt() != nest.cutAt) {
+            nest.cutAt = p.cutAt();
+            nest.cut = p.cut();
+            nest.cutEnd = p.cutEnd();
+            // Told of it late (come near after): what is left of it then.
+            nest.dying = level.getGameTime() - p.cutAt() > (p.cutEnd() - p.cut() + WITHER) / DIE ? null : nest.strand;
+        }
+        nest.phase = p.phase();
+        nest.tip = p.tip();
+        nest.told = p.at();
+        nest.rate = p.rate();
+    }
+
+    /** The clump keeps the player off as far as this from its middle (blocks across) and this high (as {@link GripTouch}). */
+    private static final double SOLID = 0.8, SOLID_HIGH = 1.3;
+
+    /**
+     * Each tick, after the player has moved: out of a clump they have come into, sideways (its lumps are drawn, not
+     * blocks: walked into, it would swallow the camera). Their own client's motion, nothing from the server.
+     */
+    static void onPlayerTickPost(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof net.minecraft.client.player.LocalPlayer player) || player.isSpectator()
+                || player.noPhysics || WorldLairClient.KNOWN.isEmpty()) {
+            return;
+        }
+        double x = player.getX(), y = player.getY(), z = player.getZ(), reach = player.getBbWidth() / 2 + SOLID;
+        for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
+            if (known.level != player.level() || !known.near(x, y, z, 4)) {
+                continue;
+            }
+            for (Nest nest : nests(known)) {
+                if (nest == null) {
+                    continue;
+                }
+                double mx = known.x + nest.at[0] + 0.5, my = known.y + nest.at[1], mz = known.z + nest.at[2] + 0.5;
+                double dx = x - mx, dz = z - mz, d = Math.hypot(dx, dz);
+                if (d >= reach || y >= my + SOLID_HIGH || y + player.getBbHeight() <= my) {
+                    continue;
+                }
+                if (d < 1e-4) {
+                    dx = 1;
+                    dz = 0;
+                    d = 1;
+                }
+                double px = dx / d * (reach - d), pz = dz / d * (reach - d);
+                if (player.level().noCollision(player, player.getBoundingBox().move(px, 0, pz))) {
+                    player.setPos(x + px, y, z + pz);
+                    Vec3 v = player.getDeltaMovement();
+                    double into = (v.x * dx + v.z * dz) / d;
+                    if (into < 0) {
+                        player.setDeltaMovement(v.x - dx / d * into, v.y, v.z - dz / d * into);
+                    }
+                }
+                return;
+            }
+        }
     }
 
     // ---- the clump ----
@@ -194,7 +329,7 @@ public final class LairNests {
     static void onRenderLevelStage(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || WorldLairClient.KNOWN.isEmpty()
-                || mc.level == null) {
+                || mc.level == null || !drawn) {
             return;
         }
         ClientLevel level = mc.level;
@@ -240,6 +375,7 @@ public final class LairNests {
                 if (far <= STRANDS_FAR) {
                     quads += curls(out, level, known, nest, cam, fleshTex, pos, far <= RIM_FAR);
                 }
+                quads += strand(out, level, known, nest, cam, fleshTex, pos, now);
             }
         }
         // The texels' depth bias, as the web's and the knots'; the lumps share it.
@@ -322,6 +458,83 @@ public final class LairNests {
             }
         }
         return n;
+    }
+
+    /**
+     * The strand out of the nest as it is now (its tip where it was told, on as it goes since; under the feet of a player
+     * it holds, flat on the face there), and its part cut off dying away. Quads.
+     */
+    private static int strand(VertexConsumer out, ClientLevel level, WorldLairClient.Known known, Nest nest, Vec3 cam,
+                              TextureAtlasSprite sprite, BlockPos.MutableBlockPos pos, double now) {
+        int n = 0;
+        if (nest.strand != null && nest.phase != MainNest.REST) {
+            double tip = Math.max(0, nest.tip + nest.rate * Math.max(0, now - nest.told));
+            n += texels(out, level, known, nest.strand, Double.NEGATIVE_INFINITY, tip, cam, sprite, pos);
+        }
+        if (nest.dying != null) {
+            double front = nest.cut + DIE * (now - nest.cutAt);
+            if (front > nest.cutEnd + WITHER) {
+                nest.dying = null;
+            } else {
+                n += texels(out, level, known, nest.dying, front, nest.cutEnd, cam, sprite, pos);
+            }
+        }
+        return n;
+    }
+
+    /**
+     * The texels of {@code strand} along it from {@code from} (its part nearer the nest gone, ragged; darkening ahead
+     * of that) to {@code to} (ending in a ragged point), those of its faces facing the camera. Quads.
+     */
+    private static int texels(VertexConsumer out, ClientLevel level, WorldLairClient.Known known, Strand strand,
+                              double from, double to, Vec3 cam, TextureAtlasSprite sprite, BlockPos.MutableBlockPos pos) {
+        int n = 0;
+        for (int f = 0; f < strand.faces.size(); f++) {
+            if (strand.least[f] > to || strand.most[f] + WITHER < from) {
+                continue;
+            }
+            VineTendrils.Face face = strand.faces.get(f);
+            int side = face.side, wx = known.x + face.x, wy = known.y + face.y, wz = known.z + face.z;
+            double cx = wx + 0.5 + 0.5 * WebTexels.DX[side] - cam.x, cy = wy + 0.5 + 0.5 * WebTexels.DY[side] - cam.y;
+            double cz = wz + 0.5 + 0.5 * WebTexels.DZ[side] - cam.z;
+            double far = cx * cx + cy * cy + cz * cz;
+            if (cx * WebTexels.DX[side] + cy * WebTexels.DY[side] + cz * WebTexels.DZ[side] > 0.01
+                    || far > STRANDS_FAR * STRANDS_FAR) {
+                continue;
+            }
+            pos.set(wx + WebTexels.DX[side], wy + WebTexels.DY[side], wz + WebTexels.DZ[side]);
+            int light = LevelRenderer.getLightColor(level, pos);
+            float off = LIFT * Math.max(1f, (float) Math.sqrt(far) / LIFT_DISTANCE);
+            boolean whole = strand.most[f] <= to && strand.least[f] > from + WITHER;
+            for (int b = 0; b < 2; b++) {
+                if (b == 1 && far > RIM_FAR * RIM_FAR) {
+                    break;
+                }
+                int[] r = whole ? (b == 0 ? strand.bright[f] : strand.dark[f]) : part(face, b == 0, from, to);
+                for (int i = 0; i < r.length; i += 4) {
+                    quad(out, side, wx - cam.x, wy - cam.y, wz - cam.z, r, i, off, light, b == 0 ? 1 : RIM, sprite);
+                }
+                n += r.length / 4;
+            }
+        }
+        return n;
+    }
+
+    /** The bright (or the dark) texels of a face of a strand drawn from {@code from} to {@code to}, as rectangles. */
+    private static int[] part(VineTendrils.Face face, boolean bright, double from, double to) {
+        java.util.Arrays.fill(ROWS, 0);
+        for (int i = 0; i < face.texels.length; i++) {
+            int t = face.texels[i];
+            double own = RAG * (WebTexels.n(t) - 0.5), arc = face.arc[i] + own;
+            if (arc + POINT * face.edge[i] > to || arc <= from) {
+                continue;
+            }
+            if ((WebTexels.shade(t) >= 2 && arc > from + WITHER) == bright) {
+                ROWS[WebTexels.v(t)] |= 1 << WebTexels.u(t);
+            }
+        }
+        int[] rects = new int[4 * 256];
+        return java.util.Arrays.copyOf(rects, 4 * SwallowBlots.rects(ROWS, 0, rects));
     }
 
     /** A face's bright texels (or its dark ones) as rectangles {u0, v0, u1, v1, ...}. */
