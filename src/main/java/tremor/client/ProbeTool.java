@@ -352,6 +352,9 @@ public final class ProbeTool {
                     tremor.client.lair.WorldLairClient.layVeinsAgain();
                     return "probe: the web over the faces' edges " + (what.endsWith("off") ? "off" : "on");
                 }
+                if (what.startsWith("nest-")) { // the caves' main nests, their looks to choose from
+                    return tremor.client.lair.LairNests.dev(what.substring("nest-".length()));
+                }
                 if (what.startsWith("vine-")) { // the web's rare stir, its variants (both by default)
                     return tremor.client.lair.VineStir.dev(what.substring("vine-".length()));
                 }

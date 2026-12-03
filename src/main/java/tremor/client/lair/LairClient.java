@@ -73,6 +73,7 @@ public final class LairClient {
         game.addListener(MendVines::onRenderLevelStage); // a block mended, over the web
         game.addListener(LairBar::onBossBar);
         game.addListener(LairKnots::onRenderLevelStage);
+        game.addListener(LairNests::onRenderLevelStage); // the caves' main nests
         game.addListener(AvalancheClient::onClientTick);
         game.addListener(AvalancheClient::onCameraAngles);
         game.addListener(GripTouch::onPlayerTickPost);

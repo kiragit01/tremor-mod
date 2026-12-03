@@ -3929,6 +3929,8 @@ public final class WorldLairs {
                         .then(Commands.literal("far").executes(ctx -> go(ctx, "far", 0)))
                         .then(Commands.literal("cave").then(Commands.argument("n", IntegerArgumentType.integer(1, 8))
                                 .executes(ctx -> go(ctx, "cave", IntegerArgumentType.getInteger(ctx, "n")))))
+                        .then(Commands.literal("nest").then(Commands.argument("n", IntegerArgumentType.integer(1, 8))
+                                .executes(ctx -> go(ctx, "nest", IntegerArgumentType.getInteger(ctx, "n")))))
                         .then(Commands.literal("cache").then(Commands.argument("n", IntegerArgumentType.integer(1, 8))
                                 .executes(ctx -> go(ctx, "cache", IntegerArgumentType.getInteger(ctx, "n")))))
                         .then(Commands.literal("knot").then(Commands.argument("n", IntegerArgumentType.integer(1, 64))
@@ -4176,6 +4178,33 @@ public final class WorldLairs {
                 lx = lair.x + cave.x + 0.5;
                 ly = lair.y + cave.y + 1;
                 lz = lair.z + cave.z + 0.5;
+            }
+            case "nest" -> {
+                // On the way into cave n, the point of it nearest 3 blocks before its main nest, facing the nest.
+                LairShape.Chamber cave = shape.chambers.get(Math.min(n, shape.chambers.size()) - 1);
+                int[] nest = tremor.core.lair.MainNest.at(shape, Math.min(n, shape.chambers.size()) - 1);
+                if (nest == null) {
+                    ctx.getSource().sendFailure(Component.literal("The heart's cave has no main nest"));
+                    return 0;
+                }
+                double[] p = shape.route.get(cave.first);
+                for (int i = cave.first; i <= cave.last; i++) {
+                    double[] q = shape.route.get(i);
+                    if (Math.abs(Math.hypot(q[0] - nest[0], q[2] - nest[2]) - 3) < Math.abs(Math.hypot(p[0] - nest[0], p[2] - nest[2]) - 3)) {
+                        p = q;
+                    }
+                    if (Math.hypot(q[0] - nest[0], q[2] - nest[2]) < 1.5) {
+                        break; // the near side only
+                    }
+                }
+                int bx = (int) Math.floor(p[0] + 0.5), bz = (int) Math.floor(p[2] + 0.5);
+                int floor = shape.floorNear(bx, (int) Math.round(p[1]), bz);
+                x = lair.x + bx + 0.5;
+                y = lair.y + (floor == Integer.MIN_VALUE ? Math.round(p[1]) : floor);
+                z = lair.z + bz + 0.5;
+                lx = lair.x + nest[0] + 0.5;
+                ly = lair.y + nest[1] + 0.4;
+                lz = lair.z + nest[2] + 0.5;
             }
             case "cache" -> {
                 if (shape.caches.isEmpty()) {
