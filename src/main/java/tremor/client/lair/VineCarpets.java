@@ -9,6 +9,7 @@ import java.util.Set;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferVertexConsumer;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexBuffer;
@@ -36,6 +37,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
+import org.lwjgl.system.MemoryUtil;
 import tremor.Tremor;
 import tremor.block.TremorBlocks;
 import tremor.block.VineCarpetBlockEntity;
@@ -119,6 +121,19 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     private static final int BUILDS = 4;
     private static int builds, buildsIn, frame;
     private static BufferBuilder building;
+    /**
+     * A vertex of the block format (bytes); {@link #quad}'s vertices laid so far, how many bytes of them, for which
+     * consumer, and the builder they go into ({@link #flush}; null: each vertex through the consumer's own call).
+     */
+    private static final int VERTEX = 32;
+    private static final java.nio.ByteBuffer LAYING = java.nio.ByteBuffer.allocateDirect(1 << 16)
+            .order(java.nio.ByteOrder.nativeOrder());
+    private static final long LAYING_AT = MemoryUtil.memAddress(LAYING);
+    private static int laid;
+    private static VertexConsumer laidFor;
+    private static BufferBuilder laidInto;
+    private static final java.lang.invoke.MethodHandle FORMAT = format();
+    private static final boolean LITTLE = java.nio.ByteOrder.nativeOrder() == java.nio.ByteOrder.LITTLE_ENDIAN;
     /** The carpets this client has, for the ways along them (every one loaded)... */
     static final Set<VineCarpetBlockEntity> LAID = Collections.newSetFromMap(new IdentityHashMap<>());
     /** ...and the nodes. */
@@ -127,9 +142,13 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
 
     private final float[] shade = new float[6];
     private final int[] rows = new int[16], rects = new int[4 * 256], lit = new int[3 * 16];
-    /** The face being drawn under the pose ({@link #plane}): its corner, its axes, its normal, its edge's overhang. */
+    /**
+     * The face being drawn under the pose ({@link #plane}): its corner, its axes, its normal (and its bytes as a vertex
+     * holds them), its edge's overhang; the last colour {@link #quad} laid, and its bytes.
+     */
     private final org.joml.Vector3f corner = new org.joml.Vector3f(), axisU = new org.joml.Vector3f(),
             axisV = new org.joml.Vector3f(), n = new org.joml.Vector3f();
+    private int normal, colour, rgba; // colour naught: none yet (a colour of the flesh is never naught)
     private float over;
 
     public VineCarpets(BlockEntityRendererProvider.Context context) {
@@ -583,6 +602,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         if (!look.dying.isEmpty()) {
             dying(look.dying, out, pose.last(), at, frustum, now, front, lift, flesh);
         }
+        done();
     }
 
     /**
@@ -688,6 +708,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                     VineFace.front(now - d.placedAt(), d.look().far), lift(d.at()), flesh);
             pose.popPose();
         }
+        done();
         buffers.endBatch(RenderType.solid());
     }
 
@@ -833,6 +854,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                 quad(buffer, face.dark, i, face.light, dark, flesh);
             }
         }
+        done();
         look.rest = upload(buffer.endOrDiscardIfEmpty(), look.rest);
         buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
         for (Face face : look.faces) {
@@ -843,6 +865,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                 quad(buffer, face.bright, i, LightTexture.FULL_BRIGHT, bright, dim);
             }
         }
+        done();
         look.glow = upload(buffer.endOrDiscardIfEmpty(), look.glow);
         look.builtWith = flesh;
     }
@@ -1025,6 +1048,8 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         m.transformDirection(a[0], a[1], a[2], axisU);
         m.transformDirection(b[0], b[1], b[2], axisV);
         pose.normal().transform(nx, ny, nz, n);
+        normal = bytes(BufferVertexConsumer.normalIntValue(n.x), BufferVertexConsumer.normalIntValue(n.y),
+                BufferVertexConsumer.normalIntValue(n.z), 0);
         over = off + 0.001f;
     }
 
@@ -1040,14 +1065,65 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
      * {@link LairVeins} lays a lair's, a rectangle on the face's edge drawn out past it by the lift and a hair.
      */
     private void quad(VertexConsumer out, int[] r, int i, int light, int colour, TextureAtlasSprite sprite) {
-        org.joml.Vector3f c = corner, a = axisU, b = axisV;
-        for (int j = 0; j < 4; j++) {
-            int ru = j == 1 || j == 2 ? r[i + 2] : r[i], rv = j >= 2 ? r[i + 3] : r[i + 1];
-            float u = ru / 16f, v = rv / 16f;
-            float pu = u + (ru == 0 ? -over : ru == 16 ? over : 0), pv = v + (rv == 0 ? -over : rv == 16 ? over : 0);
-            put(out, c.x + a.x * pu + b.x * pv, c.y + a.y * pu + b.y * pv, c.z + a.z * pu + b.z * pv, colour,
-                    sprite.getU(u * 16), sprite.getV(v * 16), OverlayTexture.NO_OVERLAY, light, n.x, n.y, n.z);
+        if (out != laidFor) {
+            flush();
+            laidFor = out;
+            // A film's check (DepthFilm.whole): each vertex through the builder's own call, as before.
+            laidInto = !tremor.core.depth.DepthFilm.whole && out instanceof BufferBuilder builder && block(builder)
+                    ? builder : null;
         }
+        org.joml.Vector3f c = corner, a = axisU, b = axisV;
+        if (laidInto == null) {
+            for (int j = 0; j < 4; j++) {
+                int ru = j == 1 || j == 2 ? r[i + 2] : r[i], rv = j >= 2 ? r[i + 3] : r[i + 1];
+                float u = ru / 16f, v = rv / 16f;
+                float pu = u + (ru == 0 ? -over : ru == 16 ? over : 0), pv = v + (rv == 0 ? -over : rv == 16 ? over : 0);
+                put(out, c.x + a.x * pu + b.x * pv, c.y + a.y * pu + b.y * pv, c.z + a.z * pu + b.z * pv, colour,
+                        sprite.getU(u * 16), sprite.getV(v * 16), OverlayTexture.NO_OVERLAY, light, n.x, n.y, n.z);
+            }
+            return;
+        }
+        // The same bytes the builder's own vertex call writes (the block format: position, colour, uv, light, normal and
+        // a byte of padding), laid with plain writes and handed over a carpet at a time: on 1.20.1 each of the builder's
+        // own writes is checked against its buffer's bounds, and the beat's bands are some thousands of quads a frame.
+        if (laid + 4 * VERTEX > LAYING.capacity()) {
+            flush();
+        }
+        if (colour != this.colour) {
+            this.colour = colour;
+            rgba = rgba(colour);
+        }
+        int uv2 = LITTLE ? light : (light & 0xFFFF) << 16 | light >>> 16;
+        // Its two u and two v, where its corners lie (out past the face's edge on it) and in the sprite, once a quad.
+        int u0 = r[i], v0 = r[i + 1], u1 = r[i + 2], v1 = r[i + 3];
+        float pu0 = u0 / 16f + (u0 == 0 ? -over : u0 == 16 ? over : 0);
+        float pu1 = u1 / 16f + (u1 == 0 ? -over : u1 == 16 ? over : 0);
+        float pv0 = v0 / 16f + (v0 == 0 ? -over : v0 == 16 ? over : 0);
+        float pv1 = v1 / 16f + (v1 == 0 ? -over : v1 == 16 ? over : 0);
+        float su0 = sprite.getU(u0 / 16f * 16), su1 = sprite.getU(u1 / 16f * 16);
+        float sv0 = sprite.getV(v0 / 16f * 16), sv1 = sprite.getV(v1 / 16f * 16);
+        long at = LAYING_AT + laid;
+        vertex(at, c, a, b, pu0, pv0, su0, sv0, rgba, uv2, normal);
+        vertex(at + VERTEX, c, a, b, pu1, pv0, su1, sv0, rgba, uv2, normal);
+        vertex(at + 2 * VERTEX, c, a, b, pu1, pv1, su1, sv1, rgba, uv2, normal);
+        vertex(at + 3 * VERTEX, c, a, b, pu0, pv1, su0, sv1, rgba, uv2, normal);
+        laid += 4 * VERTEX;
+    }
+
+    /**
+     * One vertex of the block format at {@code at}: at {@code pu, pv} on the face {@link #plane} last set (its corner
+     * {@code c}, its axes {@code a, b}), at {@code su, sv} in its sprite.
+     */
+    private static void vertex(long at, org.joml.Vector3f c, org.joml.Vector3f a, org.joml.Vector3f b, float pu,
+                               float pv, float su, float sv, int rgba, int uv2, int normal) {
+        MemoryUtil.memPutFloat(at, c.x + a.x * pu + b.x * pv);
+        MemoryUtil.memPutFloat(at + 4, c.y + a.y * pu + b.y * pv);
+        MemoryUtil.memPutFloat(at + 8, c.z + a.z * pu + b.z * pv);
+        MemoryUtil.memPutInt(at + 12, rgba);
+        MemoryUtil.memPutFloat(at + 16, su);
+        MemoryUtil.memPutFloat(at + 20, sv);
+        MemoryUtil.memPutInt(at + 24, uv2);
+        MemoryUtil.memPutInt(at + 28, normal);
     }
 
     /** As far as the client's config has it drawn ({@code effects.vineDistance}). */
@@ -1067,6 +1143,58 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                             int light, float nx, float ny, float nz) {
         out.vertex(x, y, z, (argb >> 16 & 0xFF) / 255f, (argb >> 8 & 0xFF) / 255f, (argb & 0xFF) / 255f,
                 (argb >>> 24) / 255f, u, v, overlay, light, nx, ny, nz);
+    }
+
+    /** The bytes of {@code argb}'s four channels as {@link #put} has a builder write them: red, green, blue, alpha. */
+    private static int rgba(int argb) {
+        return bytes((int) ((argb >> 16 & 0xFF) / 255f * 255.0F), (int) ((argb >> 8 & 0xFF) / 255f * 255.0F),
+                (int) ((argb & 0xFF) / 255f * 255.0F), (int) ((argb >>> 24) / 255f * 255.0F));
+    }
+
+    /** Four bytes as they lie in memory, first to last, read as one int in the machine's order. */
+    private static int bytes(int b0, int b1, int b2, int b3) {
+        return LITTLE ? (b0 & 0xFF) | (b1 & 0xFF) << 8 | (b2 & 0xFF) << 16 | b3 << 24
+                : b0 << 24 | (b1 & 0xFF) << 16 | (b2 & 0xFF) << 8 | (b3 & 0xFF);
+    }
+
+    /** {@link #quad}'s vertices laid so far go into their builder at once; it stays the one they go to. */
+    private static void flush() {
+        if (laid > 0 && laidInto != null) {
+            LAYING.position(0).limit(laid);
+            laidInto.putBulkData(LAYING);
+            LAYING.clear();
+        }
+        laid = 0;
+    }
+
+    /** As {@link #flush}, the builder forgotten: the next quad asks again what it takes (begun anew by then, maybe). */
+    private static void done() {
+        flush();
+        laidFor = null;
+        laidInto = null;
+    }
+
+    /** Whether {@code builder} is building in the game's own block format (another mod may have it build another). */
+    private static boolean block(BufferBuilder builder) {
+        try {
+            return FORMAT != null && (VertexFormat) FORMAT.invokeExact(builder) == DefaultVertexFormat.BLOCK;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** A builder's format, private in 1.20.1 (its name in the dev game, then in the players'); null: unreachable. */
+    private static java.lang.invoke.MethodHandle format() {
+        for (String name : new String[]{"format", "f_85658_"}) {
+            try {
+                java.lang.reflect.Field f = BufferBuilder.class.getDeclaredField(name);
+                f.setAccessible(true);
+                return java.lang.invoke.MethodHandles.lookup().unreflectGetter(f);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                // the other name; with neither, each vertex goes through the builder as before
+            }
+        }
+        return null;
     }
 
     /** Where the block at {@code at} is from the camera (blocks, unturned). */
