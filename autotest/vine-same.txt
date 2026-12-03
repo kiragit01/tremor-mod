@@ -39,7 +39,7 @@ cmd fill 600 100 612 605 100 617 tremor:lair_vine[down=true]
 hud off
 wait 20
 wait 3000
-cmd tp @s 621.5 112 590.5 facing 621.5 100 603
+cmd tp @s 624.5 112 590.5 facing 624.5 100 603
 wait 60
 log --- the line from above, reach 6, full
 still on
@@ -119,7 +119,7 @@ still off
 log --- reach 4, full
 cmd setblock 600 100 600 tremor:node[fill=4]
 config client:effects.vineReach 4
-cmd tp @s 621.5 112 590.5 facing 621.5 100 603
+cmd tp @s 624.5 112 590.5 facing 624.5 100 603
 wait 100
 still on
 screenshot r1_cut
