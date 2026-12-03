@@ -1325,6 +1325,7 @@ public final class TremorConfig {
         public final ModConfigSpec.BooleanValue hollowWave;
         public final ModConfigSpec.BooleanValue hollowVein;
         public final ModConfigSpec.BooleanValue seamCubic;
+        public final ModConfigSpec.BooleanValue hangUpsideDown;
         public final ModConfigSpec.BooleanValue hints;
         public final ModConfigSpec.BooleanValue seamHint;
         public final ModConfigSpec.BooleanValue skipButton;
@@ -1453,6 +1454,10 @@ public final class TremorConfig {
                             "texel square (the owner, 2026-11-29: the cubic seam by default, the other one a choice in the",
                             "settings); off: a smooth flat sheet. Only the drawing changes")
                     .translation(KEY + "effects.seamCubic").define("seamCubic", true);
+            hangUpsideDown = b.comment("Hung head down by a main nest's vine, one's own first person view turns upside down with",
+                            "the body, eased in and out (the owner, 2026-12-03); the mouse works as always, so against the",
+                            "screen up and down and left and right go the other way. Off: the view stays upright")
+                    .translation(KEY + "effects.hangUpsideDown").define("hangUpsideDown", true);
             gripEnding = b.comment("How a tentacle of the grip on a world lair's heart ends once it is broken away: petrify:",
                             "it dies into the cave's own stone where it stands, its light going out, its tip snapping off",
                             "the heart, and the stone claw stays; recoil (a spare): it convulses, lets go of the heart,",

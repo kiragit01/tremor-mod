@@ -72,4 +72,19 @@ class NestDragTest {
         assertTrue(bareTicks > NestDrag.WAKE - 2 * NestDrag.GAP && bareTicks + 10 > NestDrag.WAKE, bareTicks + " ticks");
         assertFalse(NestDrag.free(NestDrag.hits(0, 0, NestDrag.THROUGH)), "one through of three");
     }
+
+    @Test
+    void theOwnViewTurnsUpsideDownOnlyHungInTheEyesNeverInOneFrame() {
+        assertEquals(0, NestDrag.roll(0, 1), 1e-9, "standing");
+        assertEquals(0, NestDrag.roll(90, 1), 1e-9, "dragged on the back");
+        assertEquals(0, NestDrag.roll(180, 0), 1e-9, "hung, the film's camera aside");
+        assertEquals(180, NestDrag.roll(180, 1), 1e-9, "hung, in the eyes");
+        assertEquals(90, NestDrag.roll(180, 0.5), 1e-9, "the camera halfway into the eyes");
+        double last = 0;
+        for (double tilt = 90; tilt <= 180; tilt += 1) {
+            double roll = NestDrag.roll(tilt, 1);
+            assertTrue(roll >= last && roll - last < 4, "a degree of the lift rolls it by " + (roll - last));
+            last = roll;
+        }
+    }
 }

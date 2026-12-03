@@ -106,6 +106,17 @@ public final class NestDrag {
         return tip;
     }
 
+    /**
+     * The held player's own view rolled (degrees): upside down while their body hangs head down and the view is in their
+     * eyes ({@code eyes}: how far, 0..1), eased in with the lift ({@code tilt}: degrees tipped back, head down at 180)
+     * and out with the drop. The owner, 2026-12-03: «может тогда вместо инверсии попробовать перевернуть прям полностью
+     * изображение?»
+     */
+    public static double roll(double tilt, double eyes) {
+        double k = Math.max(0, Math.min(1, (tilt - 90) / 90));
+        return 180 * k * k * (3 - 2 * k) * Math.max(0, Math.min(1, eyes));
+    }
+
     /** How far through ({@link #THROUGH}) a tentacle struck so far {@code hits} is after one more strike, with a tool or not. */
     public static int strike(int hits, boolean tool) {
         return Math.min(THROUGH, hits + (tool ? TOOL : BARE));

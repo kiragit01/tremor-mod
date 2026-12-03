@@ -54,8 +54,9 @@ import tremor.core.lair.NestDrag;
  * and stands up. Real blocks of flesh in free poses, each keeping a cube's shape. The held player's own client moves
  * its body along the way ({@link #onMovementInput}, as the pull into the oil is) and shows the film from a low camera
  * aside of its own ({@link #onCameraAngles}), eased in at the grab and back to the player's own eyes at the nest: hung,
- * the view is their own, first person and never rolled (the body hung so that its eyes are where the player's own are),
- * the bound legs drawn over it. Nothing of the view or the body comes from the server. Main thread.
+ * the view is their own, first person, turned upside down with the body unless the player turned that off (the body
+ * hung so that its eyes are where the player's own are), the bound legs drawn over it. Nothing of the view or the body
+ * comes from the server. Main thread.
  */
 public final class NestHold {
     /** The coil (the mock's look 2): lifts off this far ahead of the legs, its lumps' size there, at most, at its tip. */
@@ -664,12 +665,22 @@ public final class NestHold {
         camAt = null;
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (mode != CINE || player == null || mc.level == null || event.getCamera().getEntity() != player) {
+        if (mode == NONE || player == null || mc.level == null || event.getCamera().getEntity() != player) {
             return;
         }
         float pt = (float) event.getPartialTick();
         double now = mc.level.getGameTime() + pt;
         Pose body = pose(player, now, pt, false);
+        // Hung head down, their own view turns upside down with the body (the hand and the HUD as they are; the mouse
+        // as always, so against the screen it goes the other way), unless they turned it off.
+        boolean roll = body != null && tremor.config.TremorConfig.CLIENT.hangUpsideDown.get();
+        if (mode == HANG) {
+            if (roll && mc.options.getCameraType().isFirstPerson()) {
+                event.setRoll((float) NestDrag.roll(body.tilt, 1));
+            }
+            return;
+        }
+        double eyes = 0;
         double[] look;
         if (watch != null) {
             double[] at = body != null ? body.at(0, 0.9, 0) : new double[]{player.getX(), player.getEyeY(), player.getZ()};
@@ -682,6 +693,7 @@ public final class NestHold {
             Held h = held(player.getId());
             Release r = h == null ? released(player.getId(), now) : null;
             double w = h != null ? side(h, now) : r != null ? r.side * (1 - smooth((now - r.at) / RELEASE)) : 0;
+            eyes = 1 - w;
             Vec3 eye = player.getEyePosition(pt);
             double yaw = player.getViewYRot(pt), pitch = player.getViewXRot(pt);
             if (w > 0) {
@@ -719,7 +731,7 @@ public final class NestHold {
         }
         event.setYaw((float) look[0]);
         event.setPitch((float) look[1]);
-        event.setRoll(0);
+        event.setRoll(roll ? (float) NestDrag.roll(body.tilt, eyes) : 0); // as far as the camera is in the eyes
     }
 
     /** The yaw and pitch from {@code from} toward {@code to}. */
