@@ -512,7 +512,9 @@ public final class MembraneClient {
                 count++;
             }
         }
-        double up = count > 0 ? (rows / count + 0.5) / Membrane.PIXELS : Mth.clamp(eye.y - near.corner.getY(), 0.4, near.high - 0.4);
+        Aim aim = count > 0 ? null : aim(Minecraft.getInstance(), 1.0F); // the row a blow would land on: the crosshair's
+        double up = count > 0 ? (rows / count + 0.5) / Membrane.PIXELS : aim != null && aim.shown == near
+                ? aim.v / Membrane.PIXELS : Mth.clamp(eye.y - near.corner.getY(), 0.4, near.high - 0.4);
         int side = count == 0 ? -1 : lo <= Membrane.EDGE ? 0 : 1;
         double through = count == 0 ? 0 : side == 0 ? (hi + 1.0) / m.w : (m.w - lo) / (double) m.w;
         tremor.client.lair.HintMock.seam(near.id, near.at(0, up), near.at(near.wide, up), Math.min(1, through), side,

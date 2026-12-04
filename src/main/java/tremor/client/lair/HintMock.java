@@ -314,7 +314,7 @@ public final class HintMock {
             }
             switch (mode) {
                 case 1 -> drawA(g, t, a, f, w, h);
-                case 2 -> drawB(g, t, a * (0.55 + 0.45 * f), now);
+                case 2 -> drawB(g, t, a, f, now, w, h);
                 default -> drawC(g, t, a * f, now, player);
             }
         }
@@ -416,12 +416,17 @@ public final class HintMock {
             CANVAS.box(x + k, y - t.slash * k, 2, k * t.slash > 0 ? PALE : LIT2, 1);
         }
         CANVAS.flush(g, a * (0.5 + 0.5 * f));
-        double pa = a * f;
+        icons(g, t, a * f, w, h);
+    }
+
+    /** Beside the place a strike lands on the one hinted, a plate of vanilla's icons of what cuts it. */
+    private static void icons(GuiGraphics g, Track t, double pa, int w, int h) {
         if (pa <= 0.01) {
             return;
         }
+        int x = t.px, y = t.py;
         ItemStack[] icons = t.seam ? CUT_SEAM : CUT_TENTACLE;
-        int pw = icons.length * 17 + 3, ph = 20, gap = 7;
+        int pw = icons.length * 17 + 3, ph = 20, gap = 11; // clear of the crosshair's arm
         if (t.plate > 0 ? x + gap + pw > w - 3 : x - gap - pw < 3) {
             t.plate = -t.plate; // the side with room, kept till it has none
         }
@@ -435,13 +440,14 @@ public final class HintMock {
         }
     }
 
-    /** B: a thin strip along the object, dim along it, bright where strikes land, a segment a strike, filling. */
-    private static void drawB(GuiGraphics g, Track t, double a, double now) {
+    /**
+     * B: a thin strip along the object, dim along it, bright where strikes land, a segment a strike: the next one
+     * brightest, those landed dark as the cut; beside it, as A's, the icons of what cuts it.
+     */
+    private static void drawB(GuiGraphics g, Track t, double a, double f, double now, int w, int h) {
         double lo = t.seam ? 0 : STRIP0, hi = t.seam ? 1 : STRIP1, z0 = t.seam ? 0 : ZONE0, z1 = t.seam ? 1 : ZONE1;
         int n = t.seam ? t.strikes : strikes(tool(Minecraft.getInstance().player, false));
         double filled = Math.min(1, t.through) * n, zonePx = 0;
-        int newest = (int) Math.ceil(filled) - 1;
-        boolean flash = now - t.struckAt < 4;
         for (int i = 0; i + 1 < t.n; i++) { // how long the zone is on the screen: the notches between its segments
             if (t.ok[i] && t.ok[i + 1]) {
                 double u0 = u(t, i), u1 = u(t, i + 1), in = Math.max(0, Math.min(z1, Math.max(u0, u1)) - Math.max(z0, Math.min(u0, u1)));
@@ -467,22 +473,23 @@ public final class HintMock {
                 CANVAS.box(x - 1, y - 1, zone ? 4 : 3, OIL, 0);
                 int core;
                 if (!zone) {
-                    core = DARK2;
+                    core = MID;
                 } else {
                     double q = (u - z0) / (z1 - z0) * n, edge = Math.min(q - Math.floor(q), Math.ceil(q) - q) * perSegment;
                     int seg = Math.min(n - 1, (int) q);
-                    if (edge < 0.9 && q > 0.05 && q < n - 0.05) {
+                    if (edge < 1.4 && q > 0.05 && q < n - 0.05) {
                         core = OIL; // a notch between two segments
                     } else if (q < filled) {
-                        core = flash && seg == newest ? LIT2 : PALE;
+                        core = DARK2; // landed: dark as the cut
                     } else {
-                        core = seg == (int) filled ? LIT : MID; // the next strike's, then those after it
+                        core = seg == (int) filled ? PALE : LIT2; // the next strike's, then those after it
                     }
                 }
                 CANVAS.box(x, y, zone ? 2 : 1, core, 1);
             }
         }
-        CANVAS.flush(g, a);
+        CANVAS.flush(g, a * (0.55 + 0.45 * f));
+        icons(g, t, a * f, w, h);
     }
 
     /** C: the nearest fitting tool carried (the hand if none) in a ring of a segment a strike, filling, pulsing fast. */
@@ -550,9 +557,9 @@ public final class HintMock {
                 if (q < filled) {
                     c = flash && seg == newest ? PALE : d >= r1 - 1 && ox < 0 && oy < 0 ? PALE : d < r0 + 1 ? LIT : LIT2;
                 } else if (seg == (int) filled) {
-                    c = blink ? MID : DARK2;
+                    c = blink ? LIT : MID;
                 } else {
-                    c = DARK;
+                    c = DARK2;
                 }
                 CANVAS.put(x + dx, y + dy, c, 1);
             }
@@ -710,20 +717,33 @@ public final class HintMock {
     private static final Canvas CANVAS = new Canvas();
 
     private static final class Canvas {
-        private final Map<Long, int[]> px = new HashMap<>();
+        /** Each GUI pixel: 0 untouched, else its layer + 1 in the top byte over its colour; the box touched. */
+        private int[] grid = new int[0];
+        private int w, h, x0, y0, x1, y1;
 
         void clear() {
-            px.clear();
+            Minecraft mc = Minecraft.getInstance();
+            int gw = mc.getWindow().getGuiScaledWidth(), gh = mc.getWindow().getGuiScaledHeight();
+            if (gw != w || gh != h) {
+                w = gw;
+                h = gh;
+                grid = new int[w * h];
+            }
+            x0 = y0 = Integer.MAX_VALUE;
+            x1 = y1 = Integer.MIN_VALUE;
         }
 
         void put(int x, int y, int colour, int layer) {
-            long key = (long) x << 32 | y & 0xFFFFFFFFL;
-            int[] was = px.get(key);
-            if (was == null) {
-                px.put(key, new int[]{colour, layer});
-            } else if (layer >= was[1]) {
-                was[0] = colour;
-                was[1] = layer;
+            if (x < 0 || y < 0 || x >= w || y >= h) {
+                return;
+            }
+            int i = y * w + x, was = grid[i];
+            if (was == 0 || layer + 1 >= was >>> 24) {
+                grid[i] = layer + 1 << 24 | colour;
+                x0 = Math.min(x0, x);
+                y0 = Math.min(y0, y);
+                x1 = Math.max(x1, x);
+                y1 = Math.max(y1, y);
             }
         }
 
@@ -736,15 +756,31 @@ public final class HintMock {
         }
 
         void flush(GuiGraphics g, double alpha) {
+            if (x1 < x0) {
+                return;
+            }
             int a = Math.max(4, (int) Math.round(255 * clamp(alpha))) << 24;
-            g.drawManaged(() -> { // one batch, not a draw a pixel
-                for (Map.Entry<Long, int[]> e : px.entrySet()) {
-                    long key = e.getKey();
-                    int x = (int) (key >> 32), y = (int) key;
-                    g.fill(x, y, x + 1, y + 1, a | e.getValue()[0]);
+            g.drawManaged(() -> { // one batch, a rectangle a run of one colour along a row
+                for (int y = y0; y <= y1; y++) {
+                    int row = y * w, run = -1, colour = 0;
+                    for (int x = x0; x <= x1 + 1; x++) {
+                        int c = x <= x1 ? grid[row + x] & 0xFFFFFF | (grid[row + x] == 0 ? -1 : 0) : -1;
+                        if (x <= x1) {
+                            pixels += grid[row + x] == 0 ? 0 : 1;
+                            grid[row + x] = 0;
+                        }
+                        if (c != colour || run < 0) {
+                            if (run >= 0 && colour != -1) {
+                                g.fill(run, y, x, y + 1, a | colour);
+                            }
+                            run = x;
+                            colour = c;
+                        }
+                    }
                 }
             });
-            pixels += px.size();
+            x0 = y0 = Integer.MAX_VALUE;
+            x1 = y1 = Integer.MIN_VALUE;
         }
     }
 }

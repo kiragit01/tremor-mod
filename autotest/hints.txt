@@ -208,9 +208,9 @@ cmd kill @e[type=item]
 waitfor 600 worldlair: NEST HUNG
 wait 40
 probe nestgrab-aim-1
-wait 16
+wait 9
 cmd tick freeze
-wait 4
+wait 3
 screenshot s_own_a
 probe hint-b
 wait 3
