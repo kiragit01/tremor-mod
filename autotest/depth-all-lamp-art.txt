@@ -2,8 +2,8 @@
 #   f  the plain lamp floating beside the start, looked at from the eyes
 #   r  in the lamp room, the ultraviolet lamp in the main hand and the plain one in the off hand, looking at the lamp's
 #      barrel: as held (r_a), with the left button held (r_b, the ultraviolet), with the right button held (r_c, winding)
-#   then a death by the oil in the lamp room with both lamps and two stacks of their own, and the next run's barrel
-#   of their things (214 114 -267: the two stacks, no lamp, not discarded)
+#   then a death by the oil in the lamp room with both lamps and two stacks of their own, and the belly's list
+#   after it (the two stacks, no lamp, not discarded; no barrel of them in the lamp room any more)
 #   p  the first pocket of tunnels seed 1 on normal, the head in its air looking at its walls, the oil lurking under
 #      the neck: its ink climbs the walls (the oil arrives some 15 s in; a frame every half second for 11 s from 13 s; the server logs the climb)
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-all-lamp-art.txt -Ptremor_autotest_timeout=900
@@ -65,7 +65,7 @@ cmd tp @s 211.5 114 -266.5 -90 15
 wait 20
 screenshot b_000
 cmd gamerule sendCommandFeedback true
-cmd data get block 214 114 -267 Items
+cmd tremor belly list
 cmd gamerule sendCommandFeedback false
 cmd tremor depth leave
 wait 100
