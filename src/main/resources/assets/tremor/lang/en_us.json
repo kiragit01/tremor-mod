@@ -451,6 +451,7 @@
   "subtitles.tremor.sigh": "Ground sighs",
   "subtitles.tremor.rustle": "Ground stirs",
   "subtitles.tremor.strike": "Ground strikes",
+  "subtitles.tremor.far_beat": "Far beat underground",
   "subtitles.tremor.pulse": "Something pulses",
   "subtitles.tremor.awaken": "The ground awakens",
   "subtitles.tremor.release": "The ground lets go",
@@ -657,6 +658,7 @@
   "tremor.configuration.worldLair.caches": "Pockets with a cache",
   "tremor.configuration.worldLair.cleansedDays": "After the raid no tremors near it for (days)",
   "tremor.configuration.worldLair.cleansedDistance": "...within (blocks)",
+  "tremor.configuration.worldLair.beatReach": "Far beat of a lair heard within (blocks, 0 off)",
   "tremor.configuration.worldLair.vineMending": "Experimental: the lair mends from vines",
   "tremor.lair.bar": "Lair Heart"
 }

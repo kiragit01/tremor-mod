@@ -117,6 +117,9 @@ public final class TremorSounds {
     /** The trap's mouth swallowing a thing for good: 1.21.1's sponge absorbing, which 1.20.1 lacks (sponge_absorb*, copied). */
     public static final RegistryObject<SoundEvent> TRAP_ABSORB = register("block.tremor.trap.absorb");
 
+    /** A living lair's heart heard from far off, a dozen blocks off toward it (to one player: the far beat). */
+    public static final RegistryObject<SoundEvent> FAR_BEAT = register("ambient.tremor.far_beat");
+
     public static void register(IEventBus modBus) {
         SOUNDS.register(modBus);
     }

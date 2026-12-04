@@ -430,7 +430,7 @@ public final class NaturalSpawner {
     }
 
     /** Whether {@code pos} is under the ground, as the cave condition says ({@link #conditions}). */
-    private static boolean underground(ServerLevel level, BlockPos pos) {
+    public static boolean underground(ServerLevel level, BlockPos pos) {
         int roof = Math.min(level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ()),
                 level.getHeight(Heightmap.Types.OCEAN_FLOOR, pos.getX(), pos.getZ()));
         return !level.canSeeSky(pos) && pos.getY() < roof;
