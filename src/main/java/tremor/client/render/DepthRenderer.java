@@ -172,18 +172,126 @@ public final class DepthRenderer {
         boxLight();
         funnel(t, seeLook);
         long mark = part("prepare", start);
+        mark = draw(t, partialTick, cam, look, lookWorld, vis, fadeFrom, bendV, bendW, mark);
+        countPops();
+        mark = part("pop counter", mark);
+        route(event.getCamera(), t, partialTick);
+        part("route", mark);
+        RenderStats.record(System.nanoTime() - start, copies, vertices);
+        rehearse(t, partialTick, cam, look, lookWorld, vis, fadeFrom, bendV, bendW);
+    }
+
+    /**
+     * The eye's first frame froze the game (the owner, 2026-12-04: «фризит когда тварь глаз открывает в глубине с
+     * шейдерами... чтоб глаз рендерился чуть преждевременно»): its code had never run, so the JVM's compiled drawing
+     * of the body, made without it, was thrown out on the spot and the rest of that frame ran in the interpreter (a
+     * frame of 30 ms among ones of 17 under the pack). So while the eye is still shut and the creature comes up in the
+     * dark, the body is drawn now and then a second time with the eye open, into nothing: nothing of it is seen and no
+     * state of the scene is moved, and the compiled code that draws the opening is ready when it opens.
+     */
+    private static void rehearse(double t, float partialTick, Vec3 cam, Vector3f look, Vector3f lookWorld, double vis,
+                                 double fadeFrom, double[] bendV, double[] bendW) {
+        if (funnelOpen > 0 || Double.isNaN(funnelU) || t < DepthMotion.OPEN_AT - REHEARSE_FROM
+                || t > DepthMotion.OPEN_AT - REHEARSE_UNTIL || Math.abs(t - rehearsedAt) < REHEARSE_EVERY) {
+            return;
+        }
+        rehearsedAt = t;
+        long start = System.nanoTime();
+        rehearsing = true;
+        try {
+            // As half open and as wide open, in turn: every way of its drawing is gone through.
+            funnelOpen = ++rehearsals % 2 == 0 ? 1 : 0.35;
+            dents.clear();
+            draw(t, partialTick, cam, look, lookWorld, vis, fadeFrom, bendV, bendW, start);
+            DepthEyes.rehearseGaze(t);
+        } finally {
+            funnelOpen = 0;
+            dents.clear();
+            rehearsing = false;
+        }
+        RenderStats.part("eye rehearsal", System.nanoTime() - start);
+    }
+
+    /** Rehearsals of the eye: from this long before it opens until this long before, once every this often (s). */
+    private static final double REHEARSE_FROM = 20, REHEARSE_UNTIL = 1.5, REHEARSE_EVERY = 1;
+    private static final int REHEARSE_SLICES = 3;
+    private static double rehearsedAt = Double.NaN;
+    private static int rehearsals;
+    /** A rehearsal is drawing ({@link #rehearse}): into nothing, moving no state. */
+    static boolean rehearsing;
+
+    /** Takes every vertex and keeps none (a rehearsal's). */
+    static final VertexConsumer NOWHERE = new VertexConsumer() {
+        @Override
+        public void vertex(float x, float y, float z, float r, float g, float b, float a, float u, float v, int overlay,
+                           int light, float nx, float ny, float nz) {
+        }
+
+        @Override
+        public VertexConsumer vertex(double x, double y, double z) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer color(int r, int g, int b, int a) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer uv(float u, float v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer overlayCoords(int u, int v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer uv2(int u, int v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer normal(float x, float y, float z) {
+            return this;
+        }
+
+        @Override
+        public void endVertex() {
+        }
+
+        @Override
+        public void defaultColor(int r, int g, int b, int a) {
+        }
+
+        @Override
+        public void unsetDefaultColor() {
+        }
+    };
+
+    /** The body, its eye, maw and tail, as this frame has them; a rehearsal's into nothing ({@link #rehearse}). */
+    private static long draw(double t, float partialTick, Vec3 cam, Vector3f look, Vector3f lookWorld, double vis,
+                             double fadeFrom, double[] bendV, double[] bendW, long mark) {
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
-        Turned out = turned(buffers.getBuffer(RenderType.solid()));
+        Turned out = turned(rehearsing ? NOWHERE : buffers.getBuffer(RenderType.solid()));
         boolean shrinking = false;
         double mawOpen = maw(partialTick);
         // While it shuts over a caught player the hole and the throat keep the widest the maw has been, and only the
         // teeth draw in: a narrowing throat closed its walls on the player inside it, and skin coming back at the
         // rim as the hole shrank was seen to pop.
-        mawWidest = DepthClient.lungeMaw(partialTick) >= 0 ? Math.max(mawWidest, mawOpen) : mawOpen;
-        double hole = mawWidest;
+        if (!rehearsing) {
+            mawWidest = DepthClient.lungeMaw(partialTick) >= 0 ? Math.max(mawWidest, mawOpen) : mawOpen;
+        }
+        double hole = rehearsing ? 0 : mawWidest;
         double vis2 = vis * vis, thick2 = THICK * THICK;
         double reach = DepthEyes.reach();
         int from = Math.max(0, (int) Math.floor(cu - vis)), to = Math.min(DepthBody.LENGTH - 1, (int) Math.ceil(cu + vis));
+        if (rehearsing) {
+            // Only the slices through the eye's middle: its ways of drawing are all there, and a rehearsal costs a few.
+            from = Math.max(from, (int) Math.floor(funnelU) - REHEARSE_SLICES);
+            to = Math.min(to, (int) Math.floor(funnelU) + REHEARSE_SLICES);
+        }
         for (int i = from; i <= to; i++) {
             double x = cu - i - 0.5; // the cell's middle from the camera, across the world's x
             double sy = bendV[i], sz = bendW[i];
@@ -359,23 +467,25 @@ public final class DepthRenderer {
             }
         }
         mark = part("maw", mark);
+        if (rehearsing) {
+            DepthEyes.texels(t);
+            return mark;
+        }
         DepthTailRenderer.draw(buffers, t, cam, lookWorld, pose);
         mark = part("tail", mark);
         buffers.endBatch(RenderType.solid());
         mark = part("upload and draw", mark);
         DepthEyes.texels(t);
         mark = part("eye texels", mark);
-        countPops();
-        mark = part("pop counter", mark);
-        route(event.getCamera(), t, partialTick);
-        part("route", mark);
-        RenderStats.record(System.nanoTime() - start, copies, vertices);
+        return mark;
     }
 
     /** Notes the time since {@code since} as the part {@code name} of this frame (a bench's breakdown); returns now. */
     private static long part(String name, long since) {
         long now = System.nanoTime();
-        RenderStats.part(name, now - since);
+        if (!rehearsing) {
+            RenderStats.part(name, now - since);
+        }
         return now;
     }
 
@@ -1328,7 +1438,7 @@ public final class DepthRenderer {
 
     /** Notes a copy of the skin this frame: cell {@code (i, j, k)}, its {@code m}th copy in from its outer block. */
     static void note(int i, int j, int k, int m, boolean seen) {
-        if (!countPops) {
+        if (!countPops || rehearsing) {
             return;
         }
         long key = ((long) i << 30 | (long) (j + 512) << 20 | (long) (k + 512) << 10) * 16 + Math.min(15, m);
