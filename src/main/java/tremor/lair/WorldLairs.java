@@ -1087,8 +1087,12 @@ public final class WorldLairs {
             case LOOSE, ESCAPE -> {
                 finale(level, lair, live, now);
                 eat(level, lair, live, now);
+                MainNests.tick(level, lair, live, now); // its living nests' strands cling in the avalanche
             }
-            case CLOSING -> closing(level, lair, live, now);
+            case CLOSING -> {
+                closing(level, lair, live, now);
+                MainNests.tick(level, lair, live, now);
+            }
             default -> {
             }
         }
@@ -3692,7 +3696,7 @@ public final class WorldLairs {
     public static boolean listens(ServerLevel level) {
         Map<Integer, Live> lives = LIVE.get(level.dimension());
         return lives != null && lives.values().stream().anyMatch(l -> l.phase == Phase.ASLEEP
-                && (!(l.sleepers.isEmpty() && l.sentries.isEmpty()) || MainNests.listens(l)));
+                && !(l.sleepers.isEmpty() && l.sentries.isEmpty()) || MainNests.listens(l));
     }
 
     /** Whether a sound at {@code pos} is near enough a listening lair. */
@@ -3703,7 +3707,7 @@ public final class WorldLairs {
         }
         for (Live live : lives.values()) {
             Lair lair = lair(level, live.id);
-            if (lair != null && live.phase == Phase.ASLEEP && (!(live.sleepers.isEmpty() && live.sentries.isEmpty())
+            if (lair != null && (live.phase == Phase.ASLEEP && !(live.sleepers.isEmpty() && live.sentries.isEmpty())
                     || MainNests.listens(live)) && about(lair, pos.x, pos.z, 16) && pos.y <= lair.y + 16) {
                 return true;
             }
@@ -3726,7 +3730,7 @@ public final class WorldLairs {
         tremor.world.LevelVoxelView view = null;
         for (Live live : lives.values()) {
             Lair lair = lair(level, live.id);
-            if (lair == null || live.phase != Phase.ASLEEP) {
+            if (lair == null || live.phase != Phase.ASLEEP && !MainNests.closing(live)) {
                 continue;
             }
             // Its main nests hear whatever made it, a thing thrown or an arrow too, not the player's own sounds alone.
@@ -3736,8 +3740,8 @@ public final class WorldLairs {
                 }
                 MainNests.heard(level, lair, live, vibration, view, params, now);
             }
-            if (player == null) {
-                continue; // a sleeper answers a player's sounds alone
+            if (player == null || live.phase != Phase.ASLEEP) {
+                continue; // a sleeper answers a player's sounds alone, and only while the lair sleeps
             }
             List<SleeperEntity> asleep = new ArrayList<>(live.sleepers);
             asleep.addAll(live.sentries.values());

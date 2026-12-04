@@ -134,8 +134,16 @@ public final class MainNests {
 
     /** Each tick of a sleeping lair someone is near: each strand on as it goes. */
     static void tick(ServerLevel level, Lair lair, WorldLairs.Live live, long now) {
+        boolean closing = closing(live);
         for (Nest nest : nests(lair, live)) {
             if (nest == null || nest.phase == MainNest.REST) {
+                continue;
+            }
+            if (live.phase != WorldLairs.Phase.ASLEEP && !closing || closing && buried(level, lair, nest)) {
+                if (nest.phase == MainNest.CLING) { // the closing over, or its cave filled: it lets go
+                    unclings(level, lair, nest, level.getPlayerByUUID(nest.held) instanceof ServerPlayer p ? p : null, now,
+                            "worldlair: NEST TORN");
+                }
                 continue;
             }
             switch (nest.phase) {
@@ -165,6 +173,7 @@ public final class MainNests {
                     }
                 }
                 case MainNest.HOLD -> hold(level, lair, live, nest, now);
+                case MainNest.CLING -> clinging(level, lair, nest, now);
                 default -> {
                 }
             }
@@ -180,7 +189,7 @@ public final class MainNests {
         nest.since = now;
         tell(level, lair, nest, now);
         WorldLairs.status(level, "worldlair: NEST " + (phase == MainNest.REST ? "REST" : phase == MainNest.OUT ? "OUT"
-                : phase == MainNest.LIE ? "LIE" : phase == MainNest.BACK ? "BACK" : "HOLD"));
+                : phase == MainNest.LIE ? "LIE" : phase == MainNest.BACK ? "BACK" : phase == MainNest.CLING ? "CLING" : "HOLD"));
     }
 
     /** A lair's sleep is over (its raid began) or nobody is near: its strands let go of whoever they hold. */
@@ -194,13 +203,31 @@ public final class MainNests {
             if (nest != null && nest.phase == MainNest.HOLD && level.getPlayerByUUID(nest.held) instanceof ServerPlayer p) {
                 tremor.awakening.Root.grip(p, false);
             }
+            if (nest != null && nest.phase == MainNest.CLING && level.getPlayerByUUID(nest.held) instanceof ServerPlayer p) {
+                slowed(p, false);
+            }
             if (nest != null && nest.phase != MainNest.REST && lair != null) {
                 nest.tip = tip(nest, now);
-                nest.phase = MainNest.BACK; // its clients draw it back in (the server has done with it)
+                nest.held = null;
+                nest.phase = MainNest.BACK; // its clients draw it back in; the server lets it finish in the closing
                 tell(level, lair, nest, now);
             }
         }
-        live.nests = null;
+        // The nests themselves are kept with the lair: whether each lives ({@link Nest#alive}) holds into its closing.
+    }
+
+    /**
+     * Whether {@code live} is closing (its avalanche: from the node taken till the lair is shut,
+     * {@code WorldLairs#front}): its living nests' strands then only cling ({@link #clings}).
+     */
+    static boolean closing(WorldLairs.Live live) {
+        return WorldLairs.front(live, 0) > 0;
+    }
+
+    /** Whether the closing has filled {@code nest}'s cave where it sits: it does nothing more. */
+    private static boolean buried(ServerLevel level, Lair lair, Nest nest) {
+        return !level.getBlockState(new net.minecraft.core.BlockPos(lair.x + nest.at[0], lair.y + nest.at[1],
+                lair.z + nest.at[2])).isAir();
     }
 
     // ---- its anger ----
@@ -258,7 +285,7 @@ public final class MainNests {
 
     /** Whether a sleeping lair near enough for a sound to matter has a nest (they listen with nothing else near). */
     static boolean listens(WorldLairs.Live live) {
-        return live.phase == WorldLairs.Phase.ASLEEP && live.shape != null && live.shape.chambers.size() > 1;
+        return (live.phase == WorldLairs.Phase.ASLEEP || closing(live)) && live.shape != null && live.shape.chambers.size() > 1;
     }
 
     /**
@@ -270,7 +297,7 @@ public final class MainNests {
                       tremor.world.LevelVoxelView view, tremor.core.hearing.HearingParams params, long now) {
         tremor.core.math.Vec3 source = vibration.source();
         for (Nest nest : nests(lair, live)) {
-            if (nest == null || !nest.alive || nest.phase == MainNest.HOLD || now < nest.deafUntil) {
+            if (nest == null || !nest.alive || nest.phase == MainNest.HOLD || nest.phase == MainNest.CLING || now < nest.deafUntil) {
                 continue;
             }
             tremor.core.math.Vec3 ear = new tremor.core.math.Vec3(lair.x + nest.at[0] + 0.5, lair.y + nest.at[1] + 0.5,
@@ -340,7 +367,11 @@ public final class MainNests {
             if (!player.isSpectator() && !player.isCreative()
                     && Math.hypot(player.getX() - x, player.getZ() - z) < GRAB + GRAB_ANGRY * anger
                     && up < GRAB_UP + GRAB_UP_ANGRY * anger && up > -GRAB_DOWN) {
-                grab(level, lair, live, nest, player, now);
+                if (closing(live)) {
+                    clings(level, lair, nest, player, now);
+                } else {
+                    grab(level, lair, live, nest, player, now);
+                }
                 return;
             }
         }
@@ -370,6 +401,112 @@ public final class MainNests {
                         + "to the nest over {} ticks, hung from tick {}", lair.id, nest.cave + 1, player.getGameProfile().getName(),
                 (int) Math.floor(player.getX()), (int) Math.floor(player.getY()), (int) Math.floor(player.getZ()),
                 String.format(Locale.ROOT, "%.1f", nest.drag.from - nest.drag.to), nest.drag.drag, nest.drag.hang());
+    }
+
+    /** The share of their pace a player keeps while a strand clings to them ({@link MainNest#CLING_PACE}). */
+    private static final net.minecraft.resources.ResourceLocation CLING_ID =
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "nest_cling");
+    private static final net.minecraft.world.entity.ai.attributes.AttributeModifier CLING =
+            new net.minecraft.world.entity.ai.attributes.AttributeModifier(CLING_ID, MainNest.CLING_PACE - 1,
+                    net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+    /** A strand clinging is torn off by a player's last stroke, then so many strokes to cut it as a tentacle hanging one. */
+    private static final String TORN = "worldlair: NEST TORN", CLING_CUT = "worldlair: NEST CLING CUT";
+
+    /**
+     * In the lair's closing {@code nest}'s strand only clings to {@code player}'s legs: their pace cut to
+     * {@link MainNest#CLING_PACE} of their own, not stopped, till they run {@link MainNest#TEAR} blocks from where it caught
+     * them and it tears off ({@link #clinging}), or it is struck through at their legs ({@link #clingStruck}); nobody is
+     * dragged or hung. Its tip stays where it caught them; every client draws it up to their legs and round them.
+     */
+    private static void clings(ServerLevel level, Lair lair, Nest nest, ServerPlayer player, long now) {
+        nest.held = player.getUUID();
+        nest.holdAt = now;
+        nest.hits = 0;
+        nest.haulAt = -1;
+        nest.freeAt = -1;
+        nest.struckAt.clear();
+        slowed(player, true);
+        double[] p = nest.way.point(nest.tip);
+        level.playSound(null, lair.x + p[0], lair.y + p[1], lair.z + p[2], tremor.sound.TremorSounds.PULL.get(),
+                SoundSource.HOSTILE, 1.0F, 0.85F);
+        phase(level, lair, nest, MainNest.CLING, now);
+        Tremor.LOGGER.info("Lair #{}: in its closing the strand of cave {}'s main nest clings to {}'s legs at {} {} {}",
+                lair.id, nest.cave + 1, player.getGameProfile().getName(), (int) Math.floor(player.getX()),
+                (int) Math.floor(player.getY()), (int) Math.floor(player.getZ()));
+    }
+
+    /** Each tick it clings: torn off once they are {@link MainNest#TEAR} blocks from where it caught them, or gone. */
+    private static void clinging(ServerLevel level, Lair lair, Nest nest, long now) {
+        ServerPlayer player = level.getPlayerByUUID(nest.held) instanceof ServerPlayer p ? p : null;
+        double[] p = nest.way.point(nest.tip);
+        if (player == null || player.isDeadOrDying() || player.isSpectator()
+                || Math.hypot(player.getX() - lair.x - p[0], player.getZ() - lair.z - p[2]) > MainNest.TEAR) {
+            if (player != null) {
+                Tremor.LOGGER.info("Lair #{}: {} tears free of the strand of cave {}'s main nest, {} ticks after it clung",
+                        lair.id, player.getGameProfile().getName(), nest.cave + 1, now - nest.holdAt);
+            }
+            unclings(level, lair, nest, player, now, TORN);
+            anger(nest, ANGER_FREE, now); // they got away
+        }
+    }
+
+    /** {@code nest} lets go of the one it clung to ({@code player}, null: gone): their pace theirs, the strand drawn back. */
+    private static void unclings(ServerLevel level, Lair lair, Nest nest, ServerPlayer player, long now, String status) {
+        if (player != null) {
+            slowed(player, false);
+        }
+        nest.held = null;
+        nest.freeAt = now;
+        phase(level, lair, nest, MainNest.BACK, now);
+        WorldLairs.status(level, status);
+    }
+
+    /** {@code player}'s pace cut by a clinging strand ({@code on}) or theirs again; their own client told at once. */
+    private static void slowed(ServerPlayer player, boolean on) {
+        net.minecraft.world.entity.ai.attributes.AttributeInstance speed =
+                player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+        if (speed == null || speed.hasModifier(CLING_ID) == on) {
+            return;
+        }
+        if (on) {
+            speed.addOrUpdateTransientModifier(CLING);
+        } else {
+            speed.removeModifier(CLING_ID);
+        }
+        if (!player.hasDisconnected()) {
+            player.connection.send(new net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket(player.getId(),
+                    java.util.List.of(speed)));
+        }
+    }
+
+    /**
+     * {@code player} strikes the strand clinging to someone (themselves too, at their own legs), near enough, their last
+     * stroke {@link NestDrag#GAP} ago: shears, a sword or an axe cut it in three strikes, anything else in eight
+     * ({@link NestDrag#strike}); through, it lets go.
+     */
+    private static void clingStruck(ServerLevel level, Lair lair, Nest nest, ServerPlayer player, long now) {
+        ServerPlayer held = level.getPlayerByUUID(nest.held) instanceof ServerPlayer h ? h : null;
+        if (held == null || player.isSpectator() || !player.isAlive() || player.distanceTo(held) > STRIKE_REACH
+                || now < nest.struckAt.getOrDefault(player.getUUID(), Long.MIN_VALUE) + NestDrag.GAP) {
+            return;
+        }
+        nest.struckAt.put(player.getUUID(), now);
+        ItemStack hand = player.getMainHandItem();
+        boolean tool = hand.is(Tags.Items.TOOLS_SHEAR) || hand.is(net.minecraft.tags.ItemTags.SWORDS)
+                || hand.is(net.minecraft.tags.ItemTags.AXES);
+        int hits = NestDrag.strike(NestDrag.hits(nest.hits, NestDrag.HAUL), tool);
+        nest.hits = NestDrag.hits(nest.hits, NestDrag.HAUL, hits);
+        level.playSound(null, held.getX(), held.getY() + 0.3, held.getZ(), tremor.sound.TremorSounds.GRIP_TEAR.get(),
+                SoundSource.HOSTILE, hits >= NestDrag.THROUGH ? 1.0F : 0.55F, hits >= NestDrag.THROUGH ? 0.8F : 1.2F + 0.2F * level.random.nextFloat());
+        Tremor.LOGGER.info("Lair #{}: {} strikes the strand of cave {}'s main nest clinging to {}, with {}: {} of {}{}", lair.id,
+                player.getGameProfile().getName(), nest.cave + 1, held.getGameProfile().getName(), tool ? hand.getItem() : "a bare hand",
+                hits, NestDrag.THROUGH, hits >= NestDrag.THROUGH ? ": through" : "");
+        if (hits < NestDrag.THROUGH) {
+            tell(level, lair, nest, now);
+            return;
+        }
+        unclings(level, lair, nest, held, now, CLING_CUT);
+        anger(nest, ANGER_CUT + ANGER_FREE, now);
     }
 
     /**
@@ -522,6 +659,10 @@ public final class MainNests {
      * которые тащат игрока».
      */
     private static void haul(ServerLevel level, Lair lair, Nest nest, ServerPlayer player, float at, long now) {
+        if (nest.phase == MainNest.CLING) {
+            clingStruck(level, lair, nest, player, now);
+            return;
+        }
         long t = now - nest.holdAt;
         if (nest.phase != MainNest.HOLD || nest.freeAt >= 0 || t >= nest.drag.end() || player.getUUID().equals(nest.held)
                 || player.isSpectator() || !player.isAlive() || !(at >= 0) || at > MainNest.LONGEST + NestDrag.COME
@@ -652,7 +793,8 @@ public final class MainNests {
     static void tell(ServerLevel level, Lair lair, Nest nest, long now) {
         float rate = nest.phase == MainNest.OUT ? (float) nest.rate
                 : nest.phase == MainNest.BACK ? (float) -MainNest.BACK_SPEED : 0;
-        int held = nest.phase == MainNest.HOLD && level.getPlayerByUUID(nest.held) instanceof ServerPlayer p ? p.getId() : -1;
+        int held = (nest.phase == MainNest.HOLD || nest.phase == MainNest.CLING)
+                && level.getPlayerByUUID(nest.held) instanceof ServerPlayer p ? p.getId() : -1;
         TremorNestPayload told = new TremorNestPayload(-1_000_000 - lair.id, nest.cave, nest.phase, (float) nest.tip, now,
                 rate, legs(nest), nest.cut, nest.cutEnd, nest.cutAt, held, nest.holdAt, nest.hits, nest.freeAt, nest.haulAt, (float) anger(nest, now));
         for (ServerPlayer player : level.players()) {

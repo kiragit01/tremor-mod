@@ -16,7 +16,8 @@ public final class TremorNetwork {
     // 58: the strand of a lair cave's main nest (nest); 59: who it holds, its tentacles struck (nest), a stroke at one
     // (nest_strike); 60: where along the strand hauling someone a stroke went (nest_strike) and it was struck last (nest);
     // 61: the anger a nest's strand was sent at with each sound, and the nest's anger now (nest)
-    private static final String PROTOCOL = "61";
+    // 62: a strand that only clings in a lair's closing (nest: phase 5, the player it clings to)
+    private static final String PROTOCOL = "62";
 
     private TremorNetwork() {
     }

@@ -227,6 +227,9 @@ public final class LairNests {
                 && tremor.core.lair.NestDrag.hits(nest.hits, tremor.core.lair.NestDrag.HAUL) < tremor.core.lair.NestDrag.THROUGH) {
             NestHold.cutHaul(known, nest, p.haulAt(), level.getGameTime()); // torn as this client draws it now, before it lets go
         }
+        if (nest.phase == MainNest.CLING && p.phase() != MainNest.CLING) {
+            NestHold.unclung(known, nest, level.getGameTime()); // torn off or cut: its line falls as this client draws it now
+        }
         NestHold.told(known, nest, p.held(), p.phase());
         if (p.phase() == MainNest.HOLD && p.holdAt() != nest.holdAt && nest.way != null) {
             nest.drag = new tremor.core.lair.NestDrag(p.tip(), tremor.core.lair.NestDrag.hangArc(nest.way, nest.at, p.tip()));

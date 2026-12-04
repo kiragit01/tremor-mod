@@ -16,7 +16,14 @@ public final class MainNest {
     /** A strand cut off gives one vine for every this many blocks of it, and one at least if it is this long. */
     public static final double VINE_EVERY = 1.5, VINE_LEAST = 0.5;
     /** What its strand does: lies curled at rest, creeps out to a sound, lies there listening, draws back, holds a player. */
-    public static final int REST = 0, OUT = 1, LIE = 2, BACK = 3, HOLD = 4;
+    public static final int REST = 0, OUT = 1, LIE = 2, BACK = 3, HOLD = 4, CLING = 5;
+    /**
+     * In a lair's closing a strand only clings ({@link #CLING}): the player's pace is cut to this share of their own (not
+     * stopped), and it tears off once they are this far across from where it caught them (blocks). The owner, 2026-12-04:
+     * «а когда условная лавина будет, эта лоза не будет захватывать игрока как сейчас а просто за ноги цепляться грубо
+     * говоря и надо будет либо просто отбежать быстрее либо 2-3 раза кликнуть мечом по ногам чтоб выбраться типа разрубив».
+     */
+    public static final double CLING_PACE = 0.3, TEAR = 3.0;
     /**
      * The strand creeps out this fast calm and this fast at its nest's full anger (blocks a tick: 3 and 8 a second; a
      * player sprints some 5.6, sprint-jumps some 7), and draws back this fast. The owner, 2026-12-04: «чтоб гнезда более

@@ -1036,6 +1036,21 @@ public final class NestHold {
                 continue;
             }
             for (LairNests.Nest nest : nests) {
+                if (nest != null && nest.phase == MainNest.CLING && nest.way != null && mc.level.getEntity(nest.held) != null) {
+                    Entity c = mc.level.getEntity(nest.held);
+                    Pose body = standing(c, 1);
+                    List<double[]> coil = coil(nest.seed, c), lumps = new ArrayList<>(clingLine(known, nest, body, coil, now - nest.holdAt));
+                    for (double[] l : coil) {
+                        lumps.add(world(body, l));
+                    }
+                    for (double[] l : lumps) { // the clinging strand: by anyone, the one it clings to striking at their own legs
+                        double t = along(eye, look, l[0], l[1], l[2], Math.max(0.22, l[3] * 1.6));
+                        if (t >= 0 && t <= reach && (best == null || t < best.distance)) {
+                            best = new Aim(known, nest, NestDrag.HAUL, t, 0);
+                        }
+                    }
+                    continue;
+                }
                 if (nest == null || nest.phase != MainNest.HOLD || nest.freeAt >= 0 || nest.drag == null || nest.haul == null) {
                     continue;
                 }
@@ -1378,6 +1393,19 @@ public final class NestHold {
                     Vec3 cam, double now) {
         int fallen = ROPES.isEmpty() ? 0 : ropes(out, pose, level, nest, cam, now);
         float pt = (float) (now - Math.floor(now));
+        if (nest.phase == MainNest.CLING && nest.way != null) {
+            Entity c = level.getEntity(nest.held);
+            return fallen + (c == null ? 0 : cling(out, pose, level, known, nest, c, cam, now, pt, -1));
+        }
+        double[] unclung = UNCLUNG.get(nest);
+        if (unclung != null) { // let go: the coil withers on the legs
+            Entity c = level.getEntity((int) unclung[0]);
+            if (c == null || now - unclung[1] > CLING_WITHER) {
+                UNCLUNG.remove(nest);
+            } else {
+                fallen += cling(out, pose, level, known, nest, c, cam, now, pt, unclung[1]);
+            }
+        }
         Release release = null;
         Entity e;
         if (nest.phase == MainNest.HOLD && nest.drag != null && nest.way != null) {
@@ -1473,6 +1501,96 @@ public final class NestHold {
             }
         }
         return quads + fallen;
+    }
+
+    // ---- the cling (in a lair's closing: point 13) ----
+
+    /** The line from the strand's tip up to the coil: so many lumps, spread apart as it stretches (each keeps its size). */
+    private static final int CLING_LUMPS = 20;
+    /** Let go, the coil withers on the legs over so many ticks. */
+    private static final double CLING_WITHER = 10;
+    /** Clings let go on this client, by nest: {the entity, when}. */
+    private static final Map<LairNests.Nest, double[]> UNCLUNG = new HashMap<>();
+
+    /** The body of a player a strand clings to as it stands and moves this frame, upright. */
+    private static Pose standing(Entity e, float pt) {
+        double yaw = e instanceof LivingEntity l ? Mth.rotLerp(pt, l.yBodyRotO, l.yBodyRot) : e.getYRot();
+        return new Pose(Mth.lerp(pt, e.xOld, e.getX()), Mth.lerp(pt, e.yOld, e.getY()), Mth.lerp(pt, e.zOld, e.getZ()), yaw, 0,
+                0, 0, 0);
+    }
+
+    /**
+     * The lumps of the clinging strand from its tip on the floor where it caught them up to the coil's lowest lump, as
+     * drawn now ({x, y, z, size, yaw, tilt, spin, dark, u from the tip}): sagging while slack, straight and thinning a
+     * little as they run from it; grown in from the tip over the first ticks.
+     */
+    private static List<double[]> clingLine(WorldLairClient.Known known, LairNests.Nest nest, Pose body, List<double[]> coil,
+                                            double t) {
+        double[] tip = nest.way.point(nest.tip), b = world(body, coil.get(0));
+        double[] a = {known.x + tip[0], known.y + tip[1] + LUMP_UP, known.z + tip[2]};
+        double len = dist(a, b), taut = smooth(len / tremor.core.lair.MainNest.TEAR);
+        Random random = new Random(nest.seed * 37 + nest.holdAt);
+        List<double[]> out = new ArrayList<>(CLING_LUMPS);
+        for (int i = 0; i < CLING_LUMPS; i++) {
+            double u = (i + 0.5) / CLING_LUMPS, sag = 0.3 * (1 - taut) * Math.sin(Math.PI * u);
+            double size = MOST * (0.85 + 0.3 * random.nextDouble()) * (1 - 0.3 * taut);
+            double grown = smooth((t * 2.5 - i) / 2.5);
+            out.add(new double[]{a[0] + (b[0] - a[0]) * u, Math.max(a[1], a[1] + (b[1] - a[1]) * u - sag), a[2] + (b[2] - a[2]) * u,
+                    size * grown, 360 * random.nextDouble(), 40 * random.nextDouble(), 360 * random.nextDouble(),
+                    random.nextInt(4) == 0 ? 1 : 0, u});
+        }
+        return out;
+    }
+
+    /**
+     * A strand clinging to {@code e}'s legs in the closing: its line from the tip and the coil round the legs, grown in as
+     * the film's coil is; let go at {@code goneAt} (below 0: not), only the coil, withering from its top.
+     */
+    private static int cling(VertexConsumer out, PoseStack pose, ClientLevel level, WorldLairClient.Known known,
+                             LairNests.Nest nest, Entity e, Vec3 cam, double now, float pt, double goneAt) {
+        double t = now - nest.holdAt;
+        Pose body = standing(e, pt);
+        List<double[]> coil = coil(nest.seed, e);
+        BlockState flesh = TremorBlocks.LAIR_VEIN.get().defaultBlockState(), dark = TremorBlocks.LAIR_GRIP.get().defaultBlockState();
+        var blocks = Minecraft.getInstance().getBlockRenderer();
+        BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+        int quads = 0;
+        if (goneAt < 0) {
+            for (double[] l : clingLine(known, nest, body, coil, t)) {
+                if (l[3] > 0.004) {
+                    quads += lump(out, pose, level, cell, blocks, l, l[3], l[7] > 0 ? dark : flesh, cam);
+                }
+            }
+        }
+        double front = Math.min(t, NestDrag.COIL) / NestDrag.COIL * (coil.size() + GROW_OVER);
+        for (int i = 0; i < coil.size(); i++) {
+            double grown = smooth((front - i) / GROW_OVER);
+            if (goneAt >= 0) {
+                grown *= 1 - smooth((now - goneAt - (coil.size() - 1 - i) / (double) coil.size() * 6) / 4);
+            }
+            if (grown > 0.01) {
+                double[] l = world(body, coil.get(i));
+                quads += lump(out, pose, level, cell, blocks, l, l[3] * grown, l[7] > 0 ? dark : flesh, cam);
+            }
+        }
+        return quads;
+    }
+
+    /**
+     * Told the strand clinging to someone has let them go (torn off or cut through): its line falls apart there as this
+     * client draws it now, in two pieces that fall and dry as a cut tentacle's do, and the coil withers on the legs.
+     */
+    static void unclung(WorldLairClient.Known known, LairNests.Nest nest, double now) {
+        ClientLevel level = Minecraft.getInstance().level;
+        Entity e = level == null || nest.way == null ? null : level.getEntity(nest.held);
+        if (e == null) {
+            return;
+        }
+        List<double[]> line = clingLine(known, nest, standing(e, 1), coil(nest.seed, e), now - nest.holdAt);
+        int half = line.size() / 2;
+        ROPES.add(new Rope(known, nest, NestDrag.HAUL, e.getId(), false, new ArrayList<>(line.subList(0, half)), now));
+        ROPES.add(new Rope(known, nest, NestDrag.HAUL, e.getId(), false, new ArrayList<>(line.subList(half, line.size())), now));
+        UNCLUNG.put(nest, new double[]{e.getId(), now});
     }
 
     private static double[] world(Pose body, double[] l) {
@@ -1872,6 +1990,22 @@ public final class NestHold {
         if (what.equals("aim-haul")) { // the look kept on the strand hauling someone else, as a hand on the mouse would
             haulAim = 12;
             return "probe: the look kept on the hauling strand";
+        }
+        if (what.equals("aim-cling")) { // the look turned down to the coil of a strand clinging to their own legs
+            for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
+                LairNests.Nest[] nests = LairNests.cached(known);
+                for (int c = 0; nests != null && c < nests.length; c++) {
+                    LairNests.Nest nest = nests[c];
+                    if (nest != null && nest.phase == MainNest.CLING && nest.held == p.getId()) {
+                        List<double[]> coil = coil(nest.seed, p);
+                        turn = angles(sight(mc)[0], world(standing(p, 1), coil.get(coil.size() / 2)));
+                        turnLeft = 4;
+                        turnHold = 10;
+                        return "probe: the look turned to the coil clinging to the legs";
+                    }
+                }
+            }
+            return "probe: nothing clings";
         }
         if (what.startsWith("fov-")) { // the field of view slider, for stills at 70, 90, 110
             mc.options.fov().set(Integer.parseInt(what.substring(4)));
