@@ -3,7 +3,6 @@ package tremor.client.lair;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 import java.util.WeakHashMap;
 
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -52,13 +51,6 @@ public final class LairNests {
     private static final double POINT = 0.45, RAG = 0.3;
     /** A part cut off dies away from the cut out this fast (blocks a tick), darkening this far ahead of where it is gone. */
     private static final double DIE = 0.2, WITHER = 0.9;
-    /** The look of the clumps of lumps ({@link #lumps}), {@code probe nest-a|b|c}: a heap, a pod, a crown. */
-    static int look = 2;
-    private static final String[] LOOKS = {"a heap of lumps", "a pod on its roots", "a crown round a lit core"};
-
-    /** One lump: its middle from the nest's (x, up from the floor, z), its size, yaw, lean, own turn, look, its breath's lag. */
-    record Lump(double x, double y, double z, double size, float yaw, float tilt, float spin, int look, double lag) {
-    }
 
     /**
      * One strand of a main nest as this client keeps it: where, its nest's lumps and curls' faces (and their rectangles,
@@ -124,7 +116,7 @@ public final class LairNests {
         final double[] cutSeen = new double[tremor.core.lair.NestDrag.TENTACLES],
                 hitSeen = new double[tremor.core.lair.NestDrag.TENTACLES + 1]; // the hauling strand's the last
 
-        Nest(LairShape shape, long lairSeed, int cave, int which, int look, Nest first) {
+        Nest(LairShape shape, long lairSeed, int cave, int which, Nest first) {
             this.cave = cave;
             this.which = which;
             seed = MainNest.seed(lairSeed, cave, which);
@@ -187,20 +179,13 @@ public final class LairNests {
     /** Whether the nests are drawn at all ({@code probe nest-off|nest-on}: their frame's cost against none, as in 2.1.0). */
     static boolean drawn = true;
 
-    /** The dev switch: {@code a}, {@code b} or {@code c}; {@code off} or {@code on}. */
+    /** The dev switch: {@code off} or {@code on}. */
     public static String dev(String what) {
-        if (what.equals("off") || what.equals("on")) {
-            drawn = what.equals("on");
-            return "probe: the main nests " + (drawn ? "drawn" : "not drawn");
+        if (!what.equals("off") && !what.equals("on")) {
+            throw new IllegalArgumentException("nest-off|nest-on");
         }
-        look = switch (what) {
-            case "a" -> 0;
-            case "b" -> 1;
-            case "c" -> 2;
-            default -> throw new IllegalArgumentException("nest-a|nest-b|nest-c|nest-off|nest-on");
-        };
-        NESTS.clear();
-        return "probe: the main nests as " + LOOKS[look];
+        drawn = what.equals("on");
+        return "probe: the main nests " + (drawn ? "drawn" : "not drawn");
     }
 
     /**
@@ -213,7 +198,7 @@ public final class LairNests {
             Nest[] out = new Nest[shape.chambers.size() * MainNest.STRANDS];
             for (int c = 0; c < shape.chambers.size(); c++) {
                 for (int s = 0; s < MainNest.STRANDS && !shape.chambers.get(c).heart; s++) {
-                    out[c * MainNest.STRANDS + s] = new Nest(shape, k.seed, c, s, look, out[c * MainNest.STRANDS]);
+                    out[c * MainNest.STRANDS + s] = new Nest(shape, k.seed, c, s, out[c * MainNest.STRANDS]);
                 }
             }
             return out;
@@ -401,76 +386,6 @@ public final class LairNests {
                 return;
             }
         }
-    }
-
-    // ---- the clump ----
-
-    /**
-     * The lumps of a clump of look {@code look}, each its own by {@code seed} (never two alike, nothing in a row): the
-     * heap, a big lump half sunk with smaller ones leaning on it all round; the pod, two or three lumps stacked and
-     * leaning with low ones splayed round its foot like roots; the crown, lumps round a lit one sunk in the middle,
-     * leaning out like the petals of a bud.
-     */
-    static List<Lump> lumps(long seed, int look) {
-        Random r = new Random(seed);
-        List<Lump> out = new ArrayList<>();
-        double turn = r.nextDouble() * 2 * Math.PI;
-        switch (look) {
-            case 1 -> {
-                double lean = r.nextDouble() * 2 * Math.PI;
-                double[][] stack = {{0.86, 0.26, 0.14}, {0.72, 0.8, 0.32}, {0.48, 1.24, 0.5}};
-                double sx = 0, sz = 0;
-                for (int i = 0; i < stack.length; i++) {
-                    double size = stack[i][0] * (0.92 + 0.16 * r.nextDouble());
-                    if (i > 0) {
-                        sx += Math.cos(lean) * (0.07 + 0.06 * r.nextDouble());
-                        sz += Math.sin(lean) * (0.07 + 0.06 * r.nextDouble());
-                    }
-                    out.add(new Lump(sx, stack[i][1], sz, size, yaw(lean), (float) (stack[i][2] * (0.8 + 0.4 * r.nextDouble())),
-                            (float) (r.nextDouble() * 6.3), i == 1 ? 1 : 0, 0.1 * i));
-                }
-                int roots = 4 + r.nextInt(2);
-                for (int i = 0; i < roots; i++) {
-                    double a = turn + 2 * Math.PI * (i + 0.35 * r.nextDouble()) / roots, d = 0.62 + 0.2 * r.nextDouble();
-                    out.add(new Lump(d * Math.cos(a), 0.06 + 0.06 * r.nextDouble(), d * Math.sin(a),
-                            0.42 + 0.14 * r.nextDouble(), yaw(a), (float) (0.75 + 0.3 * r.nextDouble()),
-                            (float) (r.nextDouble() * 6.3), r.nextDouble() < 0.6 ? 3 : 0, 0.3 + 0.05 * i));
-                }
-            }
-            case 2 -> {
-                out.add(new Lump(0.05 * (r.nextDouble() - 0.5), 0.08, 0.05 * (r.nextDouble() - 0.5), 0.6, 0,
-                        (float) (0.2 * r.nextDouble()), (float) (r.nextDouble() * 6.3), 2, 0));
-                int petals = 6 + r.nextInt(2);
-                for (int i = 0; i < petals; i++) {
-                    double a = turn + 2 * Math.PI * (i + 0.3 * r.nextDouble()) / petals, d = 0.6 + 0.12 * r.nextDouble();
-                    out.add(new Lump(d * Math.cos(a), 0.24 + 0.1 * r.nextDouble(), d * Math.sin(a),
-                            0.5 + 0.13 * r.nextDouble(), yaw(a), (float) (0.55 + 0.22 * r.nextDouble()),
-                            (float) (0.4 * (r.nextDouble() - 0.5)), r.nextDouble() < 0.35 ? 3 : r.nextDouble() < 0.5 ? 1 : 0,
-                            0.15 + 0.04 * i));
-                }
-            }
-            default -> {
-                out.add(new Lump(0.06 * (r.nextDouble() - 0.5), 0.28, 0.06 * (r.nextDouble() - 0.5),
-                        0.9 + 0.1 * r.nextDouble(), (float) (r.nextDouble() * 6.3), (float) (0.12 + 0.12 * r.nextDouble()),
-                        0, 0, 0));
-                double a0 = r.nextDouble() * 2 * Math.PI;
-                out.add(new Lump(0.18 * Math.cos(a0), 0.84, 0.18 * Math.sin(a0), 0.46 + 0.08 * r.nextDouble(), yaw(a0),
-                        (float) (0.35 + 0.2 * r.nextDouble()), (float) (r.nextDouble() * 6.3), 1, 0.12));
-                int ring = 5 + r.nextInt(2);
-                for (int i = 0; i < ring; i++) {
-                    double a = turn + 2 * Math.PI * (i + 0.4 * r.nextDouble()) / ring, d = 0.66 + 0.16 * r.nextDouble();
-                    out.add(new Lump(d * Math.cos(a), 0.12 + 0.1 * r.nextDouble(), d * Math.sin(a),
-                            0.5 + 0.2 * r.nextDouble(), yaw(a), (float) (0.32 + 0.3 * r.nextDouble()),
-                            (float) (r.nextDouble() * 6.3), i % 3 == 0 ? 3 : i % 3 == 1 ? 0 : 1, 0.2 + 0.04 * i));
-                }
-            }
-        }
-        return out;
-    }
-
-    /** The yaw that leans a lump's top out along {@code a} (radians round from +x) under its X turn. */
-    private static float yaw(double a) {
-        return (float) (Math.PI / 2 - a);
     }
 
     // ---- drawing ----
