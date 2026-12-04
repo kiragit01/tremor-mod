@@ -82,6 +82,7 @@ public final class LairClient {
         game.addListener(NestHold::onClientTick);
         game.addListener(net.neoforged.bus.api.EventPriority.HIGH, NestHold::onCameraAngles); // others' shakes on top
         game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, NestHold::onCameraDistance); // after the autotest's
+        game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, NestHold::onComputeFov); // the film's eyes
         game.addListener(NestHold::onRenderLevelStage);
         game.addListener(NestHold::onInteraction);
         game.addListener(NestHold::onRenderHand);

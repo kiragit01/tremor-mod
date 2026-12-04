@@ -3,11 +3,14 @@
 # или мечом/топором обрубить сверху щупальца которые тебя держат»), from the held player's own view. The lair of
 # nests-look.txt (seed 21), asleep; the player in survival with shears, standing six blocks before the nest of cave 1,
 # facing it, first person. A thing drops at their feet: the strand creeps to them (a_, a frame every 3 ticks), then (g_,
-# every tick; the thing gone): its end rises and coils round both legs, the hand sinks, the camera eases out low and
-# aside, the body falls on its back and is dragged feet first to the nest, three tentacles rise and hang it head down by
-# the feet, the view eases back to the player's own eyes, hung; they look up at each tentacle in turn and strike it
-# three times with the shears; the last through, they drop onto their back and stand up, then look down at their feet,
-# where the struck tentacles' pieces lie drying until they die away. At /tick rate 4: docs GIF at 100 ms a frame.
+# every tick; the thing gone): its end rises and coils round both legs, the hand sinks and the look turns down to the
+# bound feet, all of it seen from their own eyes: the body falls on its back and is dragged feet first to the nest, the
+# eyes in the lying head looking along it at the feet (on the way the look turns right as far as a head goes, back and
+# up overhead, and down at the feet again), three tentacles rise and hang it head down by the feet, the view turning
+# upside down with it; they turn to each tentacle in turn (the body turning round after their look, their head going no
+# farther than a neck turns) and strike it three times with the shears; the last
+# through, they drop onto their back and stand up, then look down at their feet, where the struck tentacles' pieces lie
+# drying until they die away. At /tick rate 4: docs GIF at 100 ms a frame.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nestdrag-film.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
@@ -59,10 +62,16 @@ waitfor 1200 worldlair: NEST HOLD
 every 0 a_
 every 1 g_
 cmd kill @e[type=item]
+wait 34
+probe nestgrab-look-110,0
+wait 12
+probe nestgrab-look--70,-80
+wait 12
+probe nestgrab-look-0,80
 waitfor 600 worldlair: NEST HUNG
 wait 16
 probe nestgrab-aim-0
-wait 8
+wait 50
 hold attack 1
 wait 4
 hold attack 1
@@ -70,7 +79,7 @@ wait 4
 hold attack 1
 wait 4
 probe nestgrab-aim-1
-wait 8
+wait 16
 hold attack 1
 wait 4
 hold attack 1
@@ -78,7 +87,7 @@ wait 4
 hold attack 1
 wait 4
 probe nestgrab-aim-2
-wait 8
+wait 16
 hold attack 1
 wait 4
 hold attack 1

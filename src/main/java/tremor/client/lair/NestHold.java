@@ -55,11 +55,12 @@ import tremor.core.lair.NestDrag;
  * feet first along the strand's way; at the nest three tentacles of such lumps rise from its clump to the feet and lift
  * them, the body hung head down, swaying; struck through, each dies back from the cut and the body drops onto its back
  * and stands up. Real blocks of flesh in free poses, each keeping a cube's shape. The held player's own client moves
- * its body along the way ({@link #onMovementInput}, as the pull into the oil is) and shows the film from a low camera
- * aside of its own ({@link #onCameraAngles}), eased in at the grab and back to the player's own eyes at the nest: hung,
- * the view is their own, first person, turned upside down with the body unless the player turned that off (the body
- * hung so that its eyes are where the player's own are), the bound legs drawn over it. Nothing of the view or the body
- * comes from the server. Main thread.
+ * its body along the way ({@link #onMovementInput}, as the pull into the oil is) and shows the film from its own eyes
+ * ({@link #onCameraAngles}), first person throughout: the eyes go with the head as the body falls, lies dragged, hangs
+ * head down, drops and stands up, their own bound legs drawn; the look the player's own mouse, kept within a head's
+ * turn of the body and carried round with it; hung, turned upside down with the body unless the player turned that off
+ * (the body hung so that its eyes are where the player's own are). Nothing of the view or the body comes from the
+ * server. Main thread.
  */
 public final class NestHold {
     /** The coil (the mock's look 2): lifts off this far ahead of the legs, its lumps' size there, at most, at its tip. */
@@ -88,32 +89,20 @@ public final class NestHold {
     private static final double DOME_WIDE = 1.05, DOME_HIGH = 1.0, BODY_WIDE = 0.25, BODY_LONG = 2.3;
     /** The body's eyes over its feet, its back over the floor lying (blocks). */
     private static final double EYE = 1.62, BACK = 0.15;
-    /** The low camera aside: this far from the body's middle, this high over the floor; its path out arched this high. */
-    private static final double SIDE = 2.3, SIDE_UP = 0.75, ARCH = 0.35;
     /**
-     * The hand sinks out of the view over {@link #HAND} ticks before the film's camera leaves the eyes (and rises back
-     * after); the camera eases halfway out over {@link #CLOSE}, looking down at the legs being coiled, and on out over
-     * {@link #CAM_IN} as the body falls; it stays aside through the lift and eases back to the eyes over
-     * {@link #CAM_OUT} from {@link #OUT_EARLY} before the hang. Dropped free, it eases out over {@link #DROP_OUT} and
-     * back as the body stands up.
+     * The hand sinks out of the view over {@link #HAND} ticks at the grab and rises back as the body hangs (to strike),
+     * sinking again as it drops; after the hand the look turns down to the coiled feet over {@link #LOOK} ticks.
      */
-    private static final int HAND = 3, CLOSE = 8, CAM_IN = 14, CAM_OUT = 16, OUT_EARLY = 2, DROP_OUT = 10;
-    /** Walls in its way: the camera comes nearer the body (and goes back out) at this share of its way a tick at most. */
-    private static final double REACH_RATE = 0.06;
+    private static final int HAND = 3, LOOK = 8;
     /**
-     * Walls aside: the camera swings up over the body toward the other side instead, on an arch from low on its right
-     * (0) over it ({@link #RISE} over its middle) to low on its left (pi), tried at so many angles, chosen ahead of time.
+     * The eyes: in the head, lying raised this far off its middle (a head raised a little to see its feet); turned at
+     * most {@link #NECK} degrees either side of the body (lying: of where the feet point), nodding down past where they
+     * rest at most {@link #NOD} degrees and up as {@link #up} has it; easing out into a bound over its last {@link #SOFT}
+     * degrees, and brought back in over some {@link #IN_AGAIN} ticks where the body turned past it.
      */
-    private static final int ANGLES = 13;
-    private static final double RISE = 2.0;
+    private static final double RAISE = 0.35, NECK = 75, NOD = 25, SOFT = 20, IN_AGAIN = 3;
     /** Let go before the end, the body stands up from where it was and the coil withers over this long (ticks). */
     private static final int RELEASE = 14;
-    /**
-     * The camera this near the eyes: the head, body and arms are not drawn (blocks). The film's camera keeps the
-     * player's own look until it is this far out, and is looking their own way again before it comes back this near,
-     * so they go and come aside of the view, never popping in it.
-     */
-    private static final double HIDE = 0.7;
     /** Arms over the head (a hair forward of straight up: lying, never into the floor with the sway), a little apart. */
     private static final float ARMS_UP = (float) (0.12 - Math.PI), ARMS_APART = 0.22F;
     /**
@@ -123,7 +112,8 @@ public final class NestHold {
      */
     private static final double SPIN_PULL = 0.007, SPIN_KEEP = 0.915, SPIN_MOST = 6, HEAD_TURN = 75;
 
-    private static final int NONE = 0, CINE = 1, HANG = 2;
+    /** The local player's view: their own; the film from their eyes; a probe's camera watching them (dev). */
+    private static final int NONE = 0, FILM = 1, WATCH = 2;
 
     /**
      * The held body's arms: a pose of NeoForge's own, applied in the model's own setting up (no mixin; Forge 1.20.1 has
@@ -142,6 +132,8 @@ public final class NestHold {
      */
     private static float headDown, headYaw, headPitch, swing;
     private static boolean done;
+    /** The body drawn is the player's own seen from their eyes in the film: its hands and what they hold not drawn. */
+    private static boolean handsAway;
     /** A hung body's turn ({@link #spin}), by entity: {its hold's holdAt, the turn now, a tick before, its speed}. */
     private static final Map<Integer, double[]> SPINS = new HashMap<>();
 
@@ -162,36 +154,42 @@ public final class NestHold {
         }
     }
 
-    /** One the strand let go of before the end: the pose it had, and the camera's share aside, at client time {@code at}. */
+    /** One the strand let go of before the end: the pose it had at client time {@code at}. */
     private record Release(WorldLairClient.Known known, LairNests.Nest nest, int entity, double lift, double yaw,
-                           double tilt, double swayX, double swayZ, double side, double at) {
+                           double tilt, double swayX, double swayZ, double at) {
     }
 
     private static final Map<Integer, Release> RELEASED = new HashMap<>();
     /** The coil's lumps in the body's frame, by the nest's seed: {x, y, z, size, yaw, tilt, spin, dark}. */
     private static final Map<Long, List<double[]>> COILS = new HashMap<>();
-    /** The local player's camera now: the film's mode, the view type to put back, which side of the body the camera keeps. */
+    /** The local player's view now ({@link #FILM}...), the view type to put back. */
     private static int mode = NONE;
     private static CameraType before;
-    /** When the view last came back to the player's own eyes (client time): the hand rises back in from then. */
+    /** When the film last ended (client time): the hand rises back in from then. */
     private static double eyesAgain = Double.NEGATIVE_INFINITY;
     /** The main hand was sunk this frame (the off hand's sinking would add to it). */
     private static boolean mainDipped;
+    /** The film over, their own legs still drawn till they are out of the view, so they never vanish in it. */
+    private static boolean linger;
     /**
-     * Where on its arch the camera stands each tick of the film (radians) and how far out toward that spot (a share of
-     * the way), chosen once a film ahead of time ({@link #prepare}): walls met early and smoothly, never a jump; the
-     * last angle used, for a body let go early.
+     * The film's look ({@link #eyes}): where it went last frame (world, of unit length), the player's own turn and nod
+     * set to it then (the mouse moves them on from there), at what client time, of which grab.
      */
-    private static long sideFor = Long.MIN_VALUE;
-    private static double[] arch = new double[0], reach = new double[0];
-    private static double lastArch;
-    /** Where the film's camera stands this frame (world), for the detached view to be put there. */
+    private static Vector3f seen;
+    private static float seenYaw, seenPitch;
+    private static double seenAt;
+    private static long seenFor = Long.MIN_VALUE;
+    /** Where the film's camera stands this frame (world). */
     private static Vec3 camAt;
     /** {@code probe nestgrab-cam-other}: a camera standing still a few blocks off, looking at the held player. */
     private static double[] watch;
-    /** {@code probe nestgrab-aim-k}: the look the player's own turns to, over so many ticks still. */
+    /**
+     * {@code probe nestgrab-aim-k}, {@code look-}: the look the player's own turns to, over so many ticks still, then
+     * (aim) pushed on toward it a steady few degrees a tick at most so many ticks more, as a hand on the mouse holds on
+     * while a hung body turns round after its look.
+     */
     private static double[] turn;
-    private static int turnLeft;
+    private static int turnLeft, turnHold;
     /** The attack key at the end of the last tick, the tick a stroke last began (a held key strikes once). */
     private static boolean attackDown;
     private static int strokeTick = -1;
@@ -242,8 +240,7 @@ public final class NestHold {
             return;
         }
         Pose p = pose(known, nest, e, now, 1, false);
-        RELEASED.put(e.getId(), new Release(known, nest, e.getId(), p.y - e.getY(), p.yaw, p.tilt, p.swayX, p.swayZ,
-                side(new Held(known, nest), now), now));
+        RELEASED.put(e.getId(), new Release(known, nest, e.getId(), p.y - e.getY(), p.yaw, p.tilt, p.swayX, p.swayZ, now));
     }
 
     private static Release released(int id, double now) {
@@ -369,6 +366,9 @@ public final class NestHold {
         float pt = event.getPartialTick();
         Pose p = pose(e, mc.level.getGameTime() + pt, pt, true);
         if (p == null || e.isDeadOrDying()) {
+            if (e == mc.player && linger) {
+                hide(event.getRenderer().getModel()); // the film over: its legs only, till they leave the view
+            }
             return;
         }
         PoseStack stack = event.getPoseStack();
@@ -382,7 +382,8 @@ public final class NestHold {
         // The arms go over the head as the body falls onto its back (hung head down, they dangle to the floor) and come
         // down as it stands up.
         armsUp = (float) (Math.min(p.tilt, 90) / 90);
-        if (armsUp > 0) {
+        handsAway = e == mc.player && mode == FILM && mc.options.getCameraType().isFirstPerson();
+        if (armsUp > 0 || handsAway) {
             armsOf = e.getId();
             rightWas = m.rightArmPose;
             leftWas = m.leftArmPose;
@@ -395,10 +396,14 @@ public final class NestHold {
                     -HEAD_TURN, HEAD_TURN));
             headPitch = (float) Math.toRadians(-Mth.lerp(pt, e.xRotO, e.getXRot()));
         }
-        if (e == mc.player && mc.gameRenderer.getMainCamera().getPosition().distanceTo(vec(p.at(0, EYE, 0))) < HIDE) {
-            m.head.visible = m.hat.visible = m.body.visible = m.jacket.visible = false; // the camera in the head: legs only
-            m.leftArm.visible = m.rightArm.visible = m.leftSleeve.visible = m.rightSleeve.visible = false;
+        if (e == mc.player && mode == FILM && mc.options.getCameraType().isFirstPerson()) {
+            hide(m); // the eyes in the head: what is that near them is not drawn (blocks), their own legs are
         }
+    }
+
+    private static void hide(PlayerModel<?> m) {
+        m.head.visible = m.hat.visible = m.body.visible = m.jacket.visible = false;
+        m.leftArm.visible = m.rightArm.visible = m.leftSleeve.visible = m.rightSleeve.visible = false;
     }
 
     /**
@@ -424,6 +429,9 @@ public final class NestHold {
         arm.xRot = Mth.lerp(armsUp, from, ARMS_UP);
         arm.yRot = 0;
         arm.zRot = Mth.lerp(armsUp, 0, right ? -ARMS_APART : ARMS_APART);
+        if (handsAway) { // hidden, and what it holds with it (the item is drawn at the hand even so)
+            arm.xScale = arm.yScale = arm.zScale = 0;
+        }
         HumanoidArm striking = entity.swingingArm == InteractionHand.OFF_HAND ? entity.getMainArm().getOpposite() : entity.getMainArm();
         if (swing > 0 && side == striking) {
             float back = 1 - swing, out = Mth.sin((1 - back * back * back * back) * (float) Math.PI);
@@ -469,6 +477,11 @@ public final class NestHold {
     static void onRenderPlayerPost(RenderPlayerEvent.Post event) {
         if (PUSHED.remove(event.getEntity().getId())) {
             event.getPoseStack().popPose();
+        }
+        if (handsAway) { // the model is shared: whole again for the next body drawn with it
+            PlayerModel<?> m = event.getRenderer().getModel();
+            m.leftArm.xScale = m.leftArm.yScale = m.leftArm.zScale = m.rightArm.xScale = m.rightArm.yScale = m.rightArm.zScale = 1;
+            handsAway = false;
         }
         armsOf = -1;
     }
@@ -525,59 +538,60 @@ public final class NestHold {
             return NONE;
         }
         if (watch != null) {
-            return CINE;
+            return WATCH;
         }
         long now = mc.level.getGameTime();
         Held h = held(player.getId());
         if (h != null) {
-            NestDrag d = h.nest.drag;
-            long t = (long) h.t(now), hung = d.hang() - OUT_EARLY + CAM_OUT;
-            if (h.nest.freeAt >= 0 && now >= h.nest.freeAt) {
-                // Dropped: the hand sinks first if it showed, then the eyes go down with the body and up again.
-                long u = now - h.nest.freeAt, sink = h.nest.freeAt - h.nest.holdAt >= hung ? HAND : 0;
-                return u < sink ? HANG : u < NestDrag.DROP ? CINE : NONE;
-            }
-            return t < HAND ? NONE : t < hung ? CINE : HANG;
+            return h.nest.freeAt >= 0 && now >= h.nest.freeAt + NestDrag.DROP ? NONE : FILM;
         }
-        return released(player.getId(), now) != null ? CINE : NONE;
+        return released(player.getId(), now) != null ? FILM : NONE;
     }
 
-    /** Each tick: the view type the film needs (a detached view moved by the film, or the first person hung). */
+    /** Each tick: the view type the film needs (first person, or a probe's detached view), no walker's bob lying. */
     static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         attackDown = mc.options.keyAttack.isDown();
         if (mc.level != null && !WorldLairClient.KNOWN.isEmpty()) {
             spin(mc.level);
         }
-        if (turn != null && mc.player != null) { // probe nestgrab-aim-k: the player's own look turned there smoothly
-            double k = 1.0 / turnLeft--;
-            mc.player.setYRot((float) (mc.player.getYRot() + Mth.wrapDegrees(turn[0] - mc.player.getYRot()) * k));
-            mc.player.setXRot((float) (mc.player.getXRot() + (turn[1] - mc.player.getXRot()) * k));
-            if (turnLeft <= 0) {
+        if (turn != null && mc.player != null) { // probe nestgrab-aim-k, look-: the player's own look turned there smoothly
+            double dy = Mth.wrapDegrees(turn[0] - mc.player.getYRot()), dp = turn[1] - mc.player.getXRot();
+            double k = turnLeft > 0 ? 1.0 / turnLeft-- : 0;
+            mc.player.setYRot((float) (mc.player.getYRot() + (k > 0 ? dy * k : Mth.clamp(dy, -8, 8))));
+            mc.player.setXRot((float) (mc.player.getXRot() + (k > 0 ? dp * k : Mth.clamp(dp, -8, 8))));
+            if (turnLeft <= 0 && (Math.abs(dy) < 0.5 && Math.abs(dp) < 0.5 || turnHold-- <= 0)) {
                 turn = null;
             }
         }
         int m = mode(mc);
-        if (m == mode) {
-            return;
+        if (m != mode) {
+            if (mode == NONE) {
+                before = mc.options.getCameraType();
+            }
+            if (mode == FILM && mc.level != null) {
+                eyesAgain = mc.level.getGameTime();
+                linger = true;
+            }
+            mode = m;
+            mc.options.setCameraType(m == WATCH ? CameraType.THIRD_PERSON_BACK : m == FILM ? CameraType.FIRST_PERSON
+                    : before == null ? CameraType.FIRST_PERSON : before);
+            if (m == NONE) {
+                before = null;
+            }
         }
-        if (mode == NONE) {
-            before = mc.options.getCameraType();
-        }
-        if (mode == CINE && mc.level != null) {
-            eyesAgain = mc.level.getGameTime();
-        }
-        mode = m;
-        mc.options.setCameraType(m == CINE ? CameraType.THIRD_PERSON_BACK : m == HANG ? CameraType.FIRST_PERSON
-                : before == null ? CameraType.FIRST_PERSON : before);
-        if (m == NONE) {
-            before = null;
+        if (mode == FILM && mc.player != null) {
+            mc.player.bob = mc.player.oBob = 0;
+            if (!mc.options.getCameraType().isFirstPerson()) {
+                mc.options.setCameraType(CameraType.FIRST_PERSON); // the film is seen from the eyes
+            }
         }
     }
 
     /**
-     * The hand held in the view sinks out before the film's camera leaves the eyes and rises back in once it is back:
-     * nothing pops. The pose is shared by both hands' drawing, so it is moved once a frame.
+     * The hand held in the view sinks out at the grab and rises back in as the body hangs (to strike), sinks as it drops
+     * and rises back once the film is over: nothing pops. The pose is shared by both hands' drawing, so it is moved once
+     * a frame.
      */
     static void onRenderHand(net.neoforged.neoforge.client.event.RenderHandEvent event) {
         Minecraft mc = Minecraft.getInstance();
@@ -593,9 +607,11 @@ public final class NestHold {
         double now = mc.level.getGameTime() + event.getPartialTick(), dip = 1 - smooth((now - eyesAgain) / HAND);
         Held h = WorldLairClient.KNOWN.isEmpty() ? null : held(mc.player.getId());
         if (h != null) {
-            double t = h.t(now);
+            double t = h.t(now), hang = h.nest.drag.hang();
             dip = Math.max(dip, h.nest.freeAt >= 0 && now >= h.nest.freeAt ? smooth((now - h.nest.freeAt) / HAND)
-                    : t < HAND ? smooth(t / HAND) : 0);
+                    : t < hang ? smooth(t / HAND) : 1 - smooth((t - hang) / HAND));
+        } else if (mode == FILM) {
+            dip = 1; // let go early: down till the film is over
         }
         if (dip > 0) {
             event.getPoseStack().translate(0, -0.75 * dip, 0);
@@ -603,119 +619,7 @@ public final class NestHold {
         }
     }
 
-    /**
-     * The share of the film's camera aside of the body (the rest at the eyes) {@code now}: out after the hand, halfway
-     * while the legs are coiled, back after the lift; out and back again as the body drops free and stands up.
-     */
-    private static double side(Held h, double now) {
-        double t = h.t(now);
-        NestDrag d = h.nest.drag;
-        double w = (0.5 * smooth((t - HAND) / CLOSE) + 0.5 * smooth((t - NestDrag.COIL) / CAM_IN))
-                * (1 - smooth((t - d.hang() + OUT_EARLY) / CAM_OUT));
-        if (h.nest.freeAt >= 0 && now >= h.nest.freeAt) {
-            double u = now - h.nest.freeAt;
-            w = Math.max(w, smooth((u - HAND) / DROP_OUT) * (1 - smooth((u - HAND - DROP_OUT) / (NestDrag.DROP - HAND - DROP_OUT))));
-        }
-        return w;
-    }
-
-    /**
-     * The share of the film camera's look turned from the player's own: at the grab, down at the legs once it is out of
-     * the head ({@link #HIDE}); else as far as it is out.
-     */
-    private static double looks(Held h, double now, double w) {
-        double t = h.t(now);
-        return h.nest.freeAt < 0 && t < NestDrag.COIL + CAM_IN ? smooth((t - HAND - CLOSE / 2.0) / CLOSE) : w * w;
-    }
-
-    /**
-     * From where in the open (over the feet's place on the floor, where the way lies) the camera goes out to its full
-     * spot at angle {@code th} of its arch (low ones over {@code floor}), and what it looks at on {@code body}.
-     */
-    private static Vec3[] spot(Pose body, double floor, double th) {
-        double[] mid = body.at(0, 0.9, 0);
-        double fy = Math.toRadians(body.yaw), fx = -Math.sin(fy), fz = Math.cos(fy), c = Math.cos(th);
-        Vec3 target = new Vec3(mid[0] + fx * 0.2, Math.max(mid[1], body.y + 0.25), mid[2] + fz * 0.2);
-        return new Vec3[]{new Vec3(body.x, floor + 0.5, body.z), new Vec3(target.x - fz * SIDE * c + fx * 0.3,
-                Mth.lerp(Math.sin(th), floor + SIDE_UP, target.y + RISE), target.z + fx * SIDE * c + fz * 0.3), target};
-    }
-
-    /** How far out toward {@code at[1]} from {@code at[0]} the camera may stand before a block (a share of the way). */
-    private static double room(Minecraft mc, Vec3[] at) {
-        HitResult hit = mc.level.clip(new ClipContext(at[0], at[1], ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player));
-        return hit.getType() == HitResult.Type.MISS ? 1
-                : Math.max(0, (hit.getLocation().distanceTo(at[0]) - 0.3) / Math.max(1e-3, at[0].distanceTo(at[1])));
-    }
-
-    /**
-     * Once a film, ahead of it, along the drag's way and the body's poses: the room at each angle of the camera's arch
-     * each tick; the angles kept (low aside rather than over the body, swinging at most one step a tick, where there is
-     * room) and smoothed; how far out it may stand, met at most {@link #REACH_RATE} a tick early and left as slowly.
-     */
-    private static void prepare(Minecraft mc, Held h, double own) {
-        if (sideFor == h.nest.holdAt) {
-            return;
-        }
-        sideFor = h.nest.holdAt;
-        NestDrag d = h.nest.drag;
-        int n = d.hang() + CAM_OUT + 1;
-        Pose[] poses = new Pose[n];
-        double[] floors = new double[n];
-        double[][] cost = new double[n][ANGLES];
-        int[][] from = new int[n][ANGLES];
-        for (int i = 0; i < n; i++) {
-            double[] p = h.nest.way.along(d.arc(Math.min(i, d.end())));
-            floors[i] = h.known.y + p[1];
-            poses[i] = pose(h.known, h.nest, h.known.x + p[0], floors[i], h.known.z + p[2], own, 0, h.nest.holdAt + i, false);
-            for (int k = 0; k < ANGLES; k++) {
-                double th = Math.PI * k / (ANGLES - 1), local = 10 * (1 - room(mc, spot(poses[i], floors[i], th))) + 0.6 * Math.sin(th);
-                double best = Double.MAX_VALUE;
-                for (int j = Math.max(0, k - 1); i > 0 && j <= Math.min(ANGLES - 1, k + 1); j++) {
-                    if (cost[i - 1][j] + 0.3 * Math.abs(j - k) < best) {
-                        best = cost[i - 1][j] + 0.3 * Math.abs(j - k);
-                        from[i][k] = j;
-                    }
-                }
-                cost[i][k] = (i > 0 ? best : 0) + local;
-            }
-        }
-        int[] path = new int[n];
-        for (int k = 1; k < ANGLES; k++) {
-            path[n - 1] = cost[n - 1][k] < cost[n - 1][path[n - 1]] ? k : path[n - 1];
-        }
-        for (int i = n - 1; i > 0; i--) {
-            path[i - 1] = from[i][path[i]];
-        }
-        arch = new double[n];
-        double[] room = new double[n];
-        for (int i = 0; i < n; i++) {
-            double sum = 0;
-            for (int j = i - 6; j <= i + 6; j++) {
-                sum += Math.PI * path[Mth.clamp(j, 0, n - 1)] / (ANGLES - 1);
-            }
-            arch[i] = sum / 13;
-            room[i] = room(mc, spot(poses[i], floors[i], arch[i]));
-        }
-        reach = new double[n];
-        for (int i = 0; i < n; i++) {
-            double r = 1;
-            for (int j = 0; j < n; j++) {
-                r = Math.min(r, room[j] + Math.abs(i - j) * REACH_RATE);
-            }
-            reach[i] = r;
-        }
-        StringBuilder seen = new StringBuilder();
-        for (int i = 0; i < n; i += 4) {
-            seen.append(String.format(java.util.Locale.ROOT, " %.0f:%.2f", Math.toDegrees(arch[i]), reach[i]));
-        }
-        Tremor.LOGGER.info("Lair nests: the film's camera, every 4 ticks its angle over the body:reach{}", seen);
-    }
-
-    /**
-     * The film's camera this frame: between the player's own eyes (looking where they look) and a low one aside of the
-     * body, on an arch, looking at its legs while they are coiled and at its middle after, by {@link #side}; or
-     * {@code watch}'s, still, looking at the body.
-     */
+    /** The film's camera this frame: in the held player's own eyes ({@link #eyes}); or {@code watch}'s, still, looking at the body. */
     static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
         camAt = null;
         Minecraft mc = Minecraft.getInstance();
@@ -726,67 +630,138 @@ public final class NestHold {
         float pt = (float) event.getPartialTick();
         double now = mc.level.getGameTime() + pt;
         Pose body = pose(player, now, pt, false);
-        // Hung head down, their own view turns upside down with the body (the hand and the HUD as they are; the mouse
-        // as always, so against the screen it goes the other way), unless they turned it off.
-        boolean roll = body != null && tremor.config.TremorConfig.CLIENT.hangUpsideDown.get();
-        if (mode == HANG) {
-            if (roll && mc.options.getCameraType().isFirstPerson()) {
-                event.setRoll((float) NestDrag.roll(body.tilt, 1));
-            }
-            return;
-        }
-        double eyes = 0;
-        double[] look;
-        if (watch != null) {
+        if (mode == WATCH) {
             double[] at = body != null ? body.at(0, 0.9, 0) : new double[]{player.getX(), player.getEyeY(), player.getZ()};
             camAt = new Vec3(watch[0], watch[1], watch[2]);
-            look = angles(camAt, at);
-        } else {
-            if (body == null) {
-                return;
-            }
-            Held h = held(player.getId());
-            Release r = h == null ? released(player.getId(), now) : null;
-            double w = h != null ? side(h, now) : r != null ? r.side * (1 - smooth((now - r.at) / RELEASE)) : 0;
-            eyes = 1 - w;
-            Vec3 eye = player.getEyePosition(pt);
-            double yaw = player.getViewYRot(pt), pitch = player.getViewXRot(pt);
-            if (w > 0) {
-                double t = h != null ? h.t(now) : 0;
-                if (h != null) {
-                    prepare(mc, h, Mth.rotLerp(pt, player.yBodyRotO, player.yBodyRot));
-                }
-                double floor = Mth.lerp(pt, player.yo, player.getY());
-                int i = (int) Math.floor(t);
-                if (h != null && arch.length > 0) {
-                    lastArch = Mth.lerp(t - i, arch[Mth.clamp(i, 0, arch.length - 1)], arch[Mth.clamp(i + 1, 0, arch.length - 1)]);
-                }
-                Vec3[] at = spot(body, floor, lastArch);
-                Vec3 target = at[2];
-                if (h != null && t < NestDrag.COIL + NestDrag.FALL) { // the legs while they are coiled, then the middle
-                    double[] legs = body.at(0, 0.35, 0);
-                    target = new Vec3(legs[0], legs[1], legs[2]).lerp(target, smooth((t - NestDrag.COIL) / NestDrag.FALL));
-                }
-                double room = h == null || reach.length == 0 ? 1
-                        : Mth.lerp(t - i, reach[Mth.clamp(i, 0, reach.length - 1)], reach[Mth.clamp(i + 1, 0, reach.length - 1)]);
-                Vec3 side = at[0].add(at[1].subtract(at[0]).scale(room));
-                HitResult hit = mc.level.clip(new ClipContext(at[0], side, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player));
-                if (hit.getType() != HitResult.Type.MISS) { // the world is not as it was foreseen
-                    side = hit.getLocation().add(at[0].subtract(side).normalize().scale(0.25));
-                }
-                double[] a = angles(side, new double[]{target.x, target.y, target.z});
-                eye = eye.add(side.subtract(eye).scale(w)).add(0, ARCH * Math.sin(Math.PI * w), 0);
-                a = angles(eye, new double[]{target.x, target.y, target.z}); // from where it is on its way out
-                double wl = h != null ? looks(h, now, w) : w;
-                yaw += Mth.wrapDegrees(a[0] - yaw) * wl;
-                pitch += (a[1] - pitch) * wl;
-            }
-            camAt = eye;
-            look = new double[]{yaw, pitch};
+            double[] look = angles(camAt, at);
+            event.setYaw((float) look[0]);
+            event.setPitch((float) look[1]);
+            event.setRoll(0);
+        } else if (body != null) {
+            eyes(event, mc, player, body, now, pt);
         }
-        event.setYaw((float) look[0]);
-        event.setPitch((float) look[1]);
-        event.setRoll(roll ? (float) NestDrag.roll(body.tilt, eyes) : 0); // as far as the camera is in the eyes
+    }
+
+    /**
+     * The film from the held player's own eyes: the camera in the head as the body falls, lies dragged, hangs head
+     * down, drops and stands up (lying, raised a little off its middle: a head raised to see its feet), short of a wall
+     * the head goes into. The look is the player's own mouse from where it was, carried round with the body as it turns
+     * and tips (not with a hung body's turn, which follows the look), turned down to the coiled feet at the grab, and
+     * kept within a head's turn of the body ({@link #NECK}, {@link #NOD}, {@link #up}), softly; the player's own turn
+     * and nod are set to it, so what they strike at is what they see. Hung head down, the view turns upside down with
+     * the body unless they turned that off (the mouse as always). Their options are not touched. The owner, 2026-12-04:
+     * «Синематик от первого лица а не сбоку. Чтоб зрение не мог вывернуть выше наших ограничений ... дать ему возможность
+     * будто от своего лица смотреть как его волочат по полу и чтоб он камеру мог крутить будто реально лежит».
+     */
+    private static void eyes(ViewportEvent.ComputeCameraAngles event, Minecraft mc, LocalPlayer player, Pose body,
+                             double now, float pt) {
+        Vec3 eye = vec(body.at(0, EYE, -RAISE * Math.sin(Math.toRadians(body.tilt)))), own = player.getEyePosition(pt);
+        HitResult hit = mc.level.clip(new ClipContext(own, eye, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        if (hit.getType() != HitResult.Type.MISS) { // the head in a wall: the eyes short of it, toward the player's own
+            eye = hit.getLocation().add(own.subtract(eye).normalize().scale(0.2));
+        }
+        camAt = eye; // put there in onComputeFov: the game sets the camera at the player's eyes after this
+        Held h = held(player.getId());
+        long film = h != null ? h.nest.holdAt : Long.MIN_VALUE + 1;
+        if (seen == null || seenFor != film || now < seenAt) {
+            seen = player.getViewVector(1).toVector3f();
+            seenYaw = player.getYRot();
+            seenPitch = player.getXRot();
+            seenAt = now;
+            seenFor = film;
+        }
+        // Carried: the body's turn from the last frame to this one, both of its own facing and hung turn as now.
+        double facing = Mth.rotLerp(pt, player.yBodyRotO, player.yBodyRot);
+        double[] sp = SPINS.get(player.getId());
+        double spin = h == null || sp == null || sp[0] != h.nest.holdAt ? 0 : Mth.lerp(pt, sp[2], sp[1]);
+        Pose was = still(player, seenAt, facing, spin);
+        Quaternionf frame = frame(body);
+        Vector3f carried = was == null ? new Vector3f(seen) : new Vector3f(seen).rotate(frame(was).conjugate()).rotate(frame);
+        // The mouse since, as always: on the player's own turn and nod.
+        double yaw = Math.toDegrees(Math.atan2(-carried.x, carried.z)) + Mth.wrapDegrees(player.getYRot() - seenYaw);
+        double pitch = Mth.clamp(-Math.toDegrees(Math.asin(Mth.clamp(carried.y, -1, 1))) + player.getXRot() - seenPitch, -90, 90);
+        Quaternionf back = new Quaternionf(frame).conjugate();
+        Vector3f u0 = carried.rotate(back), u1 = toward(yaw, pitch).rotate(back);
+        double dt = Mth.clamp(now - seenAt, 0, 5);
+        double side = soft(asin(u0.x), asin(u1.x), -NECK, NECK, dt);
+        double nod0 = Math.toDegrees(Math.atan2(u0.y, -u0.z));
+        double nod = soft(nod0, nod0 + Mth.wrapDegrees(Math.toDegrees(Math.atan2(u1.y, -u1.z)) - nod0), -NOD, up(body.tilt), dt);
+        if (h != null && h.nest.freeAt < 0) { // at the grab, turned down to the coiled feet (still the player's to move)
+            double k0 = smooth((h.t(seenAt) - HAND) / LOOK), k1 = smooth((h.t(now) - HAND) / LOOK);
+            if (k1 > k0) {
+                side -= side * (k1 - k0) / (1 - k0);
+                nod -= nod * (k1 - k0) / (1 - k0);
+            }
+        }
+        double cs = Math.cos(Math.toRadians(side));
+        Vector3f view = new Vector3f((float) Math.sin(Math.toRadians(side)), (float) (cs * Math.sin(Math.toRadians(nod))),
+                (float) (-cs * Math.cos(Math.toRadians(nod)))).rotate(frame);
+        float vy = player.getYRot() + Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-view.x, view.z)) - player.getYRot());
+        float vp = (float) -Math.toDegrees(Math.asin(Mth.clamp(view.y, -1, 1)));
+        player.setYRot(vy);
+        player.setXRot(vp);
+        seen = view;
+        seenYaw = vy;
+        seenPitch = vp;
+        seenAt = now;
+        event.setYaw(vy);
+        event.setPitch(vp);
+        event.setRoll(tremor.config.TremorConfig.CLIENT.hangUpsideDown.get() ? (float) NestDrag.roll(body.tilt, 1) : 0);
+    }
+
+    /** The local player's body at client time {@code at} as {@link #pose} has it still, of facing {@code own} and hung turn {@code spin}. */
+    private static Pose still(LocalPlayer p, double at, double own, double spin) {
+        Held h = held(p.getId());
+        if (h != null) {
+            return pose(h.known, h.nest, p.getX(), p.getY(), p.getZ(), own, spin, at, false);
+        }
+        Release r = RELEASED.get(p.getId());
+        if (r == null) {
+            return null;
+        }
+        double k = 1 - smooth((at - r.at) / RELEASE);
+        return new Pose(p.getX(), p.getY(), p.getZ(), own + Mth.wrapDegrees(r.yaw - own) * k, r.tilt * k, 0, 0);
+    }
+
+    /**
+     * The look's frame on {@code body}: its turn, then down by {@link #rest} from its front, so the frame's front is
+     * where the eyes rest (at the feet) and its up toward the face.
+     */
+    private static Quaternionf frame(Pose body) {
+        return body.turn().rotateX((float) Math.toRadians(-rest(body.tilt)));
+    }
+
+    /** How far down from the body's front the eyes rest, looking at the feet (degrees): standing, lying, hung. */
+    private static double rest(double tilt) {
+        return 65 + 37 * smooth(tilt / 45);
+    }
+
+    /**
+     * How far up past where the eyes rest they may look (degrees): standing, straight up and a little back; lying, past
+     * the face to straight overhead and a little back; hung head down, as far down at the floor as a neck bends back.
+     */
+    private static double up(double tilt) {
+        return rest(tilt) + 95 - 80 * smooth(tilt / 45) + 53 * Mth.clamp((tilt - 90) / 90, 0, 1);
+    }
+
+    /** {@code was} moved to {@code to} by the player, kept between {@code lo} and {@code hi}, softly (degrees, {@code dt} ticks). */
+    private static double soft(double was, double to, double lo, double hi, double dt) {
+        double d = to - was, room = d > 0 ? hi - was : was - lo;
+        if (room < SOFT) {
+            d *= Math.max(0, room) / SOFT; // easing out into the bound, never stopping hard
+        }
+        double v = was + d, back = 1 - Math.exp(-dt / IN_AGAIN);
+        return v > hi ? v - (v - hi) * back : v < lo ? v + (lo - v) * back : v;
+    }
+
+    private static double asin(double x) {
+        return Math.toDegrees(Math.asin(Mth.clamp(x, -1, 1)));
+    }
+
+    /** The way a look of this turn and nod (degrees, as the game has them) goes, of unit length. */
+    private static Vector3f toward(double yaw, double pitch) {
+        double y = Math.toRadians(yaw), p = Math.toRadians(pitch);
+        return new Vector3f((float) (-Math.sin(y) * Math.cos(p)), (float) -Math.sin(p), (float) (Math.cos(y) * Math.cos(p)));
     }
 
     /** The yaw and pitch from {@code from} toward {@code to}. */
@@ -795,41 +770,64 @@ public final class NestHold {
         return new double[]{Math.toDegrees(Math.atan2(-dx, dz)), -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)))};
     }
 
-    /** The detached view put where the film's camera stands, backed off from it by nothing. */
-    static void onCameraDistance(CalculateDetachedCameraDistanceEvent event) {
-        if (camAt == null || mode != CINE) {
-            return;
+    /**
+     * The film's camera put in the eyes ({@link #eyes}) once the game has set it up at the player's own: the angles
+     * come before that, the field of view after, first person or not.
+     */
+    static void onComputeFov(ViewportEvent.ComputeFov event) {
+        if (camAt != null && mode == FILM) {
+            place(event.getCamera(), camAt);
         }
+    }
+
+    /** The probe's detached view put where its camera stands, backed off from it by nothing. */
+    static void onCameraDistance(CalculateDetachedCameraDistanceEvent event) {
+        if (camAt != null && mode == WATCH && place(event.getCamera(), camAt)) {
+            event.setDistance(0);
+        }
+    }
+
+    /** The camera put at {@code at} (the game's own setting of it); false: it cannot be moved. */
+    private static boolean place(Camera camera, Vec3 at) {
         if (!reflected) {
             reflected = true;
             try {
                 setPosition = Camera.class.getDeclaredMethod("setPosition", Vec3.class);
                 setPosition.setAccessible(true);
             } catch (ReflectiveOperationException | RuntimeException e) {
-                Tremor.LOGGER.warn("Lair nests: cannot move the camera ({}); the film is seen from behind", e.toString());
+                Tremor.LOGGER.warn("Lair nests: cannot move the camera ({}); the film is seen from the player's place", e.toString());
             }
         }
         if (setPosition == null) {
-            return;
+            return false;
         }
         try {
-            setPosition.invoke(event.getCamera(), camAt);
-            event.setDistance(0);
+            setPosition.invoke(camera, at);
+            return true;
         } catch (ReflectiveOperationException | RuntimeException e) {
             setPosition = null;
+            return false;
         }
     }
 
-    /** Hung, first person: the player's own bound legs drawn over their eyes (the game draws no body of its own there). */
+    /**
+     * In the film, first person: the player's own body drawn as the others see it (the game draws none of its own there),
+     * but what is that near the eyes; the film over, its legs till they are out of the view.
+     */
     static void onRenderLevelStage(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || mode != HANG || mc.player == null
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || mc.player == null || mode != FILM && !linger
                 || !mc.options.getCameraType().isFirstPerson()) {
             return;
         }
         float pt = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         LocalPlayer p = mc.player;
         Vec3 cam = event.getCamera().getPosition();
+        if (mode != FILM && new Vec3(Mth.lerp(pt, p.xo, p.getX()), Mth.lerp(pt, p.yo, p.getY()) + 0.4, Mth.lerp(pt, p.zo, p.getZ()))
+                .subtract(cam).normalize().dot(new Vec3(event.getCamera().getLookVector())) < Math.cos(Math.toRadians(75))) {
+            linger = false;
+            return;
+        }
         var dispatcher = mc.getEntityRenderDispatcher();
         var buffers = mc.renderBuffers().bufferSource();
         dispatcher.render(p, Mth.lerp(pt, p.xo, p.getX()) - cam.x, Mth.lerp(pt, p.yo, p.getY()) - cam.y,
@@ -1464,7 +1462,8 @@ public final class NestHold {
     /**
      * {@code probe nestgrab-cam-other}: from now on the view stands still a few blocks aside of the way between the
      * player and the nearest main nest, at a standing player's eyes, looking at the player (as another player there
-     * would see them: the body drawn as others see it); {@code cam-off} back to the player's own.
+     * would see them: the body drawn as others see it); {@code cam-off} back to the player's own; {@code aim-k} their look
+     * turned to tentacle k; {@code look-yaw,pitch} turned by so much more (degrees), as a mouse would.
      */
     public static String dev(String what) {
         Minecraft mc = Minecraft.getInstance();
@@ -1486,10 +1485,18 @@ public final class NestHold {
             double[] l = tentacle(h.known, h.nest, pose(h.known, h.nest, p, now, 1, false), k, now).get((int) (0.4 * TENTACLE_LUMPS));
             turn = angles(p.getEyePosition(), l);
             turnLeft = 6;
+            turnHold = 60;
             return String.format(java.util.Locale.ROOT, "probe: the look turned to tentacle %d at %.1f %.1f %.1f", k, l[0], l[1], l[2]);
         }
+        if (what.startsWith("look-")) { // turned by so much more as a mouse would, over 8 ticks
+            String[] by = what.substring(5).split(",");
+            turn = new double[]{p.getYRot() + Double.parseDouble(by[0]), Mth.clamp(p.getXRot() + Double.parseDouble(by[1]), -90, 90)};
+            turnLeft = 8;
+            turnHold = 0;
+            return "probe: the look turned by " + by[0] + ", " + by[1];
+        }
         if (!what.equals("cam-other")) {
-            throw new IllegalArgumentException("nestgrab-cam-other|cam-off");
+            throw new IllegalArgumentException("nestgrab-cam-other|cam-off|aim-k|look-yaw,pitch");
         }
         double[] best = null;
         for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
@@ -1536,8 +1543,9 @@ public final class NestHold {
         before = null;
         watch = null;
         eyesAgain = Double.NEGATIVE_INFINITY;
-        sideFor = Long.MIN_VALUE;
-        lastArch = 0;
+        linger = false;
+        seen = null;
+        seenFor = Long.MIN_VALUE;
         RELEASED.clear();
         PUSHED.clear();
         SPINS.clear();
