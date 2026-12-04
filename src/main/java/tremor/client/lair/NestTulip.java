@@ -22,7 +22,9 @@ import tremor.core.lair.MainNest;
  * each keeping a cube's shape, smaller to their tips and darker there, rooted in the floor by a few roots of lumps going
  * into it, oil at their feet; its own by the nest's seed, nothing mirrored. Asleep it is shut and breathes; listening it
  * stands ajar, the petals over a strand out parted for it; holding someone it opens wide as a cup (it never closes over
- * anyone: the great lair's is the one that will). Every change eased. Render thread.
+ * anyone: the great lair's is the one that will), its heart a lit lump of flesh beating in the cup's middle, its wounds
+ * the game's own cracks of a block breaking, deeper the less life it has ({@code tremor.core.lair.NestHeart}), flinching
+ * when struck. Every change eased. Render thread.
  */
 final class NestTulip {
     /** Ajar while a strand of it is out (the share of fully open its petals go to). */
@@ -82,10 +84,14 @@ final class NestTulip {
                             (r.nextFloat() - 0.5F) * 0.8F, r.nextFloat() * 6.28F, look, u));
                 }
             }
-            // Its middle, seen once it opens: a lit lump of flesh with two dull ones against it.
-            core = List.of(new Lump(0, 0.42, 0, 0.6, r.nextFloat() * 6.28F, r.nextFloat() * 0.6F, r.nextFloat() * 6.28F, 2, 0),
-                    new Lump(0.24, 0.24, -0.16, 0.42, r.nextFloat() * 6.28F, r.nextFloat() * 0.6F, r.nextFloat() * 6.28F, 0, 0.2),
-                    new Lump(-0.2, 0.22, 0.22, 0.38, r.nextFloat() * 6.28F, r.nextFloat() * 0.6F, r.nextFloat() * 6.28F, 3, 0.4));
+            // Its heart in the middle, seen once it opens: a lit lump of flesh with two dull ones against it, on a stalk of
+            // two more from the floor (as it stands open: shut, all of it sunk lower into the bud).
+            double up = tremor.core.lair.NestHeart.UP;
+            core = List.of(new Lump(0, up, 0, 0.62, r.nextFloat() * 6.28F, r.nextFloat() * 0.6F, r.nextFloat() * 6.28F, 2, 0),
+                    new Lump(0.25, up - 0.24, -0.17, 0.42, r.nextFloat() * 6.28F, r.nextFloat() * 0.6F, r.nextFloat() * 6.28F, 0, 0.2),
+                    new Lump(-0.21, up - 0.27, 0.23, 0.38, r.nextFloat() * 6.28F, r.nextFloat() * 0.6F, r.nextFloat() * 6.28F, 3, 0.4),
+                    new Lump(0.03, up - 0.55, -0.02, 0.36, r.nextFloat() * 6.28F, r.nextFloat() * 0.4F, r.nextFloat() * 6.28F, 0, 0.6),
+                    new Lump(-0.02, up - 0.85, 0.03, 0.44, r.nextFloat() * 6.28F, r.nextFloat() * 0.4F, r.nextFloat() * 6.28F, 3, 0.8));
         }
 
         /**
@@ -181,9 +187,9 @@ final class NestTulip {
         first.tulip.ease(target, java.util.Arrays.copyOf(exits, n), now);
     }
 
-    /** The tulip of {@code first} at (mx, my, mz) as it stands now ({@link #ease} first). Quads. */
-    static int draw(VertexConsumer out, PoseStack pose, Minecraft mc, LairNests.Nest first, double mx, double my, double mz,
-                    double now, int light, Vec3 cam) {
+    /** The tulip of {@code first} at (mx, my, mz) as it stands now ({@link #ease} first), its heart's wounds into {@code cut}. Quads. */
+    static int draw(VertexConsumer out, VertexConsumer cut, PoseStack pose, Minecraft mc, LairNests.Nest first, double mx,
+                    double my, double mz, double now, int light, Vec3 cam) {
         State st = first.tulip;
         BlockRenderDispatcher blocks = mc.getBlockRenderer();
         BlockState flesh = TremorBlocks.LAIR_VEIN.get().defaultBlockState();
@@ -192,11 +198,26 @@ final class NestTulip {
         double open = st.open, dead = 0, alive = 1 - dead, own = (first.seed & 1023) / 1023.0;
         float tr = 1 - (1 - DEAD[0]) * (float) dead, tg = 1 - (1 - DEAD[1]) * (float) dead, tb = 1 - (1 - DEAD[2]) * (float) dead;
         int n = 0;
-        // Its middle: breathing with it, seen as it opens.
-        for (Lump l : st.core) {
-            double b = Math.sin(2 * Math.PI * (now / 70 + own + 0.2 * l.u())) * alive;
-            n += cube(out, pose, blocks, states[l.look()], mx + l.x(), my + l.y(), mz + l.z(), l.size() * (1 + 0.05 * b),
-                    l.yaw(), l.tilt(), l.spin(), light, cam, tr, tg, tb);
+        // Its heart: beating (a beat and a lesser one), flinching when struck, its light its own, its wounds cracks.
+        double share = first.heartShare(now), since = now - first.heartStruck;
+        double flinch = first.heartStruck == Long.MIN_VALUE || since < 0 ? 0 : Math.max(0, 1 - since / 8);
+        double t = ((now + 97 * own) % 30 + 30) % 30;
+        double beat = (t < 4 ? Math.sin(Math.PI * t / 4) : t >= 6 && t < 10 ? 0.6 * Math.sin(Math.PI * (t - 6) / 4) : 0) * alive;
+        int cracks = tremor.core.lair.NestHeart.cracks(share, 1);
+        int glow = net.minecraft.client.renderer.LightTexture.pack(Math.max(net.minecraft.client.renderer.LightTexture.block(light), 11),
+                net.minecraft.client.renderer.LightTexture.sky(light));
+        double sunk = (tremor.core.lair.NestHeart.UP - tremor.core.lair.NestHeart.UP_SHUT) * (1 - st.shown()); // risen as it opens
+        for (int i = 0; i < st.core.size(); i++) {
+            Lump l = st.core.get(i);
+            BlockState state = l.look() == 2 && share < 0.4 ? states[1] : states[l.look()];
+            double jolt = 0.05 * flinch * Math.sin(now * 2.3 + 1.9 * i);
+            n += cube(out, pose, blocks, state, mx + l.x() + jolt, my + l.y() - sunk + 0.5 * jolt, mz + l.z() - jolt,
+                    l.size() * (1 + 0.07 * beat - 0.1 * flinch), l.yaw(), l.tilt(), l.spin(), l.look() == 2 ? glow : light, cam,
+                    tr, tg, tb);
+            if (cracks >= 0 && i < 3) { // the heart and the two against it; not its stalk
+                n += cracks(cut, pose, mx + l.x() + jolt, my + l.y() - sunk + 0.5 * jolt, mz + l.z() - jolt,
+                        l.size() * (1 + 0.07 * beat - 0.1 * flinch), l.yaw(), l.tilt(), l.spin(), cracks, light, cam);
+            }
         }
         for (Lump l : st.roots) {
             n += cube(out, pose, blocks, states[l.look()], mx + l.x(), my + l.y() - 0.1 * dead, mz + l.z(), l.size(),
@@ -243,6 +264,24 @@ final class NestTulip {
         pose.scale((float) size, (float) size, (float) size);
         pose.translate(-0.5, -0.5, -0.5);
         LairVeins.cube(out, pose.last(), blocks.getBlockModel(state), state, light, r, g, b);
+        pose.popPose();
+        return 6;
+    }
+
+    /** The game's own cracks of a block breaking at {@code stage} over the lump placed as {@link #cube} places it. Quads. */
+    private static int cracks(VertexConsumer cut, PoseStack pose, double x, double y, double z, double size, float yaw,
+                              float tilt, float spin, int stage, int light, Vec3 cam) {
+        if (size < 0.02) {
+            return 0;
+        }
+        pose.pushPose();
+        pose.translate(x - cam.x, y - cam.y, z - cam.z);
+        pose.mulPose(Axis.YP.rotation(yaw));
+        pose.mulPose(Axis.XP.rotation(tilt));
+        pose.mulPose(Axis.YP.rotation(spin));
+        pose.scale((float) size, (float) size, (float) size);
+        pose.translate(-0.5, -0.5, -0.5);
+        ResonantSight.cracks(cut, pose.last(), stage, light);
         pose.popPose();
         return 6;
     }

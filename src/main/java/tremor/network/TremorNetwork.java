@@ -19,7 +19,7 @@ public final class TremorNetwork {
     // 62: a strand that only clings in a lair's closing (nest: phase 5, the player it clings to)
     // 63: each sound a strand is sent to tells how far it had grown back (nest legs, six numbers)
     // 64: a nest's strands, up to three (nest and nest_strike: which strand; nest: where it hangs whoever it holds)
-    private static final String PROTOCOL = "64";
+    private static final String PROTOCOL = "65";
 
     private TremorNetwork() {
     }
@@ -69,6 +69,8 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.lair.WorldLairClient.acceptScraped(payload));
         registrar.playToClient(TremorNestPayload.TYPE, TremorNestPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.lair.LairNests.accept(payload));
+        registrar.playToClient(TremorNestHeartPayload.TYPE, TremorNestHeartPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.lair.LairNests.acceptHeart(payload));
         registrar.playToServer(TremorNestStrikePayload.TYPE, TremorNestStrikePayload.STREAM_CODEC,
                 (payload, context) -> tremor.lair.MainNests.strike((net.minecraft.server.level.ServerPlayer) context.player(),
                         payload.id(), payload.cave(), payload.strand(), payload.tentacle(), payload.at()));

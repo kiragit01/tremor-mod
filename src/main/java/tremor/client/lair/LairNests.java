@@ -81,6 +81,14 @@ public final class LairNests {
         Strand strand;
         /** Its nest's tulip as this client has it (its first strand's alone). */
         NestTulip.State tulip;
+        /** Its nest's heart as last told (its first strand's alone): its life of its whole at {@code heartAt}, healing so much a tick from then; when it was last struck. */
+        double heart = Double.NaN, heartMost = tremor.core.lair.NestHeart.LIFE, heartHeals;
+        long heartAt, heartStruck = Long.MIN_VALUE;
+
+        /** How much of its whole life its heart has now (1: whole). */
+        double heartShare(double now) {
+            return Double.isNaN(heart) ? 1 : Math.max(0, Math.min(heartMost, heart + heartHeals * Math.max(0, now - heartAt))) / heartMost;
+        }
         /** The part cut off it last, dying from {@code cut} out to {@code cutEnd} from {@code cutAt}. */
         Strand dying;
         double cut, cutEnd;
@@ -298,6 +306,26 @@ public final class LairNests {
         nest.rate = p.rate();
     }
 
+    /** The server tells of a main nest's heart ({@code tremor.lair.MainNests}): its life, healing, when last struck. */
+    public static void acceptHeart(tremor.network.TremorNestHeartPayload p) {
+        ClientLevel level = Minecraft.getInstance().level;
+        WorldLairClient.Known known = WorldLairClient.KNOWN.get(p.id());
+        if (level == null || known == null || known.level != level) {
+            return;
+        }
+        Nest[] nests = nests(known);
+        int i = p.cave() * MainNest.STRANDS;
+        Nest first = p.cave() >= 0 && i < nests.length ? nests[i] : null;
+        if (first == null) {
+            return;
+        }
+        first.heart = p.life();
+        first.heartMost = Math.max(1, p.most());
+        first.heartHeals = p.heals();
+        first.heartAt = p.at();
+        first.heartStruck = p.struck();
+    }
+
     /** The tulip keeps the player off as far as its petals reach ({@link NestTulip.State#reach}) and this high (as {@link GripTouch}). */
     private static final double SOLID_HIGH = 2.1;
 
@@ -435,7 +463,7 @@ public final class LairNests {
         view.set(event.getModelViewMatrix());
         RenderSystem.applyModelViewMatrix();
         MultiBufferSource.BufferSource buffers = tremor.client.render.DeformationRenderer.buffers();
-        VertexConsumer out = buffers.getBuffer(RenderType.solid());
+        VertexConsumer out = buffers.getBuffer(RenderType.solid()), cracks = buffers.getBuffer(RenderType.cutout());
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         PoseStack pose = new PoseStack();
         int quads = 0;
@@ -459,7 +487,7 @@ public final class LairNests {
                 }
                 if (nest.which == 0 && event.getFrustum().isVisible(new AABB(mx - 4, my - 1, mz - 4, mx + 4, my + 3, mz + 4))) {
                     int light = LevelRenderer.getLightColor(level, pos);
-                    quads += NestTulip.draw(out, pose, mc, nest, mx, my, mz, now, light, cam);
+                    quads += NestTulip.draw(out, cracks, pose, mc, nest, mx, my, mz, now, light, cam);
                     if (far <= STRANDS_FAR) {
                         quads += curls(out, level, known, nest, cam, fleshTex, pos, far <= RIM_FAR);
                     }
@@ -473,6 +501,7 @@ public final class LairNests {
         RenderSystem.enablePolygonOffset();
         RenderSystem.polygonOffset(0f, -4f);
         buffers.endBatch(RenderType.solid());
+        buffers.endBatch(RenderType.cutout()); // a heart's wounds, the game's own cracks over its lumps
         RenderSystem.polygonOffset(0f, 0f);
         RenderSystem.disablePolygonOffset();
         view.popMatrix();

@@ -83,9 +83,10 @@ public final class NestHold {
     private static final double GAP = 0.55, TURNS = 2.5, TOP = 0.62;
     /**
      * The tentacles: so many lumps each, so big at the root and at the tip; their roots this far out in the tulip's open
-     * cup and this high, round its middle: up out of it and over its rim to the feet of a body hung outside it.
+     * cup and this high, behind its heart as the body they hold sees it: up out of it and over the heart and the cup's rim
+     * to the feet of a body hung outside it (the body sees the heart under them).
      */
-    private static final int TENTACLE_LUMPS = 34;
+    private static final int TENTACLE_LUMPS = 40;
     private static final double ROOT_SIZE = 0.22, TIP_SIZE = 0.14, ROOT_OUT = 0.4, ROOT_UP = 0.7;
     /** A lump grows in over this many lumps' worth of the front passing; one struck through dies over these ticks. */
     private static final double GROW_OVER = 3, DIE_SPREAD = 8, DIE_OVER = 5;
@@ -219,6 +220,8 @@ public final class NestHold {
      */
     private static double[] turn;
     private static int turnLeft, turnHold;
+    /** Probe aim-heart: the heart's middle (world), the look kept on it from the eye as it moves (a jump). */
+    private static double[] heartLook;
     /** {@code probe nestgrab-body-}: the look's aim kept so far aside and toward the head of the held body's front (degrees). */
     private static double[] bodyLook;
     /** {@code probe nestgrab-aim-haul}: for so many ticks more the look kept on the strand hauling someone else. */
@@ -621,8 +624,12 @@ public final class NestHold {
             Pose body = pose(mc.player, mc.level.getGameTime(), 1, false);
             turn = body == null ? null : bodyAim(mc.player, body);
         }
+        if (heartLook != null && turn != null && mc.player != null) {
+            turn = angles(sight(mc)[0], heartLook);
+        }
         if (turn == null) {
             bodyLook = null;
+            heartLook = null;
         }
         if (haulAim > 0 && mc.player != null && mc.level != null) { // probe aim-haul: kept on it 1.6 blocks from the legs
             haulAim--;
@@ -638,9 +645,11 @@ public final class NestHold {
             double k = turnLeft > 0 ? 1.0 / turnLeft-- : 0;
             mc.player.setYRot((float) (mc.player.getYRot() + (k > 0 ? dy * k : Mth.clamp(dy, -8, 8))));
             mc.player.setXRot((float) (mc.player.getXRot() + (k > 0 ? dp * k : Mth.clamp(dp, -8, 8))));
-            if (turnLeft <= 0 && (bodyLook == null && Math.abs(dy) < 0.5 && Math.abs(dp) < 0.5 || turnHold-- <= 0)) {
+            if (turnLeft <= 0 && (bodyLook == null && heartLook == null && Math.abs(dy) < 0.5 && Math.abs(dp) < 0.5
+                    || turnHold-- <= 0)) {
                 turn = null;
                 bodyLook = null;
+                heartLook = null;
             }
         }
         int m = mode(mc);
@@ -1032,13 +1041,21 @@ public final class NestHold {
         Vec3[] sight = sight(mc);
         Vec3 eye = sight[0], look = sight[1];
         double reach = mc.player.blockInteractionRange(), now = mc.level.getGameTime();
-        Aim best = null;
+        Aim best = null, heart = null;
         for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
             LairNests.Nest[] nests = LairNests.cached(known);
             if (nests == null || known.level != mc.level) {
                 continue;
             }
             for (LairNests.Nest nest : nests) {
+                if (nest != null && nest.which == 0 && nest.tulip != null && nest.tulip.shown() > 0.6) {
+                    // The heart in an open tulip's cup, by anyone (the one hung too).
+                    double t = along(eye, look, known.x + nest.at[0] + 0.5, known.y + nest.at[1] + tremor.core.lair.NestHeart.UP,
+                            known.z + nest.at[2] + 0.5, 0.42);
+                    if (t >= 0 && t <= reach && (heart == null || t < heart.distance)) {
+                        heart = new Aim(known, nest, NestDrag.HEART, t, 0);
+                    }
+                }
                 if (nest != null && nest.phase == MainNest.CLING && nest.way != null && mc.level.getEntity(nest.held) != null) {
                     Entity c = mc.level.getEntity(nest.held);
                     Pose body = standing(c, 1);
@@ -1089,7 +1106,8 @@ public final class NestHold {
                 }
             }
         }
-        return best;
+        // A stroke through the heart strikes it, whatever lies before it (a hung body's own tentacles rise from round it).
+        return heart != null ? heart : best;
     }
 
     /**
@@ -1139,6 +1157,9 @@ public final class NestHold {
                     .findFirst().orElse(0);
             mc.getConnection().send(new tremor.network.TremorNestStrikePayload(id, aim.nest.cave, aim.nest.which, aim.tentacle,
                     (float) aim.at));
+            if (aim.tentacle == NestDrag.HEART) {
+                mc.player.resetAttackStrengthTicker(); // as a hit does: the next takes as much as the swing has come back
+            }
         }
     }
 
@@ -1350,8 +1371,8 @@ public final class NestHold {
 
     /**
      * The tentacles' lumps for tentacle {@code k} of {@code nest} with the body hung as {@code body}: {x, y, z, size,
-     * yaw, tilt, spin, dark, along}, from inside the tulip's open cup up and over its rim to the coil at the feet of the
-     * body hung outside it, swaying a little.
+     * yaw, tilt, spin, dark, along}, from inside the tulip's open cup behind its heart up and over the heart and the
+     * cup's rim to the coil at the feet of the body hung outside it, swaying a little.
      */
     private static List<double[]> tentacle(WorldLairClient.Known known, LairNests.Nest nest, Pose body, Entity e, int k,
                                            double now) {
@@ -1359,9 +1380,9 @@ public final class NestHold {
         double hx = body.x - mx, hz = body.z - mz, hn = Math.max(1e-3, Math.hypot(hx, hz));
         hx /= hn;
         hz /= hn;
-        double a = Math.atan2(hz, hx) + (k - 1) * 0.75, ox = Math.cos(a), oz = Math.sin(a);
+        double a = Math.atan2(hz, hx) + Math.PI + (k - 1) * 0.75, ox = Math.cos(a), oz = Math.sin(a);
         double[] p0 = {mx + ox * ROOT_OUT, my + ROOT_UP, mz + oz * ROOT_OUT}, p3 = foot(nest, body, e, k);
-        double[] p1 = {p0[0] + ox * 0.2, p0[1] + 1.2, p0[2] + oz * 0.2}, p2 = {p3[0] - hx * 0.25, p3[1] + 0.45, p3[2] - hz * 0.25};
+        double[] p1 = {p0[0] + hx * 0.3, p0[1] + 1.4, p0[2] + hz * 0.3}, p2 = {p3[0] - hx * 0.25, p3[1] + 0.45, p3[2] - hz * 0.25};
         Random random = new Random(nest.seed * 31 + k);
         double t = now - nest.holdAt;
         List<double[]> out = new ArrayList<>(TENTACLE_LUMPS);
@@ -1989,6 +2010,7 @@ public final class NestHold {
         if (p == null || mc.level == null) {
             return "probe: no player";
         }
+        heartLook = null;
         if (what.equals("cam-off")) {
             watch = null;
             return "probe: the player's own view";
@@ -2012,6 +2034,29 @@ public final class NestHold {
                 }
             }
             return "probe: nothing clings";
+        }
+        if (what.equals("aim-heart")) { // the look turned to the heart of the nearest main nest
+            double[] best = null;
+            for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
+                LairNests.Nest[] nests = LairNests.cached(known);
+                for (int c = 0; nests != null && c < nests.length; c += MainNest.STRANDS) {
+                    if (nests[c] != null) {
+                        double[] h = {known.x + nests[c].at[0] + 0.5, known.y + nests[c].at[1] + tremor.core.lair.NestHeart.UP,
+                                known.z + nests[c].at[2] + 0.5};
+                        if (best == null || p.distanceToSqr(h[0], h[1], h[2]) < p.distanceToSqr(best[0], best[1], best[2])) {
+                            best = h;
+                        }
+                    }
+                }
+            }
+            if (best == null) {
+                return "probe: no main nest known";
+            }
+            turn = angles(sight(mc)[0], best);
+            heartLook = best;
+            turnLeft = 4;
+            turnHold = 16;
+            return String.format(java.util.Locale.ROOT, "probe: the look turned to the heart at %.1f %.1f %.1f", best[0], best[1], best[2]);
         }
         if (what.startsWith("fov-")) { // the field of view slider, for stills at 70, 90, 110
             mc.options.fov().set(Integer.parseInt(what.substring(4)));
