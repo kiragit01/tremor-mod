@@ -109,6 +109,7 @@ final class Tentacles extends Placed {
         cuts = thicket.cuts();
         int strike = answerStep - 1; // where a player strikes them from
         List<Integer> first = new ArrayList<>();
+        List<double[]> curves = new ArrayList<>();
         for (int k = 0; k < layout.size(); k++) {
             TentacleRules.Stand st = layout.get(k);
             double[] curve = new double[12];
@@ -142,6 +143,7 @@ final class Tentacles extends Placed {
             geom.putInt("way", heading.get3DDataValue());
             geom.putLong("seed", seed * 31 + k);
             stands.add(add(level, HollowPart.TENTACLE, FLESH, geom, new Vec3(middle[0], middle[1], middle[2])));
+            curves.add(curve);
             // What a film strikes: the middle of it (a stroke counts anywhere on it; its cut is low, near the root).
             points.put("t" + (k + 1), new Vec3(middle[0], middle[1], middle[2]));
             steps.put("t" + (k + 1), strike);
@@ -149,10 +151,24 @@ final class Tentacles extends Placed {
                 first.add(k);
             }
         }
-        // The fewest to cut, left to right as one coming sees them.
+        // The fewest to cut, for a film: left to right as one coming sees them, each where nothing still standing
+        // covers it from the eyes of one at the step before them (else a stroke lands on the one in front).
         first.sort(Comparator.comparingDouble(k -> (layout.get(k).u0() + layout.get(k).u1()) / 2));
+        Vec3 eye = Vec3.atBottomCenterOf(path.get(Math.max(0, strike))).add(0, Ways.EYE, 0);
+        List<Integer> cut = new ArrayList<>();
         for (int n = 0; n < first.size(); n++) {
-            points.put("cut" + (n + 1), points.get("t" + (first.get(n) + 1)));
+            int pick = first.get(0);
+            Vec3 aim = null;
+            for (int k : first) {
+                aim = clear(eye, k, curves.get(k), cut);
+                if (aim != null) {
+                    pick = k;
+                    break;
+                }
+            }
+            first.remove(Integer.valueOf(pick));
+            cut.add(pick);
+            points.put("cut" + (n + 1), aim != null ? aim : points.get("t" + (pick + 1)));
             steps.put("cut" + (n + 1), strike);
         }
         double middleU = lo + (open.length - 1) / 2.0;
@@ -171,6 +187,33 @@ final class Tentacles extends Placed {
         where = String.format(Locale.ROOT, "%d tentacles across %s at %s (a section %d by %d), %d to cut through for a gap "
                         + "%.1f across", layout.size(), heading.getName(), text(cell), open.length, open[0].length, fewest,
                 thicket.gapU());
+    }
+
+    /**
+     * A point of tentacle {@code k} (its line {@code curve}) within a stroke's reach of {@code eye} that no other tentacle
+     * standing (all but those in {@code cut}) covers from there; null if there is none.
+     */
+    private Vec3 clear(Vec3 eye, int k, double[] curve, List<Integer> cut) {
+        double[] p = new double[3];
+        for (double t : new double[]{0.5, 0.4, 0.6, 0.3, 0.7, 0.25, 0.75, 0.2, 0.8, 0.15, 0.85}) {
+            TentacleRules.point(curve, t, p);
+            Vec3 at = new Vec3(p[0], p[1], p[2]), far = eye.add(at.subtract(eye).scale(1.3));
+            var own = stands.get(k).getBoundingBox().clip(eye, far);
+            if (own.isEmpty() || own.get().distanceTo(eye) > 2.9) {
+                continue;
+            }
+            boolean covered = false;
+            for (int o = 0; o < stands.size() && !covered; o++) {
+                if (o != k && !cut.contains(o)) {
+                    var other = stands.get(o).getBoundingBox().clip(eye, far);
+                    covered = other.isPresent() && other.get().distanceTo(eye) < own.get().distanceTo(eye);
+                }
+            }
+            if (!covered) {
+                return at;
+            }
+        }
+        return null;
     }
 
     /** Whether {@code part} is one of the fewest to cut through for a gap (a test's walk cuts those). */

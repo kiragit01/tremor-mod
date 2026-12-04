@@ -12,8 +12,9 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 
 /**
  * Test only ({@code probe hollowcam-ahead,up,aside}): a film's camera standing still where another player in the same
- * hollow might stand, so far on along where the player faces now, so far up from their eyes and aside (blocks),
- * looking at the player from there for the rest of the take (their body drawn as others see it);
+ * hollow might stand, so far on along where the player faces now and aside (blocks, short of a wall), at a standing
+ * player's eyes over the floor there and so far up, looking at the player from there for the rest of the take (their
+ * body drawn as others see it);
  * {@code hollowcam-off}: the player's own view again. The vine's grab's films have the same for its nests
  * ({@code NestHold}'s cam-at). Main thread.
  */
@@ -40,7 +41,24 @@ public final class HollowWatch {
         double ahead = Double.parseDouble(by[0]), up = by.length > 1 ? Double.parseDouble(by[1]) : 0;
         double aside = by.length > 2 ? Double.parseDouble(by[2]) : 0, yaw = Math.toRadians(p.getYRot());
         double fx = -Math.sin(yaw), fz = Math.cos(yaw);
-        at = new Vec3(p.getX() + fx * ahead - fz * aside, p.getEyeY() + up, p.getZ() + fz * ahead + fx * aside);
+        Vec3 from = p.position().add(0, 0.5, 0), to = from.add(fx * ahead - fz * aside, 0, fz * ahead + fx * aside);
+        var hit = mc.level.clip(new net.minecraft.world.level.ClipContext(from, to,
+                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+        if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS) { // short of the wall
+            to = hit.getLocation().subtract(to.subtract(from).normalize().scale(0.35));
+        }
+        // On the floor there (the way may go up or down past the tentacles), at a standing player's eyes.
+        net.minecraft.core.BlockPos.MutableBlockPos cell = new net.minecraft.core.BlockPos.MutableBlockPos();
+        double y = to.y;
+        for (int k = 0; k < 16; k++) {
+            boolean open = mc.level.getBlockState(cell.set(to.x, y, to.z)).getCollisionShape(mc.level, cell).isEmpty();
+            boolean under = mc.level.getBlockState(cell.set(to.x, y - 1, to.z)).getCollisionShape(mc.level, cell).isEmpty();
+            if (open && !under) {
+                break;
+            }
+            y += open ? -1 : 1; // down to the floor, or up out of the rock
+        }
+        at = new Vec3(to.x, Math.floor(y) + p.getEyeHeight() + up, to.z);
         mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
         return String.format(Locale.ROOT, "probe: the film watched from %.1f %.1f %.1f", at.x, at.y, at.z);
     }

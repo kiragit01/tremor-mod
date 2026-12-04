@@ -183,7 +183,7 @@ wait 1
 cmd tremor hollow events face 1 gap 15
 wait 1
 wait 2
-hold forward 11
+hold forward 8
 wait 24
 every 0 -
 cmd tick rate 20

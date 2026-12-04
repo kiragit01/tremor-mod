@@ -205,14 +205,16 @@ public final class HollowPart extends Entity {
         entityData.set(T0, (int) now);
         boolean through = hits >= NestDrag.THROUGH;
         CompoundTag geom = geom();
-        // Bits of flesh fly where the stroke landed; the last one tears it through at its cut.
-        Vec3 eye = player.getEyePosition(), hit = getBoundingBox().clip(eye, eye.add(player.getViewVector(1).scale(8)))
-                .orElse(getBoundingBox().getCenter());
+        // Bits of flesh fly where the stroke landed, from in the tentacle (not off its box's face, into the eyes); the
+        // last one tears it through at its cut.
+        AABB box = getBoundingBox();
+        Vec3 eye = player.getEyePosition(), hit = box.clip(eye, eye.add(player.getViewVector(1).scale(8))).orElse(box.getCenter());
+        hit = new Vec3((hit.x + box.getCenter().x) / 2, hit.y, (hit.z + box.getCenter().z) / 2);
         if (through) {
             hit = new Vec3(geom.getDouble("cx"), geom.getDouble("cy"), geom.getDouble("cz"));
         }
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, TremorBlocks.LAIR_VEIN.get().defaultBlockState()),
-                hit.x, hit.y, hit.z, through ? 26 : 7, 0.12, 0.12, 0.12, 0.08);
+                hit.x, hit.y, hit.z, through ? 20 : 5, 0.08, 0.1, 0.08, 0.05);
         if (through) {
             entityData.set(T1, (int) now);
             level.playSound(null, hit.x, hit.y, hit.z, tremor.sound.TremorSounds.GRIP_TEAR.get(), SoundSource.HOSTILE, 1.0f, 0.8f);
@@ -220,8 +222,9 @@ public final class HollowPart extends Entity {
             level.playSound(null, hit.x, hit.y, hit.z, SoundEvents.SCULK_BLOCK_HIT, SoundSource.HOSTILE, 0.8f,
                     0.9f + 0.4f * hits / NestDrag.THROUGH);
         }
-        tremor.Tremor.LOGGER.info("Hollow parts: {} strikes a tentacle with {}: {} of {}{}", player.getGameProfile().getName(),
-                tool ? hand.getItem() : "a bare hand", hits, NestDrag.THROUGH, through ? ", cut through" : "");
+        tremor.Tremor.LOGGER.info("Hollow parts: {} strikes the tentacle at {} with {}: {} of {}{}",
+                player.getGameProfile().getName(), String.format(java.util.Locale.ROOT, "%.1f %.1f %.1f", getX(), getY(),
+                        getZ()), tool ? hand.getItem() : "a bare hand", hits, NestDrag.THROUGH, through ? ", cut through" : "");
     }
 
     /** A knot bursts by itself (a signal came to it): as the last stroke, with nobody striking. */
