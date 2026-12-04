@@ -275,6 +275,11 @@ public final class HollowPart extends Entity {
     }
 
     /** A plate begins to swallow {@code stack} (a single one is shown), now. */
+    /** An ear: its feelers cut ({@code tremor.hollow.events.FeelerRules}, two bits a feeler). */
+    public void feelers(int cut) {
+        entityData.set(HITS, cut);
+    }
+
     /** A trap: a thing lies on it through its build-up ({@link #swallow} once its jaws meet on it; empty: taken away). */
     public void lay(ItemStack stack) {
         entityData.set(ITEM, stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1));

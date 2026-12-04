@@ -438,10 +438,32 @@ final class EventLooks {
             tx = dx / far * pull;
             tz = dz / far * pull;
         }
+        int cut = part.hits();
+        double[] when = cutTimes(part, cut, now);
+        boolean deaf = tremor.hollow.events.FeelerRules.deaf(cut);
+        if (deaf) {
+            tx = tz = 0; // deaf, it goes still: it leans to nobody, sways and shivers no more
+            shiver = 0;
+        }
         for (int f = 0; f < 4; f++) {
             double angle = 2 * Math.PI * (f + 0.7 * (random.nextDouble() - 0.5)) / 4, r = 0.08 + 0.06 * random.nextDouble();
             double out = 0.18 + 0.2 * random.nextDouble(), rest = 0.7 + 0.35 * random.nextDouble(), tall = rest * (1 - 0.7 * dead);
-            double sway = 0.05 * Math.sin(now / (17 + 3 * f) + f * 1.7), own = random.nextDouble() * 6.283;
+            double sway = deaf ? 0 : 0.05 * Math.sin(now / (17 + 3 * f) + f * 1.7), own = random.nextDouble() * 6.283;
+            // Cut ({@link FeelerRules}): notched, then hanging by a thread over its cut, then off: the part above the
+            // cut falls to the floor and sinks away into it, darkening; the stump stays.
+            int stage = tremor.hollow.events.FeelerRules.stage(cut, f);
+            double since = now - when[f], fold = 0, fall = 0, gone = 0;
+            if (stage == tremor.hollow.events.FeelerRules.NOTCHED) {
+                fold = 0.3 * smooth(since / 4);
+            } else if (stage == tremor.hollow.events.FeelerRules.THREAD) {
+                fold = 0.3 + 1.6 * smooth(since / 6) + 0.12 * Math.sin(since * 0.35) * Math.exp(-since / 30);
+            } else if (stage == tremor.hollow.events.FeelerRules.OFF) {
+                fold = when[4 + f] == 2 ? 1.9 : when[4 + f] == 1 ? 0.3 : 0; // off as it hung, notched or stood
+                fall = smooth(since / 8);
+                gone = smooth((since - 20) / 50);
+            }
+            double ca = Math.cos(angle), sa = Math.sin(angle);
+            double[] pivot = null;
             // Up its stalk: farther out, swayed and shivering more toward its tip, drooping out once dead. Each block
             // lies over the one below by near half of itself (spaced along the stalk as it stands at rest, so as many
             // every frame), so it is whole to its lit tip (the owner, 2026-11-28, of seven blocks spaced apart, the lit
@@ -451,14 +473,84 @@ final class EventLooks {
                 double bend = t * t, grown = (0.115 - 0.05 * t) * (0.9 + 0.2 * random.nextDouble());
                 double off = r + out * (bend + dead * t) + 0.09 * shiver * bend * Math.sin(own + 5 * f);
                 double size = grown * (1 - 0.3 * dead);
-                boolean tip = t > 0.86;
-                lump(tip && lights ? lit : dead > 0.5 ? dark : tip ? flesh : k % 2 == 0 ? dim : flesh, x, y, z, 1,
-                        off * Math.cos(angle) + bend * (tx + sway * Math.cos(own)), 0.1 + tall * t,
-                        off * Math.sin(angle) + bend * (tz + sway * Math.sin(own)), size, size, size,
-                        random.nextFloat() * 6.283f + (float) sway, (random.nextFloat() - 0.5f) * 0.6f, light);
+                boolean tip = t > 0.86, above = stage != tremor.hollow.events.FeelerRules.WHOLE && t > CUT_AT;
+                double lx = off * ca + bend * (tx + sway * Math.cos(own)), ly = 0.1 + tall * t, lz = off * sa + bend * (tz + sway * Math.sin(own));
+                float yaw = random.nextFloat() * 6.283f + (float) sway, tilt = (random.nextFloat() - 0.5f) * 0.6f;
+                if (stage != tremor.hollow.events.FeelerRules.WHOLE && pivot == null && t > CUT_AT) {
+                    pivot = new double[]{lx, ly, lz};
+                    size *= stage == tremor.hollow.events.FeelerRules.NOTCHED ? 0.6 : 0.35; // the notch, the thread
+                }
+                BlockState state = tip && lights && !deaf ? lit : dead > 0.5 || deaf ? dark : tip ? flesh : k % 2 == 0 ? dim : flesh;
+                if (above && pivot != null) {
+                    if (gone >= 1) {
+                        t += 0.55 * grown / Math.hypot(rest, 2 * t * out);
+                        continue;
+                    }
+                    // Folded over its cut about the level line across its way out, then fallen to the floor.
+                    double qx = lx - pivot[0], qy = ly - pivot[1], qz = lz - pivot[2];
+                    double along = qx * ca + qz * sa, across = -qx * sa + qz * ca;
+                    double c = Math.cos(fold), sn = Math.sin(fold);
+                    double nAlong = along * c + qy * sn, nY = -along * sn + qy * c;
+                    lx = pivot[0] + nAlong * ca - across * sa;
+                    lz = pivot[2] + nAlong * sa + across * ca;
+                    ly = pivot[1] + nY;
+                    double floor = 0.5 * size;
+                    if (fall > 0) {
+                        // Down onto the floor, lying out from its stump the way it stood, then sinking away into it.
+                        double reach = 0.08 + Math.sqrt(qx * qx + qy * qy + qz * qz);
+                        lx += (pivot[0] + reach * ca - lx) * fall;
+                        lz += (pivot[2] + reach * sa - lz) * fall;
+                        ly += (floor - ly) * fall;
+                        ly -= 0.6 * size * gone;
+                    } else {
+                        ly = Math.max(ly, floor); // hanging, it rests on the floor rather than in it
+                    }
+                    size *= 1 - 0.4 * gone;
+                    tilt += (float) fold;
+                    if (stage == tremor.hollow.events.FeelerRules.OFF && fall > 0.5) {
+                        state = gone > 0.3 ? dark : dim;
+                    }
+                }
+                lump(state, x, y, z, 1, lx, ly, lz, size, size, size, yaw, tilt, light);
                 t += 0.55 * grown / Math.hypot(rest, 2 * t * out); // the stalk's way at rest there, per t
             }
         }
+    }
+
+    /** Where up a feeler it is cut (its share of the stalk). */
+    private static final double CUT_AT = 0.4;
+    /**
+     * Per ear part: the cut as last seen, and when each feeler last changed its stage (client game time), then the stage
+     * each was at before it came off. A feeler already cut when first seen
+     * changed long ago.
+     */
+    private static final java.util.Map<HollowPart, double[]> CUTS = new java.util.WeakHashMap<>();
+
+    private static double[] cutTimes(HollowPart part, int cut, double now) {
+        double[] seen = CUTS.get(part);
+        if (seen == null) {
+            seen = new double[9];
+            java.util.Arrays.fill(seen, 0, 4, -1e9);
+            for (int f = 0; f < 4; f++) {
+                seen[4 + f] = 2;
+            }
+            seen[8] = cut;
+            CUTS.put(part, seen);
+        }
+        int was = (int) seen[8];
+        if (was != cut) {
+            for (int f = 0; f < 4; f++) {
+                int a = tremor.hollow.events.FeelerRules.stage(was, f), b = tremor.hollow.events.FeelerRules.stage(cut, f);
+                if (a != b) {
+                    seen[f] = now;
+                    if (b == tremor.hollow.events.FeelerRules.OFF) {
+                        seen[4 + f] = a;
+                    }
+                }
+            }
+            seen[8] = cut;
+        }
+        return seen;
     }
 
     // ---- the trap ----

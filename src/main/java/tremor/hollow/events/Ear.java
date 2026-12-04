@@ -16,9 +16,10 @@ import tremor.hollow.parts.PartRules;
  * 2026-11-28: a pale membrane in a frame of flesh; {@link tremor.block.HollowEarBlock}, drawn by the clients), a web
  * cord ({@link HollowPart#EAR}) running from under it to what it sets off. It hears only the player's noise within
  * {@value #HEAR} blocks, never a sneaking step; hearing, it twitches wetly, rings run over its floor and a signal runs
- * along its cord. Breaking its block kills it: its cord withers from it. Server thread.
+ * along its cord. Breaking its block kills it: its cord withers from it. Its feelers can be cut ({@link #cut}): one
+ * with none left is deaf. Server thread.
  */
-final class Ear {
+public final class Ear {
     /** It hears the player's noise this near (blocks, from where a noise is made to its middle). */
     static final double HEAR = 4.5;
     /** It clicks this long (ticks), and it hears nothing more for this long after. */
@@ -31,6 +32,11 @@ final class Ear {
     private long activeUntil = Long.MIN_VALUE, deafUntil = Long.MIN_VALUE;
     /** When its signal reaches its cord's end (game time; {@link Long#MIN_VALUE}: none on its way). */
     private long due = Long.MIN_VALUE;
+    /** Its feelers cut ({@link FeelerRules}), and till when the cut is no noise to it (game time). */
+    private int feelers;
+    private long cutQuietUntil = Long.MIN_VALUE;
+    /** The cut is no noise to the ear cut (ticks): a noise this soon after a blow at its feelers is not heard. */
+    static final int CUT_QUIET = 10;
 
     private Ear(BlockPos block) {
         this.block = block;
@@ -78,9 +84,77 @@ final class Ear {
         return level.getBlockState(block).is(EAR.get()) && !cord.gone();
     }
 
+    /** Whether it can hear at all: alive, and some feeler of it left. */
+    boolean hears(ServerLevel level) {
+        return alive(level) && !FeelerRules.deaf(feelers);
+    }
+
+    /**
+     * A blow at its feelers by {@code player}: shears snip one off, a sword or an axe cuts one a stage further
+     * ({@link FeelerRules}); what struck wears as vanilla's does. Not a noise to it. Whether a feeler was struck.
+     */
+    boolean cut(ServerLevel level, net.minecraft.server.level.ServerPlayer player, boolean shears, long now) {
+        int f = FeelerRules.pick(feelers, Math.atan2(player.getZ() - (block.getZ() + 0.5), player.getX() - (block.getX() + 0.5)));
+        if (f < 0 || !alive(level)) {
+            return false;
+        }
+        feelers = FeelerRules.cut(feelers, f, shears);
+        cord.feelers(feelers);
+        cutQuietUntil = now + CUT_QUIET;
+        boolean off = FeelerRules.stage(feelers, f) == FeelerRules.OFF;
+        level.playSound(null, block, shears ? SoundEvents.SHEEP_SHEAR : off ? SoundEvents.SLIME_SQUISH_SMALL
+                : SoundEvents.SLIME_ATTACK, SoundSource.PLAYERS, 0.9f, 0.8f + 0.2f * level.random.nextFloat());
+        net.minecraft.world.item.ItemStack held = player.getMainHandItem();
+        int wear = shears ? 1 : tremor.core.lair.HeartRules.wear(held.getItem() instanceof net.minecraft.world.item.SwordItem,
+                held.getItem() instanceof net.minecraft.world.item.DiggerItem);
+        held.hurtAndBreak(wear, player, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+        tremor.Tremor.LOGGER.info("Hollow events: the ear at {}: feeler {} {} by {}{}", Placed.text(block), f,
+                off ? "cut off" : FeelerRules.stage(feelers, f) == FeelerRules.NOTCHED ? "notched" : "hanging by a thread",
+                shears ? "shears" : "a blade", FeelerRules.deaf(feelers) ? ": none left, it is deaf" : "");
+        return true;
+    }
+
+    /** The ear of the events {@code player} is in whose block is {@code pos}, if any. */
+    private static Ear at(net.minecraft.server.level.ServerPlayer player, BlockPos pos) {
+        return HollowEvents.earAt(player, pos);
+    }
+
+    /** A sword or an axe struck at an ear's block: a feeler of it cut a stage (breaking it goes on as ever). */
+    public static void onLeftClickBlock(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock event) {
+        if (event.getAction() != net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock.Action.START
+                || !(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)
+                || !(event.getLevel() instanceof ServerLevel level) || !level.getBlockState(event.getPos()).is(EAR.get())) {
+            return;
+        }
+        net.minecraft.world.item.Item item = player.getMainHandItem().getItem();
+        Ear ear = item instanceof net.minecraft.world.item.SwordItem || item instanceof net.minecraft.world.item.AxeItem
+                ? at(player, event.getPos()) : null;
+        if (ear != null) {
+            ear.cut(level, player, false, level.getGameTime());
+        }
+    }
+
+    /** Shears used on an ear's block: a feeler of it snipped off. */
+    public static void onRightClickBlock(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        if (!event.getItemStack().is(net.minecraft.world.item.Items.SHEARS) || !event.getLevel().getBlockState(event.getPos()).is(EAR.get())) {
+            return;
+        }
+        if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player && event.getLevel() instanceof ServerLevel level
+                && event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND) {
+            Ear ear = at(player, event.getPos());
+            if (ear == null || !ear.cut(level, player, true, level.getGameTime())) {
+                return;
+            }
+            player.swing(event.getHand(), true);
+        }
+        event.setCanceled(true);
+        event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+    }
+
     /** A noise of the player at {@code at}, {@code loudness} into the ground: whether it heard it (its signal sets out). */
     boolean hear(ServerLevel level, Vec3 at, double loudness, long now) {
-        if (loudness <= 0 || now < deafUntil || !alive(level) || at.distanceTo(Vec3.atCenterOf(block)) > HEAR) {
+        if (loudness <= 0 || now < deafUntil || now < cutQuietUntil || !hears(level)
+                || at.distanceTo(Vec3.atCenterOf(block)) > HEAR) {
             return false;
         }
         // A wet twitch of flesh, low, as the doors' sounds are (the owner, 2026-11-28, of the sculk sensor's clicks:
