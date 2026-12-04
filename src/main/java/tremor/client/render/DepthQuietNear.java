@@ -347,6 +347,11 @@ final class DepthQuietNear {
 
     /** How far up their way the fleeing come from and how far down it they go (blocks): the dark, past the lamp. */
     private static final double FLEE_FROM = 22, FLEE_TO = 28;
+    /**
+     * Over how many blocks at either end of its way a fleeing one grows out of nothing and shrinks back to nothing (a
+     * few frames at its pace): both ends lie out in the dark, but not always out of a shelter's lights.
+     */
+    private static final double FLEE_FADE = 3;
     /** None comes nearer the swimmer's eyes than this (blocks); from {@code SWERVE} in they bend round. */
     private static final double SWERVE = 3.6, SWERVE_NEAR = 2;
     /** Seconds into the fleeing when the low sound from where they came is begun (it is heard some two seconds on). */
@@ -490,7 +495,9 @@ final class DepthQuietNear {
             double dx = HEAD[0] - cam.x, dy = HEAD[1] - cam.y, dz = HEAD[2] - cam.z;
             double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
             if (dist <= sight && dx * look.x() + dy * look.y() + dz * look.z() >= -1.5) {
-                body(level, out, d, cam, dx, dy, dz, fx / fl, fy / fl, fz / fl, d.wag + WAG_RATE * tau, 1);
+                body(level, out, d, cam, dx, dy, dz, fx / fl, fy / fl, fz / fl, d.wag + WAG_RATE * tau, 1,
+                        DepthRenderer.smooth((along + FLEE_FROM) / FLEE_FADE)
+                                * DepthRenderer.smooth((FLEE_TO - along) / FLEE_FADE));
             }
         }
         if (!left) {
@@ -503,10 +510,10 @@ final class DepthQuietNear {
      * fz)}: its pieces head to tail, a wave running down them (at {@code wave} radians, as strong as {@code sway}),
      * bent out round the swimmer's eyes. Its pixels are a pale block's own, at the game's size, and it takes the
      * world's light where it is, eased between blocks, and is black where none falls: seen only in the lamp's light
-     * or the lanterns'.
+     * or the lanterns'. It is drawn {@code grow} of its size (0 to 1): it grows out of nothing, never appears at once.
      */
     private static void body(ClientLevel level, VertexConsumer out, Dart d, Vec3 cam, double x, double y, double z,
-                             double fx, double fy, double fz, double wave, double sway) {
+                             double fx, double fy, double fz, double wave, double sway, double grow) {
         double dist = Math.sqrt(x * x + y * y + z * z);
         if (dist < SWERVE) {
             double k = (SWERVE_NEAR + (SWERVE - SWERVE_NEAR) * dist / SWERVE) / Math.max(1e-3, dist);
@@ -518,6 +525,12 @@ final class DepthQuietNear {
         if (lit < 0.05) {
             return; // black in the black
         }
+        // Under a shader pack the water behind it is not black, so black hides nothing: there it grows out of nothing
+        // as the light begins instead, and shrinks back where the light ends.
+        double texel = d.texel * grow * (ShaderPack.active() ? DepthRenderer.smooth(lit / DARK_BELOW) : 1);
+        if (texel < d.texel * 0.01) {
+            return;
+        }
         float dim = (float) Math.min(1, lit / DARK_BELOW);
         int light = (int) Math.round(lit * 16);
         // Its own side and up, square to its way.
@@ -525,11 +538,11 @@ final class DepthQuietNear {
         AXES[1][0] = -sz * fy;
         AXES[1][1] = sz * fx - sx * fz;
         AXES[1][2] = sx * fy;
-        double behind = 0, length = LONG * d.texel;
+        double behind = 0, length = LONG * texel;
         for (int n = 0; n < PIECE.length; n++) {
             double[] p = PIECE[n];
-            double mid = behind + p[0] * d.texel / 2;
-            behind += p[0] * d.texel;
+            double mid = behind + p[0] * texel / 2;
+            behind += p[0] * texel;
             double turn = wave - WAG_TURNS * mid / length;
             double off = length * PIECE_SWAY[n] * sway * Math.sin(turn);
             double yaw = Math.atan(PIECE_SWAY[n] * sway * WAG_TURNS * Math.cos(turn)), c = Math.cos(yaw), s = Math.sin(yaw);
@@ -540,26 +553,27 @@ final class DepthQuietNear {
             AXES[2][1] = -fy * s;
             AXES[2][2] = sz * c - fz * s;
             double px = x - fx * mid + sx * off, py = y - fy * mid, pz = z - fz * mid + sz * off;
-            piece(out, d, p, (d.u + 3 * n) % 11, px, py, pz, dim, light);
+            piece(out, d, texel, p, (d.u + 3 * n) % 11, px, py, pz, dim, light);
             if (n == 0) {
                 // Its eye: forward and above the head's middle.
-                double f = 0.45 * d.texel, h = 0.3 * d.texel;
-                piece(out, d, EYE, d.u, px + AXES[0][0] * f + AXES[1][0] * h, py + AXES[0][1] * f + AXES[1][1] * h,
+                double f = 0.45 * texel, h = 0.3 * texel;
+                piece(out, d, texel, EYE, d.u, px + AXES[0][0] * f + AXES[1][0] * h, py + AXES[0][1] * f + AXES[1][1] * h,
                         pz + AXES[0][2] * f + AXES[1][2] * h, dim * EYE_DARK, light);
             }
         }
     }
 
     /**
-     * A piece of a body: a box of {@code p} texels with its middle at {@code (x, y, z)} from the camera along
-     * {@link #AXES} (its length, its up, its side), each face a patch of its skin's texture as many texels across as
-     * the face is, from {@code u} texels in.
+     * A piece of a body: a box of {@code p} texels of {@code texel} blocks with its middle at {@code (x, y, z)} from
+     * the camera along {@link #AXES} (its length, its up, its side), each face a patch of its skin's texture as many
+     * texels across as the face is, from {@code u} texels in.
      */
-    private static void piece(VertexConsumer out, Dart d, double[] p, int u, double x, double y, double z, float dim, int light) {
+    private static void piece(VertexConsumer out, Dart d, double texel, double[] p, int u, double x, double y, double z,
+                              float dim, int light) {
         for (int axis = 0; axis < 3; axis++) {
             int one = (axis + 1) % 3, two = (axis + 2) % 3;
             double[] n = AXES[axis], a = AXES[one], b = AXES[two];
-            double hn = p[axis] * d.texel / 2, ha = p[one] * d.texel / 2, hb = p[two] * d.texel / 2;
+            double hn = p[axis] * texel / 2, ha = p[one] * texel / 2, hb = p[two] * texel / 2;
             int wide = (int) Math.ceil(p[one]), tall = (int) Math.ceil(p[two]);
             for (int side = 0; side < 2; side++) {
                 int sign = side == 0 ? -1 : 1, shade = Math.round(255 * dim * SHADE[axis][side]);
@@ -601,6 +615,12 @@ final class DepthQuietNear {
      * swims a block and more to each beat of its tail.
      */
     private static final double VISIT_OFF = 3.4, VISIT_STILL = 5.6, VISIT_GONE = 5.95, VISIT_HEARD = 1.8, VISIT_BEAT = 1.3;
+    /**
+     * It grows out of nothing over its first {@code VISIT_FADE} seconds, and is forgotten once fled {@code VISIT_FAR}
+     * blocks off, shrunk to nothing over the last five: both lie out in the dark, but not always out of a shelter's
+     * lights.
+     */
+    private static final double VISIT_FADE = 0.5, VISIT_FAR = 30;
     private static Dart visitor;
     private static double visitBegan, visitSwum, visitSwumWas;
     private static boolean visitHurried;
@@ -705,7 +725,7 @@ final class DepthQuietNear {
                 visitHeads[a] /= l;
             }
         }
-        if (tau > VISIT_GONE && eyes.distanceToSqr(visitAt[0], visitAt[1], visitAt[2]) > 30 * 30) {
+        if (tau > VISIT_GONE && eyes.distanceToSqr(visitAt[0], visitAt[1], visitAt[2]) > VISIT_FAR * VISIT_FAR) {
             visitor = null;
         }
     }
@@ -717,10 +737,13 @@ final class DepthQuietNear {
         }
         double k = t * 20 - Math.floor(t * 20), swum = visitSwumWas + (visitSwum - visitSwumWas) * k;
         double pace = (visitSwum - visitSwumWas) * 20;
-        body(level, out, visitor, cam, visitWas[0] + (visitAt[0] - visitWas[0]) * k - cam.x,
-                visitWas[1] + (visitAt[1] - visitWas[1]) * k - cam.y, visitWas[2] + (visitAt[2] - visitWas[2]) * k - cam.z,
-                visitHeads[0], visitHeads[1], visitHeads[2],
-                2 * Math.PI * (swum / VISIT_BEAT + 0.6 * (t - visitBegan)), 0.3 + 0.7 * Math.min(1, pace / 6));
+        double x = visitWas[0] + (visitAt[0] - visitWas[0]) * k - cam.x,
+                y = visitWas[1] + (visitAt[1] - visitWas[1]) * k - cam.y,
+                z = visitWas[2] + (visitAt[2] - visitWas[2]) * k - cam.z;
+        body(level, out, visitor, cam, x, y, z, visitHeads[0], visitHeads[1], visitHeads[2],
+                2 * Math.PI * (swum / VISIT_BEAT + 0.6 * (t - visitBegan)), 0.3 + 0.7 * Math.min(1, pace / 6),
+                DepthRenderer.smooth((t - visitBegan) / VISIT_FADE)
+                        * DepthRenderer.smooth((VISIT_FAR - Math.sqrt(x * x + y * y + z * z)) / 5));
     }
 
     // ---- the current ----

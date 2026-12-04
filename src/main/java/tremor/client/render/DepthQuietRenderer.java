@@ -140,11 +140,21 @@ public final class DepthQuietRenderer {
     // The springs bubbles rise from.
     private static final List<double[]> springs = new ArrayList<>();
 
-    /** A piece of debris: its block, where it is now and a tick ago, its way, its tumble, its size, its age. */
+    /**
+     * A piece of debris: its block, where it is now and a tick ago, its way, its tumble, its size, its age, the heights
+     * it sinks from and to.
+     */
     private static final class Piece {
         BlockState state;
-        double x, y, z, ox, oy, oz, vx, vy, vz, ax, ay, az, spin, turn, size, delay, age, bottom;
+        double x, y, z, ox, oy, oz, vx, vy, vz, ax, ay, az, spin, turn, size, delay, age, top, bottom;
     }
+
+    /**
+     * Over how many blocks of its fall a piece grows out of nothing and shrinks back to nothing at its end (one or two
+     * seconds at its pace): under a shader pack the water is clear and bright, and one that came or went at once was
+     * seen to.
+     */
+    private static final double DEBRIS_FADE = 2;
 
     private static final List<Piece> pieces = new ArrayList<>();
 
@@ -252,6 +262,7 @@ public final class DepthQuietRenderer {
                 p.x = p.ox = eyes.x + fx * ahead - fz * across;
                 p.y = p.oy = eyes.y + 14 + 4 * random.nextDouble();
                 p.z = p.oz = eyes.z + fz * ahead + fx * across;
+                p.top = p.y;
                 p.bottom = eyes.y - 16;
                 double drift = random.nextDouble() * 2 * Math.PI, sway = 0.05 + 0.1 * random.nextDouble();
                 p.vx = sway * Math.cos(drift);
@@ -638,7 +649,9 @@ public final class DepthQuietRenderer {
             pose.translate(x - cam.x, y - cam.y, z - cam.z);
             pose.mulPose(new Quaternionf().rotationAxis((float) (p.turn + p.spin * (p.age - p.delay + partialTick / 20.0)),
                     (float) p.ax, (float) p.ay, (float) p.az));
-            pose.scale((float) p.size, (float) p.size, (float) p.size);
+            float size = (float) (p.size * DepthRenderer.smooth((p.top - y) / DEBRIS_FADE)
+                    * DepthRenderer.smooth((y - p.bottom) / DEBRIS_FADE));
+            pose.scale(size, size, size);
             pose.translate(-0.5, -0.5, -0.5);
             mc.getBlockRenderer().renderSingleBlock(p.state, pose, buffers, light, OverlayTexture.NO_OVERLAY);
             pose.popPose();
