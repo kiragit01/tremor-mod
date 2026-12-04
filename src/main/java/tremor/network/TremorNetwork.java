@@ -57,6 +57,8 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.depth.DepthClient.acceptHunt(payload));
         registrar.playToClient(TremorRitualPayload.TYPE, TremorRitualPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.sound.WorldSilence.ritualStill(payload.still()));
+        registrar.playToClient(TremorSplashPayload.TYPE, TremorSplashPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.lair.OilSplashes.accept(payload));
         registrar.playToClient(TremorLairPayload.TYPE, TremorLairPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.lair.LairClient.accept(payload));
         registrar.playToClient(TremorVinePayload.TYPE, TremorVinePayload.STREAM_CODEC,
