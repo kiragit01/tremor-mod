@@ -87,7 +87,7 @@ public final class Ear {
 
     /** Whether it can hear at all: alive, and some feeler of it left. */
     boolean hears(ServerLevel level) {
-        return alive(level) && !FeelerRules.deaf(feelers);
+        return FeelerRules.hears(alive(level), feelers);
     }
 
     /**

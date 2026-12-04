@@ -3,7 +3,8 @@
 # before it, a frame a tick: h_ a jump by it while it hears (its feelers shiver, their tips light); sh_ shears snip a
 # feeler off (it falls and sinks away); sw_ an iron sword cuts the next in three strikes (notched, by a thread, off);
 # then shears take the last two, and d_ the same jump by the deaf ear (still, nothing). The log: "feeler ... cut off",
-# "none left, it is deaf", one "heard a noise" only (the first jump). Shears and sword damage printed.
+# "none left, it is deaf", one "heard a noise" only (the first jump). Shears and sword damage printed. Last, a jump and
+# steps at the door of the deaf ear: `tremor hollow events` still says "(the ear deaf, shut 0 times ..., open now)".
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=ear-cut.txt -Ptremor_autotest_timeout=1500
 cmd gamerule sendCommandFeedback true
 waitchunks
@@ -81,6 +82,16 @@ every 1 d_
 hold jump 2
 wait 40
 every 0 d_
+cmd tremor hollow events
+log --- a step at the door of the deaf ear: it stays open
+cmd tremor hollow events go 1 answer 1
+cmd tremor hollow events face 1 answer
+wait 20
+hold jump 2
+wait 10
+hold forward 10
+wait 30
+screenshot d_door
 cmd tremor hollow events
 cmd tremor hollow leave
 wait 60

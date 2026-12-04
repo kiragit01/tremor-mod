@@ -28,6 +28,15 @@ public final class FeelerRules {
     }
 
     /**
+     * Whether an ear hears at all: alive, with a feeler left. Its door of flesh hears only through it: with none left
+     * it shuts no more, not even for a step at itself (the owner, 2026-12-04: «та думаю может не закрываться больше,
+     * ведь не слышит»).
+     */
+    public static boolean hears(boolean alive, int cut) {
+        return alive && !deaf(cut);
+    }
+
+    /**
      * The feeler a blow takes, struck from {@code toward} (radians from +x toward +z, from the ear to the striker): one
      * already being cut first, else the whole one standing out nearest that way (feeler {@code f} stands out at about
      * {@code 2 pi f / 4}); -1 if none is left.

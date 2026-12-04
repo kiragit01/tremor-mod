@@ -37,4 +37,15 @@ class FeelerRulesTest {
         assertEquals(3, FeelerRules.pick(notched, Math.PI / 2), "the one being cut first");
         assertEquals(2, FeelerRules.pick(FeelerRules.cut(0, 1, true), Math.PI / 2 + 0.9), "off ones skipped");
     }
+
+    @Test
+    void anEarAndItsDoorHearOnlyWhileAliveWithAFeelerLeft() {
+        int one = 0;
+        for (int f = 0; f < 3; f++) {
+            one = FeelerRules.cut(one, f, true);
+        }
+        assertTrue(FeelerRules.hears(true, one), "one feeler left: it hears");
+        assertFalse(FeelerRules.hears(true, FeelerRules.cut(one, 3, true)), "none left: deaf, its door never shuts");
+        assertFalse(FeelerRules.hears(false, 0), "broken");
+    }
 }
