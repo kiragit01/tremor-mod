@@ -439,6 +439,11 @@ final class DepthEyes {
         if (DepthRenderer.funnelOpen <= 0.02) {
             return;
         }
+        if (DepthRenderer.rehearsing) {
+            iris(DepthRenderer.turned(DepthRenderer.NOWHERE), t, BIG);
+            pupils(DepthRenderer.turned(DepthRenderer.NOWHERE), BIG);
+            return;
+        }
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers(); // the mod's own: under Iris the game's are drawn under the camera's matrix
         iris(DepthRenderer.turned(buffers.getBuffer(RenderType.entitySolid(IRIS))), t, BIG);
         buffers.endBatch();
