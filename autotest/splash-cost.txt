@@ -1,0 +1,17 @@
+# splash.txt's frame cost alone, by the other lair of world farbeat (its heart at 249 19 33, dry land round it): a view
+# with a dozen or so splashes in sight (the cost logged every 600 frames). Run line as splash.txt's.
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd difficulty peaceful
+cmd gamemode creative
+cmd time set noon
+cmd tp @s 249 140 33
+wait 200
+waitchunks
+hud off
+cmd tremor lair splash go dozen
+wait 100
+waitchunks
+wait 800
+screenshot s_dozen
+quit

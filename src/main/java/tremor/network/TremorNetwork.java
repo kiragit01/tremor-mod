@@ -23,8 +23,9 @@ public final class TremorNetwork {
     // word without the swallow's looks, the bog's puddle word gone; 53: a sleuth's word tells its point in the world (on
     // walls and roofs too); 54: a membrane's look may carry the seam's old test look (Membrane.STEPPED); 55: one sleuths'
     // word a tick to each player for all of them, packed small (Compact); 56: the lair payload's MEND kind, a block a
-    // world lair mends (the clients draw its vines); 57: the faces of a won world lair's web the shears took off (vine)
-    private static final String PROTOCOL = "57";
+    // world lair mends (the clients draw its vines); 57: the faces of a won world lair's web the shears took off (vine);
+    // 58: the oil splashes round the living lairs near a player and the spots broken clean (TremorSplashPayload)
+    private static final String PROTOCOL = "58";
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(Tremor.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
@@ -71,6 +72,8 @@ public final class TremorNetwork {
                 payload -> tremor.client.depth.DepthClient.acceptHunt(payload));
         clientbound(id++, TremorRitualPayload.class, TremorRitualPayload::read,
                 payload -> tremor.client.sound.WorldSilence.ritualStill(payload.still()));
+        clientbound(id++, TremorSplashPayload.class, TremorSplashPayload::read,
+                payload -> tremor.client.lair.OilSplashes.accept(payload));
         clientbound(id++, TremorLairPayload.class, TremorLairPayload::read,
                 payload -> tremor.client.lair.LairClient.accept(payload));
         clientbound(id++, TremorVinePayload.class, TremorVinePayload::read,

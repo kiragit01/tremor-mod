@@ -1828,7 +1828,9 @@ public final class Lairs {
                 .then(Commands.literal("grow").executes(Lairs::growCommand))
                 .then(Commands.literal("end").executes(Lairs::endCommand))
                 .then(Commands.literal("list").executes(Lairs::listCommand))
-                .then(Commands.literal("clear").executes(Lairs::clearCommand));
+                .then(Commands.literal("clear").executes(Lairs::clearCommand))
+                .then(Commands.literal("beat").executes(FarBeat::command)) // the far beat of a world lair, now
+                .then(OilSplashes.command());
     }
 
     /** The lair nearest the command's place within 96 blocks, or null (said). */
