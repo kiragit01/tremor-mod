@@ -141,7 +141,8 @@ public final class OilRenderer {
                 continue;
             }
             double x = BlockPos.getX(c) + 0.5 - cam.x, y = BlockPos.getY(c) + 0.5 - cam.y, z = BlockPos.getZ(c) + 0.5 - cam.z;
-            if (!view.testAab((float) x - 0.52f, (float) y - 0.52f, (float) z - 0.52f, (float) x + 0.52f,
+            boolean asBefore = tremor.core.depth.DepthFilm.whole;
+            if (!asBefore && !view.testAab((float) x - 0.52f, (float) y - 0.52f, (float) z - 0.52f, (float) x + 0.52f,
                     (float) y + 0.52f, (float) z + 0.52f)) {
                 continue;
             }
