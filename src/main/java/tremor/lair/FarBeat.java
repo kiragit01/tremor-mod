@@ -218,6 +218,7 @@ public final class FarBeat {
         }
         long begun = System.nanoTime();
         return level.getChunkSource().chunkMap.read(start).thenApplyAsync(saved -> {
+            long working = System.nanoTime();
             Found f;
             CompoundTag tag = saved.orElse(null);
             boolean read = tag != null && ChunkStatus.byName(tag.getString("Status")).isOrAfter(ChunkStatus.STRUCTURE_STARTS);
@@ -232,9 +233,10 @@ public final class FarBeat {
                         level, structure.biomes()::contains);
                 f = made.isValid() && made.getPieces().get(0) instanceof LairStructure.Piece p ? found(p) : NONE;
             }
-            long took = System.nanoTime() - begun;
+            long took = System.nanoTime() - working;
             WORST.accumulateAndGet(took, Math::max);
-            Tremor.LOGGER.info("Far beat: grid cell of chunk {} answered in {} ms ({}): {}", start, took / 1_000_000,
+            Tremor.LOGGER.info("Far beat: grid cell of chunk {} answered in {} ms of work, {} ms after it was asked ({}): {}",
+                    start, took / 1_000_000, (System.nanoTime() - begun) / 1_000_000,
                     read ? "saved chunk" : "the structure's test", f == NONE ? "no lair" : "a lair, heart at "
                             + f.heart().toShortString());
             return f;
@@ -263,15 +265,204 @@ public final class FarBeat {
         }
         double distance = distance(player, lair);
         play(player, lair, distance, Math.max(reach, 1));
+        long[] next = NEXT.computeIfAbsent(player.getUUID(), k -> new long[2]);
+        next[0] = level.getGameTime() + gap(level, player, next, distance, Math.max(reach, 1)); // it counts as the beat
         Vec3 eye = player.getEyePosition();
         double dx = lair.heart().getX() + 0.5 - eye.x, dz = lair.heart().getZ() + 0.5 - eye.z;
         String text = String.format(java.util.Locale.ROOT,
-                "Far beat: the heart is %d blocks off, %s (%s), %d blocks %s; heard on its own now: %s; worst cell answer %d ms",
+                "Far beat: the heart is %d blocks off, %s (%s), %d blocks %s; heard on its own now: %s; worst cell answer %d ms of work",
                 Math.round(distance), FarBeatRules.compass(dx, dz), FarBeatRules.relative(dx, dz, player.getYRot()),
                 Math.abs(Math.round(lair.heart().getY() + 0.5 - eye.y)), lair.heart().getY() + 0.5 < eye.y ? "down" : "up",
                 !hears(level, player) ? "no (on the surface by day)" : creatureNear(level, player)
                         ? "no (a creature awake near)" : "yes", WORST.get() / 1_000_000);
         ctx.getSource().sendSuccess(() -> Component.literal(text), false);
         return 1;
+    }
+
+    /**
+     * MOCK ONLY (part 2): the oil drops' look and cell for the client's {@code OilDrops} (single player: read across
+     * from the integrated server): heart x, y, z, a seed of the lair's place, look (1 A, 2 B, 3 C), cell (blocks); null off.
+     */
+    public static volatile double[] mockDrops;
+
+    /** {@code /tremor lair drops <off|a|b|c> [cell]}: the mock's marks round the nearest living lair. */
+    static int drops(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx, int cell)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        String look = com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "look").toLowerCase(java.util.Locale.ROOT);
+        int kind = "abc".indexOf(look) + 1;
+        if (look.length() != 1 || kind == 0) {
+            mockDrops = null;
+            ctx.getSource().sendSuccess(() -> Component.literal("Oil drops off"), false);
+            return 1;
+        }
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        Found lair = nearest(player.serverLevel(), player, 1000);
+        if (lair == null) {
+            ctx.getSource().sendFailure(Component.literal("No living lair's heart known within 1000 blocks"));
+            return 0;
+        }
+        double far = mockDrops != null ? mockDrops[6] : 48;
+        mockDrops = new double[]{lair.heart().getX() + 0.5, lair.heart().getY(), lair.heart().getZ() + 0.5,
+                SeedMix.of(lair.mouth().asLong(), 0xD209), kind, cell, far};
+        ctx.getSource().sendSuccess(() -> Component.literal("Oil drops, look " + look.toUpperCase(java.util.Locale.ROOT)
+                + ", one at most in " + cell + "x" + cell + " blocks, round the heart at " + lair.heart().toShortString()), false);
+        return 1;
+    }
+
+    /** MOCK: 0..1 of {@code id}'s {@code k}th draw. */
+    public static double unit(long id, long k) {
+        return (SeedMix.of(id, k) >>> 11) * 0x1.0p-53;
+    }
+
+    /**
+     * MOCK: the mark of grid cell {@code cx, cz} (cells of {@code cell} blocks) round a heart at {@code hx, hz}, or null:
+     * {x, z, its angle toward the heart (a little off), its id as the raw bits of a double}. One at most a cell, within
+     * 300 blocks of the heart, thicker toward it (most cells near it, about half at the edge). The same for everyone.
+     */
+    public static double[] mockMark(long seed, int cell, int cx, int cz, double hx, double hz) {
+        long id = SeedMix.of(SeedMix.of(seed ^ cell, cx), cz);
+        double x = (cx + unit(id, 1)) * cell, z = (cz + unit(id, 2)) * cell, toHeart = Math.hypot(hx - x, hz - z);
+        if (toHeart > 300 || unit(id, 3) > 0.5 + 0.9 * (1 - toHeart / 300)) {
+            return null;
+        }
+        return new double[]{x, z, Math.atan2(hz - z, hx - x) + (unit(id, 4) - 0.5) * 0.35, Double.longBitsToDouble(id)};
+    }
+
+    /** MOCK: {@code /tremor lair dropsfar <blocks>}: how far from the camera the marks are drawn (48; more from high up). */
+    static int dropsFar(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx, int far) {
+        double[] m = mockDrops;
+        if (m != null) {
+            double[] n = m.clone();
+            n[6] = far;
+            mockDrops = n;
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal("Oil drops drawn within " + far + " blocks"), false);
+        return 1;
+    }
+
+    /**
+     * MOCK: {@code /tremor lair dropsgo <surface|cave|above|walk>}: to the nearest mark: three blocks beside it on the
+     * ground, looking at it (its lean across the view); beside one on a cave floor; straight over one, 6 blocks up,
+     * looking down with the lair to the screen's right; or high over a walk of 100 blocks from here toward the lair,
+     * looking down, the walk left to right (the marks met within 8 blocks of it counted at both densities).
+     */
+    static int dropsGo(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx, String where)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        ServerLevel level = player.serverLevel();
+        double[] m = mockDrops;
+        if (m == null) {
+            ctx.getSource().sendFailure(Component.literal("Oil drops off: /tremor lair drops a|b|c first"));
+            return 0;
+        }
+        long seed = (long) m[3];
+        int cell = (int) m[5];
+        double hx = m[0], hz = m[2];
+        if (where.equals("walk")) {
+            double dx = hx - player.getX(), dz = hz - player.getZ(), d = Math.hypot(dx, dz);
+            double ux = dx / d, uz = dz / d, mx = player.getX() + ux * 50, mz = player.getZ() + uz * 50;
+            StringBuilder met = new StringBuilder();
+            for (int c : new int[]{48, 24}) {
+                int count = 0;
+                for (int cx = Math.floorDiv((int) mx - 70, c); cx <= Math.floorDiv((int) mx + 70, c); cx++) {
+                    for (int cz = Math.floorDiv((int) mz - 70, c); cz <= Math.floorDiv((int) mz + 70, c); cz++) {
+                        double[] k = mockMark(seed, c, cx, cz, hx, hz);
+                        if (k == null) {
+                            continue;
+                        }
+                        double along = (k[0] - player.getX()) * ux + (k[1] - player.getZ()) * uz;
+                        double side = -(k[0] - player.getX()) * uz + (k[1] - player.getZ()) * ux;
+                        if (along >= 0 && along <= 100 && Math.abs(side) <= 8) {
+                            count++;
+                        }
+                    }
+                }
+                met.append(c).append("x").append(c).append(": ").append(count).append(" marks within 8 blocks; ");
+            }
+            float yaw = (float) Math.toDegrees(Math.atan2(-ux, uz)) - 90; // the lair to the screen's right
+            int ground = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                    (int) Math.floor(mx), (int) Math.floor(mz));
+            player.teleportTo(level, mx, ground + 52, mz, java.util.Set.of(), yaw, 90);
+            String text = String.format(java.util.Locale.ROOT, "Over a walk of 100 blocks from %.0f to %.0f blocks off "
+                    + "the heart, the lair to the right: %s", d, d - 100, met);
+            Tremor.LOGGER.info("Oil drops: {}", text);
+            ctx.getSource().sendSuccess(() -> Component.literal(text), false);
+            return 1;
+        }
+        double best = Double.MAX_VALUE;
+        double[] stand = null;
+        int r = 160 / cell + 1, pcx = Math.floorDiv((int) player.getX(), cell), pcz = Math.floorDiv((int) player.getZ(), cell);
+        for (int cx = pcx - r; cx <= pcx + r; cx++) {
+            for (int cz = pcz - r; cz <= pcz + r; cz++) {
+                double[] k = mockMark(seed, cell, cx, cz, hx, hz);
+                double d = k == null ? 0 : Math.hypot(k[0] - player.getX(), k[1] - player.getZ());
+                if (k == null || d >= best || !level.isLoaded(BlockPos.containing(k[0], 0, k[1]))) {
+                    continue;
+                }
+                double[] s = standBy(level, k, where);
+                if (s != null) {
+                    best = d;
+                    stand = s;
+                }
+            }
+        }
+        if (stand == null) {
+            ctx.getSource().sendFailure(Component.literal("No mark with a place to stand for " + where + " near"));
+            return 0;
+        }
+        player.teleportTo(level, stand[0], stand[1], stand[2], java.util.Set.of(), (float) stand[3], (float) stand[4]);
+        double[] s = stand;
+        String text = String.format(java.util.Locale.ROOT, "By a mark (%s) at %.1f %.1f %.1f, %.0f blocks from the heart; "
+                + "the lair lies %s", where, s[5], s[6], s[7], Math.hypot(hx - s[5], hz - s[7]),
+                FarBeatRules.compass(hx - s[5], hz - s[7]));
+        Tremor.LOGGER.info("Oil drops: {}", text);
+        ctx.getSource().sendSuccess(() -> Component.literal(text), false);
+        return 1;
+    }
+
+    /** Where to stand for a look at mark {@code k}: {x, y, z, yaw, pitch, the mark's x, y, z}, or null. */
+    private static double[] standBy(ServerLevel level, double[] k, String where) {
+        int x = (int) Math.floor(k[0]), z = (int) Math.floor(k[1]);
+        int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        int floor = Integer.MIN_VALUE;
+        if (where.equals("cave")) {
+            for (int y = top - 8; y > level.getMinBuildHeight() + 8 && floor == Integer.MIN_VALUE; y--) {
+                BlockPos p = new BlockPos(x, y, z);
+                if (open(level, p) && open(level, p.above()) && open(level, p.above(2))
+                        && level.getBrightness(net.minecraft.world.level.LightLayer.SKY, p) == 0
+                        && level.getBlockState(p.below()).isFaceSturdy(level, p.below(), net.minecraft.core.Direction.UP)) {
+                    floor = y;
+                }
+            }
+        } else if (level.getBlockState(new BlockPos(x, top - 1, z)).isFaceSturdy(level, new BlockPos(x, top - 1, z),
+                net.minecraft.core.Direction.UP) && level.getFluidState(new BlockPos(x, top, z)).isEmpty()) {
+            floor = top;
+        }
+        if (floor == Integer.MIN_VALUE) {
+            return null;
+        }
+        if (where.equals("above")) {
+            // Looking straight down: the screen's top is where one faces; north up.
+            return new double[]{k[0], floor + 6, k[1], 180, 90, k[0], floor, k[1]};
+        }
+        for (int i = 0; i < 8; i++) {
+            // Beside it across its lean first, so the lean runs across the view.
+            double a = k[2] + Math.PI / 2 + (i % 2 == 0 ? 1 : -1) * (i / 2) * Math.PI / 4 + (i % 2) * Math.PI;
+            double sx = k[0] + 3 * Math.cos(a), sz = k[1] + 3 * Math.sin(a);
+            for (int dy = 2; dy >= -2; dy--) {
+                BlockPos feet = BlockPos.containing(sx, floor + dy, sz);
+                if (open(level, feet) && open(level, feet.above()) && !open(level, feet.below())) {
+                    double ex = k[0] - sx, ey = floor - (feet.getY() + 1.62), ez = k[1] - sz;
+                    float yaw = (float) Math.toDegrees(Math.atan2(-ex, ez));
+                    float pitch = (float) -Math.toDegrees(Math.atan2(ey, Math.hypot(ex, ez)));
+                    return new double[]{sx, feet.getY(), sz, yaw, pitch, k[0], floor, k[1]};
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean open(ServerLevel level, BlockPos p) {
+        return level.getBlockState(p).getCollisionShape(level, p).isEmpty() && level.getFluidState(p).isEmpty();
     }
 }
