@@ -96,11 +96,11 @@ public final class NestHold {
     private static final int PASSES = 12, SETTLE = 24, DRY = 30;
     private static final float[] DEAD = {0.5F, 0.42F, 0.38F};
     /**
-     * What it is kept off besides the blocks (both drawn, not blocks): the clump as a dome this wide from its middle and
-     * this high, so a piece slides down it onto the floor instead of sinking out of sight in it; the hung body as a round
-     * pillar this wide from its middle, from the feet this far down past the hands.
+     * What it is kept off besides the blocks (both drawn, not blocks): the tulip as a dome as wide and high as it stands
+     * ({@link NestTulip.State#dome}), so a piece slides down it onto the floor instead of sinking out of sight in it; the
+     * hung body as a round pillar this wide from its middle, from the feet this far down past the hands.
      */
-    private static final double DOME_WIDE = 1.05, DOME_HIGH = 1.0, BODY_WIDE = 0.25, BODY_LONG = 2.3;
+    private static final double BODY_WIDE = 0.25, BODY_LONG = 2.3;
     /** The body's eyes over its feet, its back over the floor lying (blocks). */
     private static final double EYE = 1.62, BACK = 0.15;
     /**
@@ -1771,7 +1771,8 @@ public final class NestHold {
         void collide(ClientLevel level, int i, BlockPos.MutableBlockPos cell, double[] feet, double[] hands) {
             double h = size[i] * HALF;
             double cx = known.x + nest.at[0] + 0.5, cy = known.y + nest.at[1], cz = known.z + nest.at[2] + 0.5;
-            double dx = x[i] - cx, dy = Math.max(0, y[i] - cy), dz = z[i] - cz, wide = DOME_WIDE + h, high = DOME_HIGH + h;
+            double[] dome = NestTulip.dome(known, nest);
+            double dx = x[i] - cx, dy = Math.max(0, y[i] - cy), dz = z[i] - cz, wide = dome[0] + h, high = dome[1] + h;
             double q = (dx * dx + dz * dz) / (wide * wide) + dy * dy / (high * high);
             if (q < 1 && q > 1e-8) {
                 double s = 1 / Math.sqrt(q);

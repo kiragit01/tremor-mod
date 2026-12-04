@@ -9,7 +9,6 @@ import java.util.WeakHashMap;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -21,14 +20,11 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4fStack;
 import tremor.Tremor;
-import tremor.block.LairVeinBlock;
-import tremor.block.TremorBlocks;
 import tremor.core.lair.LairShape;
 import tremor.core.lair.MainNest;
 import tremor.core.shape.NestStrand;
@@ -38,20 +34,15 @@ import tremor.core.shape.WebTexels;
 
 /**
  * Draws the main nests of the lairs' caves ({@link MainNest}; the owner, 2026-12-03: «свой органически живой
- * визуал, от которого будет отходить лоза»): in the middle of each cave on the way a clump of the creature's flesh,
- * real blocks of it in free poses, tilted, sunk into the floor, each keeping a cube's shape, breathing slowly, a wave
- * of it running through the clump; its strands, the lair's own vine, curled round it on the floor in hard pixels as
- * the web is drawn ({@link NestStrand#curls}), lit by the cave's own light. Three looks to choose from
- * ({@code probe nest-a|nest-b|nest-c}). Render thread.
+ * визуал, от которого будет отходить лоза»): in the middle of each cave on the way a tulip of the creature's flesh
+ * ({@link NestTulip}), shut and breathing asleep, ajar while a strand of it is out, open wide as a cup while it holds
+ * someone; its strands, the lair's own vine, curled round it on the floor in hard pixels as the web is drawn
+ * ({@link NestStrand#curls}), lit by the cave's own light. Render thread.
  */
 public final class LairNests {
     private static final ResourceLocation FLESH = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/lair_vein");
     /** Its lumps are drawn this far from the camera at most (blocks), its strands this far, their dark texels this far. */
     private static final double FAR = 64, STRANDS_FAR = 40, RIM_FAR = 20;
-    /** A breath: so many ticks, and its wave through the clump runs over this share of it from its middle out. */
-    private static final double BREATH = 96, WAVE = 0.35;
-    /** How far a lump rises and swells with a breath (blocks; share of its size), and how far it rocks (radians). */
-    private static final double RISE = 0.035, SWELL = 0.035, ROCK = 0.05;
     /** A strand's texels lie this far off their face (blocks), more far off; its dark texels keep this much colour. */
     private static final float LIFT = 0.0045f, LIFT_DISTANCE = 16, RIM = 0.55f;
     /**
@@ -61,7 +52,7 @@ public final class LairNests {
     private static final double POINT = 0.45, RAG = 0.3;
     /** A part cut off dies away from the cut out this fast (blocks a tick), darkening this far ahead of where it is gone. */
     private static final double DIE = 0.2, WITHER = 0.9;
-    /** The look of the clumps, {@code probe nest-a|b|c}: a heap, a pod, a crown (the lead's pick for now; the owner chooses). */
+    /** The look of the clumps of lumps ({@link #lumps}), {@code probe nest-a|b|c}: a heap, a pod, a crown. */
     static int look = 2;
     private static final String[] LOOKS = {"a heap of lumps", "a pod on its roots", "a crown round a lit core"};
 
@@ -79,7 +70,6 @@ public final class LairNests {
         final int which;
         final int[] at;
         final long seed;
-        final List<Lump> lumps;
         final List<VineTendrils.Face> curls;
         final int[][] bright, dark;
         /** Its strand as last told: what it does, its tip at game time {@code told} and how fast it goes from there. */
@@ -89,6 +79,8 @@ public final class LairNests {
         int[] legs = new int[0];
         NestStrand.Way way;
         Strand strand;
+        /** Its nest's tulip as this client has it (its first strand's alone). */
+        NestTulip.State tulip;
         /** The part cut off it last, dying from {@code cut} out to {@code cutEnd} from {@code cutAt}. */
         Strand dying;
         double cut, cutEnd;
@@ -114,14 +106,12 @@ public final class LairNests {
             seed = MainNest.seed(lairSeed, cave, which);
             if (first != null) { // its nest's, kept with the first strand
                 at = first.at;
-                lumps = first.lumps;
                 curls = first.curls;
                 bright = first.bright;
                 dark = first.dark;
                 return;
             }
             at = MainNest.at(shape, cave);
-            lumps = lumps(seed, look);
             curls = NestStrand.curls(shape::air, at, seed);
             bright = new int[curls.size()][];
             dark = new int[curls.size()][];
@@ -165,7 +155,6 @@ public final class LairNests {
     private static final Map<WorldLairClient.Known, Nest[]> NESTS = new WeakHashMap<>();
     private static final int[] ROWS = new int[16];
     private static final float[] shade = new float[6];
-    private static BlockState flesh, dim, lit, dark;
     private static long logNanos, logMost, logFrames, logQuads;
 
     private LairNests() {
@@ -309,27 +298,28 @@ public final class LairNests {
         nest.rate = p.rate();
     }
 
-    /** The clump keeps the player off as far as this from its middle (blocks across) and this high (as {@link GripTouch}). */
-    private static final double SOLID = 0.8, SOLID_HIGH = 1.3;
+    /** The tulip keeps the player off as far as its petals reach ({@link NestTulip.State#reach}) and this high (as {@link GripTouch}). */
+    private static final double SOLID_HIGH = 2.1;
 
     /**
-     * Each tick, after the player has moved: out of a clump they have come into, sideways (its lumps are drawn, not
-     * blocks: walked into, it would swallow the camera). Their own client's motion, nothing from the server.
+     * Each tick, after the player has moved: out of a tulip they have come into, sideways (its blocks are drawn, not
+     * blocks of the world: walked into, it would swallow the camera). Their own client's motion, nothing from the server.
      */
     static void onPlayerTickPost(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof net.minecraft.client.player.LocalPlayer player) || player.isSpectator()
                 || player.noPhysics || WorldLairClient.KNOWN.isEmpty()) {
             return;
         }
-        double x = player.getX(), y = player.getY(), z = player.getZ(), reach = player.getBbWidth() / 2 + SOLID;
+        double x = player.getX(), y = player.getY(), z = player.getZ();
         for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
             if (known.level != player.level() || !known.near(x, y, z, 4)) {
                 continue;
             }
             for (Nest nest : nests(known)) {
-                if (nest == null || nest.which != 0) { // one clump a nest
+                if (nest == null || nest.which != 0) { // one tulip a nest
                     continue;
                 }
+                double reach = player.getBbWidth() / 2 + (nest.tulip == null ? 0.95 : nest.tulip.reach());
                 double mx = known.x + nest.at[0] + 0.5, my = known.y + nest.at[1], mz = known.z + nest.at[2] + 0.5;
                 double dx = x - mx, dz = z - mz, d = Math.hypot(dx, dz);
                 if (d >= reach || y >= my + SOLID_HIGH || y + player.getBbHeight() <= my) {
@@ -436,12 +426,6 @@ public final class LairNests {
         Vec3 cam = event.getCamera().getPosition();
         long began = System.nanoTime();
         double now = level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        if (flesh == null) {
-            flesh = TremorBlocks.LAIR_VEIN.get().defaultBlockState();
-            dim = flesh.setValue(LairVeinBlock.PULSE, 2);
-            lit = flesh.setValue(LairVeinBlock.PULSE, 1);
-            dark = TremorBlocks.LAIR_GRIP.get().defaultBlockState(); // the grip's own darker flesh
-        }
         for (Direction d : Direction.values()) {
             shade[d.ordinal()] = level.getShade(d, true);
         }
@@ -459,7 +443,8 @@ public final class LairNests {
             if (known.level != level || !known.near(cam.x, cam.y, cam.z, FAR)) {
                 continue;
             }
-            for (Nest nest : nests(known)) {
+            Nest[] all = nests(known);
+            for (Nest nest : all) {
                 if (nest == null) {
                     continue;
                 }
@@ -469,9 +454,12 @@ public final class LairNests {
                 if (far > FAR || !level.isLoaded(pos) || level.getBlockState(pos).isSolidRender(level, pos)) {
                     continue; // far, or its cave filled (a closing)
                 }
+                if (nest.which == 0) {
+                    NestTulip.ease(all, nest, now);
+                }
                 if (nest.which == 0 && event.getFrustum().isVisible(new AABB(mx - 4, my - 1, mz - 4, mx + 4, my + 3, mz + 4))) {
                     int light = LevelRenderer.getLightColor(level, pos);
-                    quads += clump(out, pose, mc, nest, mx, my, mz, now, light, cam);
+                    quads += NestTulip.draw(out, pose, mc, nest, mx, my, mz, now, light, cam);
                     if (far <= STRANDS_FAR) {
                         quads += curls(out, level, known, nest, cam, fleshTex, pos, far <= RIM_FAR);
                     }
@@ -501,35 +489,6 @@ public final class LairNests {
                 logNanos = logMost = logQuads = logFrames = 0;
             }
         }
-    }
-
-    /** The clump as it stands now: each lump breathing, the breath running out from its middle. Quads. */
-    private static int clump(VertexConsumer out, PoseStack pose, Minecraft mc, Nest nest, double mx, double my, double mz,
-                             double now, int light, Vec3 cam) {
-        var blocks = mc.getBlockRenderer();
-        double own = (nest.seed & 1023) / 1023.0;
-        int n = 0;
-        for (Lump l : nest.lumps) {
-            double b = Math.sin(2 * Math.PI * (now / BREATH + own - WAVE * l.lag()));
-            double size = l.size() * (1 + SWELL * b);
-            BlockState state = switch (l.look()) {
-                case 1 -> dim;
-                case 2 -> lit;
-                case 3 -> dark;
-                default -> flesh;
-            };
-            pose.pushPose();
-            pose.translate(mx + l.x() - cam.x, my + l.y() + RISE * b - cam.y, mz + l.z() - cam.z);
-            pose.mulPose(Axis.YP.rotation(l.yaw()));
-            pose.mulPose(Axis.XP.rotation(l.tilt() + (float) (ROCK * b)));
-            pose.mulPose(Axis.YP.rotation(l.spin()));
-            pose.scale((float) size, (float) size, (float) size);
-            pose.translate(-0.5, -0.5, -0.5);
-            LairVeins.cube(out, pose.last(), blocks.getBlockModel(state), state, light);
-            pose.popPose();
-            n += 6;
-        }
-        return n;
     }
 
     /** The strands curled round it at rest: each face's bright rectangles, and its dark ones near enough. Quads. */
