@@ -941,6 +941,15 @@ final class AutoTestRunner {
                     report.line("lookat " + step.text() + "; " + tremor.client.lair.WorldLairClient.cost());
                     break;
                 }
+                if (step.text().equals("oil")) {
+                    // The Depth's oil after the swimmer in its tunnels: the camera on its head (perf-same-oil.txt).
+                    var oil = tremor.client.depth.DepthClient.oil();
+                    if (!oil.on()) {
+                        report.line("lookat oil: no oil after anyone");
+                        break;
+                    }
+                    xyz = new String[]{String.valueOf(oil.x()), String.valueOf(oil.y()), String.valueOf(oil.z())};
+                }
                 if (step.text().equals("mirage")) {
                     // A film's camera on the wasteland's mirage piece nearest the player (its places are random).
                     double[] at = tremor.client.render.MirageRenderer.nearest(player.getX(), player.getZ());

@@ -39,6 +39,10 @@ final class FrameTrace {
                 all.addAll(RenderStats.STAGES);
                 all.add("lair tentacles");
                 all.add("vine carpets beat");
+                all.add("oil cells");
+                all.add("oil ink");
+                all.add("oil ink keep");
+                all.add("oil draw");
                 columns = all.toArray(String[]::new);
                 out.println("frame,at_ms,frame_ms,draw_ms,depth_t," + String.join(",", columns).replace(' ', '_') + ",vertices,section");
                 Runtime.getRuntime().addShutdownHook(new Thread(FrameTrace::flush));

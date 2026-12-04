@@ -138,7 +138,8 @@ public final class OilRenderer {
                 continue;
             }
             double x = BlockPos.getX(c) + 0.5 - cam.x, y = BlockPos.getY(c) + 0.5 - cam.y, z = BlockPos.getZ(c) + 0.5 - cam.z;
-            if (!view.testAab((float) x - 0.52f, (float) y - 0.52f, (float) z - 0.52f, (float) x + 0.52f,
+            boolean asBefore = tremor.core.depth.DepthFilm.whole;
+            if (!asBefore && !view.testAab((float) x - 0.52f, (float) y - 0.52f, (float) z - 0.52f, (float) x + 0.52f,
                     (float) y + 0.52f, (float) z + 0.52f)) {
                 continue;
             }
@@ -223,7 +224,9 @@ public final class OilRenderer {
                 before.z() + (oil.z() - before.z()) * pt);
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         VertexConsumer out = buffers.getBuffer(RenderType.solid());
+        long began = System.nanoTime();
         cells(out, oil.body(), cam, time);
+        RenderStats.part("oil cells", System.nanoTime() - began);
         // Its front: copies along its way behind the head and one a little ahead, each swelling and drawing in.
         Vec3 way = way();
         Vec3 across = way.cross(new Vec3(0, 1, 0));
@@ -246,8 +249,12 @@ public final class OilRenderer {
             float grow = (float) ((n == 0 ? -0.25 : n == 1 ? -0.17 : -0.1) + 0.04 * Math.sin(time * 4.4 + n * 3));
             black(out, at.x - cam.x, at.y - cam.y, at.z - cam.z, grow, 8 + n);
         }
+        long inked = System.nanoTime();
         dabs(out, oil.stains(), cam, head, (mc.level.getGameTime() + pt));
+        long drawn = System.nanoTime();
         buffers.endBatch(RenderType.solid());
+        RenderStats.part("oil ink", drawn - inked);
+        RenderStats.part("oil draw", System.nanoTime() - drawn);
     }
 
     /** One black copy of the oil, its middle at {@code (x, y, z)} from the camera, grown on every side by {@code grow}. */
@@ -279,6 +286,7 @@ public final class OilRenderer {
      * is inked.
      */
     private static void dabs(VertexConsumer out, long[] stains, Vec3 cam, Vec3 head, double ticks) {
+        long began = System.nanoTime();
         var level = Minecraft.getInstance().level;
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         java.util.List<tremor.core.depth.DepthOil.Ink> blots = new java.util.ArrayList<>();
@@ -334,6 +342,7 @@ public final class OilRenderer {
                 }
             }
         }
+        RenderStats.part("oil ink keep", System.nanoTime() - began);
         if (blots.isEmpty()) {
             ragged.clear();
             return;
