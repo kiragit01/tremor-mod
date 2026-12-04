@@ -91,12 +91,17 @@ final class Throat extends Placed {
     }
 
     @Override
+    Ear ear() {
+        return ear;
+    }
+
+    @Override
     void noise(ServerLevel level, Vec3 at, double loudness, long now) {
         if (!ear.alive(level)) {
             return; // it hears through its ear: broken, the throat stays open
         }
         boolean atThroat = ThroatRules.hears(loudness, at.distanceTo(Vec3.atCenterOf(cell)));
-        if (atThroat || ThroatRules.hears(loudness, at.distanceTo(Vec3.atCenterOf(ear.block)))) {
+        if (atThroat || ear.hears(level) && ThroatRules.hears(loudness, at.distanceTo(Vec3.atCenterOf(ear.block)))) {
             quietSince = now;
         }
         ear.hear(level, at, loudness, now); // its click and rings, its signal along the cord (not while it is deaf)
