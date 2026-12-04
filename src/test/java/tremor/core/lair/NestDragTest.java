@@ -28,7 +28,7 @@ class NestDragTest {
             assertTrue(d.arc(d.end() - 1) - d.to <= NestDrag.PACE / 4 + 1e-9);
         }
         NestDrag long9 = new NestDrag(9, 1.4);
-        assertEquals((int) Math.ceil(7.6 / NestDrag.PACE + NestDrag.EASE), long9.drag, "7.6 blocks at 2.5 a second");
+        assertEquals((int) Math.ceil(7.6 / NestDrag.PACE + NestDrag.EASE), long9.drag, "7.6 blocks at 3.5 a second");
         assertEquals(0, new NestDrag(1.0, 1.4).drag, "grabbed nearer than the hang: no drag");
     }
 

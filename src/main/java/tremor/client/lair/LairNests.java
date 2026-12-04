@@ -96,6 +96,8 @@ public final class LairNests {
         int held = -1, hits;
         long holdAt = Long.MIN_VALUE, freeAt = -1;
         tremor.core.lair.NestDrag drag;
+        /** The body hauled as a weight by the strand ({@link tremor.core.lair.NestHaul.Weight}), worked out with the drag. */
+        tremor.core.lair.NestHaul.Weight haul;
         final double[] cutSeen = new double[tremor.core.lair.NestDrag.TENTACLES], hitSeen = new double[tremor.core.lair.NestDrag.TENTACLES];
 
         Nest(LairShape shape, long lairSeed, int cave, int look) {
@@ -220,6 +222,8 @@ public final class LairNests {
         NestHold.told(known, nest, p.held(), p.phase());
         if (p.phase() == MainNest.HOLD && p.holdAt() != nest.holdAt && nest.way != null) {
             nest.drag = new tremor.core.lair.NestDrag(p.tip(), tremor.core.lair.NestDrag.hangArc(nest.way, nest.at, p.tip()));
+            nest.haul = new tremor.core.lair.NestHaul.Weight(nest.way, known.shape()::air, nest.drag,
+                    tremor.core.math.SeedMix.of(nest.seed, p.holdAt()));
             nest.hits = 0;
             java.util.Arrays.fill(nest.cutSeen, -1);
             java.util.Arrays.fill(nest.hitSeen, -1);

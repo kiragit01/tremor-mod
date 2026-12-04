@@ -16,8 +16,11 @@ public final class NestDrag {
     public static final int COIL = 12;
     /** Pulled off their feet onto their back over this long (ticks) as the drag sets off. */
     public static final int FALL = 10;
-    /** The drag's pace (blocks a tick: 2.5 a second), reached and left over this long (ticks) at its two ends. */
-    public static final double PACE = 0.125;
+    /**
+     * The drag's pace (blocks a tick: 3.5 a second, steady), reached and left over this long (ticks) at its two ends. The
+     * owner, 2026-12-04: «не надо рывками, его должно быстро тянуть просто не ровно как по рельсам».
+     */
+    public static final double PACE = 0.175;
     public static final int EASE = 10;
     /** At the nest its tentacles grow up to the feet over this long (ticks), then lift the player over this long. */
     public static final int GROW = 12, LIFT = 18;

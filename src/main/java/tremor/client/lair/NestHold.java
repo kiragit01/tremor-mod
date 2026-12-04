@@ -47,6 +47,7 @@ import tremor.Tremor;
 import tremor.block.TremorBlocks;
 import tremor.core.lair.MainNest;
 import tremor.core.lair.NestDrag;
+import tremor.core.lair.NestHaul;
 
 /**
  * A main nest's strand takes a player as a film ({@link NestDrag}; the owner, 2026-12-03: «как игрока хватает лоза и
@@ -73,6 +74,11 @@ public final class NestHold {
      * rising over this much of the wave's run, resting this far off the face under it (blocks: a little sunk in).
      */
     private static final double COME = 1.0, RISE_OVER = 0.6, LUMP_UP = 0.05;
+    /**
+     * It goes taut over this long (ticks) as the haul sets off, and wavers this far to the sides (blocks) as it hauls:
+     * a living thing pulling, not a ruler. The owner, 2026-12-04: «его должно быстро тянуть просто не ровно как по рельсам».
+     */
+    private static final double TAUT_OVER = 6, WAVER = 0.06;
     /** Lumps this share of their size apart; turns round the legs; its top lump's middle this high up the legs. */
     private static final double GAP = 0.55, TURNS = 2.5, TOP = 0.62;
     /** The tentacles: so many lumps each, so big at the root and at the tip; their roots this far out on the clump, this high. */
@@ -140,7 +146,7 @@ public final class NestHold {
      * Its head: how far turned to look where the player looks (head down), that turn and nod (radians); the time of its
      * strike's swing (0..1, 0: none), taken from the model's own; both done once a body.
      */
-    private static float headDown, headYaw, headPitch, swing, legsBend;
+    private static float headDown, headYaw, headPitch, swing, legsBend, armsTrail;
     private static boolean done;
     /** The body's own facing as the strand took it ({@link #grabbed}), by entity: {its hold's holdAt, the facing}. */
     private static final Map<Integer, double[]> GRABBED = new HashMap<>();
@@ -284,17 +290,6 @@ public final class NestHold {
         return t * t * (3 - 2 * t);
     }
 
-    /** The facing of a body lying along the way with its feet {@code arc} along it: toward the nest. */
-    private static double wayYaw(WorldLairClient.Known known, LairNests.Nest nest, double arc) {
-        double[] a = nest.way.along(arc + 1.5), b = nest.way.along(Math.max(0, arc - 0.3));
-        double dx = b[0] - a[0], dz = b[2] - a[2];
-        if (Math.hypot(dx, dz) < 1e-3) {
-            dx = nest.at[0] + 0.5 - b[0];
-            dz = nest.at[2] + 0.5 - b[2];
-        }
-        return Math.toDegrees(Math.atan2(-dx, dz));
-    }
-
     /**
      * The pose of {@code e} held by {@code nest} at client time {@code now} (its position {@code pt} of the way from its
      * last tick): standing while the coil grows, falling onto its back as the drag sets off, lying while dragged and while
@@ -327,10 +322,10 @@ public final class NestHold {
                      double now, boolean alive) {
         NestDrag d = nest.drag;
         double t = now - nest.holdAt;
-        double way = wayYaw(known, nest, d.arc(Math.min(t, d.end())));
+        double way = haulYaw(nest, nest.freeAt >= 0 ? Math.min(t, nest.freeAt - nest.holdAt) : t);
         double yaw = own + Mth.wrapDegrees(way - own) * smooth(t / (NestDrag.COIL + NestDrag.FALL))
                 + turned(nest, nest.freeAt >= 0 ? Math.min(t, nest.freeAt - nest.holdAt) : t);
-        double tilt, lift, bend = 0;
+        double tilt, lift, bend = 0, rx = 0, rz = 0;
         double hung = nest.freeAt >= 0 ? Math.min(now, nest.freeAt) : now;
         double sway = smooth((hung - nest.holdAt - d.hang()) / 20.0);
         if (nest.freeAt >= 0 && now >= nest.freeAt) {
@@ -358,16 +353,20 @@ public final class NestHold {
             // From standing where they are, onto their back on the way's own ground, bent at the hips over a step: the
             // player's own place does not show (a hop up a step or a fall off one is theirs; the body lies on the ground).
             double k = smooth((t - d.off()) / NestDrag.FALL);
-            Pose l = lying(known, nest, d.arc(Math.min(t, d.end())), yaw);
+            Pose l = lying(known, nest, t, yaw);
             x += (l.x - x) * k;
             y += (l.y - y) * k;
             z += (l.z - z) * k;
             tilt = l.tilt * k;
             bend = l.bend * k;
+            rx = l.swayX * k;
+            rz = l.swayZ * k;
             lift = 0;
         } else { // lifted head down from lying, the legs straight again, up to where they hang over their own place
             double k = smooth((t - d.end() - NestDrag.GROW) / NestDrag.LIFT);
-            Pose l = lying(known, nest, d.to, yaw);
+            Pose l = lying(known, nest, d.end() + NestDrag.GROW, yaw);
+            rx = l.swayX * (1 - k);
+            rz = l.swayZ * (1 - k);
             x = l.x + (x - l.x) * k;
             z = l.z + (z - l.z) * k;
             y = l.y + (y + NestDrag.FEET_UP - l.y) * k;
@@ -379,19 +378,28 @@ public final class NestHold {
             sway = 0;
         }
         lift += 0.03 * sway * Math.sin(2 * Math.PI * t / 33);
-        return new Pose(x, y + lift, z, yaw, tilt, 0.06 * sway * Math.sin(2 * Math.PI * t / 41),
-                0.045 * sway * Math.sin(2 * Math.PI * t / 57 + 1.3), bend);
+        return new Pose(x, y + lift, z, yaw, tilt, rx + 0.06 * sway * Math.sin(2 * Math.PI * t / 41),
+                rz + 0.045 * sway * Math.sin(2 * Math.PI * t / 57 + 1.3), bend);
     }
 
     /**
-     * The body lying dragged with its feet {@code arc} along the way, facing {@code yaw}: its hips {@link NestDrag#LEGS}
-     * behind on the way, its trunk and legs on the way's ground there ({@link NestDrag#lying}).
+     * The body lying dragged {@code t} ticks after the grab, facing {@code yaw}: its feet where the strand hauls them as
+     * a weight ({@link NestHaul.Weight}), its hips {@link NestDrag#LEGS} behind, its trunk and legs on the way's ground
+     * there ({@link NestDrag#lying}: point 7's lie over a step), rocking about its length, bumped up over a step's edge.
      */
-    private static Pose lying(WorldLairClient.Known known, LairNests.Nest nest, double arc, double yaw) {
-        double[] l = NestDrag.lying(nest.way, arc), h = nest.way.along(arc + NestDrag.LEGS);
+    private static Pose lying(WorldLairClient.Known known, LairNests.Nest nest, double t, double yaw) {
+        NestDrag d = nest.drag;
+        double arc = d.arc(Math.min(t, d.end()));
+        double[] l = NestDrag.lying(nest.way, arc), w = nest.haul.at(t);
         double s = Math.toRadians(l[0]), out = NestDrag.LEGS * Math.cos(s), y = Math.toRadians(yaw);
-        return new Pose(known.x + h[0] - Math.sin(y) * out, known.y + h[1] + BACK + l[1] - NestDrag.LEGS * Math.sin(s),
-                known.z + h[2] + Math.cos(y) * out, yaw, 90 - l[0], 0, 0, l[2]);
+        double fx = -Math.sin(y), fz = Math.cos(y), back = NestDrag.LEGS - out; // the feet before the hips, along it
+        return new Pose(known.x + w[0] - fx * back, known.y + nest.way.along(arc + NestDrag.LEGS)[1] + BACK + l[1]
+                - NestDrag.LEGS * Math.sin(s) + w[5], known.z + w[2] - fz * back, yaw, 90 - l[0], w[4] * fx, w[4] * fz, l[2]);
+    }
+
+    /** The body's facing as the strand hauls it ({@link NestHaul.Weight}), {@code t} ticks after the grab; still after the drag. */
+    static double haulYaw(LairNests.Nest nest, double t) {
+        return nest.haul.at(Math.min(t, nest.drag.end() + NestDrag.GROW))[3];
     }
 
     /**
@@ -459,6 +467,12 @@ public final class NestHold {
         double up = fromUp(p.tilt);
         armsUp = (float) (Math.min(Math.abs(flat(p.tilt)), 90) / 90);
         legsBend = (float) Math.toRadians(p.bend);
+        armsTrail = 0;
+        Held hh = held(e.getId());
+        if (hh != null && hh.nest.haul != null) { // the arms over the head trail behind as the strand turns the body
+            double t = hh.t(mc.level.getGameTime() + pt);
+            armsTrail = (float) Mth.clamp(-0.035 * Mth.wrapDegrees(haulYaw(hh.nest, t) - haulYaw(hh.nest, t - 2)), -0.45, 0.45);
+        }
         if (armsUp > 0) {
             armsOf = e.getId();
             rightWas = m.rightArmPose;
@@ -507,7 +521,7 @@ public final class NestHold {
         float from = (right ? rightWas : leftWas) == HumanoidModel.ArmPose.ITEM ? arm.xRot * 0.5F - (float) (Math.PI / 10) : arm.xRot;
         arm.xRot = Mth.lerp(armsUp, from, ARMS_UP);
         arm.yRot = 0;
-        arm.zRot = Mth.lerp(armsUp, 0, right ? -ARMS_APART : ARMS_APART);
+        arm.zRot = Mth.lerp(armsUp, 0, right ? -ARMS_APART : ARMS_APART) + armsUp * armsTrail;
         HumanoidArm striking = entity.swingingArm == InteractionHand.OFF_HAND ? entity.getMainArm().getOpposite() : entity.getMainArm();
         if (swing > 0 && side == striking) {
             float back = 1 - swing, out = Mth.sin((1 - back * back * back * back) * (float) Math.PI);
@@ -554,12 +568,12 @@ public final class NestHold {
             if (now < h.nest.freeAt || now > h.nest.freeAt + NestDrag.DROP_FALL + NestDrag.DROP_LIE) {
                 return;
             }
-            double yaw = wayYaw(h.known, h.nest, d.to) + turned(h.nest, h.nest.freeAt - h.nest.holdAt);
+            double yaw = haulYaw(h.nest, h.nest.freeAt - h.nest.holdAt) + turned(h.nest, h.nest.freeAt - h.nest.holdAt);
             double out = Math.toRadians(backFall(h.nest, yaw) ? yaw : yaw + 180), back = NestDrag.back(now - h.nest.freeAt + 1);
             p = h.nest.way.along(d.to);
             p = new double[]{p[0] - Math.sin(out) * back, p[1], p[2] + Math.cos(out) * back};
         } else if (t >= d.off() && t <= d.end() + 4) {
-            p = h.nest.way.along(d.arc(t + 1));
+            p = h.nest.haul.at(t + 1); // where the strand hauls the feet as a weight, the same as every client draws
         } else {
             return;
         }
@@ -993,13 +1007,16 @@ public final class NestHold {
     private record Aim(WorldLairClient.Known known, LairNests.Nest nest, int tentacle, double distance) {
     }
 
-    private static Aim aim(Minecraft mc) {
+    /** Where a stroke looks from and along: the camera (the film's eyes in first person), or under a probe's still camera the player's own eyes. */
+    private static Vec3[] sight(Minecraft mc) {
         Camera camera = mc.gameRenderer.getMainCamera();
-        Vec3 eye = camera.getPosition(), look = new Vec3(camera.getLookVector());
-        if (watch != null) { // the film's still camera: the player strikes from their own eyes
-            eye = mc.player.getEyePosition();
-            look = mc.player.getViewVector(1);
-        }
+        return watch != null ? new Vec3[]{mc.player.getEyePosition(), mc.player.getViewVector(1)}
+                : new Vec3[]{camera.getPosition(), new Vec3(camera.getLookVector())};
+    }
+
+    private static Aim aim(Minecraft mc) {
+        Vec3[] sight = sight(mc);
+        Vec3 eye = sight[0], look = sight[1];
         double reach = mc.player.blockInteractionRange(), now = mc.level.getGameTime();
         Aim best = null;
         for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
@@ -1033,6 +1050,19 @@ public final class NestHold {
         return best;
     }
 
+    /**
+     * Whether a block stands before what is {@code distance} along the stroke's sight, or a creature the game found nearer:
+     * on that sight, not the game's own, which is from the entity's eyes (hung, those stand on the floor under the body).
+     */
+    private static boolean blocked(Minecraft mc, double distance) {
+        Vec3[] sight = sight(mc);
+        HitResult block = mc.level.clip(new ClipContext(sight[0], sight[0].add(sight[1].scale(distance)), ClipContext.Block.OUTLINE,
+                ClipContext.Fluid.NONE, mc.player));
+        HitResult hit = mc.hitResult;
+        return block.getType() != HitResult.Type.MISS || hit != null && hit.getType() == HitResult.Type.ENTITY
+                && hit.getLocation().distanceTo(mc.player.getEyePosition()) < distance;
+    }
+
     /** How far along the line from {@code eye} the way of {@code look} (of unit length) it meets a ball; -1: never. */
     private static double along(Vec3 eye, Vec3 look, double x, double y, double z, double r) {
         double ox = eye.x - x, oy = eye.y - y, oz = eye.z - z;
@@ -1054,9 +1084,7 @@ public final class NestHold {
             return;
         }
         Aim aim = aim(mc);
-        HitResult hit = mc.hitResult;
-        if (aim == null || hit != null && hit.getType() != HitResult.Type.MISS
-                && hit.getLocation().distanceTo(mc.player.getEyePosition()) < aim.distance) {
+        if (aim == null || blocked(mc, aim.distance)) {
             return;
         }
         event.setCanceled(true);
@@ -1191,27 +1219,25 @@ public final class NestHold {
         }
         double[] f = floor(known, nest, 0);
         path.add(new double[]{f[0], f[1], f[2], 0});
-        double whole = 0;
-        for (int i = 1; i < path.size(); i++) {
-            whole += dist(path.get(i - 1), path.get(i));
-        }
+        // Taut as it hauls: straight between the corners it bends round, off the floor there, never through a block.
+        double tension = smooth((t - NestDrag.COIL) / TAUT_OVER);
+        List<double[]> taut = tension <= 0 ? path : world(known, NestHaul.taut(known.shape()::air, lair(known, path), LUMP_UP));
+        double whole = length(path), pulled = length(taut);
         // The lumps along it from the coil, each its own size and turn by its place, sinking into the clump at its end.
         List<double[]> out = new ArrayList<>();
         Random own = new Random(nest.seed * 29 + 11);
-        int seg = 1;
-        double walked = 0, segFrom = 0;
+        double phase = own.nextDouble() * 100;
         for (double m = 0; m < whole; ) {
             double size = MOST * (0.85 + 0.3 * own.nextDouble());
             float yaw = own.nextFloat() * 6.283F, tilt = (own.nextFloat() - 0.5F) * 0.7F, spin = own.nextFloat() * 6.283F;
             boolean darker = own.nextDouble() < 0.25;
-            while (seg < path.size() - 1 && segFrom + dist(path.get(seg - 1), path.get(seg)) < m) {
-                segFrom += dist(path.get(seg - 1), path.get(seg));
-                seg++;
-            }
-            double[] p = path.get(seg - 1), q = path.get(seg);
-            double k = Math.min(1, (m - segFrom) / Math.max(1e-6, dist(p, q)));
-            out.add(new double[]{p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k, size, yaw, tilt,
-                    spin, darker ? 1 : 0, p[3] + (q[3] - p[3]) * k, smooth((whole - m) / 0.6)});
+            double[] pa = at(path, m), pb = tension <= 0 ? pa : at(taut, m), u = {pa[0] + (pb[0] - pa[0]) * tension,
+                    pa[1] + (pb[1] - pa[1]) * tension, pa[2] + (pb[2] - pa[2]) * tension};
+            // Wavering a little to the sides, alive (not along a ruler), from the legs on.
+            double side = WAVER * tension * Math.sin(m * 2.3 + t * 0.21 + phase) * smooth(m / 0.8);
+            double[] dir = direction(tension <= 0 ? path : taut, m);
+            out.add(new double[]{u[0] - dir[1] * side, u[1], u[2] + dir[0] * side, size, yaw, tilt, spin, darker ? 1 : 0, pa[3],
+                    smooth((whole + (pulled - whole) * tension - m) / 0.6)});
             m += GAP * size;
         }
         return out;
@@ -1224,6 +1250,55 @@ public final class NestHold {
         return new double[]{known.x + p[0] + tremor.core.shape.WebTexels.DX[side] * LUMP_UP,
                 known.y + p[1] + tremor.core.shape.WebTexels.DY[side] * LUMP_UP,
                 known.z + p[2] + tremor.core.shape.WebTexels.DZ[side] * LUMP_UP};
+    }
+
+    /** The point {@code m} along the polyline {@code path} (clamped to it): {x, y, z, its wave arc}. */
+    private static double[] at(List<double[]> path, double m) {
+        double from = 0;
+        for (int i = 1; i < path.size(); i++) {
+            double[] p = path.get(i - 1), q = path.get(i);
+            double d = dist(p, q);
+            if (from + d >= m || i == path.size() - 1) {
+                double k = Math.max(0, Math.min(1, (m - from) / Math.max(1e-6, d)));
+                return new double[]{p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k,
+                        p.length > 3 && q.length > 3 ? p[3] + (q[3] - p[3]) * k : 0};
+            }
+            from += d;
+        }
+        double[] p = path.get(0);
+        return new double[]{p[0], p[1], p[2], p.length > 3 ? p[3] : 0};
+    }
+
+    /** The level way along {@code path} at {@code m} along it, of unit length ({x, z}). */
+    private static double[] direction(List<double[]> path, double m) {
+        double[] a = at(path, Math.max(0, m - 0.1)), b = at(path, m + 0.1);
+        double dx = b[0] - a[0], dz = b[2] - a[2], n = Math.max(1e-6, Math.hypot(dx, dz));
+        return new double[]{dx / n, dz / n};
+    }
+
+    private static double length(List<double[]> path) {
+        double whole = 0;
+        for (int i = 1; i < path.size(); i++) {
+            whole += dist(path.get(i - 1), path.get(i));
+        }
+        return whole;
+    }
+
+    /** World points as the lair's own (from its mouth), and back. */
+    private static List<double[]> lair(WorldLairClient.Known known, List<double[]> path) {
+        List<double[]> out = new ArrayList<>(path.size());
+        for (double[] p : path) {
+            out.add(new double[]{p[0] - known.x, p[1] - known.y, p[2] - known.z, p.length > 3 ? p[3] : 0});
+        }
+        return out;
+    }
+
+    private static List<double[]> world(WorldLairClient.Known known, List<double[]> path) {
+        List<double[]> out = new ArrayList<>(path.size());
+        for (double[] p : path) {
+            out.add(new double[]{p[0] + known.x, p[1] + known.y, p[2] + known.z, p.length > 3 ? p[3] : 0});
+        }
+        return out;
     }
 
     private static double dist(double[] a, double[] b) {
@@ -1742,7 +1817,8 @@ public final class NestHold {
             }
             double now = mc.level.getGameTime();
             double[] l = tentacle(h.known, h.nest, pose(h.known, h.nest, p, now, 1, false), p, k, now).get((int) (0.4 * TENTACLE_LUMPS));
-            turn = angles(p.getEyePosition(), l);
+            Vec3 eye = sight(mc)[0]; // as the stroke looks: from the film's eyes in first person
+            turn = angles(eye, l);
             turnLeft = 6;
             turnHold = 12;
             return String.format(java.util.Locale.ROOT, "probe: the look turned to tentacle %d at %.1f %.1f %.1f", k, l[0], l[1], l[2]);
