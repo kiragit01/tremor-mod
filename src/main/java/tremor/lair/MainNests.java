@@ -328,7 +328,8 @@ public final class MainNests {
             double anger = anger(nest, now);
             nest.rate = MainNest.outSpeed(anger);
             nest.feels = MainNest.feels(anger);
-            nest.legs.add(new int[]{to[0], to[1], to[2], from, (int) Math.round(100 * anger)});
+            nest.legs.add(new int[]{to[0], to[1], to[2], from, (int) Math.floor(10 * MainNest.grown(nest.cut, nest.cutAt, now)),
+                    (int) Math.round(100 * anger)});
             long began = System.nanoTime();
             nest.way = MainNest.way(live.shape::air, nest.at, legs(nest), nest.seed);
             double ms = (System.nanoTime() - began) / 1e6;

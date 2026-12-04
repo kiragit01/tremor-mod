@@ -17,7 +17,8 @@ public final class TremorNetwork {
     // (nest_strike); 60: where along the strand hauling someone a stroke went (nest_strike) and it was struck last (nest);
     // 61: the anger a nest's strand was sent at with each sound, and the nest's anger now (nest)
     // 62: a strand that only clings in a lair's closing (nest: phase 5, the player it clings to)
-    private static final String PROTOCOL = "62";
+    // 63: each sound a strand is sent to tells how far it had grown back (nest legs, six numbers)
+    private static final String PROTOCOL = "63";
 
     private TremorNetwork() {
     }

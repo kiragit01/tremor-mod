@@ -9,14 +9,26 @@ import tremor.core.shape.NestStrand;
 
 class MainNestTest {
     @Test
-    void aStrandCutOffGivesAVineForEveryBlockAndAHalfOfIt() {
+    void aStrandCutOffGivesAVineForEveryThreeAndAHalfBlocksOfIt() {
         assertEquals(0, MainNest.vine(0.3));
         assertEquals(1, MainNest.vine(0.5));
-        assertEquals(1, MainNest.vine(1.5));
-        assertEquals(2, MainNest.vine(3));
-        assertEquals(3, MainNest.vine(4.5));
-        assertEquals(7, MainNest.vine(10));
-        assertEquals(13, MainNest.vine(MainNest.LONGEST));
+        assertEquals(1, MainNest.vine(3.5));
+        assertEquals(2, MainNest.vine(7));
+        assertEquals(3, MainNest.vine(10));
+        assertEquals(6, MainNest.vine(MainNest.LONGEST));
+    }
+
+    @Test
+    void aCutStrandGrowsBackAVineALengthAMinuteAndReachesNoFartherTillThen() {
+        assertEquals(MainNest.LONGEST, MainNest.grown(-1, 0, 0), 1e-9, "never cut");
+        assertEquals(2, MainNest.grown(2, 100, 100), 1e-9, "just cut 2 blocks out");
+        assertEquals(2 + MainNest.VINE_EVERY, MainNest.grown(2, 100, 1300), 1e-9, "a minute later");
+        assertEquals(MainNest.LONGEST, MainNest.grown(0, 0, 6 * 1200), 1e-9, "full in six minutes from the root");
+        PathMap.Cells open = (x, y, z) -> y >= 100;
+        NestStrand.Way short5 = MainNest.way(open, new int[]{0, 100, 0}, new int[]{12, 100, 0, 0, 50, 0}, 99);
+        assertTrue(short5.length() <= 5.01, "grown 5 blocks back, it stops there: " + short5.length());
+        NestStrand.Way full = MainNest.way(open, new int[]{0, 100, 0}, new int[]{12, 100, 0, 0, 200, 0}, 99);
+        assertTrue(full.length() > 10, "grown back, it gets there: " + full.length());
     }
 
     @Test
@@ -41,7 +53,7 @@ class MainNestTest {
     @Test
     void itsWayIsTheSameWorkedOutTwiceAsOnTheServerAndItsClients() {
         PathMap.Cells open = (x, y, z) -> y >= 100 && !(x == 3 && y <= 101 && Math.abs(z) <= 3);
-        int[] legs = {8, 100, 0, 0, 0, 0, 100, 7, 120, 0};
+        int[] legs = {8, 100, 0, 0, 200, 0, 0, 100, 7, 120, 200, 0};
         NestStrand.Way a = MainNest.way(open, new int[]{0, 100, 0}, legs, 99), b = MainNest.way(open, new int[]{0, 100, 0}, legs, 99);
         assertEquals(a.size(), b.size());
         for (int i = 0; i < a.size(); i++) {

@@ -14,7 +14,20 @@ import tremor.core.shape.NestStrand;
  */
 public final class MainNest {
     /** A strand cut off gives one vine for every this many blocks of it, and one at least if it is this long. */
-    public static final double VINE_EVERY = 1.5, VINE_LEAST = 0.5;
+    public static final double VINE_EVERY = 3.5, VINE_LEAST = 0.5;
+    /**
+     * A cut strand grows back this much a tick (blocks: one vine's length a minute), from where it was cut to its full
+     * {@link #LONGEST} (in some 6 minutes from the root), smoothly; till then it creeps out only as far as it has grown
+     * ({@link #grown}). The owner, 2026-12-04: «ну норм наверное, но восстановление можно и побыстрее сделать мб, типа по
+     * одной лозе в минуту что-ли восстановление»; on how much a strand gives: «я думаю можно давать одну лоза за 3-4
+     * блока ... тогда будет меньше с гнезда, но и одна восстановленная лоза будет хороша для гнезда».
+     */
+    public static final double REGROW = VINE_EVERY / 1200;
+
+    /** How long a strand cut at {@code cut} (blocks from the nest; below 0: never cut) at game time {@code cutAt} is at {@code now}. */
+    public static double grown(double cut, long cutAt, long now) {
+        return cut < 0 ? LONGEST : Math.min(LONGEST, cut + REGROW * Math.max(0, now - cutAt));
+    }
     /** What its strand does: lies curled at rest, creeps out to a sound, lies there listening, draws back, holds a player. */
     public static final int REST = 0, OUT = 1, LIE = 2, BACK = 3, HOLD = 4, CLING = 5;
     /**
@@ -77,14 +90,17 @@ public final class MainNest {
         for (int k = 0; k + LEG - 1 < legs.length; k += LEG) {
             int[] to = {legs[k], legs[k + 1], legs[k + 2]};
             long s = SeedMix.of(seed, 0x1E6 + k / LEG * 4);
-            double feels = feels(legs[k + 4] / 100.0);
-            way = way == null ? NestStrand.out(cells, at, to, LONGEST, s, feels) : way.then(cells, legs[k + 3], to, LONGEST, s, feels);
+            double feels = feels(legs[k + 5] / 100.0), most = Math.min(LONGEST, legs[k + 4] / 10.0);
+            way = way == null ? NestStrand.out(cells, at, to, most, s, feels) : way.then(cells, legs[k + 3], to, most, s, feels);
         }
         return way;
     }
 
-    /** A sound a strand was sent to is told as so many numbers: x, y, z, the sample it set out from, the anger then (percent). */
-    public static final int LEG = 5;
+    /**
+     * A sound a strand was sent to is told as so many numbers: x, y, z, the sample it set out from, how far it had grown
+     * back then (tenths of a block: it reaches no farther, {@link #grown}), the anger then (percent).
+     */
+    public static final int LEG = 6;
 
     /**
      * How far a strand creeping at a pace of 1 goes between game times {@code from} and {@code to} (ticks; its pace is its
