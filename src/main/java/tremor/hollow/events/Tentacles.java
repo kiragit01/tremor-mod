@@ -156,7 +156,7 @@ final class Tentacles extends Placed {
         first.sort(Comparator.comparingDouble(k -> (layout.get(k).u0() + layout.get(k).u1()) / 2));
         Vec3 eye = Vec3.atBottomCenterOf(path.get(Math.max(0, strike))).add(0, Ways.EYE, 0);
         List<Integer> cut = new ArrayList<>();
-        for (int n = 0; n < first.size(); n++) {
+        for (int n = 0, all = first.size(); n < all; n++) {
             int pick = first.get(0);
             Vec3 aim = null;
             for (int k : first) {
@@ -176,6 +176,9 @@ final class Tentacles extends Placed {
         sense = answer;
         points.put("gap", world(cell, heading, thicket.gapU(), thicket.gapV() + 0.9, 0));
         steps.put("gap", strike);
+        // A film's walk through it: stood square in front of the gap, then on straight along the way.
+        points.put("front", world(cell, heading, thicket.gapU(), thicket.gapV(), -1));
+        points.put("beyond", world(cell, heading, thicket.gapU(), thicket.gapV() + 1.5, 4));
         int past = Math.min(path.size() - 1, answerStep + AFTER);
         points.put("past", Vec3.atBottomCenterOf(path.get(past)).add(0, 1.4, 0));
         steps.put("past", past);

@@ -41,7 +41,8 @@ public final class HollowEvents {
      * <2..4>|draw}: the next plugs of event 1 are held by that many boils (a test's), or drawn again; {@code events
      * twins <apart|wall|round|tunnel|draw>}: the next twins are laid that way first (a test's), or by the seed again;
      * {@code events tentacles <2..4>|draw}: the next tentacles open with that many cut (a test's), or as found again;
-     * {@code events mend <n>}: event n's parts whole again, as laid (a film's next take of the same).
+     * {@code events mend <n>}: event n's parts whole again, as laid (a film's next take of the same); {@code events slide
+     * <n> <point>}: glides the player from where they stand to the point itself at a walk's pace (a film's step aside).
      */
     public static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> command() {
         var force = net.minecraft.commands.Commands.argument("kinds",
@@ -93,6 +94,16 @@ public final class HollowEvents {
                             Overgrown.forcedBoils = null;
                             return say(ctx, "The boils are drawn again");
                         })))
+                .then(net.minecraft.commands.Commands.literal("slide").then(net.minecraft.commands.Commands.argument("n", n)
+                        .then(net.minecraft.commands.Commands.argument("point", name).executes(ctx -> {
+                            Object[] aim = aim(ctx);
+                            if (aim.length == 1) {
+                                return say(ctx, (String) aim[0]);
+                            }
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            GLIDES.put(player.getUUID(), new Glide(List.of(player.position(), (Vec3) aim[1]), new double[]{0}));
+                            return say(ctx, "Sliding to the " + aim[2] + " of " + ((Placed) aim[0]).kind.id());
+                        }))))
                 .then(net.minecraft.commands.Commands.literal("mend").then(net.minecraft.commands.Commands.argument("n", n)
                         .executes(ctx -> {
                             HollowEvents events = of(ctx.getSource().getPlayerOrException());

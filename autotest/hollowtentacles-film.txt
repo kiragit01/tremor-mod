@@ -95,17 +95,19 @@ hold attack 1
 wait 4
 wait 6
 wait 10
-cmd tremor hollow events face 1 gap 15
+cmd tremor hollow events slide 1 front
+wait 8
+cmd tremor hollow events face 1 beyond 15
 wait 1
-cmd tremor hollow events face 1 gap 15
+cmd tremor hollow events face 1 beyond 15
 wait 1
-cmd tremor hollow events face 1 gap 15
+cmd tremor hollow events face 1 beyond 15
 wait 1
-cmd tremor hollow events face 1 gap 15
+cmd tremor hollow events face 1 beyond 15
 wait 1
-cmd tremor hollow events face 1 gap 15
+cmd tremor hollow events face 1 beyond 15
 wait 1
-cmd tremor hollow events face 1 gap 15
+cmd tremor hollow events face 1 beyond 15
 wait 1
 wait 2
 hold forward 14
@@ -170,17 +172,19 @@ hold attack 1
 wait 4
 wait 6
 wait 10
-cmd tremor hollow events face 1 gap 15
+cmd tremor hollow events slide 1 front
+wait 8
+cmd tremor hollow events face 1 beyond 15
 wait 1
-cmd tremor hollow events face 1 gap 15
+cmd tremor hollow events face 1 beyond 15
 wait 1
-cmd tremor hollow events face 1 gap 15
+cmd tremor hollow events face 1 beyond 15
 wait 1
-cmd tremor hollow events face 1 gap 15
+cmd tremor hollow events face 1 beyond 15
 wait 1
-cmd tremor hollow events face 1 gap 15
+cmd tremor hollow events face 1 beyond 15
 wait 1
-cmd tremor hollow events face 1 gap 15
+cmd tremor hollow events face 1 beyond 15
 wait 1
 wait 2
 hold forward 8
