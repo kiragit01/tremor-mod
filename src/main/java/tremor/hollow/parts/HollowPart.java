@@ -275,6 +275,11 @@ public final class HollowPart extends Entity {
     }
 
     /** A plate begins to swallow {@code stack} (a single one is shown), now. */
+    /** A trap: a thing lies on it through its build-up ({@link #swallow} once its jaws meet on it; empty: taken away). */
+    public void lay(ItemStack stack) {
+        entityData.set(ITEM, stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1));
+    }
+
     public void swallow(ItemStack stack) {
         entityData.set(ITEM, stack.copyWithCount(1));
         entityData.set(T1, (int) level().getGameTime());
