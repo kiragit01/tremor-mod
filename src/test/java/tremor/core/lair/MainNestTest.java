@@ -51,6 +51,45 @@ class MainNestTest {
     }
 
     @Test
+    void aSoundNearAStrandOutSendsItOnAFarOneAnotherWhileFewerThanThreeAreOut() {
+        int r = MainNest.REST, out = MainNest.OUT, lie = MainNest.LIE, back = MainNest.BACK, hold = MainNest.HOLD,
+                cling = MainNest.CLING;
+        double[] whole = {MainNest.LONGEST, MainNest.LONGEST, MainNest.LONGEST};
+        double far = Double.MAX_VALUE;
+        assertEquals(0, MainNest.sent(new double[]{far, far, far}, new int[]{r, r, r}, whole), "the first at rest");
+        assertEquals(0, MainNest.sent(new double[]{4.9, far, far}, new int[]{lie, r, r}, whole), "near: sent on");
+        assertEquals(1, MainNest.sent(new double[]{5.1, far, far}, new int[]{lie, r, r}, whole), "far: another");
+        assertEquals(1, MainNest.sent(new double[]{9, 2, far}, new int[]{out, back, r}, whole), "the nearer of two near");
+        assertEquals(0, MainNest.sent(new double[]{7, 9, 8}, new int[]{lie, out, back}, whole), "all out: the nearest on");
+        assertEquals(1, MainNest.sent(new double[]{1, 9, 3}, new int[]{hold, out, cling}, whole), "one holding goes nowhere");
+        assertEquals(-1, MainNest.sent(new double[]{1, 1, 1}, new int[]{hold, cling, hold}, whole));
+        assertEquals(2, MainNest.sent(new double[]{far, far, far}, new int[]{r, r, r}, new double[]{0.5, 3, 20}),
+                "the one grown back farthest: a cut one rests while the others go");
+    }
+
+    @Test
+    void aNestsStrandsToTwoSoundsSideBySideNeverLieOnEachOtherNorOnThemselves() {
+        PathMap.Cells open = (x, y, z) -> y >= 100 && y <= 103 && Math.abs(x) <= 8 && Math.abs(z) <= 8;
+        int[] at = {0, 100, 0};
+        int[] legsA = {6, 100, 1, 0, 200, 0}, legsB = {6, 100, -1, 0, 200, 0};
+        NestStrand.Way a = MainNest.way(open, at, legsA, MainNest.seed(5, 0, 0));
+        NestStrand.Way b = MainNest.way(open, at, legsB, MainNest.seed(5, 0, 1), MainNest.avoid(at, java.util.List.of(a)));
+        java.util.Set<Long> on = a.cells(at, MainNest.FREE, 0);
+        on.retainAll(b.cells(at, MainNest.FREE, 0));
+        assertTrue(on.isEmpty(), "on each other's cells: " + on.size());
+        assertTrue(b.length() > 4, "the second still makes its way: " + b.length());
+        // Sent on back past where it came, it keeps off its own cells.
+        int[] on2 = {legsA[0], legsA[1], legsA[2], legsA[3], legsA[4], legsA[5], -6, 100, 1, a.index(a.length()), 200, 0};
+        java.util.Set<Long> mine = a.cells(at, MainNest.FREE, MainNest.OWN_TIP);
+        NestStrand.Way back = MainNest.leg(a, open, at, on2, 1, MainNest.seed(5, 0, 0), MainNest.avoid(at, java.util.List.of(b)));
+        java.util.Set<Long> later = back.cells(at, MainNest.FREE, 0);
+        int before = mine.size();
+        later.removeAll(a.cells(at, 0, 0));
+        mine.retainAll(later);
+        assertTrue(mine.isEmpty() && before > 0, "on itself: " + mine.size());
+    }
+
+    @Test
     void itsWayIsTheSameWorkedOutTwiceAsOnTheServerAndItsClients() {
         PathMap.Cells open = (x, y, z) -> y >= 100 && !(x == 3 && y <= 101 && Math.abs(z) <= 3);
         int[] legs = {8, 100, 0, 0, 200, 0, 0, 100, 7, 120, 200, 0};

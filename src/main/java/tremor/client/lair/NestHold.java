@@ -1134,7 +1134,8 @@ public final class NestHold {
             strokeTick = tick;
             int id = WorldLairClient.KNOWN.entrySet().stream().filter(en -> en.getValue() == aim.known).mapToInt(Map.Entry::getKey)
                     .findFirst().orElse(0);
-            mc.getConnection().send(new tremor.network.TremorNestStrikePayload(id, aim.nest.cave, aim.tentacle, (float) aim.at));
+            mc.getConnection().send(new tremor.network.TremorNestStrikePayload(id, aim.nest.cave, aim.nest.which, aim.tentacle,
+                    (float) aim.at));
         }
     }
 

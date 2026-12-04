@@ -39,7 +39,10 @@ import tremor.network.TremorNestPayload;
  * back to its nest pulling them feet first over the floor (their own client moves their body, this only follows), its
  * tentacles hang them head down by the feet; struck through ({@link #strike}) they drop free. Hung {@link NestDrag#WAKE}
  * ticks and not free, the whole cave wakes: each sleeper of it stirs and lets a small one out at them; the raid does
- * not begin. One strand out at a time a nest. Only while the lair sleeps.
+ * not begin. A nest puts out up to {@link MainNest#STRANDS} strands at once, each to its own sound
+ * ({@link MainNest#sent}) with its own way, catch, cut and growing back; they keep off each other's cells
+ * ({@link MainNest#avoid}) and hang whoever they take apart ({@link NestDrag#APART}). While the lair sleeps, and in its
+ * closing, where a strand only clings ({@link #clings}).
  */
 public final class MainNests {
     /**
@@ -74,9 +77,15 @@ public final class MainNests {
     static final double ANGER_SOUND = 0.04, ANGER_FREE = 0.3, ANGER_CUT = 0.35, CALMS = 0.0015;
     static final int QUIET = 100;
 
-    /** One nest's strand as the server has it. */
+    /** One strand of a nest as the server has it. */
     static final class Nest {
         final int cave;
+        /**
+         * Which of its nest's strands it is ({@link MainNest#STRANDS}), and its nest's first: what the nest has as a
+         * whole (whether it lives, its anger, its deafness) is kept there.
+         */
+        final int which;
+        final Nest first;
         final int[] at;
         final long seed;
         int phase = MainNest.REST;
@@ -97,8 +106,9 @@ public final class MainNests {
         boolean woke;
         final java.util.Map<UUID, Long> struckAt = new java.util.HashMap<>();
         /**
-         * Whether it lives (a dead nest hears nothing and puts out no strand): the one place its pocket, built later,
-         * sets. How angry it was ({@link #anger}) when last angered, then.
+         * Kept on its nest's first alone: whether the nest lives (a dead nest hears nothing and puts out no strand), the
+         * one place its pocket, built later, sets; how angry it was ({@link #anger}) when last angered, then; and till
+         * when it hears nothing ({@code deafUntil}).
          */
         boolean alive = true;
         double anger;
@@ -106,10 +116,12 @@ public final class MainNests {
         /** The strand out now creeps at this pace (blocks a tick) and feels its way this much: as angry as it was sent. */
         double rate = MainNest.OUT_SPEED, feels = 1;
 
-        Nest(LairShape shape, long seed, int cave) {
+        Nest(LairShape shape, long seed, int cave, int which, Nest first) {
             this.cave = cave;
-            at = MainNest.at(shape, cave);
-            this.seed = MainNest.seed(seed, cave);
+            this.which = which;
+            this.first = first == null ? this : first;
+            at = first == null ? MainNest.at(shape, cave) : first.at;
+            this.seed = MainNest.seed(seed, cave, which);
         }
     }
 
@@ -120,12 +132,17 @@ public final class MainNests {
         game.addListener(MainNests::onRightClickBlock);
     }
 
-    /** The nests of {@code live}'s caves, the heart's none (null there). */
+    /**
+     * The strands of the nests of {@code live}'s caves, cave c's {@link MainNest#STRANDS} from c times as many, the
+     * heart's none (null there).
+     */
     static Nest[] nests(Lair lair, WorldLairs.Live live) {
         if (live.nests == null) {
-            Nest[] nests = new Nest[live.shape.chambers.size()];
-            for (int c = 0; c < nests.length; c++) {
-                nests[c] = live.shape.chambers.get(c).heart ? null : new Nest(live.shape, lair.seed, c);
+            Nest[] nests = new Nest[live.shape.chambers.size() * MainNest.STRANDS];
+            for (int c = 0; c < live.shape.chambers.size(); c++) {
+                for (int k = 0; k < MainNest.STRANDS && !live.shape.chambers.get(c).heart; k++) {
+                    nests[c * MainNest.STRANDS + k] = new Nest(live.shape, lair.seed, c, k, nests[c * MainNest.STRANDS]);
+                }
             }
             live.nests = nests;
         }
@@ -232,50 +249,64 @@ public final class MainNests {
 
     // ---- its anger ----
 
-    /** How angry {@code nest} is at {@code now} (0 calm .. 1), as it fell back since last angered. The tulip reads it. */
+    /** How angry the nest of strand {@code nest} is at {@code now} (0 calm .. 1), as it fell back since last angered. The tulip reads it. */
     static double anger(Nest nest, long now) {
-        return Math.max(0, nest.anger - CALMS * Math.max(0, now - nest.angerAt - QUIET));
+        Nest n = nest.first;
+        return Math.max(0, n.anger - CALMS * Math.max(0, now - n.angerAt - QUIET));
     }
 
     /**
      * For tests (/tremor worldlair nest n anger percent): the main nest of {@code cave} at {@code percent} of its full
-     * anger as if angered now, whoever it holds let go and its strand at rest at once, deaf for {@link #CUT_DEAF} ticks
-     * so a test can put a player in place before it listens. False: that cave has none.
+     * anger as if angered now, whoever its strands hold let go and they at rest at once, deaf for {@link #CUT_DEAF}
+     * ticks so a test can put a player in place before it listens. False: that cave has none.
      */
     static boolean anger(ServerLevel level, Lair lair, WorldLairs.Live live, int cave, int percent) {
         Nest[] nests = nests(lair, live);
-        Nest nest = cave >= 0 && cave < nests.length ? nests[cave] : null;
-        if (nest == null) {
+        int c = cave * MainNest.STRANDS;
+        if (cave < 0 || c >= nests.length || nests[c] == null) {
             return false;
         }
         long now = level.getGameTime();
-        if (nest.phase == MainNest.HOLD && level.getPlayerByUUID(nest.held) instanceof ServerPlayer p) {
-            tremor.awakening.Root.grip(p, false);
+        nests[c].anger = percent / 100.0;
+        nests[c].angerAt = now;
+        nests[c].deafUntil = now + CUT_DEAF;
+        for (int k = 0; k < MainNest.STRANDS; k++) {
+            Nest nest = nests[c + k];
+            if (nest.phase == MainNest.HOLD && level.getPlayerByUUID(nest.held) instanceof ServerPlayer p) {
+                tremor.awakening.Root.grip(p, false);
+            }
+            if (nest.phase == MainNest.CLING && level.getPlayerByUUID(nest.held) instanceof ServerPlayer p) {
+                slowed(p, false);
+            }
+            boolean resting = nest.phase == MainNest.REST;
+            nest.held = null;
+            nest.legs.clear();
+            nest.way = null;
+            nest.tip = 0;
+            if (k == 0 || !resting) {
+                phase(level, lair, nest, MainNest.REST, now);
+            }
         }
-        nest.held = null;
-        nest.legs.clear();
-        nest.way = null;
-        nest.tip = 0;
-        nest.anger = percent / 100.0;
-        nest.angerAt = now;
-        nest.deafUntil = now + CUT_DEAF;
-        phase(level, lair, nest, MainNest.REST, now);
         return true;
     }
 
-    /** {@code nest} angered by {@code by} at {@code now} (its heart struck, later: the tulip angers it here too). */
+    /** The nest of strand {@code nest} angered by {@code by} at {@code now} (its heart struck, later: the tulip angers it here too). */
     static void anger(Nest nest, double by, long now) {
-        nest.anger = Math.min(1, anger(nest, now) + by);
-        nest.angerAt = now;
+        nest.first.anger = Math.min(1, anger(nest, now) + by);
+        nest.first.angerAt = now;
     }
 
     // ---- hearing ----
 
-    /** Whether a nest holds {@code player} now: what their dragged, hung body sounds is not theirs to be heard by. */
+    /**
+     * Whether a nest's strand holds or clings to {@code player} now: what their dragged, hung body sounds is not theirs to
+     * be heard by, and no other strand is sent after one already taken.
+     */
     static boolean holds(ServerLevel level, ServerPlayer player) {
         for (WorldLairs.Live live : WorldLairs.lives(level)) {
             for (int c = 0; live.nests != null && c < live.nests.length; c++) {
-                if (live.nests[c] != null && live.nests[c].phase == MainNest.HOLD && player.getUUID().equals(live.nests[c].held)) {
+                if (live.nests[c] != null && (live.nests[c].phase == MainNest.HOLD || live.nests[c].phase == MainNest.CLING)
+                        && player.getUUID().equals(live.nests[c].held)) {
                     return true;
                 }
             }
@@ -289,19 +320,21 @@ public final class MainNests {
     }
 
     /**
-     * A sound in {@code lair} asleep: a nest that hears it ({@link #KEEN}, {@link #HEARS}) sends its strand toward it
-     * (on from where its tip is, if it is out), unless it holds someone, or is already sent there (it listens on), or
-     * has gone to {@link MainNest#LEGS} sounds already.
+     * A sound in {@code lair} asleep (or closing): a nest that hears it ({@link #KEEN}, {@link #HEARS}) sends one of its
+     * strands toward it ({@link #sent}; on from where its tip is, if it is out), unless that one is already sent there
+     * (it listens on) or has gone to {@link MainNest#LEGS} sounds already.
      */
     static void heard(ServerLevel level, Lair lair, WorldLairs.Live live, tremor.hearing.Vibration vibration,
                       tremor.world.LevelVoxelView view, tremor.core.hearing.HearingParams params, long now) {
         tremor.core.math.Vec3 source = vibration.source();
-        for (Nest nest : nests(lair, live)) {
-            if (nest == null || !nest.alive || nest.phase == MainNest.HOLD || nest.phase == MainNest.CLING || now < nest.deafUntil) {
+        Nest[] nests = nests(lair, live);
+        for (int c = 0; c < nests.length; c += MainNest.STRANDS) {
+            Nest first = nests[c];
+            if (first == null || !first.alive || now < first.deafUntil) {
                 continue;
             }
-            tremor.core.math.Vec3 ear = new tremor.core.math.Vec3(lair.x + nest.at[0] + 0.5, lair.y + nest.at[1] + 0.5,
-                    lair.z + nest.at[2] + 0.5);
+            tremor.core.math.Vec3 ear = new tremor.core.math.Vec3(lair.x + first.at[0] + 0.5, lair.y + first.at[1] + 0.5,
+                    lair.z + first.at[2] + 0.5);
             if (source.distance(ear) > HEARS) {
                 continue;
             }
@@ -310,11 +343,12 @@ public final class MainNests {
             if (heard < params.threshold() * KEEN) {
                 continue;
             }
-            anger(nest, ANGER_SOUND * Math.min(2, heard / (params.threshold() * KEEN)), now);
-            if (nest.legs.size() >= MainNest.LEGS) {
+            anger(first, ANGER_SOUND * Math.min(2, heard / (params.threshold() * KEEN)), now);
+            int[] to = target(live.shape, source.x() - lair.x, source.y() - lair.y, source.z() - lair.z);
+            Nest nest = sent(nests, c, to, now);
+            if (nest == null || nest.legs.size() >= MainNest.LEGS) {
                 continue;
             }
-            int[] to = target(live.shape, source.x() - lair.x, source.y() - lair.y, source.z() - lair.z);
             if (!nest.legs.isEmpty()) {
                 int[] last = nest.legs.get(nest.legs.size() - 1);
                 if (Math.hypot(last[0] - to[0], last[2] - to[2]) < SAME && Math.abs(last[1] - to[1]) <= 1) {
@@ -331,15 +365,50 @@ public final class MainNests {
             nest.legs.add(new int[]{to[0], to[1], to[2], from, (int) Math.floor(10 * MainNest.grown(nest.cut, nest.cutAt, now)),
                     (int) Math.round(100 * anger)});
             long began = System.nanoTime();
-            nest.way = MainNest.way(live.shape::air, nest.at, legs(nest), nest.seed);
+            nest.way = MainNest.leg(nest.way, live.shape::air, nest.at, legs(nest), nest.legs.size() - 1, nest.seed,
+                    MainNest.avoid(nest.at, others(nests, nest)));
             double ms = (System.nanoTime() - began) / 1e6;
             phase(level, lair, nest, MainNest.OUT, now);
             Tremor.LOGGER.info("Lair #{}: the main nest of cave {} hears {} ({} heard, {} its threshold) {} blocks off: "
-                            + "its strand creeps out to {} {} {}, {} blocks of way ({} ms)", lair.id, nest.cave + 1, vibration.event(),
+                            + "its strand {} creeps out to {} {} {}, {} blocks of way ({} ms)", lair.id, nest.cave + 1, vibration.event(),
                     String.format(Locale.ROOT, "%.3f", heard), String.format(Locale.ROOT, "%.3f", params.threshold() * KEEN),
-                    String.format(Locale.ROOT, "%.1f", source.distance(ear)), lair.x + to[0], lair.y + to[1], lair.z + to[2],
+                    String.format(Locale.ROOT, "%.1f", source.distance(ear)), nest.which + 1, lair.x + to[0], lair.y + to[1], lair.z + to[2],
                     String.format(Locale.ROOT, "%.1f", nest.way.length()), String.format(Locale.ROOT, "%.2f", ms));
         }
+    }
+
+    /**
+     * Which strand of the nest whose first is {@code nests[c]} a sound at {@code to} sends ({@link MainNest#sent}: near
+     * is within {@link MainNest#NEAR} blocks of the sound one out was last sent to), or null.
+     */
+    private static Nest sent(Nest[] nests, int c, int[] to, long now) {
+        double[] far = new double[MainNest.STRANDS], grown = new double[MainNest.STRANDS];
+        int[] phases = new int[MainNest.STRANDS];
+        for (int k = 0; k < MainNest.STRANDS; k++) {
+            Nest n = nests[c + k];
+            phases[k] = n.phase;
+            grown[k] = MainNest.grown(n.cut, n.cutAt, now);
+            far[k] = Double.MAX_VALUE;
+            if (!n.legs.isEmpty()) { // not where its tip is: one just out of the nest would be near any sound round it
+                int[] last = n.legs.get(n.legs.size() - 1);
+                far[k] = Math.sqrt((last[0] - to[0]) * (last[0] - to[0]) + (last[1] - to[1]) * (last[1] - to[1])
+                        + (last[2] - to[2]) * (last[2] - to[2]));
+            }
+        }
+        int k = MainNest.sent(far, phases, grown);
+        return k < 0 ? null : nests[c + k];
+    }
+
+    /** The ways of the other strands of {@code nest}'s nest as they lie now, for it to keep off ({@link MainNest#avoid}). */
+    private static List<NestStrand.Way> others(Nest[] nests, Nest nest) {
+        List<NestStrand.Way> out = new ArrayList<>();
+        for (int k = 0; k < MainNest.STRANDS; k++) {
+            Nest o = nests[nest.cave * MainNest.STRANDS + k];
+            if (o != nest && o.way != null) {
+                out.add(o.way);
+            }
+        }
+        return out;
     }
 
     /** The open cell over the floor where a sound at {@code x, y, z} (from the mouth) is, for a strand to go to. */
@@ -367,7 +436,7 @@ public final class MainNests {
             double up = player.getY() - y;
             if (!player.isSpectator() && !player.isCreative()
                     && Math.hypot(player.getX() - x, player.getZ() - z) < GRAB + GRAB_ANGRY * anger
-                    && up < GRAB_UP + GRAB_UP_ANGRY * anger && up > -GRAB_DOWN) {
+                    && up < GRAB_UP + GRAB_UP_ANGRY * anger && up > -GRAB_DOWN && !taken(live, player)) {
                 if (closing(live)) {
                     clings(level, lair, nest, player, now);
                 } else {
@@ -378,6 +447,29 @@ public final class MainNests {
         }
     }
 
+    /** Whether a strand of {@code live}'s nests holds or clings to {@code player} already: no other takes them. */
+    private static boolean taken(WorldLairs.Live live, ServerPlayer player) {
+        for (Nest n : live.nests) {
+            if (n != null && (n.phase == MainNest.HOLD || n.phase == MainNest.CLING) && player.getUUID().equals(n.held)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Where the other strands of {@code nest}'s nest hang (or are taking to hang) whoever they hold: {x, z} each. */
+    private static List<double[]> hung(WorldLairs.Live live, Nest nest) {
+        List<double[]> out = new ArrayList<>();
+        for (int k = 0; k < MainNest.STRANDS; k++) {
+            Nest o = live.nests[nest.cave * MainNest.STRANDS + k];
+            if (o != nest && o.phase == MainNest.HOLD && o.drag != null && o.way != null) {
+                double[] p = o.way.point(o.drag.to);
+                out.add(new double[]{p[0], p[2]});
+            }
+        }
+        return out;
+    }
+
     /**
      * {@code nest}'s strand takes {@code player}: held where they stand (the root's modifiers: their own client stops
      * their walking and moves them along the film, {@link NestDrag}), the cave not woken yet.
@@ -385,7 +477,7 @@ public final class MainNests {
     static void grab(ServerLevel level, Lair lair, WorldLairs.Live live, Nest nest, ServerPlayer player, long now) {
         nest.held = player.getUUID();
         nest.holdAt = now;
-        nest.drag = new NestDrag(nest.tip, NestDrag.hangArc(nest.way, nest.at, nest.tip));
+        nest.drag = new NestDrag(nest.tip, NestDrag.hangArc(nest.way, nest.at, nest.tip, hung(live, nest)));
         nest.hits = 0;
         nest.haulAt = -1;
         nest.freeAt = -1;
@@ -398,10 +490,12 @@ public final class MainNests {
         level.playSound(null, lair.x + nest.at[0] + 0.5, lair.y + nest.at[1], lair.z + nest.at[2] + 0.5,
                 tremor.sound.TremorSounds.RUMBLE.get(), SoundSource.HOSTILE, 1.4F, 0.8F);
         phase(level, lair, nest, MainNest.HOLD, now);
-        Tremor.LOGGER.info("Lair #{}: the strand of cave {}'s main nest takes {} by the legs at {} {} {}: dragged {} blocks "
-                        + "to the nest over {} ticks, hung from tick {}", lair.id, nest.cave + 1, player.getGameProfile().getName(),
-                (int) Math.floor(player.getX()), (int) Math.floor(player.getY()), (int) Math.floor(player.getZ()),
-                String.format(Locale.ROOT, "%.1f", nest.drag.from - nest.drag.to), nest.drag.drag, nest.drag.hang());
+        double[] h = nest.way.point(nest.drag.to);
+        Tremor.LOGGER.info("Lair #{}: strand {} of cave {}'s main nest takes {} by the legs at {} {} {}: dragged {} blocks "
+                        + "to the nest over {} ticks, hung from tick {} at {} {}", lair.id, nest.which + 1, nest.cave + 1,
+                player.getGameProfile().getName(), (int) Math.floor(player.getX()), (int) Math.floor(player.getY()),
+                (int) Math.floor(player.getZ()), String.format(Locale.ROOT, "%.1f", nest.drag.from - nest.drag.to), nest.drag.drag,
+                nest.drag.hang(), String.format(Locale.ROOT, "%.1f", lair.x + h[0]), String.format(Locale.ROOT, "%.1f", lair.z + h[2]));
     }
 
     /** The share of their pace a player keeps while a strand clings to them ({@link MainNest#CLING_PACE}). */
@@ -431,8 +525,8 @@ public final class MainNests {
         level.playSound(null, lair.x + p[0], lair.y + p[1], lair.z + p[2], tremor.sound.TremorSounds.PULL.get(),
                 SoundSource.HOSTILE, 1.0F, 0.85F);
         phase(level, lair, nest, MainNest.CLING, now);
-        Tremor.LOGGER.info("Lair #{}: in its closing the strand of cave {}'s main nest clings to {}'s legs at {} {} {}",
-                lair.id, nest.cave + 1, player.getGameProfile().getName(), (int) Math.floor(player.getX()),
+        Tremor.LOGGER.info("Lair #{}: in its closing strand {} of cave {}'s main nest clings to {}'s legs at {} {} {}",
+                lair.id, nest.which + 1, nest.cave + 1, player.getGameProfile().getName(), (int) Math.floor(player.getX()),
                 (int) Math.floor(player.getY()), (int) Math.floor(player.getZ()));
     }
 
@@ -552,7 +646,7 @@ public final class MainNests {
             tremor.awakening.Root.grip(player, false);
             nest.held = null;
             nest.tip = 0;
-            nest.deafUntil = now + CUT_DEAF; // let them get up and away before it hears them again
+            nest.first.deafUntil = now + CUT_DEAF; // let them get up and away before it hears them again
             phase(level, lair, nest, MainNest.BACK, now);
             Tremor.LOGGER.info("Lair #{}: {} is free of cave {}'s main nest, {} ticks after they were hung", lair.id,
                     player.getGameProfile().getName(), nest.cave + 1, nest.freeAt - nest.holdAt - d.hang());
@@ -602,12 +696,12 @@ public final class MainNests {
     // ---- the strikes ----
 
     /**
-     * {@code player}'s client tells of a stroke at tentacle {@code k} of the nest of cave {@code cave} of the lair told
-     * as {@code id}: if it hangs someone (nobody free yet), the player is near and their last stroke counted
+     * {@code player}'s client tells of a stroke at tentacle {@code k} of strand {@code strand} of the nest of cave
+     * {@code cave} of the lair told as {@code id}: if it hangs someone (nobody free yet), the player is near and their last stroke counted
      * {@link NestDrag#GAP} ago, it takes the stroke ({@link NestDrag#strike}: shears, a sword or an axe cut fast); the
      * last tentacle through, the one hung drops ({@link NestDrag#DROP}).
      */
-    public static void strike(ServerPlayer player, int id, int cave, int k, float at) {
+    public static void strike(ServerPlayer player, int id, int cave, int strand, int k, float at) {
         ServerLevel level = player.serverLevel();
         long now = level.getGameTime();
         WorldLairs.Live live = null;
@@ -617,7 +711,9 @@ public final class MainNests {
             }
         }
         Lair lair = live == null || live.nests == null ? null : WorldLairs.lair(level, live.id);
-        Nest nest = lair == null || cave < 0 || cave >= live.nests.length ? null : live.nests[cave];
+        int i = cave * MainNest.STRANDS + strand;
+        Nest nest = lair == null || cave < 0 || strand < 0 || strand >= MainNest.STRANDS || i >= live.nests.length ? null
+                : live.nests[i];
         if (nest != null && k == NestDrag.HAUL) {
             haul(level, lair, nest, player, at, now);
             return;
@@ -700,7 +796,7 @@ public final class MainNests {
         nest.held = null;
         nest.tip = arc;
         anger(nest, ANGER_CUT + ANGER_FREE, now); // a strand of it cut and its catch gone
-        nest.deafUntil = now + CUT_DEAF; // as after a release: let them get up and away before it hears them again
+        nest.first.deafUntil = now + CUT_DEAF; // as after a release: let them get up and away before it hears them again
         phase(level, lair, nest, MainNest.BACK, now);
         WorldLairs.status(level, "worldlair: NEST HAUL CUT");
     }
@@ -767,7 +863,7 @@ public final class MainNests {
                 nest.cutEnd = (float) tip;
                 nest.cutAt = now;
                 anger(nest, ANGER_CUT, now);
-                nest.deafUntil = now + CUT_DEAF;
+                nest.first.deafUntil = now + CUT_DEAF;
                 if (nest.phase == MainNest.HOLD) {
                     letGo(level, lair, nest, player.getUUID().equals(nest.held) ? player
                             : level.getPlayerByUUID(nest.held) instanceof ServerPlayer p ? p : null, now);
@@ -796,8 +892,9 @@ public final class MainNests {
                 : nest.phase == MainNest.BACK ? (float) -MainNest.BACK_SPEED : 0;
         int held = (nest.phase == MainNest.HOLD || nest.phase == MainNest.CLING)
                 && level.getPlayerByUUID(nest.held) instanceof ServerPlayer p ? p.getId() : -1;
-        TremorNestPayload told = new TremorNestPayload(-1_000_000 - lair.id, nest.cave, nest.phase, (float) nest.tip, now,
-                rate, legs(nest), nest.cut, nest.cutEnd, nest.cutAt, held, nest.holdAt, nest.hits, nest.freeAt, nest.haulAt, (float) anger(nest, now));
+        TremorNestPayload told = new TremorNestPayload(-1_000_000 - lair.id, nest.cave, nest.which, nest.phase, (float) nest.tip,
+                now, rate, legs(nest), nest.cut, nest.cutEnd, nest.cutAt, held, nest.holdAt,
+                nest.drag == null ? -1 : (float) nest.drag.to, nest.hits, nest.freeAt, nest.haulAt, (float) anger(nest, now));
         for (ServerPlayer player : level.players()) {
             if (WorldLairs.about(lair, player.getX(), player.getZ(), WorldLairs.STAIN_TRACK)) {
                 PacketDistributor.sendToPlayer(player, told);

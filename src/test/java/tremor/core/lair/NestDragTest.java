@@ -43,6 +43,12 @@ class NestDragTest {
         assertTrue(Math.hypot(way.point(arc - NestStrand.STEP)[0] - 0.5, way.point(arc - NestStrand.STEP)[2] - 0.5)
                 < NestDrag.HANG_OFF, "the first such");
         assertEquals(0.8, NestDrag.hangArc(way, at, 0.8), 1e-9, "not out so far: where its tip is");
+        assertEquals(arc, NestDrag.hangArc(way, at, way.length(), java.util.List.of()), 1e-9, "nobody else hung: the same");
+        double[] other = {p[0], p[2] + 1}; // another body hung a block beside where it would hang
+        double apart = NestDrag.hangArc(way, at, way.length(), java.util.List.<double[]>of(other));
+        double[] q = way.point(apart);
+        assertTrue(apart > arc && Math.hypot(q[0] - other[0], q[2] - other[1]) >= NestDrag.APART, "hung apart from it");
+        assertTrue(Math.hypot(q[0] - 0.5, q[2] - 0.5) <= NestDrag.HANG_OFF + NestDrag.APART + 1e-9, "not far past");
     }
 
     @Test

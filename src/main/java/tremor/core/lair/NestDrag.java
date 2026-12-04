@@ -125,6 +125,40 @@ public final class NestDrag {
         return tip;
     }
 
+    /** Two bodies a nest's strands hang at once hang at least this far apart (blocks across), at most this much past {@link #HANG_OFF}. */
+    public static final double APART = 1.5;
+
+    /**
+     * The same, at least {@link #APART} across from each of {@code taken} (where the nest's other strands hang theirs,
+     * {x, z} as the way's points): the first such arc out to {@link #HANG_OFF} and {@link #APART} more from the nest's
+     * middle, else the one in that ring farthest from them; the tip if it is not out so far.
+     */
+    public static double hangArc(NestStrand.Way way, int[] at, double tip, java.util.List<double[]> taken) {
+        double best = -1, bestFar = -1;
+        for (double arc = 0; arc < tip; arc += NestStrand.STEP) {
+            double[] p = way.point(arc);
+            double off = Math.hypot(p[0] - at[0] - 0.5, p[2] - at[2] - 0.5);
+            if (off < HANG_OFF) {
+                continue;
+            }
+            if (off > HANG_OFF + APART) {
+                break;
+            }
+            double far = Double.MAX_VALUE;
+            for (double[] t : taken) {
+                far = Math.min(far, Math.hypot(p[0] - t[0], p[2] - t[1]));
+            }
+            if (far >= APART) {
+                return arc;
+            }
+            if (far > bestFar) {
+                bestFar = far;
+                best = arc;
+            }
+        }
+        return best >= 0 ? best : hangArc(way, at, tip);
+    }
+
     /**
      * The held player's own view rolled (degrees): upside down while their body hangs head down and the view is in their
      * eyes ({@code eyes}: how far, 0..1), eased in with the lift ({@code tilt}: degrees tipped back, head down at 180)

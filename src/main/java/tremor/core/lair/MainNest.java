@@ -86,14 +86,86 @@ public final class MainNest {
      * nest's middle): as the server has it and its clients draw it.
      */
     public static NestStrand.Way way(PathMap.Cells cells, int[] at, int[] legs, long seed) {
+        return way(cells, at, legs, seed, java.util.Set.of());
+    }
+
+    /** The same, never onto the cells {@code avoid} (those its nest's other strands lie by, {@link #avoid}) nor onto itself. */
+    public static NestStrand.Way way(PathMap.Cells cells, int[] at, int[] legs, long seed, java.util.Set<Long> avoid) {
         NestStrand.Way way = null;
         for (int k = 0; k + LEG - 1 < legs.length; k += LEG) {
-            int[] to = {legs[k], legs[k + 1], legs[k + 2]};
-            long s = SeedMix.of(seed, 0x1E6 + k / LEG * 4);
-            double feels = feels(legs[k + 5] / 100.0), most = Math.min(LONGEST, legs[k + 4] / 10.0);
-            way = way == null ? NestStrand.out(cells, at, to, most, s, feels) : way.then(cells, legs[k + 3], to, most, s, feels);
+            way = leg(way, cells, at, legs, k / LEG, seed, avoid);
         }
         return way;
+    }
+
+    /**
+     * {@code way} (null: none yet) on to its sound {@code n} of {@code legs}, never onto the cells {@code avoid} (its
+     * nest's other strands', {@link #avoid}) nor back onto its own way as it is kept, up to where it sets out from, but
+     * its last {@link #OWN_TIP} blocks: what the server and each client add when it is sent to one more, the way so far
+     * kept as it lay.
+     */
+    public static NestStrand.Way leg(NestStrand.Way way, PathMap.Cells cells, int[] at, int[] legs, int n, long seed,
+                                     java.util.Set<Long> avoid) {
+        int k = n * LEG;
+        int[] to = {legs[k], legs[k + 1], legs[k + 2]};
+        long s = SeedMix.of(seed, 0x1E6 + n * 4);
+        double feels = feels(legs[k + 5] / 100.0), most = Math.min(LONGEST, legs[k + 4] / 10.0);
+        if (way == null) {
+            return NestStrand.out(cells, at, to, most, s, feels, avoid);
+        }
+        java.util.Set<Long> keep = new java.util.HashSet<>(avoid);
+        keep.addAll(way.cells(at, FREE, OWN_TIP, legs[k + 3]));
+        return way.then(cells, legs[k + 3], to, most, s, feels, keep);
+    }
+
+    /**
+     * A nest puts out this many strands at once at most, each to its own sound (the owner, 2026-12-04: «а есть вариант 2-3
+     * корня лозы пускать если типа несколько звуков? чтоб могло сразу 2-3 людей хватать, но чтоб они не наслаивались»);
+     * a sound within {@link #NEAR} blocks of where one already out is going (the sound it was last sent to) sends that
+     * one on; one farther from them all sends another, while fewer are out ({@link #sent}).
+     */
+    public static final int STRANDS = 3;
+    public static final double NEAR = 5;
+    /** The cells round the nest's middle every strand comes out over (blocks), and those by a strand's own tip it goes on from. */
+    public static final double FREE = 1.6, OWN_TIP = 2;
+
+    /**
+     * Which of a nest's strands a sound sends ({@code far[k]}: how far the sound is from the one strand k was last sent
+     * to; {@code phases[k]}: what it does; {@code grown[k]}: how far it has grown back): the nearest one out within {@link #NEAR} of it, sent on; else, while fewer than {@link #STRANDS} are out,
+     * the one at rest grown back farthest (the first of those alike); else the nearest one out. One holding or clinging
+     * to someone goes nowhere; -1: all do.
+     */
+    public static int sent(double[] far, int[] phases, double[] grown) {
+        int out = -1, rest = -1;
+        for (int k = 0; k < phases.length; k++) {
+            if (phases[k] == REST) {
+                if (rest < 0 || grown[k] > grown[rest]) {
+                    rest = k;
+                }
+            } else if (phases[k] != HOLD && phases[k] != CLING && (out < 0 || far[k] < far[out])) {
+                out = k;
+            }
+        }
+        return out >= 0 && far[out] <= NEAR ? out : rest >= 0 ? rest : out;
+    }
+
+    /**
+     * The cells a strand of its nest at {@code at} must keep off as it is sent out or on: those the others lie by
+     * ({@code others}, their ways now): side by side at most, never on each other ({@link #leg} keeps it off itself).
+     */
+    public static java.util.Set<Long> avoid(int[] at, java.util.List<NestStrand.Way> others) {
+        java.util.Set<Long> out = new java.util.HashSet<>();
+        for (NestStrand.Way w : others) {
+            if (w != null) {
+                out.addAll(w.cells(at, FREE, 0));
+            }
+        }
+        return out;
+    }
+
+    /** The seed of strand {@code strand} of the main nest of cave {@code cave} (the first: the nest's own). */
+    public static long seed(long seed, int cave, int strand) {
+        return strand == 0 ? seed(seed, cave) : SeedMix.of(seed(seed, cave), 0x57A + strand);
     }
 
     /**
