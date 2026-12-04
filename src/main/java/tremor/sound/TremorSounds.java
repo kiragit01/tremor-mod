@@ -105,6 +105,9 @@ public final class TremorSounds {
     /** A small one mending the grip: flesh growing shut, wet. */
     public static final DeferredHolder<SoundEvent, SoundEvent> GRIP_MEND = register("block.tremor.lair_grip.mend");
 
+    /** A living lair's heart heard from far off, a dozen blocks off toward it (to one player: the far beat). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> FAR_BEAT = register("ambient.tremor.far_beat");
+
     public static void register(IEventBus modBus) {
         SOUNDS.register(modBus);
     }

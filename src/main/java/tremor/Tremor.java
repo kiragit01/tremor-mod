@@ -120,6 +120,7 @@ public final class Tremor {
         game.addListener(tremor.entity.Traps::onServerStopped);
         tremor.lair.WorldLairs.register(game);
         tremor.lair.LairGen.registerGame(game);
+        tremor.lair.FarBeat.register(game);
         game.addListener(tremor.hearing.Voices::onLevelTick);
         game.addListener(tremor.hearing.Voices::onPlayerLoggedIn);
         // Lowest priority, cancelled ones included: what matters is the final state of the world.

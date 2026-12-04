@@ -449,6 +449,7 @@
   "subtitles.tremor.sigh": "Земля вздыхает",
   "subtitles.tremor.rustle": "Земля шевелится",
   "subtitles.tremor.strike": "Удар из-под земли",
+  "subtitles.tremor.far_beat": "Далёкий стук из-под земли",
   "subtitles.tremor.pulse": "Что-то пульсирует",
   "subtitles.tremor.awaken": "Земля просыпается",
   "subtitles.tremor.release": "Земля отпускает",
@@ -655,6 +656,7 @@
   "tremor.configuration.worldLair.caches": "Карманов с тайником",
   "tremor.configuration.worldLair.cleansedDays": "После рейда без тварей рядом (дни)",
   "tremor.configuration.worldLair.cleansedDistance": "...в пределах (блоки)",
+  "tremor.configuration.worldLair.beatReach": "Далёкий стук логова слышен в пределах (блоки, 0 выкл.)",
   "tremor.configuration.worldLair.vineMending": "Экспериментально: восстановление логова из лозы",
   "tremor.lair.bar": "Сердце логова"
 }
