@@ -352,6 +352,9 @@ public final class ProbeTool {
                     tremor.client.lair.WorldLairClient.layVeinsAgain();
                     return "probe: the web over the faces' edges " + (what.endsWith("off") ? "off" : "on");
                 }
+                if (what.startsWith("hint-")) { // MOCK: the hints of what to strike and with what
+                    return tremor.client.lair.HintMock.dev(what.substring("hint-".length()));
+                }
                 if (what.startsWith("nestgrab-")) { // a camera standing still a few blocks off for the film of the vine's grab
                     return tremor.client.lair.NestHold.dev(what.substring("nestgrab-".length()));
                 }

@@ -30,6 +30,7 @@ public final class TremorClient {
         modBus.addListener(tremor.client.MarksCounter::onRegisterGuiLayers);
         modBus.addListener(tremor.client.hollow.cut.MembraneClient::onRegisterGuiLayers); // the hint at the seam
         modBus.addListener(tremor.client.depth.SkipButton::onRegisterGuiLayers);
+        modBus.addListener(tremor.client.lair.HintMock::onRegisterGuiLayers); // MOCK: the hints
         modBus.addListener(tremor.client.depth.SkipButton::onRegisterKeys);
         tremor.client.depth.SkipButton.init();
         modBus.addListener(tremor.client.DebugProbeHud::onRegisterGuiLayers);

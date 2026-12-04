@@ -1166,6 +1166,7 @@ public final class NestHold {
                     continue;
                 }
                 List<double[]> lumps = tentacle(known, nest, body, k, now), apart = cut ? new ArrayList<>() : null;
+                HintMock.tentacle(nest, k, lumps, now); // MOCK (hints): the probe call
                 for (int i = 0; i < lumps.size(); i++) {
                     double[] l = lumps.get(i);
                     double u = l[8], gash = Math.exp(-sq((u - 0.5) / 0.08));

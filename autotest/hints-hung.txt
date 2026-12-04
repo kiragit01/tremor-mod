@@ -1,0 +1,230 @@
+# MOCK (hints, proto/hints): hints in the mod's own style of what to strike and with what, at the tentacles that hang a
+# player (the owner, 2026-12-04: «нужно сделать иконку которая либо сразу показывает предметы которыми можно рубить ...
+# либо ближайший подходящий инструмент ... может вайба как в детройде когда тебе надо кликнуть быстрее»). The lair and
+# the grab of nestdrag-film.txt (seed 21, cave 1), the player with shears, the HUD on, effects.hints on. Three hangs cut
+# through, one a look (probe hint-a|b|c), filmed from the hung player's own eyes from the moment they are hung, the
+# tentacles turning them round to face them, every tick at /tick rate 4 (ga_, gb_, gc_; GIF at 100 ms a frame); a
+# fourth hang for the stills, the game frozen once they face them: own view (s_own_a|b|c, the crosshair on the middle
+# tentacle) and a friend's beside them (probe nestgrab-cam-other: s_friend_a|b|c; s_friend_c_hand with nothing carried
+# that cuts, probe hint-hand-on). Teleported in creative, so that the lair's sleepers do not hear the landing and
+# send small ones (they bit the player to death over four hangs, run 20261204-185753).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hints-hung.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 4 true
+config client:effects.hints true
+config client:effects.seamHint false
+hud on
+cmd give @s minecraft:shears
+view first
+log --- look A: hung, cutting all three tentacles (frames ga_, every tick at /tick rate 4)
+probe hint-a
+cmd kill @e[type=tremor:mini_tremor]
+cmd gamemode creative
+cmd tremor worldlair go nest 1 6
+wait 40
+cmd gamemode survival
+wait 40
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 1200 worldlair: NEST HOLD
+cmd kill @e[type=item]
+waitfor 600 worldlair: NEST HUNG
+cmd tick rate 4
+every 1 ga_
+wait 36
+probe nestgrab-aim-0
+wait 10
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+probe nestgrab-aim-1
+wait 10
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+probe nestgrab-aim-2
+wait 10
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+waitfor 60 worldlair: NEST FREE
+wait 24
+every 0 ga_
+cmd gamemode creative
+cmd tick rate 20
+waitfor 900 worldlair: NEST REST
+wait 40
+log --- look B: hung, cutting all three tentacles (frames gb_, every tick at /tick rate 4)
+probe hint-b
+cmd kill @e[type=tremor:mini_tremor]
+cmd gamemode creative
+cmd tremor worldlair go nest 1 6
+wait 40
+cmd gamemode survival
+wait 40
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 1200 worldlair: NEST HOLD
+cmd kill @e[type=item]
+waitfor 600 worldlair: NEST HUNG
+cmd tick rate 4
+every 1 gb_
+wait 36
+probe nestgrab-aim-0
+wait 10
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+probe nestgrab-aim-1
+wait 10
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+probe nestgrab-aim-2
+wait 10
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+waitfor 60 worldlair: NEST FREE
+wait 24
+every 0 gb_
+cmd gamemode creative
+cmd tick rate 20
+waitfor 900 worldlair: NEST REST
+wait 40
+log --- look C: hung, cutting all three tentacles (frames gc_, every tick at /tick rate 4)
+probe hint-c
+cmd kill @e[type=tremor:mini_tremor]
+cmd gamemode creative
+cmd tremor worldlair go nest 1 6
+wait 40
+cmd gamemode survival
+wait 40
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 1200 worldlair: NEST HOLD
+cmd kill @e[type=item]
+waitfor 600 worldlair: NEST HUNG
+cmd tick rate 4
+every 1 gc_
+wait 36
+probe nestgrab-aim-0
+wait 10
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+probe nestgrab-aim-1
+wait 10
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+probe nestgrab-aim-2
+wait 10
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+waitfor 60 worldlair: NEST FREE
+wait 24
+every 0 gc_
+cmd gamemode creative
+cmd tick rate 20
+waitfor 900 worldlair: NEST REST
+wait 40
+log --- stills: hung, the three looks, from their own eyes and a friend's beside them
+probe hint-a
+cmd kill @e[type=tremor:mini_tremor]
+cmd gamemode creative
+cmd tremor worldlair go nest 1 6
+wait 40
+cmd gamemode survival
+wait 40
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 1200 worldlair: NEST HOLD
+cmd kill @e[type=item]
+waitfor 600 worldlair: NEST HUNG
+wait 40
+probe nestgrab-aim-1
+wait 16
+cmd tick freeze
+wait 4
+screenshot s_own_a
+probe hint-b
+wait 3
+screenshot s_own_b
+probe hint-c
+wait 3
+screenshot s_own_c
+probe nestgrab-cam-other
+wait 8
+screenshot s_friend_c
+probe hint-hand-on
+wait 3
+screenshot s_friend_c_hand
+probe hint-hand-off
+probe hint-b
+wait 3
+screenshot s_friend_b
+probe hint-a
+wait 3
+screenshot s_friend_a
+probe nestgrab-cam-off
+wait 3
+cmd tick unfreeze
+quit

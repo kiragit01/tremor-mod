@@ -486,6 +486,37 @@ public final class MembraneClient {
             hintLeft = near.at(0, Math.min(near.high, 2) * 0.75);
             hintRight = near.at(near.wide, Math.min(near.high, 2) * 0.75);
         }
+        if (tremor.client.lair.HintMock.on()) { // MOCK (hints): the probe call
+            mockSeam(near, distance, seen, mc.level.getGameTime(), eye);
+        }
+    }
+
+    /**
+     * MOCK (hints): {@code near} told to the hints' mock: its side edges at the row a cut runs along (the cut's own, or
+     * the eyes' height), how far a cut from a side edge has come across and from which, how many full blows cross it.
+     */
+    private static void mockSeam(Shown near, double distance, boolean seen, long time, Vec3 eye) {
+        if (near == null) {
+            tremor.client.lair.HintMock.seam(-1, null, null, 0, -1, 0, distance, false);
+            return;
+        }
+        Membrane m = near.flesh;
+        float now = time - near.born;
+        int lo = Integer.MAX_VALUE, hi = -1, count = 0;
+        double rows = 0;
+        for (int i : m.cuts()) {
+            if (m.healAt(i) > now) {
+                lo = Math.min(lo, i % m.w);
+                hi = Math.max(hi, i % m.w);
+                rows += i / m.w;
+                count++;
+            }
+        }
+        double up = count > 0 ? (rows / count + 0.5) / Membrane.PIXELS : Mth.clamp(eye.y - near.corner.getY(), 0.4, near.high - 0.4);
+        int side = count == 0 ? -1 : lo <= Membrane.EDGE ? 0 : 1;
+        double through = count == 0 ? 0 : side == 0 ? (hi + 1.0) / m.w : (m.w - lo) / (double) m.w;
+        tremor.client.lair.HintMock.seam(near.id, near.at(0, up), near.at(near.wide, up), Math.min(1, through), side,
+                Mth.clamp(near.wide + 1, 2, 4), distance, seen);
     }
 
     /**
@@ -533,7 +564,7 @@ public final class MembraneClient {
     private static void renderHint(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         float alpha = HINT.alpha(delta.getGameTimeDeltaPartialTick(false));
-        if (alpha <= 0.02f || hintLeft == null || mc.options.hideGui) {
+        if (alpha <= 0.02f || hintLeft == null || mc.options.hideGui || tremor.client.lair.HintMock.on()) { // MOCK: its own
             return;
         }
         Vector4f left = onScreen(hintLeft, g), right = onScreen(hintRight, g);
