@@ -164,7 +164,6 @@ public final class DepthRenderer {
         popX = camX;
         popY = camY;
         popZ = camZ;
-        lightCache.clear();
         dents.clear();
         boxLight();
         funnel(t, seeLook);
@@ -342,7 +341,7 @@ public final class DepthRenderer {
                         }
                         continue;
                     }
-                    double sArc = Math.atan2(j + 0.5, k + 0.5) * DepthBody.RADIUS;
+                    double sArc = arc(j, k) * DepthBody.RADIUS;
                     dim *= DepthLook.mottle(i + 0.5, sArc);
                     double dent = nearFunnel ? dentOf(i, j, k) : 0;
                     int sm = slice[2][n], face = DepthBody.face(sm);
@@ -815,6 +814,19 @@ public final class DepthRenderer {
         return new Turned().set(to, pose.f(), pose.up(), pose.side());
     }
 
+    /** A place for {@link #world} where it runs for every copy drawn: no array made each time (the weak machine's
+     *  garbage collections). */
+    private static final double[] WORLD = new double[3];
+
+    /** {@link #world} into {@code into}. */
+    private static double[] world(double x, double y, double z, double[] into) {
+        double[] f = pose.f(), up = pose.up(), side = pose.side();
+        into[0] = camX + x * f[0] + y * up[0] + z * side[0];
+        into[1] = camY + x * f[1] + y * up[1] + z * side[1];
+        into[2] = camZ + x * f[2] + y * up[2] + z * side[2];
+        return into;
+    }
+
     /** The world position of a point given from the camera in the body's axes. */
     private static double[] world(double x, double y, double z) {
         double[] f = pose.f(), up = pose.up(), side = pose.side();
@@ -902,13 +914,13 @@ public final class DepthRenderer {
      * stepping.
      */
     private static int light(double x, double y, double z, int minBlock) {
-        double[] w = world(x, y, z);
+        double[] w = world(x, y, z, WORLD);
         // Eased along the world's axis the body slides along most.
         w[slideAxis] -= 0.5;
         int bx = (int) Math.floor(w[0]), by = (int) Math.floor(w[1]), bz = (int) Math.floor(w[2]);
         double fr = w[slideAxis] - Math.floor(w[slideAxis]);
-        int b0 = rawLight(blockBox, LightLayer.BLOCK, bx, by, bz), sky = rawLight(skyBox, LightLayer.SKY, bx, by, bz);
-        int b1 = rawLight(blockBox, LightLayer.BLOCK, bx + (slideAxis == 0 ? 1 : 0), by + (slideAxis == 1 ? 1 : 0),
+        int b0 = rawLight(false, bx, by, bz), sky = rawLight(true, bx, by, bz);
+        int b1 = rawLight(false, bx + (slideAxis == 0 ? 1 : 0), by + (slideAxis == 1 ? 1 : 0),
                 bz + (slideAxis == 2 ? 1 : 0));
         int block = (int) Math.round((b0 + (b1 - b0) * fr) * 16);
         // A film may light the take (DepthFilm, off in play).
@@ -1075,7 +1087,8 @@ public final class DepthRenderer {
             }
         }
         List<VertexList> world = DeformationRenderer.chaosPool(level);
-        for (int n = 0; n < WHIRL; n++) {
+        // Fewer blocks in the whirl on the lower qualities, each going its own way as on HIGH.
+        for (int n = 0, whirl = tremor.config.TremorConfig.CLIENT.pieces(WHIRL); n < whirl; n++) {
             whirlTumbles[n].advance(chase, dt * (0.4 + near));
             double f = whirlClock * (0.08 + 0.07 * unit(n, 0, 0, 40)) + unit(n, 0, 0, 41);
             int pass = (int) Math.floor(f), h = n * 1009 + pass;
@@ -1106,87 +1119,139 @@ public final class DepthRenderer {
 
     // ---- smooth light ----
 
-    /** This frame's scene time, and the block light by place, looked up once a frame. */
+    /** This frame's scene time. */
     private static double now;
-    private static final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap lightCache =
-            new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
 
     /**
-     * The block and sky light round the camera, each block's looked up once a frame into a box of bytes as wide as the
-     * usual sight and a little over, and read straight from there: every corner of the smooth skin eases eight blocks'
-     * light, a million times a frame, and through the map that was most of the creature's time. -1: not looked up yet
-     * this frame. Beyond the box the map serves the block light, and the sky's is looked up as it always was.
+     * The block and sky light round the camera, each block's looked up once a frame and read straight from there:
+     * every corner of the smooth skin eases eight blocks' light, a million times a frame. Kept by chunk section in a
+     * box of {@link #SECTIONS} sections a side round the camera (256 blocks), a section's bytes laid out when first
+     * asked for and emptied when first asked for in a later frame (-1: not looked up yet this frame). The box was 112
+     * blocks wide, the plain sight and a little over: under a shader pack's own fog the creature is drawn to twice the
+     * sight, and the light of its far half went through a map, a sixth of its whole time there (the owner, 2026-12-04,
+     * on the hide costing seven times more under Iris: «ого, можешь разобраться да»). Beyond the box the light is
+     * looked up as it always was.
      */
-    private static final int BOX = 112;
-    private static final byte[] blockBox = new byte[BOX * BOX * BOX], skyBox = new byte[BOX * BOX * BOX];
-    /** Where the boxes were filled this frame, to be emptied for the next: far cheaper than emptying them whole. */
-    private static int[] filled = new int[1 << 14];
-    private static int filledCount, boxX, boxY, boxZ, filmLight;
-    /** The creature drawn as before its frame-time pass ({@link DepthFilm#whole}), this frame. */
+    private static final int SECTIONS = 16;
+    private static final byte[][] blockLit = new byte[SECTIONS * SECTIONS * SECTIONS][],
+            skyLit = new byte[SECTIONS * SECTIONS * SECTIONS][];
+    /** The frame each section's bytes were last emptied in, and in which its darkness was last asked ({@link #dark}). */
+    private static final int[] blockAt = new int[SECTIONS * SECTIONS * SECTIONS],
+            skyAt = new int[SECTIONS * SECTIONS * SECTIONS], darkAt = new int[SECTIONS * SECTIONS * SECTIONS];
+    private static final boolean[] darkSection = new boolean[SECTIONS * SECTIONS * SECTIONS];
+    private static int lightFrame, boxX, boxY, boxZ, filmLight;
+    /**
+     * The creature drawn as before its frame-time passes ({@link DepthFilm#whole}), this frame: its light looked up block
+     * by block, its angles worked out anew and its dark copies lit corner by corner, as before this one too.
+     */
     private static boolean asBefore;
 
-    static {
-        java.util.Arrays.fill(blockBox, (byte) -1);
-        java.util.Arrays.fill(skyBox, (byte) -1);
-    }
-
-    /** Empties the light boxes and sets them round the camera for this frame. */
+    /** Sets the light box round the camera for this frame: what it holds from the last frame is stale. */
     private static void boxLight() {
-        for (int n = 0; n < filledCount; n++) {
-            blockBox[filled[n]] = -1;
-            skyBox[filled[n]] = -1;
-        }
-        filledCount = 0;
-        boxX = (int) Math.floor(camX) - BOX / 2;
-        boxY = (int) Math.floor(camY) - BOX / 2;
-        boxZ = (int) Math.floor(camZ) - BOX / 2;
+        lightFrame++;
+        boxX = ((int) Math.floor(camX) >> 4) - SECTIONS / 2;
+        boxY = ((int) Math.floor(camY) >> 4) - SECTIONS / 2;
+        boxZ = ((int) Math.floor(camZ) >> 4) - SECTIONS / 2;
         filmLight = DepthFilm.light;
         asBefore = DepthFilm.whole;
     }
 
-    /** Where block {@code (x, y, z)} lies in the light boxes, or -1 beyond them (or while drawn as before). */
+    /** Where the section of block {@code (x, y, z)} lies in the light box, or -1 beyond it. */
     private static int boxed(int x, int y, int z) {
-        int ix = x - boxX, iy = y - boxY, iz = z - boxZ;
-        return asBefore || (ix | iy | iz) < 0 || ix >= BOX || iy >= BOX || iz >= BOX ? -1 : (ix * BOX + iy) * BOX + iz;
+        int sx = (x >> 4) - boxX, sy = (y >> 4) - boxY, sz = (z >> 4) - boxZ;
+        return (sx | sy | sz) < 0 || sx >= SECTIONS || sy >= SECTIONS || sz >= SECTIONS ? -1
+                : (sx * SECTIONS + sy) * SECTIONS + sz;
     }
 
-    /** Looks up the light of {@code layer} at block {@code (x, y, z)}, place {@code at} of {@code box}, and keeps it. */
-    private static int fill(byte[] box, LightLayer layer, int at, int x, int y, int z) {
-        pos.set(x, y, z);
-        int v = level.getBrightness(layer, pos);
-        box[at] = (byte) v;
-        if (filledCount == filled.length) {
-            filled = java.util.Arrays.copyOf(filled, filledCount * 2);
-        }
-        filled[filledCount++] = at;
-        return v;
-    }
-
-    /** The light of {@code layer} at block {@code (x, y, z)} as the game has it this frame. */
-    private static int rawLight(byte[] box, LightLayer layer, int x, int y, int z) {
-        int at = boxed(x, y, z);
-        if (at < 0) {
+    /** The sky's light ({@code sky}) or the blocks' at block {@code (x, y, z)} as the game has it this frame. */
+    private static int rawLight(boolean sky, int x, int y, int z) {
+        LightLayer layer = sky ? LightLayer.SKY : LightLayer.BLOCK;
+        int s = asBefore ? -1 : boxed(x, y, z);
+        if (s < 0) {
             pos.set(x, y, z);
             return level.getBrightness(layer, pos);
         }
-        int v = box[at];
-        return v >= 0 ? v : fill(box, layer, at, x, y, z);
+        if (!sky && darkSection(x >> 4, y >> 4, z >> 4)) {
+            return 0; // a section with no block light: nothing to look up block by block
+        }
+        byte[][] lit = sky ? skyLit : blockLit;
+        int[] at = sky ? skyAt : blockAt;
+        byte[] bytes = lit[s];
+        if (bytes == null) {
+            bytes = lit[s] = new byte[16 * 16 * 16];
+            at[s] = lightFrame - 1;
+        }
+        if (at[s] != lightFrame) {
+            java.util.Arrays.fill(bytes, (byte) -1);
+            at[s] = lightFrame;
+        }
+        int i = (y & 15) << 8 | (z & 15) << 4 | x & 15;
+        int v = bytes[i];
+        if (v < 0) {
+            pos.set(x, y, z);
+            v = level.getBrightness(layer, pos);
+            bytes[i] = (byte) v;
+        }
+        return v;
     }
 
     private static int blockLight(int x, int y, int z) {
-        int at = boxed(x, y, z);
-        if (at >= 0) {
-            int v = blockBox[at];
-            return Math.max(v >= 0 ? v : fill(blockBox, LightLayer.BLOCK, at, x, y, z), filmLight);
+        return Math.max(rawLight(false, x, y, z), filmLight);
+    }
+
+    /** Whether section {@code (sx, sy, sz)} holds no block light this frame (one the game keeps no light for holds none). */
+    private static boolean darkSection(int sx, int sy, int sz) {
+        int s = boxed(sx << 4, sy << 4, sz << 4);
+        if (s >= 0 && darkAt[s] == lightFrame) {
+            return darkSection[s];
         }
-        long key = BlockPos.asLong(x, y, z);
-        int v = lightCache.getOrDefault(key, -1);
-        if (v < 0) {
-            pos.set(x, y, z);
-            v = Math.max(level.getBrightness(LightLayer.BLOCK, pos), tremor.core.depth.DepthFilm.light);
-            lightCache.put(key, v);
+        net.minecraft.world.level.chunk.DataLayer data = level.getLightEngine().getLayerListener(LightLayer.BLOCK)
+                .getDataLayerData(net.minecraft.core.SectionPos.of(sx, sy, sz));
+        boolean dark = data == null || data.isEmpty();
+        if (s >= 0) {
+            darkAt[s] = lightFrame;
+            darkSection[s] = dark;
         }
-        return v;
+        return dark;
+    }
+
+    /**
+     * How far from a copy's middle the points its corners are lit from may lie (blocks): a corner of its cube lies
+     * within the half diagonal (0.87) of the middle and is lit from half a block out along its face, all within the
+     * half diagonal of a cube of two (1.73), and a little over for a model's corner off the cube.
+     */
+    private static final double DARK_REACH = 2.1;
+    /** The shade {@link #CORNERS} gives a corner no light reaches. */
+    private static final float DARK_SHADE = (float) Math.min(1, 0.1 + 0.9 * 0.0 / DARK_BELOW);
+
+    /**
+     * Whether no block light reaches any block whose light the corners of the copy with its corner at {@code (x, y,
+     * z)} from the camera (in the body's axes) are eased from ({@link #blockAt}: the block under each point and the
+     * next along every axis): every section they lie in holds none. Then every corner is lit as {@link #CORNERS} lights
+     * one in the dark, and the copy is drawn so with no corner looked at: most of the hide lies beyond any light.
+     */
+    private static boolean dark(double x, double y, double z) {
+        if (filmLight > 0 || asBefore) {
+            return false;
+        }
+        double[] f = pose.f(), up = pose.up(), side = pose.side();
+        double mx = x + 0.5, my = y + 0.5, mz = z + 0.5;
+        double wx = camX + mx * f[0] + my * up[0] + mz * side[0] - 0.5,
+                wy = camY + mx * f[1] + my * up[1] + mz * side[1] - 0.5,
+                wz = camZ + mx * f[2] + my * up[2] + mz * side[2] - 0.5;
+        int x0 = (int) Math.floor(wx - DARK_REACH) >> 4, x1 = (int) Math.floor(wx + DARK_REACH) + 1 >> 4;
+        int y0 = (int) Math.floor(wy - DARK_REACH) >> 4, y1 = (int) Math.floor(wy + DARK_REACH) + 1 >> 4;
+        int z0 = (int) Math.floor(wz - DARK_REACH) >> 4, z1 = (int) Math.floor(wz + DARK_REACH) + 1 >> 4;
+        for (int sx = x0; sx <= x1; sx++) {
+            for (int sy = y0; sy <= y1; sy++) {
+                for (int sz = z0; sz <= z1; sz++) {
+                    if (!darkSection(sx, sy, sz)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
     }
 
     /**
@@ -1260,7 +1325,7 @@ public final class DepthRenderer {
         if (hidden < 0) {
             return;
         }
-        double[] w = world(x + 0.5, y + 0.5, z + 0.5);
+        double[] w = world(x + 0.5, y + 0.5, z + 0.5, WORLD);
         double light = Math.min(15, blockLight((int) Math.floor(w[0]), (int) Math.floor(w[1]), (int) Math.floor(w[2]))
                 * LIFT_LIGHT);
         float shade = (float) (dim * Math.min(1, 0.1 + 0.9 * light / DARK_BELOW));
@@ -1277,6 +1342,16 @@ public final class DepthRenderer {
                                    double dim) {
         hidden = unseen(x, y, z, hidden);
         if (hidden < 0) {
+            return;
+        }
+        if (dark(x, y, z)) {
+            // No light near it: each corner as CORNERS lights one in the dark, none of them looked at.
+            float shade = (float) dim * DARK_SHADE;
+            vertices += mesh.emitLit(out, (float) x, (float) y, (float) z, hidden, 0, shade);
+            if (holds(x, y, z)) {
+                vertices += mesh.emitInsideLit(out, (float) x, (float) y, (float) z, 0, shade);
+            }
+            copies++;
             return;
         }
         vertices += mesh.emitCorners(out, (float) x, (float) y, (float) z, hidden, CORNERS, (float) dim);
@@ -1364,26 +1439,52 @@ public final class DepthRenderer {
     /** {@link #dent} at the middle of cell {@code (i, j, k)}, worked out once a frame. */
     private static double dentOf(int i, int j, int k) {
         if (asBefore) {
-            return dent(i + 0.5, j + 0.5, k + 0.5);
+            return dent(i, j, k);
         }
         long key = (long) i << 20 | (long) (j + 512) << 10 | (k + 512);
         double v = dents.get(key);
         if (Double.isNaN(v)) {
-            v = dent(i + 0.5, j + 0.5, k + 0.5);
+            v = dent(i, j, k);
             dents.put(key, v);
         }
         return v;
     }
 
-    /** How far the hide at cell middle {@code (u, v, w)} is pushed in by the funnel (blocks; negative at its lip). */
-    private static double dent(double u, double v, double w) {
-        double turn = Math.IEEEremainder(Math.atan2(v, w) - funnelTheta, 2 * Math.PI) * DepthBody.RADIUS;
+    /** How far the hide at the middle of cell {@code (i, j, k)} is pushed in by the funnel (blocks; negative at its lip). */
+    private static double dent(int i, int j, int k) {
+        double u = i + 0.5;
+        double turn = Math.IEEEremainder(arc(j, k) - funnelTheta, 2 * Math.PI) * DepthBody.RADIUS;
         double r = Math.hypot(u - funnelU, turn);
         // Never a neat ring: its distance from the middle wavers with the way round it, slowly over time (the pit's
         // rings stay still: a step of them crossing a cell would jump).
         double round = Math.atan2(turn, u - funnelU);
         r *= 1 + 0.5 * (DepthLook.noise(1.6 * Math.cos(round) + now * 0.05, 1.6 * Math.sin(round) + 11) - 0.5);
         return DepthEyes.dent(r, funnelOpen, throat);
+    }
+
+    /** Cells across the body within this of its axis either way keep their angle round it ({@link #arc}). */
+    private static final int ARC = 160;
+    private static final double[] arcs = new double[4 * ARC * ARC];
+
+    static {
+        java.util.Arrays.fill(arcs, Double.NaN);
+    }
+
+    /**
+     * The angle round the body's axis of the middle of cell {@code (j, k)} across it, {@code atan2(j + 0.5, k + 0.5)},
+     * worked out once a cell and kept (NaN: not yet): asked for every cell drawn every frame, it was a tenth of the
+     * hide's time under a shader pack.
+     */
+    private static double arc(int j, int k) {
+        int a = j + ARC, b = k + ARC;
+        if (asBefore || (a | b) < 0 || a >= 2 * ARC || b >= 2 * ARC) {
+            return Math.atan2(j + 0.5, k + 0.5);
+        }
+        double v = arcs[a * 2 * ARC + b];
+        if (Double.isNaN(v)) {
+            v = arcs[a * 2 * ARC + b] = Math.atan2(j + 0.5, k + 0.5);
+        }
+        return v;
     }
 
     /** The light (packed) at a point of the body's space, as a copy there would take it. */

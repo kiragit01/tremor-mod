@@ -319,7 +319,9 @@ public final class LairVeins {
         for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
             if (known.level == mc.level && known.near(cam.x, cam.y, cam.z, FAR)) {
                 heart(out, m, mc.level, known, now, cam);
+                long grip = System.nanoTime();
                 LairGrip.draw(out, m, mc.level, known, now, cam);
+                tremor.client.render.RenderStats.part("lair tentacles", System.nanoTime() - grip);
             }
         }
         buffers.endBatch(RenderType.solid());

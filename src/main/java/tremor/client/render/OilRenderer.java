@@ -38,6 +38,15 @@ public final class OilRenderer {
 
     private static final double CELL_GROW = 0.35, CELL_DELAY = 0.5;
 
+    /**
+     * This frame's view, round the camera: a cell of the body wholly outside it is not drawn (the game would throw all
+     * of it away), and the cells of the body as a set, kept from frame to frame. The body fills the tunnels behind the
+     * pursuer, most of it out of sight of one running from it, and each of its cells was drawn whole every frame.
+     */
+    private static final org.joml.FrustumIntersection view = new org.joml.FrustumIntersection();
+    private static final org.joml.Matrix4f clip = new org.joml.Matrix4f();
+    private static final it.unimi.dsi.fastutil.longs.LongOpenHashSet inBody = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+
     private static ClientLevel bakedFor;
 
     /** The models' bake the oil's mesh was made after ({@link DepthClient#bakes}). */
@@ -101,7 +110,10 @@ public final class OilRenderer {
 
     /** Over every cell of oil, black: each swelling in after its own delay, and sinking away once left. */
     private static void cells(VertexConsumer out, long[] cells, Vec3 cam, double time) {
-        it.unimi.dsi.fastutil.longs.LongOpenHashSet inBody = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(cells);
+        inBody.clear();
+        for (long c : cells) {
+            inBody.add(c);
+        }
         for (long c : cells) {
             if (!cellSeen.containsKey(c)) {
                 cellSeen.put(c, time);
@@ -125,8 +137,13 @@ public final class OilRenderer {
             if (size <= 0.01) {
                 continue;
             }
-            BlockPos p = BlockPos.of(c);
-            black(out, p.getX() + 0.5 - cam.x, p.getY() + 0.5 - cam.y, p.getZ() + 0.5 - cam.z, (float) (-0.5 + 0.512 * size), c);
+            double x = BlockPos.getX(c) + 0.5 - cam.x, y = BlockPos.getY(c) + 0.5 - cam.y, z = BlockPos.getZ(c) + 0.5 - cam.z;
+            boolean asBefore = tremor.core.depth.DepthFilm.whole;
+            if (!asBefore && !view.testAab((float) x - 0.52f, (float) y - 0.52f, (float) z - 0.52f, (float) x + 0.52f,
+                    (float) y + 0.52f, (float) z + 0.52f)) {
+                continue;
+            }
+            black(out, x, y, z, (float) (-0.5 + 0.512 * size), c);
         }
     }
 
@@ -173,6 +190,7 @@ public final class OilRenderer {
         float pt = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         Vec3 cam = event.getCamera().getPosition();
         double time = (mc.level.getGameTime() + pt) / 20.0;
+        view.set(clip.set(event.getProjectionMatrix()).mul(event.getModelViewMatrix()));
         if (!oil.on() && oil.body().length > 0) {
             // No pursuer yet, but the oils barring crossings: their cells, black, swelling in and sinking away.
             if (bakedFor != mc.level || mass == null || bakedAt != DepthClient.bakes()) {
@@ -206,7 +224,9 @@ public final class OilRenderer {
                 before.z() + (oil.z() - before.z()) * pt);
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         VertexConsumer out = buffers.getBuffer(RenderType.solid());
+        long began = System.nanoTime();
         cells(out, oil.body(), cam, time);
+        RenderStats.part("oil cells", System.nanoTime() - began);
         // Its front: copies along its way behind the head and one a little ahead, each swelling and drawing in.
         Vec3 way = way();
         Vec3 across = way.cross(new Vec3(0, 1, 0));
@@ -229,13 +249,20 @@ public final class OilRenderer {
             float grow = (float) ((n == 0 ? -0.25 : n == 1 ? -0.17 : -0.1) + 0.04 * Math.sin(time * 4.4 + n * 3));
             black(out, at.x - cam.x, at.y - cam.y, at.z - cam.z, grow, 8 + n);
         }
+        long inked = System.nanoTime();
         dabs(out, oil.stains(), cam, head, (mc.level.getGameTime() + pt));
+        long drawn = System.nanoTime();
         buffers.endBatch(RenderType.solid());
+        RenderStats.part("oil ink", drawn - inked);
+        RenderStats.part("oil draw", System.nanoTime() - drawn);
     }
 
     /** One black copy of the oil, its middle at {@code (x, y, z)} from the camera, grown on every side by {@code grow}. */
-    /** The dabs are drawn over this long (seconds) before a block goes black, and only this near the camera. */
-    private static final double DAB_WINDOW = 1.2, DAB_NEAR = 14;
+    /**
+     * The dabs are drawn over this long (seconds) before a block goes black, and only this near the camera on HIGH (LOW
+     * and MEDIUM half and three quarters as near, a stain shrinking back over the last {@link #INK_EDGE} blocks of it).
+     */
+    private static final double DAB_WINDOW = 1.2, DAB_NEAR = 14, INK_EDGE = 2;
 
     /**
      * Every stain told of: the game tick its block goes black, and when it was first told of. Each is kept this many
@@ -262,6 +289,7 @@ public final class OilRenderer {
      * is inked.
      */
     private static void dabs(VertexConsumer out, long[] stains, Vec3 cam, Vec3 head, double ticks) {
+        long began = System.nanoTime();
         var level = Minecraft.getInstance().level;
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         java.util.List<tremor.core.depth.DepthOil.Ink> blots = new java.util.ArrayList<>();
@@ -270,6 +298,7 @@ public final class OilRenderer {
         var who = tremor.client.Subject.of(Minecraft.getInstance());
         Vec3 eye = who.getEyePosition(), look = who.getLookAngle();
         boolean uv = DepthClient.oil().uv();
+        double inkNear = tremor.config.TremorConfig.CLIENT.nearer(DAB_NEAR);
         for (int n = 0; n + 1 < stains.length; n += 2) {
             if (stains[n + 1] < 0) {
                 // A vein's trail, marked at tick -value.
@@ -308,15 +337,22 @@ public final class OilRenderer {
             // its time), so nothing comes at once.
             double span = Math.min(20 * DAB_WINDOW, due - stainSeen.get(key));
             double progress = span <= 0 ? 1 : 1 - (due - ticks) / span;
-            if (progress > 0 && cam.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) < DAB_NEAR * DAB_NEAR) {
-                tremor.core.depth.DepthLook.blots(p.getX(), p.getY(), p.getZ(), Math.min(1, progress), head.x, head.y,
-                            head.z, blots);
-                near.add(key);
-                if (progress < 1) {
-                    live.add(key);
+            double far2 = cam.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5);
+            if (progress > 0 && far2 < inkNear * inkNear) {
+                // LOW and MEDIUM ink the rock only half or three quarters as far (the owner, 2026-12-04: «меньшие
+                // визуалы»), a stain near the edge of that drawn as if less far on, so none is gone at once.
+                double edge = inkNear < DAB_NEAR ? Math.max(0, Math.min(1, (inkNear - Math.sqrt(far2)) / INK_EDGE)) : 1;
+                double grown = Math.min(1, progress) * edge * edge * (3 - 2 * edge);
+                if (grown > 0) {
+                    tremor.core.depth.DepthLook.blots(p.getX(), p.getY(), p.getZ(), grown, head.x, head.y, head.z, blots);
+                    near.add(key);
+                    if (progress < 1) {
+                        live.add(key);
+                    }
                 }
             }
         }
+        RenderStats.part("oil ink keep", System.nanoTime() - began);
         if (blots.isEmpty()) {
             ragged.clear();
             return;

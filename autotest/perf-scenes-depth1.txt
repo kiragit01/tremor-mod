@@ -1,0 +1,94 @@
+# perf (briefs/perf.md): what the Depth's first act costs to draw, every frame traced with each renderer's own time
+# (-Ptremor_autotest_frames=true: tremor-autotest/frames-*.csv, a section a stretch by the script's trace: logs), on HIGH
+# and then the same again on LOW: the creature coming up in the dark and its eye open (seed 5, as depth-eyefreeze.txt),
+# and the chase with its maw open behind the player on the route (seed 7, as perf-same.txt); a shot of each (q_*).
+# The film's pop counter off, as in play.
+# Run alone (mc-client.sh exclusive): bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=perf-scenes-depth1.txt
+#   -Ptremor_autotest_timeout=1800 -Ptremor_autotest_frames=true [-Ptremor_shaders=true] [-Ptremor_weak=true]
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd difficulty peaceful
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd tremor depth autopilot off
+cmd tremor depth film pops off
+hud off
+fps 260
+config client:render.quality HIGH
+cmd tremor depth seed 5
+cmd tremor depth enter
+waitfor 200 depth: VOID
+look 180 0
+waitfor 900 depth: APPROACH
+log --- trace: depth approach high
+waitfor 900 depth: STILL
+log --- trace: depth eye high
+wait 70
+screenshot q_depth_eye_high
+waitfor 900 depth: LEAVE
+log --- trace: end
+wait 60
+cmd tremor depth leave
+wait 80
+config client:render.quality LOW
+cmd tremor depth seed 5
+cmd tremor depth enter
+waitfor 200 depth: VOID
+look 180 0
+waitfor 900 depth: APPROACH
+log --- trace: depth approach low
+waitfor 900 depth: STILL
+log --- trace: depth eye low
+wait 70
+screenshot q_depth_eye_low
+waitfor 900 depth: LEAVE
+log --- trace: end
+wait 60
+cmd tremor depth leave
+wait 80
+config client:render.quality HIGH
+cmd tremor depth seed 7
+cmd tremor depth enter
+waitfor 200 depth: VOID
+waitchunks
+cmd item replace entity @s weapon.offhand with tremor:lamp
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd effect give @s minecraft:water_breathing 600 0 true
+wait 100
+lookat 4.2 110.9 15.0
+cmd tremor depth chase 0.00
+log --- trace: depth chase high
+wait 190
+screenshot q_depth_chase_high
+wait 40
+log --- trace: end
+cmd tremor depth leave
+wait 80
+config client:render.quality LOW
+cmd tremor depth seed 7
+cmd tremor depth enter
+waitfor 200 depth: VOID
+waitchunks
+cmd item replace entity @s weapon.offhand with tremor:lamp
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd effect give @s minecraft:water_breathing 600 0 true
+wait 100
+lookat 4.2 110.9 15.0
+cmd tremor depth chase 0.00
+log --- trace: depth chase low
+wait 190
+screenshot q_depth_chase_low
+wait 40
+log --- trace: end
+cmd tremor depth leave
+wait 80
+config client:render.quality HIGH
+quit

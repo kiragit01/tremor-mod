@@ -457,7 +457,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     /** The strands of {@code carpet} worked out anew: from each face of the blocks round its cell it lies on. */
     static Look look(Level level, VineCarpetBlockEntity carpet) {
         BlockState state = carpet.getBlockState();
-        int reach = tremor.config.TremorConfig.CLIENT.vineReach.get();
+        int reach = tremor.config.TremorConfig.CLIENT.vineStrands();
         Look look = new Look(carpet.version(), state, reach);
         BlockPos at = carpet.getBlockPos();
         BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
@@ -486,11 +486,21 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     @Override
     public void render(VineCarpetBlockEntity carpet, float partialTick, PoseStack pose, MultiBufferSource buffers,
                        int light, int overlay) {
+        if (tremor.client.render.RenderStats.traceParts == null) {
+            draw(carpet, partialTick, pose, buffers);
+            return;
+        }
+        long began = System.nanoTime(); // a dev frame trace's part (tremor.client.dev.FrameTrace)
+        draw(carpet, partialTick, pose, buffers);
+        tremor.client.render.RenderStats.part("vine carpets beat", System.nanoTime() - began);
+    }
+
+    private void draw(VineCarpetBlockEntity carpet, float partialTick, PoseStack pose, MultiBufferSource buffers) {
         Level level = carpet.getLevel();
         if (level == null) {
             return;
         }
-        Look look = looked(level, carpet, tremor.config.TremorConfig.CLIENT.vineReach.get());
+        Look look = looked(level, carpet, tremor.config.TremorConfig.CLIENT.vineStrands());
         if (look == null) {
             return; // its turn comes in a frame or two
         }
@@ -906,7 +916,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         if (!budgetLeft() || spent > 0) {
             return;
         }
-        int reach = tremor.config.TremorConfig.CLIENT.vineReach.get(), r = reach + 2;
+        int reach = tremor.config.TremorConfig.CLIENT.vineStrands(), r = reach + 2;
         for (VineCarpetBlockEntity c : LAID) {
             BlockPos p = c.getBlockPos();
             if (c.getLevel() == level && level.hasChunksAt(p.getX() - r, p.getZ() - r, p.getX() + r, p.getZ() + r)) {
@@ -1031,6 +1041,6 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     @Override
     public AABB getRenderBoundingBox(VineCarpetBlockEntity carpet) {
         return new AABB(carpet.getBlockPos()).inflate(1 + Math.max(VineTendrils.BRAID,
-                tremor.config.TremorConfig.CLIENT.vineReach.get()));
+                tremor.config.TremorConfig.CLIENT.vineStrands()));
     }
 }
