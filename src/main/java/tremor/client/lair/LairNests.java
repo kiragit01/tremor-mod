@@ -84,6 +84,20 @@ public final class LairNests {
         /** Its nest's heart as last told (its first strand's alone): its life of its whole at {@code heartAt}, healing so much a tick from then; when it was last struck. */
         double heart = Double.NaN, heartMost = tremor.core.lair.NestHeart.LIFE, heartHeals;
         long heartAt, heartStruck = Long.MIN_VALUE;
+        /**
+         * Its tulip's snakes as last told ({@link NestSnakes}; its first strand's alone): when it opened (Long.MIN_VALUE:
+         * shut) and when this client saw it shut, their strikes taken, when each strike began, at whom, when each last
+         * dodged; and as this client draws them: where each lunges (for which strike), which way each faces and when that
+         * was eased last, when it last saw each struck, for which opening it tore each cut one.
+         */
+        long opened = Long.MIN_VALUE, shutAt = Long.MIN_VALUE;
+        int snakeHits;
+        final long[] snakeAt = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE}, snakeDodge = {Long.MIN_VALUE, Long.MIN_VALUE,
+                Long.MIN_VALUE}, snakeToFor = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE}, snakeTorn = {Long.MIN_VALUE,
+                Long.MIN_VALUE, Long.MIN_VALUE};
+        final int[] snakeAim = {-1, -1, -1};
+        final double[][] snakeTo = new double[3][];
+        final double[] snakeFace = {Double.NaN, Double.NaN, Double.NaN}, snakeFaceAt = new double[3], snakeHitSeen = {-1, -1, -1};
 
         /** How much of its whole life its heart has now (1: whole). */
         double heartShare(double now) {
@@ -324,6 +338,20 @@ public final class LairNests {
         first.heartHeals = p.heals();
         first.heartAt = p.at();
         first.heartStruck = p.struck();
+        double now = level.getGameTime();
+        if (p.opened() == Long.MIN_VALUE && first.opened != Long.MIN_VALUE) {
+            first.shutAt = level.getGameTime(); // its snakes sink back into the cup from now
+        }
+        for (int s = 0; s < tremor.core.lair.NestSnake.SNAKES; s++) {
+            if (p.opened() == first.opened && tremor.core.lair.NestDrag.hits(p.snakeHits(), s) > tremor.core.lair.NestDrag.hits(first.snakeHits, s)) {
+                first.snakeHitSeen[s] = now;
+            }
+        }
+        first.opened = p.opened();
+        first.snakeHits = p.snakeHits();
+        System.arraycopy(p.snakeAt(), 0, first.snakeAt, 0, first.snakeAt.length);
+        System.arraycopy(p.snakeAim(), 0, first.snakeAim, 0, first.snakeAim.length);
+        System.arraycopy(p.snakeDodge(), 0, first.snakeDodge, 0, first.snakeDodge.length);
     }
 
     /** The tulip keeps the player off as far as its petals reach ({@link NestTulip.State#reach}) and this high (as {@link GripTouch}). */
@@ -495,6 +523,9 @@ public final class LairNests {
                 // Its strand and whoever it holds may lie out of sight of the clump (the camera on them alone).
                 quads += strand(out, level, known, nest, cam, fleshTex, pos, now);
                 quads += NestHold.draw(out, pose, level, known, nest, cam, now);
+                if (nest.which == 0 && far <= FAR) {
+                    quads += NestSnakes.draw(out, pose, level, known, nest, cam, now);
+                }
             }
         }
         // The texels' depth bias, as the web's and the knots'; the lumps share it.

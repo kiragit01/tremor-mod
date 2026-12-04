@@ -222,6 +222,11 @@ public final class NestHold {
     private static int turnLeft, turnHold;
     /** Probe aim-heart: the heart's middle (world), the look kept on it from the eye as it moves (a jump). */
     private static double[] heartLook;
+    /** Probe aim-snake: the snake the look is kept on as it moves. */
+    private static SnakeLook snakeLook;
+
+    private record SnakeLook(WorldLairClient.Known known, LairNests.Nest first, int i) {
+    }
     /** {@code probe nestgrab-body-}: the look's aim kept so far aside and toward the head of the held body's front (degrees). */
     private static double[] bodyLook;
     /** {@code probe nestgrab-aim-haul}: for so many ticks more the look kept on the strand hauling someone else. */
@@ -627,9 +632,16 @@ public final class NestHold {
         if (heartLook != null && turn != null && mc.player != null) {
             turn = angles(sight(mc)[0], heartLook);
         }
+        if (snakeLook != null && turn != null && mc.player != null && mc.level != null) {
+            List<double[]> lumps = NestSnakes.lumps(mc.level, snakeLook.known(), snakeLook.first(), snakeLook.i(), mc.level.getGameTime());
+            if (!lumps.isEmpty()) {
+                turn = angles(sight(mc)[0], lumps.get(lumps.size() * 3 / 4));
+            }
+        }
         if (turn == null) {
             bodyLook = null;
             heartLook = null;
+            snakeLook = null;
         }
         if (haulAim > 0 && mc.player != null && mc.level != null) { // probe aim-haul: kept on it 1.6 blocks from the legs
             haulAim--;
@@ -645,11 +657,12 @@ public final class NestHold {
             double k = turnLeft > 0 ? 1.0 / turnLeft-- : 0;
             mc.player.setYRot((float) (mc.player.getYRot() + (k > 0 ? dy * k : Mth.clamp(dy, -8, 8))));
             mc.player.setXRot((float) (mc.player.getXRot() + (k > 0 ? dp * k : Mth.clamp(dp, -8, 8))));
-            if (turnLeft <= 0 && (bodyLook == null && heartLook == null && Math.abs(dy) < 0.5 && Math.abs(dp) < 0.5
-                    || turnHold-- <= 0)) {
+            if (turnLeft <= 0 && (bodyLook == null && heartLook == null && snakeLook == null && Math.abs(dy) < 0.5
+                    && Math.abs(dp) < 0.5 || turnHold-- <= 0)) {
                 turn = null;
                 bodyLook = null;
                 heartLook = null;
+                snakeLook = null;
             }
         }
         int m = mode(mc);
@@ -1055,6 +1068,11 @@ public final class NestHold {
                     if (t >= 0 && t <= reach && (heart == null || t < heart.distance)) {
                         heart = new Aim(known, nest, NestDrag.HEART, t, 0);
                     }
+                    // Its snakes, by anyone.
+                    double[] snake = NestSnakes.aim(mc.level, known, nest, eye, look, reach, now);
+                    if (snake != null && (best == null || snake[1] < best.distance)) {
+                        best = new Aim(known, nest, NestDrag.SNAKE + (int) snake[0], snake[1], 0);
+                    }
                 }
                 if (nest != null && nest.phase == MainNest.CLING && nest.way != null && mc.level.getEntity(nest.held) != null) {
                     Entity c = mc.level.getEntity(nest.held);
@@ -1124,7 +1142,7 @@ public final class NestHold {
     }
 
     /** How far along the line from {@code eye} the way of {@code look} (of unit length) it meets a ball; -1: never. */
-    private static double along(Vec3 eye, Vec3 look, double x, double y, double z, double r) {
+    static double along(Vec3 eye, Vec3 look, double x, double y, double z, double r) {
         double ox = eye.x - x, oy = eye.y - y, oz = eye.z - z;
         double b = ox * look.x + oy * look.y + oz * look.z, c = ox * ox + oy * oy + oz * oz - r * r, disc = b * b - c;
         if (disc < 0) {
@@ -1619,6 +1637,38 @@ public final class NestHold {
         UNCLUNG.put(nest, new double[]{e.getId(), now});
     }
 
+    /** A lump of {@code look} (0 flesh, 1 darker, 2 lit) at {@code l} ({x, y, z, size, yaw, tilt, spin}), {@code size} big. Quads. */
+    static int lump(VertexConsumer out, PoseStack pose, ClientLevel level, double[] l, double size, int look, Vec3 cam) {
+        BlockState state = look == 2 ? TremorBlocks.LAIR_VEIN.get().defaultBlockState().setValue(tremor.block.LairVeinBlock.PULSE, 1)
+                : look == 1 ? TremorBlocks.LAIR_GRIP.get().defaultBlockState() : TremorBlocks.LAIR_VEIN.get().defaultBlockState();
+        return size <= 0.01 ? 0 : lump(out, pose, level, LUMP_CELL, Minecraft.getInstance().getBlockRenderer(), l, size, state, cam);
+    }
+
+    private static final BlockPos.MutableBlockPos LUMP_CELL = new BlockPos.MutableBlockPos();
+
+    /**
+     * Snake {@code i} of the tulip of {@code first} cut through, its lumps {@code lumps} as drawn now: torn at the cut into
+     * two limp pieces as a tentacle is, the one on its root held there, the head's falling free; both dry and die away.
+     */
+    static void tearSnake(WorldLairClient.Known known, LairNests.Nest first, int i, List<double[]> lumps, double now) {
+        int cut = 0;
+        while (cut < lumps.size() && lumps.get(cut)[8] < 0.5) {
+            cut++;
+        }
+        List<double[]> root = new ArrayList<>(), head = new ArrayList<>();
+        for (int j = 0; j < lumps.size(); j++) {
+            double[] l = lumps.get(j);
+            double[] piece = {l[0], l[1], l[2], l[3], l[4], l[5], l[6], l[7] > 0 ? 1 : 0, l[8]};
+            (j < cut ? root : head).add(piece);
+        }
+        if (root.size() >= 2) {
+            ROPES.add(new Rope(known, first, NestDrag.SNAKE + i, -1, false, root, now));
+        }
+        if (head.size() >= 2) {
+            ROPES.add(new Rope(known, first, NestDrag.SNAKE + i, -1, true, head, now)); // nobody holds it: it falls at once
+        }
+    }
+
     private static double[] world(Pose body, double[] l) {
         double[] p = body.at(l[0], l[1], l[2]);
         return new double[]{p[0], p[1], p[2], l[3], l[4], l[5], l[6], l[7]};
@@ -2011,6 +2061,7 @@ public final class NestHold {
             return "probe: no player";
         }
         heartLook = null;
+        snakeLook = null;
         if (what.equals("cam-off")) {
             watch = null;
             return "probe: the player's own view";
@@ -2057,6 +2108,56 @@ public final class NestHold {
             turnLeft = 4;
             turnHold = 16;
             return String.format(java.util.Locale.ROOT, "probe: the look turned to the heart at %.1f %.1f %.1f", best[0], best[1], best[2]);
+        }
+        if (what.startsWith("aim-snake")) { // the look turned to snake n of the nearest open tulip (aim-snake: the one striking, else the first up; aim-snake-near: the nearest)
+            double now = mc.level.getGameTime();
+            for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
+                LairNests.Nest[] nests = LairNests.cached(known);
+                for (int c = 0; nests != null && c < nests.length; c += MainNest.STRANDS) {
+                    LairNests.Nest first = nests[c];
+                    if (first == null || first.opened == Long.MIN_VALUE) {
+                        continue;
+                    }
+                    String which = what.length() > 10 ? what.substring(10) : "";
+                    int pick = which.isEmpty() || which.equals("near") ? -1 : Integer.parseInt(which);
+                    double nearest = Double.MAX_VALUE;
+                    for (int i = 0; which.equals("near") && i < tremor.core.lair.NestSnake.SNAKES; i++) {
+                        List<double[]> lumps = NestSnakes.cut(first, i) ? List.of() : NestSnakes.lumps(mc.level, known, first, i, now);
+                        if (!lumps.isEmpty()) {
+                            double[] h = lumps.get(lumps.size() - 1);
+                            double d = p.distanceToSqr(h[0], h[1], h[2]);
+                            if (d < nearest) {
+                                nearest = d;
+                                pick = i;
+                            }
+                        }
+                    }
+                    for (int i = 0; pick < 0 && i < tremor.core.lair.NestSnake.SNAKES; i++) {
+                        if (!NestSnakes.cut(first, i) && first.snakeAt[i] != Long.MIN_VALUE) {
+                            pick = i;
+                        }
+                    }
+                    for (int i = 0; pick < 0 && i < tremor.core.lair.NestSnake.SNAKES; i++) {
+                        if (!NestSnakes.cut(first, i)) {
+                            pick = i;
+                        }
+                    }
+                    if (pick < 0) {
+                        continue;
+                    }
+                    List<double[]> lumps = NestSnakes.lumps(mc.level, known, first, pick, now);
+                    if (lumps.isEmpty()) {
+                        continue;
+                    }
+                    double[] l = lumps.get(lumps.size() * 3 / 4);
+                    turn = angles(sight(mc)[0], l);
+                    snakeLook = new SnakeLook(known, first, pick); // kept on it as it sways and strikes
+                    turnLeft = 3;
+                    turnHold = 16;
+                    return String.format(java.util.Locale.ROOT, "probe: the look turned to snake %d at %.1f %.1f %.1f", pick, l[0], l[1], l[2]);
+                }
+            }
+            return "probe: no snake up";
         }
         if (what.startsWith("fov-")) { // the field of view slider, for stills at 70, 90, 110
             mc.options.fov().set(Integer.parseInt(what.substring(4)));

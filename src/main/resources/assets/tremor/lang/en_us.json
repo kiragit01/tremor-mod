@@ -643,6 +643,8 @@
   "entity.tremor.mini_tremor": "Tick",
   "death.attack.tremor.miniBite": "%1$s was bitten by a tick",
   "death.attack.tremor.miniBite.player": "%1$s was bitten by a tick while fighting %2$s",
+  "death.attack.tremor.nestLash": "%1$s was lashed by a nest's tentacle",
+  "death.attack.tremor.nestLash.player": "%1$s was lashed by a nest's tentacle while fighting %2$s",
   "death.attack.tremor.floorBite": "%1$s stepped into a mouth in the floor",
   "death.attack.tremor.floorBite.player": "%1$s stepped into a mouth in the floor while fighting %2$s",
   "tremor.configuration.worldLair": "Lairs in the world",

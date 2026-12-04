@@ -3974,7 +3974,11 @@ public final class WorldLairs {
                                 .executes(WorldLairs::nestAnger)))
                         // For tests: cave n's main nest's heart at so much of its whole life.
                         .then(Commands.literal("heart").then(Commands.argument("percent", IntegerArgumentType.integer(0, 100))
-                                .executes(WorldLairs::nestHeart)))))
+                                .executes(WorldLairs::nestHeart)))
+                        // For tests: cave n's main nest deaf for so many ticks, its strands as they are (a filmed player by
+                        // its cup is not taken while its snakes are filmed).
+                        .then(Commands.literal("deaf").then(Commands.argument("ticks", IntegerArgumentType.integer(0, 72000))
+                                .executes(WorldLairs::nestDeaf)))))
                 .then(Commands.literal("raid").executes(WorldLairs::raidCommand))
                 .then(Commands.literal("crack").executes(WorldLairs::crackCommand))
                 .then(Commands.literal("skip").executes(ctx -> skip(ctx, 1))
@@ -4382,6 +4386,23 @@ public final class WorldLairs {
             return 0;
         }
         ctx.getSource().sendSuccess(() -> Component.literal("Cave " + n + "'s main nest's heart at " + percent + "%"), false);
+        return 1;
+    }
+
+    /** For tests: the main nest of cave n of the nearest lair deaf for so many ticks (MainNests#deaf). */
+    private static int nestDeaf(CommandContext<CommandSourceStack> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        Lair[] lair = new Lair[1];
+        Live live = nearestLive(ctx, player, lair);
+        if (live == null) {
+            return 0;
+        }
+        int n = IntegerArgumentType.getInteger(ctx, "n"), ticks = IntegerArgumentType.getInteger(ctx, "ticks");
+        if (!MainNests.deaf(player.serverLevel(), lair[0], live, n - 1, ticks)) {
+            ctx.getSource().sendFailure(Component.literal("No main nest in cave " + n));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal("Cave " + n + "'s main nest deaf for " + ticks + " ticks"), false);
         return 1;
     }
 
