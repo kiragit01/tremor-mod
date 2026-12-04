@@ -1,0 +1,70 @@
+# fixes7, the owner 2026-12-04 («нууу, если шанс редкий наверное пусть будет»): the lair of vine-scrape.txt (seed 21) won at once;
+# its seed gives a shard to one of its caches still standing: the log says "won, a shard in its cache at ...".
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=shard-cache.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule keepInventory true
+cmd gamerule randomTickSpeed 0
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd effect give @s minecraft:night_vision infinite 0 true
+hud off
+log --- l: alive, the shears take nothing
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tp @s 543.5 101 608.5
+wait 40
+cmd item replace entity @s weapon.mainhand with minecraft:shears
+lookat 544.5 99 609.5
+hold use 2
+wait 5
+lookat 544.8 99 608.2
+hold use 2
+wait 5
+screenshot l_alive
+cmd clear @s tremor:lair_vine 0
+log --- won at once
+cmd item replace entity @s weapon.mainhand with minecraft:air
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 99
+waitfor 1200 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 5
+cmd tp @s 538.5 101 598.5
+wait 600
+cmd clear @s
+cmd tremor worldlair list
+cmd tremor worldlair clear
+quit
