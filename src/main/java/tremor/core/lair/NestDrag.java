@@ -123,47 +123,80 @@ public final class NestDrag {
     }
 
     /**
-     * Lying on its back, a body is this long from its feet to its hands over its head (blocks); its head dips at most
-     * this far (degrees) toward lower ground behind it, and it rises at most this far over higher ground.
+     * Lying on its back, a body is this long from its feet to its hands over its head (blocks) and rests on the edge
+     * under its middle, about this far along it; its head dips at most this far (degrees) toward lower ground behind it,
+     * and it rises at most this far over higher ground.
      */
-    public static final double LYING = 2.2, DIP = 30, RISE = 75;
+    public static final double LYING = 2.0, MIDDLE = 0.9, DIP = 15, RISE = 60;
 
     /**
-     * The slope (degrees, head up) of a body lying on its back along {@code way} behind its feet at {@code arc}, so it
-     * lies on the ground under it instead of all at its feet's height: up over a step behind the feet, resting on the
-     * step's edge (or leaning on its face if it does not reach over it); its head dipping toward lower ground beyond an
-     * edge near the feet. Near the feet an edge counts less and less (the legs give way there), so the slope comes and
-     * goes smoothly as the body slides over block edges; all of the way's own heights, the same on every client. The
-     * owner, 2026-12-03: «пока щупальца тащит к гнезду, то верхняя половину игрока может проваливаться в блоки ... было бы
-     * круто если бы тело слегка адаптировалось под рельеф».
+     * How a body lying on its back along {@code way} behind its feet at {@code arc} lies on the ground under it instead
+     * of all at its feet's height: {slope (degrees, head up), raise (blocks, its feet off their floor)}. As a straight
+     * plank would: on the highest ground under it, resting on the edge under its middle. Dragged feet first off a step,
+     * it stays lying on top with its feet out over the edge until its middle passes the edge; then it tips, feet down
+     * onto the floor, head and shoulders on the step, and flattens as it slides on; with lower ground behind its feet
+     * its head dips a little. Taken about the middle and over half a block of the slide, so it tips over an edge, never
+     * jerks; the very top of the head may touch a step's face as it slides off; all of the way's own heights, the same on
+     * every client. The owner, 2026-12-03: «пока щупальца тащит к гнезду, то верхняя половину игрока может проваливаться
+     * в блоки ... было бы круто если бы тело слегка адаптировалось под рельеф».
      */
-    public static double slope(NestStrand.Way way, double arc) {
-        double sum = 0;
-        for (int j = -2; j <= 2; j++) { // over half a block of the slide, so an edge met tips it, never jerks it
-            sum += lying(way, arc + 0.12 * j);
+    public static double[] lying(NestStrand.Way way, double arc) {
+        double slope = 0, raise = 0;
+        for (int j = -2; j <= 2; j++) {
+            double[] l = lyingAt(way, arc + 0.12 * j);
+            slope += l[0] / 5;
+            raise += l[1] / 5;
         }
-        return sum / 5;
+        return new double[]{slope, raise};
     }
 
-    /** {@link #slope} as the body lies at {@code arc} alone. */
-    private static double lying(NestStrand.Way way, double arc) {
+    /** {@link #lying} as the body lies at {@code arc} alone. */
+    private static double[] lyingAt(NestStrand.Way way, double arc) {
         double[] f = way.along(arc);
-        double best = -DIP;
-        for (double s = 0.05; s < LYING + 4; s += 0.05) {
+        double[] hs = new double[128], ys = new double[128];
+        int n = 1; // the feet's own floor, at 0, 0
+        for (double s = 0.05; s < LYING + 4 && n < hs.length; s += 0.05) {
             double[] p = way.along(arc + s);
             double h = Math.hypot(p[0] - f[0], p[2] - f[2]), dy = p[1] - f[1];
             if (h >= LYING) {
                 break;
             }
-            double up = Math.toDegrees(Math.atan2(dy, h));
             if (dy > 0) {
-                up = Math.min(up, Math.toDegrees(Math.acos(h / LYING))); // reaching no farther, it leans on the step's face
+                dy *= 1 - smooth((h - LYING + 0.4) / 0.4); // the very top eased, so it slides off a step, never drops
             }
-            // An edge counts less near the feet (the legs give way) and near the hands (they slide up it first).
-            double w = smooth((h - 0.2) / 0.4) * (1 - smooth((h - LYING + 0.6) / 0.6));
-            best = Math.max(best, -DIP + (up + DIP) * w);
+            int i = n++;
+            for (; i > 1 && (hs[i - 1] > h || hs[i - 1] == h && ys[i - 1] > dy); i--) { // by distance: the way may wind
+                hs[i] = hs[i - 1];
+                ys[i] = ys[i - 1];
+            }
+            hs[i] = h;
+            ys[i] = dy;
         }
-        return Math.min(RISE, best);
+        int m = 0; // the ground's upper hull, what a plank lying on it touches (in place: m <= i)
+        for (int i = 0; i < n; i++) {
+            while (m >= 2 && (hs[m - 1] - hs[m - 2]) * (ys[i] - ys[m - 2]) - (ys[m - 1] - ys[m - 2]) * (hs[i] - hs[m - 2]) >= 0) {
+                m--;
+            }
+            hs[m] = hs[i];
+            ys[m++] = ys[i];
+        }
+        if (m < 2) {
+            return new double[]{0, 0};
+        }
+        double angle = 0;
+        for (int c = 0; c < 9; c++) { // the hull's edges under its middle
+            double at = MIDDLE - 0.4 + 0.1 * c;
+            int k = 1;
+            while (k < m - 1 && hs[k] < at) {
+                k++;
+            }
+            angle += Math.toDegrees(Math.atan2(ys[k] - ys[k - 1], hs[k] - hs[k - 1])) / 9;
+        }
+        double slope = Math.max(-DIP, Math.min(RISE, angle)), tan = Math.tan(Math.toRadians(slope)), raise = 0;
+        for (int i = 0; i < m; i++) {
+            raise = Math.max(raise, ys[i] - hs[i] * tan); // on the ground under it, never in it
+        }
+        return new double[]{slope, raise};
     }
 
     private static double smooth(double x) {

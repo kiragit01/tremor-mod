@@ -104,21 +104,37 @@ class NestDragTest {
     }
 
     @Test
-    void lyingTheBodyRisesOverAStepBehindItsFeetSmoothlyAndLiesFlatElsewhere() {
+    void lyingTheBodyStaysOnAStepTillItsMiddlePassesTheEdgeThenTipsOntoItsFeetNeverIntoTheStep() {
         PathMap.Cells open = (x, y, z) -> y >= (x >= 5 ? 101 : 100); // a step up a block, 5 out from the nest
         int[] at = {0, 100, 0};
         NestStrand.Way way = NestStrand.out(open, at, new int[]{11, 101, 0}, 30, 3);
-        assertEquals(0, NestDrag.slope(way, 1.0), 1e-9, "flat ground, the step far behind");
-        double most = 0, last = NestDrag.slope(way, 0.5);
+        double[] flat = NestDrag.lying(way, 1.0);
+        assertEquals(0, flat[0], 1e-9, "flat ground, the step far behind");
+        assertEquals(0, flat[1], 1e-9);
+        double most = 0;
+        double[] last = NestDrag.lying(way, 0.5);
         for (double arc = 0.5; arc < way.length() - 3; arc += 0.05) {
-            double slope = NestDrag.slope(way, arc);
-            assertTrue(slope >= -NestDrag.DIP && slope <= NestDrag.RISE, slope + " at " + arc);
-            assertTrue(Math.abs(slope - last) < 6, "a twentieth of a block slides it by " + (slope - last) + " at " + arc);
-            if (way.along(arc)[1] < 100.5) {
-                most = Math.max(most, slope); // the feet on the lower floor, the step behind them
+            double[] l = NestDrag.lying(way, arc), f = way.along(arc);
+            assertTrue(l[0] >= -NestDrag.DIP && l[0] <= NestDrag.RISE && l[1] >= 0, l[0] + ", " + l[1] + " at " + arc);
+            assertTrue(Math.abs(l[0] - last[0]) < 6 && Math.abs(l[1] - last[1]) < 0.1,
+                    "a twentieth of a block jerks it at " + arc + ": " + last[0] + ", " + last[1] + " to " + l[0] + ", " + l[1]);
+            double tan = Math.tan(Math.toRadians(l[0]));
+            for (double s = 0.05; s < 4; s += 0.05) { // on the ground, never in it (but the very top of the head)
+                double[] p = way.along(arc + s);
+                double h = Math.hypot(p[0] - f[0], p[2] - f[2]);
+                if (h > (NestDrag.LYING - 0.4) * Math.cos(Math.toRadians(l[0]))) {
+                    break;
+                }
+                assertTrue(p[1] - f[1] - l[1] - h * tan < 0.1, "into the step by " + (p[1] - f[1] - l[1] - h * tan) + " at " + arc);
             }
-            last = slope;
+            if (f[1] < 100.5) {
+                most = Math.max(most, l[0]); // the feet on the lower floor, the step behind them
+            }
+            last = l;
         }
-        assertTrue(most > 25, "up over the step: " + most);
+        assertTrue(most > 25 && most < 55, "tipped onto its feet over the step, never standing: " + most);
+        double[] tipped = NestDrag.lying(way, 3.2), onTop = NestDrag.lying(way, 5.2);
+        assertTrue(tipped[0] > 25 && tipped[1] < 0.05, "feet on the floor, head on the step: " + tipped[0] + ", " + tipped[1]);
+        assertTrue(Math.abs(onTop[0]) < 10 && onTop[1] > 0.3, "feet sliding down the step's face, lying on top: " + onTop[0] + ", " + onTop[1]);
     }
 }
