@@ -123,46 +123,55 @@ public final class NestDrag {
     }
 
     /**
-     * Lying on its back, a body is this long from its feet to its hands over its head (blocks) and rests on the edge
-     * under its middle, about this far along it; its head dips at most this far (degrees) toward lower ground behind it,
-     * and it rises at most this far over higher ground.
+     * Lying on its back, a body is this long from its feet to its hips, its legs, and from its hips to its hands over
+     * its head, its trunk (blocks). The trunk rests on the edge under its middle, about {@link #TRUNK_MIDDLE} along it,
+     * rising at most {@link #RISE} (degrees) over a step behind it and dipping at most {@link #DIP} toward lower ground;
+     * the legs droop off an edge over {@link #DROOP} of the slide, as they would fall, and rise onto a step at once.
      */
-    public static final double LYING = 2.0, MIDDLE = 0.9, DIP = 15, RISE = 60;
+    public static final double LEGS = 0.70, TRUNK = 1.30, TRUNK_MIDDLE = 0.55, DIP = 15, RISE = 40, DROOP = 0.35;
 
     /**
-     * How a body lying on its back along {@code way} behind its feet at {@code arc} lies on the ground under it instead
-     * of all at its feet's height: {slope (degrees, head up), raise (blocks, its feet off their floor)}. As a straight
-     * plank would: on the highest ground under it, resting on the edge under its middle. Dragged feet first off a step,
-     * it stays lying on top with its feet out over the edge until its middle passes the edge; then it tips, feet down
-     * onto the floor, head and shoulders on the step, and flattens as it slides on; with lower ground behind its feet
-     * its head dips a little. Taken about the middle and over half a block of the slide, so it tips over an edge, never
-     * jerks; the very top of the head may touch a step's face as it slides off; all of the way's own heights, the same on
-     * every client. The owner, 2026-12-03: «пока щупальца тащит к гнезду, то верхняя половину игрока может проваливаться
-     * в блоки ... было бы круто если бы тело слегка адаптировалось под рельеф».
+     * How a body lying on its back, dragged feet first along {@code way} with its feet at {@code arc}, lies on the
+     * ground under it instead of at its feet's height: {its trunk's slope (degrees, head up), how far its hips are raised
+     * off the way's floor under them (blocks), how far its legs are turned at the hips toward the floor from the trunk's
+     * line (degrees; less than none: up)}, its hips {@link #LEGS} along the way behind its feet. The trunk lies as a
+     * straight plank would on the highest ground under it, resting on the edge under its middle; the legs lie on what is
+     * ahead of the hips or hang. Dragged off a step the legs hang down over its edge while the trunk still lies on the
+     * step, its hips at the edge; then the trunk slides off after them, the hips going down in front of the step and the
+     * trunk on its edge (at most {@link #RISE}), the legs on the floor. Up a step the legs rise onto it first and the
+     * trunk follows over the edge, its head dipping a little over the lower ground. Never in the ground but for the very
+     * top of the head sliding off a step's face; eased over each edge, of the way's own heights, the same on every
+     * client. The owner, 2026-12-03: «пока щупальца тащит к гнезду, то верхняя половину игрока может проваливаться в
+     * блоки ... было бы круто если бы тело слегка адаптировалось под рельеф»; 2026-12-04: «игрок ещё взлетает на
+     * перепадах высот», «ну и в обратную сторону тоже может, типа ноги выше на блок а тело ниже. учитывать это.»
      */
     public static double[] lying(NestStrand.Way way, double arc) {
-        double slope = 0, raise = 0;
-        for (int j = -2; j <= 2; j++) {
-            double[] l = lyingAt(way, arc + 0.12 * j);
-            slope += l[0] / 5;
-            raise += l[1] / 5;
+        double hips = arc + LEGS, slope = 0, raise = 0;
+        for (int j = -2; j <= 2; j++) { // over half a block of the slide, so an edge met tips it, never jerks it
+            double[] t = trunk(way, hips + 0.12 * j);
+            slope += t[0] / 5;
+            raise += t[1] / 5;
         }
-        return new double[]{slope, raise};
+        double droop = 0;
+        for (int j = 0; j < 8; j++) { // as the hips were a moment ago: off an edge no faster than legs would fall
+            droop += legs(way, hips + DROOP * j / 7, raise) / 8;
+        }
+        return new double[]{slope, raise, Math.min(legs(way, hips, raise), droop) - slope};
     }
 
-    /** {@link #lying} as the body lies at {@code arc} alone. */
-    private static double[] lyingAt(NestStrand.Way way, double arc) {
+    /** The trunk's {slope, raise} with its hips at {@code arc} alone: a plank on the upper hull of the ground behind them. */
+    private static double[] trunk(NestStrand.Way way, double arc) {
         double[] f = way.along(arc);
-        double[] hs = new double[128], ys = new double[128];
-        int n = 1; // the feet's own floor, at 0, 0
-        for (double s = 0.05; s < LYING + 4 && n < hs.length; s += 0.05) {
+        double[] hs = new double[96], ys = new double[96];
+        int n = 1; // the hips' own floor, at 0, 0
+        for (double s = 0.05; s < TRUNK + 4 && n < hs.length; s += 0.05) {
             double[] p = way.along(arc + s);
             double h = Math.hypot(p[0] - f[0], p[2] - f[2]), dy = p[1] - f[1];
-            if (h >= LYING) {
+            if (h >= TRUNK) {
                 break;
             }
             if (dy > 0) {
-                dy *= 1 - smooth((h - LYING + 0.4) / 0.4); // the very top eased, so it slides off a step, never drops
+                dy *= 1 - smooth((h - TRUNK + 0.4) / 0.4); // the very top eased, so it slides off a step, never drops
             }
             int i = n++;
             for (; i > 1 && (hs[i - 1] > h || hs[i - 1] == h && ys[i - 1] > dy); i--) { // by distance: the way may wind
@@ -184,19 +193,69 @@ public final class NestDrag {
             return new double[]{0, 0};
         }
         double angle = 0;
-        for (int c = 0; c < 9; c++) { // the hull's edges under its middle
-            double at = MIDDLE - 0.4 + 0.1 * c;
+        for (int c = 0; c < 7; c++) { // the hull's edges under its middle
+            double at = TRUNK_MIDDLE - 0.3 + 0.1 * c;
             int k = 1;
             while (k < m - 1 && hs[k] < at) {
                 k++;
             }
-            angle += Math.toDegrees(Math.atan2(ys[k] - ys[k - 1], hs[k] - hs[k - 1])) / 9;
+            angle += Math.toDegrees(Math.atan2(ys[k] - ys[k - 1], hs[k] - hs[k - 1])) / 7;
         }
         double slope = Math.max(-DIP, Math.min(RISE, angle)), tan = Math.tan(Math.toRadians(slope)), raise = 0;
         for (int i = 0; i < m; i++) {
             raise = Math.max(raise, ys[i] - hs[i] * tan); // on the ground under it, never in it
         }
         return new double[]{slope, raise};
+    }
+
+    /**
+     * The angle (degrees down from level toward the feet; less than none: up) of the legs from hips raised {@code raise}
+     * over the way's floor at {@code hips}: as far down as they go before they touch what is ahead of them within their
+     * length, at most straight down; up as far as a step in their way makes them.
+     */
+    private static double legs(NestStrand.Way way, double hips, double raise) {
+        double[] h = way.along(hips), fs = new double[32], gs = new double[32];
+        int n = 0;
+        for (double s = 0.05; s < LEGS + 0.6 && n < fs.length; s += 0.05) {
+            double[] p = way.along(hips - s);
+            double f = Math.hypot(p[0] - h[0], p[2] - h[2]);
+            if (f > LEGS + 0.06) {
+                break;
+            }
+            fs[n] = f;
+            gs[n++] = p[1] - h[1] - raise;
+        }
+        double lo = -88;
+        for (double a = 88; a > -88; a -= 4) {
+            if (clears(fs, gs, n, a)) {
+                lo = a;
+                break;
+            }
+        }
+        double hi = Math.min(88, lo + 4);
+        for (int i = 0; i < 4 && hi > lo; i++) {
+            double mid = (lo + hi) / 2;
+            if (clears(fs, gs, n, mid)) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        return lo;
+    }
+
+    /** Whether legs at {@code angle} from the hips keep out of the ground ahead ({@code fs} on from the hips, {@code gs} up). */
+    private static boolean clears(double[] fs, double[] gs, int n, double angle) {
+        double r = Math.toRadians(angle), reach = LEGS * Math.cos(r), tan = Math.tan(r), end = -LEGS * Math.sin(r);
+        for (int i = 0; i < n; i++) {
+            if (fs[i] < 0.03) {
+                continue; // the step's face the hips are against: the legs lie along it
+            }
+            if (fs[i] <= reach ? -fs[i] * tan < gs[i] - 0.01 : fs[i] <= reach + 0.06 && end < gs[i] - 0.01) {
+                return false; // the legs through the ground there, or their end on it
+            }
+        }
+        return true;
     }
 
     private static double smooth(double x) {

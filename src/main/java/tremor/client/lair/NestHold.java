@@ -130,7 +130,7 @@ public final class NestHold {
      * Its head: how far turned to look where the player looks (head down), that turn and nod (radians); the time of its
      * strike's swing (0..1, 0: none), taken from the model's own; both done once a body.
      */
-    private static float headDown, headYaw, headPitch, swing;
+    private static float headDown, headYaw, headPitch, swing, legsBend;
     private static boolean done;
     /** The body drawn is the player's own seen from their eyes in the film: its hands and what they hold not drawn. */
     private static boolean handsAway;
@@ -138,25 +138,35 @@ public final class NestHold {
     private static final Map<Integer, double[]> SPINS = new HashMap<>();
 
     /**
-     * A body's pose: its feet (world), its facing (degrees, as a body's yaw), how far it is tipped back (degrees:
-     * standing 0, on its back 90, head down 180), its swaying (radians about the world's x and z).
+     * A body's pose: its feet as they would be with its legs straight (world), its facing (degrees, as a body's yaw),
+     * how far it is tipped back (degrees: standing 0, on its back 90, head down 180), its swaying (radians about the
+     * world's x and z), how far its legs are turned at the hips toward its back (degrees; less than none: its front).
      */
-    record Pose(double x, double y, double z, double yaw, double tilt, double swayX, double swayZ) {
+    record Pose(double x, double y, double z, double yaw, double tilt, double swayX, double swayZ, double bend) {
+        Pose(double x, double y, double z, double yaw, double tilt, double swayX, double swayZ) {
+            this(x, y, z, yaw, tilt, swayX, swayZ, 0);
+        }
+
         Quaternionf turn() {
             return new Quaternionf().rotateZ((float) swayZ).rotateX((float) swayX)
                     .rotateY((float) Math.toRadians(180 - yaw)).rotateX((float) Math.toRadians(tilt));
         }
 
-        /** A point of the body (x across, y up from the feet, z back) in the world. */
+        /** A point of the body (x across, y up from the feet, z back) in the world, the legs' as they are turned. */
         double[] at(double lx, double ly, double lz) {
+            if (ly < NestDrag.LEGS && bend != 0) { // below the hips: the legs, turned there
+                double b = Math.toRadians(-bend), dy = ly - NestDrag.LEGS, c = Math.cos(b), s = Math.sin(b);
+                ly = NestDrag.LEGS + dy * c - lz * s;
+                lz = dy * s + lz * c;
+            }
             Vector3f v = turn().transform(new Vector3f((float) lx, (float) ly, (float) lz));
             return new double[]{x + v.x, y + v.y, z + v.z};
         }
     }
 
-    /** One the strand let go of before the end: the pose it had at client time {@code at}. */
-    private record Release(WorldLairClient.Known known, LairNests.Nest nest, int entity, double lift, double yaw,
-                           double tilt, double swayX, double swayZ, double at) {
+    /** One the strand let go of before the end: the pose it had, off the player's own place, at client time {@code at}. */
+    private record Release(WorldLairClient.Known known, LairNests.Nest nest, int entity, double dx, double lift, double dz,
+                           double yaw, double tilt, double swayX, double swayZ, double bend, double at) {
     }
 
     private static final Map<Integer, Release> RELEASED = new HashMap<>();
@@ -240,7 +250,8 @@ public final class NestHold {
             return;
         }
         Pose p = pose(known, nest, e, now, 1, false);
-        RELEASED.put(e.getId(), new Release(known, nest, e.getId(), p.y - e.getY(), p.yaw, p.tilt, p.swayX, p.swayZ, now));
+        RELEASED.put(e.getId(), new Release(known, nest, e.getId(), p.x - e.getX(), p.y - e.getY(), p.z - e.getZ(), p.yaw,
+                p.tilt, p.swayX, p.swayZ, p.bend, now));
     }
 
     private static Release released(int id, double now) {
@@ -295,7 +306,7 @@ public final class NestHold {
         double t = now - nest.holdAt;
         double way = wayYaw(known, nest, d.arc(Math.min(t, d.end())));
         double yaw = own + Mth.wrapDegrees(way - own) * smooth(t / (NestDrag.COIL + NestDrag.FALL)) + spin;
-        double tilt, lift;
+        double tilt, lift, bend = 0;
         double hung = nest.freeAt >= 0 ? Math.min(now, nest.freeAt) : now;
         double sway = smooth((hung - nest.holdAt - d.hang()) / 20.0);
         if (nest.freeAt >= 0 && now >= nest.freeAt) {
@@ -321,23 +332,44 @@ public final class NestHold {
                 yaw += turn;
                 yaw += Mth.wrapDegrees(own - yaw) * k; // standing, it faces as the game has it once the film ends
             }
-        } else if (t < d.end() + NestDrag.GROW) { // lying on the ground under it, over a step behind the feet
+        } else if (t < d.end() + NestDrag.GROW) {
+            // From standing where they are, onto their back on the way's own ground, bent at the hips over a step: the
+            // player's own place does not show (a hop up a step or a fall off one is theirs; the body lies on the ground).
             double k = smooth((t - d.off()) / NestDrag.FALL);
-            double[] l = NestDrag.lying(nest.way, d.arc(Math.min(t, d.end())));
-            tilt = (90 - l[0]) * k;
-            lift = (BACK + l[1]) * k;
-        } else {
+            Pose l = lying(known, nest, d.arc(Math.min(t, d.end())), yaw);
+            x += (l.x - x) * k;
+            y += (l.y - y) * k;
+            z += (l.z - z) * k;
+            tilt = l.tilt * k;
+            bend = l.bend * k;
+            lift = 0;
+        } else { // lifted head down from lying, the legs straight again, up to where they hang over their own place
             double k = smooth((t - d.end() - NestDrag.GROW) / NestDrag.LIFT);
-            double[] l = NestDrag.lying(nest.way, d.to);
-            tilt = 90 - l[0] * (1 - k) + 90 * k;
-            lift = BACK + l[1] * (1 - k) + (NestDrag.FEET_UP - BACK) * k;
+            Pose l = lying(known, nest, d.to, yaw);
+            x = l.x + (x - l.x) * k;
+            z = l.z + (z - l.z) * k;
+            y = l.y + (y + NestDrag.FEET_UP - l.y) * k;
+            tilt = l.tilt + (180 - l.tilt) * k;
+            bend = l.bend * (1 - k);
+            lift = 0;
         }
         if (!alive) {
             sway = 0;
         }
         lift += 0.03 * sway * Math.sin(2 * Math.PI * t / 33);
         return new Pose(x, y + lift, z, yaw, tilt, 0.06 * sway * Math.sin(2 * Math.PI * t / 41),
-                0.045 * sway * Math.sin(2 * Math.PI * t / 57 + 1.3));
+                0.045 * sway * Math.sin(2 * Math.PI * t / 57 + 1.3), bend);
+    }
+
+    /**
+     * The body lying dragged with its feet {@code arc} along the way, facing {@code yaw}: its hips {@link NestDrag#LEGS}
+     * behind on the way, its trunk and legs on the way's ground there ({@link NestDrag#lying}).
+     */
+    private static Pose lying(WorldLairClient.Known known, LairNests.Nest nest, double arc, double yaw) {
+        double[] l = NestDrag.lying(nest.way, arc), h = nest.way.along(arc + NestDrag.LEGS);
+        double s = Math.toRadians(l[0]), out = NestDrag.LEGS * Math.cos(s), y = Math.toRadians(yaw);
+        return new Pose(known.x + h[0] - Math.sin(y) * out, known.y + h[1] + BACK + l[1] - NestDrag.LEGS * Math.sin(s),
+                known.z + h[2] + Math.cos(y) * out, yaw, 90 - l[0], 0, 0, l[2]);
     }
 
     /** The pose of {@code e} if a nest holds it or let go of it a moment ago; null else. */
@@ -352,8 +384,9 @@ public final class NestHold {
         }
         double k = 1 - smooth((now - r.at) / RELEASE);
         double own = e instanceof LivingEntity l ? Mth.rotLerp(pt, l.yBodyRotO, l.yBodyRot) : e.getYRot();
-        return new Pose(Mth.lerp(pt, e.xo, e.getX()), Mth.lerp(pt, e.yo, e.getY()) + r.lift * k, Mth.lerp(pt, e.zo, e.getZ()),
-                own + Mth.wrapDegrees(r.yaw - own) * k, r.tilt * k, alive ? r.swayX * k : 0, alive ? r.swayZ * k : 0);
+        return new Pose(Mth.lerp(pt, e.xo, e.getX()) + r.dx * k, Mth.lerp(pt, e.yo, e.getY()) + r.lift * k,
+                Mth.lerp(pt, e.zo, e.getZ()) + r.dz * k, own + Mth.wrapDegrees(r.yaw - own) * k, r.tilt * k,
+                alive ? r.swayX * k : 0, alive ? r.swayZ * k : 0, r.bend * k);
     }
 
     /** Hold the body: the film's pose instead of vanilla's standing, its legs still and together. */
@@ -382,6 +415,7 @@ public final class NestHold {
         // The arms go over the head as the body falls onto its back (hung head down, they dangle to the floor) and come
         // down as it stands up.
         armsUp = (float) (Math.min(p.tilt, 90) / 90);
+        legsBend = (float) Math.toRadians(p.bend);
         handsAway = e == mc.player && mode == FILM && mc.options.getCameraType().isFirstPerson();
         if (armsUp > 0 || handsAway) {
             armsOf = e.getId();
@@ -422,6 +456,8 @@ public final class NestHold {
             model.attackTime = 0;
             model.head.yRot = Mth.lerp(headDown, model.head.yRot, headYaw);
             model.head.xRot = Mth.lerp(headDown, model.head.xRot, headPitch);
+            model.rightLeg.xRot += legsBend; // turned at the hips over a step (the pants follow them)
+            model.leftLeg.xRot += legsBend;
         }
         boolean right = side == HumanoidArm.RIGHT;
         ModelPart arm = right ? model.rightArm : model.leftArm;
@@ -719,8 +755,8 @@ public final class NestHold {
         if (r == null) {
             return null;
         }
-        double k = 1 - smooth((at - r.at) / RELEASE);
-        return new Pose(p.getX(), p.getY(), p.getZ(), own + Mth.wrapDegrees(r.yaw - own) * k, r.tilt * k, 0, 0);
+        double k = 1 - smooth((at - r.at) / RELEASE); // standing up as it was let go: its turn to their own is not carried
+        return new Pose(p.getX(), p.getY(), p.getZ(), r.yaw, r.tilt * k, 0, 0, r.bend * k);
     }
 
     /**
@@ -1462,7 +1498,8 @@ public final class NestHold {
     /**
      * {@code probe nestgrab-cam-other}: from now on the view stands still a few blocks aside of the way between the
      * player and the nearest main nest, at a standing player's eyes, looking at the player (as another player there
-     * would see them: the body drawn as others see it); {@code cam-off} back to the player's own; {@code aim-k} their look
+     * would see them: the body drawn as others see it); {@code cam-at-x,y,z} the same from just there (world);
+     * {@code cam-off} back to the player's own; {@code aim-k} their look
      * turned to tentacle k; {@code look-yaw,pitch} turned by so much more (degrees), as a mouse would.
      */
     public static String dev(String what) {
@@ -1495,8 +1532,13 @@ public final class NestHold {
             turnHold = 0;
             return "probe: the look turned by " + by[0] + ", " + by[1];
         }
+        if (what.startsWith("cam-at-")) { // a still camera just there (world), side on to a step
+            String[] at = what.substring(7).split(",");
+            watch = new double[]{Double.parseDouble(at[0]), Double.parseDouble(at[1]), Double.parseDouble(at[2])};
+            return "probe: the film watched from " + what.substring(7);
+        }
         if (!what.equals("cam-other")) {
-            throw new IllegalArgumentException("nestgrab-cam-other|cam-off|aim-k|look-yaw,pitch");
+            throw new IllegalArgumentException("nestgrab-cam-other|cam-at-x,y,z|cam-off|aim-k|look-yaw,pitch");
         }
         double[] best = null;
         for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
