@@ -1,6 +1,5 @@
 package tremor.core.shape;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -27,10 +26,12 @@ public final class NestStrand {
     /**
      * How sharply it turns toward where it heads (radians a block: softly, so it takes a turn wide, past and back), how
      * much it wanders (radians a block); it heads for the farthest cell of the walker's way it sees over the floor, at
-     * most this far (blocks), swung to the side as much as this (blocks) as the floor there leaves room. The owner, 2026-12-04: «Щупальца чтоб не так
-     * шаблоно по блокам передвигались когда куда-то тянутся, можно ли сделать тоже хаотичность или чёт такое».
+     * most this far (blocks), swung to the side as much as this (blocks) as the floor there leaves room; up or down a
+     * step's face it turns straight up or down it this sharply (radians a block), to its edge, as a walker climbs. The
+     * owner, 2026-12-04: «Щупальца чтоб не так шаблоно по блокам передвигались когда куда-то тянутся, можно ли сделать
+     * тоже хаотичность или чёт такое».
      */
-    static final double STEER = 2.8, WANDER = 2.6, AHEAD = 3.0, SWING = 0.7;
+    static final double STEER = 2.8, WANDER = 2.6, AHEAD = 3.0, SWING = 0.7, CLIMB = 12;
     /** Its way is searched this far from where it sets out at most (blocks either way), over so many cells. */
     static final int REACH = 26, CELLS = 6000;
     /** A cell of its way is passed once the strand is this near it (blocks, across). */
@@ -239,8 +240,12 @@ public final class NestStrand {
                     : aside(open, cells.get(aimAt), w, avoid, feels * SWING * Math.max(-1, Math.min(1,
                     1.6 * PerlinNoise.noise(s * 0.3 + phase, phase * 0.53, 2.9))));
             VineTendrils.Walker was = avoid.isEmpty() ? null : w.copy();
-            w.steer(aim[0] - w.px, aim[1] - w.py, aim[2] - w.pz, STEER * (2 - feels) * STEP); // angrier, straighter
-            w.turn(feels * WANDER * STEP * PerlinNoise.noise(s * 0.9 + phase, phase * 0.29, 7.7));
+            if (w.side > 1 && Math.abs(c[1] - w.py) > 0.02) {
+                w.steer(0, c[1] > w.py ? 1 : -1, 0, CLIMB * STEP); // up or down a step's face to its edge, as a walker climbs
+            } else {
+                w.steer(aim[0] - w.px, aim[1] - w.py, aim[2] - w.pz, STEER * (2 - feels) * STEP); // angrier, straighter
+                w.turn(feels * WANDER * STEP * PerlinNoise.noise(s * 0.9 + phase, phase * 0.29, 7.7));
+            }
             w.move(open, STEP);
             for (int tries = 0; was != null && tries < 3 && avoid.contains(key(w.bx + WebTexels.DX[w.side],
                     w.by + WebTexels.DY[w.side], w.bz + WebTexels.DZ[w.side])); tries++) {
@@ -255,7 +260,12 @@ public final class NestStrand {
 
     /** Whether the walker is this near the middle of the floor of cell {@code c} across, and on about its level. */
     private static boolean near(int[] c, VineTendrils.Walker w, double far) {
-        return far(c, w) < far && Math.abs(c[1] - w.py) < 1.2;
+        return far(c, w) < far && level(c, w);
+    }
+
+    /** Whether the walker is about on cell {@code c}'s level: a cell under it only once down at it (a dip is gone into, never stepped over). */
+    private static boolean level(int[] c, VineTendrils.Walker w) {
+        return w.side == 1 && Math.abs(c[1] - w.py) < 0.05;
     }
 
     /** How far the walker is from the middle of the floor of cell {@code c} across. */
@@ -265,7 +275,7 @@ public final class NestStrand {
 
     /** Whether cell {@code b} is no farther from the walker than cell {@code a} (the one before it), on about its level. */
     private static boolean nearer(int[] a, int[] b, VineTendrils.Walker w) {
-        return far(b, w) <= far(a, w) && Math.abs(b[1] - w.py) < 1.2;
+        return far(b, w) <= far(a, w) && level(b, w);
     }
 
     /**
@@ -328,15 +338,23 @@ public final class NestStrand {
     /** The same, never through the cells {@code avoid}: the nearest it can get to {@code to} past them. */
     public static List<int[]> cells(PathMap.Cells open, int[] from, int[] to, java.util.Set<Long> avoid) {
         to = stand(open, to[0], to[1], to[2]);
-        Map<Long, long[]> came = new HashMap<>();
-        ArrayDeque<int[]> queue = new ArrayDeque<>();
-        queue.add(from);
-        came.put(key(from), new long[]{Long.MIN_VALUE});
+        Map<Long, long[]> came = new HashMap<>(); // {the cell it was come to from, the cost to it}
+        java.util.PriorityQueue<long[]> queue = new java.util.PriorityQueue<>((p, q) -> p[1] != q[1] ? Long.compare(p[1], q[1])
+                : Long.compare(p[2], q[2]));
+        long order = 0;
+        queue.add(new long[]{key(from), 0, order++});
+        came.put(key(from), new long[]{Long.MIN_VALUE, 0});
         int[] best = from;
         double bestD = far(from, to);
         int[][] sides = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-        while (!queue.isEmpty() && came.size() < CELLS) {
-            int[] c = queue.poll();
+        int done = 0;
+        while (!queue.isEmpty() && done < CELLS) {
+            long[] head = queue.poll();
+            if (head[1] > came.get(head[0])[1]) {
+                continue; // reached more cheaply since
+            }
+            done++;
+            int[] c = unkey(head[0]);
             double d = far(c, to);
             if (d < bestD) {
                 best = c;
@@ -367,8 +385,11 @@ public final class NestStrand {
                 if (avoid.contains(key(n))) {
                     continue; // another strand lies there
                 }
-                if (came.putIfAbsent(key(n), new long[]{key(c)}) == null) {
-                    queue.add(n);
+                long cost = head[1] + (y == c[1] ? LEVEL : LEVEL + STEP_COST * Math.abs(y - c[1]));
+                long[] was = came.get(key(n));
+                if (was == null || cost < was[1]) {
+                    came.put(key(n), new long[]{head[0], cost});
+                    queue.add(new long[]{key(n), cost, order++});
                 }
             }
         }
@@ -378,6 +399,9 @@ public final class NestStrand {
         }
         return way;
     }
+
+    /** A step to a side costs so much on the walker's way, and so much more for each block up or down: it keeps to level floor. */
+    static final long LEVEL = 2, STEP_COST = 1;
 
     private static double far(int[] a, int[] b) {
         double dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
