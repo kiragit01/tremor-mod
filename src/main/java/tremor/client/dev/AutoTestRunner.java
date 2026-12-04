@@ -544,6 +544,9 @@ final class AutoTestRunner {
     }
 
     private void onFrameStart(RenderFrameEvent.Pre event) {
+        if (FrameTrace.ON) {
+            FrameTrace.frameStart(System.nanoTime());
+        }
         LocalPlayer held = mc.player;
         if (!Float.isNaN(heldPitch) && held != null) {
             held.setXRot(heldPitch);
@@ -561,6 +564,9 @@ final class AutoTestRunner {
     }
 
     private void onFrameEnd(RenderFrameEvent.Post event) {
+        if (FrameTrace.ON) {
+            FrameTrace.frameEnd(System.nanoTime());
+        }
         if (bench != null) {
             bench.onFrameEnd(System.nanoTime());
         }

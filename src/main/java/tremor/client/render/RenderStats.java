@@ -45,14 +45,23 @@ public final class RenderStats {
         copies += frameCopies;
         vertices += frameVertices;
         worst = Math.max(worst, frameNanos);
+        if (traceParts != null) {
+            traceParts.put("#vertices", (long) frameVertices);
+        }
     }
 
     /** The longest single frame of {@link #record}, and the named parts of its time ({@link #part}), in order. */
     private static long worst;
     private static final java.util.Map<String, long[]> parts = new java.util.LinkedHashMap<>();
 
+    /** This frame's parts by name, kept only while a frame trace runs (dev: tremor.client.dev.FrameTrace). */
+    public static java.util.Map<String, Long> traceParts;
+
     /** Of a recorded frame's time, the part spent on {@code name} (a renderer's own breakdown, for a bench). */
     public static void part(String name, long partNanos) {
+        if (traceParts != null) {
+            traceParts.merge(name, partNanos, Long::sum);
+        }
         long[] sum = parts.computeIfAbsent(name, k -> new long[2]);
         sum[0] += partNanos;
         sum[1] = Math.max(sum[1], partNanos);
