@@ -39,4 +39,13 @@ public final class HeartRules {
         double t = Math.max(0, Math.min(1, x));
         return t * t * (3 - 2 * t);
     }
+
+    /**
+     * How much a blow at a small one wears what struck it, as vanilla wears it on a mob (the owner, 2026-12-04:
+     * «прочность чтоб тратилась при ударе о клещей»): a weapon (a sword, a trident) 1, a digging tool (an axe,
+     * a pickaxe, a shovel, a hoe) 2, anything else nothing. Whether the blow kills it or glances off.
+     */
+    public static int wear(boolean weapon, boolean digger) {
+        return digger ? 2 : weapon ? 1 : 0;
+    }
 }

@@ -20,9 +20,10 @@ import tremor.hollow.parts.HollowParts;
 /**
  * Event 9, the trap (the owner's idea, 2026-11-28: «можно кстати вообще капкан добавить такого плана. типа случайно
  * наступил и здоровье сильно потратил, и чтоб активировать надо чет кинуть»): a mouth lying flush in the floor of the
- * way, open, easy to step on. Stepped on, it bites ({@link BiteRules#TRAP_BITE}), lies shut
+ * way, open, easy to step on. Stepped on, it draws back a beat and closes ({@link BiteRules#trapShut}), bites as its
+ * jaws meet ({@link BiteRules#TRAP_BITE}, whoever stepped on it), lies shut
  * {@link BiteRules#TRAP_REST_TICKS} ticks (one may cross it meanwhile) and opens again. A thing thrown onto it
- * springs it on the thing, which goes whole into the creature's belly (the owner's rule for what is put into the
+ * lies there through the same beat, then springs it on the thing, which goes whole into the creature's belly (the owner's rule for what is put into the
  * creature, 2026-11-14), and it stays shut for good. It only hurts: nothing pushes or pulls the player. Its part is a
  * plate's ({@link HollowPart#PLATE}) told {@code trap}, with no cord.
  * <p>
@@ -40,7 +41,9 @@ final class Trap extends Placed {
     private boolean sprung;
     /** Sprung on a thing: it goes down this long after the snap, and the mouth begins to dry this long after (ticks, as drawn). */
     private static final int SWALLOWS = 16, DRIES = 60;
-    private long sprungAt, bitAt = Long.MIN_VALUE;
+    private long sprungAt, thrownAt, bitAt = Long.MIN_VALUE;
+    /** A thing thrown onto it, lying there through the build-up until the jaws meet on it. */
+    private ItemEntity thrown;
     private int bites;
 
     private Trap(EventKind kind) {
@@ -153,18 +156,43 @@ final class Trap extends Placed {
             }
             return;
         }
-        // A thing thrown onto it: it shuts on the thing for good, the thing whole into the belly.
-        AABB on = new AABB(at).inflate(0.2, 0, 0.2).setMaxY(at.getY() + 0.6);
-        for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, on, ItemEntity::isAlive)) {
-            ItemStack stack = item.getItem().copy();
-            item.discard();
-            Belly.keep(level, stack, player.getUUID());
-            mouth.swallow(stack);
-            sprung = true;
-            sprungAt = now;
+        if (thrown != null) {
+            // The thing landed: the trap takes a beat, then its jaws meet on it.
+            if (now - thrownAt >= BiteRules.TRAP_MEET_TICKS) {
+                ItemStack stack = thrown.isAlive() ? thrown.getItem().copy() : ItemStack.EMPTY;
+                thrown.discard();
+                thrown = null;
+                if (stack.isEmpty()) {
+                    mouth.lay(ItemStack.EMPTY);
+                    mouth.mark(false); // taken away meanwhile: it opens again
+                    return;
+                }
+                spring(level, player, stack, now);
+            }
+            return;
+        }
+        if (bitAt != Long.MIN_VALUE && now - bitAt == BiteRules.TRAP_MEET_TICKS) {
+            bite(level, player, at, BiteRules.TRAP_BITE); // the jaws meet: the one who stepped on it is bitten
             open();
-            level.playSound(null, at, SoundEvents.EVOKER_FANGS_ATTACK, SoundSource.HOSTILE, 1.0f, 0.6f);
-            tremor.Tremor.LOGGER.info("Hollow events: the trap at {} sprang on {}: into the belly", text(at), stack);
+            tremor.Tremor.LOGGER.info("Hollow events: the trap at {} bit the one who stepped on it", text(at));
+        }
+        // A thing thrown onto it: it shuts on the thing for good, the thing whole into the belly (not while its jaws
+        // are on their way to a bite).
+        boolean closing = bitAt != Long.MIN_VALUE && now - bitAt < BiteRules.TRAP_MEET_TICKS;
+        AABB on = new AABB(at).inflate(0.2, 0, 0.2).setMaxY(at.getY() + 0.6);
+        for (ItemEntity item : closing ? List.<ItemEntity>of() : level.getEntitiesOfClass(ItemEntity.class, on, ItemEntity::isAlive)) {
+            if (BiteRules.resting(bitAt, now)) {
+                ItemStack stack = item.getItem().copy(); // already shut after a bite: it takes the thing as it lies
+                item.discard();
+                spring(level, player, stack, now);
+                return;
+            }
+            thrown = item;
+            thrownAt = now;
+            item.setPickUpDelay(BiteRules.TRAP_MEET_TICKS + 10);
+            item.setDeltaMovement(Vec3.ZERO);
+            mouth.lay(item.getItem());
+            mouth.mark(true); // its build-up begins
             return;
         }
         if (bitAt != Long.MIN_VALUE && now - bitAt == BiteRules.TRAP_OPENS_TICKS) {
@@ -178,11 +206,20 @@ final class Trap extends Placed {
         if (BiteRules.trapBites(sprung, bitAt, now, stood)) {
             bitAt = now;
             bites++;
-            mouth.mark(true);
-            bite(level, player, at, BiteRules.TRAP_BITE);
-            open();
-            tremor.Tremor.LOGGER.info("Hollow events: the trap at {} bit the one who stepped on it", text(at));
+            mouth.mark(true); // its build-up begins; the bite lands when the jaws meet
         }
+    }
+
+    /** Shut on {@code stack} for good, the thing whole into the belly. */
+    private void spring(ServerLevel level, ServerPlayer player, ItemStack stack, long now) {
+        Belly.keep(level, stack, player.getUUID());
+        mouth.swallow(stack);
+        mouth.mark(false);
+        sprung = true;
+        sprungAt = now;
+        open();
+        level.playSound(null, at, SoundEvents.EVOKER_FANGS_ATTACK, SoundSource.HOSTILE, 1.0f, 0.6f);
+        tremor.Tremor.LOGGER.info("Hollow events: the trap at {} sprang on {}: into the belly", text(at), stack);
     }
 
     /** A tied trap sprung: its plug opens, for good. */

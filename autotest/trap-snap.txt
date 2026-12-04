@@ -1,0 +1,64 @@
+# The hollow's trap closing, frame by frame (fixes7, the owner 2026-12-04: «анимация капкана слишком резко сжимается,
+# или когда предмет кидаешь он будто сразу пасть сжимает»): forced in a real hollow (seed 1337), as hollowevents-trap.txt.
+#   st_: stepped on, a frame a tick, looking straight down from on it (it draws back a beat, closes, bites as it meets).
+#   th_: a stick dropped onto it (summoned over it) seen from a step before, a frame a tick (it lies a beat, then the jaws meet on it).
+# `tremor hollow events`: "bit 1 times", then "sprung".
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=trap-snap.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud off
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd clear @s
+cmd effect clear @s
+cmd item replace entity @s armor.chest with minecraft:diamond_chestplate
+cmd tremor belly clear
+cmd give @s minecraft:stick 4
+cmd tremor hollow events force trap
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+log --- stepped on (standing on it in creative, then survival: it springs that tick)
+cmd gamemode creative
+cmd tremor hollow events go 1 sense 0
+look 0 90
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:resistance 600 3 true
+wait 40
+every 1 st_
+wait 2
+cmd gamemode survival
+wait 34
+every 0 st_
+cmd tremor hollow events
+cmd tremor hollow events go 1 sense 1
+cmd tremor hollow events face 1 sense
+wait 100
+log --- a thing thrown onto it
+every 1 th_
+wait 2
+cmd execute as @e[type=tremor:hollow_part,limit=1,sort=nearest] at @s run summon minecraft:item ~ ~1.2 ~ {Item:{id:"minecraft:stick",Count:1b},PickupDelay:40}
+wait 40
+every 0 th_
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+quit

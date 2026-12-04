@@ -4,8 +4,8 @@
 #      pilot once the route is laid (p1_); the first act to the wall; the hole and the lamp room, where the tunnels'
 #      pilot takes the ultraviolet lamp into the main hand, the plain one staying in the off hand (h2_); the tunnels to
 #      the cave; the shore, then left; at home neither lamp is carried any more.
-#   2. A death by the oil in the lamp room with both lamps held and two stacks of their own: the next run's barrel of
-#      their things (214 114 -267) holds the two stacks and neither lamp.
+#   2. A death by the oil in the lamp room with both lamps held and two stacks of their own: the belly's list
+#      holds the two stacks and neither lamp (no barrel of them in the lamp room any more).
 # The runner counts the death in part 2 as an error of the run: one is expected.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-all-lamps.txt -Ptremor_autotest_timeout=3000
 cmd tremor status on
@@ -100,7 +100,7 @@ cmd damage @s 1000 tremor:oil
 wait 80
 cmd data get entity @s Inventory
 cmd tremor belly list
-log --- the next run: the barrel holds their things and no lamp
+log --- the next run: the belly holds their things and no lamp
 cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
 wait 40
 cmd tremor depth tunnels 5
@@ -111,7 +111,7 @@ wait 20
 every 4 b_
 wait 40
 every 0 b_
-cmd data get block 214 114 -267 Items
+cmd tremor belly list
 cmd tremor depth leave
 wait 120
 quit

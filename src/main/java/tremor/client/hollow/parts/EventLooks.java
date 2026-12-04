@@ -28,6 +28,7 @@ import net.minecraftforge.client.model.data.ModelData;
 import org.joml.Quaternionf;
 import tremor.block.LairVeinBlock;
 import tremor.block.TremorBlocks;
+import tremor.hollow.events.BiteRules;
 import tremor.hollow.parts.HollowPart;
 import tremor.hollow.parts.PartRules;
 import tremor.hollow.parts.SurfacePath;
@@ -470,8 +471,9 @@ final class EventLooks {
     /**
      * A trap at {@code now} (the owner's idea, 2026-11-28): a mouth lying flush in the floor, two rows of small cubes
      * of flesh sunk into it to their tops either side of a dark slit, a few pale teeth along the slit. Open at rest.
-     * It snaps shut on one who steps on it, its lips lit for a moment and lifting, holds, and opens again slowly; on
-     * a thing thrown onto it it snaps, chews and stays shut, drying dark.
+     * Sprung, it draws back and quivers a beat, then closes fast and eased, a little past, and settles
+     * ({@link BiteRules#trapShut}): on one who steps on it its lips lit for a moment as they meet and lifting, it holds,
+     * and opens again slowly; on a thing thrown onto it it chews and stays shut, drying dark.
      */
     private static void trap(ClientLevel level, HollowPart part, double now, Vec3 cam) {
         long face = part.geom().getLong("face"), seed = part.geom().getLong("seed");
@@ -479,13 +481,15 @@ final class EventLooks {
         double turn = mouthTurn(seed), cos = Math.cos(turn), sin = Math.sin(turn), shut = 0, dead = 0;
         boolean bit = false;
         if (part.gone()) {
+            // Gone as its jaws meet on the thing (or on it as it lay, shut): the settle, then the chewing.
             double t = part.sinceGone(now);
-            shut = smooth(t / 2) - (t < 60 ? 0.3 * Math.abs(Math.sin(t * 0.45)) * (1 - t / 60) : 0);
+            shut = BiteRules.trapShut(BiteRules.TRAP_MEET_TICKS + t) - (t < 60 ? 0.3 * Math.abs(Math.sin(t * 0.45)) * (1 - t / 60) : 0);
             dead = smooth((t - 60) / 60);
         } else if (part.since()) {
+            // Sprung: the build-up, the close, the overshoot and settle; open again after its rest.
             double t = part.sinceHit(now);
-            shut = smooth(t / 2) * (1 - smooth((t - tremor.hollow.events.BiteRules.TRAP_OPENS_TICKS) / 20));
-            bit = t < 8;
+            shut = BiteRules.trapShut(t) * (1 - smooth((t - BiteRules.TRAP_OPENS_TICKS) / 20));
+            bit = part.item().isEmpty() && t >= BiteRules.TRAP_MEET_TICKS && t < BiteRules.TRAP_MEET_TICKS + 8; // lit on a bite, not on a thing
         }
         Random random = new Random(seed ^ 0x54524150L);
         int light = light(level, px, py + 0.5, pz);
