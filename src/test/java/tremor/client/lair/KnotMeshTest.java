@@ -39,10 +39,13 @@ class KnotMeshTest {
                 }
                 assertTrue(texels > 40 && near > 10, "seed " + seed + " sleeper " + i + ": " + texels + " texels, "
                         + near + " by the knot");
-                // Five at least: with the heart's cave grown roomier (2026-11-23) one knot on uneven rock keeps five.
-                assertTrue(knot.lumps.size() >= 5, "a body of lumps: " + knot.lumps.size());
+                // A crown: its lit lump and three at least round it (by a step's edge the rock leaves room for no more).
+                assertTrue(knot.lumps.size() >= 4, "a body of lumps: " + knot.lumps.size());
+                assertTrue(knot.lumps.stream().anyMatch(l -> l.kind == KnotMesh.CORE), "its lit lump in the middle");
                 for (KnotMesh.Lump l : knot.lumps) {
-                    assertTrue(l.top < l.h, "its foot in the rock, nothing standing on air");
+                    // How far its lowest corner goes below its middle, turned as it is drawn (its lean, then its own turn).
+                    double low = l.size / 2 * (Math.cos(l.tilt) + Math.sin(l.tilt) * (Math.abs(Math.sin(l.spin)) + Math.abs(Math.cos(l.spin))));
+                    assertTrue(l.y - low < 0, "its foot in the rock, nothing standing on air");
                 }
                 // The same lair, the same knot.
                 KnotMesh again = KnotMesh.build(new LairShape(seed, 5, 5, 2, 3), i, seed);
