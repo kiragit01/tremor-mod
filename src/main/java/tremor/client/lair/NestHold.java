@@ -246,12 +246,13 @@ public final class NestHold {
         ClientLevel level = Minecraft.getInstance().level;
         Entity e = level == null ? null : level.getEntity(nest.held);
         double now = level == null ? 0 : level.getGameTime();
-        if (e == null || nest.freeAt >= 0 && now >= nest.freeAt + NestDrag.DROP) {
+        if (e == null) {
             return;
         }
+        // Let go before the end it stands up from where it was; at the end, up, it turns to its own facing, eased.
         Pose p = pose(known, nest, e, now, 1, false);
         RELEASED.put(e.getId(), new Release(known, nest, e.getId(), p.x - e.getX(), p.y - e.getY(), p.z - e.getZ(), p.yaw,
-                p.tilt, p.swayX, p.swayZ, p.bend, now));
+                Mth.wrapDegrees(p.tilt), p.swayX, p.swayZ, p.bend, now));
     }
 
     private static Release released(int id, double now) {
@@ -310,27 +311,25 @@ public final class NestHold {
         double hung = nest.freeAt >= 0 ? Math.min(now, nest.freeAt) : now;
         double sway = smooth((hung - nest.holdAt - d.hang()) / 20.0);
         if (nest.freeAt >= 0 && now >= nest.freeAt) {
-            // Falling, its chest comes round to the nest (it faced the look) while its feet go back along the way
-            // (onMovementInput): it tips onto its back with its head where it hung, never into the nest.
-            double u = now - nest.freeAt, turn = Mth.wrapDegrees(180 - spin);
+            // One whole tumble in the hung body's own plane, never turning about the vertical, its head where it hung
+            // and its feet going out from the nest (onMovementInput): its back facing out, onto its back and up with its
+            // back to the nest; its back to the nest, onto its front and up facing it. Its turn to their own look comes
+            // after, standing (told). The owner, 2026-12-04: «пусть встает лицом от гнезда, зато цельно чтоб выглядело».
+            double u = now - nest.freeAt, over = backFall(nest, yaw) ? -1 : 1;
             if (u < NestDrag.DROP_FALL) {
                 double k = smooth(u / NestDrag.DROP_FALL);
-                tilt = 180 - 90 * k;
+                tilt = 180 + over * 90 * k;
                 lift = NestDrag.FEET_UP + (BACK - NestDrag.FEET_UP) * k;
                 sway *= 1 - k;
-                yaw += turn * k;
             } else if (u < NestDrag.DROP_FALL + NestDrag.DROP_LIE) {
-                tilt = 90;
+                tilt = 180 + over * 90;
                 lift = BACK;
                 sway = 0;
-                yaw += turn;
             } else {
                 double k = smooth((u - NestDrag.DROP_FALL - NestDrag.DROP_LIE) / NestDrag.DROP_STAND);
-                tilt = 90 * (1 - k);
+                tilt = 180 + over * (90 + 90 * k);
                 lift = BACK * (1 - k);
                 sway = 0;
-                yaw += turn;
-                yaw += Mth.wrapDegrees(own - yaw) * k; // standing, it faces as the game has it once the film ends
             }
         } else if (t < d.end() + NestDrag.GROW) {
             // From standing where they are, onto their back on the way's own ground, bent at the hips over a step: the
@@ -370,6 +369,21 @@ public final class NestHold {
         double s = Math.toRadians(l[0]), out = NestDrag.LEGS * Math.cos(s), y = Math.toRadians(yaw);
         return new Pose(known.x + h[0] - Math.sin(y) * out, known.y + h[1] + BACK + l[1] - NestDrag.LEGS * Math.sin(s),
                 known.z + h[2] + Math.cos(y) * out, yaw, 90 - l[0], 0, 0, l[2]);
+    }
+
+    /**
+     * Whether the body {@code nest} hung facing {@code yaw} falls onto its back when let go: its back (toward {@code
+     * yaw}, the chest the other way) faces out from the nest along the way; else onto its front. Its feet go that way.
+     */
+    static boolean backFall(LairNests.Nest nest, double yaw) {
+        double[] a = nest.way.along(nest.drag.to), b = nest.way.along(nest.drag.to + 1);
+        double y = Math.toRadians(yaw);
+        return -Math.sin(y) * (b[0] - a[0]) + Math.cos(y) * (b[2] - a[2]) >= 0;
+    }
+
+    /** How far a body tipped {@code tilt} (degrees, as {@link Pose} has it) is from standing, whichever way round: 0..180. */
+    static double fromUp(double tilt) {
+        return Math.abs(Mth.wrapDegrees(tilt));
     }
 
     /** The pose of {@code e} if a nest holds it or let go of it a moment ago; null else. */
@@ -414,7 +428,8 @@ public final class NestHold {
         PlayerModel<?> m = event.getRenderer().getModel();
         // The arms go over the head as the body falls onto its back (hung head down, they dangle to the floor) and come
         // down as it stands up.
-        armsUp = (float) (Math.min(p.tilt, 90) / 90);
+        double up = fromUp(p.tilt);
+        armsUp = (float) (Math.min(up, 90) / 90);
         legsBend = (float) Math.toRadians(p.bend);
         handsAway = e == mc.player && mode == FILM && mc.options.getCameraType().isFirstPerson();
         if (armsUp > 0 || handsAway) {
@@ -424,7 +439,7 @@ public final class NestHold {
             m.rightArmPose = m.leftArmPose = HELD.getValue();
             // Tipped over its back, the body is vanilla's upside-down one turned half round: its head's turn and nod
             // mirrored, it looks where the player looks (as far as a neck turns), eased in with the lift.
-            headDown = (float) smooth((p.tilt - 90) / 90);
+            headDown = (float) smooth((up - 90) / 90);
             done = false;
             headYaw = (float) Math.toRadians(Mth.clamp(Mth.wrapDegrees(p.yaw + 180 - Mth.rotLerp(pt, e.yHeadRotO, e.yHeadRot)),
                     -HEAD_TURN, HEAD_TURN));
@@ -530,7 +545,8 @@ public final class NestHold {
 
     /**
      * The drag: the held player's own body moved along the strand's way, feet first, a step up climbed; dropped free,
-     * its feet go back along the way as it falls onto its back ({@link NestDrag#back}).
+     * its feet go out from the nest the way the body tumbles ({@link #backFall}) as far as its head swings out over them
+     * ({@link NestDrag#back}).
      */
     static void onMovementInput(MovementInputUpdateEvent event) {
         if (!(event.getEntity() instanceof LocalPlayer player)) {
@@ -541,19 +557,23 @@ public final class NestHold {
             return;
         }
         long now = player.level().getGameTime();
-        double t = h.t(now), arc;
+        double t = h.t(now);
         NestDrag d = h.nest.drag;
+        double[] p;
         if (h.nest.freeAt >= 0) {
             if (now < h.nest.freeAt || now > h.nest.freeAt + NestDrag.DROP_FALL + NestDrag.DROP_LIE) {
                 return;
             }
-            arc = d.to + NestDrag.back(now - h.nest.freeAt + 1);
+            double[] s = SPINS.get(player.getId());
+            double yaw = wayYaw(h.known, h.nest, d.to) + (s == null || s[0] != h.nest.holdAt ? 0 : s[1]);
+            double out = Math.toRadians(backFall(h.nest, yaw) ? yaw : yaw + 180), back = NestDrag.back(now - h.nest.freeAt + 1);
+            p = h.nest.way.along(d.to);
+            p = new double[]{p[0] - Math.sin(out) * back, p[1], p[2] + Math.cos(out) * back};
         } else if (t >= d.off() && t <= d.end() + 4) {
-            arc = d.arc(t + 1);
+            p = h.nest.way.along(d.arc(t + 1));
         } else {
             return;
         }
-        double[] p = h.nest.way.along(arc);
         double dx = h.known.x + p[0] - player.getX(), dz = h.known.z + p[2] - player.getZ(), n = Math.hypot(dx, dz);
         double most = h.nest.freeAt >= 0 ? 0.6 : 0.35; // the drop's feet keep up with the falling head's swing
         if (n > most) {
@@ -581,7 +601,8 @@ public final class NestHold {
         if (h != null) {
             return h.nest.freeAt >= 0 && now >= h.nest.freeAt + NestDrag.DROP ? NONE : FILM;
         }
-        return released(player.getId(), now) != null ? FILM : NONE;
+        Release r = released(player.getId(), now);
+        return r != null && Math.abs(r.tilt) > 1 ? FILM : NONE; // up already, only turning: their own view
     }
 
     /** Each tick: the view type the film needs (first person, or a probe's detached view), no walker's bob lying. */
@@ -666,9 +687,13 @@ public final class NestHold {
         float pt = (float) event.getPartialTick();
         double now = mc.level.getGameTime() + pt;
         Pose body = pose(player, now, pt, false);
+        double[] w = watch;
         if (mode == WATCH) {
+            if (w == null) { // a probe put it away since this tick's mode
+                return;
+            }
             double[] at = body != null ? body.at(0, 0.9, 0) : new double[]{player.getX(), player.getEyeY(), player.getZ()};
-            camAt = new Vec3(watch[0], watch[1], watch[2]);
+            camAt = new Vec3(w[0], w[1], w[2]);
             double[] look = angles(camAt, at);
             event.setYaw((float) look[0]);
             event.setPitch((float) look[1]);
@@ -721,7 +746,7 @@ public final class NestHold {
         double dt = Mth.clamp(now - seenAt, 0, 5);
         double side = soft(asin(u0.x), asin(u1.x), -NECK, NECK, dt);
         double nod0 = Math.toDegrees(Math.atan2(u0.y, -u0.z));
-        double nod = soft(nod0, nod0 + Mth.wrapDegrees(Math.toDegrees(Math.atan2(u1.y, -u1.z)) - nod0), -NOD, up(body.tilt), dt);
+        double nod = soft(nod0, nod0 + Mth.wrapDegrees(Math.toDegrees(Math.atan2(u1.y, -u1.z)) - nod0), -NOD, up(fromUp(body.tilt)), dt);
         if (h != null && h.nest.freeAt < 0) { // at the grab, turned down to the coiled feet (still the player's to move)
             double k0 = smooth((h.t(seenAt) - HAND) / LOOK), k1 = smooth((h.t(now) - HAND) / LOOK);
             if (k1 > k0) {
@@ -742,7 +767,7 @@ public final class NestHold {
         seenAt = now;
         event.setYaw(vy);
         event.setPitch(vp);
-        event.setRoll(tremor.config.TremorConfig.CLIENT.hangUpsideDown.get() ? (float) NestDrag.roll(body.tilt, 1) : 0);
+        event.setRoll(tremor.config.TremorConfig.CLIENT.hangUpsideDown.get() ? (float) NestDrag.roll(fromUp(body.tilt), 1) : 0);
     }
 
     /** The local player's body at client time {@code at} as {@link #pose} has it still, of facing {@code own} and hung turn {@code spin}. */
@@ -764,7 +789,7 @@ public final class NestHold {
      * where the eyes rest (at the feet) and its up toward the face.
      */
     private static Quaternionf frame(Pose body) {
-        return body.turn().rotateX((float) Math.toRadians(-rest(body.tilt)));
+        return body.turn().rotateX((float) Math.toRadians(-rest(fromUp(body.tilt))));
     }
 
     /** How far down from the body's front the eyes rest, looking at the feet (degrees): standing, lying, hung. */
