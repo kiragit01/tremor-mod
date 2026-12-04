@@ -200,6 +200,7 @@ public final class DepthRenderer {
             funnelOpen = ++rehearsals % 2 == 0 ? 1 : 0.35;
             dents.clear();
             draw(t, partialTick, cam, look, lookWorld, vis, fadeFrom, bendV, bendW, start);
+            DepthEyes.rehearseGaze(t);
         } finally {
             funnelOpen = 0;
             dents.clear();

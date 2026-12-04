@@ -236,6 +236,26 @@ final class DepthEyes {
         return 0.6 + gaze.size(n) / 2 + gaze.at(n)[2] + lift;
     }
 
+    /**
+     * The gaze's rehearsal ({@link DepthRenderer#rehearse}): a gaze of its own, never drawn, run through the first
+     * seconds of an opening (darting, finding the player, holding, the lantern on it), so its code is compiled before
+     * the eye opens; on two slow cores its first run cost a frame of 100 ms. Nothing of the eye's own gaze moves.
+     */
+    static void rehearseGaze(double t) {
+        double s = BIG;
+        DepthGaze g = new DepthGaze(DepthLook.starePupils(), DepthLook.LENS_A * s * STARE_BLACK,
+                DepthLook.LENS_B * s * STARE_BLACK, DepthLook.stareRoll(), 31);
+        double[] light = new double[g.count()];
+        Tumble tumble = new Tumble(3001, 0.05, 0.9);
+        for (int n = 0; n < 60; n++) {
+            if (n == 40) {
+                java.util.Arrays.fill(light, 1);
+            }
+            g.advance(t + n * 0.05, 0.05, 0.3 * Math.sin(n), 0.2 * Math.cos(n), 6, light);
+            tumble.advance(t + n * 0.05, 0.05);
+        }
+    }
+
     /** Moves the staring eye's gaze this frame: where the player is from it, and the lantern's light on each pupil. */
     private static void stare(double t, double dt) {
         double s = BIG;
