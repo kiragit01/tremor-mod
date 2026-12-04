@@ -67,6 +67,13 @@ final class Tentacles extends Placed {
             for (int c = 0; c + 2 < cells.length; c += 3) {
                 open[across(cell, aside, cells[c], cells[c + 2]) - lo][cells[c + 1] - bottom] = true;
             }
+            // On level ground: no step up or down into it or out of it, no hole under the way's own cell (else they
+            // stand in a pit below the eyes of one coming, or reach up a step out of their reach).
+            if (path.get(i - 1).getY() != cell.getY() || path.get(i + 1).getY() != cell.getY()
+                    || cell.getY() - 1 >= bottom && open[-lo][cell.getY() - 1 - bottom]) {
+                ways.miss("not level");
+                continue;
+            }
             long seed = ways.seed ^ cell.asLong() * 0x2545F4914F6CDD1DL;
             TentacleRules.Thicket thicket = TentacleRules.layout(open, lo, bottom, seed,
                     TentacleRules.forcedCuts == null ? 0 : TentacleRules.forcedCuts);
@@ -209,7 +216,8 @@ final class Tentacles extends Placed {
             for (int o = 0; o < stands.size() && !covered; o++) {
                 if (o != k && !cut.contains(o)) {
                     var other = stands.get(o).getBoundingBox().clip(eye, far);
-                    covered = other.isPresent() && other.get().distanceTo(eye) < own.get().distanceTo(eye);
+                    // Their boxes share one slab and overlap a little: one entered as near is as good as in front.
+                    covered = other.isPresent() && other.get().distanceTo(eye) < own.get().distanceTo(eye) + 0.02;
                 }
             }
             if (!covered) {

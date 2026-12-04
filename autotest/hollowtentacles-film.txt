@@ -121,7 +121,7 @@ screenshot s_open
 log --- 4. take B, another player on the far side
 cmd tremor hollow events mend 1
 cmd tremor hollow events go 1 answer 1
-cmd tremor hollow events face 1 past
+cmd tremor hollow events face 1 beyond
 wait 10
 probe hollowcam-3.2,0.15,0.35
 cmd tremor hollow events go 1 answer 5
