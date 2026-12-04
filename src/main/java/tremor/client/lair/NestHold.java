@@ -66,8 +66,13 @@ import tremor.core.lair.NestDrag;
  * are). Nothing of the view or the body comes from the server. Main thread.
  */
 public final class NestHold {
-    /** The coil (the mock's look 2): lifts off this far ahead of the legs, its lumps' size there, at most, at its tip. */
-    private static final double LAND = 0.9, FIRST = 0.13, MOST = 0.15, TIP = 0.10;
+    /** The coil (the mock's look 2): the strand lifts off the floor this far ahead of the legs; its lumps' size at most, at its tip. */
+    private static final double LAND = 0.9, MOST = 0.15, TIP = 0.10;
+    /**
+     * The strand risen into a tentacle: its lifted end counts this long for the wave that raises it (blocks), each lump
+     * rising over this much of the wave's run, resting this far off the face under it (blocks: a little sunk in).
+     */
+    private static final double COME = 1.0, RISE_OVER = 0.6, LUMP_UP = 0.05;
     /** Lumps this share of their size apart; turns round the legs; its top lump's middle this high up the legs. */
     private static final double GAP = 0.55, TURNS = 2.5, TOP = 0.62;
     /** The tentacles: so many lumps each, so big at the root and at the tip; their roots this far out on the clump, this high. */
@@ -1133,14 +1138,96 @@ public final class NestHold {
         return new double[]{ex * Math.cos(a), y, -ez * Math.sin(a)};
     }
 
-    /** How far out along its way the strand lies flat on the floor while it holds someone: up to where it lifts off. */
+    /**
+     * How far out along its way the strand lies flat on the floor while it holds someone: up to where the wave that
+     * raises it into a tentacle has got ({@link #wave}); none once it has run to the nest. The owner, 2026-12-04: «чтоб
+     * щупальца которые из лозы превращаются в блоки фантомные, можно наверное сразу всю дорожку преопроборовать в
+     * блочный вид».
+     */
     static double flatTip(LairNests.Nest nest, double now) {
         double t = now - nest.holdAt;
-        NestDrag d = nest.drag;
-        if (t < d.end()) {
-            return Math.max(0, d.arc(t) - LAND + 0.12);
+        return Math.max(0, Math.min(lift(nest, t), wave(nest, t)));
+    }
+
+    /** Where along its way the strand lifts off the floor toward the coil {@code t} ticks after the grab. */
+    private static double lift(LairNests.Nest nest, double t) {
+        return Math.max(0, nest.drag.arc(Math.min(t, nest.drag.end())) - LAND);
+    }
+
+    /**
+     * The wave that raises the strand into a tentacle, {@code t} ticks after the grab, as far along the way as it has
+     * not yet got (its arc): from the legs (the lifted end, {@link #COME} beyond where it lifts off) to the nest over
+     * the coiling, as the coil grows; below none once there.
+     */
+    private static double wave(LairNests.Nest nest, double t) {
+        return (nest.drag.from - LAND + COME) * (1 - t / NestDrag.COIL);
+    }
+
+    /**
+     * The strand risen into a tentacle of lumps (the coil's, the mock's look 2: small, with gaps), from the coil's first
+     * lump down to the floor where it lifts off and along its way back to the nest's middle, {@code t} ticks after the
+     * grab: {x, y, z, size, yaw, tilt, spin, dark, the arc the wave raises it at, how far it is out of the clump}. Each
+     * lump is its own by its place from the legs, so it slides into the nest with the strand as it hauls and sinks
+     * into the clump there. Every client the same, of the way and the film's times.
+     */
+    private static List<double[]> rope(WorldLairClient.Known known, LairNests.Nest nest, Pose body, List<double[]> coil,
+                                       double t) {
+        double lift = lift(nest, t);
+        double[] c0 = body.at(coil.get(0)[0], coil.get(0)[1], coil.get(0)[2]), a = floor(known, nest, lift);
+        // The path: the lifted end from the coil down to the floor, ragged and sagging, then along the way to the nest.
+        List<double[]> path = new ArrayList<>(); // {x, y, z, wave arc}
+        Random random = new Random(nest.seed * 13 + 5);
+        double wander = random.nextDouble() * 6.3, len = Math.sqrt(sq(c0[0] - a[0]) + sq(c0[1] - a[1]) + sq(c0[2] - a[2]));
+        double ux = (c0[0] - a[0]) / Math.max(1e-6, len), uz = (c0[2] - a[2]) / Math.max(1e-6, len);
+        for (int i = 0; i < 8; i++) {
+            double v = 1 - i / 8.0, side = 0.08 * Math.sin(Math.PI * v) * Math.sin(wander + 5 * v); // ragged, never straight
+            path.add(new double[]{a[0] + (c0[0] - a[0]) * v - uz * side,
+                    a[1] + (c0[1] - a[1]) * v - 0.03 * (1 - v) + 0.1 * Math.sin(Math.PI * v), // low at first, lifting
+                    a[2] + (c0[2] - a[2]) * v + ux * side, lift + COME * v});
         }
-        return Math.max(0, d.to - LAND + 0.12) * (1 - smooth((t - d.end()) / NestDrag.GROW));
+        for (double arc = lift; arc > 0; arc -= 0.25) {
+            double[] f = floor(known, nest, arc);
+            path.add(new double[]{f[0], f[1], f[2], arc});
+        }
+        double[] f = floor(known, nest, 0);
+        path.add(new double[]{f[0], f[1], f[2], 0});
+        double whole = 0;
+        for (int i = 1; i < path.size(); i++) {
+            whole += dist(path.get(i - 1), path.get(i));
+        }
+        // The lumps along it from the coil, each its own size and turn by its place, sinking into the clump at its end.
+        List<double[]> out = new ArrayList<>();
+        Random own = new Random(nest.seed * 29 + 11);
+        int seg = 1;
+        double walked = 0, segFrom = 0;
+        for (double m = 0; m < whole; ) {
+            double size = MOST * (0.85 + 0.3 * own.nextDouble());
+            float yaw = own.nextFloat() * 6.283F, tilt = (own.nextFloat() - 0.5F) * 0.7F, spin = own.nextFloat() * 6.283F;
+            boolean darker = own.nextDouble() < 0.25;
+            while (seg < path.size() - 1 && segFrom + dist(path.get(seg - 1), path.get(seg)) < m) {
+                segFrom += dist(path.get(seg - 1), path.get(seg));
+                seg++;
+            }
+            double[] p = path.get(seg - 1), q = path.get(seg);
+            double k = Math.min(1, (m - segFrom) / Math.max(1e-6, dist(p, q)));
+            out.add(new double[]{p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k, size, yaw, tilt,
+                    spin, darker ? 1 : 0, p[3] + (q[3] - p[3]) * k, smooth((whole - m) / 0.6)});
+            m += GAP * size;
+        }
+        return out;
+    }
+
+    /** The strand's way {@code arc} along, off the face it lies on as far as a lump of it rests on it (world). */
+    private static double[] floor(WorldLairClient.Known known, LairNests.Nest nest, double arc) {
+        double[] p = nest.way.along(arc);
+        int side = nest.way.face(nest.way.index(arc))[3];
+        return new double[]{known.x + p[0] + tremor.core.shape.WebTexels.DX[side] * LUMP_UP,
+                known.y + p[1] + tremor.core.shape.WebTexels.DY[side] * LUMP_UP,
+                known.z + p[2] + tremor.core.shape.WebTexels.DZ[side] * LUMP_UP};
+    }
+
+    private static double dist(double[] a, double[] b) {
+        return Math.sqrt(sq(b[0] - a[0]) + sq(b[1] - a[1]) + sq(b[2] - a[2]));
     }
 
     /**
@@ -1215,43 +1302,33 @@ public final class NestHold {
         double t = now - nest.holdAt, gone = release == null ? 1 : 1 - smooth((now - release.at) / RELEASE);
         NestDrag d = nest.drag;
         List<double[]> coil = coil(nest.seed, e);
-        // The lifted end: from the floor where it lifts off up to the coil's first lump, while the strand lies out.
-        List<double[]> come = new ArrayList<>();
-        double comeGone = t < d.end() ? 1 : 1 - smooth((t - d.end()) / NestDrag.GROW);
-        if (comeGone > 0) {
-            double[] a = nest.way.along(Math.max(0, d.arc(Math.min(t, d.end())) - LAND));
-            double ax = known.x + a[0], ay = known.y + a[1], az = known.z + a[2];
-            double[] c0 = body.at(coil.get(0)[0], coil.get(0)[1], coil.get(0)[2]);
-            Random random = new Random(nest.seed * 13 + 5);
-            double wander = random.nextDouble() * 6.3, len = Math.sqrt(sq(c0[0] - ax) + sq(c0[1] - ay) + sq(c0[2] - az));
-            int n = Math.max(4, (int) Math.ceil(len / (GAP * MOST)));
-            double ux = (c0[0] - ax) / Math.max(1e-6, len), uz = (c0[2] - az) / Math.max(1e-6, len);
-            for (int i = 0; i < n; i++) {
-                double v = i / (double) n, s = FIRST + (MOST - FIRST) * smooth(v);
-                double side = 0.08 * Math.sin(Math.PI * v) * Math.sin(wander + 5 * v); // ragged, never straight
-                double x = ax + (c0[0] - ax) * v - uz * side, z = az + (c0[2] - az) * v + ux * side;
-                double y = ay + (c0[1] - ay) * v + s * (-0.22 * (1 - v)) + 0.1 * Math.sin(Math.PI * v); // sunk at first, lifting
-                come.add(new double[]{x, y, z, s * (0.88 + 0.24 * random.nextDouble()), random.nextFloat() * 6.283,
-                        (random.nextFloat() - 0.5) * 0.7, random.nextFloat() * 6.283, random.nextDouble() < 0.25 ? 1 : 0});
-            }
-        }
-        // Growing in at the grab, the lifted end first and then turn by turn up the legs; withering from the tip once free.
-        int all = come.size() + coil.size();
-        double front = Math.min(t, NestDrag.COIL) / NestDrag.COIL * (all + GROW_OVER);
+        // The strand risen off the floor into a tentacle of lumps from the coil back to the nest, in one wave with the
+        // coiling; sinking away once at the nest as the tentacles rise (or shrinking back onto the floor, let go).
+        double tr = release != null ? Math.min(t, release.at - nest.holdAt) : t;
+        List<double[]> rope = rope(known, nest, body, coil, tr);
+        double ropeGone = (t < d.end() ? 1 : 1 - smooth((t - d.end()) / NestDrag.GROW)) * gone, wave = wave(nest, tr);
+        // The coil grows turn by turn up the legs as the wave runs; withering from the tip once free.
+        double front = Math.min(t, NestDrag.COIL) / NestDrag.COIL * (coil.size() + GROW_OVER);
         BlockState flesh = TremorBlocks.LAIR_VEIN.get().defaultBlockState(), dark = TremorBlocks.LAIR_GRIP.get().defaultBlockState();
         var blocks = Minecraft.getInstance().getBlockRenderer();
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
         int quads = 0;
-        for (int i = 0; i < all; i++) {
-            double grown = smooth((front - i) / GROW_OVER) * (i < come.size() ? comeGone : 1) * gone;
-            if (nest.freeAt >= 0 && i >= come.size()) {
-                double dies = nest.freeAt + (all - 1 - i) / (double) all * 8;
+        for (double[] l : rope) {
+            double grown = smooth((l[8] - wave) / RISE_OVER) * l[9] * ropeGone;
+            if (grown > 0.01) {
+                quads += lump(out, pose, level, cell, blocks, l, l[3] * grown, l[7] > 0 ? dark : flesh, cam);
+            }
+        }
+        for (int i = 0; i < coil.size(); i++) {
+            double grown = smooth((front - i) / GROW_OVER) * gone;
+            if (nest.freeAt >= 0) {
+                double dies = nest.freeAt + (coil.size() - 1 - i) / (double) coil.size() * 8;
                 grown *= 1 - smooth((now - dies) / 4);
             }
             if (grown <= 0.01) {
                 continue;
             }
-            double[] l = i < come.size() ? come.get(i) : world(body, coil.get(i - come.size()));
+            double[] l = world(body, coil.get(i));
             quads += lump(out, pose, level, cell, blocks, l, l[3] * grown, l[7] > 0 ? dark : flesh, cam);
         }
         // The tentacles, once at the nest: grown from the clump up to the feet, a gash where struck; once through, torn

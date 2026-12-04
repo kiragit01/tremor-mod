@@ -1,0 +1,131 @@
+# Film of the haul (points 9 and 10 of briefs/nestdrag3.md): the grab of nestdrag-film.txt twice in one run, first seen
+# by another player standing still a few blocks off (o_: probe nestgrab-cam-other), then from the held player's own eyes
+# (g_, looking toward the feet as far as the film lets them: probe nestgrab-body-0,-90); each time the strand creeps to
+# a thing dropped at the feet (oc_, gc_ every 3 ticks), takes the player, rises off
+# the floor into a tentacle of lumps in one wave with the coiling and hauls them to the nest, where they are hung and
+# cut free with shears (every tick from the grab). At /tick rate 4.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nestdrag-haul.txt -Ptremor_autotest_timeout=1700
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud off
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+hud off
+cmd give @s minecraft:shears
+cmd tremor worldlair go nest 1 6
+view first
+wait 60
+cmd tick rate 4
+probe nestgrab-cam-other
+every 3 oc_
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 1200 worldlair: NEST HOLD
+every 0 oc_
+every 1 o_
+cmd kill @e[type=item]
+waitfor 600 worldlair: NEST HUNG
+wait 36
+probe nestgrab-aim-0
+wait 8
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+probe nestgrab-aim-1
+wait 8
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+probe nestgrab-aim-2
+wait 8
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+waitfor 80 worldlair: NEST FREE
+wait 40
+every 0 o_
+cmd tick rate 20
+probe nestgrab-cam-off
+wait 100
+cmd kill @e[type=item]
+cmd tremor worldlair go nest 1 6
+wait 80
+cmd tick rate 4
+every 3 gc_
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 1200 worldlair: NEST HOLD
+every 0 gc_
+every 1 g_
+probe nestgrab-body-0,-90,400
+cmd kill @e[type=item]
+waitfor 600 worldlair: NEST HUNG
+wait 36
+probe nestgrab-aim-0
+wait 8
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+probe nestgrab-aim-1
+wait 8
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+probe nestgrab-aim-2
+wait 8
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+waitfor 80 worldlair: NEST FREE
+wait 40
+every 0 g_
+cmd tick rate 20
+screenshot end
+quit
