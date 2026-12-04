@@ -159,21 +159,33 @@ class NestDragTest {
         }
     }
     @Test
-    void hungTheTentaclesTurnTheBodyHalfRoundToFaceThemSmoothlyEitherWayThenItStaysSwayingALittle() {
+    void hungTheTentaclesTwistTheBodyHalfRoundInOneEasyMotionEitherWayPastAndBackThenItStaysSwayingALittle() {
         assertEquals(0, NestDrag.turned(7, 1000, 0));
         boolean left = false, right = false;
         for (long key = 1; key <= 40; key++) {
-            double was = 0, end = NestDrag.turned(key, 1000, 60);
+            double was = 0, end = NestDrag.turned(key, 1000, 60), most = 0;
             left |= end > 0;
             right |= end < 0;
+            boolean turning = true;
             for (double s = 0.05; s <= 200; s += 0.05) {
                 double now = NestDrag.turned(key, 1000, s);
-                assertTrue(Math.abs(now - was) < 3, "key " + key + " at " + s + ": never a jerk, " + was + " to " + now);
+                assertTrue(Math.abs(now - was) < 1.5, "key " + key + " at " + s + ": never a jerk, " + was + " to " + now);
+                if (turning && Math.abs(now) < 170) {
+                    // One motion: once under way it never stops till it is nearly round (no pulls with stops between).
+                    assertTrue(s < 1 || Math.abs(now) - Math.abs(was) > 0.002, "key " + key + " at " + s + ": a stop at " + now);
+                } else {
+                    turning = false;
+                }
                 if (s >= 45) {
                     assertTrue(Math.abs(Math.abs(now) - 180) <= 6, "key " + key + " at " + s + ": facing them, " + now);
                 }
+                if (s < 45) {
+                    most = Math.max(most, Math.abs(now));
+                }
                 was = now;
             }
+            assertTrue(Math.abs(NestDrag.turned(key, 1000, NestDrag.TWIST)) > 150, "round within the twist's time or so");
+            assertTrue(most > 181 && most < 190, "key " + key + ": a few degrees past, " + most);
             assertEquals(end, NestDrag.turned(key, 1000, 60), "the same on every client");
         }
         assertTrue(left && right, "either way round");

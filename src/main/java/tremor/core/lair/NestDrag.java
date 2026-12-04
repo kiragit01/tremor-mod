@@ -124,28 +124,33 @@ public final class NestDrag {
 
     /**
      * How far the tentacles have turned the body they hang about the upright (degrees, from the way's facing; half a turn:
-     * its chest to them) {@code s} ticks after they began, just before it is up: half a turn one way or the other in three
-     * uneven pulls with a stop after each of the first two, a little past and back, some 1.5 to 2 s in all; then it stays
-     * facing them, swaying a few degrees as a weight on them. Its way and its pulls are its own by the nest's {@code seed}
-     * and the hold's {@code holdAt}, the same on every client. The owner, 2026-12-04: «когда щупальца его разворачивают, то тогда он уже может их рубить
-     * и тд. типа то что происходит с телом, то игрок и должен видеть».
+     * its chest to them) {@code s} ticks after they began, just before it is up: half a turn one way or the other in one
+     * easy twist, eased in and out over {@link #TWIST} ticks or a little more, carried a few degrees past by its weight and
+     * settling back; then it stays facing them, swaying a few degrees as a weight on them. Its way and its pace are its
+     * own by the nest's {@code seed} and the hold's {@code holdAt}, the same on every client. The owner, 2026-12-04:
+     * «когда щупальца его разворачивают, то тогда он уже может их рубить и тд»; on the three pulls it was: «я не понял
+     * зачем эти рывки, щупальца ведь легко типа перекрутят игрока».
      */
     public static double turned(long seed, long holdAt, double s) {
         if (s <= 0) {
             return 0;
         }
         java.util.Random r = new java.util.Random(tremor.core.math.SeedMix.of(seed, holdAt));
-        double way = r.nextBoolean() ? 180 : -180, first = 0.42 + 0.14 * r.nextDouble();
-        double second = (1 - first) * (0.5 + 0.2 * r.nextDouble()), past = 0.03 + 0.04 * r.nextDouble();
-        double pull1 = 7 + 3 * r.nextDouble(), stop1 = 2 + 2 * r.nextDouble(), pull2 = 5 + 3 * r.nextDouble();
-        double stop2 = 2 + 2 * r.nextDouble(), pull3 = 6 + 2 * r.nextDouble(), back = 8, phase = 2 * Math.PI * r.nextDouble();
-        double at = pull1 + stop1, done = first * smooth(s / pull1) + second * smooth((s - at) / pull2);
-        at += pull2 + stop2;
-        done += (1 - first - second + past) * smooth((s - at) / pull3);
-        at += pull3;
-        done -= past * smooth((s - at) / back);
-        at += back;
+        double way = r.nextBoolean() ? 180 : -180, twist = TWIST + 5 * r.nextDouble(), past = 0.025 + 0.015 * r.nextDouble();
+        double settle = 10 + 4 * r.nextDouble(), phase = 2 * Math.PI * r.nextDouble();
+        // The weight swells past through the twist's second half, furthest just after it, and settles back.
+        double swell = 0.5 * twist, peak = twist + 3;
+        double done = smoother(s / twist) + past * (smooth((s - swell) / (peak - swell)) - smooth((s - peak) / settle));
+        double at = peak + settle;
         return way * done + 4 * smooth((s - at) / 20) * Math.sin(2 * Math.PI * (s - at) / 61 + phase);
+    }
+
+    /** The tentacles' twist of the hung body takes this long at least (ticks; up to 5 more by the seed). */
+    public static final double TWIST = 18;
+
+    private static double smoother(double x) {
+        double t = Math.max(0, Math.min(1, x));
+        return t * t * t * (t * (6 * t - 15) + 10);
     }
 
     /**

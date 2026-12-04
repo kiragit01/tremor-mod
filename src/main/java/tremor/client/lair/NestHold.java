@@ -93,17 +93,23 @@ public final class NestHold {
     /** The body's eyes over its feet, its back over the floor lying (blocks). */
     private static final double EYE = 1.62, BACK = 0.15;
     /**
-     * Their own body rises into the first person view over {@link #HAND} ticks at the grab as the hand held in the view
-     * sinks out of it, and sinks out of it as the hand comes back once the film is over: nothing pops.
+     * At the grab the hand held in the view sinks out of it over {@link #HAND} ticks as the eyes go to the film's place
+     * ({@link #eye}), then their own body comes into the view from behind them over as long; once the film is over the
+     * body goes back out behind them as the hand comes back, then the eyes go back to their own place: nothing pops.
      */
     private static final int HAND = 3;
+    /** Coming in and going out the body is this far behind its place (blocks, level: its shoulders' top stays over the eyes). */
+    private static final double SLIDE = 0.8;
     /**
-     * The eyes: in the head, lying raised this far off its middle (a head raised a little); turned at most {@link #NECK}
-     * degrees either side of the body's front, nodding toward its feet and its head as far as {@link #feet} and
-     * {@link #head} have it; easing out into a bound over its last {@link #SOFT} degrees, and brought back in over some
+     * The eyes: before the chest this far off the body's middle (lying, raised this far, a head raised a little), this
+     * high up it, under the top of its shoulders (1.5) and of what is worn there; turned at most {@link #NECK} degrees
+     * either side of the body's front, nodding toward its feet and its head as far as {@link #feet} and {@link #head}
+     * have it; easing out into a bound over its last {@link #SOFT} degrees, and brought back in over some
      * {@link #IN_AGAIN} ticks where the body turned past it.
      */
-    private static final double RAISE = 0.35, NECK = 75, SOFT = 20, IN_AGAIN = 3;
+    private static final double BEFORE = 0.27, RAISE = 0.35, CHIN = 1.43, NECK = 75, SOFT = 20, IN_AGAIN = 3;
+    /** Leggings stand off the legs this far (vanilla's inner armour, half a pixel), boots this far (its outer, a pixel). */
+    private static final double LEGGINGS = 0.5 / 16, BOOTS = 1.0 / 16;
     /** Let go before the end, the body stands up from where it was and the coil withers over this long (ticks). */
     private static final int RELEASE = 14;
     /** Arms over the head (a hair forward of straight up: lying, never into the floor with the sway), a little apart. */
@@ -190,6 +196,8 @@ public final class NestHold {
     private static Vec3 camAt;
     /** {@code probe nestgrab-cam-other}: a camera standing still a few blocks off, looking at the held player. */
     private static double[] watch;
+    /** How high up the body (from the feet) the probe's camera looks. */
+    private static double watchY = 0.9;
     /**
      * {@code probe nestgrab-aim-k}, {@code look-}: the look the player's own turns to, over so many ticks still, then
      * (aim, body) pushed on toward it a steady few degrees a tick at most so many ticks more, as a hand on the mouse holds
@@ -628,7 +636,7 @@ public final class NestHold {
     /**
      * The hand held in the view sinks out at the grab as their own body rises into it, is not drawn while the body is
      * (its own arm holds and strikes, the owner, 2026-12-04: «чтоб он и руки и тело свое видел а не ток ноги»), and
-     * rises back as the body sinks out once the film is over ({@link #ownIn}): nothing pops. The pose is shared by both
+     * rises back as the body goes out once the film is over ({@link #handOut}): nothing pops. The pose is shared by both
      * hands' drawing, so it is moved once a frame.
      */
     static void onRenderHand(net.neoforged.neoforge.client.event.RenderHandEvent event) {
@@ -642,7 +650,10 @@ public final class NestHold {
         if (mc.player == null || mc.level == null) {
             return;
         }
-        double dip = ownIn(mc, mc.level.getGameTime() + event.getPartialTick());
+        if (otherBody()) {
+            return; // another mod draws the body in first person: ours is not drawn, the hand stays as it is
+        }
+        double dip = handOut(mc, mc.level.getGameTime() + event.getPartialTick());
         if (dip >= 1) {
             event.setCanceled(true);
             return;
@@ -654,34 +665,73 @@ public final class NestHold {
     }
 
     /**
-     * How far their own body is drawn into the first person view at client time {@code now} (0: not, 1: in place): it
-     * rises in over {@link #HAND} ticks from the grab and sinks out over as long once the film is over.
+     * At client time {@code now}, {@code from} ticks of {@link #HAND} into the film's coming in (0: not yet, 1: done)
+     * or, the film over, {@code from} ticks into its going out (1: not yet, 0: done).
      */
-    private static double ownIn(Minecraft mc, double now) {
+    private static double film(Minecraft mc, double now, int from) {
         if (mode == FILM) {
             Held h = WorldLairClient.KNOWN.isEmpty() ? null : held(mc.player.getId());
-            return h != null ? smooth(h.t(now) / HAND) : 1;
+            return h != null ? smooth((h.t(now) - from) / HAND) : 1;
         }
-        return 1 - smooth((now - eyesAgain) / HAND);
+        return 1 - smooth((now - eyesAgain - from) / HAND);
     }
+
+    /** How far the hand held in the view has sunk out of it (1: out): over the first {@link #HAND} ticks, back as the film is over. */
+    private static double handOut(Minecraft mc, double now) {
+        return film(mc, now, 0);
+    }
+
+    /** How far the eyes are at the film's place ({@link #eye}): there as the hand sinks, back once the body is out of the view. */
+    private static double eyeIn(Minecraft mc, double now) {
+        return mode == FILM ? film(mc, now, 0) : film(mc, now, HAND);
+    }
+
+    /** How far their own body is in its place in the view (0: not drawn): in from behind once the eyes are there, out first. */
+    private static double bodyIn(Minecraft mc, double now) {
+        return mode == FILM ? film(mc, now, HAND) : film(mc, now, 0);
+    }
+
+    /**
+     * Whether another mod draws the player's own body in first person ("First-person Model", "Real Camera"): ours is not
+     * drawn then, so they never see two (untested: no such mod was tried).
+     */
+    private static boolean otherBody() {
+        if (otherBody == null) {
+            var mods = net.neoforged.fml.ModList.get();
+            otherBody = mods.isLoaded("firstperson") || mods.isLoaded("realcamera");
+        }
+        return otherBody;
+    }
+
+    private static Boolean otherBody;
 
     /** The film's camera this frame: in the held player's own eyes ({@link #eyes}); or {@code watch}'s, still, looking at the body. */
     static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
         camAt = null;
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (mode == NONE || player == null || mc.level == null || event.getCamera().getEntity() != player) {
+        if (player == null || mc.level == null || event.getCamera().getEntity() != player) {
             return;
         }
         float pt = (float) event.getPartialTick();
         double now = mc.level.getGameTime() + pt;
+        if (mode == NONE) { // the film over: the eyes stay before the chest till the body is out of the view, then go back
+            double k = eyeIn(mc, now);
+            if (k > 0 && mc.options.getCameraType().isFirstPerson()) {
+                Pose body = pose(player, now, pt, false);
+                camAt = eyeAt(mc, player, body != null ? body : new Pose(Mth.lerp(pt, player.xo, player.getX()),
+                        Mth.lerp(pt, player.yo, player.getY()), Mth.lerp(pt, player.zo, player.getZ()),
+                        Mth.rotLerp(pt, player.yBodyRotO, player.yBodyRot), 0, 0, 0), k, pt);
+            }
+            return;
+        }
         Pose body = pose(player, now, pt, true); // swaying hung: the eyes go with the head, the look carried on it
         double[] w = watch;
         if (mode == WATCH) {
             if (w == null) { // a probe put it away since this tick's mode
                 return;
             }
-            double[] at = body != null ? body.at(0, 0.9, 0) : new double[]{player.getX(), player.getEyeY(), player.getZ()};
+            double[] at = body != null ? body.at(0, watchY, 0) : new double[]{player.getX(), player.getEyeY(), player.getZ()};
             camAt = new Vec3(w[0], w[1], w[2]);
             double[] look = angles(camAt, at);
             event.setYaw((float) look[0]);
@@ -707,12 +757,7 @@ public final class NestHold {
      */
     private static void eyes(ViewportEvent.ComputeCameraAngles event, Minecraft mc, LocalPlayer player, Pose body,
                              double now, float pt) {
-        Vec3 eye = vec(body.at(0, EYE, -RAISE * Math.sin(Math.toRadians(body.tilt)))), own = player.getEyePosition(pt);
-        HitResult hit = mc.level.clip(new ClipContext(own, eye, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-        if (hit.getType() != HitResult.Type.MISS) { // the head in a wall: the eyes short of it, toward the player's own
-            eye = hit.getLocation().add(own.subtract(eye).normalize().scale(0.2));
-        }
-        camAt = eye; // put there in onComputeFov: the game sets the camera at the player's eyes after this
+        camAt = eyeAt(mc, player, body, eyeIn(mc, now), pt); // put there in onComputeFov: the game sets the camera at the player's eyes after this
         Held h = held(player.getId());
         long film = h != null ? h.nest.holdAt : Long.MIN_VALUE + 1;
         if (seen == null || seenFor != film || now < seenAt) {
@@ -756,6 +801,30 @@ public final class NestHold {
     }
 
     /**
+     * The film's eye in the body (x across, y up from the feet, z back) tipped {@code tilt}, {@code k} of the way there
+     * from the player's own eyes (0): before the chest, under the top of the shoulders, so that the top of the torso
+     * where the head would be (the neck) is never seen, whatever the look and the field of view: that face looks away
+     * from the eyes and the chest is before it. Lying it is raised a little more, as a head raised to see its feet. The
+     * owner, 2026-12-04: «ну шею не надо видеть, типа надо проверить на разных углах обзора игрока ... на тело ты типа
+     * можешь смотреть но не так чтоб в шею».
+     */
+    static double[] eye(double tilt, double k) {
+        double before = BEFORE + (RAISE - BEFORE) * Math.abs(Math.sin(Math.toRadians(tilt)));
+        return new double[]{0, EYE + (CHIN - EYE) * k, -before * k};
+    }
+
+    /** The film's eye of {@code body} in the world ({@link #eye}), short of a wall the head goes into. */
+    private static Vec3 eyeAt(Minecraft mc, LocalPlayer player, Pose body, double k, float pt) {
+        double[] e = eye(body.tilt, k);
+        Vec3 eye = vec(body.at(e[0], e[1], e[2])), own = player.getEyePosition(pt);
+        HitResult hit = mc.level.clip(new ClipContext(own, eye, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        if (hit.getType() != HitResult.Type.MISS) { // in a wall: the eyes short of it, toward the player's own
+            eye = hit.getLocation().add(own.subtract(eye).normalize().scale(0.2));
+        }
+        return eye;
+    }
+
+    /**
      * The local player's body at client time {@code at} as {@link #pose} has it still; let go, facing {@code yaw} as it
      * does now: its turn to their own is not carried (it would carry the view round on it again every frame).
      */
@@ -785,11 +854,13 @@ public final class NestHold {
      * How far from the body's front toward its feet the look may go (degrees), the body {@code tilt} from standing:
      * standing, down till the coiled feet just show at the screen's lower edge; lying dragged, from overhead along the
      * body till the bound legs show at its edge, never onto them or the strand pulling them; hung head down, up its chest
-     * as far, the tentacles behind it out of reach till they turn it to them. The owner, 2026-12-04: «можно наверное
-     * краям экрана видеть что ноги чем-то обмотаны, но навестись нельзя да».
+     * till a little of the legs bound and held shows at the screen's edge at a field of view of 70 (more at a wider one),
+     * the crosshair short of them and of the tentacles behind it till they turn it to them. The owner, 2026-12-04:
+     * «можно наверное краям экрана видеть что ноги чем-то обмотаны, но навестись нельзя да»; «Ты должен слегка видеть
+     * как ноги смотаны и держат».
      */
     private static double feet(double tilt) {
-        return tilt < 90 ? 55 + 15 * smooth(tilt / 90) : 70 - 20 * smooth((tilt - 90) / 90);
+        return tilt < 90 ? 61 + 9 * smooth(tilt / 90) : 70 - 6 * smooth((tilt - 90) / 90);
     }
 
     /**
@@ -832,7 +903,7 @@ public final class NestHold {
      * come before that, the field of view after, first person or not.
      */
     static void onComputeFov(ViewportEvent.ComputeFov event) {
-        if (camAt != null && mode == FILM) {
+        if (camAt != null && mode != WATCH) {
             place(event.getCamera(), camAt);
         }
     }
@@ -874,7 +945,7 @@ public final class NestHold {
     /**
      * Their own body drawn in the first person view while held, as another player sees it (chest, arms, what they hold,
      * legs; its own arm strikes), its head left out ({@link #hide}) and whatever is worn on it, the eyes being in it;
-     * risen in at the grab and sunk out once the film is over ({@link #ownIn}). The owner, 2026-12-04: «желательно когда
+     * come in at the grab and gone out once the film is over ({@link #bodyIn}). The owner, 2026-12-04: «желательно когда
      * он от первого лица, чтоб он и руки и тело свое видел а не ток ноги».
      */
     static void onRenderLevelStage(RenderLevelStageEvent event) {
@@ -884,12 +955,15 @@ public final class NestHold {
             return;
         }
         float pt = event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        double in = ownIn(mc, mc.level.getGameTime() + pt);
-        if (in <= 0) {
+        double now = mc.level.getGameTime() + pt, in = bodyIn(mc, now);
+        if (in <= 0 || otherBody()) {
             return;
         }
         LocalPlayer p = mc.player;
-        Vec3 cam = event.getCamera().getPosition();
+        // Coming in and going out, level from behind: its shoulders' top stays over the eyes, so the neck is never seen.
+        Pose body = pose(p, now, pt, false);
+        double yaw = Math.toRadians(body != null ? body.yaw : Mth.rotLerp(pt, p.yBodyRotO, p.yBodyRot)), off = SLIDE * (1 - in);
+        Vec3 cam = event.getCamera().getPosition().add(-Math.sin(yaw) * off, 0, Math.cos(yaw) * off);
         var dispatcher = mc.getEntityRenderDispatcher();
         var buffers = mc.renderBuffers().bufferSource();
         List<ItemStack> armor = p.getInventory().armor;
@@ -898,7 +972,7 @@ public final class NestHold {
         armor.set(head, ItemStack.EMPTY); // a helmet or a head worn would be drawn round the eyes
         drawingOwn = true;
         try {
-            dispatcher.render(p, Mth.lerp(pt, p.xo, p.getX()) - cam.x, Mth.lerp(pt, p.yo, p.getY()) - cam.y - 0.75 * (1 - in),
+            dispatcher.render(p, Mth.lerp(pt, p.xo, p.getX()) - cam.x, Mth.lerp(pt, p.yo, p.getY()) - cam.y,
                     Mth.lerp(pt, p.zo, p.getZ()) - cam.z, Mth.lerp(pt, p.yRotO, p.getYRot()), pt, event.getPoseStack(), buffers,
                     dispatcher.getPackedLightCoords(p, pt));
         } finally {
@@ -942,7 +1016,7 @@ public final class NestHold {
                     if (NestDrag.hits(nest.hits, k) >= NestDrag.THROUGH) {
                         continue;
                     }
-                    for (double[] l : tentacle(known, nest, body, k, now)) {
+                    for (double[] l : tentacle(known, nest, body, e, k, now)) {
                         double t = along(eye, look, l[0], l[1], l[2], Math.max(0.28, l[3] * 1.6));
                         if (t >= 0 && t <= reach && (best == null || t < best.distance)) {
                             best = new Aim(known, nest, k, t);
@@ -1024,6 +1098,32 @@ public final class NestHold {
     }
 
     /**
+     * The coil's lumps round the legs of {@code e} ({@link #coil}), out over what it wears on its legs: leggings and boots
+     * stand off the legs ({@link #LEGGINGS}, {@link #BOOTS}: boots over the lower legs), and the coil goes round over
+     * them, never into them. Every client sees the same: what a player wears is told to all. The owner, 2026-12-04:
+     * «Чтоб с броней ноги были видно что сплетены и когда игрок висит чтоб в броне тоже ноги видел».
+     */
+    private static List<double[]> coil(long seed, Entity e) {
+        List<double[]> coil = coil(seed);
+        double legs = 0, feet = 0;
+        if (e instanceof LivingEntity l) {
+            legs = l.getItemBySlot(EquipmentSlot.LEGS).getItem() instanceof net.minecraft.world.item.ArmorItem ? LEGGINGS : 0;
+            feet = l.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof net.minecraft.world.item.ArmorItem ? BOOTS : 0;
+        }
+        if (legs == 0 && feet == 0) {
+            return coil;
+        }
+        List<double[]> out = new ArrayList<>(coil.size());
+        for (double[] c : coil) {
+            double w = Math.max(legs, feet * (1 - smooth((c[1] - 0.28) / 0.12))), f[] = c.clone();
+            f[0] = c[0] * (1 + w / 0.29); // the coil's own reach round the legs, across and before them (coilPoint)
+            f[2] = c[2] * (1 + w / 0.16);
+            out.add(f);
+        }
+        return out;
+    }
+
+    /**
      * A point of the coil round both legs held together (half a block across, a quarter deep) at angle {@code a} round
      * them, {@code u} of the way up it, of a lump {@code s} across: the body's frame (x across, y up, z back).
      */
@@ -1047,13 +1147,14 @@ public final class NestHold {
      * The tentacles' lumps for tentacle {@code k} of {@code nest} with the body hung as {@code body}: {x, y, z, size,
      * yaw, tilt, spin, dark, along}, from the clump's top up and over to the coil at the feet, swaying a little.
      */
-    private static List<double[]> tentacle(WorldLairClient.Known known, LairNests.Nest nest, Pose body, int k, double now) {
+    private static List<double[]> tentacle(WorldLairClient.Known known, LairNests.Nest nest, Pose body, Entity e, int k,
+                                           double now) {
         double mx = known.x + nest.at[0] + 0.5, my = known.y + nest.at[1], mz = known.z + nest.at[2] + 0.5;
         double hx = body.x - mx, hz = body.z - mz, hn = Math.max(1e-3, Math.hypot(hx, hz));
         hx /= hn;
         hz /= hn;
         double a = Math.atan2(hz, hx) + (k - 1) * 0.75, ox = Math.cos(a), oz = Math.sin(a);
-        double[] p0 = {mx + ox * ROOT_OUT, my + ROOT_UP, mz + oz * ROOT_OUT}, p3 = foot(nest, body, k);
+        double[] p0 = {mx + ox * ROOT_OUT, my + ROOT_UP, mz + oz * ROOT_OUT}, p3 = foot(nest, body, e, k);
         double[] p1 = {p0[0] + ox * 0.2, p0[1] + 1.2, p0[2] + oz * 0.2}, p2 = {p3[0] - hx * 0.25, p3[1] + 0.45, p3[2] - hz * 0.25};
         Random random = new Random(nest.seed * 31 + k);
         double t = now - nest.holdAt;
@@ -1076,8 +1177,8 @@ public final class NestHold {
     }
 
     /** Where tentacle {@code k} of {@code nest} holds the legs of a body posed {@code body}: low on the coil. */
-    private static double[] foot(LairNests.Nest nest, Pose body, int k) {
-        List<double[]> coil = coil(nest.seed);
+    private static double[] foot(LairNests.Nest nest, Pose body, Entity e, int k) {
+        List<double[]> coil = coil(nest.seed, e);
         double[] c = coil.get(Math.min(coil.size() - 1, 2 + k * coil.size() / 5));
         return body.at(c[0], c[1] * 0.5, c[2]);
     }
@@ -1113,7 +1214,7 @@ public final class NestHold {
         }
         double t = now - nest.holdAt, gone = release == null ? 1 : 1 - smooth((now - release.at) / RELEASE);
         NestDrag d = nest.drag;
-        List<double[]> coil = coil(nest.seed);
+        List<double[]> coil = coil(nest.seed, e);
         // The lifted end: from the floor where it lifts off up to the coil's first lump, while the strand lies out.
         List<double[]> come = new ArrayList<>();
         double comeGone = t < d.end() ? 1 : 1 - smooth((t - d.end()) / NestDrag.GROW);
@@ -1165,7 +1266,7 @@ public final class NestHold {
                 if (cut && torn(nest, k)) {
                     continue;
                 }
-                List<double[]> lumps = tentacle(known, nest, body, k, now), apart = cut ? new ArrayList<>() : null;
+                List<double[]> lumps = tentacle(known, nest, body, e, k, now), apart = cut ? new ArrayList<>() : null;
                 for (int i = 0; i < lumps.size(); i++) {
                     double[] l = lumps.get(i);
                     double u = l[8], gash = Math.exp(-sq((u - 0.5) / 0.08));
@@ -1184,7 +1285,7 @@ public final class NestHold {
                 }
                 if (cut) {
                     for (Rope r : tear(known, nest, k, e.getId(), apart, now)) {
-                        quads += r.draw(out, pose, level, cell, blocks, cam, now, r.legs ? foot(nest, body, k) : null);
+                        quads += r.draw(out, pose, level, cell, blocks, cam, now, r.legs ? foot(nest, body, e, k) : null);
                     }
                 }
             }
@@ -1316,7 +1417,7 @@ public final class NestHold {
          */
         void step(ClientLevel level, Pose body, BlockPos.MutableBlockPos cell) {
             int fixed = legs ? n - 1 : 0;
-            double[] hold = !legs ? root : body == null ? null : foot(nest, body, k);
+            double[] hold = !legs ? root : body == null ? null : foot(nest, body, level.getEntity(entity), k);
             double[] feet = body == null ? null : body.at(0, 0, 0), hands = body == null ? null : body.at(0, BODY_LONG, 0);
             for (int i = 0; i < n; i++) {
                 ox[i] = x[i];
@@ -1520,7 +1621,7 @@ public final class NestHold {
                 r.step(level, body, cell);
             }
             Pose body = r.legs && !r.loose ? hung(level, r, now, (float) (now - Math.floor(now))) : null;
-            quads += r.draw(out, pose, level, cell, blocks, cam, now, body == null ? null : foot(nest, body, r.k));
+            quads += r.draw(out, pose, level, cell, blocks, cam, now, body == null ? null : foot(nest, body, level.getEntity(r.entity), r.k));
         }
         return quads;
     }
@@ -1551,6 +1652,10 @@ public final class NestHold {
             watch = null;
             return "probe: the player's own view";
         }
+        if (what.startsWith("fov-")) { // the field of view slider, for stills at 70, 90, 110
+            mc.options.fov().set(Integer.parseInt(what.substring(4)));
+            return "probe: field of view " + mc.options.fov().get();
+        }
         bodyLook = null;
         if (what.startsWith("aim-")) {
             int k = Integer.parseInt(what.substring(4));
@@ -1559,7 +1664,7 @@ public final class NestHold {
                 return "probe: not held";
             }
             double now = mc.level.getGameTime();
-            double[] l = tentacle(h.known, h.nest, pose(h.known, h.nest, p, now, 1, false), k, now).get((int) (0.4 * TENTACLE_LUMPS));
+            double[] l = tentacle(h.known, h.nest, pose(h.known, h.nest, p, now, 1, false), p, k, now).get((int) (0.4 * TENTACLE_LUMPS));
             turn = angles(p.getEyePosition(), l);
             turnLeft = 6;
             turnHold = 12;
@@ -1589,8 +1694,8 @@ public final class NestHold {
             watch = new double[]{Double.parseDouble(at[0]), Double.parseDouble(at[1]), Double.parseDouble(at[2])};
             return "probe: the film watched from " + what.substring(7);
         }
-        if (!what.equals("cam-other")) {
-            throw new IllegalArgumentException("nestgrab-cam-other|cam-at-x,y,z|cam-off|aim-k|look-yaw,pitch|body-side,nod");
+        if (!what.equals("cam-other") && !what.equals("cam-near")) {
+            throw new IllegalArgumentException("nestgrab-cam-other|cam-at-x,y,z|cam-off|aim-k|look-yaw,pitch|body-side,nod|fov-n");
         }
         double[] best = null;
         for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
@@ -1608,11 +1713,13 @@ public final class NestHold {
             return "probe: no main nest known";
         }
         double dx = best[0] - p.getX(), dz = best[2] - p.getZ(), n = Math.max(1e-3, Math.hypot(dx, dz));
-        double k = Math.max(0, n - NestDrag.HANG_OFF) / 2 / n; // halfway between where they stand and where they will hang
+        boolean near = what.equals("cam-near");
+        watchY = near ? 0.3 : 0.9; // near: at the bound feet, close (the coil over boots and leggings)
+        double k = near ? 0 : Math.max(0, n - NestDrag.HANG_OFF) / 2 / n; // halfway between where they stand and where they will hang
         Vec3 mid = new Vec3(p.getX() + dx * k, p.getEyeY(), p.getZ() + dz * k);
         Vec3 pick = null;
         for (double sign : new double[]{1, -1}) {
-            for (double far = 3; far >= 2 && pick == null; far -= 0.5) {
+            for (double far = near ? 1.6 : 3; far >= (near ? 1.2 : 2) && pick == null; far -= near ? 0.2 : 0.5) {
                 Vec3 at = mid.add(-dz / n * far * sign, 0, dx / n * far * sign);
                 if (mc.level.clip(new ClipContext(mid, at, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, p)).getType()
                         == HitResult.Type.MISS) {
