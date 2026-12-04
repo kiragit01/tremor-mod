@@ -375,6 +375,7 @@ public final class Membranes {
         }
         ItemStack held = player.getMainHandItem();
         boolean axe = held.is(ItemTags.AXES), blade = axe || held.is(ItemTags.SWORDS);
+        tremor.item.ToolWear.strike(player); // wears as on a mob (read before, so a blade worn out still cuts)
         // A blow is as strong as the swing had come back (the game's own measure); then it comes back anew.
         float strength = player.getAttackStrengthScale(0.5F);
         player.resetAttackStrengthTicker();

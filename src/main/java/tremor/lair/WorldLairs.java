@@ -304,8 +304,12 @@ public final class WorldLairs {
         }
         BlockState state = level.getBlockState(event.getPos());
         if (state.is(TremorBlocks.LAIR_HEART.get())) {
+            tremor.item.ToolWear.strike(player); // the heart and the grip wear what strikes them as a mob does
             touch(level, event.getPos(), player);
         } else if (state.is(TremorBlocks.LAIR_GRIP.get()) || gripCell(level, event.getPos())) {
+            if (player.canInteractWithBlock(event.getPos(), 1.0)) {
+                tremor.item.ToolWear.strike(player);
+            }
             if (player.canInteractWithBlock(event.getPos(), 1.0) && !strike(level, event.getPos(), player)) {
                 crumbleAt(level, event.getPos(), player);
             }
@@ -834,6 +838,26 @@ public final class WorldLairs {
         }
         Tremor.LOGGER.info("World lair #{}: {} of {} caches laid in its pockets, {} stacks in them", lair.id, laid,
                 shape.caches.size(), things);
+    }
+
+    /**
+     * A lair won: by its seed, one in four times one of its caches still standing gets one shard
+     * ({@link tremor.core.lair.CacheShard}). Only these caches, the lair's own, and only on its win.
+     */
+    private static void shardInCache(ServerLevel level, Lair lair, LairShape shape) {
+        java.util.List<tremor.block.RubbleCacheBlockEntity> standing = new ArrayList<>();
+        for (int[] c : shape.caches) {
+            if (level.getBlockEntity(at(lair, c[0], c[1], c[2])) instanceof tremor.block.RubbleCacheBlockEntity cache) {
+                standing.add(cache);
+            }
+        }
+        int i = tremor.core.lair.CacheShard.pick(lair.seed, standing.size());
+        if (i >= 0) {
+            standing.get(i).add(List.of(new net.minecraft.world.item.ItemStack(tremor.item.TremorItems.SHARD.get())));
+            Tremor.LOGGER.info("Lair #{}: won, a shard in its cache at {}", lair.id, standing.get(i).getBlockPos());
+        } else {
+            Tremor.LOGGER.info("Lair #{}: won, no shard in its caches ({} standing)", lair.id, standing.size());
+        }
     }
 
     /** A block of a cache's rubble: mostly gravel, some cobbled deepslate and tuff (as on a crater's bottom). */
@@ -3299,6 +3323,9 @@ public final class WorldLairs {
         lair.won = shut; // out with the node: shut for good; else it comes alive again once its days are over
         lair.wonKnown = true;
         lair.wonAt = now; // a won one's web dries away round its mouth from now on (its clients told below)
+        if (shut) {
+            shardInCache(level, lair, live.shape);
+        }
         lair.cleansedUntil = now + (long) (TremorConfig.COMMON.worldLair.cleansedDays.get() * 24000);
         WorldLairData.get(level).setDirty();
         tell(level, lair, live, now);
