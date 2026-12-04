@@ -32,13 +32,13 @@ public final class TentacleRules {
      * Its lumps (the grab's: real blocks in free poses): so big at its root and at its tip (blocks), a wall's this share of
      * that, each this much bigger or smaller at random, this far off its line at most; it sways this far at its tip.
      */
-    public static final double ROOT = 0.26, TIP = 0.15, WALL = 0.85, SPREAD = 0.12, JITTER = 0.02, SWAY = 0.07;
+    public static final double ROOT = 0.22, TIP = 0.14, WALL = 0.85, SPREAD = 0.12, JITTER = 0.02, SWAY = 0.07;
     /** Its box stands through the way this far either side of its cell's middle (blocks). */
     public static final double SLAB = 0.35;
     /** The gaps are looked for on a grid of this many squares a block. */
     private static final int PER_BLOCK = 20;
     /** So many ways of standing are tried at a place before it is given up. */
-    private static final int TRIES = 32;
+    private static final int TRIES = 48;
     /** A test's count of tentacles to cut for the next ones laid (2 to 4), or null: as found ({@code /tremor hollow events tentacles}). */
     static Integer forcedCuts;
 
@@ -74,9 +74,9 @@ public final class TentacleRules {
 
     /**
      * The tentacles of a section whose open cells are {@code open[a][y]} (column {@code lo + a} across, row
-     * {@code bottom + y} up): posts every half block or so across it, each from the floor or the roof and reaching
-     * near the other side, then more from the walls or hanging from the roof, four to seven in all; ragged, each its own
-     * by {@code seed}. Laid only if, all standing, no gap lets a player through, and some {@value #CUTS_FEWEST} to
+     * {@code bottom + y} up): posts across it, one to every half block to a block, each from the floor or the roof and
+     * reaching near the other side, leaning and bowed its own way, then more out of the walls, hanging from the roof or
+     * rising partway from the floor, four to seven in all; ragged, each its own by {@code seed}. Laid only if, all standing, no gap lets a player through, and some {@value #CUTS_FEWEST} to
      * {@value #CUTS_MOST} of them cut through open one ({@link #fewest}; exactly {@code only} if that is not 0: a test's);
      * null if no way of standing so is found, or the section is no plain tunnel (a column open in two runs) or has no
      * room for a player.
@@ -109,21 +109,24 @@ public final class TentacleRules {
             return null; // no room for a player even with nothing in the way
         }
         Random r = new Random(seed * 0x9E3779B97F4A7C15L + 0x2545F4914F6CDD1DL);
+        if (width > MOST / 2) {
+            return null; // too wide a way for so few
+        }
         for (int attempt = 0; attempt < TRIES; attempt++) {
-            double e0 = 0.2 + 0.1 * r.nextDouble(), e1 = 0.2 + 0.1 * r.nextDouble(), apart = 0.44 + 0.08 * r.nextDouble();
-            int posts = Math.max(2, (int) Math.round((width - e0 - e1) / apart) + 1);
-            if (posts > MOST) {
-                return null; // too wide a way for so few
-            }
-            int total = Math.max(posts, FEWEST + r.nextInt(MOST - FEWEST + 1));
+            // A post to every half block to a block across, each in its own share of the width, off its middle.
+            int fewestPosts = width, mostPosts = Math.min(MOST, 2 * width + 1);
+            int posts = fewestPosts + r.nextInt(mostPosts - fewestPosts + 1), total = Math.max(posts,
+                    FEWEST + r.nextInt(MOST - FEWEST + 1));
+            double share = width / (double) posts;
             List<Stand> stands = new ArrayList<>();
             for (int k = 0; k < posts; k++) {
-                double u = lo - 0.5 + e0 + k * (width - e0 - e1) / (posts - 1) + 0.07 * (r.nextDouble() - 0.5);
+                double u = lo - 0.5 + share * (k + 0.5) + Math.min(0.3, 0.45 * share) * (r.nextDouble() - 0.5);
                 stands.add(post(r, u, r.nextBoolean(), lo, bottom, floor, roof));
             }
             for (int tries = 0; stands.size() < total && tries < 12; tries++) {
-                Stand more = r.nextDouble() < 0.6 ? wall(r, r.nextBoolean(), open, lo, bottom)
-                        : hanger(r, lo, bottom, floor, roof);
+                double pick = r.nextDouble();
+                Stand more = pick < 0.5 ? wall(r, r.nextBoolean(), open, lo, bottom)
+                        : pick < 0.8 ? hanger(r, lo, bottom, floor, roof) : riser(r, lo, bottom, floor, roof);
                 if (more != null) {
                     stands.add(more);
                 }
@@ -147,14 +150,14 @@ public final class TentacleRules {
         double low = lo + a - 0.5 + 0.12, high = lo + a + 0.5 - 0.12; // kept off the rock of the next column
         u = Math.max(low, Math.min(high, u));
         double f = bottom + floor[a], c = bottom + roof[a], gap = 0.12 + 0.28 * r.nextDouble();
-        double tu = Math.max(low, Math.min(high, u + 0.24 * (r.nextDouble() - 0.5)));
-        double rs = 0.24 * (r.nextDouble() - 0.5), ts = Math.max(-0.15, Math.min(0.15, rs + 0.2 * (r.nextDouble() - 0.5)));
+        double tu = Math.max(low, Math.min(high, u + 0.5 * (r.nextDouble() - 0.5)));
+        double rs = 0.24 * (r.nextDouble() - 0.5), ts = Math.max(-0.18, Math.min(0.18, rs + 0.3 * (r.nextDouble() - 0.5)));
         double rv = fromFloor ? f : c, tv = fromFloor ? c - gap : f + gap, dir = fromFloor ? 1 : -1, len = Math.abs(tv - rv);
         double[] curve = {
                 u, rv, rs,
-                u, rv + dir * (0.3 + 0.15 * r.nextDouble()) * len, rs, // straight out of its rock
-                tu + 0.3 * (r.nextDouble() - 0.5), tv - dir * (0.25 + 0.15 * r.nextDouble()) * len, ts + 0.16 * (r.nextDouble() - 0.5),
-                tu, tv, ts};
+                u + 0.5 * (r.nextDouble() - 0.5), rv + dir * (0.3 + 0.15 * r.nextDouble()) * len, rs + 0.3 * (r.nextDouble() - 0.5),
+                tu + 0.9 * (r.nextDouble() - 0.5), tv - dir * (0.25 + 0.15 * r.nextDouble()) * len, ts + 0.4 * (r.nextDouble() - 0.5),
+                tu, tv, ts}; // out of its rock aslant, bowed, its tip its own way
         double cut = Math.min(0.4 * len, fromFloor ? 0.3 + 0.15 * r.nextDouble() : 0.18 + 0.1 * r.nextDouble());
         return stand(fromFloor ? FLOOR : ROOF, curve, ROOT * (0.9 + 0.2 * r.nextDouble()), TIP * (0.9 + 0.2 * r.nextDouble()), cut);
     }
@@ -197,17 +200,33 @@ public final class TentacleRules {
         return null;
     }
 
+    /** One rising partway from the floor, somewhere across the way, its tip in the air. */
+    private static Stand riser(Random r, int lo, int bottom, int[] floor, int[] roof) {
+        int a = r.nextInt(floor.length);
+        double low = lo + a - 0.5 + 0.12, high = lo + a + 0.5 - 0.12, u = low + (high - low) * r.nextDouble();
+        double f = bottom + floor[a], c = bottom + roof[a], len = 0.7 + Math.max(0, c - f - 1.5) * r.nextDouble();
+        double tu = Math.max(low, Math.min(high, u + 0.5 * (r.nextDouble() - 0.5))), tv = f + len;
+        double rs = 0.24 * (r.nextDouble() - 0.5), ts = Math.max(-0.18, Math.min(0.18, rs + 0.3 * (r.nextDouble() - 0.5)));
+        double[] curve = {
+                u, f, rs,
+                u + 0.2 * (r.nextDouble() - 0.5), f + (0.3 + 0.15 * r.nextDouble()) * len, rs,
+                tu + 0.5 * (r.nextDouble() - 0.5), tv - (0.2 + 0.15 * r.nextDouble()) * len, ts + 0.3 * (r.nextDouble() - 0.5),
+                tu, tv, ts};
+        return stand(FLOOR, curve, ROOT * (0.85 + 0.2 * r.nextDouble()), TIP * (0.85 + 0.2 * r.nextDouble()),
+                Math.min(0.4 * len, 0.3 + 0.15 * r.nextDouble()));
+    }
+
     /** One hanging from the roof partway down, somewhere across the way. */
     private static Stand hanger(Random r, int lo, int bottom, int[] floor, int[] roof) {
         int a = r.nextInt(floor.length);
         double low = lo + a - 0.5 + 0.12, high = lo + a + 0.5 - 0.12, u = low + (high - low) * r.nextDouble();
         double f = bottom + floor[a], c = bottom + roof[a], len = 0.6 + Math.max(0, c - f - 1.6) * r.nextDouble();
-        double tu = Math.max(low, Math.min(high, u + 0.3 * (r.nextDouble() - 0.5))), tv = c - len;
-        double rs = 0.24 * (r.nextDouble() - 0.5), ts = Math.max(-0.15, Math.min(0.15, rs + 0.2 * (r.nextDouble() - 0.5)));
+        double tu = Math.max(low, Math.min(high, u + 0.5 * (r.nextDouble() - 0.5))), tv = c - len;
+        double rs = 0.24 * (r.nextDouble() - 0.5), ts = Math.max(-0.18, Math.min(0.18, rs + 0.3 * (r.nextDouble() - 0.5)));
         double[] curve = {
                 u, c, rs,
-                u, c - (0.3 + 0.15 * r.nextDouble()) * len, rs,
-                tu + 0.3 * (r.nextDouble() - 0.5), tv + (0.25 + 0.15 * r.nextDouble()) * len, ts,
+                u + 0.2 * (r.nextDouble() - 0.5), c - (0.3 + 0.15 * r.nextDouble()) * len, rs,
+                tu + 0.5 * (r.nextDouble() - 0.5), tv + (0.25 + 0.15 * r.nextDouble()) * len, ts + 0.3 * (r.nextDouble() - 0.5),
                 tu, tv, ts};
         return stand(ROOF, curve, ROOT * (0.85 + 0.2 * r.nextDouble()), TIP * (0.85 + 0.2 * r.nextDouble()),
                 Math.min(0.4 * len, 0.18 + 0.1 * r.nextDouble()));

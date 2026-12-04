@@ -142,7 +142,8 @@ final class Tentacles extends Placed {
             geom.putInt("way", heading.get3DDataValue());
             geom.putLong("seed", seed * 31 + k);
             stands.add(add(level, HollowPart.TENTACLE, FLESH, geom, new Vec3(middle[0], middle[1], middle[2])));
-            points.put("t" + (k + 1), new Vec3(cut[0], cut[1], cut[2]));
+            // What a film strikes: the middle of it (a stroke counts anywhere on it; its cut is low, near the root).
+            points.put("t" + (k + 1), new Vec3(middle[0], middle[1], middle[2]));
             steps.put("t" + (k + 1), strike);
             if ((cuts >> k & 1) != 0) {
                 first.add(k);

@@ -1,0 +1,89 @@
+package tremor.client.hollow.parts;
+
+import java.util.Locale;
+
+import net.minecraft.client.Camera;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
+
+/**
+ * Test only ({@code probe hollowcam-ahead,up,aside}): a film's camera standing still where another player in the same
+ * hollow might stand, so far on along where the player faces now, so far up from their eyes and aside (blocks),
+ * looking at the player from there for the rest of the take (their body drawn as others see it);
+ * {@code hollowcam-off}: the player's own view again. The vine's grab's films have the same for its nests
+ * ({@code NestHold}'s cam-at). Main thread.
+ */
+public final class HollowWatch {
+    private static Vec3 at;
+    private static java.lang.reflect.Method setPosition;
+    private static boolean reflected;
+
+    private HollowWatch() {
+    }
+
+    public static String dev(String what) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer p = mc.player;
+        if (p == null) {
+            return "probe: no player";
+        }
+        if (what.equals("off")) {
+            at = null;
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            return "probe: the player's own view";
+        }
+        String[] by = what.split(",");
+        double ahead = Double.parseDouble(by[0]), up = by.length > 1 ? Double.parseDouble(by[1]) : 0;
+        double aside = by.length > 2 ? Double.parseDouble(by[2]) : 0, yaw = Math.toRadians(p.getYRot());
+        double fx = -Math.sin(yaw), fz = Math.cos(yaw);
+        at = new Vec3(p.getX() + fx * ahead - fz * aside, p.getEyeY() + up, p.getZ() + fz * ahead + fx * aside);
+        mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        return String.format(Locale.ROOT, "probe: the film watched from %.1f %.1f %.1f", at.x, at.y, at.z);
+    }
+
+    /** The still camera looks at the player's chest. */
+    public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (at == null || mc.player == null || event.getCamera().getEntity() != mc.player) {
+            return;
+        }
+        Vec3 look = mc.player.getPosition((float) event.getPartialTick()).add(0, 1.1, 0).subtract(at);
+        event.setYaw((float) Math.toDegrees(Math.atan2(-look.x, look.z)));
+        event.setPitch((float) Math.toDegrees(-Math.atan2(look.y, Math.hypot(look.x, look.z))));
+        event.setRoll(0);
+    }
+
+    /** The detached view put where the camera stands, backed off from it by nothing. */
+    public static void onCameraDistance(CalculateDetachedCameraDistanceEvent event) {
+        if (at != null && place(event.getCamera(), at)) {
+            event.setDistance(0);
+        }
+    }
+
+    /** The camera put at {@code where} (the game's own setting of it); false: it cannot be moved. */
+    private static boolean place(Camera camera, Vec3 where) {
+        if (!reflected) {
+            reflected = true;
+            try {
+                setPosition = Camera.class.getDeclaredMethod("setPosition", Vec3.class);
+                setPosition.setAccessible(true);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                setPosition = null;
+            }
+        }
+        if (setPosition == null) {
+            return false;
+        }
+        try {
+            setPosition.invoke(camera, where);
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            setPosition = null;
+            return false;
+        }
+    }
+}

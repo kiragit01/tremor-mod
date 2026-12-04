@@ -113,6 +113,7 @@ public final class PartsRenderer {
     public static void forget() {
         SEEN.clear();
         BUILT.clear();
+        TentacleLooks.forget();
         scannedLevel = null;
     }
 

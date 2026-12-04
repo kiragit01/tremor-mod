@@ -45,8 +45,11 @@ final class TentacleLooks {
     private static final double GAP = 0.55;
     /** The gash reaches this far either way of the cut (blocks), narrowing what it reaches by this share at the most. */
     private static final double GASH = 0.28, NARROW = 0.45;
-    /** A stroke jolts the lumps at the gash this far (blocks), dying down over this long (ticks): the grab's. */
-    private static final double JOLT = 0.08, JOLT_TICKS = 6;
+    /**
+     * A stroke jolts the lumps at the gash this far (blocks), dying down over this long (ticks): the grab's; and the whole
+     * tentacle shudders, its tip this far, so a stroke anywhere on it shows.
+     */
+    private static final double JOLT = 0.08, JOLT_TICKS = 6, SHUDDER = 0.06;
     /** The piece cut off is pushed on along the way this fast at its far end (blocks a tick), away from who cut it. */
     private static final double PUSH = 0.06;
     /**
@@ -65,8 +68,15 @@ final class TentacleLooks {
     private static final PoseStack POSE = new PoseStack();
     private static final RandomSource RANDOM = RandomSource.create(42);
     private static BlockState flesh, dim, dark;
+    /** Each flesh's cube, its faces by side (6: those facing no side), asked of its model once. */
+    private static final java.util.Map<BlockState, List<List<BakedQuad>>> FACES = new java.util.HashMap<>();
 
     private TentacleLooks() {
+    }
+
+    /** Out of the world: the cubes asked of the models go (a resource pack may change them). */
+    static void forget() {
+        FACES.clear();
     }
 
     /** A tentacle's lumps at rest, worked out once from its telling, and the piece cut off it once it is cut. */
@@ -161,7 +171,8 @@ final class TentacleLooks {
 
     /**
      * Lump {@code i} as it stands at {@code now}: swayed, more toward the tip; narrowed at the gash by {@code hits} of
-     * {@link NestDrag#THROUGH} and jolted there for a while {@code since} the last stroke. {x, y, z, size, yaw, tilt, spin}.
+     * {@link NestDrag#THROUGH}, jolted there and shuddering for a while {@code since} the last stroke. {x, y, z, size, yaw,
+     * tilt, spin}.
      */
     private static double[] pose(Kept kept, int i, double now, int hits, double since) {
         double[] l = kept.lumps.get(i);
@@ -169,7 +180,8 @@ final class TentacleLooks {
         double a = 0.7 * reach * Math.sin(2 * Math.PI * (now / kept.pace1 + kept.phase1) - 1.3 * u);
         double b = 0.7 * reach * Math.sin(2 * Math.PI * (now / kept.pace2 + kept.phase2) - 1.1 * u);
         double gash = gash(kept, l[8]);
-        double jolt = JOLT * Math.max(0, 1 - since / JOLT_TICKS) * gash * Math.sin(now * 2.1 + kept.joltPhase);
+        double jolt = Math.max(0, 1 - since / JOLT_TICKS) * (JOLT * gash + SHUDDER * Math.pow(u, 1.2))
+                * Math.sin(now * 2.1 + kept.joltPhase);
         double x = l[0] + kept.way.x * a + kept.across.x * (b + jolt);
         double y = l[1] + kept.way.y * a + kept.across.y * (b + jolt) + 0.5 * Math.abs(jolt);
         double z = l[2] + kept.way.z * a + kept.across.z * (b + jolt);
@@ -210,15 +222,22 @@ final class TentacleLooks {
         POSE.mulPose(Axis.YP.rotation((float) l[6]));
         POSE.scale((float) size, (float) size, (float) size);
         POSE.translate(-0.5, -0.5, -0.5);
-        BakedModel model = Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
+        List<List<BakedQuad>> faces = FACES.computeIfAbsent(state, s -> {
+            BakedModel model = Minecraft.getInstance().getBlockRenderer().getBlockModel(s);
+            List<List<BakedQuad>> bySide = new ArrayList<>();
+            for (int f = 0; f <= 6; f++) {
+                RANDOM.setSeed(42);
+                bySide.add(List.copyOf(model.getQuads(s, f < 6 ? Direction.from3DDataValue(f) : null, RANDOM, ModelData.EMPTY,
+                        null)));
+            }
+            return bySide;
+        });
         PoseStack.Pose last = POSE.last();
         int quads = 0;
         float r = 1 - (1 - DEAD[0]) * dry, g = 1 - (1 - DEAD[1]) * dry, b = 1 - (1 - DEAD[2]) * dry;
         for (int f = 0; f <= 6; f++) {
-            RANDOM.setSeed(42);
             float tone = f == 6 ? 1 : 0.55f + 0.45f * shade[f];
-            for (BakedQuad quad : model.getQuads(state, f < 6 ? Direction.from3DDataValue(f) : null, RANDOM, ModelData.EMPTY,
-                    null)) {
+            for (BakedQuad quad : faces.get(f)) {
                 out.putBulkData(last, quad, tone * r, tone * g, tone * b, 1, light, OverlayTexture.NO_OVERLAY);
                 quads++;
             }

@@ -205,14 +205,19 @@ public final class HollowPart extends Entity {
         entityData.set(T0, (int) now);
         boolean through = hits >= NestDrag.THROUGH;
         CompoundTag geom = geom();
-        double x = geom.getDouble("cx"), y = geom.getDouble("cy"), z = geom.getDouble("cz");
+        // Bits of flesh fly where the stroke landed; the last one tears it through at its cut.
+        Vec3 eye = player.getEyePosition(), hit = getBoundingBox().clip(eye, eye.add(player.getViewVector(1).scale(8)))
+                .orElse(getBoundingBox().getCenter());
+        if (through) {
+            hit = new Vec3(geom.getDouble("cx"), geom.getDouble("cy"), geom.getDouble("cz"));
+        }
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, TremorBlocks.LAIR_VEIN.get().defaultBlockState()),
-                x, y, z, through ? 26 : 7, 0.12, 0.12, 0.12, 0.08);
+                hit.x, hit.y, hit.z, through ? 26 : 7, 0.12, 0.12, 0.12, 0.08);
         if (through) {
             entityData.set(T1, (int) now);
-            level.playSound(null, x, y, z, tremor.sound.TremorSounds.GRIP_TEAR.get(), SoundSource.HOSTILE, 1.0f, 0.8f);
+            level.playSound(null, hit.x, hit.y, hit.z, tremor.sound.TremorSounds.GRIP_TEAR.get(), SoundSource.HOSTILE, 1.0f, 0.8f);
         } else {
-            level.playSound(null, x, y, z, SoundEvents.SCULK_BLOCK_HIT, SoundSource.HOSTILE, 0.8f,
+            level.playSound(null, hit.x, hit.y, hit.z, SoundEvents.SCULK_BLOCK_HIT, SoundSource.HOSTILE, 0.8f,
                     0.9f + 0.4f * hits / NestDrag.THROUGH);
         }
         tremor.Tremor.LOGGER.info("Hollow parts: {} strikes a tentacle with {}: {} of {}{}", player.getGameProfile().getName(),
