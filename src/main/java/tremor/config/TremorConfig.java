@@ -1380,6 +1380,11 @@ public final class TremorConfig {
             return (int) Math.round(full * quality.get().blocks);
         }
 
+        /** How far something is drawn, of {@code full} (its reach on HIGH, blocks), by the quality. */
+        public double nearer(double full) {
+            return full * quality.get().distance;
+        }
+
         /**
          * How far something is drawn under a shader pack's own fog, where it shows past the end of the mod's fog
          * ({@code ours}, blocks) out to {@code pack} on HIGH: LOW and MEDIUM draw a quarter and a half of the way past.
@@ -1419,7 +1424,8 @@ public final class TremorConfig {
                             "shader pack's own fog a quarter or half of the way past the sight, out to twice which HIGH",
                             "draws it) and a third or two thirds of the blocks of the whirl in its maw; the hollow's",
                             "parts under a shader pack a quarter or half of the way past where its dark ends; the strands",
-                            "of a vine carpet half or three quarters as long")
+                            "of a vine carpet half or three quarters as long; the oil's stains creeping over the rock in",
+                            "the Depth's tunnels half or three quarters as far")
                     .translation(KEY + "render.quality").defineEnum("quality", Quality.HIGH);
             maxDeformedBlocks = b.comment("Upper bound of block copies drawn per frame; the rest is skipped")
                     .translation(KEY + "render.maxDeformedBlocks").defineInRange("maxDeformedBlocks", 1500, 0, 500000);
