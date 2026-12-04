@@ -1,0 +1,37 @@
+# oildrops.txt's walk alone (the marks along it logged for a plan); the same run line with this script
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd difficulty peaceful
+cmd gamemode creative
+config spawn.baseChance 0
+cmd tremor lairgen go
+wait 200
+waitchunks
+cmd execute as @s at @s run tp @s ~120 ~ ~
+wait 100
+waitchunks
+cmd execute as @s at @s positioned over motion_blocking_no_leaves run tp @s ~ ~ ~
+cmd kill @e[type=minecraft:marker]
+cmd summon minecraft:marker ~ ~ ~ {Tags:["anchor"]}
+cmd tremor lair dropsfar 48
+hud off
+log --- what a walk of 100 blocks meets, from 52 blocks up
+cmd time set noon
+cmd tremor lair dropsfar 140
+cmd tp @s @e[tag=anchor,limit=1]
+cmd tremor lair drops a 48
+cmd tremor lair dropsgo walk
+wait 100
+waitchunks
+wait 40
+screenshot walk_48
+cmd tp @s @e[tag=anchor,limit=1]
+cmd tremor lair drops a 24
+cmd tremor lair dropsgo walk
+wait 100
+waitchunks
+wait 40
+screenshot walk_24
+quit

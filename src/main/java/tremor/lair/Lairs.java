@@ -1827,7 +1827,16 @@ public final class Lairs {
                 .then(Commands.literal("end").executes(Lairs::endCommand))
                 .then(Commands.literal("list").executes(Lairs::listCommand))
                 .then(Commands.literal("clear").executes(Lairs::clearCommand))
-                .then(Commands.literal("beat").executes(FarBeat::command)); // the far beat of a world lair, now
+                .then(Commands.literal("beat").executes(FarBeat::command)) // the far beat of a world lair, now
+                .then(Commands.literal("drops").then(Commands.argument("look", com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .executes(ctx -> FarBeat.drops(ctx, 48)).then(Commands.argument("cell",
+                                com.mojang.brigadier.arguments.IntegerArgumentType.integer(8, 128)).executes(ctx -> FarBeat.drops(
+                                ctx, com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "cell"))))))
+                .then(Commands.literal("dropsfar").then(Commands.argument("far", com.mojang.brigadier.arguments.IntegerArgumentType
+                        .integer(8, 200)).executes(ctx -> FarBeat.dropsFar(ctx, com.mojang.brigadier.arguments.IntegerArgumentType
+                        .getInteger(ctx, "far")))))
+                .then(Commands.literal("dropsgo").then(Commands.argument("where", com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .executes(ctx -> FarBeat.dropsGo(ctx, com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "where")))));
     }
 
     /** The lair nearest the command's place within 96 blocks, or null (said). */

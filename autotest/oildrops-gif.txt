@@ -1,0 +1,31 @@
+# oildrops.txt's look C breathing on the cave floor, frames for the GIF; the same run line with this script
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd difficulty peaceful
+cmd gamemode creative
+config spawn.baseChance 0
+cmd tremor lairgen go
+wait 200
+waitchunks
+cmd execute as @s at @s run tp @s ~120 ~ ~
+wait 100
+waitchunks
+cmd execute as @s at @s positioned over motion_blocking_no_leaves run tp @s ~ ~ ~
+cmd kill @e[type=minecraft:marker]
+cmd summon minecraft:marker ~ ~ ~ {Tags:["anchor"]}
+cmd tremor lair dropsfar 48
+hud off
+log --- a breath of C on the cave floor, for the GIF (night vision)
+cmd time set noon
+cmd tp @s @e[tag=anchor,limit=1]
+cmd tremor lair drops c 48
+cmd tremor lair dropsgo cave
+cmd effect give @s minecraft:night_vision infinite 0 true
+wait 80
+waitchunks
+every 3 cave
+wait 300
+every 0 cave
+quit

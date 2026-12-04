@@ -360,7 +360,11 @@ public final class FarBeat {
         double hx = m[0], hz = m[2];
         if (where.equals("walk")) {
             double dx = hx - player.getX(), dz = hz - player.getZ(), d = Math.hypot(dx, dz);
-            double ux = dx / d, uz = dz / d, mx = player.getX() + ux * 50, mz = player.getZ() + uz * 50;
+            double ux = dx / d, uz = dz / d;
+            // From 200 blocks off the heart, on the side the player is on, 100 blocks toward it.
+            player.teleportTo(hx - ux * 200, player.getY(), hz - uz * 200);
+            d = 200;
+            double mx = player.getX() + ux * 50, mz = player.getZ() + uz * 50;
             StringBuilder met = new StringBuilder();
             for (int c : new int[]{48, 24}) {
                 int count = 0;
@@ -374,6 +378,10 @@ public final class FarBeat {
                         double side = -(k[0] - player.getX()) * uz + (k[1] - player.getZ()) * ux;
                         if (along >= 0 && along <= 100 && Math.abs(side) <= 8) {
                             count++;
+                        }
+                        if (along >= -10 && along <= 110 && Math.abs(side) <= 25) { // for the plan of the walk
+                            Tremor.LOGGER.info(String.format(java.util.Locale.ROOT, "Oil drops plan %d: %.1f %.1f %.3f",
+                                    c, along, side, k[2] - Math.atan2(uz, ux)));
                         }
                     }
                 }
@@ -391,6 +399,8 @@ public final class FarBeat {
         }
         double best = Double.MAX_VALUE;
         double[] stand = null;
+        for (int pass = 0; pass < 2 && stand == null; pass++) { // bare ground first (no grass over the mark), then any
+        boolean bare = pass == 0;
         int r = 160 / cell + 1, pcx = Math.floorDiv((int) player.getX(), cell), pcz = Math.floorDiv((int) player.getZ(), cell);
         for (int cx = pcx - r; cx <= pcx + r; cx++) {
             for (int cz = pcz - r; cz <= pcz + r; cz++) {
@@ -399,12 +409,13 @@ public final class FarBeat {
                 if (k == null || d >= best || !level.isLoaded(BlockPos.containing(k[0], 0, k[1]))) {
                     continue;
                 }
-                double[] s = standBy(level, k, where);
+                double[] s = standBy(level, k, where, bare);
                 if (s != null) {
                     best = d;
                     stand = s;
                 }
             }
+        }
         }
         if (stand == null) {
             ctx.getSource().sendFailure(Component.literal("No mark with a place to stand for " + where + " near"));
@@ -421,7 +432,7 @@ public final class FarBeat {
     }
 
     /** Where to stand for a look at mark {@code k}: {x, y, z, yaw, pitch, the mark's x, y, z}, or null. */
-    private static double[] standBy(ServerLevel level, double[] k, String where) {
+    private static double[] standBy(ServerLevel level, double[] k, String where, boolean bare) {
         int x = (int) Math.floor(k[0]), z = (int) Math.floor(k[1]);
         int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         int floor = Integer.MIN_VALUE;
@@ -430,7 +441,8 @@ public final class FarBeat {
                 BlockPos p = new BlockPos(x, y, z);
                 if (open(level, p) && open(level, p.above()) && open(level, p.above(2))
                         && level.getBrightness(net.minecraft.world.level.LightLayer.SKY, p) == 0
-                        && level.getBlockState(p.below()).isFaceSturdy(level, p.below(), net.minecraft.core.Direction.UP)) {
+                        && level.getBlockState(p.below()).isFaceSturdy(level, p.below(), net.minecraft.core.Direction.UP)
+                        && flat(level, x, y, z, true, false)) {
                     floor = y;
                 }
             }
@@ -438,7 +450,7 @@ public final class FarBeat {
                 net.minecraft.core.Direction.UP) && level.getFluidState(new BlockPos(x, top, z)).isEmpty()) {
             floor = top;
         }
-        if (floor == Integer.MIN_VALUE) {
+        if (floor == Integer.MIN_VALUE || !flat(level, x, floor, z, where.equals("cave"), bare)) {
             return null;
         }
         if (where.equals("above")) {
@@ -460,6 +472,26 @@ public final class FarBeat {
             }
         }
         return null;
+    }
+
+    /** Level ground round {@code x, z} (5 by 5 blocks, a step at most; under a roof, 3 by 3 of the same floor), for a clear picture. */
+    private static boolean flat(ServerLevel level, int x, int floor, int z, boolean cave, boolean bare) {
+        int r = cave ? 1 : 2;
+        for (int i = -r; i <= r; i++) {
+            for (int j = -r; j <= r; j++) {
+                if (cave) {
+                    BlockPos p = new BlockPos(x + i, floor, z + j);
+                    if (!open(level, p) || !open(level, p.above()) || open(level, p.below())) {
+                        return false;
+                    }
+                } else if (Math.abs(level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
+                        x + i, z + j) - floor) > 1 || bare && Math.abs(i) <= 1 && Math.abs(j) <= 1
+                        && !level.getBlockState(new BlockPos(x + i, floor, z + j)).isAir()) {
+                    return false; // leaves or a step; tall grass over it (it hides a mark: told in the note)
+                }
+            }
+        }
+        return true;
     }
 
     private static boolean open(ServerLevel level, BlockPos p) {

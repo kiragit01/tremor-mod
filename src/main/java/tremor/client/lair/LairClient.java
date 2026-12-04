@@ -64,6 +64,7 @@ public final class LairClient {
         game.addListener(LairClient::onPlayerTickPre);
         game.addListener(LairClient::onMovementInput);
         game.addListener(LairPaint::onRenderLevelStage);
+        game.addListener(OilDrops::onRenderLevelStage); // MOCK: oil drops leaning toward a lair (/tremor lair drops)
         game.addListener(WorldLairClient::onClientTick);
         game.addListener(LairBlots::onRenderLevelStage); // the oil on the rock, under the web
         game.addListener(ShaftBlots::onRenderLevelStage); // the same oil on the shaft out of the Depth's cave
