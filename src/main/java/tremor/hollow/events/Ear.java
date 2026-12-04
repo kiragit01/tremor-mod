@@ -105,10 +105,11 @@ public final class Ear {
         boolean off = FeelerRules.stage(feelers, f) == FeelerRules.OFF;
         level.playSound(null, block, shears ? SoundEvents.SHEEP_SHEAR : off ? SoundEvents.SLIME_SQUISH_SMALL
                 : SoundEvents.SLIME_ATTACK, SoundSource.PLAYERS, 0.9f, 0.8f + 0.2f * level.random.nextFloat());
-        net.minecraft.world.item.ItemStack held = player.getMainHandItem();
-        int wear = shears ? 1 : tremor.core.lair.HeartRules.wear(held.getItem() instanceof net.minecraft.world.item.SwordItem,
-                held.getItem() instanceof net.minecraft.world.item.DiggerItem);
-        held.hurtAndBreak(wear, player, p -> p.broadcastBreakEvent(net.minecraft.world.entity.EquipmentSlot.MAINHAND));
+        if (shears) {
+            player.getMainHandItem().hurtAndBreak(1, player, p -> p.broadcastBreakEvent(net.minecraft.world.entity.EquipmentSlot.MAINHAND));
+        } else {
+            tremor.item.ToolWear.strike(player);
+        }
         tremor.Tremor.LOGGER.info("Hollow events: the ear at {}: feeler {} {} by {}{}", Placed.text(block), f,
                 off ? "cut off" : FeelerRules.stage(feelers, f) == FeelerRules.NOTCHED ? "notched" : "hanging by a thread",
                 shears ? "shears" : "a blade", FeelerRules.deaf(feelers) ? ": none left, it is deaf" : "");
