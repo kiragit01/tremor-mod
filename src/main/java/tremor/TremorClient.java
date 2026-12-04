@@ -55,12 +55,12 @@ public final class TremorClient {
         modBus.addListener(tremor.client.render.LensType::onRegisterNamedRenderTypes);
 
         IEventBus game = NeoForge.EVENT_BUS;
-        game.addListener(DeformationRenderer::onRenderLevelStage);
-        game.addListener(tremor.client.render.SleuthRenderer::onRenderLevelStage);
-        game.addListener(tremor.client.hollow.CachePullClient::onRenderLevelStage); // the careful pull (a mock)
+        tremor.client.render.RenderStats.stage(game, "ground", DeformationRenderer::onRenderLevelStage);
+        tremor.client.render.RenderStats.stage(game, "sleuths", tremor.client.render.SleuthRenderer::onRenderLevelStage);
+        tremor.client.render.RenderStats.stage(game, "cache pull", tremor.client.hollow.CachePullClient::onRenderLevelStage); // the careful pull (a mock)
         game.addListener(tremor.client.hollow.CachePullClient::onClientTick);
         // The membranes of flesh cut open with a blade (a mock).
-        game.addListener(tremor.client.hollow.cut.MembraneClient::onRenderLevelStage);
+        tremor.client.render.RenderStats.stage(game, "membranes", tremor.client.hollow.cut.MembraneClient::onRenderLevelStage);
         game.addListener(tremor.client.hollow.cut.MembraneClient::onClientTick);
         game.addListener(tremor.client.hollow.cut.MembraneClient::onInteraction);
         game.addListener(tremor.client.hollow.cut.MembraneClient::onHighlight);
@@ -98,15 +98,15 @@ public final class TremorClient {
         game.addListener(tremor.client.hollow.HollowPaths::onClientTick);
         game.addListener(tremor.client.hollow.HollowDraught::onClientTick);
         game.addListener(tremor.client.hollow.HollowPulseFloor::onClientTick);
-        game.addListener(tremor.client.hollow.HollowPulseFloor::onRenderLevelStage);
+        tremor.client.render.RenderStats.stage(game, "hollow beat floor", tremor.client.hollow.HollowPulseFloor::onRenderLevelStage);
         // After the paths: the vein is traced again from the maps they walked.
         game.addListener(tremor.client.hollow.HollowEntryFlesh::onClientTick); // before the web: under it
-        game.addListener(tremor.client.hollow.HollowEntryFlesh::onRenderLevelStage);
+        tremor.client.render.RenderStats.stage(game, "hollow entry flesh", tremor.client.hollow.HollowEntryFlesh::onRenderLevelStage);
         game.addListener(tremor.client.hollow.HollowVein::onClientTick);
-        game.addListener(tremor.client.hollow.HollowVein::onRenderLevelStage);
+        tremor.client.render.RenderStats.stage(game, "hollow vein", tremor.client.hollow.HollowVein::onRenderLevelStage);
         game.addListener(tremor.client.hollow.HollowWeb::onClientTick);
-        game.addListener(tremor.client.hollow.HollowWeb::onRenderLevelStage);
-        game.addListener(tremor.client.hollow.parts.PartsRenderer::onRenderLevelStage); // over the web: a mock of the look
+        tremor.client.render.RenderStats.stage(game, "hollow web", tremor.client.hollow.HollowWeb::onRenderLevelStage);
+        tremor.client.render.RenderStats.stage(game, "hollow parts", tremor.client.hollow.parts.PartsRenderer::onRenderLevelStage); // over the web: a mock of the look
         game.addListener(tremor.client.hollow.HollowSink::onClientTick);
         game.addListener(tremor.client.hollow.HollowSight::onClientTick);
         // After the pulse: the wake of its rings counts a ring passing under the player for the sounds that follow.
@@ -124,9 +124,9 @@ public final class TremorClient {
         game.addListener(tremor.client.wasteland.WastelandGround::onLoggingOut);
         game.addListener(tremor.client.wasteland.BellyEndingClient::onPlayerTickPre);
         game.addListener(tremor.client.wasteland.BellyEndingClient::onLoggingOut);
-        game.addListener(tremor.client.wasteland.BellyStainPaint::onRenderLevelStage);
+        tremor.client.render.RenderStats.stage(game, "belly stain", tremor.client.wasteland.BellyStainPaint::onRenderLevelStage);
         game.addListener(tremor.client.wasteland.BellyStainPaint::onLoggingOut);
-        game.addListener(tremor.client.wasteland.HillReachPaint::onRenderLevelStage);
+        tremor.client.render.RenderStats.stage(game, "hill stain", tremor.client.wasteland.HillReachPaint::onRenderLevelStage);
         tremor.client.lair.LairClient.register(game);
         game.addListener(tremor.client.wasteland.AbyssLight::onClientTick);
         game.addListener(tremor.client.wasteland.WastelandPilot::onClientTick);
@@ -139,7 +139,7 @@ public final class TremorClient {
         game.addListener(tremor.client.wasteland.ArrivalPetals::onClientTick);
         // The mirage: pieces of the player's own world glitching far off as the avalanche comes.
         game.addListener(tremor.client.render.MirageRenderer::onClientTick);
-        game.addListener(tremor.client.render.MirageRenderer::onRenderLevelStage);
+        tremor.client.render.RenderStats.stage(game, "mirage", tremor.client.render.MirageRenderer::onRenderLevelStage);
         game.addListener(tremor.client.render.MirageRenderer::onLoggingOut);
         // The Depth prototype: its water's fog, the marine snow, the push away from the creature, the creature.
         game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.ViewportEvent.RenderFog.class,
@@ -151,15 +151,15 @@ public final class TremorClient {
         game.addListener(tremor.client.depth.DepthClient::onPlayerTickPre);
         game.addListener(tremor.client.depth.DepthClient::onMovementInput);
         game.addListener(tremor.client.depth.DepthClient::onLoggingOut);
-        game.addListener(tremor.client.render.DepthRenderer::onRenderLevelStage);
+        tremor.client.render.RenderStats.stage(game, "depth creature", tremor.client.render.DepthRenderer::onRenderLevelStage);
         // The quiet stretches' small events, after the creature (a lantern to falter is picked as it draws them).
         game.addListener(tremor.client.render.DepthQuietRenderer::onClientTick);
-        game.addListener(tremor.client.render.DepthQuietRenderer::onRenderLevelStage);
+        tremor.client.render.RenderStats.stage(game, "depth quiet", tremor.client.render.DepthQuietRenderer::onRenderLevelStage);
         // Under a shader pack the Depth's water fog and the oil's, laid over the pack's finished frame.
-        game.addListener(tremor.client.render.PackFog::onRenderLevelStage);
+        tremor.client.render.RenderStats.stage(game, "pack fog", tremor.client.render.PackFog::onRenderLevelStage);
         // After it: under a pack the light over the abyss is drawn over the laid haze, as the plain game draws it.
-        game.addListener(tremor.client.wasteland.AbyssLight::onRenderLevelStage);
-        game.addListener(tremor.client.render.OilRenderer::onRenderLevelStage);
+        tremor.client.render.RenderStats.stage(game, "abyss light", tremor.client.wasteland.AbyssLight::onRenderLevelStage);
+        tremor.client.render.RenderStats.stage(game, "oil creature", tremor.client.render.OilRenderer::onRenderLevelStage);
         game.addListener(tremor.client.render.OilRenderer::onClientTick);
         // No running in the hollow: the sprint key is let go before the player's tick, a sprint stopped after it
         // (and a sprint's push taken off a jump).

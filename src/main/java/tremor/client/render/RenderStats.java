@@ -67,6 +67,29 @@ public final class RenderStats {
         sum[1] = Math.max(sum[1], partNanos);
     }
 
+    /** The names of the stage listeners timed while a frame trace runs ({@link #stage}), in order. */
+    public static final java.util.List<String> STAGES = new java.util.ArrayList<>();
+
+    /**
+     * Registers a renderer's stage listener. While a dev frame trace runs ({@code tremor.client.dev.FrameTrace}) its
+     * time is noted each frame as the part {@code name}, for a table of what each of the mod's things costs to draw;
+     * otherwise the listener is registered as it is.
+     */
+    public static void stage(net.neoforged.bus.api.IEventBus bus, String name,
+                             java.util.function.Consumer<net.neoforged.neoforge.client.event.RenderLevelStageEvent> listener) {
+        java.util.function.Consumer<net.neoforged.neoforge.client.event.RenderLevelStageEvent> timed = listener;
+        if (Boolean.getBoolean("tremor.autotest.frames")) {
+            STAGES.add(name);
+            timed = event -> {
+                long start = System.nanoTime();
+                listener.accept(event);
+                part(name, System.nanoTime() - start);
+            };
+        }
+        bus.addListener(net.neoforged.bus.api.EventPriority.NORMAL, false,
+                net.neoforged.neoforge.client.event.RenderLevelStageEvent.class, timed);
+    }
+
     /** The longest recorded frame (ms) and each part's average over the recorded frames with its longest (ms). */
     public static String breakdown() {
         StringBuilder out = new StringBuilder(String.format(java.util.Locale.ROOT, "worst frame %.2f ms", worst / 1e6));

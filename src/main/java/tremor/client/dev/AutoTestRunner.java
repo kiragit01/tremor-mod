@@ -1028,7 +1028,10 @@ final class AutoTestRunner {
                 everyTicks = step.number();
                 everyPrefix = step.text();
             }
-            case LOG -> report.line("LOG: " + step.text());
+            case LOG -> {
+                report.line("LOG: " + step.text());
+                FrameTrace.section(step.text());
+            }
             case CONFIG -> {
                 try {
                     report.line(configOverrides.apply(Script.ConfigPath.parse(step.text()), step.value()));

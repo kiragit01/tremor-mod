@@ -63,16 +63,16 @@ public final class LairClient {
         game.addListener(LairClient::onClientTick);
         game.addListener(LairClient::onPlayerTickPre);
         game.addListener(LairClient::onMovementInput);
-        game.addListener(LairPaint::onRenderLevelStage);
+        tremor.client.render.RenderStats.stage(game, "lair stain", LairPaint::onRenderLevelStage);
         game.addListener(WorldLairClient::onClientTick);
-        game.addListener(LairBlots::onRenderLevelStage); // the oil on the rock, under the web
-        game.addListener(ShaftBlots::onRenderLevelStage); // the same oil on the shaft out of the Depth's cave
-        game.addListener(LairVeins::onRenderLevelStage);
-        game.addListener(VineCarpets::onRenderLevelStage); // the vine carpets' strands at rest, from the video card
+        tremor.client.render.RenderStats.stage(game, "lair oil", LairBlots::onRenderLevelStage); // the oil on the rock, under the web
+        tremor.client.render.RenderStats.stage(game, "shaft oil", ShaftBlots::onRenderLevelStage); // the same oil on the shaft out of the Depth's cave
+        tremor.client.render.RenderStats.stage(game, "lair web", LairVeins::onRenderLevelStage);
+        tremor.client.render.RenderStats.stage(game, "vine carpets", VineCarpets::onRenderLevelStage); // the vine carpets' strands at rest, from the video card
         game.addListener(VineCarpets::onLevelUnload);
-        game.addListener(MendVines::onRenderLevelStage); // a block mended, over the web
+        tremor.client.render.RenderStats.stage(game, "mend vines", MendVines::onRenderLevelStage); // a block mended, over the web
         game.addListener(LairBar::onBossBar);
-        game.addListener(LairKnots::onRenderLevelStage);
+        tremor.client.render.RenderStats.stage(game, "lair knots", LairKnots::onRenderLevelStage);
         game.addListener(AvalancheClient::onClientTick);
         game.addListener(AvalancheClient::onCameraAngles);
         game.addListener(GripTouch::onPlayerTickPost);

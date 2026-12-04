@@ -38,6 +38,15 @@ public final class OilRenderer {
 
     private static final double CELL_GROW = 0.35, CELL_DELAY = 0.5;
 
+    /**
+     * This frame's view, round the camera: a cell of the body wholly outside it is not drawn (the game would throw all
+     * of it away), and the cells of the body as a set, kept from frame to frame. The body fills the tunnels behind the
+     * pursuer, most of it out of sight of one running from it, and each of its cells was drawn whole every frame.
+     */
+    private static final org.joml.FrustumIntersection view = new org.joml.FrustumIntersection();
+    private static final org.joml.Matrix4f clip = new org.joml.Matrix4f();
+    private static final it.unimi.dsi.fastutil.longs.LongOpenHashSet inBody = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+
     private static ClientLevel bakedFor;
 
     /** The models' bake the oil's mesh was made after ({@link DepthClient#bakes}). */
@@ -101,7 +110,10 @@ public final class OilRenderer {
 
     /** Over every cell of oil, black: each swelling in after its own delay, and sinking away once left. */
     private static void cells(VertexConsumer out, long[] cells, Vec3 cam, double time) {
-        it.unimi.dsi.fastutil.longs.LongOpenHashSet inBody = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(cells);
+        inBody.clear();
+        for (long c : cells) {
+            inBody.add(c);
+        }
         for (long c : cells) {
             if (!cellSeen.containsKey(c)) {
                 cellSeen.put(c, time);
@@ -125,8 +137,12 @@ public final class OilRenderer {
             if (size <= 0.01) {
                 continue;
             }
-            BlockPos p = BlockPos.of(c);
-            black(out, p.getX() + 0.5 - cam.x, p.getY() + 0.5 - cam.y, p.getZ() + 0.5 - cam.z, (float) (-0.5 + 0.512 * size), c);
+            double x = BlockPos.getX(c) + 0.5 - cam.x, y = BlockPos.getY(c) + 0.5 - cam.y, z = BlockPos.getZ(c) + 0.5 - cam.z;
+            if (!view.testAab((float) x - 0.52f, (float) y - 0.52f, (float) z - 0.52f, (float) x + 0.52f,
+                    (float) y + 0.52f, (float) z + 0.52f)) {
+                continue;
+            }
+            black(out, x, y, z, (float) (-0.5 + 0.512 * size), c);
         }
     }
 
@@ -173,6 +189,7 @@ public final class OilRenderer {
         float pt = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         Vec3 cam = event.getCamera().getPosition();
         double time = (mc.level.getGameTime() + pt) / 20.0;
+        view.set(clip.set(event.getProjectionMatrix()).mul(event.getModelViewMatrix()));
         if (!oil.on() && oil.body().length > 0) {
             // No pursuer yet, but the oils barring crossings: their cells, black, swelling in and sinking away.
             if (bakedFor != mc.level || mass == null || bakedAt != DepthClient.bakes()) {

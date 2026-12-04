@@ -486,6 +486,16 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     @Override
     public void render(VineCarpetBlockEntity carpet, float partialTick, PoseStack pose, MultiBufferSource buffers,
                        int light, int overlay) {
+        if (tremor.client.render.RenderStats.traceParts == null) {
+            draw(carpet, partialTick, pose, buffers);
+            return;
+        }
+        long began = System.nanoTime(); // a dev frame trace's part (tremor.client.dev.FrameTrace)
+        draw(carpet, partialTick, pose, buffers);
+        tremor.client.render.RenderStats.part("vine carpets beat", System.nanoTime() - began);
+    }
+
+    private void draw(VineCarpetBlockEntity carpet, float partialTick, PoseStack pose, MultiBufferSource buffers) {
         Level level = carpet.getLevel();
         if (level == null) {
             return;
