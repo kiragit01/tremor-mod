@@ -49,7 +49,7 @@ cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraf
 waitfor 1200 worldlair: NEST HOLD
 cmd kill @e[type=item]
 waitfor 600 worldlair: NEST HUNG
-wait 16
+wait 40
 screenshot b_hung
 probe nestgrab-aim-0
 wait 8

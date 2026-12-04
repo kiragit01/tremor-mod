@@ -55,7 +55,7 @@ every 0 a_
 every 1 g_
 cmd kill @e[type=item]
 waitfor 600 worldlair: NEST HUNG
-wait 16
+wait 40
 probe nestgrab-aim-0
 wait 8
 hold attack 1

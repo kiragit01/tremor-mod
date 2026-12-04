@@ -123,6 +123,32 @@ public final class NestDrag {
     }
 
     /**
+     * How far the tentacles have turned the body they hang about the upright (degrees, from the way's facing; half a turn:
+     * its chest to them) {@code s} ticks after they began, just before it is up: half a turn one way or the other in three
+     * uneven pulls with a stop after each of the first two, a little past and back, some 1.5 to 2 s in all; then it stays
+     * facing them, swaying a few degrees as a weight on them. Its way and its pulls are its own by the nest's {@code seed}
+     * and the hold's {@code holdAt}, the same on every client. The owner, 2026-12-04: «когда щупальца его разворачивают, то тогда он уже может их рубить
+     * и тд. типа то что происходит с телом, то игрок и должен видеть».
+     */
+    public static double turned(long seed, long holdAt, double s) {
+        if (s <= 0) {
+            return 0;
+        }
+        java.util.Random r = new java.util.Random(tremor.core.math.SeedMix.of(seed, holdAt));
+        double way = r.nextBoolean() ? 180 : -180, first = 0.42 + 0.14 * r.nextDouble();
+        double second = (1 - first) * (0.5 + 0.2 * r.nextDouble()), past = 0.03 + 0.04 * r.nextDouble();
+        double pull1 = 7 + 3 * r.nextDouble(), stop1 = 2 + 2 * r.nextDouble(), pull2 = 5 + 3 * r.nextDouble();
+        double stop2 = 2 + 2 * r.nextDouble(), pull3 = 6 + 2 * r.nextDouble(), back = 8, phase = 2 * Math.PI * r.nextDouble();
+        double at = pull1 + stop1, done = first * smooth(s / pull1) + second * smooth((s - at) / pull2);
+        at += pull2 + stop2;
+        done += (1 - first - second + past) * smooth((s - at) / pull3);
+        at += pull3;
+        done -= past * smooth((s - at) / back);
+        at += back;
+        return way * done + 4 * smooth((s - at) / 20) * Math.sin(2 * Math.PI * (s - at) / 61 + phase);
+    }
+
+    /**
      * Lying on its back, a body is this long from its feet to its hips, its legs, and from its hips to its hands over
      * its head, its trunk (blocks). The trunk rests on the edge under its middle, about {@link #TRUNK_MIDDLE} along it,
      * rising at most {@link #RISE} (degrees) over a step behind it and dipping at most {@link #DIP} toward lower ground;

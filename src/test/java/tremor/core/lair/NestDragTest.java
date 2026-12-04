@@ -158,4 +158,24 @@ class NestDragTest {
             }
         }
     }
+    @Test
+    void hungTheTentaclesTurnTheBodyHalfRoundToFaceThemSmoothlyEitherWayThenItStaysSwayingALittle() {
+        assertEquals(0, NestDrag.turned(7, 1000, 0));
+        boolean left = false, right = false;
+        for (long key = 1; key <= 40; key++) {
+            double was = 0, end = NestDrag.turned(key, 1000, 60);
+            left |= end > 0;
+            right |= end < 0;
+            for (double s = 0.05; s <= 200; s += 0.05) {
+                double now = NestDrag.turned(key, 1000, s);
+                assertTrue(Math.abs(now - was) < 3, "key " + key + " at " + s + ": never a jerk, " + was + " to " + now);
+                if (s >= 45) {
+                    assertTrue(Math.abs(Math.abs(now) - 180) <= 6, "key " + key + " at " + s + ": facing them, " + now);
+                }
+                was = now;
+            }
+            assertEquals(end, NestDrag.turned(key, 1000, 60), "the same on every client");
+        }
+        assertTrue(left && right, "either way round");
+    }
 }

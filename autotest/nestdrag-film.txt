@@ -3,14 +3,16 @@
 # или мечом/топором обрубить сверху щупальца которые тебя держат»), from the held player's own view. The lair of
 # nests-look.txt (seed 21), asleep; the player in survival with shears, standing six blocks before the nest of cave 1,
 # facing it, first person. A thing drops at their feet: the strand creeps to them (a_, a frame every 3 ticks), then (g_,
-# every tick; the thing gone): its end rises and coils round both legs, the hand sinks and the look turns down to the
-# bound feet, all of it seen from their own eyes: the body falls on its back and is dragged feet first to the nest, the
-# eyes in the lying head looking along it at the feet (on the way the look turns right as far as a head goes, back and
-# up overhead, and down at the feet again), three tentacles rise and hang it head down by the feet, the view turning
-# upside down with it; they turn to each tentacle in turn (the body turning round after their look, their head going no
-# farther than a neck turns) and strike it three times with the shears; the last
-# through, they drop onto their back and stand up, then look down at their feet, where the struck tentacles' pieces lie
-# drying until they die away. At /tick rate 4: docs GIF at 100 ms a frame.
+# every tick; the thing gone): its end rises and coils round both legs, the hand sinks and their own body rises into the
+# view, all of it seen from their own eyes, the body leading and the look following: the strand pulls them round and
+# over onto their back and drags them feet first to the nest; on the way they look toward their feet as far as it goes
+# (the bound legs at the screen's edge, the crosshair short of them), aside as far as a head turns, back over their head
+# the way they came, and toward their feet again as three tentacles rise and hang them head down, facing away from
+# them, the view turning upside down with it; the tentacles turn the body round to face them, the view carried round;
+# they turn to each tentacle in turn and strike it three times with the shears, their own arm striking; the last
+# through, they drop onto their back and stand up with their back to the nest, their body sinks out of the view as the
+# hand comes back, and they look down at their feet, where the struck tentacles' pieces lie drying until they die away.
+# At /tick rate 4: docs GIF at 100 ms a frame.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nestdrag-film.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
@@ -62,16 +64,18 @@ waitfor 1200 worldlair: NEST HOLD
 every 0 a_
 every 1 g_
 cmd kill @e[type=item]
-wait 34
-probe nestgrab-look-110,0
-wait 12
-probe nestgrab-look--70,-80
-wait 12
-probe nestgrab-look-0,80
-waitfor 600 worldlair: NEST HUNG
+wait 22
+probe nestgrab-body-0,-90,8
+wait 18
+probe nestgrab-body-80,-20,6
+wait 14
+probe nestgrab-body-0,90,6
 wait 16
+probe nestgrab-body-0,-90,60
+waitfor 600 worldlair: NEST HUNG
+wait 36
 probe nestgrab-aim-0
-wait 50
+wait 10
 hold attack 1
 wait 4
 hold attack 1
@@ -79,7 +83,7 @@ wait 4
 hold attack 1
 wait 4
 probe nestgrab-aim-1
-wait 16
+wait 10
 hold attack 1
 wait 4
 hold attack 1
@@ -87,7 +91,7 @@ wait 4
 hold attack 1
 wait 4
 probe nestgrab-aim-2
-wait 16
+wait 10
 hold attack 1
 wait 4
 hold attack 1
