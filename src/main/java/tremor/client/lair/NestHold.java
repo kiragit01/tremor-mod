@@ -55,7 +55,7 @@ import tremor.core.lair.NestHaul;
  * волочит это щупальце по полу ... к основному гнезду ... и в воздухе держит верх ногами»), as every client near draws
  * it from the same numbers: the strand's end rises off the floor in small lumps of flesh and coils round both legs,
  * two and a half turns with gaps (his «Вариант 2»), growing turn by turn; the body falls onto its back and is dragged
- * feet first along the strand's way; at the nest three tentacles of such lumps rise from its clump to the feet and lift
+ * feet first along the strand's way; at the nest three tentacles of such lumps rise from its open cup to the feet and lift
  * them, the body hung head down, swaying; struck through, each dies back from the cut and the body drops onto its back
  * and stands up. Real blocks of flesh in free poses, each keeping a cube's shape. The held player's own client moves
  * its body along the way ({@link #onMovementInput}, as the pull into the oil is) and shows the film from its own eyes
@@ -81,9 +81,12 @@ public final class NestHold {
     private static final double TAUT_OVER = 6, WAVER = 0.06;
     /** Lumps this share of their size apart; turns round the legs; its top lump's middle this high up the legs. */
     private static final double GAP = 0.55, TURNS = 2.5, TOP = 0.62;
-    /** The tentacles: so many lumps each, so big at the root and at the tip; their roots this far out on the clump, this high. */
-    private static final int TENTACLE_LUMPS = 28;
-    private static final double ROOT_SIZE = 0.22, TIP_SIZE = 0.14, ROOT_OUT = 0.5, ROOT_UP = 0.55;
+    /**
+     * The tentacles: so many lumps each, so big at the root and at the tip; their roots this far out in the tulip's open
+     * cup and this high, round its middle: up out of it and over its rim to the feet of a body hung outside it.
+     */
+    private static final int TENTACLE_LUMPS = 34;
+    private static final double ROOT_SIZE = 0.22, TIP_SIZE = 0.14, ROOT_OUT = 0.4, ROOT_UP = 0.7;
     /** A lump grows in over this many lumps' worth of the front passing; one struck through dies over these ticks. */
     private static final double GROW_OVER = 3, DIE_SPREAD = 8, DIE_OVER = 5;
     /**
@@ -1347,7 +1350,8 @@ public final class NestHold {
 
     /**
      * The tentacles' lumps for tentacle {@code k} of {@code nest} with the body hung as {@code body}: {x, y, z, size,
-     * yaw, tilt, spin, dark, along}, from the clump's top up and over to the coil at the feet, swaying a little.
+     * yaw, tilt, spin, dark, along}, from inside the tulip's open cup up and over its rim to the coil at the feet of the
+     * body hung outside it, swaying a little.
      */
     private static List<double[]> tentacle(WorldLairClient.Known known, LairNests.Nest nest, Pose body, Entity e, int k,
                                            double now) {
@@ -1387,7 +1391,7 @@ public final class NestHold {
 
     /**
      * The coil round the legs of whoever {@code nest} holds (or let go of a moment ago), the strand's lifted end coming
-     * up to it off the floor, and the tentacles from the clump to the feet: lumps of flesh, each grown in as the front
+     * up to it off the floor, and the tentacles from the tulip's cup to the feet: lumps of flesh, each grown in as the front
      * of its growth passes; one struck through comes apart at the cut into two limp pieces ({@link Rope}). Quads.
      */
     static int draw(VertexConsumer out, PoseStack pose, ClientLevel level, WorldLairClient.Known known, LairNests.Nest nest,
@@ -1465,7 +1469,7 @@ public final class NestHold {
             double[] l = world(body, coil.get(i));
             quads += lump(out, pose, level, cell, blocks, l, l[3] * grown, l[7] > 0 ? dark : flesh, cam);
         }
-        // The tentacles, once at the nest: grown from the clump up to the feet, a gash where struck; once through, torn
+        // The tentacles, once at the nest: grown from the cup up to the feet, a gash where struck; once through, torn
         // into two pieces as they are drawn this frame, which fall from then on.
         if (t >= d.end()) {
             double up = smooth((t - d.end()) / NestDrag.GROW) * (TENTACLE_LUMPS + GROW_OVER);

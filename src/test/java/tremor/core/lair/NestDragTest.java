@@ -106,7 +106,7 @@ class NestDragTest {
             assertTrue(back >= last && back - last < 0.35, "a quarter tick moves the feet " + (back - last));
             last = back;
         }
-        assertTrue(NestDrag.HANG_OFF - 0.25 > 1.2, "the head lands off the clump (some 1.2 blocks out)");
+        assertTrue(NestDrag.HANG_OFF - 0.3 > NestDrag.CUP + 0.1, "hung and dropped outside the tulip's open cup, a body's half width clear");
     }
 
     @Test

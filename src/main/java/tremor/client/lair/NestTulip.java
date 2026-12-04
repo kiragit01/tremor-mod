@@ -114,7 +114,7 @@ final class NestTulip {
 
         /** How far out its petals reach from its middle now (blocks across): it keeps the player off as far. */
         double reach() {
-            return 0.95 + (1.95 - 0.95) * shown();
+            return 0.95 + (tremor.core.lair.NestDrag.CUP - 0.95) * shown();
         }
 
         /** How far open it stands now, eased (0 shut .. 1 a cup). */

@@ -48,12 +48,15 @@ public final class NestDrag {
      */
     public static final int THROUGH = 24, TOOL = 8, BARE = 3, GAP = 5;
     /**
-     * The player hangs this far from the nest's middle (blocks of the way), their feet this high over the floor; cut
-     * free, their feet go back along the way as the body falls, at most this far (blocks), so the head lands where it
-     * hung, clear of the nest, and they lie and stand up on the floor they were dragged over ({@link #back}). The owner,
-     * 2026-12-03: «падает он пока плохо прям в само гнездо».
+     * The player hangs this far from the nest's middle (blocks of the way), outside its tulip's open cup ({@link #CUP}),
+     * their feet this high over the floor; cut free, their feet go back along the way as the body falls, at most this far
+     * (blocks), so the head lands where it hung, clear of the nest, and they lie and stand up on the floor they were
+     * dragged over ({@link #back}). The owner, 2026-12-03: «падает он пока плохо прям в само гнездо»; 2026-12-04, on the
+     * tulip: «если несколько игроков будет сразу, то наверное будет корректно держать игрока вне чаши».
      */
-    public static final double HANG_OFF = 1.9, FEET_UP = 3.24, DROP_BACK = 1.6;
+    public static final double HANG_OFF = 2.5, FEET_UP = 3.24, DROP_BACK = 1.6;
+    /** The tulip's petals, open as a cup, reach this far from its middle (blocks across): nobody stands or hangs nearer. */
+    public static final double CUP = 1.95;
 
     /** The feet's arc along the way at the grab and where the drag ends; how long it takes (ticks). */
     public final double from, to;
