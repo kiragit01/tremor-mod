@@ -33,8 +33,14 @@ final class NestTulip {
     private static final double OPENS = 24, SHUTS = 40, PARTS = 15;
     /** A breath: so many ticks. */
     private static final double BREATH = 96;
-    /** Dead, its colour goes down to this share of its own (the mock's state 5). */
+    /** Dead, its colour goes down to this share of its own (the mock's state 5), over this many ticks from its death. */
     private static final float[] DEAD = {0.5F, 0.42F, 0.38F};
+    private static final double DIES = 60;
+
+    /** How far dead the nest of {@code first} is at {@code now} (0 alive .. 1 fallen, dried and shrunk), eased. */
+    static double dead(LairNests.Nest first, double now) {
+        return first.died == Long.MIN_VALUE ? 0 : NestHold.smooth((now - first.died) / DIES);
+    }
 
     /** A petal: a chain of blocks from its foot round at {@code a}, out {@code r0}, up {@code y0}; its {phi, curl} shut, open, dead. */
     private record Petal(double a, double r0, double y0, double[] sizes, double[] shut, double[] open, double[] dead,
@@ -118,8 +124,14 @@ final class NestTulip {
             }
         }
 
+        /** Dead and fallen: it keeps the player off only round its middle. */
+        boolean fallen;
+
         /** How far out its petals reach from its middle now (blocks across): it keeps the player off as far. */
         double reach() {
+            if (fallen) {
+                return 0.95;
+            }
             return 0.95 + (tremor.core.lair.NestDrag.CUP - 0.95) * shown();
         }
 
@@ -134,6 +146,9 @@ final class NestTulip {
         LairNests.Nest[] nests = LairNests.cached(known);
         State st = nests == null ? null : nests[nest.cave * MainNest.STRANDS].tulip;
         double o = st == null ? 0 : st.shown();
+        if (st != null && st.fallen) {
+            return new double[]{1.0, 0.7}; // dead: its petals lie flat round its sunk heart
+        }
         return new double[]{st == null ? 0.95 : st.reach(), 2.0 - 0.85 * o};
     }
 
@@ -184,6 +199,11 @@ final class NestTulip {
         if (first.tulip == null) {
             first.tulip = new State(first.seed);
         }
+        first.tulip.fallen = first.died != Long.MIN_VALUE;
+        if (first.tulip.fallen) {
+            target = 0.15; // dead: fallen open a little, nothing out of it
+            n = 0;
+        }
         first.tulip.ease(target, java.util.Arrays.copyOf(exits, n), now);
     }
 
@@ -195,7 +215,7 @@ final class NestTulip {
         BlockState flesh = TremorBlocks.LAIR_VEIN.get().defaultBlockState();
         BlockState[] states = {flesh, flesh.setValue(LairVeinBlock.PULSE, 2), flesh.setValue(LairVeinBlock.PULSE, 1),
                 TremorBlocks.LAIR_GRIP.get().defaultBlockState(), TremorBlocks.OILED_STONE.get().defaultBlockState()};
-        double open = st.open, dead = 0, alive = 1 - dead, own = (first.seed & 1023) / 1023.0;
+        double open = st.open, dead = dead(first, now), alive = 1 - dead, own = (first.seed & 1023) / 1023.0;
         float tr = 1 - (1 - DEAD[0]) * (float) dead, tg = 1 - (1 - DEAD[1]) * (float) dead, tb = 1 - (1 - DEAD[2]) * (float) dead;
         int n = 0;
         // Its heart: beating (a beat and a lesser one), flinching when struck, its light its own, its wounds cracks.
@@ -203,20 +223,19 @@ final class NestTulip {
         double flinch = first.heartStruck == Long.MIN_VALUE || since < 0 ? 0 : Math.max(0, 1 - since / 8);
         double t = ((now + 97 * own) % 30 + 30) % 30;
         double beat = (t < 4 ? Math.sin(Math.PI * t / 4) : t >= 6 && t < 10 ? 0.6 * Math.sin(Math.PI * (t - 6) / 4) : 0) * alive;
-        int cracks = tremor.core.lair.NestHeart.cracks(share, 1);
+        int cracks = first.died != Long.MIN_VALUE ? 9 : tremor.core.lair.NestHeart.cracks(share, 1);
         int glow = net.minecraft.client.renderer.LightTexture.pack(Math.max(net.minecraft.client.renderer.LightTexture.block(light), 11),
                 net.minecraft.client.renderer.LightTexture.sky(light));
         double sunk = (tremor.core.lair.NestHeart.UP - tremor.core.lair.NestHeart.UP_SHUT) * (1 - st.shown()); // risen as it opens
         for (int i = 0; i < st.core.size(); i++) {
             Lump l = st.core.get(i);
-            BlockState state = l.look() == 2 && share < 0.4 ? states[1] : states[l.look()];
-            double jolt = 0.05 * flinch * Math.sin(now * 2.3 + 1.9 * i);
-            n += cube(out, pose, blocks, state, mx + l.x() + jolt, my + l.y() - sunk + 0.5 * jolt, mz + l.z() - jolt,
-                    l.size() * (1 + 0.07 * beat - 0.1 * flinch), l.yaw(), l.tilt(), l.spin(), l.look() == 2 ? glow : light, cam,
-                    tr, tg, tb);
+            BlockState state = l.look() == 2 && dead > 0.5 ? states[3] : l.look() == 2 && share < 0.4 ? states[1] : states[l.look()];
+            double jolt = 0.05 * flinch * Math.sin(now * 2.3 + 1.9 * i), size = l.size() * (1 + 0.07 * beat - 0.1 * flinch) * (1 - 0.35 * dead);
+            double y = my + l.y() - sunk + 0.5 * jolt; // dead, it sinks with the fallen cup
+            n += cube(out, pose, blocks, state, mx + l.x() + jolt, y, mz + l.z() - jolt, size, l.yaw(), l.tilt(), l.spin(),
+                    l.look() == 2 && dead < 0.5 ? glow : light, cam, tr, tg, tb);
             if (cracks >= 0 && i < 3) { // the heart and the two against it; not its stalk
-                n += cracks(cut, pose, mx + l.x() + jolt, my + l.y() - sunk + 0.5 * jolt, mz + l.z() - jolt,
-                        l.size() * (1 + 0.07 * beat - 0.1 * flinch), l.yaw(), l.tilt(), l.spin(), cracks, light, cam);
+                n += cracks(cut, pose, mx + l.x() + jolt, y, mz + l.z() - jolt, size, l.yaw(), l.tilt(), l.spin(), cracks, light, cam);
             }
         }
         for (Lump l : st.roots) {

@@ -1061,7 +1061,7 @@ public final class NestHold {
                 continue;
             }
             for (LairNests.Nest nest : nests) {
-                if (nest != null && nest.which == 0 && nest.tulip != null && nest.tulip.shown() > 0.6) {
+                if (nest != null && nest.which == 0 && nest.died == Long.MIN_VALUE && nest.tulip != null && nest.tulip.shown() > 0.6) {
                     // The heart in an open tulip's cup, by anyone (the one hung too).
                     double t = along(eye, look, known.x + nest.at[0] + 0.5, known.y + nest.at[1] + tremor.core.lair.NestHeart.UP,
                             known.z + nest.at[2] + 0.5, 0.42);

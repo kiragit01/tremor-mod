@@ -13,10 +13,10 @@ import tremor.Tremor;
  * and when it was last struck ({@code struck}); its tulip's snakes ({@code tremor.core.lair.NestHeart}): when the tulip
  * opened ({@code opened}, Long.MIN_VALUE: shut), each snake's strikes taken so far ({@code snakeHits}, 8 bits each),
  * when its strike began and at whom ({@code snakeAt}, Long.MIN_VALUE: none; {@code snakeAim}, an entity id) and when it
- * last dodged ({@code snakeDodge}).
+ * last dodged ({@code snakeDodge}); when the nest died ({@code died}, Long.MIN_VALUE: it lives; 0: long ago).
  */
 public record TremorNestHeartPayload(int id, int cave, float life, float most, float heals, long at, long struck, long opened,
-                                     int snakeHits, long[] snakeAt, int[] snakeAim, long[] snakeDodge)
+                                     int snakeHits, long[] snakeAt, int[] snakeAim, long[] snakeDodge, long died)
         implements CustomPacketPayload {
     public static final Type<TremorNestHeartPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "nest_heart"));
@@ -39,6 +39,7 @@ public record TremorNestHeartPayload(int id, int cave, float life, float most, f
             buf.writeVarInt(snakeAim[i]);
             buf.writeLong(snakeDodge[i]);
         }
+        buf.writeLong(died);
     }
 
     private static TremorNestHeartPayload read(FriendlyByteBuf buf) {
@@ -53,7 +54,8 @@ public record TremorNestHeartPayload(int id, int cave, float life, float most, f
             snakeAim[i] = buf.readVarInt();
             snakeDodge[i] = buf.readLong();
         }
-        return new TremorNestHeartPayload(id, cave, life, most, heals, at, struck, opened, hits, snakeAt, snakeAim, snakeDodge);
+        return new TremorNestHeartPayload(id, cave, life, most, heals, at, struck, opened, hits, snakeAt, snakeAim, snakeDodge,
+                buf.readLong());
     }
 
     @Override

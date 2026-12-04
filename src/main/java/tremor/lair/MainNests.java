@@ -126,6 +126,8 @@ public final class MainNests {
          * it lunges, its next strike no sooner, when it last dodged; and who struck its heart or a snake, when.
          */
         long opened = Long.MIN_VALUE;
+        /** Kept on its nest's first alone: when it died (Long.MIN_VALUE: it lives; 0: before anyone near now came). */
+        long died = Long.MIN_VALUE;
         int snakeHits;
         final long[] snakeAt = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE}, snakeNext = new long[3],
                 snakeDodge = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
@@ -161,6 +163,10 @@ public final class MainNests {
             for (int c = 0; c < live.shape.chambers.size(); c++) {
                 for (int k = 0; k < MainNest.STRANDS && !live.shape.chambers.get(c).heart; k++) {
                     nests[c * MainNest.STRANDS + k] = new Nest(live.shape, lair.seed, c, k, nests[c * MainNest.STRANDS]);
+                }
+                if (nests[c * MainNest.STRANDS] != null && (lair.deadNests & 1 << c) != 0) {
+                    nests[c * MainNest.STRANDS].alive = false; // killed before: it stays dead
+                    nests[c * MainNest.STRANDS].died = 0;
                 }
             }
             live.nests = nests;
@@ -337,6 +343,10 @@ public final class MainNests {
     private static void hearts(ServerLevel level, Lair lair, Nest[] nests, long now) {
         for (int c = 0; c < nests.length; c += MainNest.STRANDS) {
             Nest first = nests[c];
+            if (first != null && !first.alive && Float.isNaN(first.heartTold)) {
+                first.heart = 0;
+                tellHeart(level, lair, first, 0, now); // killed before (kept with the lair): its clients are told once
+            }
             if (first == null || !first.alive) {
                 continue;
             }
@@ -563,6 +573,9 @@ public final class MainNests {
         double was = Double.isNaN(first.heart) ? tremor.core.lair.NestHeart.most(anger(first, now)) : first.heart;
         first.heart = Math.max(0, was - damage);
         first.heartStruck = now;
+        if (first.heart <= 0) {
+            die(level, lair, live, cave, now, player.getGameProfile().getName());
+        }
         first.provoked.put(player.getUUID(), now); // its snakes strike at them now
         anger(first, ANGER_HEART, now);
         level.playSound(null, h[0], h[1], h[2], tremor.sound.TremorSounds.GRIP_TEAR.get(), SoundSource.HOSTILE,
@@ -582,6 +595,54 @@ public final class MainNests {
         WorldLairs.status(level, "worldlair: NEST HEART " + (int) Math.ceil(first.heart));
     }
 
+    /**
+     * The heart of the main nest of {@code cave} has no life left: the nest dies for good ({@link Nest#alive} false, kept
+     * with the lair). Whoever it hangs drops free as when the last tentacle is cut (all three go through), one it drags
+     * or lifts is let go, one it clings to too; every strand of it out dies away from the root (cut there, giving
+     * nothing) and its snakes go limp; its clients let its petals fall outward, dry, darken and shrink. A dead nest
+     * hears nothing, puts out no strand, gives no vine and does nothing in its lair's closing.
+     */
+    private static void die(ServerLevel level, Lair lair, WorldLairs.Live live, int cave, long now, String by) {
+        Nest[] nests = live.nests;
+        Nest first = nests[cave * MainNest.STRANDS];
+        first.alive = false;
+        first.died = now;
+        first.heart = 0;
+        lair.deadNests |= 1 << cave;
+        WorldLairData.get(level).setDirty();
+        first.snakeHits = NestDrag.hits(NestDrag.hits(NestDrag.hits(0, 0, NestDrag.THROUGH), 1, NestDrag.THROUGH), 2, NestDrag.THROUGH);
+        int freed = 0;
+        for (int k = 0; k < MainNest.STRANDS; k++) {
+            Nest nest = nests[cave * MainNest.STRANDS + k];
+            ServerPlayer held = nest.held != null && level.getPlayerByUUID(nest.held) instanceof ServerPlayer p ? p : null;
+            if (nest.phase == MainNest.HOLD && nest.freeAt < 0 && now - nest.holdAt >= nest.drag.hang()) {
+                for (int t = 0; t < NestDrag.TENTACLES; t++) {
+                    nest.hits = NestDrag.hits(nest.hits, t, NestDrag.THROUGH);
+                }
+                nest.freeAt = now; // it drops free as when its last tentacle is cut; hold() lets them go after the drop
+                tell(level, lair, nest, now);
+                freed++;
+            } else if (nest.phase == MainNest.HOLD && nest.freeAt < 0) {
+                letGo(level, lair, nest, held, now); // limp: letGo cuts a dead nest's strand at its root
+                freed++;
+            } else if (nest.phase == MainNest.CLING) {
+                unclings(level, lair, nest, held, now, "worldlair: NEST TORN");
+                letGo(level, lair, nest, null, now);
+                freed++;
+            } else if (nest.phase == MainNest.OUT || nest.phase == MainNest.LIE || nest.phase == MainNest.BACK) {
+                letGo(level, lair, nest, null, now);
+            }
+        }
+        level.playSound(null, lair.x + first.at[0] + 0.5, lair.y + first.at[1] + 0.5, lair.z + first.at[2] + 0.5,
+                tremor.sound.TremorSounds.GRIP_BURST.get(), SoundSource.HOSTILE, 1.2F, 0.7F);
+        level.playSound(null, lair.x + first.at[0] + 0.5, lair.y + first.at[1] + 0.5, lair.z + first.at[2] + 0.5,
+                tremor.sound.TremorSounds.SIGH.get(), SoundSource.HOSTILE, 1.0F, 0.6F);
+        tellHeart(level, lair, first, 0, now);
+        Tremor.LOGGER.info("Lair #{}: {} kills the main nest of cave {}: its heart has no life left; {} let go, its strands limp; "
+                + "it stays dead", lair.id, by, cave + 1, freed);
+        WorldLairs.status(level, "worldlair: NEST DIES");
+    }
+
     /** What the clients near {@code lair} are told of the heart of {@code first}'s nest now, healing {@code heals} a tick. */
     private static void tellHeart(ServerLevel level, Lair lair, Nest first, double heals, long now) {
         first.heartTold = (float) heals;
@@ -589,7 +650,7 @@ public final class MainNests {
         tremor.network.TremorNestHeartPayload told = new tremor.network.TremorNestHeartPayload(-1_000_000 - lair.id,
                 first.cave, (float) (Double.isNaN(first.heart) ? most : first.heart), (float) most, (float) heals, now,
                 first.heartStruck, first.opened, first.snakeHits, first.snakeAt.clone(), first.snakeAim.clone(),
-                first.snakeDodge.clone());
+                first.snakeDodge.clone(), first.died);
         for (ServerPlayer player : level.players()) {
             if (WorldLairs.about(lair, player.getX(), player.getZ(), WorldLairs.STAIN_TRACK)) {
                 PacketDistributor.sendToPlayer(player, told);
@@ -632,7 +693,14 @@ public final class MainNests {
             return false;
         }
         long now = level.getGameTime();
+        if (!nests[c].alive) {
+            return true;
+        }
         nests[c].heart = tremor.core.lair.NestHeart.most(anger(nests[c], now)) * percent / 100.0;
+        if (percent == 0) {
+            die(level, lair, live, cave, now, "a test");
+            return true;
+        }
         tellHeart(level, lair, nests[c], nests[c].heartTold, now);
         return true;
     }
@@ -1031,6 +1099,12 @@ public final class MainNests {
         }
         nest.tip = tip(nest, now);
         nest.held = null;
+        if (!nest.first.alive) { // its nest dead: limp, it dies away from the root out as a part cut off does
+            nest.cut = 0;
+            nest.cutEnd = (float) nest.tip;
+            nest.cutAt = now;
+            nest.tip = 0;
+        }
         phase(level, lair, nest, MainNest.BACK, now);
     }
 
@@ -1182,7 +1256,7 @@ public final class MainNests {
             }
             int x = pos.getX() - lair.x, y = pos.getY() - lair.y, z = pos.getZ() - lair.z;
             for (Nest nest : live.nests) {
-                if (nest == null || nest.way == null || nest.phase == MainNest.REST || nest.phase == MainNest.HOLD) {
+                if (nest == null || !nest.first.alive || nest.way == null || nest.phase == MainNest.REST || nest.phase == MainNest.HOLD) {
                     continue; // one hauling or hanging someone is struck instead (strike)
                 }
                 double tip = tip(nest, now);

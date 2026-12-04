@@ -91,6 +91,8 @@ public final class LairNests {
          * was eased last, when it last saw each struck, for which opening it tore each cut one.
          */
         long opened = Long.MIN_VALUE, shutAt = Long.MIN_VALUE;
+        /** When its nest died as last told (its first strand's alone; Long.MIN_VALUE: it lives; 0: long ago). */
+        long died = Long.MIN_VALUE;
         int snakeHits;
         final long[] snakeAt = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE}, snakeDodge = {Long.MIN_VALUE, Long.MIN_VALUE,
                 Long.MIN_VALUE}, snakeToFor = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE}, snakeTorn = {Long.MIN_VALUE,
@@ -348,6 +350,7 @@ public final class LairNests {
             }
         }
         first.opened = p.opened();
+        first.died = p.died();
         first.snakeHits = p.snakeHits();
         System.arraycopy(p.snakeAt(), 0, first.snakeAt, 0, first.snakeAt.length);
         System.arraycopy(p.snakeAim(), 0, first.snakeAim, 0, first.snakeAim.length);
@@ -517,7 +520,8 @@ public final class LairNests {
                     int light = LevelRenderer.getLightColor(level, pos);
                     quads += NestTulip.draw(out, cracks, pose, mc, nest, mx, my, mz, now, light, cam);
                     if (far <= STRANDS_FAR) {
-                        quads += curls(out, level, known, nest, cam, fleshTex, pos, far <= RIM_FAR);
+                        quads += curls(out, level, known, nest, cam, fleshTex, pos, far <= RIM_FAR,
+                                nest.died == Long.MIN_VALUE ? 1 : 1 - 0.45F * (float) NestTulip.dead(nest, now));
                     }
                 }
                 // Its strand and whoever it holds may lie out of sight of the clump (the camera on them alone).
@@ -553,7 +557,7 @@ public final class LairNests {
 
     /** The strands curled round it at rest: each face's bright rectangles, and its dark ones near enough. Quads. */
     private static int curls(VertexConsumer out, ClientLevel level, WorldLairClient.Known known, Nest nest, Vec3 cam,
-                             TextureAtlasSprite sprite, BlockPos.MutableBlockPos pos, boolean rims) {
+                             TextureAtlasSprite sprite, BlockPos.MutableBlockPos pos, boolean rims, float dry) {
         int n = 0;
         for (int f = 0; f < nest.curls.size(); f++) {
             VineTendrils.Face face = nest.curls.get(f);
@@ -568,13 +572,13 @@ public final class LairNests {
             float off = LIFT * Math.max(1f, (float) Math.sqrt(cx * cx + cy * cy + cz * cz) / LIFT_DISTANCE);
             int[] r = nest.bright[f];
             for (int i = 0; i < r.length; i += 4) {
-                quad(out, side, wx - cam.x, wy - cam.y, wz - cam.z, r, i, off, light, 1, sprite);
+                quad(out, side, wx - cam.x, wy - cam.y, wz - cam.z, r, i, off, light, dry, sprite);
             }
             n += r.length / 4;
             if (rims) {
                 r = nest.dark[f];
                 for (int i = 0; i < r.length; i += 4) {
-                    quad(out, side, wx - cam.x, wy - cam.y, wz - cam.z, r, i, off, light, RIM, sprite);
+                    quad(out, side, wx - cam.x, wy - cam.y, wz - cam.z, r, i, off, light, RIM * dry, sprite);
                 }
                 n += r.length / 4;
             }

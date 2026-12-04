@@ -1,0 +1,41 @@
+# Point 5, Bob (tools/mp-test.sh mp-death-alice.txt mp-death-bob.txt): in creative with an iron sword. Once Alice hangs
+# from the tulip of cave 1, its heart is set low for the film (20 % of its life) and he strikes it a step off the cup on
+# the west side (b_, every tick at /tick rate 4): twice, and it dies. Then far off with her till the lair is let go.
+cmd tremor status on
+waitchunks
+wait 1200
+cmd gamemode creative
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd clear @s
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+cmd tp @s 552.5 74 564.5 facing 558.5 74.5 564.5
+wait 20
+waitchunks
+cmd tp @s 552.5 74 564.5 facing 558.5 74.5 564.5
+view first
+hud off
+wait 20
+cmd say MARK bob-ready
+waitfor 1600 MARK alice-hung
+cmd tp @s 555.6 73 564.5 facing 558.5 74.0 564.5
+cmd tremor worldlair nest 1 heart 20
+wait 10
+every 1 b_
+log --- he strikes the heart, set low: twice, and it dies
+probe nestgrab-aim-heart
+wait 6
+hold attack 1
+wait 20
+probe nestgrab-aim-heart
+wait 4
+hold attack 1
+wait 180
+every 0 b_
+screenshot b_dead
+waitfor 3000 MARK alice-away
+log --- far off till the lair is let go
+cmd tp @s 800.5 101 610.5
+wait 400
+cmd say MARK bob-away
+waitfor 3000 MARK alice-done
+quit

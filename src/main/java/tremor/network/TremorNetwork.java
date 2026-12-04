@@ -19,7 +19,7 @@ public final class TremorNetwork {
     // 62: a strand that only clings in a lair's closing (nest: phase 5, the player it clings to)
     // 63: each sound a strand is sent to tells how far it had grown back (nest legs, six numbers)
     // 64: a nest's strands, up to three (nest and nest_strike: which strand; nest: where it hangs whoever it holds)
-    private static final String PROTOCOL = "66";
+    private static final String PROTOCOL = "67";
 
     private TremorNetwork() {
     }

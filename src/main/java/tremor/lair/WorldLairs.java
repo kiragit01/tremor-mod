@@ -3972,7 +3972,7 @@ public final class WorldLairs {
                         // For tests: cave n's main nest at so much of its full anger, its catch let go, its strand at rest.
                         .then(Commands.literal("anger").then(Commands.argument("percent", IntegerArgumentType.integer(0, 100))
                                 .executes(WorldLairs::nestAnger)))
-                        // For tests: cave n's main nest's heart at so much of its whole life.
+                        // For tests: cave n's main nest's heart at so much of its whole life (0: it dies).
                         .then(Commands.literal("heart").then(Commands.argument("percent", IntegerArgumentType.integer(0, 100))
                                 .executes(WorldLairs::nestHeart)))
                         // For tests: cave n's main nest deaf for so many ticks, its strands as they are (a filmed player by
