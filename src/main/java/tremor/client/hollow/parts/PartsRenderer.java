@@ -87,6 +87,8 @@ public final class PartsRenderer {
         /** The twins' skin on the floor between them, and how far apart they stand (blocks). */
         List<Tile> skin = List.of();
         double span;
+        /** A tentacle standing across the way: its lumps at rest and the piece cut off it ({@link TentacleLooks}). */
+        TentacleLooks.Kept tentacle;
     }
 
     static final Map<Integer, Built> BUILT = new HashMap<>();
@@ -212,6 +214,7 @@ public final class PartsRenderer {
         built.skin = List.of();
         built.span = 0;
         built.chain = null;
+        built.tentacle = null;
         long seed = geom.getLong("seed");
         int kind = part.kind();
         boolean self = geom.getBoolean("self");
@@ -452,7 +455,8 @@ public final class PartsRenderer {
      * Drawn once the parts are, under the same matrix.
      */
     private static void outline(MultiBufferSource.BufferSource buffers, Vec3 cam) {
-        if (!(Minecraft.getInstance().crosshairPickEntity instanceof HollowPart part) || !part.isPickable()) {
+        if (!(Minecraft.getInstance().crosshairPickEntity instanceof HollowPart part) || !part.isPickable()
+                || part.kind() == HollowPart.TENTACLE) { // a tentacle shows no box, as the vine's grab's show none
             return;
         }
         AABB box = part.getBoundingBox().move(-cam.x, -cam.y, -cam.z);

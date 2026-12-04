@@ -19,12 +19,14 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import tremor.block.TremorBlocks;
+import tremor.core.lair.NestDrag;
 
 /**
  * One part of the hollow's events as an entity ({@link HollowParts} lays them as a mock, {@code tremor.hollow.events}
  * in a level): a boil at a cord's end ({@link #BUD}), the plug it holds shut ({@link #PLUG}), the cord of an ear that
  * hears ({@link #EAR}: the ear itself is a block), a plate on the floor ({@link #PLATE}), what holds a heart while the
- * boils round it are whole ({@link #HOLD}: nothing of it is drawn), the cord between twin hearts ({@link #TWIN}). What
+ * boils round it are whole ({@link #HOLD}: nothing of it is drawn), the cord between twin hearts ({@link #TWIN}), a
+ * tentacle standing across the way ({@link #TENTACLE}: struck through by the vine's grab's rule, {@link #cut}). What
  * it is, of which family of the look, where it lies and what it leads to are told once ({@link #GEOM}); what has
  * happened to it is told as game times ({@link #T0}, {@link #T1}), strokes taken ({@link #HITS}) and a thing it
  * swallows ({@link #ITEM}), from which every client draws it as it stands
@@ -32,7 +34,7 @@ import tremor.block.TremorBlocks;
  * entity is (a stroke of the hand each); a plug is solid as a boat is while it is shut. Not saved.
  */
 public final class HollowPart extends Entity {
-    public static final int BUD = 0, PLUG = 1, EAR = 2, PLATE = 3, HOLD = 4, TWIN = 5;
+    public static final int BUD = 0, PLUG = 1, EAR = 2, PLATE = 3, HOLD = 4, TWIN = 5, TENTACLE = 6;
 
     static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(HollowPart.class, EntityDataSerializers.INT);
     static final EntityDataAccessor<Integer> FAMILY = SynchedEntityData.defineId(HollowPart.class, EntityDataSerializers.INT);
@@ -57,12 +59,18 @@ public final class HollowPart extends Entity {
      * plate: the same for their cords ({@code face} the floor under the ear's block, the plate's own face). A plug:
      * {@code cells} ({@code x, y, z} of each open cell of the way's section it shuts), {@code way} (the side the way
      * runs toward), {@code seed}. A hold: {@code heart} (its block), {@code holds} (boils to burst). Twins: the cord's.
+     * A tentacle: {@code c0..c11} (its line, four points of a Bezier from its root to its tip), {@code root, tip} (its
+     * lumps' size there), {@code cut} (how far up it from the root it is cut through, blocks), {@code cx, cy, cz} (that
+     * point), {@code x0..z1} (the box it stops a player with while it stands), {@code way} (the side the way runs
+     * toward), {@code seed}.
      */
     static final EntityDataAccessor<CompoundTag> GEOM = SynchedEntityData.defineId(HollowPart.class,
             EntityDataSerializers.COMPOUND_TAG);
     public static final int NEVER = PartRules.NEVER;
     /** A boil has let go of what its cord held (once). */
     private boolean released;
+    /** Each player's last stroke at a tentacle that counted (game time): one in {@link NestDrag#GAP} ticks at the most. */
+    private static final java.util.Map<java.util.UUID, Long> STRUCK = new java.util.HashMap<>();
 
     public HollowPart(EntityType<? extends HollowPart> type, Level level) {
         super(type, level);
@@ -170,6 +178,45 @@ public final class HollowPart extends Entity {
         }
         tremor.Tremor.LOGGER.info("Hollow parts: the boil took stroke {} of {} at game time {}{}", hits, blows(),
                 now, burst ? " and burst" : "");
+    }
+
+    /**
+     * A stroke of {@code player} at a tentacle standing across the way (event 10), by the vine's grab's rule
+     * ({@link NestDrag#strike}: shears, a sword or an axe through in three strokes, anything else in eight; one player's
+     * strokes {@link NestDrag#GAP} ticks apart at the closest): it is gashed at its cut and jolts; the stroke that takes it
+     * through cuts it there ({@link #T1}). Heard as a boil's stroke is; the last as the grab's tentacle torn through.
+     */
+    public void cut(Player player) {
+        if (kind() != TENTACLE || gone() || player.isSpectator() || !(level() instanceof ServerLevel level)) {
+            return;
+        }
+        long now = level.getGameTime();
+        Long last = STRUCK.get(player.getUUID());
+        if (last != null && now >= last && now < last + NestDrag.GAP) {
+            return;
+        }
+        STRUCK.put(player.getUUID(), now);
+        ItemStack hand = player.getMainHandItem();
+        // As tremor.lair.MainNests#strike tells a tool from a hand.
+        boolean tool = hand.is(net.neoforged.neoforge.common.Tags.Items.TOOLS_SHEAR)
+                || hand.is(net.minecraft.tags.ItemTags.SWORDS) || hand.is(net.minecraft.tags.ItemTags.AXES);
+        int hits = NestDrag.strike(hits(), tool);
+        entityData.set(HITS, hits);
+        entityData.set(T0, (int) now);
+        boolean through = hits >= NestDrag.THROUGH;
+        CompoundTag geom = geom();
+        double x = geom.getDouble("cx"), y = geom.getDouble("cy"), z = geom.getDouble("cz");
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, TremorBlocks.LAIR_VEIN.get().defaultBlockState()),
+                x, y, z, through ? 26 : 7, 0.12, 0.12, 0.12, 0.08);
+        if (through) {
+            entityData.set(T1, (int) now);
+            level.playSound(null, x, y, z, tremor.sound.TremorSounds.GRIP_TEAR.get(), SoundSource.HOSTILE, 1.0f, 0.8f);
+        } else {
+            level.playSound(null, x, y, z, SoundEvents.SCULK_BLOCK_HIT, SoundSource.HOSTILE, 0.8f,
+                    0.9f + 0.4f * hits / NestDrag.THROUGH);
+        }
+        tremor.Tremor.LOGGER.info("Hollow parts: {} strikes a tentacle with {}: {} of {}{}", player.getGameProfile().getName(),
+                tool ? hand.getItem() : "a bare hand", hits, NestDrag.THROUGH, through ? ", cut through" : "");
     }
 
     /** A knot bursts by itself (a signal came to it): as the last stroke, with nobody striking. */
@@ -327,6 +374,10 @@ public final class HollowPart extends Entity {
             return box == null ? super.makeBoundingBox() : box.inflate(Math.abs(SurfacePath.DX[way]) * out, 0,
                     Math.abs(SurfacePath.DZ[way]) * out);
         }
+        if (kind() == TENTACLE && geom.contains("x0")) {
+            return new AABB(geom.getDouble("x0"), geom.getDouble("y0"), geom.getDouble("z0"), geom.getDouble("x1"),
+                    geom.getDouble("y1"), geom.getDouble("z1"));
+        }
         if (kind() == BUD && geom.contains("face")) {
             int side = SurfacePath.side(geom.getLong("face"));
             double out = PartRules.BUD_OUT / 2, half = PartRules.BUD_HALF;
@@ -347,22 +398,29 @@ public final class HollowPart extends Entity {
         }
     }
 
-    /** A boil is struck while it is whole (a knot is not: it bursts by itself); a plug is in the way until it has withered open. */
+    /**
+     * A boil is struck while it is whole (a knot is not: it bursts by itself), a tentacle while it stands; a plug is in
+     * the way until it has withered open, a tentacle until it is cut through.
+     */
     @Override
     public boolean isPickable() {
-        return kind() == BUD && !gone() && !geom().getBoolean("self");
+        return kind() == BUD && !gone() && !geom().getBoolean("self") || kind() == TENTACLE && !gone();
     }
 
     @Override
     public boolean canBeCollidedWith() {
         return kind() == PLUG ? !(openTicks(level().getGameTime()) > PartRules.PLUG_PASS)
-                : kind() == BUD && !gone() && !geom().getBoolean("soft");
+                : kind() == TENTACLE ? !gone() : kind() == BUD && !gone() && !geom().getBoolean("soft");
     }
 
     @Override
     public boolean skipAttackInteraction(Entity attacker) {
-        if (attacker instanceof Player && !level().isClientSide) {
-            strike();
+        if (attacker instanceof Player player && !level().isClientSide) {
+            if (kind() == TENTACLE) {
+                cut(player);
+            } else {
+                strike();
+            }
         }
         return true;
     }

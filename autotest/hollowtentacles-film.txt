@@ -1,0 +1,160 @@
+# proto/hollowtentacles, event 10: tentacles across the way, laid by the events' pool in a real hollow (the default world, real terrain: the hollow entered on the surface where spreadplayers puts the player). The pool is forced to lay only this event, opening with two cut (events tentacles 2); events tells where it stands.
+# Stills in the hollow's own light (survival, HUD on, each after standing 3.5 s): s_far (3 steps before it, facing it), s_near (the step before it), s_open (after the cuts: the stumps, the gap).
+# Take A (a_, every tick, first person): from 5 steps back up to it, the two that open a gap struck through with an iron sword, 3 strikes each, the pieces falling and drying, then through the gap on foot.
+# Take B (b_, every tick): the same tentacles whole again (events mend 1) and the same again seen from behind the player, as another player in the hollow would see it (third person, 3 blocks back).
+# At /tick rate 4. Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowtentacles-film.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud on
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd give @s minecraft:iron_sword
+cmd tremor hollow events force tentacles
+cmd tremor hollow events tentacles 2
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+wait 60
+log --- 1. stills
+cmd tremor hollow events go 1 answer 3
+wait 70
+screenshot s_far
+cmd tremor hollow events go 1 answer 1
+wait 70
+screenshot s_near
+log --- 2. take A, first person
+cmd tremor hollow events go 1 answer 5
+wait 40
+cmd tick rate 4
+every 1 a_
+wait 8
+cmd tremor hollow events glideto 1 cut1 0
+wait 24
+cmd tremor hollow events face 1 cut1 12
+wait 1
+cmd tremor hollow events face 1 cut1 12
+wait 1
+cmd tremor hollow events face 1 cut1 12
+wait 1
+cmd tremor hollow events face 1 cut1 12
+wait 2
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 8
+cmd tremor hollow events face 1 cut2 12
+wait 1
+cmd tremor hollow events face 1 cut2 12
+wait 1
+cmd tremor hollow events face 1 cut2 12
+wait 1
+cmd tremor hollow events face 1 cut2 12
+wait 2
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 16
+cmd tremor hollow events face 1 gap 12
+wait 1
+cmd tremor hollow events face 1 gap 12
+wait 1
+cmd tremor hollow events face 1 gap 12
+wait 1
+cmd tremor hollow events face 1 gap 12
+wait 2
+hold forward 22
+wait 30
+every 0 -
+cmd tick rate 20
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd gamerule sendCommandFeedback false
+log --- 3. the stumps and the gap
+cmd tremor hollow events go 1 answer 2
+wait 70
+screenshot s_open
+log --- 4. take B, the same seen from behind
+cmd tremor hollow events mend 1
+cmd tremor hollow events go 1 answer 5
+wait 30
+view back 3
+wait 10
+cmd tick rate 4
+every 1 b_
+wait 8
+cmd tremor hollow events glideto 1 cut1 0
+wait 24
+cmd tremor hollow events face 1 cut1 12
+wait 1
+cmd tremor hollow events face 1 cut1 12
+wait 1
+cmd tremor hollow events face 1 cut1 12
+wait 1
+cmd tremor hollow events face 1 cut1 12
+wait 2
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 8
+cmd tremor hollow events face 1 cut2 12
+wait 1
+cmd tremor hollow events face 1 cut2 12
+wait 1
+cmd tremor hollow events face 1 cut2 12
+wait 1
+cmd tremor hollow events face 1 cut2 12
+wait 2
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 16
+cmd tremor hollow events face 1 gap 12
+wait 1
+cmd tremor hollow events face 1 gap 12
+wait 1
+cmd tremor hollow events face 1 gap 12
+wait 1
+cmd tremor hollow events face 1 gap 12
+wait 2
+hold forward 22
+wait 30
+every 0 -
+cmd tick rate 20
+view first
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60

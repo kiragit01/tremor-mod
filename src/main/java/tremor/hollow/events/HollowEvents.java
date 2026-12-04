@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import tremor.Tremor;
+import tremor.hollow.parts.HollowPart;
 
 /**
  * The events of one level of the hollow (the pool, {@link EventPool}): drawn and laid along the level's ways once its
@@ -38,7 +39,9 @@ public final class HollowEvents {
      * <sense|answer> [back]}: stands the player that many steps of its way before the event's sense or answer, facing
      * it; {@code events face <n> <sense|answer>}: turns them where they stand to face it; {@code events boils
      * <2..4>|draw}: the next plugs of event 1 are held by that many boils (a test's), or drawn again; {@code events
-     * twins <apart|wall|round|tunnel|draw>}: the next twins are laid that way first (a test's), or by the seed again.
+     * twins <apart|wall|round|tunnel|draw>}: the next twins are laid that way first (a test's), or by the seed again;
+     * {@code events tentacles <2..4>|draw}: the next tentacles open with that many cut (a test's), or as found again;
+     * {@code events mend <n>}: event n's parts whole again, as laid (a film's next take of the same).
      */
     public static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> command() {
         var force = net.minecraft.commands.Commands.argument("kinds",
@@ -89,6 +92,29 @@ public final class HollowEvents {
                         .then(net.minecraft.commands.Commands.literal("draw").executes(ctx -> {
                             Overgrown.forcedBoils = null;
                             return say(ctx, "The boils are drawn again");
+                        })))
+                .then(net.minecraft.commands.Commands.literal("mend").then(net.minecraft.commands.Commands.argument("n", n)
+                        .executes(ctx -> {
+                            HollowEvents events = of(ctx.getSource().getPlayerOrException());
+                            int k = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "n");
+                            if (events == null || k > events.placed.size()) {
+                                return say(ctx, "No event " + k);
+                            }
+                            events.placed.get(k - 1).parts.forEach(HollowPart::mend);
+                            return say(ctx, "Event " + k + " whole again, as laid");
+                        })))
+                .then(net.minecraft.commands.Commands.literal("tentacles")
+                        .then(net.minecraft.commands.Commands.argument("cuts",
+                                        com.mojang.brigadier.arguments.IntegerArgumentType.integer(TentacleRules.CUTS_FEWEST,
+                                                TentacleRules.CUTS_MOST))
+                                .executes(ctx -> {
+                                    TentacleRules.forcedCuts = com.mojang.brigadier.arguments.IntegerArgumentType
+                                            .getInteger(ctx, "cuts");
+                                    return say(ctx, "The next tentacles open with " + TentacleRules.forcedCuts + " cut");
+                                }))
+                        .then(net.minecraft.commands.Commands.literal("draw").executes(ctx -> {
+                            TentacleRules.forcedCuts = null;
+                            return say(ctx, "The tentacles are laid as found again");
                         })))
                 .then(net.minecraft.commands.Commands.literal("walkthrough").then(net.minecraft.commands.Commands
                         .argument("way", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 8))
@@ -391,6 +417,7 @@ public final class HollowEvents {
             case GRIP -> HeartGrip.lay(ways, w);
             case TWINS -> Twins.lay(ways, w, addHeart);
             case TRAP -> Trap.lay(ways, w);
+            case TENTACLES -> Tentacles.lay(ways, w);
         };
     }
 
