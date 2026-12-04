@@ -95,7 +95,7 @@ public final class FarBeat {
             if (next[0] == 0) {
                 next[0] = now + gap(level, player, next, distance, reach);
             }
-            if (now >= next[0] && hears(level, player) && !creatureNear(level, player)) {
+            if (now >= next[0] && hears(level, player) && !silenced(level, player, reach)) {
                 play(player, lair, distance, reach);
                 next[0] = now + gap(level, player, next, distance, reach);
             }
@@ -129,6 +129,11 @@ public final class FarBeat {
             }
         }
         return tremor.awakening.AwakeningManager.runsNear(level, player.getX(), player.getZ(), range);
+    }
+
+    /** A creature awake near ({@link #creatureNear}), or a raid on in a lair within {@code reach} (its waves, ticks, closing). */
+    static boolean silenced(ServerLevel level, ServerPlayer player, int reach) {
+        return FarBeatRules.silenced(creatureNear(level, player), WorldLairs.raiding(level, player.getX(), player.getZ(), reach));
     }
 
     private static double distance(ServerPlayer player, Found lair) {
@@ -170,7 +175,9 @@ public final class FarBeat {
         double bestDistance = reach;
         for (Found f : known) {
             double d = distance(player, f);
-            if (FarBeatRules.within(d, reach) && d <= bestDistance) {
+            // Inside that lair (its ways, within 8 blocks: WorldLairs.inLair) or within 48 of its heart, it leads no more.
+            if (FarBeatRules.within(d, reach) && d <= bestDistance && FarBeatRules.leads(d, WorldLairs.inLair(level,
+                    f.mouth().getX(), f.mouth().getY(), f.mouth().getZ(), player.getX(), player.getY(), player.getZ()))) {
                 best = f;
                 bestDistance = d;
             }
@@ -260,7 +267,7 @@ public final class FarBeat {
         Found lair = level.dimension() == Level.OVERWORLD ? nearest(level, player, Math.max(reach, 1)) : null;
         if (lair == null) {
             ctx.getSource().sendFailure(Component.literal(reach <= 0 ? "The far beat is off (worldLair.beatReach 0)"
-                    : "No living lair's heart known within " + reach + " blocks (a cell just asked answers in a moment)"));
+                    : "No living lair's heart known within " + reach + " blocks, past 48 of it and outside it (a cell just asked answers in a moment)"));
             return 0;
         }
         double distance = distance(player, lair);
@@ -273,8 +280,8 @@ public final class FarBeat {
                 "Far beat: the heart is %d blocks off, %s (%s), %d blocks %s; heard on its own now: %s; worst cell answer %d ms of work",
                 Math.round(distance), FarBeatRules.compass(dx, dz), FarBeatRules.relative(dx, dz, player.getYRot()),
                 Math.abs(Math.round(lair.heart().getY() + 0.5 - eye.y)), lair.heart().getY() + 0.5 < eye.y ? "down" : "up",
-                !hears(level, player) ? "no (on the surface by day)" : creatureNear(level, player)
-                        ? "no (a creature awake near)" : "yes", WORST.get() / 1_000_000);
+                !hears(level, player) ? "no (on the surface by day)" : silenced(level, player, Math.max(reach, 1))
+                        ? "no (a creature awake near, or a raid on)" : "yes", WORST.get() / 1_000_000);
         ctx.getSource().sendSuccess(() -> Component.literal(text), false);
         return 1;
     }

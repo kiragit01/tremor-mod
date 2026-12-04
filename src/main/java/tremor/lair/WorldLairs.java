@@ -3464,10 +3464,26 @@ public final class WorldLairs {
 
     /** Whether {@code x, z} is within {@link #RAID_CALM} of a lair whose raid or way out is on. */
     public static boolean raiding(ServerLevel level, double x, double z) {
+        return raiding(level, x, z, RAID_CALM);
+    }
+
+    /** Whether {@code x, z} is within {@code reach} of the box of a lair whose raid or way out is on. */
+    static boolean raiding(ServerLevel level, double x, double z, double reach) {
         for (Live live : LIVE.getOrDefault(level.dimension(), Map.of()).values()) {
             Lair lair = raids(live) ? lair(level, live.id) : null;
-            if (lair != null && about(lair, x, z, RAID_CALM)) {
+            if (lair != null && about(lair, x, z, reach)) {
                 return true;
+            }
+        }
+        return false;
+    }
+
+    /** {@link #inLair} for the one lair whose mouth is at {@code mx, my, mz} (false if it is not live, nobody near). */
+    static boolean inLair(ServerLevel level, int mx, int my, int mz, double x, double y, double z) {
+        for (Live live : LIVE.getOrDefault(level.dimension(), Map.of()).values()) {
+            Lair lair = lair(level, live.id);
+            if (lair != null && lair.formed && lair.x == mx && lair.y == my && lair.z == mz) {
+                return level(lair, live.shape, x, y, z, 8) != Integer.MIN_VALUE;
             }
         }
         return false;

@@ -27,6 +27,19 @@ public final class FarBeatRules {
         return overworld && !spectator && (underground || night);
     }
 
+    /** Within this many blocks of its heart a lair beats no more for the player: near, it speaks for itself. */
+    public static final double QUIET_NEAR = 48;
+
+    /** Whether a lair leads the player from {@code distance} blocks off its heart: not inside it, not within 48 of the heart. */
+    public static boolean leads(double distance, boolean insideIt) {
+        return !insideIt && distance > QUIET_NEAR;
+    }
+
+    /** Whether it is held back: a creature awake near, or a raid on in a lair within the beat's reach (their own sounds). */
+    public static boolean silenced(boolean creatureNear, boolean raidNear) {
+        return creatureNear || raidNear;
+    }
+
     /** Whether a heart {@code distance} blocks off is within {@code reach} (0: the beat is off). */
     public static boolean within(double distance, int reach) {
         return reach > 0 && distance <= reach;

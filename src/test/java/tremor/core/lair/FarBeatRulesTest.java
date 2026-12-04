@@ -73,4 +73,19 @@ class FarBeatRulesTest {
         assertEquals("behind", FarBeatRules.relative(0, -10, 0));
         assertEquals("ahead", FarBeatRules.relative(10, 0, -90)); // facing east
     }
+
+    @Test
+    void quietInsideTheLairAndNearItsHeart() {
+        assertTrue(FarBeatRules.leads(120, false));
+        assertFalse(FarBeatRules.leads(120, true)); // in its mouth or its ways
+        assertFalse(FarBeatRules.leads(48, false));
+        assertTrue(FarBeatRules.leads(49, false));
+    }
+
+    @Test
+    void silencedByACreatureOrARaid() {
+        assertFalse(FarBeatRules.silenced(false, false));
+        assertTrue(FarBeatRules.silenced(true, false));
+        assertTrue(FarBeatRules.silenced(false, true)); // a raid on within the beat's reach
+    }
 }
