@@ -520,6 +520,7 @@ public final class LairNests {
         int n = 0;
         if (nest.strand != null && nest.phase != MainNest.REST) {
             double tip = nest.phase == MainNest.HOLD && nest.drag != null ? NestHold.flatTip(nest, now) // its end lifted off
+                    : nest.phase == MainNest.OUT ? Math.max(0, nest.tip + nest.rate * MainNest.crept(nest.seed, nest.told, now))
                     : Math.max(0, nest.tip + nest.rate * Math.max(0, now - nest.told));
             n += texels(out, level, known, nest.strand, Double.NEGATIVE_INFINITY, tip, cam, sprite, pos);
         }

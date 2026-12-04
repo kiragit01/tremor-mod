@@ -120,7 +120,7 @@ public final class MainNests {
             }
             switch (nest.phase) {
                 case MainNest.OUT -> {
-                    nest.tip = Math.min(nest.way.length(), nest.tip + MainNest.OUT_SPEED);
+                    nest.tip = Math.min(nest.way.length(), nest.tip + MainNest.OUT_SPEED * MainNest.crept(nest.seed, now, now + 1));
                     if (nest.tip >= nest.way.length()) {
                         phase(level, lair, nest, MainNest.LIE, now);
                     } else if ((now - nest.since) % 16 == 0) {

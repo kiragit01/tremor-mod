@@ -24,8 +24,13 @@ public final class NestStrand {
     public static final double STEP = VineTendrils.STEP;
     /** The creeping strand's width (texels across) at the nest, far from it, and how fast it thins (blocks). */
     static final double ROOT = 4, TIP = 1.6, THIN = 7;
-    /** How sharply it turns toward the next cell of its way, and how much it wanders (radians a block). */
-    static final double STEER = 5, WANDER = 2.6;
+    /**
+     * How sharply it turns toward where it heads (radians a block: softly, so it takes a turn wide, past and back), how
+     * much it wanders (radians a block); it heads for the farthest cell of the walker's way it sees over the floor, at
+     * most this far (blocks), swung to the side as much as this (blocks) as the floor there leaves room. The owner, 2026-12-04: «Щупальца чтоб не так
+     * шаблоно по блокам передвигались когда куда-то тянутся, можно ли сделать тоже хаотичность или чёт такое».
+     */
+    static final double STEER = 2.8, WANDER = 2.6, AHEAD = 3.0, SWING = 0.7;
     /** Its way is searched this far from where it sets out at most (blocks either way), over so many cells. */
     static final int REACH = 26, CELLS = 6000;
     /** A cell of its way is passed once the strand is this near it (blocks, across). */
@@ -166,27 +171,92 @@ public final class NestStrand {
         }
         Random random = new Random(seed);
         double phase = random.nextDouble() * 100;
-        int k = 1, last = cells.size() - 1;
-        double s = (at.size() - 1) * STEP;
-        while (s < most) {
+        int k = 1, last = cells.size() - 1, aimAt = 1;
+        double s = (at.size() - 1) * STEP, begun = s;
+        while (s < most && s - begun < 4 * most) {
+            // On past each cell once it is passed, or once the next is no farther (heading on, it may pass by a cell).
+            while (k < last && (near(cells.get(k), w, PASSED) || nearer(cells.get(k), cells.get(k + 1), w))) {
+                k++;
+            }
             int[] c = cells.get(k);
             double cx = c[0] + 0.5, cy = c[1], cz = c[2] + 0.5;
-            while (k < last && Math.hypot(cx - w.px, cz - w.pz) < PASSED && Math.abs(cy - w.py) < 1.2) {
-                c = cells.get(++k);
-                cx = c[0] + 0.5;
-                cy = c[1];
-                cz = c[2] + 0.5;
-            }
-            double dx = cx - w.px, dy = cy - w.py, dz = cz - w.pz;
-            if (k == last && dx * dx + dy * dy + dz * dz < 0.25 * 0.25) {
+            if (k == last && Math.hypot(cx - w.px, cz - w.pz) < 0.25 && Math.abs(cy - w.py) < 0.6) {
                 break; // there
             }
-            w.steer(dx, dy, dz, STEER * STEP);
+            // Heading for the farthest cell on that it sees over the floor (not from block to block), swung to the side as
+            // the floor there leaves room; it steers softly, so it takes a turn wide, past and back.
+            aimAt = Math.max(aimAt, k);
+            while (aimAt < last && far(cells.get(aimAt + 1), w) <= AHEAD && seen(open, w, cells.get(aimAt + 1))) {
+                aimAt++;
+            }
+            while (aimAt > k && !seen(open, w, cells.get(aimAt))) {
+                aimAt--;
+            }
+            if (w.side != 1) {
+                aimAt = k; // up a step's face, or down one: over its edge to the cell beyond, as a walker climbs
+            }
+            double[] aim = aimAt == last || w.side != 1 ? new double[]{cells.get(aimAt)[0] + 0.5, cells.get(aimAt)[1], cells.get(aimAt)[2] + 0.5}
+                    : aside(open, cells.get(aimAt), w, SWING * Math.max(-1, Math.min(1,
+                    1.6 * PerlinNoise.noise(s * 0.3 + phase, phase * 0.53, 2.9))));
+            w.steer(aim[0] - w.px, aim[1] - w.py, aim[2] - w.pz, STEER * STEP);
             w.turn(WANDER * STEP * PerlinNoise.noise(s * 0.9 + phase, phase * 0.29, 7.7));
             w.move(open, STEP);
             s += STEP;
             at.add(w.copy());
         }
+    }
+
+    /** Whether the walker is this near the middle of the floor of cell {@code c} across, and on about its level. */
+    private static boolean near(int[] c, VineTendrils.Walker w, double far) {
+        return far(c, w) < far && Math.abs(c[1] - w.py) < 1.2;
+    }
+
+    /** How far the walker is from the middle of the floor of cell {@code c} across. */
+    private static double far(int[] c, VineTendrils.Walker w) {
+        return Math.hypot(c[0] + 0.5 - w.px, c[2] + 0.5 - w.pz);
+    }
+
+    /** Whether cell {@code b} is no farther from the walker than cell {@code a} (the one before it), on about its level. */
+    private static boolean nearer(int[] a, int[] b, VineTendrils.Walker w) {
+        return far(b, w) <= far(a, w) && Math.abs(b[1] - w.py) < 1.2;
+    }
+
+    /**
+     * Whether the walker sees the floor of cell {@code c} over the floor: on its level, the cells straight between open
+     * some 0.3 blocks either side of the line.
+     */
+    private static boolean seen(PathMap.Cells open, VineTendrils.Walker w, int[] c) {
+        if (Math.abs(c[1] - w.py) > 0.6) {
+            return false; // a step up or down: on to it cell by cell
+        }
+        double dx = c[0] + 0.5 - w.px, dz = c[2] + 0.5 - w.pz, d = Math.hypot(dx, dz);
+        if (d < 1e-6) {
+            return true;
+        }
+        double ux = dx / d, uz = dz / d;
+        for (double s = 0.2; s < d; s += 0.4) {
+            double x = w.px + ux * s, z = w.pz + uz * s;
+            if (!open.open((int) Math.floor(x), c[1], (int) Math.floor(z))
+                    || !open.open((int) Math.floor(x - uz * 0.3), c[1], (int) Math.floor(z + ux * 0.3))
+                    || !open.open((int) Math.floor(x + uz * 0.3), c[1], (int) Math.floor(z - ux * 0.3))
+                    || open.open((int) Math.floor(x), c[1] - 1, (int) Math.floor(z))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The middle of cell {@code c}'s floor swung {@code side} blocks to the left of the walker's way to it, as far as the floor there leaves room. */
+    private static double[] aside(PathMap.Cells open, int[] c, VineTendrils.Walker w, double side) {
+        double tx = c[0] + 0.5, tz = c[2] + 0.5, dx = tx - w.px, dz = tz - w.pz, d = Math.max(1e-6, Math.hypot(dx, dz));
+        for (double s = side; Math.abs(s) > 0.05; s *= 0.5) {
+            double sx = tx - dz / d * s, sz = tz + dx / d * s, gx = tx - dz / d * (s + 0.3 * Math.signum(s)), gz = tz + dx / d * (s + 0.3 * Math.signum(s));
+            if (open.open((int) Math.floor(sx), c[1], (int) Math.floor(sz)) && !open.open((int) Math.floor(sx), c[1] - 1, (int) Math.floor(sz))
+                    && open.open((int) Math.floor(gx), c[1], (int) Math.floor(gz))) {
+                return new double[]{sx, c[1], sz};
+            }
+        }
+        return new double[]{tx, c[1], tz};
     }
 
     /** The open cell a strand lying by the open cell {@code x, y, z} stands in: down onto the floor under it (4 at most). */

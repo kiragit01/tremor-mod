@@ -59,6 +59,34 @@ public final class MainNest {
         return way;
     }
 
+    /**
+     * How far a strand creeping at a pace of 1 goes between game times {@code from} and {@code to} (ticks; its pace is its
+     * own by the nest's {@code seed}): it feels its way, stopping and going on, slower and faster by turns, about 1 on
+     * the whole; the same on the server and every client. The owner, 2026-12-04: «Щупальца чтоб не так шаблоно по
+     * блокам передвигались когда куда-то тянутся».
+     */
+    public static double crept(long seed, double from, double to) {
+        if (to <= from) {
+            return 0;
+        }
+        double own = (seed & 0xFFFF) / 655.36, sum = 0, step = 0.25;
+        double a = Math.floor(from / step) * step;
+        for (double t = a; t < to; t += step) { // on a grid of game time, so a tick's worth adds up the same however it is cut
+            double lo = Math.max(from, t), hi = Math.min(to, t + step);
+            if (hi > lo) {
+                sum += (hi - lo) * pace(own, (lo + hi) / 2);
+            }
+        }
+        return sum;
+    }
+
+    /** The creep's pace at game time {@code t}: 0 (stopped) to some 2.3, about 1 on the whole. */
+    static double pace(double own, double t) {
+        double p = 1 + 3.1 * tremor.core.noise.PerlinNoise.noise(t / 26.0 + own, own, 0.37)
+                + 1.25 * tremor.core.noise.PerlinNoise.noise(t / 7.7 + own * 1.7, own + 3.1, 0.37);
+        return Math.max(0, Math.min(2.3, p));
+    }
+
     /** How many vine a strand cut off {@code length} blocks long gives: one every {@link #VINE_EVERY}, none if shorter than {@link #VINE_LEAST}. */
     public static int vine(double length) {
         return length < VINE_LEAST ? 0 : Math.max(1, (int) Math.floor(length / VINE_EVERY + 0.5));
