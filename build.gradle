@@ -56,6 +56,13 @@ neoForge {
             systemProperty 'tremor.autotest.structures', providers.gradleProperty('tremor_autotest_structures').getOrElse('false')
             // Optional: trace how the lairs' small ones move, frame by frame (tremor.lair.MotionTrace).
             systemProperty 'tremor.autotest.minitrace', providers.gradleProperty('tremor_autotest_minitrace').getOrElse('false')
+            // Optional: a weak machine (-Ptremor_weak=true): two processors, a 3 GB heap, the process held to two slow
+            // cores (tremor.client.dev.AutoTest#weak). The video card is not made weaker.
+            if (providers.gradleProperty('tremor_weak').map { it.toBoolean() }.getOrElse(false)) {
+                jvmArgument '-XX:ActiveProcessorCount=2'
+                jvmArgument '-Xmx3G'
+                systemProperty 'tremor.autotest.weak', 'true'
+            }
             // Optional: every frame's time to a file, for freezes (tremor.client.dev.FrameTrace).
             systemProperty 'tremor.autotest.frames', providers.gradleProperty('tremor_autotest_frames').getOrElse('false')
         }

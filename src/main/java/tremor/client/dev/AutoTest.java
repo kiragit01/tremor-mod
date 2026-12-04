@@ -34,6 +34,30 @@ public final class AutoTest {
     private AutoTest() {
     }
 
+    /** The two slow cores a weak machine's run is held to (logical processors 12 and 13 of this i5-14400). */
+    private static final long WEAK_CORES = 1L << 12 | 1L << 13;
+
+    /**
+     * A weak machine for a test (-Ptremor_weak=true; the owner, 2026-12-04: «эмулировать более слабые характеристики
+     * компа»): the game's process holds itself to two slow cores, as Windows lets a process do to itself (every thread,
+     * those started later too); the JVM was started seeing two processors and a heap of 3 GB. The video card stays as
+     * it is: nothing here makes it weaker.
+     */
+    private static void weak(Report report) {
+        long pid = ProcessHandle.current().pid();
+        String done;
+        try {
+            Process p = new ProcessBuilder("powershell.exe", "-NoProfile", "-Command",
+                    "(Get-Process -Id " + pid + ").ProcessorAffinity = " + WEAK_CORES).redirectErrorStream(true).start();
+            String said = new String(p.getInputStream().readAllBytes()).strip();
+            done = p.waitFor() == 0 && said.isEmpty() ? "held to logical processors 12-13" : "affinity not set: " + said;
+        } catch (Exception e) {
+            done = "affinity not set: " + e;
+        }
+        report.line(String.format(java.util.Locale.ROOT, "weak machine: %s; the JVM sees %d processors, heap at most %d MB",
+                done, Runtime.getRuntime().availableProcessors(), Runtime.getRuntime().maxMemory() >> 20));
+    }
+
     /** {@code true} when the game was started with {@code -Dtremor.autotest=<script>}. */
     public static boolean isEnabled() {
         String script = System.getProperty(PROPERTY);
@@ -62,6 +86,9 @@ public final class AutoTest {
             Tremor.LOGGER.error("[autotest] cannot create the report directory in {}, stopping the game", root, e);
             AutoTestRunner.stopOnceLoaded();
             return;
+        }
+        if (Boolean.getBoolean(PROPERTY + ".weak")) {
+            weak(report);
         }
         Config config;
         AutoTestRunner created;
