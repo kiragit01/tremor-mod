@@ -94,11 +94,14 @@ public final class LairNests {
          * last saw each struck (-1: not yet).
          */
         int held = -1, hits;
+        /** Where the strand hauling them was struck last (blocks from the legs along it; below 0: not struck). */
+        double haulAt = -1;
         long holdAt = Long.MIN_VALUE, freeAt = -1;
         tremor.core.lair.NestDrag drag;
         /** The body hauled as a weight by the strand ({@link tremor.core.lair.NestHaul.Weight}), worked out with the drag. */
         tremor.core.lair.NestHaul.Weight haul;
-        final double[] cutSeen = new double[tremor.core.lair.NestDrag.TENTACLES], hitSeen = new double[tremor.core.lair.NestDrag.TENTACLES];
+        final double[] cutSeen = new double[tremor.core.lair.NestDrag.TENTACLES],
+                hitSeen = new double[tremor.core.lair.NestDrag.TENTACLES + 1]; // the hauling strand's the last
 
         Nest(LairShape shape, long lairSeed, int cave, int look) {
             this.cave = cave;
@@ -219,6 +222,11 @@ public final class LairNests {
             // Told of it late (come near after): what is left of it then.
             nest.dying = level.getGameTime() - p.cutAt() > (p.cutEnd() - p.cut() + WITHER) / DIE ? null : nest.strand;
         }
+        if (nest.phase == MainNest.HOLD && nest.drag != null && nest.haul != null
+                && tremor.core.lair.NestDrag.hits(p.hits(), tremor.core.lair.NestDrag.HAUL) >= tremor.core.lair.NestDrag.THROUGH
+                && tremor.core.lair.NestDrag.hits(nest.hits, tremor.core.lair.NestDrag.HAUL) < tremor.core.lair.NestDrag.THROUGH) {
+            NestHold.cutHaul(known, nest, p.haulAt(), level.getGameTime()); // torn as this client draws it now, before it lets go
+        }
         NestHold.told(known, nest, p.held(), p.phase());
         if (p.phase() == MainNest.HOLD && p.holdAt() != nest.holdAt && nest.way != null) {
             nest.drag = new tremor.core.lair.NestDrag(p.tip(), tremor.core.lair.NestDrag.hangArc(nest.way, nest.at, p.tip()));
@@ -229,11 +237,11 @@ public final class LairNests {
             java.util.Arrays.fill(nest.hitSeen, -1);
         }
         double now = level.getGameTime();
-        for (int k = 0; k < tremor.core.lair.NestDrag.TENTACLES; k++) {
+        for (int k = 0; k <= tremor.core.lair.NestDrag.HAUL; k++) {
             int was = tremor.core.lair.NestDrag.hits(nest.hits, k), is = tremor.core.lair.NestDrag.hits(p.hits(), k);
             if (p.phase() == MainNest.HOLD && is > was) {
                 nest.hitSeen[k] = now;
-                if (is >= tremor.core.lair.NestDrag.THROUGH && nest.cutSeen[k] < 0) {
+                if (k < tremor.core.lair.NestDrag.TENTACLES && is >= tremor.core.lair.NestDrag.THROUGH && nest.cutSeen[k] < 0) {
                     nest.cutSeen[k] = now;
                 }
             }
@@ -241,6 +249,7 @@ public final class LairNests {
         nest.held = p.held();
         nest.holdAt = p.holdAt();
         nest.hits = p.hits();
+        nest.haulAt = p.haulAt();
         nest.freeAt = p.freeAt();
         nest.phase = p.phase();
         nest.tip = p.tip();

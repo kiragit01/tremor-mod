@@ -75,7 +75,7 @@ public final class MainNests {
         final List<int[]> legs = new ArrayList<>();
         /** When it began what it does, the part cut off it last (cut below 0: none), who it holds, when it took hold. */
         long since;
-        float cut = -1, cutEnd;
+        float cut = -1, cutEnd, haulAt = -1;
         long cutAt, deafUntil;
         UUID held;
         long holdAt = Long.MIN_VALUE;
@@ -288,6 +288,7 @@ public final class MainNests {
         nest.holdAt = now;
         nest.drag = new NestDrag(nest.tip, NestDrag.hangArc(nest.way, nest.at, nest.tip));
         nest.hits = 0;
+        nest.haulAt = -1;
         nest.freeAt = -1;
         nest.woke = false;
         nest.struckAt.clear();
@@ -399,7 +400,7 @@ public final class MainNests {
      * {@link NestDrag#GAP} ago, it takes the stroke ({@link NestDrag#strike}: shears, a sword or an axe cut fast); the
      * last tentacle through, the one hung drops ({@link NestDrag#DROP}).
      */
-    public static void strike(ServerPlayer player, int id, int cave, int k) {
+    public static void strike(ServerPlayer player, int id, int cave, int k, float at) {
         ServerLevel level = player.serverLevel();
         long now = level.getGameTime();
         WorldLairs.Live live = null;
@@ -410,6 +411,10 @@ public final class MainNests {
         }
         Lair lair = live == null || live.nests == null ? null : WorldLairs.lair(level, live.id);
         Nest nest = lair == null || cave < 0 || cave >= live.nests.length ? null : live.nests[cave];
+        if (nest != null && k == NestDrag.HAUL) {
+            haul(level, lair, nest, player, at, now);
+            return;
+        }
         if (nest == null || nest.phase != MainNest.HOLD || nest.freeAt >= 0 || k < 0 || k >= NestDrag.TENTACLES
                 || now - nest.holdAt < nest.drag.hang() || NestDrag.hits(nest.hits, k) >= NestDrag.THROUGH
                 || player.isSpectator() || !player.isAlive() || now < nest.struckAt.getOrDefault(player.getUUID(), Long.MIN_VALUE) + NestDrag.GAP) {
@@ -436,6 +441,56 @@ public final class MainNests {
         Tremor.LOGGER.info("Lair #{}: {} strikes tentacle {} of cave {}'s main nest with {}: {} of {}{}", lair.id,
                 player.getGameProfile().getName(), k + 1, nest.cave + 1, tool ? hand.getItem() : "a bare hand", hits,
                 NestDrag.THROUGH, nest.freeAt == now ? ": the last through, " + held.getGameProfile().getName() + " drops" : "");
+    }
+
+    /**
+     * {@code player}, not the one held, strikes the strand of {@code nest} hauling someone {@code at} blocks from their
+     * legs along it, near enough to where that is and their last stroke {@link NestDrag#GAP} ago: shears, a sword or an
+     * axe cut it through in three strikes, anything else in eight ({@link NestDrag#strike}), as the tentacles that hang
+     * one. Through, it comes apart there (its clients let its two pieces fall limp), the one dragged is let go where
+     * they lie and stands up, and the nest hears nothing for {@link #CUT_DEAF} ticks, as after a release; what is left
+     * of it draws back from there. The owner, 2026-12-04: «было бы круто, если бы другой игрок мог обрубить щупальца
+     * которые тащат игрока».
+     */
+    private static void haul(ServerLevel level, Lair lair, Nest nest, ServerPlayer player, float at, long now) {
+        long t = now - nest.holdAt;
+        if (nest.phase != MainNest.HOLD || nest.freeAt >= 0 || t >= nest.drag.end() || player.getUUID().equals(nest.held)
+                || player.isSpectator() || !player.isAlive() || !(at >= 0) || at > MainNest.LONGEST + NestDrag.COME
+                || now < nest.struckAt.getOrDefault(player.getUUID(), Long.MIN_VALUE) + NestDrag.GAP) {
+            return;
+        }
+        double arc = NestDrag.cutArc(nest.drag.arc(t), at);
+        double[] p = nest.way.along(arc);
+        double px = lair.x + p[0], py = lair.y + p[1], pz = lair.z + p[2];
+        if (player.distanceToSqr(px, py, pz) > STRIKE_REACH * STRIKE_REACH) {
+            return;
+        }
+        nest.struckAt.put(player.getUUID(), now);
+        ItemStack hand = player.getMainHandItem();
+        boolean tool = hand.is(Tags.Items.TOOLS_SHEAR) || hand.is(net.minecraft.tags.ItemTags.SWORDS)
+                || hand.is(net.minecraft.tags.ItemTags.AXES);
+        int hits = NestDrag.strike(NestDrag.hits(nest.hits, NestDrag.HAUL), tool);
+        nest.hits = NestDrag.hits(nest.hits, NestDrag.HAUL, hits);
+        nest.haulAt = at;
+        level.playSound(null, px, py + 0.2, pz, tremor.sound.TremorSounds.GRIP_TEAR.get(), SoundSource.HOSTILE,
+                hits >= NestDrag.THROUGH ? 1.0F : 0.55F, hits >= NestDrag.THROUGH ? 0.8F : 1.2F + 0.2F * level.random.nextFloat());
+        ServerPlayer held = level.getPlayerByUUID(nest.held) instanceof ServerPlayer h ? h : null;
+        Tremor.LOGGER.info("Lair #{}: {} strikes the strand of cave {}'s main nest hauling {}, {} blocks from their legs, "
+                        + "with {}: {} of {}{}", lair.id, player.getGameProfile().getName(), nest.cave + 1,
+                held == null ? "nobody" : held.getGameProfile().getName(), String.format(Locale.ROOT, "%.1f", at),
+                tool ? hand.getItem() : "a bare hand", hits, NestDrag.THROUGH, hits >= NestDrag.THROUGH ? ": through" : "");
+        if (hits < NestDrag.THROUGH) {
+            tell(level, lair, nest, now);
+            return;
+        }
+        if (held != null) {
+            tremor.awakening.Root.grip(held, false);
+        }
+        nest.held = null;
+        nest.tip = arc;
+        nest.deafUntil = now + CUT_DEAF; // as after a release: let them get up and away before it hears them again
+        phase(level, lair, nest, MainNest.BACK, now);
+        WorldLairs.status(level, "worldlair: NEST HAUL CUT");
     }
 
     // ---- the cut ----
@@ -468,8 +523,8 @@ public final class MainNests {
             }
             int x = pos.getX() - lair.x, y = pos.getY() - lair.y, z = pos.getZ() - lair.z;
             for (Nest nest : live.nests) {
-                if (nest == null || nest.way == null || nest.phase == MainNest.REST) {
-                    continue;
+                if (nest == null || nest.way == null || nest.phase == MainNest.REST || nest.phase == MainNest.HOLD) {
+                    continue; // one hauling or hanging someone is struck instead (strike)
                 }
                 double tip = tip(nest, now);
                 double arc = nest.way.on(x, y, z, side.ordinal(), tip);
@@ -528,7 +583,7 @@ public final class MainNests {
                 : nest.phase == MainNest.BACK ? (float) -MainNest.BACK_SPEED : 0;
         int held = nest.phase == MainNest.HOLD && level.getPlayerByUUID(nest.held) instanceof ServerPlayer p ? p.getId() : -1;
         TremorNestPayload told = new TremorNestPayload(-1_000_000 - lair.id, nest.cave, nest.phase, (float) nest.tip, now,
-                rate, legs(nest), nest.cut, nest.cutEnd, nest.cutAt, held, nest.holdAt, nest.hits, nest.freeAt);
+                rate, legs(nest), nest.cut, nest.cutEnd, nest.cutAt, held, nest.holdAt, nest.hits, nest.freeAt, nest.haulAt);
         for (ServerPlayer player : level.players()) {
             if (WorldLairs.about(lair, player.getX(), player.getZ(), WorldLairs.STAIN_TRACK)) {
                 PacketDistributor.sendToPlayer(player, told);

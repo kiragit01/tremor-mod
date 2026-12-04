@@ -68,12 +68,12 @@ import tremor.core.lair.NestHaul;
  */
 public final class NestHold {
     /** The coil (the mock's look 2): the strand lifts off the floor this far ahead of the legs; its lumps' size at most, at its tip. */
-    private static final double LAND = 0.9, MOST = 0.15, TIP = 0.10;
+    private static final double LAND = NestDrag.LAND, MOST = 0.15, TIP = 0.10;
     /**
      * The strand risen into a tentacle: its lifted end counts this long for the wave that raises it (blocks), each lump
      * rising over this much of the wave's run, resting this far off the face under it (blocks: a little sunk in).
      */
-    private static final double COME = 1.0, RISE_OVER = 0.6, LUMP_UP = 0.05;
+    private static final double COME = NestDrag.COME, RISE_OVER = 0.6, LUMP_UP = 0.05;
     /**
      * It goes taut over this long (ticks) as the haul sets off, and wavers this far to the sides (blocks) as it hauls:
      * a living thing pulling, not a ruler. The owner, 2026-12-04: «его должно быстро тянуть просто не ровно как по рельсам».
@@ -218,6 +218,8 @@ public final class NestHold {
     private static int turnLeft, turnHold;
     /** {@code probe nestgrab-body-}: the look's aim kept so far aside and toward the head of the held body's front (degrees). */
     private static double[] bodyLook;
+    /** {@code probe nestgrab-aim-haul}: for so many ticks more the look kept on the strand hauling someone else. */
+    private static int haulAim;
     /** The attack key at the end of the last tick, the tick a stroke last began (a held key strikes once). */
     private static boolean attackDown;
     private static int strokeTick = -1;
@@ -619,6 +621,15 @@ public final class NestHold {
         if (turn == null) {
             bodyLook = null;
         }
+        if (haulAim > 0 && mc.player != null && mc.level != null) { // probe aim-haul: kept on it 1.6 blocks from the legs
+            haulAim--;
+            double[] at = haulAt(mc, 1.6);
+            if (at != null) {
+                double[] look = angles(mc.player.getEyePosition(), at);
+                mc.player.setYRot((float) look[0]);
+                mc.player.setXRot((float) look[1]);
+            }
+        }
         if (turn != null && mc.player != null) { // probe nestgrab-aim-k, look-, body-: the player's own look turned there smoothly
             double dy = Mth.wrapDegrees(turn[0] - mc.player.getYRot()), dp = turn[1] - mc.player.getXRot();
             double k = turnLeft > 0 ? 1.0 / turnLeft-- : 0;
@@ -1004,7 +1015,7 @@ public final class NestHold {
     // ---- strikes ----
 
     /** A tentacle the crosshair rests on, within a block's reach and before what the game found: its nest, which, how far. */
-    private record Aim(WorldLairClient.Known known, LairNests.Nest nest, int tentacle, double distance) {
+    private record Aim(WorldLairClient.Known known, LairNests.Nest nest, int tentacle, double distance, double at) {
     }
 
     /** Where a stroke looks from and along: the camera (the film's eyes in first person), or under a probe's still camera the player's own eyes. */
@@ -1025,8 +1036,7 @@ public final class NestHold {
                 continue;
             }
             for (LairNests.Nest nest : nests) {
-                if (nest == null || nest.phase != MainNest.HOLD || nest.freeAt >= 0 || nest.drag == null
-                        || now - nest.holdAt < nest.drag.hang()) {
+                if (nest == null || nest.phase != MainNest.HOLD || nest.freeAt >= 0 || nest.drag == null || nest.haul == null) {
                     continue;
                 }
                 Entity e = mc.level.getEntity(nest.held);
@@ -1034,6 +1044,20 @@ public final class NestHold {
                     continue;
                 }
                 Pose body = pose(known, nest, e, now, 1, true);
+                // The strand hauling them, anywhere along it, by anyone but the one it hauls. The owner, 2026-12-04:
+                // «было бы круто, если бы другой игрок мог обрубить щупальца которые тащат игрока».
+                if (now - nest.holdAt < nest.drag.end() && e != mc.player
+                        && NestDrag.hits(nest.hits, NestDrag.HAUL) < NestDrag.THROUGH) {
+                    for (double[] l : rope(known, nest, body, coil(nest.seed, e), now - nest.holdAt)) {
+                        double t = l[9] < 0.5 ? -1 : along(eye, look, l[0], l[1], l[2], Math.max(0.22, l[3] * 1.6));
+                        if (t >= 0 && t <= reach && (best == null || t < best.distance)) {
+                            best = new Aim(known, nest, NestDrag.HAUL, t, l[10]);
+                        }
+                    }
+                }
+                if (now - nest.holdAt < nest.drag.hang()) {
+                    continue;
+                }
                 for (int k = 0; k < NestDrag.TENTACLES; k++) {
                     if (NestDrag.hits(nest.hits, k) >= NestDrag.THROUGH) {
                         continue;
@@ -1041,7 +1065,7 @@ public final class NestHold {
                     for (double[] l : tentacle(known, nest, body, e, k, now)) {
                         double t = along(eye, look, l[0], l[1], l[2], Math.max(0.28, l[3] * 1.6));
                         if (t >= 0 && t <= reach && (best == null || t < best.distance)) {
-                            best = new Aim(known, nest, k, t);
+                            best = new Aim(known, nest, k, t, 0);
                         }
                     }
                 }
@@ -1095,7 +1119,7 @@ public final class NestHold {
             strokeTick = tick;
             int id = WorldLairClient.KNOWN.entrySet().stream().filter(en -> en.getValue() == aim.known).mapToInt(Map.Entry::getKey)
                     .findFirst().orElse(0);
-            mc.getConnection().send(new tremor.network.TremorNestStrikePayload(id, aim.nest.cave, aim.tentacle));
+            mc.getConnection().send(new tremor.network.TremorNestStrikePayload(id, aim.nest.cave, aim.tentacle, (float) aim.at));
         }
     }
 
@@ -1237,7 +1261,7 @@ public final class NestHold {
             double side = WAVER * tension * Math.sin(m * 2.3 + t * 0.21 + phase) * smooth(m / 0.8);
             double[] dir = direction(tension <= 0 ? path : taut, m);
             out.add(new double[]{u[0] - dir[1] * side, u[1], u[2] + dir[0] * side, size, yaw, tilt, spin, darker ? 1 : 0, pa[3],
-                    smooth((whole + (pulled - whole) * tension - m) / 0.6)});
+                    smooth((whole + (pulled - whole) * tension - m) / 0.6), m});
             m += GAP * size;
         }
         return out;
@@ -1388,10 +1412,16 @@ public final class NestHold {
         var blocks = Minecraft.getInstance().getBlockRenderer();
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
         int quads = 0;
-        for (double[] l : rope) {
-            double grown = smooth((l[8] - wave) / RISE_OVER) * l[9] * ropeGone;
+        int haulHits = NestDrag.hits(nest.hits, NestDrag.HAUL);
+        double haulJolt = nest.hitSeen[NestDrag.HAUL] < 0 ? 0 : 0.08 * Math.max(0, 1 - (now - nest.hitSeen[NestDrag.HAUL]) / 6);
+        for (double[] l : haulHits >= NestDrag.THROUGH ? List.<double[]>of() : rope) { // torn: its pieces fall (cutHaul)
+            double gash = haulHits == 0 ? 0 : Math.exp(-sq((l[10] - nest.haulAt) / 0.25));
+            double grown = smooth((l[8] - wave) / RISE_OVER) * l[9] * ropeGone * (1 - 0.45 * gash * haulHits / NestDrag.THROUGH);
             if (grown > 0.01) {
-                quads += lump(out, pose, level, cell, blocks, l, l[3] * grown, l[7] > 0 ? dark : flesh, cam);
+                l[0] += haulJolt * gash * Math.sin(now * 2.1);
+                l[1] += haulJolt * gash * 0.5;
+                quads += lump(out, pose, level, cell, blocks, l, l[3] * grown,
+                        l[7] > 0 || gash * haulHits > NestDrag.THROUGH * 0.3 ? dark : flesh, cam);
             }
         }
         for (int i = 0; i < coil.size(); i++) {
@@ -1708,6 +1738,41 @@ public final class NestHold {
     /** The pieces of tentacles struck through, every nest's, dead ones kept while their hold lasts (the tentacle stays torn). */
     private static final List<Rope> ROPES = new ArrayList<>();
 
+    /**
+     * The strand of {@code nest} hauling someone struck through {@code at} blocks from their legs along it: torn there into
+     * two limp pieces of its lumps as this client draws it now (point 4's): the one on the nest flops onto the floor from
+     * the clump, the one on the legs falls from them as they are let go; both dry and die away.
+     */
+    static void cutHaul(WorldLairClient.Known known, LairNests.Nest nest, double at, double now) {
+        ClientLevel level = Minecraft.getInstance().level;
+        Entity e = level == null ? null : level.getEntity(nest.held);
+        if (e == null) {
+            return;
+        }
+        List<double[]> rope = rope(known, nest, pose(known, nest, e, now, 1, true), coil(nest.seed, e), now - nest.holdAt);
+        double end = rope.isEmpty() ? 0 : rope.get(rope.size() - 1)[10];
+        List<double[]> legs = new ArrayList<>(), root = new ArrayList<>();
+        for (double[] l : rope) { // from the legs on
+            if (l[9] < 0.05) {
+                continue; // in the clump
+            }
+            double[] piece = {l[0], l[1], l[2], l[3] * l[9], l[4], l[5], l[6], l[7], 0};
+            if (l[10] <= at) {
+                piece[8] = 0.5 + 0.5 * (at - l[10]) / Math.max(1e-3, at);
+                legs.add(0, piece); // from the cut to the legs
+            } else {
+                piece[8] = 0.5 - 0.5 * (l[10] - at) / Math.max(1e-3, end - at);
+                root.add(0, piece); // from the clump to the cut
+            }
+        }
+        if (legs.size() >= 2) {
+            ROPES.add(new Rope(known, nest, NestDrag.HAUL, e.getId(), true, legs, now));
+        }
+        if (root.size() >= 2) {
+            ROPES.add(new Rope(known, nest, NestDrag.HAUL, e.getId(), false, root, now));
+        }
+    }
+
     /** Whether tentacle {@code k} of what {@code nest} holds now is torn already. */
     private static boolean torn(LairNests.Nest nest, int k) {
         for (Rope r : ROPES) {
@@ -1804,6 +1869,10 @@ public final class NestHold {
             watch = null;
             return "probe: the player's own view";
         }
+        if (what.equals("aim-haul")) { // the look kept on the strand hauling someone else, as a hand on the mouse would
+            haulAim = 12;
+            return "probe: the look kept on the hauling strand";
+        }
         if (what.startsWith("fov-")) { // the field of view slider, for stills at 70, 90, 110
             mc.options.fov().set(Integer.parseInt(what.substring(4)));
             return "probe: field of view " + mc.options.fov().get();
@@ -1885,6 +1954,32 @@ public final class NestHold {
         }
         watch = new double[]{pick.x, pick.y, pick.z};
         return String.format(java.util.Locale.ROOT, "probe: the film watched from %.1f %.1f %.1f", pick.x, pick.y, pick.z);
+    }
+
+    /** The lump of a strand hauling someone else nearest {@code m} blocks from their legs along it (world), or null. */
+    private static double[] haulAt(Minecraft mc, double m) {
+        double now = mc.level.getGameTime();
+        for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
+            LairNests.Nest[] nests = LairNests.cached(known);
+            for (int c = 0; nests != null && c < nests.length; c++) {
+                LairNests.Nest nest = nests[c];
+                Entity e = nest == null || nest.phase != MainNest.HOLD || nest.drag == null || nest.haul == null ? null
+                        : mc.level.getEntity(nest.held);
+                if (e == null || e == mc.player || now - nest.holdAt >= nest.drag.end()) {
+                    continue;
+                }
+                double[] best = null;
+                for (double[] l : rope(known, nest, pose(known, nest, e, now, 1, true), coil(nest.seed, e), now - nest.holdAt)) {
+                    if (l[9] > 0.5 && (best == null || Math.abs(l[10] - m) < Math.abs(best[10] - m))) {
+                        best = l;
+                    }
+                }
+                if (best != null) {
+                    return best;
+                }
+            }
+        }
+        return null;
     }
 
     /** The turn and nod of a look {@link #bodyLook} of {@code body}'s front, near the player's own turn. */

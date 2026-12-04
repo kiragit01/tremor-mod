@@ -28,8 +28,19 @@ public final class NestDrag {
     public static final int WAKE = 120;
     /** Cut free: they fall onto their back, lie, stand up (ticks each). */
     public static final int DROP_FALL = 8, DROP_LIE = 6, DROP_STAND = 14, DROP = DROP_FALL + DROP_LIE + DROP_STAND;
-    /** So many tentacles hold the feet. */
-    public static final int TENTACLES = 3;
+    /** So many tentacles hold the feet; the strand hauling them is struck as one more ({@link #hits} of this). */
+    public static final int TENTACLES = 3, HAUL = 3;
+    /**
+     * The hauling strand lifts off the floor this far ahead of the legs (blocks of its way) and its lifted end up to the
+     * coil counts as this much of it: where a stroke {@code at} blocks from the legs along it falls on its way ({@link #cutArc}).
+     */
+    public static final double LAND = 0.9, COME = 1.0;
+
+    /** Where on the way a stroke {@code at} blocks from the legs along the hauling strand falls, its feet {@code arc} along the way. */
+    public static double cutArc(double arc, double at) {
+        double lift = Math.max(0, arc - LAND);
+        return Math.max(0, Math.min(lift, lift - (at - COME)));
+    }
     /**
      * A tentacle is through at {@link #THROUGH}; a strike with shears, a sword or an axe takes {@link #TOOL} of it (3
      * strikes), anything else or a bare hand {@link #BARE} (8); one player's strikes count {@link #GAP} ticks apart at

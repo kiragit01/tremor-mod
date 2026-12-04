@@ -43,11 +43,13 @@ config awakening.lethal false
 cmd gamerule sendCommandFeedback false
 cmd gamemode survival
 cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
 hud off
 cmd give @s minecraft:shears
 cmd tremor worldlair go nest 1 6
 view first
 wait 60
+cmd tremor despawn all
 cmd tick rate 4
 probe nestgrab-cam-other
 every 3 oc_
@@ -90,6 +92,7 @@ wait 100
 cmd kill @e[type=item]
 cmd tremor worldlair go nest 1 6
 wait 80
+cmd tremor despawn all
 cmd tick rate 4
 every 3 gc_
 cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
