@@ -259,8 +259,11 @@ public final class OilRenderer {
     }
 
     /** One black copy of the oil, its middle at {@code (x, y, z)} from the camera, grown on every side by {@code grow}. */
-    /** The dabs are drawn over this long (seconds) before a block goes black, and only this near the camera. */
-    private static final double DAB_WINDOW = 1.2, DAB_NEAR = 14;
+    /**
+     * The dabs are drawn over this long (seconds) before a block goes black, and only this near the camera on HIGH (LOW
+     * and MEDIUM half and three quarters as near, a stain shrinking back over the last {@link #INK_EDGE} blocks of it).
+     */
+    private static final double DAB_WINDOW = 1.2, DAB_NEAR = 14, INK_EDGE = 2;
 
     /**
      * Every stain told of: the game tick its block goes black, and when it was first told of. Each is kept this many
@@ -295,6 +298,7 @@ public final class OilRenderer {
         var who = tremor.client.Subject.of(Minecraft.getInstance());
         Vec3 eye = who.getEyePosition(), look = who.getLookAngle();
         boolean uv = DepthClient.oil().uv();
+        double inkNear = tremor.config.TremorConfig.CLIENT.nearer(DAB_NEAR);
         for (int n = 0; n + 1 < stains.length; n += 2) {
             if (stains[n + 1] < 0) {
                 // A vein's trail, marked at tick -value.
@@ -333,12 +337,18 @@ public final class OilRenderer {
             // its time), so nothing comes at once.
             double span = Math.min(20 * DAB_WINDOW, due - stainSeen.get(key));
             double progress = span <= 0 ? 1 : 1 - (due - ticks) / span;
-            if (progress > 0 && cam.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) < DAB_NEAR * DAB_NEAR) {
-                tremor.core.depth.DepthLook.blots(p.getX(), p.getY(), p.getZ(), Math.min(1, progress), head.x, head.y,
-                            head.z, blots);
-                near.add(key);
-                if (progress < 1) {
-                    live.add(key);
+            double far2 = cam.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5);
+            if (progress > 0 && far2 < inkNear * inkNear) {
+                // LOW and MEDIUM ink the rock only half or three quarters as far (the owner, 2026-12-04: «меньшие
+                // визуалы»), a stain near the edge of that drawn as if less far on, so none is gone at once.
+                double edge = inkNear < DAB_NEAR ? Math.max(0, Math.min(1, (inkNear - Math.sqrt(far2)) / INK_EDGE)) : 1;
+                double grown = Math.min(1, progress) * edge * edge * (3 - 2 * edge);
+                if (grown > 0) {
+                    tremor.core.depth.DepthLook.blots(p.getX(), p.getY(), p.getZ(), grown, head.x, head.y, head.z, blots);
+                    near.add(key);
+                    if (progress < 1) {
+                        live.add(key);
+                    }
                 }
             }
         }
