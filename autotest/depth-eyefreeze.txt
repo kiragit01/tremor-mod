@@ -1,0 +1,28 @@
+# The freeze as the Depth's creature opens its eye (briefs/eyefreeze.md): the first act's opening as depth-all-eye.txt
+# plays it, no shots taken on the way (a shot is a long frame of its own), every frame's time traced to a file. Then
+# four frames of the eye's opening for the sheet (o_), shot on a second pass after the first is left.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-eyefreeze.txt -Ptremor_autotest_frames=true [-Ptremor_shaders=true] [-Ptremor_weak=true]
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd difficulty peaceful
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd tremor depth autopilot off
+cmd tremor depth seed 5
+hud off
+log --- trace: enter
+cmd tremor depth enter
+waitfor 200 depth: VOID
+look 180 0
+waitfor 900 depth: APPROACH
+log --- trace: approach
+waitfor 900 depth: LEAVE
+log --- trace: leave
+wait 120
+cmd tremor depth leave
+wait 80
+quit
