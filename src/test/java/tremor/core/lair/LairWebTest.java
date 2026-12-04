@@ -67,6 +67,50 @@ class LairWebTest {
         }
     }
 
+    /**
+     * The shears take a won lair's vine off a face just where its clients draw some of it ({@code VeinMesh}, dried back
+     * as many days after the win): never refused where they do, and nowhere they never laid it.
+     */
+    @Test
+    void aWonLairsVineIsScrapedWhereItsClientsDrawIt() {
+        LairShape shape = new LairShape(21, 5, 5, 2, 3);
+        LairWeb.walked(shape);
+        tremor.client.lair.VeinMesh mesh = tremor.client.lair.VeinMesh.build(shape, 21);
+        for (double days : new double[]{0, 1.5, 3, 12, 100}) {
+            int drawn = 0, more = 0;
+            for (long key : shape.air.keySet()) {
+                int[] c = LairShape.cell(key);
+                for (int k = 0; k < 6; k++) {
+                    int x = c[0] + WebTexels.DX[k], y = c[1] + WebTexels.DY[k], z = c[2] + WebTexels.DZ[k];
+                    if (shape.air(x, y, z)) {
+                        continue;
+                    }
+                    tremor.client.lair.VeinMesh.Face face = mesh.at(x, y, z, k ^ 1);
+                    boolean shows = false;
+                    if (face != null) {
+                        face.dry(days == 0 ? Float.POSITIVE_INFINITY : (float) (mesh.far - LairWeb.DRY_PACE * days));
+                        for (int i = 0; i < face.texels.length && !shows; i++) {
+                            shows = face.shows(i);
+                        }
+                    }
+                    Boolean scraped = LairWeb.shows(shape, x, y, z, k ^ 1, days);
+                    String at = days + " days, " + x + " " + y + " " + z + " side " + (k ^ 1);
+                    if (shows) {
+                        assertEquals(Boolean.TRUE, scraped, "drawn, so it must be taken: " + at);
+                        drawn++;
+                    } else if (days == 0 || face == null) {
+                        assertEquals(Boolean.FALSE, scraped, "never laid there: " + at);
+                    } else {
+                        more += scraped ? 1 : 0; // dried bare by its clients, a shade later by the server
+                    }
+                }
+            }
+            assertTrue(days < 100 ? drawn > 100 : drawn == 0 && more == 0, days + " days: " + drawn + " faces drawn");
+            assertTrue(more <= drawn / 4 + 20, days + " days: " + more + " bare faces still taken, " + drawn + " drawn");
+        }
+        assertFalse(LairWeb.shows(shape, shape.max[0] + 5, 0, 0, 1, 0), "not of the lair");
+    }
+
     @Test
     void aFootIsOnTheWebOnlyWhereATexelOfItLies() {
         LairShape shape = new LairShape(21, 5, 5, 2, 3);

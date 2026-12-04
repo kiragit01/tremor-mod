@@ -69,7 +69,7 @@ Two creatures hunting the same player within 16 blocks of each other go to each 
 
 From four merged on, it's huge: its hill is about 5 blocks high and 11 across when it hunts. A huge one doesn't fit into places much narrower than its hill, so it doesn't go there itself: it sends out small creatures, its police. They come out of its hill when it lost you, or when you're somewhere it can't get to, one every 0.75 seconds, at most 3 at a time, and comb the ground 6 to 12 blocks around it, each its own way. They hear and hunt like any creature. Calm, they crawl back and flow into it. If the huge one is gone, its police become ordinary creatures.
 
-A police that reaches you doesn't start an Awakening. A hill rises under you and holds you, the screen goes dark, and you're in front of the huge one, held halfway in the ground. It crawls straight at you. And a huge one doesn't take you into the hollow: it takes you into the trial.
+A police that reaches you doesn't start an Awakening. A hill rises under you and holds you, the screen goes dark, and you're in front of the huge one, held halfway in the ground. It crawls straight at you. And a huge one doesn't take you into the hollow: it takes you into the trial (except one gathered in a frenzy from shards you threw: that one takes you into the hollow).
 
 ## Sleuths
 
@@ -202,12 +202,12 @@ While the lair is alive, its heart's cave mends itself: whatever you break there
 
 Not everything ends in the hollow. You go into the trial when:
 
-- a huge creature takes you (itself or with its police);
+- a huge creature takes you (itself or with its police), unless it gathered in a frenzy from shards you threw;
 - you throw eight shards in a row (the ritual, more on that below);
 - a lair under the ground closes on you;
 - you walk into the middle of a lair's pool and stand there.
 
-It's three places one after another: the wasteland, the Depth and the belly's shore. Where you were taken, a pool of black oil stays in the world.
+It's three places one after another: the wasteland, the Depth and the Ebb. Where you were taken, a pool of black oil stays in the world.
 
 The rules there are harsh. Being taken (by the wave, by the creature of the Depth, by the oil, or drowning) is a real death, with its own death message: you respawn at your spawn point, and what you carried goes into the creature's belly (unless `keepInventory` is on); on your next run it waits for you in the lamp room. A totem of undying still saves you: it's spent as usual and puts you back at the start of the place you were in. Whatever you drop there sinks and goes into the belly too. Your hunger stays full the whole way, so you can always sprint. If you leave the game in the middle, you come back at home, but the run counts as lost.
 
@@ -240,7 +240,7 @@ The route ends at a huge wall of rough dark stone with a hole one block wide, fa
 
 These Depth numbers follow the mod's difficulty: Calm and Normal play the same, Hard and Nightmare are harder.
 
-## The belly's shore
+## The Ebb
 
 The creature gives back what it couldn't digest. You come up a stair onto the shore of a calm pool of oil, with a light hanging over the abyss in its middle.
 
@@ -278,7 +278,7 @@ You get a shard for a broken heart.
 
 Resonance arrows need no shard: 8 arrows around an amethyst shard give 8. One rings as it flies and bursts into a pulse where it hits: it destroys the listeners and stalactite crawlers around, soaks up a listener's signal and kills a lair's ticks. A miss into a block rings through the ground and may bring the creature.
 
-Never throw a shard on the ground. Nobody can pick it back up: where it fell, a little mound rises and takes it in a second and a half. And the creature of that area (or a new one that crawls out about 24 blocks from you) goes into a frenzy and comes straight for you, 4.5 times faster than when it hunts and much taller. If it gets to you, the Awakening starts almost at once, you won't have time to run, and the hollow will be a nightmare one: only 30 seconds, the heart further away, the walls close four times faster and with no pause, the ground softens faster, there's no way out through the edge, a victory gives no shard, and a defeat kills you and takes everything you had. If it hasn't reached you in 90 seconds, the frenzy dies down.
+Never throw a shard on the ground. Nobody can pick it back up: where it fell, a little mound rises and takes it in a second and a half. And the creature of that area (or a new one that crawls out about 24 blocks from you) goes into a frenzy and comes straight for you, 4.5 times faster than when it hunts and much taller. If it gets to you, the Awakening starts almost at once, you won't have time to run, and the hollow will be a nightmare one: only 30 seconds, the heart further away, the walls close four times faster and with no pause, the ground softens faster, there's no way out through the edge, a victory gives no shard, and a defeat kills you and takes everything you had. If it hasn't reached you in 90 seconds, the frenzy dies down. Several shards thrown in a row (fewer than eight) call as many creatures, but no more than four: they flow together on the way into one, and the hollow has as many hearts as merged. Even a huge one of four takes you into the hollow, not the trial.
 
 If you die with shards in your inventory, the ground takes them right away too.
 
@@ -292,6 +292,14 @@ The node you carry out of a lair is a trap for creatures. It works with a thumpe
 - Set the node in the ground and the thumper on it. When a creature presses against the node (within 2.5 blocks of it), a blow passes through it and pulls it in: its hill sinks into the node over 2.5 seconds and it's gone. A merged one loses one creature per blow; a huge one breaks the thumper instead.
 - A node holds 8. The fuller, the faster it beats, oil and cracks creep over the ground around it, and a comparator reads how full it is. Overfull, it bursts.
 - Broken, it lets out everything it holds, and they come out angry. Silk Touch digs it out whole, with them inside. Carry a nearly full one and it hums, and creatures hear whoever carries it; die with it and it bursts right there.
+
+## The lair's vine
+
+The black vine grown over the rock round a lair is the creature's flesh too. While the lair lives, you can't take it. Once the lair is shut for good, cut it with shears (right-click a face it lies on): the vine on that face thins and goes, and you get Lair Vine. The blocks the lair closed with carry it too. Over time the vine round a shut lair fades away, so don't wait too long.
+
+Set it on any face, like glow lichen. Once set, it grows out from its middle in thin long strands, as in the lair: along the floor, up walls, over edges and down sides, never through a block. Two lying close braid together. You walk through it and it breaks at once; shears give the vine back, a hand doesn't. Water doesn't wash it away. Broken, it doesn't vanish at once but dies back over a second and a half, from the tips to the middle. Put or take away a block in its way, and only the strands that touched it grow anew.
+
+Lay it by a trap node (its strands within a block and a half of the node), and the node's beats run along it: the fuller the node, the more often and the brighter. A beat passes on to the next vine too if their strands come that close, so you can carry a node's pulse wherever you like. An empty node sends nothing; by a full one the vine smoulders dull red between beats too, so you see from afar that it's time. It gives no redstone signal: it's only for the eyes.
 
 ## The mod's blocks
 
@@ -325,7 +333,7 @@ Besides the geophone, the thumper and the node (above), these are the blocks you
 - The Lair Closes: a lair closes on you and the trial takes you.
 - The Wasteland: the trial takes you, any way.
 - Down into the Depth: reach the Depth.
-- The Belly's Shore: reach the belly's shore.
+- The Ebb: reach the Ebb.
 
 ## Difficulty
 
@@ -356,4 +364,4 @@ Install it on the server and for every player. Each part of the world where play
 
 In `config/tremor-client.toml`: `render.quality` (LOW / MEDIUM / HIGH) for weaker PCs and `render.style`: BLOCKS (the blocks themselves move) or WARP (a smooth hill).
 
-Also there: `effects.hints` (short hints over the hotbar the first time you meet the hollow, a lair's raid and its escape; off by default), `effects.skipButton` (the button shown while you can skip the Depth's scene; the R key works without it), `effects.hollowSigns` (off: the hollow as before 2.0, the whole ground moving with each beat) and `render.depthCreatureDistance` (how far the Depth's creature is drawn; nearer for weaker PCs).
+Also there: `effects.hints` (short hints over the hotbar the first time you meet the hollow, a lair's raid and its escape; off by default), `effects.skipButton` (the button shown while you can skip the Depth's scene; the R key works without it), `effects.hollowSigns` (off: the hollow as before 2.0, the whole ground moving with each beat), `effects.vineReach` (how far the strands of a vine you set crawl out, 6 blocks; 0 is its own face only), `effects.vineDistance` (how far a vine you set is drawn, 48 blocks) and `render.depthCreatureDistance` (how far the Depth's creature is drawn; nearer for weaker PCs).

@@ -1,0 +1,103 @@
+# The review of the vine carpets (briefs/vines-review.md). A stone yard at night.
+# a_: a full node and a line of 60 carpets from it; the vine drawn only 16 blocks off (effects.vineDistance 16), the player
+# at the line's far end, never having been near the node: the beat must run along the near carpets all the same (before
+# the review it did not: the carpets never drawn had no strands worked out, and the beat went through none of them).
+# n_: to the Nether and back: the carpets and nodes of the level left are forgotten (the game log: "a level left"), the
+# beat runs again on the line. r_: close by the node, how often the beats run along the vine. e_: at noon a carpet
+# whose own block's section is just behind the player while its strands are in view (e_edge; e_whole from aside): its
+# strands drawn (the game counts the sections just behind the player in view: nothing to mend). d_: carpets broken by
+# water, by an explosion and by a piston: gone with their strands, no vine dropped, no error; the one left beside them
+# drawn anew.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-review.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule randomTickSpeed 0
+cmd time set midnight
+cmd weather clear
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+config client:effects.vineDistance 16
+cmd execute in minecraft:overworld run tp @s 730.5 118 645.5 facing 730 118 700
+cmd forceload add 690 570 800 650
+wait 60
+waitchunks
+cmd fill 692 95 590 790 99 630 minecraft:stone
+cmd fill 692 100 590 790 106 630 minecraft:air
+cmd fill 692 107 590 790 113 630 minecraft:air
+cmd fill 692 114 590 790 120 630 minecraft:air
+cmd kill @e[type=item]
+cmd setblock 700 100 600 tremor:node[fill=4]
+cmd fill 701 100 600 760 100 600 tremor:lair_vine[down=true]
+hud off
+wait 20
+cmd tick sprint 3000
+waitfor 6000 Sprint completed
+log --- a: at the line's far end, the node 60 blocks off, never seen
+cmd tp @s 768.5 104 600.5 facing 750 100 600
+wait 60
+still on
+screenshot a_still
+still off
+every 2 a_
+wait 12
+every 0 -
+log --- r: close by the node, a frame every 2 ticks over 30 ticks: how often the beats run along the vine
+cmd tp @s 711.5 106 594.5 facing 705 100 600
+wait 40
+every 2 r_
+wait 30
+every 0 -
+log --- n: to the Nether and back
+cmd execute in minecraft:the_nether run tp @s 0.5 120 0.5
+wait 60
+cmd execute in minecraft:overworld run tp @s 768.5 104 600.5 facing 750 100 600
+wait 60
+waitchunks
+wait 40
+every 2 n_
+wait 12
+every 0 -
+log --- e: a carpet's strands at the edge of the view, its own block's section out of it
+config client:effects.vineDistance 48
+cmd time set noon
+cmd fill 726 100 614 746 103 614 minecraft:stone
+cmd fill 726 100 616 746 103 616 minecraft:stone
+cmd setblock 735 100 615 tremor:lair_vine[down=true]
+cmd tick sprint 3000
+waitfor 6000 Sprint completed
+cmd tp @s 727.5 110 615.5 facing 737 100 615.5
+wait 40
+screenshot e_whole
+cmd tp @s 737.5 104 615.5 facing 742 98.04 615.5
+wait 40
+screenshot e_edge
+log --- d: broken by an explosion, by water, by a piston
+cmd setblock 704 100 620 tremor:lair_vine[down=true]
+cmd setblock 712 100 620 tremor:lair_vine[down=true]
+cmd setblock 720 100 620 tremor:lair_vine[down=true]
+cmd setblock 726 100 620 tremor:lair_vine[down=true]
+cmd setblock 720 100 622 minecraft:piston[facing=north]
+cmd setblock 720 100 621 minecraft:stone
+cmd tick sprint 3000
+waitfor 6000 Sprint completed
+cmd tp @s 715.5 112 608.5 facing 715 100 620
+wait 40
+screenshot d_before
+cmd setblock 712 100 621 minecraft:water
+wait 30
+screenshot d_water
+cmd fill 708 100 616 716 101 626 minecraft:air replace minecraft:water
+cmd summon minecraft:tnt 704.5 100 620.5 {fuse:1}
+wait 30
+screenshot d_tnt
+cmd setblock 720 100 623 minecraft:redstone_block
+wait 30
+screenshot d_piston
+cmd execute if entity @e[type=item,nbt={Item:{id:"tremor:lair_vine"}}]
+cmd kill @e[type=item]
+quit

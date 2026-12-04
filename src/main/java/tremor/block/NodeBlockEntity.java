@@ -56,6 +56,27 @@ public final class NodeBlockEntity extends BlockEntity implements Clearable {
         super(TremorBlocks.NODE_ENTITY.get(), pos, state);
     }
 
+    /**
+     * Come (set down, or its chunk loaded): the lair's vine carpets whose strands come near it carry its signal
+     * ({@link VineCarpetBlock}).
+     */
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null && level.isClientSide) {
+            tremor.client.lair.VineCarpets.nodeCame(this);
+        }
+    }
+
+    /** Gone: the carpets that carried its signal carry none. */
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (level != null && level.isClientSide) {
+            tremor.client.lair.VineCarpets.nodeGone(this);
+        }
+    }
+
     /** How many tremors it holds, by mass. */
     public int held() {
         return held;

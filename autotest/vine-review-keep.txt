@@ -1,0 +1,41 @@
+# The review of the vine carpets: a carpet's strands are worked out anew only when blocks change that they lie on or
+# by, or the light on them; other changes near it (within the server's 9 blocks: a block set in the air off its strands,
+# set and taken away again 8 off) keep them as they are (the game log: "strands kept"). k_before: grown; k_kept: the
+# same strands after those; a stone set by its source: k_anew, the strands climb it.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-review-keep.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule randomTickSpeed 0
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 770.5 110 612.5
+cmd forceload add 750 600 790 640
+wait 60
+waitchunks
+cmd fill 755 95 605 785 99 635 minecraft:stone
+cmd fill 755 100 605 785 120 635 minecraft:air
+cmd setblock 770 100 620 tremor:lair_vine[down=true]
+hud off
+cmd tick sprint 3000
+waitfor 6000 Sprint completed
+cmd tp @s 770.5 108 613.5 facing 770.5 100 620.5
+wait 40
+screenshot k_before
+log --- a stone in the air 7 blocks up 8 off, a block set and taken away 8 off: its strands kept
+cmd setblock 770 107 628 minecraft:stone
+wait 10
+cmd setblock 778 101 625 minecraft:redstone_block
+wait 10
+cmd setblock 778 101 625 minecraft:air
+wait 20
+screenshot k_kept
+log --- a stone by its source: worked out anew
+cmd setblock 771 100 620 minecraft:stone
+wait 30
+screenshot k_anew
+quit

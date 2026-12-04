@@ -71,7 +71,7 @@ public final class WebTexels {
         return (byte) (t >> 20) / 100f;
     }
 
-    private static int pack(int u, int v, int shade, int kind, double n, double lag) {
+    static int pack(int u, int v, int shade, int kind, double n, double lag) {
         int n8 = Math.min(255, (int) (n * 256)), l = (int) Math.round(Math.max(-1.27, Math.min(1.27, lag)) * 100);
         return u | v << 4 | shade << 8 | kind << 10 | n8 << 12 | (l & 0xFF) << 20;
     }

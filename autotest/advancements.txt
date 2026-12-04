@@ -1,6 +1,6 @@
 # The mod's advancements (the hints; the owner, 2026-11-26/27): each granted by its real event where a script can
 # bring it about, its toast and chat line seen; then the tab in both languages, the tree and a hovered hint each.
-# A tremor near (the root); an Awakening (the hollow); a shard and the helmet given; a tremor caught by a thumper on
+# A tremor near (the root); in the hollow (the hollow; an Awakening alone gives nothing); a shard and the helmet given; a tremor caught by a thumper on
 # a node, a geophone on top (the trap, off in a corner of the bed); a lair on the hints'
 # test bed (seed 21, mouth 545 101 610): walked into from its entrance (the lair), its heart touched (the raid),
 # the raid run by command (a tentacle), the node taken (the escape), stood still until the lair closes (caught,
@@ -72,12 +72,16 @@ wait 10
 screenshot e_ahead_raid
 probe close
 wait 10
-log --- the hollow: an Awakening begins
+log --- the hollow: an Awakening alone gives nothing, being in the hollow does
 cmd tremor awaken
 wait 40
-screenshot t_hollow
 cmd tremor awaken stop
 wait 60
+cmd tremor hollow enter
+waitfor 900 \[The Hollow\]
+screenshot t_hollow
+cmd tremor hollow leave
+wait 200
 log --- things in hand
 cmd give @s tremor:tremor_shard
 wait 20
@@ -154,7 +158,7 @@ cmd tremor depth leave
 wait 100
 log --- the belly's shore
 cmd tremor belly ending
-waitfor 900 \[The Belly's Shore\]
+waitfor 900 \[The Ebb\]
 wait 30
 screenshot t_shore
 cmd tremor belly ending leave

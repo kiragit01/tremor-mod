@@ -1,0 +1,103 @@
+# The vine carpet's web grows out past its own block (the owner, 2026-11-25: «будет вот красивое разростание визуальное,
+# типа вот будет выходить за рамки своей сетки и адаптироваться к окружению. и в конфиг дальность прорисовки лозы можно
+# вывести мб»), as tentacles from its source (2026-12-01: «я думал чтобы оно именно как тентакли расползалось от своего
+# источника на ближайшие блоки»). A stone yard at noon: carpet A on the floor before three steps, carpet B on the floor and the east face
+# of a short wall. f0_ as laid, then the server sprinting half a minute at a time (a block of way each): f1_ .. f4_, f6_
+# grown out whole (reach 4): over the steps' sides and tops and edges, up the wall, round the wall's end onto its far
+# side, never through it (w_: the far side, bare behind B). a_: a block set down by A (its strands worked out anew:
+# none under it, some on it). r_: the reach set to 2, then 0 (its own faces only), then back.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-spread.txt -Ptremor_autotest_timeout=1200
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule randomTickSpeed 0
+cmd time set noon
+cmd weather clear
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 400.5 106 392.5
+cmd forceload add 380 380 420 420
+wait 60
+waitchunks
+cmd fill 385 90 385 415 99 415 minecraft:stone
+cmd fill 385 100 385 415 120 415 minecraft:air
+cmd fill 403 100 398 405 100 402 minecraft:stone
+cmd fill 404 101 398 405 101 402 minecraft:stone
+cmd fill 405 102 398 405 102 402 minecraft:stone
+cmd fill 396 100 395 396 101 400 minecraft:stone
+cmd kill @e[type=item]
+hud off
+log --- f: laid, then growing out half a minute at a time
+cmd setblock 401 100 400 tremor:lair_vine[down=true]
+cmd setblock 397 100 397 tremor:lair_vine[down=true,west=true]
+cmd tp @s 400.5 105.5 392.5 facing 400 100 399.5
+wait 40
+still on
+screenshot f0_
+still off
+cmd tick sprint 600
+waitfor 2000 Sprint completed
+wait 20
+still on
+screenshot f1_
+still off
+cmd tick sprint 600
+waitfor 2000 Sprint completed
+wait 20
+still on
+screenshot f2_
+still off
+cmd tick sprint 600
+waitfor 2000 Sprint completed
+wait 20
+still on
+screenshot f3_
+still off
+cmd tick sprint 600
+waitfor 2000 Sprint completed
+wait 20
+still on
+screenshot f4_
+still off
+cmd tick sprint 1500
+waitfor 4000 Sprint completed
+wait 20
+still on
+screenshot f6_
+still off
+cmd tp @s 403.5 103 397.5 facing 403 100.5 400
+wait 10
+screenshot f6_steps
+cmd tp @s 398.5 102.5 393.5 facing 396.5 100.5 398
+wait 10
+screenshot f6_wall
+log --- w: the wall's far side, round its end only
+cmd tp @s 393.5 102.5 397.5 facing 396 100.5 398
+wait 10
+screenshot w_far
+log --- a: a block set down by A
+cmd tp @s 400.5 105.5 392.5 facing 400 100 399.5
+wait 10
+screenshot a_before
+cmd setblock 400 100 401 minecraft:stone
+wait 20
+screenshot a_after
+log --- r: the reach 2, 0, back to 4
+config client:effects.vineReach 2
+wait 20
+screenshot r_2
+config client:effects.vineReach 0
+wait 20
+screenshot r_0
+config client:effects.vineReach 4
+wait 20
+screenshot r_4
+log --- t: from above
+cmd tp @s 399.5 108 397.5 facing 399.5 100 398.5
+wait 10
+screenshot t_above
+quit

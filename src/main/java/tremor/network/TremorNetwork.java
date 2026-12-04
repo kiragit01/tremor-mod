@@ -12,8 +12,8 @@ public final class TremorNetwork {
     // word without the swallow's looks, the bog's puddle word gone; 53: a sleuth's word tells its point in the world (on
     // walls and roofs too); 54: a membrane's look may carry the seam's old test look (Membrane.STEPPED); 55: one sleuths'
     // word a tick to each player for all of them, packed small (Compact); 56: the lair payload's MEND kind, a block a
-    // world lair mends (the clients draw its vines)
-    private static final String PROTOCOL = "56";
+    // world lair mends (the clients draw its vines); 57: the faces of a won world lair's web the shears took off (vine)
+    private static final String PROTOCOL = "57";
 
     private TremorNetwork() {
     }
@@ -59,6 +59,8 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.sound.WorldSilence.ritualStill(payload.still()));
         registrar.playToClient(TremorLairPayload.TYPE, TremorLairPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.lair.LairClient.accept(payload));
+        registrar.playToClient(TremorVinePayload.TYPE, TremorVinePayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.lair.WorldLairClient.acceptScraped(payload));
         registrar.playToClient(TremorCuePayload.TYPE, TremorCuePayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.sound.TrialSounds.accept(payload));
         registrar.playToClient(TremorDebugPayload.TYPE, TremorDebugPayload.STREAM_CODEC,

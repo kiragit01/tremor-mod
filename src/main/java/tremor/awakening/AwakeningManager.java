@@ -771,7 +771,7 @@ public final class AwakeningManager {
             return false;
         }
         tremor.hollow.Nightmare.mark(target.getUUID());
-        start(level, target, false, Math.max(1, TremorConfig.COMMON.frenzyBuildupTicks.get()), entity);
+        start(level, target, false, Math.max(1, TremorConfig.COMMON.frenzyBuildupTicks.get()), entity).frenzy = true;
         return true;
     }
 
@@ -785,8 +785,6 @@ public final class AwakeningManager {
             entity.absorb();
         }
         awakening.begin();
-        // The hollow's hint opens now, while the ground only breathes: never read as the hollow closes in.
-        tremor.advancement.TremorTriggers.fire(tremor.advancement.TremorTriggers.AWAKENING, target);
         return awakening;
     }
 

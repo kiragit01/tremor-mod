@@ -1,0 +1,125 @@
+# The lair's vine set down as a carpet (the owner, 2026-11-26: «думаю можно не блок прям а типа как настил как
+# светящийся лешайник она будет для игры, просто рендер для игрока будет особый получается»). A stone yard at noon with a
+# wall, a step and a pillar; the vine laid with its item as glow lichen is: on the floor (p_floor), on the wall over it
+# (p_wall, the same cell's second face), on the step's top and side and the floor before it (p_step), round the pillar
+# (p_pillar); a row of carpets on the floor by command (a_row: one web over them); frames as each grows in (g_) and
+# grown (a_); one taken with shears (s_: a vine dropped for each of its faces), one broken by hand (nothing dropped).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-carpet.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule randomTickSpeed 0
+cmd time set noon
+cmd weather clear
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 300.5 101 300.5
+cmd forceload add 280 280 320 320
+wait 60
+waitchunks
+cmd fill 285 90 285 315 99 315 minecraft:stone
+cmd fill 285 100 285 315 120 315 minecraft:air
+cmd fill 296 100 306 304 102 306 minecraft:stone
+cmd setblock 300 100 304 minecraft:stone
+cmd fill 293 100 300 293 102 300 minecraft:stone
+cmd kill @e[type=item]
+hud off
+cmd item replace entity @s weapon.mainhand with tremor:lair_vine 16
+log --- p: laid with the item
+cmd tp @s 300.5 100 301.5
+wait 20
+lookat 301.5 100 303.5
+hold use 2
+wait 2
+screenshot g_floor
+lookat 301.5 101.2 306
+hold use 2
+wait 3
+screenshot g_wall
+wait 40
+screenshot p_floor_wall
+lookat 300.5 101 304.5
+hold use 2
+wait 3
+lookat 300.5 100.5 304
+hold use 2
+wait 3
+lookat 299.5 100 303.5
+hold use 2
+wait 3
+lookat 300.2 101 305.9
+hold use 2
+wait 40
+cmd tp @s 302.5 102.5 301.5 facing 300.5 100 304.5
+wait 10
+screenshot p_step
+cmd tp @s 296.5 100 299.5 facing 293.5 100.5 300.5
+wait 10
+lookat 294 100.5 300.5
+hold use 2
+wait 3
+lookat 293.5 100.5 301
+hold use 2
+wait 3
+lookat 293.5 100.5 300
+hold use 2
+wait 3
+lookat 293.5 100 301.5
+hold use 2
+wait 40
+cmd tp @s 295.5 101.8 302.5 facing 293.5 100.3 300.5
+wait 10
+screenshot p_pillar
+log --- a: a row laid by command, one web over them
+cmd fill 305 100 296 310 100 296 tremor:lair_vine[down=true]
+cmd setblock 311 100 296 tremor:lair_vine[down=true,east=true]
+cmd tp @s 308 103.5 293 facing 308 100 296.5
+wait 4
+screenshot g_row
+wait 40
+still on
+screenshot a_row
+still off
+cmd tp @s 301.5 103.5 300.5 facing 301 100 305
+wait 10
+still on
+screenshot a_yard
+still off
+log --- s: taken with shears, then one broken by hand
+cmd gamemode survival
+cmd item replace entity @s weapon.mainhand with minecraft:shears
+cmd tp @s 300.5 100 301.5
+wait 10
+lookat 301.5 100.05 303.5
+hold attack 10
+wait 10
+cmd tp @s 301.5 100 303.5
+wait 30
+cmd clear @s tremor:lair_vine 0
+cmd tp @s 300.5 100 301.5
+wait 10
+cmd item replace entity @s weapon.mainhand with minecraft:air
+lookat 299.5 100.05 303.5
+hold attack 10
+wait 10
+cmd tp @s 299.5 100 303.5
+wait 30
+cmd clear @s tremor:lair_vine 0
+cmd tp @s 301.5 103.5 300.5 facing 301 100 305
+wait 10
+screenshot s_after
+log --- i: its icon in the hand and on the hotbar
+cmd gamemode creative
+cmd item replace entity @s hotbar.0 with tremor:lair_vine 12
+cmd item replace entity @s hotbar.1 with minecraft:glow_lichen 12
+cmd item replace entity @s hotbar.2 with minecraft:vine 12
+cmd item replace entity @s hotbar.3 with tremor:node
+cmd item replace entity @s hotbar.4 with minecraft:sculk_vein 12
+hud on
+wait 10
+screenshot i_hotbar
+quit

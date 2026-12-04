@@ -86,6 +86,7 @@ public final class TremorItems {
                         out.accept(GEOPHONE_ITEM);
                         out.accept(tremor.block.TremorBlocks.THUMPER_ITEM);
                         out.accept(tremor.block.TremorBlocks.NODE_ITEM);
+                        out.accept(tremor.block.TremorBlocks.LAIR_VINE_ITEM);
                     })
                     .build());
 

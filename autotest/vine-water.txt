@@ -1,0 +1,82 @@
+# The vine carpet in water (the owner, 2026-12-02: «думаю смывать водой не должно»): as glow lichen, it stands in water.
+# A stone yard at noon. f_: water poured two blocks off a carpet on the floor and straight onto one on a wall's face: it
+# flows over them and leaves them (a frame every 4 ticks); the blocks there still carpets ("Test passed"), no vine
+# dropped ("Test failed"). p_: the player lays a carpet on the floor and one on the wall of a pool of still water: laid,
+# their cells holding the water (waterlogged: "Test passed"); u_under: seen from under the water. Then one broken in
+# the pool by the player: the water stays ("Test passed").
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-water.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule randomTickSpeed 0
+cmd time set noon
+cmd weather clear
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 830.5 110 715.5
+cmd forceload add 812 700 850 740
+wait 60
+waitchunks
+cmd fill 812 90 700 850 99 740 minecraft:stone
+cmd fill 812 100 700 850 115 740 minecraft:air
+cmd kill @e[type=item]
+cmd fill 836 100 708 836 102 722 minecraft:stone
+cmd setblock 830 100 715 tremor:lair_vine[down=true]
+cmd setblock 835 101 713 tremor:lair_vine[east=true]
+hud off
+cmd tick sprint 3000
+waitfor 6000 Sprint completed
+cmd tp @s 829.5 106 708.5 facing 832 100.5 714.5
+wait 40
+screenshot f_before
+log --- f: water poured by them
+cmd setblock 828 100 715 minecraft:water
+cmd setblock 835 102 713 minecraft:water
+every 4 f_
+wait 60
+every 0 -
+screenshot f_after
+cmd execute if block 830 100 715 tremor:lair_vine
+cmd execute if block 835 101 713 tremor:lair_vine
+cmd execute if entity @e[type=item,nbt={Item:{id:"tremor:lair_vine"}}]
+log --- p: laid by the player in a pool of still water
+cmd fill 818 100 724 828 101 734 minecraft:stone
+cmd fill 819 100 725 827 100 733 minecraft:water
+cmd fill 819 101 725 827 101 733 minecraft:air
+cmd gamemode creative
+cmd item replace entity @s weapon.mainhand with tremor:lair_vine 4
+cmd tp @s 825.5 102 724.5 facing 825.5 100 727
+wait 20
+lookat 825.5 100 727.5
+hold use 2
+wait 4
+lookat 828 100.45 726.5
+hold use 2
+wait 10
+cmd execute if block 825 100 727 tremor:lair_vine[down=true,waterlogged=true]
+cmd execute if block 827 100 726 tremor:lair_vine[east=true,waterlogged=true]
+cmd gamemode spectator
+cmd tick sprint 3000
+waitfor 6000 Sprint completed
+cmd tp @s 825.5 105 722.5 facing 826 100 727
+wait 40
+screenshot p_above
+cmd tp @s 824.5 98.95 731.5 facing 826.5 99.6 727
+wait 40
+screenshot u_under
+log --- b: one broken in the pool by the player, the water stays
+cmd gamemode creative
+cmd item replace entity @s weapon.mainhand with minecraft:air
+cmd tp @s 825.5 102 724.5 facing 825.5 100 727
+wait 20
+lookat 825.5 100.03 727.5
+hold attack 2
+wait 20
+cmd gamemode spectator
+cmd execute if block 825 100 727 minecraft:water
+cmd kill @e[type=item]
+quit

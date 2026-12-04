@@ -39,6 +39,17 @@ public final class LairWeb {
     static final int REACH_MOST = 24;
     private static final java.util.Map<LairShape, Object[]> NEAR_HEART =
             java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    /**
+     * A won lair's web dries away (the owner, 2026-11-26: it stayed round a won lair's mouth for good; let it go bit by
+     * bit): from its farthest strands back toward the heart DRY_PACE blocks of way a day, each texel within DRYING blocks
+     * of way behind that front going by its own number ({@code tremor.client.lair.VeinMesh.Face#dry}).
+     */
+    public static final float DRY_PACE = 7, DRYING = 3;
+    /** How far a texel's way lies from its face's (its place on the face's slope and its strand's lag), at most. */
+    private static final double TEXEL_WAY = 2.2;
+    /** The heart's ways over the whole lair and the farthest of them, walked once a lair on a worker ({@link #shows}). */
+    private static final java.util.Map<LairShape, CompletableFuture<Object[]>> WHOLE =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     private LairWeb() {
     }
@@ -115,6 +126,54 @@ public final class LairWeb {
     static void walked(LairShape shape) {
         nearHeart(shape, reach());
         ((CompletableFuture<PathMap>) NEAR_HEART.get(shape)[1]).join();
+        whole(shape).join();
+    }
+
+    /**
+     * Whether the web of {@code shape} still lies on the face of its block {@code x, y, z} looking along {@code side}
+     * (Direction ordinal) as its clients draw it, the lair won {@code days} ago: that face looks into its air a way from
+     * the heart reaches and carries texels of the web, and its drying has not yet gone past it. Null while the heart's
+     * ways over the whole lair are being walked (a moment, once a lair, off the server's thread).
+     */
+    // shortcut: its clients dry it texel by texel by each one's way, this by the face's own way with the most a texel's
+    // can differ by, in the vine's favour: a face just behind the drying's front, bare by then, still counts as webbed.
+    public static Boolean shows(LairShape shape, int x, int y, int z, int side, double days) {
+        int ax = x + WebTexels.DX[side], ay = y + WebTexels.DY[side], az = z + WebTexels.DZ[side];
+        if (shape.air(x, y, z) || !shape.air(ax, ay, az)) {
+            return false;
+        }
+        Object[] whole = whole(shape).getNow(null);
+        if (whole == null) {
+            return null;
+        }
+        PathMap heart = (PathMap) whole[0];
+        if (Double.isNaN(heart.at(ax + 0.5, ay + 0.5, az + 0.5))) {
+            return false; // no way from the heart comes here: its clients lay no web on it
+        }
+        boolean top = side == 1;
+        if (WebTexels.texels(shape::air, x, y, z, side, List.of(heart), top ? floorShare() : SHARE,
+                top ? floorLeast() : wallLeast).length == 0) {
+            return false;
+        }
+        int[] f = WebTexels.floor(shape::air, ax, ay, az);
+        double way = heart.at(f[0] + 0.5, f[1] + 0.5, f[2] + 0.5), front = (double) whole[1] - DRY_PACE * days;
+        return way - TEXEL_WAY < front + TEXEL_WAY + DRYING;
+    }
+
+    /** The heart's ways over the whole of {@code shape} and the farthest of them, walked once on a worker. */
+    private static CompletableFuture<Object[]> whole(LairShape shape) {
+        return WHOLE.computeIfAbsent(shape, s -> CompletableFuture.supplyAsync(() -> {
+            int[] h = s.heartAt;
+            PathMap heart = PathMap.walk(s::air, s.min[0] - 1, s.min[1] - 1, s.min[2] - 1, s.max[0] + 1, s.max[1] + 1,
+                    s.max[2] + 1, h[0], h[1], h[2]);
+            double far = 0;
+            for (long key : s.air.keySet()) {
+                int[] c = LairShape.cell(key), f = WebTexels.floor(s::air, c[0], c[1], c[2]);
+                double d = heart.at(f[0] + 0.5, f[1] + 0.5, f[2] + 0.5);
+                far = d > far ? d : far; // NaN: no way comes there
+            }
+            return new Object[]{heart, far};
+        }));
     }
 
     /** Whether the point {@code x, z} on the top of a block lies on one of {@code texels} of that top. */
