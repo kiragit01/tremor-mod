@@ -3964,6 +3964,10 @@ public final class WorldLairs {
                                 .executes(ctx -> go(ctx, "way", IntegerArgumentType.getInteger(ctx, "point")))
                                 .then(Commands.literal("in").executes(ctx -> go(ctx, "way in",
                                         IntegerArgumentType.getInteger(ctx, "point")))))))
+                .then(Commands.literal("nest").then(Commands.argument("n", IntegerArgumentType.integer(1, 8))
+                        // For tests: cave n's main nest at so much of its full anger, its catch let go, its strand at rest.
+                        .then(Commands.literal("anger").then(Commands.argument("percent", IntegerArgumentType.integer(0, 100))
+                                .executes(WorldLairs::nestAnger)))))
                 .then(Commands.literal("raid").executes(WorldLairs::raidCommand))
                 .then(Commands.literal("crack").executes(WorldLairs::crackCommand))
                 .then(Commands.literal("skip").executes(ctx -> skip(ctx, 1))
@@ -4338,6 +4342,23 @@ public final class WorldLairs {
         }
         found[0] = lair;
         return live;
+    }
+
+    /** For tests: the main nest of cave n of the nearest lair at so much of its full anger (MainNests#anger). */
+    private static int nestAnger(CommandContext<CommandSourceStack> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        Lair[] lair = new Lair[1];
+        Live live = nearestLive(ctx, player, lair);
+        if (live == null) {
+            return 0;
+        }
+        int n = IntegerArgumentType.getInteger(ctx, "n"), percent = IntegerArgumentType.getInteger(ctx, "percent");
+        if (!MainNests.anger(player.serverLevel(), lair[0], live, n - 1, percent)) {
+            ctx.getSource().sendFailure(Component.literal("No main nest in cave " + n));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal("Cave " + n + "'s main nest at anger " + percent), false);
+        return 1;
     }
 
     /** The raid of the nearest lair begins with the player's, as their touch would begin it. */

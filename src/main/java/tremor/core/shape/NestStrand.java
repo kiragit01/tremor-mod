@@ -106,10 +106,14 @@ public final class NestStrand {
          * This way up to sample {@code from}, and from there on to the cell {@code to} (the open cell over a floor), at
          * most {@code most} blocks long in all: a new sound heard while the strand is out sends it on from where its tip is.
          */
-        public Way then(PathMap.Cells open, int from, int[] to, double most, long seed) {
+        public Way then(PathMap.Cells open, int from, int[] to, double most, long seed, double feels) {
             List<VineTendrils.Walker> kept = new ArrayList<>(at.subList(0, Math.max(1, Math.min(at.size(), from + 1))));
-            creep(open, kept, to, most, seed);
+            creep(open, kept, to, most, seed, feels);
             return new Way(kept, open);
+        }
+
+        public Way then(PathMap.Cells open, int from, int[] to, double most, long seed) {
+            return then(open, from, to, most, seed, 1);
         }
 
         /**
@@ -153,16 +157,20 @@ public final class NestStrand {
      * {@code to}, at most {@code most} blocks long: from the nest's middle over its floor, then along the way a walker
      * would take, wandering; it stops where it gets to if it cannot get there in that.
      */
-    public static Way out(PathMap.Cells open, int[] nest, int[] to, double most, long seed) {
+    public static Way out(PathMap.Cells open, int[] nest, int[] to, double most, long seed, double feels) {
         VineTendrils.Walker w = VineTendrils.Walker.source(nest[0], nest[1] - 1, nest[2], 1, 0, 0);
         List<VineTendrils.Walker> at = new ArrayList<>();
         at.add(w);
-        creep(open, at, to, most, seed);
+        creep(open, at, to, most, seed, feels);
         return new Way(at, open);
     }
 
+    public static Way out(PathMap.Cells open, int[] nest, int[] to, double most, long seed) {
+        return out(open, nest, to, most, seed, 1);
+    }
+
     /** {@code at} walked on from its last sample toward {@code to} until it gets there or is {@code most} long. */
-    private static void creep(PathMap.Cells open, List<VineTendrils.Walker> at, int[] to, double most, long seed) {
+    private static void creep(PathMap.Cells open, List<VineTendrils.Walker> at, int[] to, double most, long seed, double feels) {
         VineTendrils.Walker w = at.get(at.size() - 1).copy();
         int[] from = stand(open, w.bx + WebTexels.DX[w.side], w.by + WebTexels.DY[w.side], w.bz + WebTexels.DZ[w.side]);
         List<int[]> cells = cells(open, from, to);
@@ -196,10 +204,10 @@ public final class NestStrand {
                 aimAt = k; // up a step's face, or down one: over its edge to the cell beyond, as a walker climbs
             }
             double[] aim = aimAt == last || w.side != 1 ? new double[]{cells.get(aimAt)[0] + 0.5, cells.get(aimAt)[1], cells.get(aimAt)[2] + 0.5}
-                    : aside(open, cells.get(aimAt), w, SWING * Math.max(-1, Math.min(1,
+                    : aside(open, cells.get(aimAt), w, feels * SWING * Math.max(-1, Math.min(1,
                     1.6 * PerlinNoise.noise(s * 0.3 + phase, phase * 0.53, 2.9))));
-            w.steer(aim[0] - w.px, aim[1] - w.py, aim[2] - w.pz, STEER * STEP);
-            w.turn(WANDER * STEP * PerlinNoise.noise(s * 0.9 + phase, phase * 0.29, 7.7));
+            w.steer(aim[0] - w.px, aim[1] - w.py, aim[2] - w.pz, STEER * (2 - feels) * STEP); // angrier, straighter
+            w.turn(feels * WANDER * STEP * PerlinNoise.noise(s * 0.9 + phase, phase * 0.29, 7.7));
             w.move(open, STEP);
             s += STEP;
             at.add(w.copy());

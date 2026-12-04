@@ -14,8 +14,9 @@ public final class TremorNetwork {
     // word a tick to each player for all of them, packed small (Compact); 56: the lair payload's MEND kind, a block a
     // world lair mends (the clients draw its vines); 57: the faces of a won world lair's web the shears took off (vine);
     // 58: the strand of a lair cave's main nest (nest); 59: who it holds, its tentacles struck (nest), a stroke at one
-    // (nest_strike); 60: where along the strand hauling someone a stroke went (nest_strike) and it was struck last (nest)
-    private static final String PROTOCOL = "60";
+    // (nest_strike); 60: where along the strand hauling someone a stroke went (nest_strike) and it was struck last (nest);
+    // 61: the anger a nest's strand was sent at with each sound, and the nest's anger now (nest)
+    private static final String PROTOCOL = "61";
 
     private TremorNetwork() {
     }

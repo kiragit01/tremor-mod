@@ -15,10 +15,12 @@ import tremor.Tremor;
  * {@code cutEnd} blocks out at {@code cutAt} (cut below 0: none); the player it holds ({@code held}, an entity id; -1:
  * none) since {@code holdAt} (its tip then {@code tip}), its tentacles struck so far ({@code hits}, 8 bits each, the
  * strand hauling them the fourth) and when the last went through ({@code freeAt}; -1: not yet); where the hauling
- * strand was struck last ({@code haulAt}, blocks from the legs along it; below 0: not struck).
+ * strand was struck last ({@code haulAt}, blocks from the legs along it; below 0: not struck); how angry the nest is
+ * now ({@code anger}, 0..1: {@code tremor.lair.MainNests#anger}). Each sound is told as {@code MainNest.LEG} numbers.
  */
 public record TremorNestPayload(int id, int cave, int phase, float tip, long at, float rate, int[] legs, float cut,
-                                float cutEnd, long cutAt, int held, long holdAt, int hits, long freeAt, float haulAt)
+                                float cutEnd, long cutAt, int held, long holdAt, int hits, long freeAt, float haulAt,
+                                float anger)
         implements CustomPacketPayload {
     /** No more legs than this are told (the server keeps fewer). */
     public static final int MOST = 64;
@@ -48,6 +50,7 @@ public record TremorNestPayload(int id, int cave, int phase, float tip, long at,
         buf.writeInt(hits);
         buf.writeLong(freeAt);
         buf.writeFloat(haulAt);
+        buf.writeFloat(anger);
     }
 
     private static TremorNestPayload read(FriendlyByteBuf buf) {
@@ -56,7 +59,7 @@ public record TremorNestPayload(int id, int cave, int phase, float tip, long at,
         long at = buf.readLong();
         float rate = buf.readFloat();
         int n = buf.readVarInt();
-        if (n < 0 || n > 4 * MOST || n % 4 != 0) {
+        if (n < 0 || n > tremor.core.lair.MainNest.LEG * MOST || n % tremor.core.lair.MainNest.LEG != 0) {
             throw new IllegalArgumentException("A main nest's strand: " + n + " numbers of its legs");
         }
         int[] legs = new int[n];
@@ -64,7 +67,7 @@ public record TremorNestPayload(int id, int cave, int phase, float tip, long at,
             legs[i] = buf.readInt();
         }
         return new TremorNestPayload(id, cave, phase, tip, at, rate, legs, buf.readFloat(), buf.readFloat(), buf.readLong(),
-                buf.readVarInt(), buf.readLong(), buf.readInt(), buf.readLong(), buf.readFloat());
+                buf.readVarInt(), buf.readLong(), buf.readInt(), buf.readLong(), buf.readFloat(), buf.readFloat());
     }
 
     @Override
