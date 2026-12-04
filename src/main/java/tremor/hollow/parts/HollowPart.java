@@ -371,7 +371,10 @@ public final class HollowPart extends Entity {
 
     @Override
     public boolean skipAttackInteraction(Entity attacker) {
-        if (attacker instanceof Player && !level().isClientSide) {
+        if (attacker instanceof Player player && !level().isClientSide) {
+            if (isPickable()) {
+                tremor.item.ToolWear.strike(player); // wears as on a mob
+            }
             strike();
         }
         return true;

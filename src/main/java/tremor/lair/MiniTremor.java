@@ -198,14 +198,7 @@ public final class MiniTremor extends Crawler {
      */
     private static void wear(DamageSource source) {
         if (source.getDirectEntity() instanceof Player player && source.getEntity() == player) {
-            net.minecraft.world.item.ItemStack held = player.getMainHandItem();
-            net.minecraft.world.item.Item item = held.getItem();
-            int wear = HeartRules.wear(item instanceof net.minecraft.world.item.SwordItem
-                            || item instanceof net.minecraft.world.item.MaceItem || item instanceof net.minecraft.world.item.TridentItem,
-                    item instanceof net.minecraft.world.item.DiggerItem);
-            if (wear > 0) {
-                held.hurtAndBreak(wear, player, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
-            }
+            tremor.item.ToolWear.strike(player);
         }
     }
 

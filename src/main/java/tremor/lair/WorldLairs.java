@@ -304,8 +304,12 @@ public final class WorldLairs {
         }
         BlockState state = level.getBlockState(event.getPos());
         if (state.is(TremorBlocks.LAIR_HEART.get())) {
+            tremor.item.ToolWear.strike(player); // the heart and the grip wear what strikes them as a mob does
             touch(level, event.getPos(), player);
         } else if (state.is(TremorBlocks.LAIR_GRIP.get()) || gripCell(level, event.getPos())) {
+            if (player.canInteractWithBlock(event.getPos(), 1.0)) {
+                tremor.item.ToolWear.strike(player);
+            }
             if (player.canInteractWithBlock(event.getPos(), 1.0) && !strike(level, event.getPos(), player)) {
                 crumbleAt(level, event.getPos(), player);
             }
