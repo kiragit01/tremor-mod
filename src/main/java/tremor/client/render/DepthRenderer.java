@@ -1087,7 +1087,8 @@ public final class DepthRenderer {
             }
         }
         List<VertexList> world = DeformationRenderer.chaosPool(level);
-        for (int n = 0; n < WHIRL; n++) {
+        // Fewer blocks in the whirl on the lower qualities, each going its own way as on HIGH.
+        for (int n = 0, whirl = tremor.config.TremorConfig.CLIENT.pieces(WHIRL); n < whirl; n++) {
             whirlTumbles[n].advance(chase, dt * (0.4 + near));
             double f = whirlClock * (0.08 + 0.07 * unit(n, 0, 0, 40)) + unit(n, 0, 0, 41);
             int pass = (int) Math.floor(f), h = n * 1009 + pass;

@@ -145,8 +145,13 @@ public final class PartsRenderer {
         // Past where the fog is whole nothing shows but the fog's own colour, whatever is drawn there: what of the parts
         // lies that far is neither posed nor drawn (a shader pack draws a fog of its own: then all of it is).
         boolean pack = tremor.client.render.ShaderPack.active();
-        seenFar = pack ? FAR : Math.min(FAR, fogEnd + MARGIN);
-        litFar = pack ? FAR : Math.min(FAR, fogEnd * LIGHT_REACH + MARGIN);
+        seenFar = Math.min(FAR, fogEnd + MARGIN);
+        litFar = Math.min(FAR, fogEnd * LIGHT_REACH + MARGIN);
+        if (pack) {
+            // Under a pack all of it on HIGH, the lower qualities less of the way past where the fog ends.
+            seenFar = tremor.config.TremorConfig.CLIENT.packFar(seenFar, FAR);
+            litFar = tremor.config.TremorConfig.CLIENT.packFar(litFar, FAR);
+        }
         Matrix4fStack view = RenderSystem.getModelViewStack();
         view.pushMatrix();
         view.set(event.getModelViewMatrix());

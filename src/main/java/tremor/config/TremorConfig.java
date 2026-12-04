@@ -1284,23 +1284,32 @@ public final class TremorConfig {
 
     /** One switch for weaker computers: scales the work of the client's effects (see {@link Client#quality}). */
     public enum Quality implements TranslatableEnum {
-        /** A third of the block copies, half the distance, no fine tremble, no dust. */
-        LOW(0.3, 0.5, false, false),
-        /** Two thirds of the block copies, three quarters of the distance. */
-        MEDIUM(0.65, 0.75, true, true),
+        /** A third of the block copies, half the distance, no fine tremble, no dust; a quarter of what a pack shows past our fog. */
+        LOW(0.3, 0.5, false, false, 0.25, 0.85),
+        /** Two thirds of the block copies, three quarters of the distance; half of what a pack shows past our fog. */
+        MEDIUM(0.65, 0.75, true, true, 0.5, 0.925),
         /** As configured. */
-        HIGH(1, 1, true, true);
+        HIGH(1, 1, true, true, 1, 1);
 
         final double blocks;
         final double distance;
         final boolean jitter;
         final boolean dust;
+        /**
+         * Of what is drawn past where the mod's own fog would end, where a shader pack's own thinner fog lets it be seen
+         * (the Depth's creature, the hollow's parts), the share drawn.
+         */
+        final double packFar;
+        /** How far the Depth's creature is drawn in its water's own fog, of the sight: its last stretch is mostly fog. */
+        final double creatureFog;
 
-        Quality(double blocks, double distance, boolean jitter, boolean dust) {
+        Quality(double blocks, double distance, boolean jitter, boolean dust, double packFar, double creatureFog) {
             this.blocks = blocks;
             this.distance = distance;
             this.jitter = jitter;
             this.dust = dust;
+            this.packFar = packFar;
+            this.creatureFog = creatureFog;
         }
 
         @Override
@@ -1366,6 +1375,29 @@ public final class TremorConfig {
             return (int) Math.round(full * quality.get().blocks);
         }
 
+        /** Of {@code full} pieces drawn on HIGH (a swarm's blocks), how many the quality draws. */
+        public int pieces(int full) {
+            return (int) Math.round(full * quality.get().blocks);
+        }
+
+        /**
+         * How far something is drawn under a shader pack's own fog, where it shows past the end of the mod's fog
+         * ({@code ours}, blocks) out to {@code pack} on HIGH: LOW and MEDIUM draw a quarter and a half of the way past.
+         */
+        public double packFar(double ours, double pack) {
+            return ours + (pack - ours) * quality.get().packFar;
+        }
+
+        /** How far the Depth's creature is drawn in the mod's own water fog, of the sight, by the quality. */
+        public double creatureFog() {
+            return quality.get().creatureFog;
+        }
+
+        /** The strands of the vine set down as a carpet reach this far (blocks): {@code effects.vineReach}, by the quality. */
+        public int vineStrands() {
+            return (int) (vineReach.get() * quality.get().distance);
+        }
+
         /** Whether the fine tremble of the ground is drawn (never on LOW). */
         public boolean drawJitter() {
             return jitter.get() && quality.get().jitter;
@@ -1382,7 +1414,12 @@ public final class TremorConfig {
                             "distance, with no fine tremble and no dust; MEDIUM two thirds within three quarters;",
                             "HIGH everything as set below. So too the wasteland's wave and the ring round its lake:",
                             "drawn within half or three quarters of the distance HIGH draws them at, with a third or",
-                            "two thirds of the copies")
+                            "two thirds of the copies. LOW and MEDIUM draw lighter elsewhere too: the Depth's creature",
+                            "not as far where its water's fog all but hides it (to 85 or 92.5 % of the sight; under a",
+                            "shader pack's own fog a quarter or half of the way past the sight, out to twice which HIGH",
+                            "draws it) and a third or two thirds of the blocks of the whirl in its maw; the hollow's",
+                            "parts under a shader pack a quarter or half of the way past where its dark ends; the strands",
+                            "of a vine carpet half or three quarters as long")
                     .translation(KEY + "render.quality").defineEnum("quality", Quality.HIGH);
             maxDeformedBlocks = b.comment("Upper bound of block copies drawn per frame; the rest is skipped")
                     .translation(KEY + "render.maxDeformedBlocks").defineInRange("maxDeformedBlocks", 1500, 0, 500000);
