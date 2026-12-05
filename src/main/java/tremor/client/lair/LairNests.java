@@ -186,10 +186,20 @@ public final class LairNests {
     /** Whether the nests are drawn at all ({@code probe nest-off|nest-on}: their frame's cost against none, as in 2.1.0). */
     static boolean drawn = true;
 
-    /** The dev switch: {@code off} or {@code on}. */
+    /**
+     * A strand's texels left out where nothing holds them now or no room is left ({@code probe nest-held-off}: drawn
+     * where they were laid all the same, as before, to film the two side by side).
+     */
+    static boolean held = true;
+
+    /** The dev switch: {@code off} or {@code on}; {@code held-off} or {@code held-on}. */
     public static String dev(String what) {
+        if (what.equals("held-off") || what.equals("held-on")) {
+            held = what.equals("held-on");
+            return "probe: the strands' texels " + (held ? "left out where nothing holds them" : "drawn where they were laid");
+        }
         if (!what.equals("off") && !what.equals("on")) {
-            throw new IllegalArgumentException("nest-off|nest-on");
+            throw new IllegalArgumentException("nest-off|nest-on|nest-held-off|nest-held-on");
         }
         drawn = what.equals("on");
         return "probe: the main nests " + (drawn ? "drawn" : "not drawn");
@@ -564,6 +574,13 @@ public final class LairNests {
             double far = cx * cx + cy * cy + cz * cz;
             if (cx * WebTexels.DX[side] + cy * WebTexels.DY[side] + cz * WebTexels.DZ[side] > 0.01
                     || far > STRANDS_FAR * STRANDS_FAR) {
+                continue;
+            }
+            // Laid on the lair's own rock as it was carved: where a player has broken that block (nothing holds it, a
+            // hole under it) or put one on it (no room), none of it is there, as vine on a block broken or covered.
+            if (held && (level.getBlockState(pos.set(wx, wy, wz)).getCollisionShape(level, pos).isEmpty()
+                    || !level.getBlockState(pos.set(wx + WebTexels.DX[side], wy + WebTexels.DY[side], wz + WebTexels.DZ[side]))
+                    .getCollisionShape(level, pos).isEmpty())) {
                 continue;
             }
             pos.set(wx + WebTexels.DX[side], wy + WebTexels.DY[side], wz + WebTexels.DZ[side]);
