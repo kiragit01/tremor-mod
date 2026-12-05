@@ -99,6 +99,11 @@ final class Knot extends Placed {
     }
 
     @Override
+    Ear ear() {
+        return ear;
+    }
+
+    @Override
     void noise(ServerLevel level, Vec3 at, double loudness, long now) {
         if (!dropped) {
             ear.hear(level, at, loudness, now);

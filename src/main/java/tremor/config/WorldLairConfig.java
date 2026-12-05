@@ -20,6 +20,7 @@ public final class WorldLairConfig {
     public final ModConfigSpec.IntValue caches;
     public final ModConfigSpec.DoubleValue cleansedDays;
     public final ModConfigSpec.IntValue cleansedDistance;
+    public final ModConfigSpec.IntValue beatReach;
     public final ModConfigSpec.BooleanValue vineMending;
 
     WorldLairConfig(ModConfigSpec.Builder b) {
@@ -56,6 +57,10 @@ public final class WorldLairConfig {
                 .translation(KEY + ".cleansedDays").defineInRange("cleansedDays", 10.0, 0.0, 365.0);
         cleansedDistance = b.comment("...within this many blocks of it")
                 .translation(KEY + ".cleansedDistance").defineInRange("cleansedDistance", 96, 0, 1024);
+        beatReach = b.comment("A player within this many blocks of a living lair's heart hears now and then one far",
+                        "heartbeat from its side: under the ground at any hour, on the surface at night; some 2 minutes",
+                        "apart at the farthest, 45 seconds within 100 blocks. 0: never")
+                .translation(KEY + ".beatReach").defineInRange("beatReach", 300, 0, 1000);
         vineMending = b.comment("Experimental. How a block broken in a living lair's heart cave comes back: off, it slides",
                         "back in hunting for its look, as it always has (27 ticks); on, the lair's vine fills it, its walls",
                         "first, and turns into it (43 ticks; heavier on the client when a block is broken)")

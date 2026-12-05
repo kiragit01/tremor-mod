@@ -1,0 +1,83 @@
+# proto/lairlead: the oil splashes drawn out toward a living lair. The world of farbeat.txt (its lairs adopted): from
+# the mouth of a lair of the world's generation, a splash 6 blocks off by day and by night on the ground, one on a cave
+# floor (night vision: a player there carries a light), three from straight above drawn out three different ways (north
+# up; the command logs the compass way of each), and one from above before its block is broken, broken, and put back
+# (its drops stay gone); then a view with a dozen or so in sight, for the frame cost (logged every 600 frames).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=splash.txt -Ptremor_autotest_world=farbeat
+#      -Ptremor_autotest_structures=true -Ptremor_autotest_timeout=1500
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd difficulty peaceful
+cmd gamemode creative
+config spawn.baseChance 0
+cmd tremor lairgen go
+wait 200
+waitchunks
+cmd execute as @s at @s positioned over motion_blocking_no_leaves run tp @s ~ ~ ~
+wait 100
+waitchunks
+cmd kill @e[type=minecraft:marker]
+cmd summon minecraft:marker ~ ~ ~ {Tags:["anchor"]}
+hud off
+cmd time set noon
+log --- by day and by night, 6 blocks off
+cmd tremor lair splash go surface
+wait 60
+waitchunks
+wait 20
+screenshot s_day
+cmd time set midnight
+wait 30
+screenshot s_night
+cmd time set noon
+log --- a cave floor, 6 blocks off
+cmd tp @s @e[tag=anchor,limit=1]
+cmd tremor lair splash go cave
+cmd effect give @s minecraft:night_vision infinite 0 true
+wait 60
+waitchunks
+wait 20
+screenshot s_cave
+cmd effect clear @s
+log --- from above, three ways
+cmd tp @s @e[tag=anchor,limit=1]
+cmd tremor lair splash go above 0
+wait 60
+waitchunks
+wait 20
+screenshot s_above0
+cmd tp @s @e[tag=anchor,limit=1]
+cmd tremor lair splash go above 1
+wait 60
+waitchunks
+wait 20
+screenshot s_above1
+cmd tp @s @e[tag=anchor,limit=1]
+cmd tremor lair splash go above 2
+wait 60
+waitchunks
+wait 20
+screenshot s_above2
+log --- before its block is broken, broken, put back
+cmd tp @s @e[tag=anchor,limit=1]
+cmd tremor lair splash go above
+wait 60
+waitchunks
+wait 20
+screenshot s_before
+cmd tremor lair splash break
+wait 40
+screenshot s_broken
+cmd tremor lair splash restore
+wait 40
+screenshot s_restored
+log --- a dozen or so in sight, the frame cost
+cmd tp @s @e[tag=anchor,limit=1]
+cmd tremor lair splash go dozen
+wait 60
+waitchunks
+wait 800
+screenshot s_dozen
+quit

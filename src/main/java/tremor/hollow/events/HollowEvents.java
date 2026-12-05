@@ -120,6 +120,20 @@ public final class HollowEvents {
         return 1;
     }
 
+    /** The ear whose block is {@code pos} among the events {@code player} is in (null: none). */
+    static Ear earAt(ServerPlayer player, net.minecraft.core.BlockPos pos) {
+        HollowEvents events = of(player);
+        if (events != null) {
+            for (Placed event : events.placed) {
+                Ear ear = event.ear();
+                if (ear != null && ear.block.equals(pos)) {
+                    return ear;
+                }
+            }
+        }
+        return null;
+    }
+
     private static HollowEvents of(ServerPlayer player) {
         tremor.hollow.HollowEvent event = tremor.hollow.HollowManager.event(player);
         return event == null ? null : tremor.hollow.level.HollowLevels.events(event);

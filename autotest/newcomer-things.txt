@@ -1,16 +1,15 @@
-# What the trial took off a dead player waits in the lamp room on their next run, and a totem of undying saves. HUD on,
-# the game's own speed, a run at the hole with tunnels seed 5 (the hole's mouth at 211 113 -262, going in toward -z:
-# the lamp's barrel at 209 114 -268, the first barrel of the player's own things at 214 114 -267).
+# What the trial took off a dead player waits in the belly on their next run (no barrels of it in the lamp room), and a
+# totem of undying saves. HUD on, the game's own speed, a run at the hole with tunnels seed 5 (the hole's mouth at
+# 211 113 -262, going in toward -z: the lamp's barrel at 209 114 -268; 214 114 -267 is bare rock).
 #   1. A player with six stacks (a pick, cobblestone, steak, torches, an iron chestplate on, a shield in the off hand)
 #      is killed by the oil's blow in the lamp room (dealt by /damage, to be quick): "Dev was taken by the oil",
 #      nothing left on them, six "thing" lines in the belly's list.
 #   2. The next run, on easy, by the second act's pilot (r_ every 4 ticks through the lamp room, then s_ every 5
-#      seconds): as they swim into the hole the pick and the steak are taken out of the barrel (by /item, as a click
-#      would: the runner cannot click a slot; the barrel holds the last lost first: shield, chestplate, torches,
-#      steak, cobblestone, pick), the pilot takes the lamp and swims out. "Out" must have the pick and the steak on
-#      the player and four "thing" lines left in the belly; those four lie in the caches of the belly's shore after.
-#   3. The real death off in the config (g_): the barrel's own screen opened by the use key, and the oil's catch
-#      then sends the player home unharmed with what they carry.
+#      seconds): no barrel of their things at 214 114 -267; the pilot takes the lamp and swims out. "Out" has none of
+#      their six stacks on the player and six "thing" lines still in the belly; they lie in the caches of the belly's
+#      shore after.
+#   3. The real death off in the config (g_), a pick given: the oil's catch sends the player home unharmed with what
+#      they carry.
 #   4. A totem of undying in the off hand: the creature's catch in the first act (tt_ every 4 ticks) spends it and
 #      the first act begins again ("depth: VOID" a second time, no death counted, their things still on them); the
 #      oil's blow in the tunnels puts them back in front of the hole; the wave's blow in the wasteland back at its
@@ -58,7 +57,7 @@ wait 80
 cmd data get entity @s Inventory
 cmd scoreboard players get @s deaths
 cmd tremor belly list
-log --- 2. the next run: the things' barrel, two stacks taken, out by the pilot
+log --- 2. the next run: no barrel of their things, out by the pilot
 cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
 wait 20
 cmd tremor depth pilot
@@ -67,10 +66,7 @@ wait 200
 cmd tremor depth tunnels 5
 every 4 r_
 waitfor 600 depth: TUNNELS
-cmd item replace entity @s inventory.0 from block 214 114 -267 container.5
-cmd item replace block 214 114 -267 container.5 with minecraft:air
-cmd item replace entity @s inventory.1 from block 214 114 -267 container.3
-cmd item replace block 214 114 -267 container.3 with minecraft:air
+cmd execute unless block 214 114 -267 minecraft:barrel
 wait 200
 every 100 s_
 waitfor 6000 depth: (OUT|CAUGHT)|was taken|swam into|drowned
@@ -79,8 +75,8 @@ every 10 e_
 waitfor 900 belly: SHORE
 wait 60
 cmd gamerule sendCommandFeedback true
-cmd execute if items entity @s container.* minecraft:diamond_pickaxe
-cmd execute if items entity @s container.* minecraft:cooked_beef
+cmd execute unless items entity @s container.* minecraft:diamond_pickaxe
+cmd execute unless items entity @s container.* minecraft:cooked_beef
 cmd execute unless items entity @s container.* tremor:uv_lamp
 cmd tremor belly list
 cmd tremor belly ending status
@@ -91,7 +87,8 @@ waitfor 900 belly: DONE
 every 0 e_
 every 0 s_
 cmd tremor belly list
-log --- 3. the real death off: the barrel's own screen, and home unharmed
+log --- 3. the real death off: home unharmed
+cmd give @s minecraft:diamond_pickaxe
 config trial.realDeath false
 cmd tremor depth tunnels 5
 waitfor 300 depth: ROUTE
@@ -100,13 +97,7 @@ cmd gamerule sendCommandFeedback false
 wait 200
 cmd tremor depth way 5
 wait 5
-lookat 214.0 114.5 -266.5
 every 4 g_
-wait 10
-cmd data get block 214 114 -267 Items
-hold use 2
-wait 16
-screenshot g_barrel_open
 waitfor 600 depth: CAUGHT
 wait 80
 every 0 g_

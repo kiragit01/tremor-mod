@@ -1,0 +1,234 @@
+# perf (briefs/perf.md): what the mod's drawing costs a frame in its scenes on the surface, every frame traced with each
+# renderer's own time (-Ptremor_autotest_frames=true: tremor-autotest/frames-*.csv, a column a renderer, a section a
+# view by the script's trace: logs), each view held on HIGH and then on LOW from the same spot, a shot of each (q_*):
+# an Awakening's ground breathing and its hill swallowing; a hollow with its parts (the plug, the boil, the plate) and
+# its heart; a world lair (seed 21, the lairweb test bed) by its heart with the grip's tentacles, at a knot, in a cave;
+# a yard of vine carpets with a node's beat running along them. The game runs on (no pause), the HUD off, the frame
+# rate unlimited.
+# Run alone (mc-client.sh exclusive): bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=perf-scenes-world.txt
+#   -Ptremor_autotest_timeout=1800 -Ptremor_autotest_frames=true [-Ptremor_shaders=true] [-Ptremor_weak=true]
+cmd tremor status on
+cmd gamerule sendCommandFeedback false
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor lair clear
+cmd tremor worldlair clear
+config marks.enabled false
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+config client:render.quality HIGH
+hud off
+fps 260
+log --- an Awakening's ground
+cmd gamemode spectator
+cmd tp @s 860.5 215.0 270.5 0 25
+wait 40
+waitchunks
+cmd fill 830 188 270 890 193 330 minecraft:stone
+cmd fill 830 194 270 890 199 330 minecraft:dirt
+cmd fill 830 200 270 890 200 330 minecraft:grass_block
+cmd fill 830 201 270 890 240 330 minecraft:air
+config awakening.buildupSeconds 40
+cmd tp @s 860.5 201.0 300.5 0 30
+cmd gamemode survival
+cmd effect give @s minecraft:resistance 600 4 true
+cmd tremor spawn 860 200 318
+wait 20
+cmd tremor awaken
+wait 60
+config client:render.quality HIGH
+wait 30
+log --- trace: awakening breathing high
+wait 150
+screenshot q_awakening_breathing_high
+config client:render.quality LOW
+wait 30
+log --- trace: awakening breathing low
+wait 150
+screenshot q_awakening_breathing_low
+log --- trace: end
+config client:render.quality HIGH
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd effect clear @s
+wait 60
+log --- a hollow with its parts
+cmd gamemode creative
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd tremor belly clear
+cmd tremor hollow events force overgrown plate throat
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events go 1 answer 3
+cmd tremor hollow events face 1 answer
+wait 20
+config client:render.quality HIGH
+wait 30
+log --- trace: hollow plug high
+wait 160
+screenshot q_hollow_plug_high
+config client:render.quality LOW
+wait 30
+log --- trace: hollow plug low
+wait 160
+screenshot q_hollow_plug_low
+log --- trace: end
+config client:render.quality HIGH
+cmd tremor hollow events go 1 boil1 1
+cmd tremor hollow events face 1 boil1
+wait 20
+config client:render.quality HIGH
+wait 30
+log --- trace: hollow boil high
+wait 160
+screenshot q_hollow_boil_high
+config client:render.quality LOW
+wait 30
+log --- trace: hollow boil low
+wait 160
+screenshot q_hollow_boil_low
+log --- trace: end
+config client:render.quality HIGH
+cmd tremor hollow events go 2 sense 1
+cmd tremor hollow events face 2 sense
+wait 20
+config client:render.quality HIGH
+wait 30
+log --- trace: hollow plate high
+wait 160
+screenshot q_hollow_plate_high
+config client:render.quality LOW
+wait 30
+log --- trace: hollow plate low
+wait 160
+screenshot q_hollow_plate_low
+log --- trace: end
+config client:render.quality HIGH
+cmd tremor hollow tonode
+wait 20
+config client:render.quality HIGH
+wait 30
+log --- trace: hollow heart high
+wait 160
+screenshot q_hollow_heart_high
+config client:render.quality LOW
+wait 30
+log --- trace: hollow heart low
+wait 160
+screenshot q_hollow_heart_low
+log --- trace: end
+config client:render.quality HIGH
+cmd tremor hollow leave
+wait 80
+log --- a world lair
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd tp @s 647.5 52 636.5 facing 651.5 54 632.5
+wait 60
+config client:render.quality HIGH
+wait 30
+log --- trace: lair heart high
+wait 160
+screenshot q_lair_heart_high
+config client:render.quality LOW
+wait 30
+log --- trace: lair heart low
+wait 160
+screenshot q_lair_heart_low
+log --- trace: end
+config client:render.quality HIGH
+cmd tremor worldlair go knot 1
+wait 40
+config client:render.quality HIGH
+wait 30
+log --- trace: lair knot high
+wait 160
+screenshot q_lair_knot_high
+config client:render.quality LOW
+wait 30
+log --- trace: lair knot low
+wait 160
+screenshot q_lair_knot_low
+log --- trace: end
+config client:render.quality HIGH
+cmd tremor worldlair go cave 1
+wait 40
+config client:render.quality HIGH
+wait 30
+log --- trace: lair cave high
+wait 160
+screenshot q_lair_cave_high
+config client:render.quality LOW
+wait 30
+log --- trace: lair cave low
+wait 160
+screenshot q_lair_cave_low
+log --- trace: end
+config client:render.quality HIGH
+log --- vine carpets with a node's beat
+cmd execute in minecraft:overworld run tp @s 712.5 118 690.5
+wait 40
+waitchunks
+cmd fill 692 90 692 728 99 720 minecraft:stone
+cmd fill 692 100 692 728 120 720 minecraft:air
+cmd kill @e[type=item]
+cmd setblock 700 100 700 tremor:node[fill=4]
+cmd fill 701 100 700 726 100 700 tremor:lair_vine[down=true]
+cmd fill 700 100 710 705 100 715 tremor:lair_vine[down=true]
+wait 20
+cmd gamerule sendCommandFeedback true
+cmd tick sprint 3000
+waitfor 6000 Sprint completed
+cmd gamerule sendCommandFeedback false
+cmd tp @s 712.5 112 690.5 facing 712.5 100 703
+wait 40
+config client:render.quality HIGH
+wait 30
+log --- trace: vine carpets high
+wait 200
+screenshot q_vine_carpets_high
+config client:render.quality LOW
+wait 30
+log --- trace: vine carpets low
+wait 200
+screenshot q_vine_carpets_low
+log --- trace: end
+config client:render.quality HIGH
+cmd setblock 700 100 700 minecraft:air
+cmd fill 692 100 692 728 100 720 minecraft:air
+cmd forceload remove all
+wait 40
+quit

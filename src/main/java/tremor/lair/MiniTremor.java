@@ -176,6 +176,7 @@ public final class MiniTremor extends Crawler {
         if (level().isClientSide || !isPickable()) {
             return false;
         }
+        wear(source);
         boolean full = HeartRules.kills(amount);
         boolean helmet = source.getEntity() instanceof net.minecraft.world.entity.LivingEntity by
                 && tremor.item.ResonantHelmetItem.worn(by);
@@ -189,6 +190,16 @@ public final class MiniTremor extends Crawler {
         }
         burst();
         return true;
+    }
+
+    /**
+     * What a player struck it with wears as on a mob ({@link HeartRules#wear}): it is no mob, so the game itself wears
+     * nothing on it.
+     */
+    private static void wear(DamageSource source) {
+        if (source.getDirectEntity() instanceof Player player && source.getEntity() == player) {
+            tremor.item.ToolWear.strike(player);
+        }
     }
 
     /** Whether its heart is open: from its strike's wind-up through its bite, and all the while it clings to the grip. */

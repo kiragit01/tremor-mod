@@ -15,6 +15,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  */
 public final class HollowEarBlock extends Block {
     private static final VoxelShape SHAPE = Block.box(2, 0, 2, 14, 7, 14);
+    /** Struck at up to its feelers' tips (they are cut: {@code tremor.hollow.events.Ear#cut}); stepped over as low as ever. */
+    private static final VoxelShape STRUCK = Block.box(2, 0, 2, 14, 15, 14);
 
     /** A whole block (the veil between twin hearts, {@code TremorBlocks#HOLLOW_VEIL}), not the ear's low one. */
     private final boolean whole;
@@ -31,6 +33,11 @@ public final class HollowEarBlock extends Block {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return whole ? net.minecraft.world.phys.shapes.Shapes.block() : STRUCK;
+    }
+
+    @Override
+    protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return whole ? net.minecraft.world.phys.shapes.Shapes.block() : SHAPE;
     }
 }
