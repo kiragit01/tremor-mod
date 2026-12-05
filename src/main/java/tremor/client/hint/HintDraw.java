@@ -100,8 +100,8 @@ final class HintDraw {
         }
         CANVAS.flush(g, a * 0.62);
         CANVAS.clear();
-        tail(x, y, sx, sy, r0 + 3, a);
         ring(x, y, r0, n, done * n, now, flash, a);
+        tail(x, y, sx, sy, r0 + 3, a);
         boolean fist = icon == SpotHints.Icon.TOOL && tool.isEmpty();
         if (fist || icon == SpotHints.Icon.GO) {
             sprite(fist ? FIST : GO, x - 8, y - 8, a, fist);
@@ -175,26 +175,27 @@ final class HintDraw {
     }
 
     /**
-     * A short tail from the ring's edge ({@code edge} from {@code x, y}) toward the spot {@code sx, sy}: a wedge of lit
-     * flesh in oil, its tip a few pixels short of the spot, grown out as the hint eases in.
+     * A short tail from the ring's outline ({@code r1} from {@code x, y}) toward the spot {@code sx, sy}: a wedge of
+     * lit flesh in oil, joined to the ring and tapering to its tip a couple of pixels short of the spot, grown out as
+     * the hint eases in. Drawn after the ring at its outline's layer, so it runs out of the ring's colour.
      */
-    private static void tail(int x, int y, int sx, int sy, int edge, double a) {
-        double ux = sx - x, uy = sy - y, len = Math.hypot(ux, uy);
-        if (len < edge + 4) {
+    private static void tail(int x, int y, int sx, int sy, int r1, double a) {
+        double ux = sx - x, uy = sy - y, len = Math.hypot(ux, uy), out = Math.min(5, len - r1 - 3) * a;
+        if (out < 1) {
             return;
         }
         ux /= len;
         uy /= len;
-        double out = Math.min(4, len - edge - 3) * a, half = 2.6;
-        for (int dy = -edge - 7; dy <= edge + 7; dy++) {
-            for (int dx = -edge - 7; dx <= edge + 7; dx++) {
-                double ox = dx + 0.5, oy = dy + 0.5, along = ox * ux + oy * uy - (edge - 1), across = Math.abs(ox * uy - oy * ux);
-                if (along < 0 || along > out + 1) {
+        int box = r1 + 8;
+        for (int dy = -box; dy <= box; dy++) {
+            for (int dx = -box; dx <= box; dx++) {
+                double ox = dx + 0.5, oy = dy + 0.5, along = ox * ux + oy * uy - r1, across = Math.abs(ox * uy - oy * ux);
+                if (along < -0.5 || along > out + 1) {
                     continue;
                 }
-                double wide = half * (1 - along / (out + 1));
+                double wide = 3.4 - 2.7 * Math.max(0, along) / (out + 1);
                 if (across <= wide) {
-                    CANVAS.put(x + dx, y + dy, across <= wide - 1 && along <= out - 0.3 ? LIT2 : OIL, 1);
+                    CANVAS.put(x + dx, y + dy, across <= wide - 1 && along <= out ? LIT2 : OIL, 1);
                 }
             }
         }

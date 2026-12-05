@@ -1,10 +1,16 @@
 package tremor.client.hint;
 
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Properties;
 import java.util.function.Predicate;
 
 import net.minecraft.client.DeltaTracker;
@@ -16,6 +22,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
@@ -28,23 +35,26 @@ import tremor.config.TremorConfig;
 
 /**
  * Hints at the very spot (the owner's pick of the mock's looks, 2026-12-05: «C прям очень круто выглядит имхо»; «думаю
- * это будет круто именно как для обучения в первый раз»): where to strike and with what, drawn by {@link HintDraw}
- * beside the spot with a tail pointing at it. Each place tells its things here each tick or frame ({@link #spot}):
- * their points, how far done, what does it. A thing shows once this player has been {@link Thing#first} ticks within
- * its reach (as the mock had it: the hung tentacles once they face them, the seam after 5 s at it), stays till done
- * or till they go off, and goes eased. Only this client's player sees their hints. {@code effects.spotHints} turns
- * them off. Render thread.
+ * это будет круто именно как для обучения в первый раз»): where to strike and with what, where to throw a thing, where
+ * to go, drawn by {@link HintDraw} beside the spot with a tail pointing at it. Each place tells its things here each
+ * tick or frame ({@link #spot}): their points, how far done, what does it. A thing shows the first time this player
+ * meets it ({@link Thing#first} ticks within its reach), and again whenever they stay by it {@link Thing#idle} ticks
+ * without doing what it needs, or when its place says it is due (a lair's heart nobody strikes, the Depth's lost);
+ * it stays till done or till they go off, and goes eased. Once they have done it (a strike of theirs landed, the
+ * thing reached) it is learnt: no more at first sight, remembered for this player across games in
+ * {@code config/tremor-hints.properties}. Only this client's player sees their hints. {@code effects.spotHints}
+ * turns them off. Render thread.
  */
 public final class SpotHints {
     /**
-     * What is hinted, with when: shown after {@code first} ticks within {@code reach} (blocks from the eyes), again
-     * after {@code idle} ticks there with nothing done (-1: never).
+     * What is hinted, with when: shown after {@code first} ticks within {@code reach} (blocks from the eyes) the first
+     * time (-1: never at first sight), again after {@code idle} ticks there with nothing done (-1: only when due).
      */
     public enum Thing {
         /** The tentacles holding a hung player, seen by them and by anyone by them. */
-        HUNG(10, -1, 6),
+        HUNG(10, 120, 6),
         /** The hollow's membrane across a way. */
-        SEAM(100, -1, 4);
+        SEAM(20, 200, 4.5);
 
         final int first, idle;
         final double reach;
@@ -202,6 +212,9 @@ public final class SpotHints {
             if (s.was >= 0 && s.done > s.was + 1e-6) { // a strike landed, a step of it done
                 s.movedAt = now;
                 s.struckAt = now;
+                if (far <= s.thing.reach + AWAY) {
+                    learn(s.thing);
+                }
             }
             s.was = s.done;
             if (s.done >= 1) {
@@ -210,8 +223,13 @@ public final class SpotHints {
             }
             if (!s.showing) {
                 long quiet = now - Math.max(s.metAt, s.movedAt);
-                s.showing = s.due || s.thing.first >= 0 && now - s.metAt >= s.thing.first
-                        || s.thing.idle >= 0 && quiet >= s.thing.idle;
+                String why = s.due ? "due" : s.thing.first >= 0 && now - s.metAt >= s.thing.first && !learnt(s.thing)
+                        ? "met the first time" : s.thing.idle >= 0 && quiet >= s.thing.idle ? "nothing done a while" : null;
+                if (why != null) {
+                    s.showing = true;
+                    Tremor.LOGGER.info("Spot hints: {} shows ({}, {} ticks after it was met)",
+                            s.thing.name().toLowerCase(Locale.ROOT), why, now - s.metAt);
+                }
             }
         }
     }
@@ -382,6 +400,72 @@ public final class SpotHints {
             s.dx = nx;
             s.dy = ny;
         }
+    }
+
+    // ---- what the player has learnt ----
+
+    private static final Properties LEARNT = new Properties();
+    private static boolean loaded;
+
+    private static Path file() {
+        return FMLPaths.CONFIGDIR.get().resolve("tremor-hints.properties");
+    }
+
+    private static String key(Thing thing) {
+        return Minecraft.getInstance().getUser().getProfileId() + "." + thing.name().toLowerCase(Locale.ROOT);
+    }
+
+    private static void load() {
+        if (loaded) {
+            return;
+        }
+        loaded = true;
+        if (Files.exists(file())) {
+            try (Reader in = Files.newBufferedReader(file())) {
+                LEARNT.load(in);
+            } catch (IOException e) {
+                Tremor.LOGGER.warn("Spot hints: could not read {}: {}", file(), e.toString());
+            }
+        }
+    }
+
+    private static void save() {
+        try (Writer out = Files.newBufferedWriter(file())) {
+            LEARNT.store(out, "Tremor: the hints this computer's players have learnt (a player's id, a thing)");
+        } catch (IOException e) {
+            Tremor.LOGGER.warn("Spot hints: could not write {}: {}", file(), e.toString());
+        }
+    }
+
+    /** Whether this player has done {@code thing} once (in any game). */
+    public static boolean learnt(Thing thing) {
+        load();
+        return LEARNT.containsKey(key(thing));
+    }
+
+    /** This player has done {@code thing}: no more hints of it at first sight. */
+    public static void learn(Thing thing) {
+        load();
+        if (LEARNT.setProperty(key(thing), "learnt") == null) {
+            save();
+            Tremor.LOGGER.info("Spot hints: {} learnt", thing.name().toLowerCase(Locale.ROOT));
+        }
+    }
+
+    /** Dev and films: {@code forget} every thing this player learnt, or {@code learn} them all. */
+    public static String dev(String what) {
+        load();
+        for (Thing t : Thing.values()) {
+            if (what.equals("forget")) {
+                LEARNT.remove(key(t));
+            } else if (what.equals("learn")) {
+                LEARNT.setProperty(key(t), "learnt");
+            } else {
+                throw new IllegalArgumentException("hints-forget|learn");
+            }
+        }
+        save();
+        return "probe: hints " + (what.equals("forget") ? "all to learn again" : "all learnt");
     }
 
     // ---- small things ----
