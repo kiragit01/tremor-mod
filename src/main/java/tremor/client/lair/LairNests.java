@@ -560,10 +560,12 @@ public final class LairNests {
             logMost = Math.max(logMost, spent);
             logQuads += quads;
             if (++logFrames == 300) {
-                Tremor.LOGGER.info("Lair nests: {} ms a frame on average, {} ms at most, {} quads a frame",
+                Tremor.LOGGER.info("Lair nests: {} ms a frame on average, {} ms at most, {} quads a frame; the tulips' roots {} ms of it",
                         String.format(java.util.Locale.ROOT, "%.3f", logNanos / 300e6),
-                        String.format(java.util.Locale.ROOT, "%.3f", logMost / 1e6), logQuads / 300);
+                        String.format(java.util.Locale.ROOT, "%.3f", logMost / 1e6), logQuads / 300,
+                        String.format(java.util.Locale.ROOT, "%.3f", NestTulip.rootNanos / 300e6));
                 logNanos = logMost = logQuads = logFrames = 0;
+                NestTulip.rootNanos = 0;
             }
         }
     }

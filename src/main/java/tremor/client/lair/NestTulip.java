@@ -295,6 +295,9 @@ final class NestTulip {
         return new double[]{st == null ? 0.95 : st.reach(), 2.0 - 0.85 * o};
     }
 
+    /** The time spent drawing the tulips' roots since {@link LairNests} last logged its frame time (nanoseconds). */
+    static long rootNanos;
+
     private NestTulip() {
     }
 
@@ -362,7 +365,8 @@ final class NestTulip {
             }
         }
         // Its roots: loose, risen out of the rock (the deepest lumps the most), drinking on the in-breath, slack on the out;
-        // pulled, drawn out along the floor, drying.
+        // pulled, drawn out along the floor, drying; tied, the vine round one.
+        long rootsBegan = System.nanoTime();
         for (int i = 0; i < st.over.length; i++) {
             for (int k = 0; k < NestRoots.LUMPS; k++) {
                 Lump l = st.roots.get(i * NestRoots.LUMPS + k);
@@ -383,6 +387,7 @@ final class NestTulip {
                 }
             }
         }
+        rootNanos += System.nanoTime() - rootsBegan;
         // All its roots tied: it pales and droops till it dies (then falls as any killed one, from there).
         double choked = first.strangled == Long.MIN_VALUE ? first.died != Long.MIN_VALUE && st.choked ? 1 - tremor.core.lair.NestHeart.back(first.died, now) : 0
                 : NestHold.smooth((now - first.strangled) / NestRoots.STRANGLE);
