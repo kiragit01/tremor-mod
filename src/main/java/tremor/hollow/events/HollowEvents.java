@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import tremor.Tremor;
+import tremor.hollow.parts.HollowPart;
 
 /**
  * The events of one level of the hollow (the pool, {@link EventPool}): drawn and laid along the level's ways once its
@@ -38,7 +39,14 @@ public final class HollowEvents {
      * <sense|answer> [back]}: stands the player that many steps of its way before the event's sense or answer, facing
      * it; {@code events face <n> <sense|answer>}: turns them where they stand to face it; {@code events boils
      * <2..4>|draw}: the next plugs of event 1 are held by that many boils (a test's), or drawn again; {@code events
-     * twins <apart|wall|round|tunnel|draw>}: the next twins are laid that way first (a test's), or by the seed again.
+     * twins <apart|wall|round|tunnel|draw>}: the next twins are laid that way first (a test's), or by the seed again;
+     * {@code events tentacles <2..4>|draw}: the next tentacles open with that many cut (a test's), or as found again;
+     * {@code events tentacles strands <4..8>}: hang at least so many; {@code events tentacles section <1|2|3|step|any>}:
+     * only in a section so many wide or with a step across its floor (several joined by +: any of them; the places
+     * passed by are counted by their kind in the log); {@code events tear <n> <low|high>}: event n's
+     * strands all torn but the lowest (to jump over) or the highest (to crouch under), points {@code from}, {@code to};
+     * {@code events mend <n>}: event n's parts whole again, as laid (a film's next take of the same); {@code events slide
+     * <n> <point>}: glides the player from where they stand to the point itself at a walk's pace (a film's step aside).
      */
     public static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> command() {
         var force = net.minecraft.commands.Commands.argument("kinds",
@@ -90,6 +98,67 @@ public final class HollowEvents {
                             Overgrown.forcedBoils = null;
                             return say(ctx, "The boils are drawn again");
                         })))
+                .then(net.minecraft.commands.Commands.literal("slide").then(net.minecraft.commands.Commands.argument("n", n)
+                        .then(net.minecraft.commands.Commands.argument("point", name).executes(ctx -> {
+                            Object[] aim = aim(ctx);
+                            if (aim.length == 1) {
+                                return say(ctx, (String) aim[0]);
+                            }
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            GLIDES.put(player.getUUID(), new Glide(List.of(player.position(), (Vec3) aim[1]), new double[]{0}));
+                            return say(ctx, "Sliding to the " + aim[2] + " of " + ((Placed) aim[0]).kind.id());
+                        }))))
+                .then(net.minecraft.commands.Commands.literal("mend").then(net.minecraft.commands.Commands.argument("n", n)
+                        .executes(ctx -> {
+                            HollowEvents events = of(ctx.getSource().getPlayerOrException());
+                            int k = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "n");
+                            if (events == null || k > events.placed.size()) {
+                                return say(ctx, "No event " + k);
+                            }
+                            events.placed.get(k - 1).parts.forEach(HollowPart::mend);
+                            return say(ctx, "Event " + k + " whole again, as laid");
+                        })))
+                .then(net.minecraft.commands.Commands.literal("tentacles")
+                        .then(net.minecraft.commands.Commands.argument("cuts",
+                                        com.mojang.brigadier.arguments.IntegerArgumentType.integer(TentacleRules.CUTS_FEWEST,
+                                                TentacleRules.CUTS_MOST))
+                                .executes(ctx -> {
+                                    TentacleRules.forcedCuts = com.mojang.brigadier.arguments.IntegerArgumentType
+                                            .getInteger(ctx, "cuts");
+                                    return say(ctx, "The next tentacles open with " + TentacleRules.forcedCuts + " cut");
+                                }))
+                        .then(net.minecraft.commands.Commands.literal("draw").executes(ctx -> {
+                            TentacleRules.forcedCuts = null;
+                            TentacleRules.forcedLeast = null;
+                            Tentacles.asked = null;
+                            return say(ctx, "The tentacles are laid as found again");
+                        }))
+                        .then(net.minecraft.commands.Commands.literal("strands")
+                                .then(net.minecraft.commands.Commands.argument("count",
+                                                com.mojang.brigadier.arguments.IntegerArgumentType.integer(TentacleRules.FEWEST,
+                                                        TentacleRules.MOST))
+                                        .executes(ctx -> {
+                                            TentacleRules.forcedLeast = com.mojang.brigadier.arguments.IntegerArgumentType
+                                                    .getInteger(ctx, "count");
+                                            return say(ctx, "The next tentacles hang " + TentacleRules.forcedLeast + " strands at the fewest");
+                                        })))
+                        .then(net.minecraft.commands.Commands.literal("section")
+                                .then(net.minecraft.commands.Commands.argument("kind", name).executes(ctx -> {
+                                    String kind = com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "kind");
+                                    Tentacles.asked = kind.equals("any") ? null : kind;
+                                    return say(ctx, "The next tentacles hang in " + (Tentacles.asked == null ? "any section"
+                                            : "a section " + kind + " (1, 2, 3 wide or step, joined by +)"));
+                                }))))
+                .then(net.minecraft.commands.Commands.literal("tear").then(net.minecraft.commands.Commands.argument("n", n)
+                        .then(net.minecraft.commands.Commands.argument("which", name).executes(ctx -> {
+                            HollowEvents events = of(ctx.getSource().getPlayerOrException());
+                            int k = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "n");
+                            String which = com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "which");
+                            if (events == null || k > events.placed.size() || !(events.placed.get(k - 1) instanceof Tentacles t)) {
+                                return say(ctx, "No tentacles " + k);
+                            }
+                            return say(ctx, t.keep(which.equals("high")));
+                        }))))
                 .then(net.minecraft.commands.Commands.literal("walkthrough").then(net.minecraft.commands.Commands
                         .argument("way", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 8))
                         .executes(ctx -> {
@@ -296,6 +365,11 @@ public final class HollowEvents {
     }
 
     private static final java.util.Map<java.util.UUID, Glide> GLIDES = new java.util.HashMap<>();
+
+    /** Whether a test moves {@code player} now (a film's glide, a walk through): the strands across the way let them be. */
+    static boolean driven(ServerPlayer player) {
+        return GLIDES.containsKey(player.getUUID()) || Walkthrough.walking(player);
+    }
     /** A glide goes this far a tick (blocks): a walk. */
     private static final double GLIDE_PACE = 0.21;
 
@@ -405,6 +479,7 @@ public final class HollowEvents {
             case GRIP -> HeartGrip.lay(ways, w);
             case TWINS -> Twins.lay(ways, w, addHeart);
             case TRAP -> Trap.lay(ways, w);
+            case TENTACLES -> Tentacles.lay(ways, w);
         };
     }
 

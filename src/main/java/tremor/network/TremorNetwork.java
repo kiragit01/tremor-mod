@@ -27,7 +27,9 @@ public final class TremorNetwork {
     // 71: a nest's tulip's roots, loose or drawn back, each in the rock, pulled out or tied (nest_heart)
     // 72: a root pulled: how far drawn out, toward where, when it jerked back (nest_heart); a hold on one (nest_strike)
     // 73: a root tied: how far the vine is wound round it, when the last was tied (nest_heart)
-    private static final String PROTOCOL = "73";
+    // 69 on proto/hollowtentacles: a stroke at a strand across the hollow's way, where along it (strand_strike)
+    // 74: the nests line's 73 and proto/hollowtentacles' 69 together (the test build proto/alltest)
+    private static final String PROTOCOL = "74";
 
     private TremorNetwork() {
     }
@@ -84,6 +86,11 @@ public final class TremorNetwork {
         registrar.playToServer(TremorNestStrikePayload.TYPE, TremorNestStrikePayload.STREAM_CODEC,
                 (payload, context) -> tremor.lair.MainNests.strike((net.minecraft.server.level.ServerPlayer) context.player(),
                         payload.id(), payload.cave(), payload.strand(), payload.tentacle(), payload.at()));
+        registrar.playToServer(TremorStrandPayload.TYPE, TremorStrandPayload.STREAM_CODEC, (payload, context) -> {
+            if (context.player().level().getEntity(payload.id()) instanceof tremor.hollow.parts.HollowPart part) {
+                part.cut(context.player(), payload.at());
+            }
+        });
         registrar.playToClient(TremorCuePayload.TYPE, TremorCuePayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.sound.TrialSounds.accept(payload));
         registrar.playToClient(TremorDebugPayload.TYPE, TremorDebugPayload.STREAM_CODEC,

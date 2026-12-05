@@ -73,6 +73,10 @@ public final class TremorClient {
         game.addListener(tremor.client.depth.DepthHints::onClientTick);
         game.addListener(tremor.client.hint.BlockHints::onClientTick);
         game.addListener(tremor.client.hollow.parts.PartsTouch::onPlayerTickPost); // the grip's tentacles, door cords
+        game.addListener(tremor.client.hollow.parts.TentacleLooks::onPlayerTickPost); // the strands across the way
+        game.addListener(tremor.client.hollow.parts.TentacleLooks::onInteraction);
+        game.addListener(tremor.client.hollow.parts.HollowWatch::onCameraAngles); // a film's still camera (test only)
+        game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, tremor.client.hollow.parts.HollowWatch::onCameraDistance);
         game.addListener(tremor.client.DebugScramble::onDebugText);
         game.addListener(ClientTremor::onLoggingOut);
         game.addListener(tremor.client.DebugProbeHud::onLoggingOut);

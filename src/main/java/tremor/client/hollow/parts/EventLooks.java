@@ -106,6 +106,11 @@ final class EventLooks {
             }
             case HollowPart.EAR -> ear(level, part, now, cam);
             case HollowPart.PLATE -> trap(level, part, now, cam);
+            case HollowPart.TENTACLE -> {
+                if (!glow) { // nothing of it is lit from within
+                    quads += TentacleLooks.draw(out, shade, level, part, built, now, cam);
+                }
+            }
             default -> {
             }
         }

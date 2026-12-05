@@ -358,6 +358,12 @@ public final class ProbeTool {
                 if (what.startsWith("nestgrab-")) { // a camera standing still a few blocks off for the film of the vine's grab
                     return tremor.client.lair.NestHold.dev(what.substring("nestgrab-".length()));
                 }
+                if (what.startsWith("hollowcam-")) { // a still camera in the hollow for a film of its tentacles
+                    return tremor.client.hollow.parts.HollowWatch.dev(what.substring("hollowcam-".length()));
+                }
+                if (what.startsWith("strand-")) { // a film's look at a strand across the hollow's way
+                    return tremor.client.hollow.parts.TentacleLooks.dev(what.substring("strand-".length()));
+                }
                 if (what.startsWith("nest-")) { // the caves' main nests drawn or not
                     return tremor.client.lair.LairNests.dev(what.substring("nest-".length()));
                 }
