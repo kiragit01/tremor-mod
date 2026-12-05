@@ -149,6 +149,15 @@ public final class MainNests {
         /** The last hit on the body it hangs: when (Long.MIN_VALUE: none), its push the way the body goes (knockback). */
         long swayAt = Long.MIN_VALUE;
         float swayX, swayZ;
+        /**
+         * Kept on its nest's first alone: its tulip as built from its seed, the roots its clients draw
+         * ({@link tremor.core.lair.NestRoots}); whether they stand loose now; each root's state (in the rock, pulled out,
+         * tied) and when it last changed (Long.MIN_VALUE: never).
+         */
+        final tremor.core.lair.TulipShape tulip;
+        boolean loose;
+        final int[] rootState = new int[tremor.core.lair.NestRoots.MOST];
+        final long[] rootAt = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
 
         Nest(LairShape shape, long seed, int cave, int which, Nest first) {
             this.cave = cave;
@@ -156,6 +165,7 @@ public final class MainNests {
             this.first = first == null ? this : first;
             at = first == null ? MainNest.at(shape, cave) : first.at;
             this.seed = MainNest.seed(seed, cave, which);
+            tulip = first == null ? new tremor.core.lair.TulipShape(this.seed) : null;
         }
     }
 
@@ -192,7 +202,7 @@ public final class MainNests {
     /** Each tick of a sleeping lair someone is near: each nest's heart, each strand on as it goes. */
     static void tick(ServerLevel level, Lair lair, WorldLairs.Live live, long now) {
         boolean closing = closing(live);
-        hearts(level, lair, nests(lair, live), now);
+        hearts(level, lair, nests(lair, live), live.phase == WorldLairs.Phase.ASLEEP && !closing, now);
         for (Nest nest : nests(lair, live)) {
             if (nest == null || nest.phase == MainNest.REST) {
                 continue;
@@ -408,8 +418,9 @@ public final class MainNests {
     /**
      * Each tick: each living nest's heart heals while its tulip is shut (not open, nor ajar with a strand out), up to its
      * whole life (more with its anger); a killed one grows back {@link tremor.core.lair.NestHeart#REGROWS} after it died.
+     * Its roots loosen or draw back ({@link #loose}) while its lair sleeps ({@code asleep}).
      */
-    private static void hearts(ServerLevel level, Lair lair, Nest[] nests, long now) {
+    private static void hearts(ServerLevel level, Lair lair, Nest[] nests, boolean asleep, long now) {
         for (int c = 0; c < nests.length; c += MainNest.STRANDS) {
             Nest first = nests[c];
             if (first != null && !first.alive && first.died != Long.MIN_VALUE
@@ -439,6 +450,9 @@ public final class MainNests {
             double heals = open || ajar(nests, c) || first.heart >= most ? 0 : tremor.core.lair.NestHeart.heals(anger);
             first.heart = Math.min(most, first.heart + heals);
             boolean told = (float) heals != first.heartTold;
+            if (loose(level, lair, first, asleep && ajar(nests, c) && anger < tremor.core.lair.NestRoots.CALM, now)) {
+                told = true;
+            }
             if (open != (first.opened != Long.MIN_VALUE)) { // its snakes rise out of the cup as it opens, whole again
                 first.opened = open ? now : Long.MIN_VALUE;
                 if (open) {
@@ -459,6 +473,23 @@ public final class MainNests {
                 tellHeart(level, lair, first, heals, now);
             }
         }
+    }
+
+    // ---- the roots ----
+
+    /**
+     * The roots of the nest of {@code first} loosen ({@code loose}: its tulip ajar, the nest calm and holding nobody, its
+     * lair asleep) or draw back into the rock. Whether that changed (its clients to be told).
+     */
+    private static boolean loose(ServerLevel level, Lair lair, Nest first, boolean loose, long now) {
+        if (loose == first.loose) {
+            return false;
+        }
+        first.loose = loose;
+        Tremor.LOGGER.info("Lair #{}: the roots of cave {}'s main nest {} ({} anger)", lair.id, first.cave + 1,
+                loose ? "loosen, rising out of the rock" : "draw back into the rock", String.format(Locale.ROOT, "%.2f", anger(first, now)));
+        WorldLairs.status(level, loose ? "worldlair: NEST ROOTS LOOSE" : "worldlair: NEST ROOTS IN");
+        return true;
     }
 
     /** The damage type of a snake's strike ({@code data/tremor/damage_type/nest_lash.json}): a shield blocks it. */
@@ -735,6 +766,7 @@ public final class MainNests {
         first.alive = false;
         first.died = now;
         first.heart = 0;
+        first.loose = false;
         lair.nestDied(cave, now);
         WorldLairData.get(level).setDirty();
         first.snakeHits = NestDrag.hits(NestDrag.hits(NestDrag.hits(0, 0, NestDrag.THROUGH), 1, NestDrag.THROUGH), 2, NestDrag.THROUGH);
@@ -782,6 +814,12 @@ public final class MainNests {
         first.heartStruck = Long.MIN_VALUE;
         first.snakeHits = 0;
         first.anger = 0;
+        for (int i = 0; i < tremor.core.lair.NestRoots.MOST; i++) { // its roots grown whole into the rock again
+            if (first.rootState[i] != tremor.core.lair.NestRoots.IN) {
+                first.rootState[i] = tremor.core.lair.NestRoots.IN;
+                first.rootAt[i] = now;
+            }
+        }
         lair.nestDied(first.cave, Long.MIN_VALUE);
         WorldLairData.get(level).setDirty();
         tellHeart(level, lair, first, 0, now);
@@ -814,7 +852,8 @@ public final class MainNests {
         tremor.network.TremorNestHeartPayload told = new tremor.network.TremorNestHeartPayload(-1_000_000 - lair.id,
                 first.cave, (float) (Double.isNaN(first.heart) ? most : first.heart), (float) most, (float) heals, now,
                 first.heartStruck, first.opened, first.snakeHits, first.snakeAt.clone(), first.snakeAim.clone(),
-                first.snakeDodge.clone(), first.snakeReel.clone(), first.snakeCut.clone(), first.died);
+                first.snakeDodge.clone(), first.snakeReel.clone(), first.snakeCut.clone(), first.died, first.loose,
+                first.rootState.clone(), first.rootAt.clone());
         for (ServerPlayer player : level.players()) {
             if (WorldLairs.about(lair, player.getX(), player.getZ(), WorldLairs.STAIN_TRACK)) {
                 PacketDistributor.sendToPlayer(player, told);

@@ -1,0 +1,122 @@
+# Point 1 of briefs/nestroots.md: the roots of a main nest's tulip, known to the server. They loosen only while the tulip
+# stands ajar, the nest calm (anger under 0.3) and holding nobody: they rise a little out of the rock and breathe with
+# it; else they draw back. The nest of cave 1 of the lair of nestdrag-film.txt (558 73 564, four roots: south-west,
+# west, north, south-east). A stone 10 blocks of way off (565 74 561) sends a strand out: the tulip ajar, the roots
+# loosen (a still camera west of it, r_; then the player's own eyes from the east, e_). Six stones by the strand, one a
+# half second: the nest angered past 0.3, the roots draw back while it still stands ajar. The strand back: shut. The
+# player in creative (neither heard nor taken), lit by night vision.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nests-roots.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud off
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd effect give @s minecraft:saturation infinite 0 true
+view first
+cmd tp @s 562.0 73 564.5 facing 558.5 73.2 564.5
+wait 60
+cmd tremor despawn all
+cmd tremor worldlair nest 1 anger 0
+wait 80
+log --- where a still camera may stand: three tries
+probe nestgrab-cam-at-561.6,75.4,565.2,558.5,72.9,564.5
+wait 6
+screenshot try_east
+probe nestgrab-cam-at-555.4,75.2,564.6,558.5,72.9,564.5
+wait 6
+screenshot try_west
+probe nestgrab-cam-at-558.6,75.4,561.4,558.5,72.9,564.5
+wait 6
+screenshot try_north
+cmd effect clear @s minecraft:night_vision
+wait 6
+screenshot try_east_dark_from_west
+cmd effect give @s minecraft:night_vision infinite 0 true
+log --- shut: the roots drawn back into the rock
+probe nestgrab-cam-at-561.6,75.4,565.2,558.5,72.9,564.5
+wait 10
+screenshot r_shut
+log --- a stone 10 blocks of way off: a strand out, the tulip ajar, its roots loosen
+every 2 r_
+cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 200 worldlair: NEST ROOTS LOOSE
+wait 50
+every 0 -
+screenshot r_loose
+probe nestgrab-cam-off
+wait 4
+log --- the player's own eyes, east of it
+every 2 e_
+wait 70
+every 0 -
+screenshot e_loose
+log --- the cave's own dark (no night vision), from the still camera
+probe nestgrab-cam-at-561.6,75.4,565.2,558.5,72.9,564.5
+cmd effect clear @s minecraft:night_vision
+wait 6
+screenshot d_loose
+wait 30
+screenshot d_loose2
+cmd effect give @s minecraft:night_vision infinite 0 true
+log --- six stones by the strand: angered past 0.3, the roots draw back while the tulip stands ajar
+probe nestgrab-cam-at-561.6,75.4,565.2,558.5,72.9,564.5
+wait 4
+every 2 a_
+cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+wait 10
+cmd summon item 566.5 77.5 562.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+wait 10
+cmd summon item 565.5 77.5 562.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+wait 10
+cmd summon item 566.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+wait 10
+cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+wait 10
+cmd summon item 566.5 77.5 562.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+wait 30
+screenshot a_in
+log --- the anger falling back under 0.3 while the strand draws back: loose again
+waitfor 600 worldlair: NEST ROOTS LOOSE
+wait 40
+every 0 -
+screenshot a_loose_again
+cmd kill @e[type=item]
+log --- the strand back: the tulip shut
+waitfor 1500 worldlair: NEST REST
+wait 60
+screenshot r_shut_again
+probe nestgrab-cam-off
+quit

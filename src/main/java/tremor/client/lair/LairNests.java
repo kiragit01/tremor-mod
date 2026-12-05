@@ -85,6 +85,13 @@ public final class LairNests {
         long opened = Long.MIN_VALUE, shutAt = Long.MIN_VALUE;
         /** When its nest died as last told (its first strand's alone; Long.MIN_VALUE: it lives; 0: long ago). */
         long died = Long.MIN_VALUE;
+        /**
+         * Its tulip's roots as last told ({@link tremor.core.lair.NestRoots}; its first strand's alone): whether they stand
+         * loose, each root's state and when that last changed.
+         */
+        boolean loose;
+        final int[] rootState = new int[tremor.core.lair.NestRoots.MOST];
+        final long[] rootAt = new long[tremor.core.lair.NestRoots.MOST];
         int snakeHits;
         final long[] snakeAt = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE}, snakeDodge = {Long.MIN_VALUE, Long.MIN_VALUE,
                 Long.MIN_VALUE}, snakeToFor = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE}, snakeTorn = {Long.MIN_VALUE,
@@ -363,6 +370,9 @@ public final class LairNests {
         }
         first.opened = p.opened();
         first.died = p.died();
+        first.loose = p.loose();
+        System.arraycopy(p.rootState(), 0, first.rootState, 0, first.rootState.length);
+        System.arraycopy(p.rootAt(), 0, first.rootAt, 0, first.rootAt.length);
         first.snakeHits = p.snakeHits();
         System.arraycopy(p.snakeAt(), 0, first.snakeAt, 0, first.snakeAt.length);
         System.arraycopy(p.snakeAim(), 0, first.snakeAim, 0, first.snakeAim.length);

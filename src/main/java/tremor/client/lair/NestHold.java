@@ -821,7 +821,8 @@ public final class NestHold {
             if (w == null) { // a probe put it away since this tick's mode
                 return;
             }
-            double[] at = body != null ? body.at(0, watchY, 0) : new double[]{player.getX(), player.getEyeY(), player.getZ()};
+            double[] at = w.length >= 6 ? new double[]{w[3], w[4], w[5]} // looking at a point of its own (cam-at-x,y,z,tx,ty,tz)
+                    : body != null ? body.at(0, watchY, 0) : new double[]{player.getX(), player.getEyeY(), player.getZ()};
             camAt = new Vec3(w[0], w[1], w[2]);
             double[] look = angles(camAt, at);
             event.setYaw((float) look[0]);
@@ -2084,7 +2085,7 @@ public final class NestHold {
      * {@code probe nestgrab-cam-other}: from now on the view stands still a few blocks aside of the way between the
      * player and the nearest main nest, at a standing player's eyes, looking at the player (as another player there
      * would see them: the body drawn as others see it); {@code cam-at-x,y,z} the same from just there (world);
-     * {@code cam-off} back to the player's own; {@code aim-k} their look
+     * {@code cam-at-x,y,z,tx,ty,tz} from there looking at (tx, ty, tz); {@code cam-off} back to the player's own; {@code aim-k} their look
      * turned to tentacle k; {@code look-yaw,pitch} turned by so much more (degrees), as a mouse would; {@code body-side,nod}
      * turned to so far aside and toward the head (less than none: toward the feet) of the held body's front, as a mouse
      * would, kept there in the body as it moves for 24 ticks or so many more ({@code body-side,nod,ticks}; degrees; the
@@ -2255,9 +2256,12 @@ public final class NestHold {
             turnHold = by.length > 2 ? Integer.parseInt(by[2]) : 24;
             return "probe: the look turned to " + by[0] + ", " + by[1] + " of the body's front";
         }
-        if (what.startsWith("cam-at-")) { // a still camera just there (world), side on to a step
+        if (what.startsWith("cam-at-")) { // a still camera just there (world), side on to a step; looking at a point of its own if given
             String[] at = what.substring(7).split(",");
-            watch = new double[]{Double.parseDouble(at[0]), Double.parseDouble(at[1]), Double.parseDouble(at[2])};
+            watch = new double[at.length >= 6 ? 6 : 3];
+            for (int i = 0; i < watch.length; i++) {
+                watch[i] = Double.parseDouble(at[i]);
+            }
             return "probe: the film watched from " + what.substring(7);
         }
         if (!what.equals("cam-other") && !what.equals("cam-near")) {
