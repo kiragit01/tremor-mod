@@ -66,6 +66,8 @@ public final class MainNests {
     static final double SAME = 1.5;
     /** It is told now and then while out, for whoever comes near (ticks). */
     static final int TELL_EVERY = 40;
+    /** A strand out looks this often whether the ground under its way is as it was ({@link #relay}). */
+    static final int RELAY_EVERY = 4;
     /** Cut, it hears nothing for this long (ticks): the vine it gave falling by it sends it out no more. */
     static final int CUT_DEAF = 60;
     /**
@@ -243,6 +245,10 @@ public final class MainNests {
                 }
                 continue;
             }
+            if ((nest.phase == MainNest.OUT || nest.phase == MainNest.LIE || nest.phase == MainNest.BACK)
+                    && (now + nest.which) % RELAY_EVERY == 0) {
+                relay(level, lair, live, nest, now);
+            }
             switch (nest.phase) {
                 case MainNest.OUT -> {
                     nest.tip = Math.min(nest.way.length(), nest.tip + nest.rate * MainNest.crept(nest.seed, now, now + 1, nest.feels));
@@ -278,6 +284,37 @@ public final class MainNests {
             if (nest.phase != MainNest.REST && (now - nest.since) % TELL_EVERY == TELL_EVERY - 1) {
                 tell(level, lair, nest, now);
             }
+        }
+    }
+
+    /**
+     * Whether the ground under the way of {@code nest}'s strand (out, lying or drawing back) is as it was
+     * ({@link NestStrand.Way#holds}): a block broken under it or put on it since, its way is laid anew over the ground as
+     * it is now, from the sounds it was sent to (as each client lays it); its tip no farther along it than where the new
+     * way parts from the old (its clients let the rest wither), and it creeps on from there to its new end. The owner,
+     * 2026-12-05, on a strand creeping on torn over a hole: «возможно ли чтоб он попробовал доползти до места где
+     * оборвался чтоб продолжить путь потом?».
+     */
+    private static void relay(ServerLevel level, Lair lair, WorldLairs.Live live, Nest nest, long now) {
+        if (nest.way == null || nest.legs.isEmpty() || nest.way.holds(NestGround.of(level, live.shape, lair.x, lair.y, lair.z))) {
+            return;
+        }
+        long began = System.nanoTime();
+        NestStrand.Way old = nest.way;
+        nest.way = MainNest.way(NestGround.of(level, live.shape, lair.x, lair.y, lair.z), nest.at, legs(nest), nest.seed,
+                MainNest.avoid(nest.at, others(live.nests, nest)));
+        double was = old.length(), keep = NestStrand.Way.same(old, nest.way);
+        nest.tip = Math.min(nest.tip, Math.min(keep, nest.way.length())); // back to where the ways part, on from there
+        Tremor.LOGGER.info("Lair #{}: the ground under strand {} of cave {}'s main nest changed: its way laid anew, {} blocks (it was {}), "
+                        + "the same for {}, its tip {} along ({} ms)", lair.id, nest.which + 1, nest.cave + 1,
+                String.format(Locale.ROOT, "%.1f", nest.way.length()), String.format(Locale.ROOT, "%.1f", was),
+                String.format(Locale.ROOT, "%.1f", keep), String.format(Locale.ROOT, "%.1f", nest.tip),
+                String.format(Locale.ROOT, "%.2f", (System.nanoTime() - began) / 1e6));
+        WorldLairs.status(level, "worldlair: NEST STRAND LAID ANEW");
+        if (nest.phase == MainNest.LIE && nest.tip < nest.way.length() - 0.05) {
+            phase(level, lair, nest, MainNest.OUT, now); // on to its new end: down into the hole and out, over the block
+        } else {
+            tell(level, lair, nest, now);
         }
     }
 
@@ -1338,7 +1375,8 @@ public final class MainNests {
             if (player != null) {
                 first.noticed.put(player.getUUID(), now); // it has noticed them: no quiet stroke of theirs for a while
             }
-            int[] to = target(live.shape, source.x() - lair.x, source.y() - lair.y, source.z() - lair.z);
+            tremor.core.path.PathMap.Cells ground = NestGround.of(level, live.shape, lair.x, lair.y, lair.z);
+            int[] to = target(ground, live.shape, source.x() - lair.x, source.y() - lair.y, source.z() - lair.z);
             Nest nest = sent(nests, c, to, now);
             if (nest == null || nest.legs.size() >= MainNest.LEGS) {
                 continue;
@@ -1359,7 +1397,7 @@ public final class MainNests {
             nest.legs.add(new int[]{to[0], to[1], to[2], from, (int) Math.floor(10 * MainNest.grown(nest.cut, nest.cutAt, now)),
                     (int) Math.round(100 * anger)});
             long began = System.nanoTime();
-            nest.way = MainNest.leg(nest.way, live.shape::air, nest.at, legs(nest), nest.legs.size() - 1, nest.seed,
+            nest.way = MainNest.leg(nest.way, ground, nest.at, legs(nest), nest.legs.size() - 1, nest.seed,
                     MainNest.avoid(nest.at, others(nests, nest)));
             double ms = (System.nanoTime() - began) / 1e6;
             phase(level, lair, nest, MainNest.OUT, now);
@@ -1407,9 +1445,22 @@ public final class MainNests {
         return out;
     }
 
-    /** The open cell over the floor where a sound at {@code x, y, z} (from the mouth) is, for a strand to go to. */
-    static int[] target(LairShape shape, double x, double y, double z) {
+    /**
+     * The open cell over the floor where a sound at {@code x, y, z} (from the mouth) is, for a strand to go to: on the
+     * {@code ground} really there (on top of a player's pillar, in a hole dug), the lair's carved floor near it if none.
+     */
+    static int[] target(tremor.core.path.PathMap.Cells ground, LairShape shape, double x, double y, double z) {
         int cx = (int) Math.floor(x), cy = (int) Math.floor(y), cz = (int) Math.floor(z);
+        for (int up = 0; up < 2 && !ground.open(cx, cy, cz); up++) {
+            cy++; // heard in a block: on its top
+        }
+        int y0 = cy;
+        for (int i = 0; i < 8 && ground.open(cx, y0 - 1, cz); i++) {
+            y0--;
+        }
+        if (ground.open(cx, y0, cz) && !ground.open(cx, y0 - 1, cz)) {
+            return new int[]{cx, y0, cz};
+        }
         int floor = shape.floorNear(cx, cy, cz);
         return new int[]{cx, floor == Integer.MIN_VALUE ? cy : floor, cz};
     }

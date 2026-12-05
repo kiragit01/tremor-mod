@@ -138,6 +138,10 @@ public final class LairNests {
          */
         final java.util.ArrayDeque<double[]> sways = new java.util.ArrayDeque<>();
         long swayTold = Long.MIN_VALUE;
+        /** When the ground under its way was last looked at ({@link #relay}); its part shed then, withering from {@code shedFrom} to {@code shedTo}. */
+        long checked;
+        Strand shed;
+        double shedFrom, shedTo, shedAt;
 
         Nest(LairShape shape, long lairSeed, int cave, int which, Nest first) {
             this.cave = cave;
@@ -243,7 +247,7 @@ public final class LairNests {
      * they lie now ({@link MainNest#avoid}) and off its own way so far ({@link MainNest#leg}); only the one added since it
      * was last told, if that is all that changed.
      */
-    private static NestStrand.Way way(WorldLairClient.Known known, Nest[] nests, Nest nest, int[] legs) {
+    private static NestStrand.Way way(WorldLairClient.Known known, Nest[] nests, Nest nest, int[] legs, boolean whole) {
         if (legs.length == 0) {
             return null;
         }
@@ -255,16 +259,49 @@ public final class LairNests {
             }
         }
         int n = legs.length / MainNest.LEG;
-        boolean on = nest.way != null && nest.legs.length == legs.length - MainNest.LEG
+        boolean on = !whole && nest.way != null && nest.legs.length == legs.length - MainNest.LEG
                 && java.util.Arrays.equals(nest.legs, 0, nest.legs.length, legs, 0, nest.legs.length);
         // shortcut: told of it late (come near while it was out), its earlier legs keep off the others as they lie now,
         // not as they lay when it was sent there; exact again once it has rested.
         java.util.Set<Long> avoid = MainNest.avoid(nest.at, others);
         NestStrand.Way way = on ? nest.way : null;
+        tremor.core.path.PathMap.Cells ground = tremor.lair.NestGround.of(known.level, known.shape(), known.x, known.y, known.z);
         for (int i = on ? n - 1 : 0; i < n; i++) {
-            way = MainNest.leg(way, known.shape()::air, nest.at, legs, i, nest.seed, avoid);
+            way = MainNest.leg(way, ground, nest.at, legs, i, nest.seed, avoid);
         }
         return way;
+    }
+
+    /**
+     * Every few ticks it is drawn, whether the ground under {@code nest}'s way (out, lying or drawing back) is as it was:
+     * a block broken under it or put on it since, its way laid anew from the sounds it was sent to, over the ground as it
+     * is now, as the server lays it ({@code tremor.lair.MainNests#relay}).
+     */
+    private static void relay(WorldLairClient.Known known, Nest[] nests, Nest nest, long now) {
+        if (nest.way == null || nest.phase == MainNest.HOLD || nest.phase == MainNest.CLING || now - nest.checked < 4) {
+            return;
+        }
+        nest.checked = now;
+        if (nest.way.holds(tremor.lair.NestGround.of(known.level, known.shape(), known.x, known.y, known.z))) {
+            return;
+        }
+        NestStrand.Way old = nest.way;
+        Strand was = nest.strand;
+        double tip = nest.phase == MainNest.OUT && nest.legs.length >= MainNest.LEG
+                ? Math.max(0, nest.tip + nest.rate * MainNest.crept(nest.seed, nest.told, now, MainNest.feels(nest.legs[nest.legs.length - 1] / 100.0)))
+                : Math.max(0, nest.tip + nest.rate * Math.max(0, now - nest.told));
+        nest.way = way(known, nests, nest, nest.legs, true);
+        nest.strand = nest.way == null || nest.way.size() < 2 ? null
+                : new Strand(nest.way.ink(tremor.core.math.SeedMix.of(nest.seed, 0x1C4)));
+        double keep = nest.way == null ? 0 : NestStrand.Way.same(old, nest.way);
+        if (was != null && keep < Math.min(tip, old.length())) { // its part past where the ways part withers, the tip creeps on from there
+            nest.shed = was;
+            nest.shedFrom = keep;
+            nest.shedTo = Math.min(tip, old.length());
+            nest.shedAt = now;
+            nest.tip = keep;
+            nest.told = now;
+        }
     }
 
     /** The main nests of {@code known} if this client has worked them out (null: not yet). */
@@ -290,7 +327,7 @@ public final class LairNests {
             return;
         }
         if (!java.util.Arrays.equals(nest.legs, p.legs())) {
-            nest.way = way(known, nests, nest, p.legs());
+            nest.way = way(known, nests, nest, p.legs(), false);
             nest.legs = p.legs();
             nest.strand = nest.way == null || nest.way.size() < 2 ? null
                     : new Strand(nest.way.ink(tremor.core.math.SeedMix.of(nest.seed, 0x1C4)));
@@ -313,7 +350,8 @@ public final class LairNests {
         NestHold.told(known, nest, p.held(), p.phase());
         if (p.phase() == MainNest.HOLD && p.holdAt() != nest.holdAt && nest.way != null) {
             nest.drag = new tremor.core.lair.NestDrag(p.tip(), p.hang()); // where the server hangs them, apart from the others
-            nest.haul = new tremor.core.lair.NestHaul.Weight(nest.way, known.shape()::air, nest.drag,
+            nest.haul = new tremor.core.lair.NestHaul.Weight(nest.way,
+                    tremor.lair.NestGround.of(known.level, known.shape(), known.x, known.y, known.z), nest.drag,
                     tremor.core.math.SeedMix.of(nest.seed, p.holdAt()));
             nest.hits = 0;
             java.util.Arrays.fill(nest.cutSeen, -1);
@@ -499,6 +537,7 @@ public final class LairNests {
                     }
                 }
                 // Its strand and whoever it holds may lie out of sight of the clump (the camera on them alone).
+                relay(known, all, nest, (long) now);
                 quads += strand(out, level, known, nest, cam, fleshTex, pos, now);
                 quads += NestHold.draw(out, pose, level, known, nest, cam, now);
                 if (nest.which == 0 && far <= FAR) {
@@ -575,6 +614,14 @@ public final class LairNests {
                     : Math.max(0, nest.tip + nest.rate * Math.max(0, now - nest.told));
             n += texels(out, level, known, nest.strand, Double.NEGATIVE_INFINITY, tip, cam, sprite, pos);
         }
+        if (nest.shed != null) { // laid anew over changed ground: its old part past where the ways part withers as a cut one
+            double front = nest.shedFrom + DIE * (now - nest.shedAt);
+            if (front > nest.shedTo + WITHER) {
+                nest.shed = null;
+            } else {
+                n += texels(out, level, known, nest.shed, front, nest.shedTo, cam, sprite, pos);
+            }
+        }
         if (nest.dying != null) {
             double front = nest.cut + DIE * (now - nest.cutAt);
             if (front > nest.cutEnd + WITHER) {
@@ -606,11 +653,11 @@ public final class LairNests {
                     || far > STRANDS_FAR * STRANDS_FAR) {
                 continue;
             }
-            // Laid on the lair's own rock as it was carved: where a player has broken that block (nothing holds it, a
-            // hole under it) or put one on it (no room), none of it is there, as vine on a block broken or covered.
-            if (held && (level.getBlockState(pos.set(wx, wy, wz)).getCollisionShape(level, pos).isEmpty()
-                    || !level.getBlockState(pos.set(wx + WebTexels.DX[side], wy + WebTexels.DY[side], wz + WebTexels.DZ[side]))
-                    .getCollisionShape(level, pos).isEmpty())) {
+            // Laid on the ground as it was: where a block it lies on has gone since (nothing holds it) or one has been
+            // put on it (no room), none of it is there till it is laid anew a moment on (relay), as vine on a block
+            // broken or covered.
+            if (held && (tremor.lair.NestGround.open(level, pos.set(wx, wy, wz))
+                    || !tremor.lair.NestGround.open(level, pos.set(wx + WebTexels.DX[side], wy + WebTexels.DY[side], wz + WebTexels.DZ[side])))) {
                 continue;
             }
             pos.set(wx + WebTexels.DX[side], wy + WebTexels.DY[side], wz + WebTexels.DZ[side]);

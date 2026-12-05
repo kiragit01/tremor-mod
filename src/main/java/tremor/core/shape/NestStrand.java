@@ -13,10 +13,13 @@ import tremor.core.path.PathMap;
  * The strands of a lair cave's main nest ({@code tremor.core.lair.MainNest}): the lair's own vine, thin ragged pixel
  * strands lying on the faces of the rock as the placed vine's do ({@link VineTendrils}, inked texel by texel on each
  * face's grid), thick by the nest and thinning out. At rest a few curl round it on the floor ({@link #curls}). One creeps
- * toward a sound ({@link Way}): over the floor, up and over steps, round corners, down off ledges, never through a
- * block, along the cells a walker would take there (a search over the floor's cells, {@link #cells}) but wandering off
- * them as a living thing does. Its way is worked out the same on the server (where it is, what a cut takes) and on the
- * clients (what they draw), from the lair's shape alone. Plain Java.
+ * toward a sound ({@link Way}): over the floor, up and over steps, up walls and pillars, round corners, down off ledges
+ * and into holes, never through a block nor over air, along the cells a walker would take there (a search over the
+ * floor's cells, {@link #cells}) but wandering off them as a living thing does. Its way is worked out the same on the
+ * server (where it is, what a cut takes) and on the clients (what they draw), over the blocks really there (what a
+ * player broke or put there too), and laid anew when a block it lies on or by changes ({@link Way#holds}). The owner,
+ * 2026-12-05, on a strand floating over a hole dug under it: «а не прогибается под окружение?», «а ползти по нему не
+ * может?» (over a player's blocks): «да». Plain Java.
  */
 public final class NestStrand {
     /** A strand's step over the faces (blocks): half a texel, as the placed vine's. */
@@ -36,6 +39,12 @@ public final class NestStrand {
     static final int REACH = 26, CELLS = 6000;
     /** A cell of its way is passed once the strand is this near it (blocks, across). */
     static final double PASSED = 0.7;
+    /**
+     * Up a wall it climbs this high at most (blocks: a pillar a player stands on, the far side of a hole dug in its way),
+     * and down one this deep; a step of one block up and of three down are a walker's, the rest {@link #CLIMB_COST} more
+     * a block, so it keeps to the floor where that is not much farther.
+     */
+    static final int CLIMB_MOST = 8, DROP_MOST = 8;
 
     private NestStrand() {
     }
@@ -58,9 +67,44 @@ public final class NestStrand {
             return at.size();
         }
 
+        /**
+         * Whether the ground it was laid on is as it was: every face it lies on still a block's, the room over each still
+         * open. A block broken under it or put on it since (by {@code open} as the ground is now): it is to be laid anew.
+         */
+        public boolean holds(PathMap.Cells open) {
+            VineTendrils.Walker last = null;
+            for (VineTendrils.Walker w : at) {
+                if (last != null && w.bx == last.bx && w.by == last.by && w.bz == last.bz && w.side == last.side) {
+                    continue; // the face just looked at
+                }
+                last = w;
+                if (open.open(w.bx, w.by, w.bz) || !open.open(w.bx + WebTexels.DX[w.side], w.by + WebTexels.DY[w.side],
+                        w.bz + WebTexels.DZ[w.side])) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         /** Blocks of way from the nest to its end. */
         public double length() {
             return (at.size() - 1) * STEP;
+        }
+
+        /**
+         * How far (blocks) ways {@code a} and {@code b} lie the same from the nest: where a way laid anew over changed
+         * ground parts from the one it was ({@link #holds}).
+         */
+        public static double same(Way a, Way b) {
+            int n = Math.min(a.at.size(), b.at.size()), i = 0;
+            for (; i < n; i++) {
+                VineTendrils.Walker v = a.at.get(i), w = b.at.get(i);
+                if (v.bx != w.bx || v.by != w.by || v.bz != w.bz || v.side != w.side || Math.abs(v.px - w.px) > 1e-6
+                        || Math.abs(v.py - w.py) > 1e-6 || Math.abs(v.pz - w.pz) > 1e-6) {
+                    break;
+                }
+            }
+            return Math.max(0, i - 1) * STEP;
         }
 
         /** The sample at {@code arc} blocks along it (clamped to it). */
@@ -318,18 +362,18 @@ public final class NestStrand {
         return new double[]{tx, c[1], tz};
     }
 
-    /** The open cell a strand lying by the open cell {@code x, y, z} stands in: down onto the floor under it (4 at most). */
+    /** The open cell a strand lying by the open cell {@code x, y, z} stands in: down onto the floor under it ({@link #DROP_MOST} at most). */
     static int[] stand(PathMap.Cells open, int x, int y, int z) {
-        for (int i = 0; i < 4 && open.open(x, y - 1, z); i++) {
+        for (int i = 0; i < DROP_MOST && open.open(x, y - 1, z); i++) {
             y--;
         }
         return new int[]{x, y, z};
     }
 
     /**
-     * The cells over the floor from {@code from} to {@code to} (both open cells over a floor) as a walker goes: to a
-     * side, a block up or down to 3 down off a ledge; the nearest it can get to {@code to} if it cannot get there.
-     * {@code from} first.
+     * The cells over the floor from {@code from} to {@code to} (both open cells over a floor) as a strand creeps: to a
+     * side, up a wall to its top ({@link #CLIMB_MOST} at most, room over it) or down off a ledge ({@link #DROP_MOST} at
+     * most); the nearest it can get to {@code to} if it cannot get there. {@code from} first.
      */
     public static List<int[]> cells(PathMap.Cells open, int[] from, int[] to) {
         return cells(open, from, to, java.util.Set.of());
@@ -368,24 +412,30 @@ public final class NestStrand {
                 if (Math.abs(x - from[0]) > REACH || Math.abs(z - from[2]) > REACH) {
                     continue;
                 }
-                if (open.open(x, c[1] + 1, z) && !open.open(x, c[1], z) && open.open(c[0], c[1] + 1, c[2])) {
-                    y = c[1] + 1; // a step up
-                } else if (open.open(x, c[1], z)) {
+                if (!open.open(x, c[1], z)) { // a step or a wall: up its face to its top, the room before it open all the way
+                    int h = 1;
+                    while (h <= CLIMB_MOST && !open.open(x, c[1] + h, z) && open.open(c[0], c[1] + h, c[2])) {
+                        h++;
+                    }
+                    if (h > CLIMB_MOST || !open.open(x, c[1] + h, z) || !open.open(c[0], c[1] + h, c[2])) {
+                        continue; // too high, or no room to come over its top
+                    }
+                    y = c[1] + h;
+                } else {
                     y = c[1];
-                    for (int i = 0; i < 3 && open.open(x, y - 1, z); i++) {
+                    for (int i = 0; i < DROP_MOST && open.open(x, y - 1, z); i++) {
                         y--; // down off a ledge
                     }
                     if (open.open(x, y - 1, z)) {
                         continue; // deeper than that: not by this way
                     }
-                } else {
-                    continue; // a wall
                 }
                 int[] n = {x, y, z};
                 if (avoid.contains(key(n))) {
                     continue; // another strand lies there
                 }
-                long cost = head[1] + (y == c[1] ? LEVEL : LEVEL + STEP_COST * Math.abs(y - c[1]));
+                int dy = Math.abs(y - c[1]), easy = y > c[1] ? 1 : 3; // a walker's step up, and down off a ledge
+                long cost = head[1] + LEVEL + STEP_COST * dy + CLIMB_COST * Math.max(0, dy - easy);
                 long[] was = came.get(key(n));
                 if (was == null || cost < was[1]) {
                     came.put(key(n), new long[]{head[0], cost});
@@ -400,8 +450,11 @@ public final class NestStrand {
         return way;
     }
 
-    /** A step to a side costs so much on the walker's way, and so much more for each block up or down: it keeps to level floor. */
-    static final long LEVEL = 2, STEP_COST = 1;
+    /**
+     * A step to a side costs so much on the walker's way, and so much more for each block up or down: it keeps to level
+     * floor; each block of a climb past a walker's step (or a drop past three) so much more again.
+     */
+    static final long LEVEL = 2, STEP_COST = 1, CLIMB_COST = 2;
 
     private static double far(int[] a, int[] b) {
         double dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
