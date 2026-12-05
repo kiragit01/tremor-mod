@@ -1,7 +1,9 @@
 # Point 8 of briefs/nestfollow.md: the game's tool wear on the nest's strokes, as on a mob. The nest of cave 1 of the
 # lair of nestdrag-film.txt: a stone at the player's feet east of it, taken and hung outside its open cup; hung, with an
-# iron sword (250 uses), three strokes at its heart, then one at a tentacle above, then one at a snake: each wears the
-# sword one use (the report's SYSTEM lines: the sword's damage after each). Resistance: no harm.
+# iron sword (250 uses), three strokes at its heart (its tulip open 20 ticks after it hangs them), then one at a tentacle
+# above, then one at a snake: each stroke that lands wears the sword one use, one a snake dodges none (the report's
+# SYSTEM lines: the sword's damage after each). Resistance: no harm. It arrives in creative
+# (the nest neither hears nor takes a creative player), so its landing is not heard and the stone is what calls the nest.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nests-wear.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
@@ -46,8 +48,10 @@ cmd effect give @s minecraft:saturation infinite 0 true
 cmd clear @s
 cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
 view first
+cmd gamemode creative
 cmd tp @s 564.5 74 564.5 facing 558.5 74.5 564.5
 wait 60
+cmd gamemode survival
 cmd tremor despawn all
 cmd gamerule sendCommandFeedback true
 cmd data get entity @s SelectedItem
@@ -56,6 +60,7 @@ cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraf
 waitfor 400 worldlair: NEST HOLD
 cmd kill @e[type=item]
 waitfor 600 worldlair: NEST HUNG
+wait 30
 log --- three strokes at its heart
 probe nestgrab-aim-heart
 wait 14
