@@ -44,9 +44,14 @@ public final class DepthSight {
         return true;
     }
 
-    /** Whether the beam lights any cell a bar fills (the middle of the cell in the cone, the line to it clear). */
+    /**
+     * Whether the beam lights a bar: any cell it fills, or any cell of the crossing it shuts, empty or not (the middle of
+     * the cell in the cone, the line to it clear).
+     */
     public static boolean lights(Map<Long, Integer> cells, DepthBar bar, double[] eye, double[] look) {
-        for (long c : bar.filled()) {
+        java.util.Set<Long> all = new java.util.LinkedHashSet<>(bar.passage());
+        all.addAll(bar.filled());
+        for (long c : all) {
             double[] at = middle(c);
             if (inBeam(eye, look, at, REACH + EDGE) && clear(cells, eye, at)) {
                 return true;
