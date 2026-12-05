@@ -88,7 +88,8 @@ public final class LairNests {
         int snakeHits;
         final long[] snakeAt = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE}, snakeDodge = {Long.MIN_VALUE, Long.MIN_VALUE,
                 Long.MIN_VALUE}, snakeToFor = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE}, snakeTorn = {Long.MIN_VALUE,
-                Long.MIN_VALUE, Long.MIN_VALUE};
+                Long.MIN_VALUE, Long.MIN_VALUE}, snakeReel = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE},
+                snakeCut = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
         final int[] snakeAim = {-1, -1, -1};
         final double[][] snakeTo = new double[3][];
         final double[] snakeFace = {Double.NaN, Double.NaN, Double.NaN}, snakeFaceAt = new double[3], snakeHitSeen = {-1, -1, -1};
@@ -356,6 +357,8 @@ public final class LairNests {
         System.arraycopy(p.snakeAt(), 0, first.snakeAt, 0, first.snakeAt.length);
         System.arraycopy(p.snakeAim(), 0, first.snakeAim, 0, first.snakeAim.length);
         System.arraycopy(p.snakeDodge(), 0, first.snakeDodge, 0, first.snakeDodge.length);
+        System.arraycopy(p.snakeReel(), 0, first.snakeReel, 0, first.snakeReel.length);
+        System.arraycopy(p.snakeCut(), 0, first.snakeCut, 0, first.snakeCut.length);
     }
 
     /** The tulip keeps the player off as far as its petals reach ({@link NestTulip.State#reach}) and this high (as {@link GripTouch}). */

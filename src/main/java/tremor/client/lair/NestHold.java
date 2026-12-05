@@ -1107,7 +1107,7 @@ public final class NestHold {
                     // Its snakes, by anyone.
                     double[] snake = NestSnakes.aim(mc.level, known, nest, eye, look, reach, now);
                     if (snake != null && (best == null || snake[1] < best.distance)) {
-                        best = new Aim(known, nest, NestDrag.SNAKE + (int) snake[0], snake[1], 0);
+                        best = new Aim(known, nest, NestDrag.SNAKE + (int) snake[0], snake[1], snake[2]); // at: its head
                     }
                 }
                 if (nest != null && nest.phase == MainNest.CLING && nest.way != null && mc.level.getEntity(nest.held) != null) {
@@ -2161,7 +2161,7 @@ public final class NestHold {
             turnHold = 6;
             return "probe: the look turned to " + best.getName().getString();
         }
-        if (what.startsWith("aim-snake")) { // the look turned to snake n of the nearest open tulip (aim-snake: the one striking, else the first up; aim-snake-near: the nearest)
+        if (what.startsWith("aim-snake")) { // the look turned to snake n of the nearest open tulip (aim-snake: the one striking, else the first up; aim-snake-near: the nearest; aim-snake-reel: the one parried)
             double now = mc.level.getGameTime();
             for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
                 LairNests.Nest[] nests = LairNests.cached(known);
@@ -2171,7 +2171,13 @@ public final class NestHold {
                         continue;
                     }
                     String which = what.length() > 10 ? what.substring(10) : "";
-                    int pick = which.isEmpty() || which.equals("near") ? -1 : Integer.parseInt(which);
+                    int pick = which.isEmpty() || which.equals("near") || which.equals("reel") ? -1 : Integer.parseInt(which);
+                    for (int i = 0; which.equals("reel") && i < tremor.core.lair.NestSnake.SNAKES; i++) {
+                        if (!NestSnakes.cut(first, i) && first.snakeReel[i] != Long.MIN_VALUE
+                                && now - first.snakeReel[i] < tremor.core.lair.NestSnake.REELS) {
+                            pick = i; // the one parried, reeling
+                        }
+                    }
                     double nearest = Double.MAX_VALUE;
                     for (int i = 0; which.equals("near") && i < tremor.core.lair.NestSnake.SNAKES; i++) {
                         List<double[]> lumps = NestSnakes.cut(first, i) ? List.of() : NestSnakes.lumps(mc.level, known, first, i, now);

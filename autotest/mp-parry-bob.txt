@@ -1,0 +1,71 @@
+# Point 6, Bob (tools/mp-test.sh mp-parry-alice.txt mp-parry-bob.txt): in survival with an iron sword and a shield in
+# his off hand (resistance: no harm; the nest deaf while he is by it, so no strand takes him), 2.5 blocks west of the
+# nest once Alice hangs (b_, his eyes, every 2 ticks): he strikes its heart, so its snakes strike at him too; when one
+# rears back, its head lit, he strikes that head: parried, it reels; two more strokes at it while it reels cut it through.
+# Then he raises his shield till a strike lands on it.
+cmd tremor status on
+waitchunks
+wait 1200
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd clear @s
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+cmd item replace entity @s weapon.offhand with minecraft:shield
+cmd gamemode creative
+cmd tp @s 556.0 73 564.5 facing 558.5 74.6 564.5
+wait 20
+waitchunks
+view first
+hud off
+cmd say MARK bob-ready
+waitfor 3000 MARK alice-hung
+cmd tremor worldlair nest 1 deaf 6000
+cmd gamemode survival
+cmd tp @s 556.0 73 564.5 facing 558.5 74.6 564.5
+cmd kill @e[type=tremor:mini_tremor]
+every 2 b_
+wait 30
+log --- he strikes the heart: its snakes strike at him too
+probe nestgrab-aim-heart
+wait 6
+hold attack 1
+log --- a snake rears back, its head lit: he strikes its head
+cmd kill @e[type=tremor:mini_tremor]
+waitfor 400 worldlair: NEST SNAKE REARS
+probe nestgrab-aim-snake
+wait 3
+hold attack 1
+wait 8
+log --- it reels: two more strokes at it cut it through
+probe nestgrab-aim-snake-reel
+wait 5
+hold attack 1
+wait 8
+probe nestgrab-aim-snake-reel
+wait 5
+hold attack 1
+wait 40
+every 0 b_
+cmd say MARK bob-cut
+every 4 c_
+waitfor 600 worldlair: NEST SNAKE GROWS BACK
+wait 40
+every 0 c_
+log --- he strikes the heart again (its snakes strike at him for 10 s), then holds his shield up
+cmd kill @e[type=tremor:mini_tremor]
+cmd tp @s 556.0 73 564.5 facing 558.5 74.6 564.5
+wait 4
+probe nestgrab-aim-heart
+wait 6
+hold attack 1
+wait 4
+every 2 s_
+hold use 160
+every 0 s_
+cmd say MARK bob-shield
+waitfor 3000 MARK alice-done
+screenshot b_end
+cmd gamemode creative
+wait 40
+quit

@@ -133,7 +133,8 @@ public final class MainNests {
         long died = Long.MIN_VALUE;
         int snakeHits;
         final long[] snakeAt = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE}, snakeNext = new long[3],
-                snakeDodge = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
+                snakeDodge = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE},
+                snakeReel = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE}, snakeCut = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
         final int[] snakeAim = {-1, -1, -1};
         final net.minecraft.world.phys.Vec3[] snakeTo = new net.minecraft.world.phys.Vec3[3];
         final java.util.Map<UUID, Long> provoked = new java.util.HashMap<>();
@@ -444,6 +445,8 @@ public final class MainNests {
                     first.snakeHits = 0;
                     for (int i = 0; i < tremor.core.lair.NestSnake.SNAKES; i++) {
                         first.snakeAt[i] = Long.MIN_VALUE;
+                        first.snakeReel[i] = Long.MIN_VALUE;
+                        first.snakeCut[i] = Long.MIN_VALUE;
                         first.snakeNext[i] = now + tremor.core.lair.NestSnake.RISE + 15L * i + level.random.nextInt(20);
                     }
                 }
@@ -499,7 +502,16 @@ public final class MainNests {
         double anger = anger(first, now);
         for (int i = 0; i < tremor.core.lair.NestSnake.SNAKES; i++) {
             if (NestDrag.hits(first.snakeHits, i) >= NestDrag.THROUGH) {
-                continue; // cut through
+                if (first.snakeCut[i] != Long.MIN_VALUE && now - first.snakeCut[i] >= tremor.core.lair.NestSnake.REGROW) {
+                    first.snakeHits = NestDrag.hits(first.snakeHits, i, 0); // grown back out of the cup: whole again
+                    first.snakeCut[i] = Long.MIN_VALUE;
+                    first.snakeAt[i] = Long.MIN_VALUE;
+                    first.snakeNext[i] = now + tremor.core.lair.NestSnake.REST / 2 + level.random.nextInt(20);
+                    changed = true;
+                    Tremor.LOGGER.info("Lair #{}: snake {} of cave {}'s main nest has grown back", lair.id, i + 1, first.cave + 1);
+                    WorldLairs.status(level, "worldlair: NEST SNAKE GROWS BACK");
+                }
+                continue; // cut through (growing back)
             }
             net.minecraft.world.phys.Vec3 root = snakeRoot(lair, first, i);
             if (first.snakeAt[i] != Long.MIN_VALUE) {
@@ -547,6 +559,7 @@ public final class MainNests {
                 level.playSound(null, root.x, root.y + 1.2, root.z, tremor.sound.TremorSounds.CRAWLER_CRACKLE.get(),
                         SoundSource.HOSTILE, 0.6F, 1.5F + 0.2F * level.random.nextFloat());
                 changed = true;
+                WorldLairs.status(level, "worldlair: NEST SNAKE REARS"); // its tell begins: its head lit (a parry's moment)
             } else {
                 first.snakeNext[i] = now + 10; // nobody to strike: it looks again in a moment
             }
@@ -588,7 +601,8 @@ public final class MainNests {
      * ago; idle, it dodges now and then ({@link tremor.core.lair.NestSnake#DODGE}); else shears, a sword or an axe cut it
      * through in three strikes, anything else in eight ({@link NestDrag#strike}).
      */
-    private static void snakeStruck(ServerLevel level, Lair lair, WorldLairs.Live live, int cave, int i, ServerPlayer player, long now) {
+    private static void snakeStruck(ServerLevel level, Lair lair, WorldLairs.Live live, int cave, int i, ServerPlayer player, long now,
+                                    boolean head) {
         Nest first = live.nests[cave * MainNest.STRANDS];
         net.minecraft.world.phys.Vec3 root = snakeRoot(lair, first, i);
         if (!first.alive || first.opened == Long.MIN_VALUE || i < 0 || i >= tremor.core.lair.NestSnake.SNAKES
@@ -599,7 +613,16 @@ public final class MainNests {
         }
         first.struckAt.put(player.getUUID(), now);
         first.provoked.put(player.getUUID(), now);
-        if (!tremor.core.lair.NestSnake.striking(first.snakeAt[i], now) && (first.snakeDodge[i] == Long.MIN_VALUE
+        boolean parry = head && tremor.core.lair.NestSnake.parries(first.snakeAt[i], now);
+        if (parry) { // its lit head struck in its tell: its strike broken, it reels back, no dodge for a while
+            first.snakeAt[i] = Long.MIN_VALUE;
+            first.snakeReel[i] = now;
+            first.snakeNext[i] = now + tremor.core.lair.NestSnake.REELS + level.random.nextInt(tremor.core.lair.NestSnake.REST_MORE + 1);
+            Tremor.LOGGER.info("Lair #{}: {} parries snake {} of cave {}'s main nest: its strike broken, it reels back",
+                    lair.id, player.getGameProfile().getName(), i + 1, cave + 1);
+            WorldLairs.status(level, "worldlair: NEST SNAKE PARRIED");
+        } else if (!tremor.core.lair.NestSnake.striking(first.snakeAt[i], now) && tremor.core.lair.NestSnake.steady(first.snakeReel[i], now)
+                && (first.snakeDodge[i] == Long.MIN_VALUE
                 || now - first.snakeDodge[i] >= tremor.core.lair.NestSnake.DODGE_AGAIN) && level.random.nextDouble() < tremor.core.lair.NestSnake.DODGE) {
             first.snakeDodge[i] = now;
             tellHeart(level, lair, first, first.heartTold, now);
@@ -613,6 +636,10 @@ public final class MainNests {
                 || hand.is(net.minecraft.tags.ItemTags.AXES);
         int hits = NestDrag.strike(NestDrag.hits(first.snakeHits, i), tool);
         first.snakeHits = NestDrag.hits(first.snakeHits, i, hits);
+        if (hits >= NestDrag.THROUGH) {
+            first.snakeCut[i] = now; // it grows back out of the cup from then (NestSnake#REGROW)
+            first.snakeAt[i] = Long.MIN_VALUE;
+        }
         level.playSound(null, root.x, root.y + 1, root.z, tremor.sound.TremorSounds.GRIP_TEAR.get(), SoundSource.HOSTILE,
                 hits >= NestDrag.THROUGH ? 1.0F : 0.55F, hits >= NestDrag.THROUGH ? 0.8F : 1.2F + 0.2F * level.random.nextFloat());
         tellHeart(level, lair, first, first.heartTold, now);
@@ -785,7 +812,7 @@ public final class MainNests {
         tremor.network.TremorNestHeartPayload told = new tremor.network.TremorNestHeartPayload(-1_000_000 - lair.id,
                 first.cave, (float) (Double.isNaN(first.heart) ? most : first.heart), (float) most, (float) heals, now,
                 first.heartStruck, first.opened, first.snakeHits, first.snakeAt.clone(), first.snakeAim.clone(),
-                first.snakeDodge.clone(), first.died);
+                first.snakeDodge.clone(), first.snakeReel.clone(), first.snakeCut.clone(), first.died);
         for (ServerPlayer player : level.players()) {
             if (WorldLairs.about(lair, player.getX(), player.getZ(), WorldLairs.STAIN_TRACK)) {
                 PacketDistributor.sendToPlayer(player, told);
@@ -1426,7 +1453,7 @@ public final class MainNests {
                 if (k == NestDrag.HEART) {
                     heart(level, lair, live, cave, player, now);
                 } else {
-                    snakeStruck(level, lair, live, cave, k - NestDrag.SNAKE, player, now);
+                    snakeStruck(level, lair, live, cave, k - NestDrag.SNAKE, player, now, at >= 0.5f); // at: its head struck
                 }
             }
             return;

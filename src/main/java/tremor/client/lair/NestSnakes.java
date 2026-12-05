@@ -113,6 +113,14 @@ final class NestSnakes {
                 tell = 0.5 * (1 - k);
             }
         }
+        double reel = now - first.snakeReel[i];
+        if (first.snakeReel[i] != Long.MIN_VALUE && reel >= 0 && reel < NestSnake.REEL_OVER) {
+            // Parried: thrown back and up, shaking, its light gone out, and back over its sway.
+            double k = reel < 4 ? NestHold.smooth(reel / 4) : 1 - NestHold.smooth((reel - 4) / (NestSnake.REEL_OVER - 4));
+            double shake = 0.06 * k * Math.sin(now * 2.7);
+            head = new double[]{head[0] - fx * 0.55 * k - fz * shake, head[1] + 0.3 * k, head[2] - fz * 0.55 * k + fx * shake};
+            tell = 0;
+        }
         double d = now - first.snakeDodge[i];
         if (first.snakeDodge[i] != Long.MIN_VALUE && d >= 0 && d < NestSnake.DODGE_OVER) {
             double k = d < 3 ? NestHold.smooth(d / 3) : 1 - NestHold.smooth((d - 3) / (NestSnake.DODGE_OVER - 3));
@@ -137,7 +145,9 @@ final class NestSnakes {
             if (hood) {
                 size *= 1 + 0.2 * tell;
             }
-            double grown = NestHold.smooth((risen * (LUMPS + 3) - j) / 3);
+            // Risen out of the cup lump by lump; cut through, grown back so from its root (NestSnake#grown).
+            double grown = NestHold.smooth((Math.min(risen, cut(first, i) ? NestSnake.grown(first.snakeCut[i], now) : 1)
+                    * (LUMPS + 3) - j) / 3);
             int lookOf = hood && tell > 0.4 ? 2 : random.nextDouble() < 0.12 ? 1 : 0;
             out.add(new double[]{p[0], p[1], p[2], size * grown, random.nextFloat() * 6.283, (random.nextFloat() - 0.5) * 0.7,
                     random.nextFloat() * 6.283, lookOf, u});
@@ -163,9 +173,16 @@ final class NestSnakes {
                 continue;
             }
             if (cut(first, i)) {
-                if (first.opened != Long.MIN_VALUE && first.snakeTorn[i] != first.opened) { // once an opening
-                    first.snakeTorn[i] = first.opened;
-                    NestHold.tearSnake(known, first, i, lumps, now);
+                long torn = first.snakeCut[i] != Long.MIN_VALUE ? first.snakeCut[i] : first.opened;
+                if (first.opened != Long.MIN_VALUE && first.snakeTorn[i] != torn) { // once a cut: its two pieces fall
+                    first.snakeTorn[i] = torn;
+                    NestHold.tearSnake(known, first, i, wholeLumps(level, known, first, i, now), now);
+                }
+                if (NestSnake.grown(first.snakeCut[i], now) <= 0) {
+                    continue;
+                }
+                for (double[] l : lumps) { // growing back out of the cup from its root
+                    quads += NestHold.lump(out, pose, level, l, l[3], (int) l[7], cam);
                 }
                 continue;
             }
@@ -183,7 +200,25 @@ final class NestSnakes {
         return quads;
     }
 
-    /** The snake of {@code first}'s nest the line from {@code eye} along {@code look} meets first within {@code reach}: {i, distance}, or null. */
+    /** The lumps of snake {@code i} as they stood whole (for its pieces as it is cut through): {@link #lumps} grown full. */
+    private static List<double[]> wholeLumps(ClientLevel level, WorldLairClient.Known known, LairNests.Nest first, int i,
+                                             double now) {
+        long cut = first.snakeCut[i];
+        first.snakeCut[i] = Long.MIN_VALUE; // drawn as it stood
+        int hits = first.snakeHits;
+        first.snakeHits = NestDrag.hits(hits, i, 0);
+        try {
+            return lumps(level, known, first, i, now);
+        } finally {
+            first.snakeCut[i] = cut;
+            first.snakeHits = hits;
+        }
+    }
+
+    /**
+     * The snake of {@code first}'s nest the line from {@code eye} along {@code look} meets first within {@code reach}:
+     * {i, distance, 1 if it meets its head (the hood's lumps, lit in its tell) else 0}, or null.
+     */
     static double[] aim(ClientLevel level, WorldLairClient.Known known, LairNests.Nest first, Vec3 eye, Vec3 look, double reach,
                         double now) {
         double[] best = null;
@@ -191,13 +226,15 @@ final class NestSnakes {
             if (cut(first, i)) {
                 continue;
             }
-            for (double[] l : lumps(level, known, first, i, now)) {
+            List<double[]> lumps = lumps(level, known, first, i, now);
+            for (int j = 0; j < lumps.size(); j++) {
+                double[] l = lumps.get(j);
                 if (l[3] < 0.05) {
                     continue;
                 }
                 double t = NestHold.along(eye, look, l[0], l[1], l[2], Math.max(0.25, l[3] * 1.6));
                 if (t >= 0 && t <= reach && (best == null || t < best[1])) {
-                    best = new double[]{i, t};
+                    best = new double[]{i, t, j >= LUMPS - HOOD - 1 ? 1 : 0};
                 }
             }
         }

@@ -28,6 +28,16 @@ public final class NestSnake {
     /** Idle, it dodges a stroke at it this often (a share), no sooner again than so many ticks; its dodge lasts so long. */
     public static final double DODGE = 0.5;
     public static final int DODGE_AGAIN = 20, DODGE_OVER = 12;
+    /**
+     * A stroke at its lit head while it rears back (its tell, and {@link #PARRY_LATE} ticks on: a stroke told a moment
+     * late) parries it: its strike is broken, it reels back over {@link #REEL_OVER} ticks and cannot dodge for
+     * {@link #REELS} (2 s). Cut through, it grows back in {@link #REGROW} ticks (20 s) while the cup stays open, out of
+     * the cup from its root after its pieces have fallen ({@link #REGROW_FROM} ticks on). The owner, 2026-12-05: «из-за
+     * того что светиться есть некоторое желание либо парировать удар либо ударить по светящему участку»; «они могут
+     * восстанавливаться со временем? надо бы можно просто сделать им удары сильнее но с возможностью парировать грубо
+     * говоря»; on the lead's answer: «про змей мне в целом понравилось».
+     */
+    public static final int PARRY_LATE = 2, REEL_OVER = 24, REELS = 40, REGROW = 400, REGROW_FROM = 30;
     /** Its root in the cup: this far out from the middle and this high; it stands this high, its head this far forward (blocks). */
     public static final double ROOT_OUT = 0.5, ROOT_UP = 0.55, STAND = 1.65, HOOD = 0.5;
 
@@ -51,12 +61,31 @@ public final class NestSnake {
         return at == Long.MIN_VALUE || now - at >= TELL + LUNGE + RECOIL;
     }
 
+    /** Whether a stroke at its head at {@code now} parries a strike begun at {@code at}: in its tell, its head lit. */
+    public static boolean parries(long at, long now) {
+        return at != Long.MIN_VALUE && now - at < TELL + PARRY_LATE;
+    }
+
+    /** Whether it may dodge at {@code now}, last parried at {@code reel} (Long.MIN_VALUE: never): not while it reels. */
+    public static boolean steady(long reel, long now) {
+        return reel == Long.MIN_VALUE || now - reel >= REELS;
+    }
+
+    /** How far a snake cut through at {@code cut} has grown back at {@code now} (0 .. 1: whole), from its root, eased. */
+    public static double grown(long cut, double now) {
+        if (cut == Long.MIN_VALUE) {
+            return 0;
+        }
+        double k = Math.max(0, Math.min(1, (now - cut - REGROW_FROM) / (REGROW - REGROW_FROM)));
+        return k * k * (3 - 2 * k);
+    }
+
     /**
      * How much its strike takes (half hearts) at the game's difficulty (0 peaceful .. 3 hard) and its nest's
-     * {@code anger} (0..1): two thirds of a tick's bite, half as much again at full anger («чем больше агришь гнездо, тем
-     * оно чуть сильнее бьёт»).
+     * {@code anger} (0..1): as much as a tick's bite (3 on Normal), half as much again at full anger («чем больше агришь
+     * гнездо, тем оно чуть сильнее бьёт»).
      */
     public static float damage(int difficulty, double anger) {
-        return (float) (RaidRules.bite(difficulty) * 2 / 3.0 * (1 + 0.5 * Math.max(0, Math.min(1, anger))));
+        return (float) (RaidRules.bite(difficulty) * (1 + 0.5 * Math.max(0, Math.min(1, anger))));
     }
 }
