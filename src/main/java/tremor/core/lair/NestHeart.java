@@ -35,6 +35,17 @@ public final class NestHeart {
     public static final double AJAR_RISE = 0.75, QUIET = 3, QUIET_CALM = 0.3;
     public static final int UNNOTICED = 200;
     /**
+     * A resonance arrow that strikes its heart through the gap of the ajar tulip (coming in within {@link #GAP} radians
+     * of where a strand of it goes out, the parted petals' side; within {@link #ARROW} blocks of its middle) stuns the
+     * nest {@link #STUN} ticks (1.5 s): its strands stop where they are and it hears nothing; then it goes on, angered as
+     * by a stroke. For {@link #STUN_AGAIN} ticks (10 s) from a stun no arrow stuns it again: one bursts on its heart and
+     * does nothing more, so it can neither be stunned over and over nor struck to death from afar. The owner,
+     * 2026-12-05: «в приоткрытое сердце если вот игрок попадет стрелой этой, то можно наверное оглушение короткое. а то
+     * получаетя так стелами его бесконечно застанить можно на изи»; on 1.5 s and 10 s: «ну стрелу окей можешь сделать да».
+     */
+    public static final int STUN = 30, STUN_AGAIN = 200;
+    public static final double ARROW = 0.4;
+    /**
      * The gap of the ajar tulip: its petals part over each strand out, so a stroke (or an arrow) reaches its heart only
      * coming in within this much (radians, some 43 degrees) of where a strand leaves it.
      */

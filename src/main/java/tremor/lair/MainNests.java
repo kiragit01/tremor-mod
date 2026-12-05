@@ -143,6 +143,8 @@ public final class MainNests {
         double backRate = MainNest.BACK_SPEED;
         /** Kept on its nest's first alone: when it last heard a sound of each player (who it has noticed). */
         final java.util.Map<UUID, Long> noticed = new java.util.HashMap<>();
+        /** Kept on its nest's first alone: stunned by a resonance arrow till then, its last stun's start (Long.MIN_VALUE: none). */
+        long stunUntil = Long.MIN_VALUE, stunAt = Long.MIN_VALUE;
         /** The last hit on the body it hangs: when (Long.MIN_VALUE: none), its push the way the body goes (knockback). */
         long swayAt = Long.MIN_VALUE;
         float swayX, swayZ;
@@ -192,6 +194,13 @@ public final class MainNests {
         hearts(level, lair, nests(lair, live), now);
         for (Nest nest : nests(lair, live)) {
             if (nest == null || nest.phase == MainNest.REST) {
+                continue;
+            }
+            if (now < nest.first.stunUntil && (nest.phase == MainNest.OUT || nest.phase == MainNest.LIE
+                    || nest.phase == MainNest.BACK)) {
+                if (nest.phase == MainNest.LIE) {
+                    nest.since++; // stunned: it stops where it is, its listening too
+                }
                 continue;
             }
             if (live.phase != WorldLairs.Phase.ASLEEP && !closing || closing && buried(level, lair, nest)) {
@@ -412,6 +421,14 @@ public final class MainNests {
             }
             if (first == null || !first.alive) {
                 continue;
+            }
+            if (first.stunUntil == now) { // its stun over: angered as by a stroke, its strands on as they were
+                anger(first, ANGER_HEART, now);
+                for (int k = 0; k < MainNest.STRANDS; k++) {
+                    if (nests[c + k].phase != MainNest.REST) {
+                        tell(level, lair, nests[c + k], now);
+                    }
+                }
             }
             double anger = anger(first, now), most = tremor.core.lair.NestHeart.most(anger);
             if (Double.isNaN(first.heart)) {
@@ -821,6 +838,73 @@ public final class MainNests {
         }
         tellHeart(level, lair, nests[c], nests[c].heartTold, now);
         return true;
+    }
+
+    // ---- the resonance arrow ----
+
+    /**
+     * A resonance arrow flies from {@code from} to {@code to} (world) in {@code level}: if on the way it strikes the heart
+     * of a living nest's ajar tulip through its gap ({@link tremor.core.lair.NestHeart#GAP}), the nest is stunned
+     * ({@link #stun}) unless it was stunned less than {@link tremor.core.lair.NestHeart#STUN_AGAIN} ago. Where it struck
+     * the heart (the arrow bursts there), or null.
+     */
+    public static net.minecraft.world.phys.Vec3 arrow(ServerLevel level, net.minecraft.world.phys.Vec3 from,
+                                                      net.minecraft.world.phys.Vec3 to) {
+        net.minecraft.world.phys.Vec3 d = to.subtract(from);
+        double length = d.length();
+        if (length < 1e-6) {
+            return null;
+        }
+        long now = level.getGameTime();
+        for (WorldLairs.Live live : WorldLairs.lives(level)) {
+            Lair lair = live.nests == null || live.phase != WorldLairs.Phase.ASLEEP ? null : WorldLairs.lair(level, live.id);
+            for (int c = 0; lair != null && c < live.nests.length; c += MainNest.STRANDS) {
+                Nest first = live.nests[c];
+                if (first == null || !first.alive || !ajar(live.nests, c)) {
+                    continue;
+                }
+                net.minecraft.world.phys.Vec3 h = new net.minecraft.world.phys.Vec3(lair.x + first.at[0] + 0.5,
+                        lair.y + first.at[1] + tremor.core.lair.NestHeart.ajarUp(), lair.z + first.at[2] + 0.5);
+                double t = Math.max(0, Math.min(length, h.subtract(from).dot(d) / length));
+                net.minecraft.world.phys.Vec3 at = from.add(d.scale(t / length));
+                if (at.distanceTo(h) > tremor.core.lair.NestHeart.ARROW || !throughGap(live.nests, c, d)) {
+                    continue;
+                }
+                if (first.stunAt != Long.MIN_VALUE && now - first.stunAt < tremor.core.lair.NestHeart.STUN_AGAIN) {
+                    Tremor.LOGGER.info("Lair #{}: a resonance arrow strikes the heart of cave {}'s main nest through its "
+                            + "ajar tulip {} ticks after its last stun: no stun", lair.id, first.cave + 1, now - first.stunAt);
+                    WorldLairs.status(level, "worldlair: NEST NOT STUNNED");
+                } else {
+                    stun(level, lair, live.nests, c, now);
+                }
+                return at;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The nest of {@code nests[c]} stunned by a resonance arrow in its heart: for {@link tremor.core.lair.NestHeart#STUN}
+     * ticks its strands stop where they are (told so, its clients hold them) and it hears nothing; its heart flinches.
+     * Then it goes on, angered as by a stroke ({@code hearts}).
+     */
+    private static void stun(ServerLevel level, Lair lair, Nest[] nests, int c, long now) {
+        Nest first = nests[c];
+        first.stunAt = now;
+        first.stunUntil = now + tremor.core.lair.NestHeart.STUN;
+        first.deafUntil = Math.max(first.deafUntil, first.stunUntil);
+        first.heartStruck = now;
+        for (int k = 0; k < MainNest.STRANDS; k++) {
+            if (nests[c + k].phase != MainNest.REST) {
+                tell(level, lair, nests[c + k], now);
+            }
+        }
+        tellHeart(level, lair, first, first.heartTold, now);
+        double[] h = heartAt(lair, first);
+        level.playSound(null, h[0], h[1], h[2], tremor.sound.TremorSounds.SIGH.get(), SoundSource.HOSTILE, 0.9F, 1.4F);
+        Tremor.LOGGER.info("Lair #{}: a resonance arrow strikes the heart of cave {}'s main nest through its ajar tulip: "
+                + "stunned {} ticks", lair.id, first.cave + 1, tremor.core.lair.NestHeart.STUN);
+        WorldLairs.status(level, "worldlair: NEST STUNNED");
     }
 
     // ---- hearing ----
@@ -1524,7 +1608,7 @@ public final class MainNests {
 
     /** What the clients near {@code lair} are told of {@code nest}'s strand now. */
     static void tell(ServerLevel level, Lair lair, Nest nest, long now) {
-        float rate = nest.phase == MainNest.OUT ? (float) nest.rate
+        float rate = now < nest.first.stunUntil ? 0 : nest.phase == MainNest.OUT ? (float) nest.rate
                 : nest.phase == MainNest.BACK ? (float) -nest.backRate : 0;
         int held = (nest.phase == MainNest.HOLD || nest.phase == MainNest.CLING)
                 && level.getPlayerByUUID(nest.held) instanceof ServerPlayer p ? p.getId() : -1;
