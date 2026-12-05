@@ -56,6 +56,16 @@ final class NestTulip {
      */
     private static final double SHIMMER = 0.3, SWELL = 0.1, DULL = 0.22, SAG = 0.03, SHINE = 9;
     private static final float[] FLESH = {0.26F, 0.165F, 0.275F}, GRIP = {0.30F, 0.18F, 0.31F}, DRINK = {0.78F, 0.62F, 0.66F};
+    /**
+     * Pulled, a root's lumps come out of the floor one by one toward who pulls it (its tip first), till it lies along the
+     * floor from the tulip's foot, swung halfway toward them, its tip this much farther out than it lay (blocks: the part of
+     * it that was deeper in the rock), bowed this far to a side; pulled out it
+     * dries over {@link #DRIES} ticks, darkening by {@link #DRY_DARK} and shrinking by {@link #DRY_SHRINK}, and the petal
+     * over it droops this far (radians) and darkens by {@link #WILT}. Jerked back, it shudders down into the rock over
+     * {@link #JERK} ticks.
+     */
+    private static final double PAST = 0.4, BOW = 0.08, DRIES = 60, DRY_DARK = 0.45, DRY_SHRINK = 0.15, DROOP = 0.5, WILT = 0.25,
+            JERK = 14;
 
     /**
      * How far dead the nest of {@code first} is at {@code now} (0 alive .. 1 fallen, dried and shrunk), eased: falling
@@ -79,6 +89,12 @@ final class NestTulip {
         double at = Double.NaN;
         /** How far its roots stand risen out of the rock, loose (0 drawn back .. 1), eased. */
         double rise;
+        /**
+         * Each root as drawn: how far drawn out of the floor (lumps, eased), how dried pulled out (0..1, eased); the petal
+         * over it (the nearest by its bearing); how far each petal droops over its roots pulled out (0..1).
+         */
+        final double[] pulled = new double[NestRoots.MOST], dry = new double[NestRoots.MOST], droop;
+        final int[] over;
 
         State(long seed) {
             TulipShape shape = new TulipShape(seed);
@@ -87,13 +103,27 @@ final class NestTulip {
             core = shape.core;
             lift = new double[petals.size()];
             aside = new double[petals.size()];
+            droop = new double[petals.size()];
+            over = new int[roots.size() / NestRoots.LUMPS];
+            for (int i = 0; i < over.length; i++) {
+                Lump foot = roots.get(i * NestRoots.LUMPS);
+                double a = Math.atan2(foot.z(), foot.x()), best = Double.MAX_VALUE;
+                for (int p = 0; p < petals.size(); p++) {
+                    double d = Math.abs(Math.IEEEremainder(petals.get(p).a() - a, 2 * Math.PI));
+                    if (d < best) {
+                        best = d;
+                        over[i] = p;
+                    }
+                }
+            }
         }
 
         /**
          * Eased on to now: open toward {@code target} (opening faster than it shuts), each petal parted over the strands
          * out at the bearings {@code exits} (radians round from +x; none: closed up again).
          */
-        void ease(double target, double[] exits, boolean loose, double now) {
+        void ease(double target, double[] exits, LairNests.Nest first, double now) {
+            boolean loose = first.loose && !fallen;
             double dt = Double.isNaN(at) ? 1e9 : Math.max(0, Math.min(5, now - at));
             at = now;
             if (Double.isNaN(open)) {
@@ -103,6 +133,15 @@ final class NestTulip {
             }
             open += Math.max(-dt / SHUTS, Math.min(dt / OPENS, target - open));
             rise += Math.max(-dt / SINKS, Math.min(dt / RISES, (loose ? 1 : 0) - rise));
+            java.util.Arrays.fill(droop, 0);
+            for (int i = 0; i < over.length; i++) { // drawn out as told, a little faster than pulled; back in as it sinks or jerks
+                boolean out = first.rootState[i] == NestRoots.OUT;
+                boolean jerked = first.rootJerk[i] != Long.MIN_VALUE && now - first.rootJerk[i] < JERK;
+                double to = out ? NestRoots.LUMPS : first.rootPull[i];
+                pulled[i] += Math.max(-dt * (jerked ? 0.6 : 0.1), Math.min(dt * 1.4 * NestRoots.LUMPS / NestRoots.PULL, to - pulled[i]));
+                dry[i] += Math.max(-dt / DRIES, Math.min(dt / DRIES, (out ? 1 : 0) - dry[i]));
+                droop[over[i]] = Math.max(droop[over[i]], NestHold.smooth(dry[i]) * NestHold.smooth(pulled[i] / NestRoots.LUMPS));
+            }
             gaps = exits;
             for (int i = 0; i < petals.size(); i++) {
                 double up = 0, side = 0;
@@ -201,7 +240,7 @@ final class NestTulip {
             target = 0.15 * (1 - tremor.core.lair.NestHeart.back(first.died, now));
             n = 0;
         }
-        first.tulip.ease(target, java.util.Arrays.copyOf(exits, n), first.loose && !first.tulip.fallen, now);
+        first.tulip.ease(target, java.util.Arrays.copyOf(exits, n), first, now);
     }
 
     /** The tulip of {@code first} at (mx, my, mz) as it stands now ({@link #ease} first), its heart's wounds into {@code cut}. Quads. */
@@ -236,22 +275,21 @@ final class NestTulip {
                 n += cracks(cut, pose, mx + l.x() + jolt, y, mz + l.z() - jolt, size, l.yaw(), l.tilt(), l.spin(), cracks, light, cam);
             }
         }
-        // Its roots: loose, risen out of the rock (the deepest lumps the most), drinking on the in-breath, slack on the out.
-        double rise = NestHold.smooth(st.rise) * alive, phase = NestRoots.breath(first.seed, now);
-        double swell = rise * (phase < 0.5 ? NestHold.smooth(phase / 0.25) : 1 - NestHold.smooth((phase - 0.5) / 0.1));
-        double slack = rise * (phase < 0.5 ? 0 : NestHold.smooth((phase - 0.5) / 0.1) * (1 - NestHold.smooth((phase - 0.9) / 0.1)));
-        double front = phase < 0.5 ? 1.25 - 1.6 * phase / 0.45 : 9; // the shimmer's middle along a root: from the floor (1) on into the tulip
-        float dull = (float) (1 - DULL * slack);
-        for (Lump l : st.roots) {
-            double up = RISE * rise * (0.35 + 0.65 * l.u()) - SAG * slack, g = Math.max(0, 1 - Math.abs(l.u() - front) / SHIMMER);
-            float lit = (float) (NestHold.smooth(g) * rise);
-            float[] its = l.look() == 3 ? GRIP : FLESH;
-            boolean oil = l.look() == 4;
-            int shone = (light & 0xFFFF0000) | Math.max(light & 0xFFFF, (int) Math.round(16 * SHINE * lit)); // eased: a fraction of a level
-            n += cube(out, pose, blocks, oil ? states[4] : states[2], mx + l.x(), my + l.y() + up - 0.1 * dead, mz + l.z(),
-                    l.size() * (1 + SWELL * swell - 0.04 * slack), l.yaw(), l.tilt(), l.spin(), oil ? light : shone, cam,
-                    tr * dull * (oil ? 1 : its[0] + (DRINK[0] - its[0]) * lit), tg * dull * (oil ? 1 : its[1] + (DRINK[1] - its[1]) * lit),
-                    tb * dull * (oil ? 1 : its[2] + (DRINK[2] - its[2]) * lit));
+        // Its roots: loose, risen out of the rock (the deepest lumps the most), drinking on the in-breath, slack on the out;
+        // pulled, drawn out along the floor, drying.
+        for (int i = 0; i < st.over.length; i++) {
+            for (int k = 0; k < NestRoots.LUMPS; k++) {
+                Lump l = st.roots.get(i * NestRoots.LUMPS + k);
+                double[] r = rootLump(first, i, k, now);
+                float lit = (float) r[4], dull = (float) ((1 - DULL * r[6]) * (1 - DRY_DARK * r[5]));
+                float[] its = l.look() == 3 ? GRIP : FLESH;
+                boolean oil = l.look() == 4;
+                int shone = (light & 0xFFFF0000) | Math.max(light & 0xFFFF, (int) Math.round(16 * SHINE * lit)); // eased: a fraction of a level
+                n += cube(out, pose, blocks, oil ? states[4] : states[2], mx + r[0], my + r[1], mz + r[2], r[3], l.yaw(), l.tilt(),
+                        l.spin(), oil ? light : shone, cam,
+                        tr * dull * (oil ? 1 : its[0] + (DRINK[0] - its[0]) * lit), tg * dull * (oil ? 1 : its[1] + (DRINK[1] - its[1]) * lit),
+                        tb * dull * (oil ? 1 : its[2] + (DRINK[2] - its[2]) * lit));
+            }
         }
         for (int i = 0; i < st.petals.size(); i++) {
             Petal p = st.petals.get(i);
@@ -259,16 +297,17 @@ final class NestTulip {
             double o = NestHold.smooth((lifted - p.delay()) / p.span());
             double b = Math.sin(2 * Math.PI * (now / BREATH + own - 0.35 * p.lag() / 6)) * alive; // a breath through it
             double quiver = 0.025 * Math.sin(now * 0.9 + 1.7 * i) * Math.sin(Math.PI * Math.min(1, open / 0.5)) * alive;
-            double phi = lerp(lerp(p.shut()[0], p.open()[0], o), p.dead()[0], dead) - 0.04 * b + quiver;
+            double phi = lerp(lerp(p.shut()[0], p.open()[0], o), p.dead()[0], dead) - 0.04 * b + quiver + DROOP * st.droop[i];
             double curl = lerp(lerp(p.shut()[1], p.open()[1], o), p.dead()[1], dead);
             double a = p.a() + st.aside[i], rad = p.r0(), y = p.y0() - 0.12 * dead, ca = Math.cos(a), sa = Math.sin(a);
             double grow = (1 + 0.03 * b) * (1 - 0.22 * dead);
             double[] s = p.sizes();
             for (int k = 0; k < s.length; k++) {
                 double size = s[k] * grow, side = p.twist() * k * 0.12;
+                float wilt = (float) (1 - WILT * st.droop[i]); // over a root pulled out
                 n += cube(out, pose, blocks, states[p.tone()[k]], mx + ca * rad - sa * side, my + y, mz + sa * rad + ca * side,
                         size, (float) (Math.PI / 2 - a) + p.jitter()[3 * k], (float) phi + p.jitter()[3 * k + 1],
-                        p.jitter()[3 * k + 2], light, cam, tr, tg, tb);
+                        p.jitter()[3 * k + 2], light, cam, tr * wilt, tg * wilt, tb * wilt);
                 if (k + 1 < s.length) {
                     double step = 0.75 * (s[k] + s[k + 1]) / 2 * grow, phi2 = phi + curl * step / grow, m = (phi + phi2) / 2;
                     rad += Math.sin(m) * step;
@@ -278,6 +317,47 @@ final class NestTulip {
             }
         }
         return n;
+    }
+
+    /**
+     * Root {@code i}'s lump {@code k} of the tulip of {@code first} as it is drawn at {@code now} ({@link #ease} first):
+     * {x, y, z} from the nest's middle (y up from its floor), its size, how lit by the drink's shimmer (0..1), how dried
+     * pulled out (0..1), how slack (0..1). In the rock or risen loose, drinking on the in-breath and slack on the out;
+     * pulled, its lumps drawn out of the floor one by one, its tip first, till it lies along the floor from the tulip's
+     * foot to past where it went in, toward who pulled it; jerked back, shuddering down into the rock.
+     */
+    static double[] rootLump(LairNests.Nest first, int i, int k, double now) {
+        State st = first.tulip;
+        Lump l = st.roots.get(i * NestRoots.LUMPS + k);
+        double dead = dead(first, now), phase = NestRoots.breath(first.seed, now);
+        double loose = first.rootState[i] == NestRoots.IN ? NestHold.smooth(st.rise) * (1 - dead) : 0;
+        double out = NestHold.smooth(Math.max(0, Math.min(1, st.pulled[i] - (NestRoots.LUMPS - 1 - k)))); // this lump drawn out
+        double swell = loose * (1 - out) * (phase < 0.5 ? NestHold.smooth(phase / 0.25) : 1 - NestHold.smooth((phase - 0.5) / 0.1));
+        double slack = loose * (phase < 0.5 ? 0 : NestHold.smooth((phase - 0.5) / 0.1) * (1 - NestHold.smooth((phase - 0.9) / 0.1)));
+        double front = phase < 0.5 ? 1.25 - 1.6 * phase / 0.45 : 9; // the shimmer's middle along it: from the floor (1) on into the tulip
+        double lit = NestHold.smooth(Math.max(0, 1 - Math.abs(l.u() - front) / SHIMMER)) * loose * (1 - out);
+        double x = l.x(), y = l.y() + RISE * loose * (0.35 + 0.65 * l.u()) - SAG * slack, z = l.z();
+        if (out > 0) { // from its foot along the floor, swung halfway from its own way toward who pulls it, no longer than it was
+            Lump foot = st.roots.get(i * NestRoots.LUMPS), tip = st.roots.get(i * NestRoots.LUMPS + NestRoots.LUMPS - 1);
+            double rx = tip.x() - foot.x(), rz = tip.z() - foot.z(), len = Math.max(1e-6, Math.hypot(rx, rz));
+            double ox = rx / len + Math.cos(first.rootYaw[i]), oz = rz / len + Math.sin(first.rootYaw[i]), on = Math.hypot(ox, oz);
+            ox = on < 0.2 ? rx / len : ox / on;
+            oz = on < 0.2 ? rz / len : oz / on;
+            double f = k / (NestRoots.LUMPS - 1.0), reach = f * len + PAST * f * f;
+            double bow = (((first.seed >> i) & 1) == 0 ? BOW : -BOW) * Math.sin(Math.PI * f);
+            x += (foot.x() + ox * reach - bow * oz - x) * out;
+            z += (foot.z() + oz * reach + bow * ox - z) * out;
+            y += (l.size() * 0.42 - y) * out; // lying on the floor, a little sunk in it
+        }
+        double dry = NestHold.smooth(st.dry[i]), j = now - first.rootJerk[i];
+        y -= 0.03 * dry + 0.1 * dead;
+        if (first.rootJerk[i] != Long.MIN_VALUE && j >= 0 && j < JERK) { // jerked back: a shudder down into the rock
+            double shake = 1 - j / JERK;
+            x += 0.05 * shake * Math.sin(j * 2.9 + k * 1.7);
+            z += 0.05 * shake * Math.cos(j * 2.3 + k);
+            y -= 0.07 * shake;
+        }
+        return new double[]{x, y, z, l.size() * (1 + SWELL * swell - 0.04 * slack) * (1 - DRY_SHRINK * dry), lit, dry, slack};
     }
 
     private static int cube(VertexConsumer out, PoseStack pose, BlockRenderDispatcher blocks, BlockState state, double x,

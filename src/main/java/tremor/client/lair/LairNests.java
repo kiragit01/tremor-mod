@@ -91,7 +91,9 @@ public final class LairNests {
          */
         boolean loose;
         final int[] rootState = new int[tremor.core.lair.NestRoots.MOST];
-        final long[] rootAt = new long[tremor.core.lair.NestRoots.MOST];
+        final long[] rootAt = new long[tremor.core.lair.NestRoots.MOST], rootJerk = new long[tremor.core.lair.NestRoots.MOST];
+        /** Each root as last told: how far drawn out of the floor (lumps), the way it is drawn out toward. */
+        final float[] rootPull = new float[tremor.core.lair.NestRoots.MOST], rootYaw = new float[tremor.core.lair.NestRoots.MOST];
         int snakeHits;
         final long[] snakeAt = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE}, snakeDodge = {Long.MIN_VALUE, Long.MIN_VALUE,
                 Long.MIN_VALUE}, snakeToFor = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE}, snakeTorn = {Long.MIN_VALUE,
@@ -373,6 +375,9 @@ public final class LairNests {
         first.loose = p.loose();
         System.arraycopy(p.rootState(), 0, first.rootState, 0, first.rootState.length);
         System.arraycopy(p.rootAt(), 0, first.rootAt, 0, first.rootAt.length);
+        System.arraycopy(p.rootPull(), 0, first.rootPull, 0, first.rootPull.length);
+        System.arraycopy(p.rootYaw(), 0, first.rootYaw, 0, first.rootYaw.length);
+        System.arraycopy(p.rootJerk(), 0, first.rootJerk, 0, first.rootJerk.length);
         first.snakeHits = p.snakeHits();
         System.arraycopy(p.snakeAt(), 0, first.snakeAt, 0, first.snakeAt.length);
         System.arraycopy(p.snakeAim(), 0, first.snakeAim, 0, first.snakeAim.length);

@@ -19,6 +19,18 @@ public final class NestRoots {
     public static final double CALM = 0.3;
     /** The tulip breathes once in this many ticks (4.8 s), its in-breath the first half ({@link #breath}). */
     public static final double BREATH = 96;
+    /**
+     * Held use with an empty hand on a loose root while it is slack (the out-breath) draws its {@link #LUMPS} lumps out of
+     * the floor one by one toward the player, the whole of it over this many ticks of pulling (two out-breaths, each let go
+     * of some 8 ticks before it drinks again); a pull
+     * while it drinks (the in-breath) jerks it back into the rock, its lumps out lost, and angers the nest as a stroke at
+     * its heart; {@link #WRONG} such pulls in a row send its strands hurrying home. A pull told this many ticks into the
+     * in-breath at most counts as made on the slack, late on its way ({@link #LATE}): neither drawn nor jerked. A root
+     * pulled out lies limp and dries; with the tulip shut and alive, those pulled out grow back into the rock one in
+     * {@link #REGROW} ticks (a minute). A player works at a root within {@link #REACH} blocks of its middle lump.
+     */
+    public static final double PULL = 80, REACH = 5.5;
+    public static final int WRONG = 2, LATE = 3, REGROW = 1200;
 
     private NestRoots() {
     }
@@ -26,6 +38,18 @@ public final class NestRoots {
     /** How many roots the tulip {@code shape} has. */
     public static int count(TulipShape shape) {
         return shape.roots.size() / LUMPS;
+    }
+
+    /** Where root {@code i} of {@code shape} lies: its middle lump {x, up, z} from the nest's middle (y from its floor). */
+    public static double[] at(TulipShape shape, int i) {
+        TulipShape.Lump l = shape.roots.get(i * LUMPS + LUMPS / 2);
+        return new double[]{l.x(), l.y(), l.z()};
+    }
+
+    /** How far the tulip seeded {@code seed} is into its in-breath at {@code now} (ticks: it drinks), or -1 on the out-breath. */
+    public static double drinking(long seed, double now) {
+        double b = breath(seed, now);
+        return b < 0.5 ? b * BREATH : -1;
     }
 
     /**
