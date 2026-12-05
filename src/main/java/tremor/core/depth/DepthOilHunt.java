@@ -67,7 +67,7 @@ public final class DepthOilHunt {
                 }
             }
         }
-        for (DepthTunnels.Crossing c : tunnels.barred(act.barred())) {
+        for (DepthTunnels.Crossing c : tunnels.barred(act)) {
             bars.add(new DepthBar(tunnels, c));
         }
     }

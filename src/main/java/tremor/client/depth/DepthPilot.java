@@ -102,7 +102,7 @@ final class DepthPilot {
         double charge = oil.charge();
         // The next barred crossing ahead (by the client's own difficulty, as the server picks them).
         DepthTunnels.Crossing bar = null;
-        for (DepthTunnels.Crossing x : t.barred(act.barred())) {
+        for (DepthTunnels.Crossing x : t.barred(act)) {
             if (x.at() >= index - 1 && (bar == null || x.at() < bar.at())) {
                 bar = x;
             }

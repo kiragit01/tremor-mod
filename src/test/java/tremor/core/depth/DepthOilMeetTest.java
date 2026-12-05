@@ -45,7 +45,7 @@ class DepthOilMeetTest {
      * from three cells before the junction to three past it ({@link DepthTunnels#straight}); else it lies at a turn.
      */
     static boolean onStraight(DepthTunnels t, int j) {
-        return t.straight(j - 3, j + 3);
+        return t.straight(j - DepthTunnels.STRAIGHT, j + DepthTunnels.STRAIGHT);
     }
 
     /** Whether the way turns aside at the junction itself (a fork whose wrong way goes straight on). */
@@ -73,7 +73,7 @@ class DepthOilMeetTest {
         Count count = new Count();
         for (long seed = from; seed <= to; seed++) {
             DepthTunnels tunnels = DepthTunnels.of(seed);
-            List<DepthTunnels.Crossing> barred = tunnels.barred(act.barred());
+            List<DepthTunnels.Crossing> barred = tunnels.barred(act);
             Meet[] meets = new Meet[barred.size()];
             for (int n = 0; n < meets.length; n++) {
                 meets[n] = new Meet();
@@ -171,7 +171,7 @@ class DepthOilMeetTest {
         int passed = 0, taken = 0;
         for (long seed = from; seed <= to; seed++) {
             DepthTunnels t = DepthTunnels.of(seed);
-            for (DepthTunnels.Crossing c : t.barred(act.barred())) {
+            for (DepthTunnels.Crossing c : t.barred(act)) {
                 DepthBar bar = new DepthBar(t, c);
                 double pos = Math.max(DepthTunnels.ROOM_END, c.at() - 20);
                 boolean caught = false;

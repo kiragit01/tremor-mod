@@ -45,8 +45,9 @@ class DepthCrossingsTest {
         for (DepthAct act : new DepthAct[]{DepthAct.EASY, DepthAct.NORMAL, DepthAct.HARD}) {
             for (long seed = 0; seed < 60; seed++) {
                 DepthTunnels t = DepthTunnels.of(seed);
-                List<DepthTunnels.Crossing> barred = t.barred(act.barred());
-                assertEquals(Math.min(act.barred(), t.crossings().size()), barred.size());
+                List<DepthTunnels.Crossing> barred = t.barred(act);
+                long eligible = t.crossings().stream().filter(c -> !act.straight() || t.onStraight(c)).count();
+                assertEquals(Math.min(act.barred(), eligible), barred.size());
                 for (int n = 1; n < barred.size(); n++) {
                     assertTrue(pocketBetween(t, barred.get(n - 1).at(), barred.get(n).at()));
                 }
@@ -65,6 +66,34 @@ class DepthCrossingsTest {
                 }
             }
         }
+    }
+
+    /**
+     * On easy and normal the oils barring crossings lie only on straight stretches; on hard where they always did, at
+     * turns too. A crossing at a turn is always a fork whose way turns aside at the junction, its wrong way straight on.
+     */
+    @Test
+    void onEasyAndNormalTheOilBarsOnlyStraightStretchesAndOnHardAsEver() {
+        int turnsOnHard = 0, turns = 0;
+        for (long seed = 0; seed < 60; seed++) {
+            DepthTunnels t = DepthTunnels.of(seed);
+            for (DepthTunnels.Crossing c : t.crossings()) {
+                if (!t.onStraight(c)) {
+                    turns++;
+                    assertFalse(c.loop(), "seed " + seed + ": a loop aside at a turn");
+                    assertFalse(t.straight(c.at() - 1, c.at() + 1), "seed " + seed + ": a turn not at the junction");
+                }
+            }
+            for (DepthAct act : new DepthAct[]{DepthAct.EASY, DepthAct.NORMAL}) {
+                for (DepthTunnels.Crossing c : t.barred(act)) {
+                    assertTrue(t.onStraight(c), "seed " + seed + ": an oil at a turn on " + act);
+                }
+            }
+            for (DepthTunnels.Crossing c : t.barred(DepthAct.HARD)) {
+                turnsOnHard += t.onStraight(c) ? 0 : 1;
+            }
+        }
+        assertTrue(turns > 10 && turnsOnHard > 5, turns + " crossings at a turn, " + turnsOnHard + " barred on hard");
     }
 
     @Test
@@ -155,7 +184,7 @@ class DepthCrossingsTest {
                 s.append(" ").append(c.at()).append(c.loop() ? "L" : "D");
             }
             s.append(" barred on hard");
-            for (DepthTunnels.Crossing c : t.barred(DepthAct.HARD.barred())) {
+            for (DepthTunnels.Crossing c : t.barred(DepthAct.HARD)) {
                 s.append(" ").append(c.at()).append(" ").append(kind(t, c)).append(String.format(java.util.Locale.ROOT,
                         " light %.2f/%.2f/%.2f s", passStraight(t, c, DepthAct.EASY.retreat(), DepthAct.SWIM),
                         passStraight(t, c, DepthAct.NORMAL.retreat(), DepthAct.SWIM),
