@@ -45,17 +45,49 @@ public final class RenderStats {
         copies += frameCopies;
         vertices += frameVertices;
         worst = Math.max(worst, frameNanos);
+        if (traceParts != null) {
+            traceParts.put("#vertices", (long) frameVertices);
+        }
     }
 
     /** The longest single frame of {@link #record}, and the named parts of its time ({@link #part}), in order. */
     private static long worst;
     private static final java.util.Map<String, long[]> parts = new java.util.LinkedHashMap<>();
 
+    /** This frame's parts by name, kept only while a frame trace runs (dev: tremor.client.dev.FrameTrace). */
+    public static java.util.Map<String, Long> traceParts;
+
     /** Of a recorded frame's time, the part spent on {@code name} (a renderer's own breakdown, for a bench). */
     public static void part(String name, long partNanos) {
+        if (traceParts != null) {
+            traceParts.merge(name, partNanos, Long::sum);
+        }
         long[] sum = parts.computeIfAbsent(name, k -> new long[2]);
         sum[0] += partNanos;
         sum[1] = Math.max(sum[1], partNanos);
+    }
+
+    /** The names of the stage listeners timed while a frame trace runs ({@link #stage}), in order. */
+    public static final java.util.List<String> STAGES = new java.util.ArrayList<>();
+
+    /**
+     * Registers a renderer's stage listener. While a dev frame trace runs ({@code tremor.client.dev.FrameTrace}) its
+     * time is noted each frame as the part {@code name}, for a table of what each of the mod's things costs to draw;
+     * otherwise the listener is registered as it is.
+     */
+    public static void stage(net.neoforged.bus.api.IEventBus bus, String name,
+                             java.util.function.Consumer<net.neoforged.neoforge.client.event.RenderLevelStageEvent> listener) {
+        java.util.function.Consumer<net.neoforged.neoforge.client.event.RenderLevelStageEvent> timed = listener;
+        if (Boolean.getBoolean("tremor.autotest.frames")) {
+            STAGES.add(name);
+            timed = event -> {
+                long start = System.nanoTime();
+                listener.accept(event);
+                part(name, System.nanoTime() - start);
+            };
+        }
+        bus.addListener(net.neoforged.bus.api.EventPriority.NORMAL, false,
+                net.neoforged.neoforge.client.event.RenderLevelStageEvent.class, timed);
     }
 
     /** The longest recorded frame (ms) and each part's average over the recorded frames with its longest (ms). */

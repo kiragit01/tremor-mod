@@ -176,6 +176,7 @@ public final class MiniTremor extends Crawler {
         if (level().isClientSide || !isPickable()) {
             return false;
         }
+        wear(source);
         boolean full = HeartRules.kills(amount);
         boolean helmet = source.getEntity() instanceof net.minecraft.world.entity.LivingEntity by
                 && tremor.item.ResonantHelmetItem.worn(by);
@@ -189,6 +190,16 @@ public final class MiniTremor extends Crawler {
         }
         burst();
         return true;
+    }
+
+    /**
+     * What a player struck it with wears as on a mob ({@link HeartRules#wear}): it is no mob, so the game itself wears
+     * nothing on it.
+     */
+    private static void wear(DamageSource source) {
+        if (source.getDirectEntity() instanceof Player player && source.getEntity() == player) {
+            tremor.item.ToolWear.strike(player);
+        }
     }
 
     /** Whether its heart is open: from its strike's wind-up through its bite, and all the while it clings to the grip. */
@@ -507,10 +518,14 @@ public final class MiniTremor extends Crawler {
             double dy = player == null ? 0 : player.getY() - getY();
             if (player != null && dx * dx + dz * dz <= RaidRules.BITE_REACH * RaidRules.BITE_REACH && dy >= -1.2
                     && dy <= RaidRules.SURFACE_HEIGHT + 0.2 && !player.isCreative()) {
-                player.hurt(bite(level), RaidRules.bite(tremor.config.Difficulty.current().gameLevel(level.getDifficulty().getId())));
-                tremor.Tremor.LOGGER.info("Lair #{}: a mini tremor bites {} at {} {} {}", lair,
+                DamageSource bite = bite(level);
+                boolean blocked = player.isDamageSourceBlocked(bite);
+                float was = player.getHealth();
+                player.hurt(bite, RaidRules.bite(tremor.config.Difficulty.current().gameLevel(level.getDifficulty().getId())));
+                tremor.Tremor.LOGGER.info("Lair #{}: a mini tremor bites {} at {} {} {}{} ({} health before, {} after)", lair,
                         player.getGameProfile().getName(), (int) Math.floor(player.getX()), (int) Math.floor(player.getY()),
-                        (int) Math.floor(player.getZ()));
+                        (int) Math.floor(player.getZ()), blocked ? ", blocked by a shield" : "",
+                        String.format(java.util.Locale.ROOT, "%.1f", was), String.format(java.util.Locale.ROOT, "%.1f", player.getHealth()));
                 level.playSound(null, getX(), getY(), getZ(), TremorSounds.STRIKE.get(), SoundSource.HOSTILE, 0.7F,
                         1.5F);
             }

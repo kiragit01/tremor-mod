@@ -1,0 +1,28 @@
+# The eye's opening shot for a side-by-side sheet before and after the freeze's fix (briefs/eyefreeze.md): a frame every
+# 2 ticks from the quiver before it opens to 2.5 s after (o_). The same opening as depth-eyefreeze.txt.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-eyefreeze-shots.txt [-Ptremor_shaders=true]
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd difficulty peaceful
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd tremor depth autopilot off
+cmd tremor depth seed 5
+hud off
+cmd tremor depth enter
+waitfor 200 depth: VOID
+look 180 0
+waitfor 900 depth: APPROACH
+waitfor 900 depth: STILL
+every 2 o
+wait 70
+every 0 -
+waitfor 300 depth: LEAVE
+wait 120
+cmd tremor depth leave
+wait 80
+quit

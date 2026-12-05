@@ -28,7 +28,7 @@ class NestDragTest {
             assertTrue(d.arc(d.end() - 1) - d.to <= NestDrag.PACE / 4 + 1e-9);
         }
         NestDrag long9 = new NestDrag(9, 1.4);
-        assertEquals((int) Math.ceil(7.6 / NestDrag.PACE + NestDrag.EASE), long9.drag, "7.6 blocks at 2.5 a second");
+        assertEquals((int) Math.ceil(7.6 / NestDrag.PACE + NestDrag.EASE), long9.drag, "7.6 blocks at 3.5 a second");
         assertEquals(0, new NestDrag(1.0, 1.4).drag, "grabbed nearer than the hang: no drag");
     }
 
@@ -43,6 +43,12 @@ class NestDragTest {
         assertTrue(Math.hypot(way.point(arc - NestStrand.STEP)[0] - 0.5, way.point(arc - NestStrand.STEP)[2] - 0.5)
                 < NestDrag.HANG_OFF, "the first such");
         assertEquals(0.8, NestDrag.hangArc(way, at, 0.8), 1e-9, "not out so far: where its tip is");
+        assertEquals(arc, NestDrag.hangArc(way, at, way.length(), java.util.List.of()), 1e-9, "nobody else hung: the same");
+        double[] other = {p[0], p[2] + 1}; // another body hung a block beside where it would hang
+        double apart = NestDrag.hangArc(way, at, way.length(), java.util.List.<double[]>of(other));
+        double[] q = way.point(apart);
+        assertTrue(apart > arc && Math.hypot(q[0] - other[0], q[2] - other[1]) >= NestDrag.APART, "hung apart from it");
+        assertTrue(Math.hypot(q[0] - 0.5, q[2] - 0.5) <= NestDrag.HANG_OFF + NestDrag.APART + 1e-9, "not far past");
     }
 
     @Test
@@ -100,7 +106,7 @@ class NestDragTest {
             assertTrue(back >= last && back - last < 0.35, "a quarter tick moves the feet " + (back - last));
             last = back;
         }
-        assertTrue(NestDrag.HANG_OFF - 0.25 > 1.2, "the head lands off the clump (some 1.2 blocks out)");
+        assertTrue(NestDrag.HANG_OFF - 0.3 > NestDrag.CUP + 0.1, "hung and dropped outside the tulip's open cup, a body's half width clear");
     }
 
     @Test
@@ -159,21 +165,33 @@ class NestDragTest {
         }
     }
     @Test
-    void hungTheTentaclesTurnTheBodyHalfRoundToFaceThemSmoothlyEitherWayThenItStaysSwayingALittle() {
+    void hungTheTentaclesTwistTheBodyHalfRoundInOneEasyMotionEitherWayPastAndBackThenItStaysSwayingALittle() {
         assertEquals(0, NestDrag.turned(7, 1000, 0));
         boolean left = false, right = false;
         for (long key = 1; key <= 40; key++) {
-            double was = 0, end = NestDrag.turned(key, 1000, 60);
+            double was = 0, end = NestDrag.turned(key, 1000, 60), most = 0;
             left |= end > 0;
             right |= end < 0;
+            boolean turning = true;
             for (double s = 0.05; s <= 200; s += 0.05) {
                 double now = NestDrag.turned(key, 1000, s);
-                assertTrue(Math.abs(now - was) < 3, "key " + key + " at " + s + ": never a jerk, " + was + " to " + now);
+                assertTrue(Math.abs(now - was) < 1.5, "key " + key + " at " + s + ": never a jerk, " + was + " to " + now);
+                if (turning && Math.abs(now) < 170) {
+                    // One motion: once under way it never stops till it is nearly round (no pulls with stops between).
+                    assertTrue(s < 1 || Math.abs(now) - Math.abs(was) > 0.002, "key " + key + " at " + s + ": a stop at " + now);
+                } else {
+                    turning = false;
+                }
                 if (s >= 45) {
                     assertTrue(Math.abs(Math.abs(now) - 180) <= 6, "key " + key + " at " + s + ": facing them, " + now);
                 }
+                if (s < 45) {
+                    most = Math.max(most, Math.abs(now));
+                }
                 was = now;
             }
+            assertTrue(Math.abs(NestDrag.turned(key, 1000, NestDrag.TWIST)) > 150, "round within the twist's time or so");
+            assertTrue(most > 181 && most < 190, "key " + key + ": a few degrees past, " + most);
             assertEquals(end, NestDrag.turned(key, 1000, 60), "the same on every client");
         }
         assertTrue(left && right, "either way round");

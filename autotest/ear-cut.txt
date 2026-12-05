@@ -1,0 +1,98 @@
+# fixes7, the owner 2026-12-04: «чтоб усики можно было как-то обрезать или чет такое в изнанке»; «или 3 клика мечом
+# условно. типа с этапам рубки». The ear of a throat (event 3) forced in a real hollow (seed 1337), seen from a step
+# before it, a frame a tick: h_ a jump by it while it hears (its feelers shiver, their tips light); sh_ shears snip a
+# feeler off (it falls and sinks away); sw_ an iron sword cuts the next in three strikes (notched, by a thread, off);
+# then shears take the last two, and d_ the same jump by the deaf ear (still, nothing). The log: "feeler ... cut off",
+# "none left, it is deaf", one "heard a noise" only (the first jump). Shears and sword damage printed. Last, a jump and
+# steps at the door of the deaf ear: `tremor hollow events` still says "(the ear deaf, shut 0 times ..., open now)".
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=ear-cut.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud off
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:resistance 1000 4 true
+cmd tremor belly clear
+cmd tremor hollow events force throat
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd tremor hollow events go 1 sense 1
+cmd tremor hollow events face 1 sense
+wait 120
+log --- a jump by the hearing ear
+every 1 h_
+hold jump 2
+wait 40
+every 0 h_
+wait 100
+log --- shears snip one off
+cmd item replace entity @s weapon.mainhand with minecraft:shears
+cmd tremor hollow events face 1 sense
+wait 5
+every 1 sh_
+wait 2
+hold use 1
+wait 80
+every 0 sh_
+log --- a sword in three strikes
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+wait 5
+every 1 sw_
+wait 2
+hold attack 1
+wait 15
+hold attack 1
+wait 15
+hold attack 1
+wait 80
+every 0 sw_
+cmd data get entity @s SelectedItem
+log --- shears take the last two
+cmd item replace entity @s weapon.mainhand with minecraft:shears
+wait 5
+hold use 1
+wait 10
+hold use 1
+wait 120
+cmd data get entity @s SelectedItem
+log --- the same jump by the deaf ear
+every 1 d_
+hold jump 2
+wait 40
+every 0 d_
+cmd tremor hollow events
+log --- a step at the door of the deaf ear: it stays open
+cmd tremor hollow events go 1 answer 1
+cmd tremor hollow events face 1 answer
+wait 20
+hold jump 2
+wait 10
+hold forward 10
+wait 30
+screenshot d_door
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+quit

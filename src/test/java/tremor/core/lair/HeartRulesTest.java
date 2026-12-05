@@ -46,4 +46,11 @@ class HeartRulesTest {
             last = HeartRules.drawnOpen(age);
         }
     }
+
+    @Test
+    void aBlowAtASmallOneWearsWhatStruckItAsOnAMob() {
+        assertEquals(1, HeartRules.wear(true, false), "a sword");
+        assertEquals(2, HeartRules.wear(false, true), "an axe");
+        assertEquals(0, HeartRules.wear(false, false), "a stick, a hand");
+    }
 }

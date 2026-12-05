@@ -1,0 +1,177 @@
+# Every event of the Depth's quiet stretches (DepthQuiet), the four that are off too, filmed from the swimmer's own eyes
+# from its start to its end, the plain lamp in hand: what comes in or goes out at once? (the owner, 2026-12-04: under a
+# shader pack one sees farther with no fog, and things appear abruptly). Seed 7, visibility 48, normal.
+# In the first frame's dark, each across the view as a film asks for it: d_flee_, d_visitor_, d_current_, d_debris_
+# (looking up at the start, level as it passes, down at its end), d_mass_, d_bubbles_, d_eye_, d_sil_; then on the
+# route as the clock would play them: r_falter_, r_hidden_ (refused under a pack), r_flee_, r_current_, r_visitor_,
+# r_debris_; then r_swim_ (swimming on toward the first shelter: the route's far lights) and d_creature_ (the creature
+# coming up out of the dark at 37 s). The log: "depth quiet: <KIND> at <t> s", "... over, drawn in N frames".
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depthfade-film.txt -Ptremor_autotest_timeout=1500 [-Ptremor_shaders=true]
+cmd gamerule sendCommandFeedback true
+cmd tremor status on
+render 12
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd give @s tremor:lamp
+hud off
+cmd tremor depth seed 7
+cmd tremor depth autopilot off
+cmd tremor depth film camera off
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks
+cmd effect give @s minecraft:water_breathing 900 0 true
+look 0 -60
+wait 15
+look 180 -60
+wait 15
+look 180 -2
+wait 60
+log --- the small fish fleeing, across the view
+cmd tremor depth at 4
+wait 20
+cmd tremor depth film event flee
+every 1 d_flee_
+wait 210
+every 0 -
+log --- the one that comes to the lamp
+cmd tremor depth at 4
+wait 20
+cmd tremor depth film event visitor
+every 1 d_visitor_
+wait 200
+every 0 -
+log --- the current
+cmd tremor depth at 4
+wait 20
+cmd tremor depth film event current
+every 1 d_current_
+wait 240
+every 0 -
+log --- debris sinking past: up at its start, level as it passes, down at its end
+cmd tremor depth at 4
+wait 20
+look 180 -50
+cmd tremor depth film event debris
+every 1 d_debris_
+wait 120
+every 0 -
+look 180 -2
+every 2 d_debris_pass_
+wait 200
+every 0 -
+look 180 55
+every 2 d_debris_end_
+wait 480
+every 0 -
+look 180 -2
+log --- (off) the mass below
+cmd tremor depth at 4
+wait 20
+cmd tremor depth film event mass
+every 2 d_mass_
+wait 300
+every 0 -
+log --- (off) the bubbles
+cmd tremor depth at 4
+wait 20
+cmd tremor depth film event bubbles
+every 1 d_bubbles_
+wait 140
+every 0 -
+look 180 -60
+every 2 d_bubbles_up_
+wait 160
+every 0 -
+look 180 -2
+log --- (off) the far eye
+cmd tremor depth at 4
+wait 20
+cmd tremor depth film event eye
+every 1 d_eye_
+wait 120
+every 0 -
+log --- (off) the silhouette
+cmd tremor depth at 4
+wait 20
+cmd tremor depth film event silhouette
+every 1 d_sil_
+wait 120
+every 0 -
+log --- on the route (the jump needs the world older than 79 s)
+cmd tremor depth at 79
+wait 80
+cmd effect give @s minecraft:water_breathing 900 0 true
+look -150 -8
+wait 10
+log --- a route lantern faltering
+cmd tremor depth film event falter
+every 1 r_falter_
+wait 90
+every 0 -
+log --- (off) the first shelter's lights hidden
+cmd tremor depth at 79
+wait 80
+look -150 -8
+wait 10
+cmd tremor depth film event hidden
+every 2 r_hidden_
+wait 210
+every 0 -
+log --- the fleeing as it comes on the route: from behind
+cmd tremor depth at 79
+wait 80
+look -150 -8
+wait 10
+cmd tremor depth film event flee natural
+every 1 r_flee_
+wait 200
+every 0 -
+log --- the current as it comes on the route
+cmd tremor depth at 79
+wait 80
+look -150 -8
+wait 10
+cmd tremor depth film event current natural
+every 1 r_current_
+wait 240
+every 0 -
+log --- the visitor on the route
+cmd tremor depth at 79
+wait 80
+look -150 -8
+wait 10
+cmd tremor depth film event visitor natural
+every 1 r_visitor_
+wait 200
+every 0 -
+log --- debris on the route, as the swimmer looks
+cmd tremor depth at 79
+wait 80
+look -150 -8
+wait 10
+cmd tremor depth film event debris
+every 2 r_debris_
+wait 300
+every 0 -
+log --- swimming on toward the first shelter: the route's far lights
+cmd tremor depth at 79
+wait 80
+look -150 -8
+wait 10
+every 2 r_swim_
+hold forward 140
+wait 10
+every 0 -
+log --- the creature coming up out of the dark
+cmd tremor depth at 30
+wait 5
+look 180 -2
+every 2 d_creature_
+wait 360
+every 0 -
+quit

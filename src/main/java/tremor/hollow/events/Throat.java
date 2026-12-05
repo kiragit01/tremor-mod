@@ -91,9 +91,16 @@ final class Throat extends Placed {
     }
 
     @Override
+    Ear ear() {
+        return ear;
+    }
+
+    @Override
     void noise(ServerLevel level, Vec3 at, double loudness, long now) {
-        if (!ear.alive(level)) {
-            return; // it hears through its ear: broken, the throat stays open
+        if (!ear.hears(level)) {
+            // It hears through its ear: broken, or deaf with no feeler left, the throat stays open, a step at it too (the
+            // owner, 2026-12-04, of a deaf ear's door: «та думаю может не закрываться больше, ведь не слышит»).
+            return;
         }
         boolean atThroat = ThroatRules.hears(loudness, at.distanceTo(Vec3.atCenterOf(cell)));
         if (atThroat || ThroatRules.hears(loudness, at.distanceTo(Vec3.atCenterOf(ear.block)))) {
@@ -137,6 +144,6 @@ final class Throat extends Placed {
     @Override
     String describe() {
         return super.describe() + String.format(" (the ear %s, shut %d times, opened again %d, %s now)",
-                ear.cord.gone() ? "dead" : "alive", shut, opened, closed ? "shut" : "open");
+                ear.cord.gone() ? "dead" : ear.hears((ServerLevel) ear.cord.level()) ? "alive" : "deaf", shut, opened, closed ? "shut" : "open");
     }
 }

@@ -1,6 +1,5 @@
 package tremor.core.shape;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -24,8 +23,15 @@ public final class NestStrand {
     public static final double STEP = VineTendrils.STEP;
     /** The creeping strand's width (texels across) at the nest, far from it, and how fast it thins (blocks). */
     static final double ROOT = 4, TIP = 1.6, THIN = 7;
-    /** How sharply it turns toward the next cell of its way, and how much it wanders (radians a block). */
-    static final double STEER = 5, WANDER = 2.6;
+    /**
+     * How sharply it turns toward where it heads (radians a block: softly, so it takes a turn wide, past and back), how
+     * much it wanders (radians a block); it heads for the farthest cell of the walker's way it sees over the floor, at
+     * most this far (blocks), swung to the side as much as this (blocks) as the floor there leaves room; up or down a
+     * step's face it turns straight up or down it this sharply (radians a block), to its edge, as a walker climbs. The
+     * owner, 2026-12-04: «Щупальца чтоб не так шаблоно по блокам передвигались когда куда-то тянутся, можно ли сделать
+     * тоже хаотичность или чёт такое».
+     */
+    static final double STEER = 2.8, WANDER = 2.6, AHEAD = 3.0, SWING = 0.7, CLIMB = 12;
     /** Its way is searched this far from where it sets out at most (blocks either way), over so many cells. */
     static final int REACH = 26, CELLS = 6000;
     /** A cell of its way is passed once the strand is this near it (blocks, across). */
@@ -101,10 +107,40 @@ public final class NestStrand {
          * This way up to sample {@code from}, and from there on to the cell {@code to} (the open cell over a floor), at
          * most {@code most} blocks long in all: a new sound heard while the strand is out sends it on from where its tip is.
          */
-        public Way then(PathMap.Cells open, int from, int[] to, double most, long seed) {
+        public Way then(PathMap.Cells open, int from, int[] to, double most, long seed, double feels) {
+            return then(open, from, to, most, seed, feels, java.util.Set.of());
+        }
+
+        /** The same, never onto the cells {@code avoid} ({@link #cells}: those other strands lie by). */
+        public Way then(PathMap.Cells open, int from, int[] to, double most, long seed, double feels, java.util.Set<Long> avoid) {
             List<VineTendrils.Walker> kept = new ArrayList<>(at.subList(0, Math.max(1, Math.min(at.size(), from + 1))));
-            creep(open, kept, to, most, seed);
+            creep(open, kept, to, most, seed, feels, avoid);
             return new Way(kept, open);
+        }
+
+        /**
+         * The open cells it lies by (over the faces of its samples: {@link #key}), but those within {@code free} blocks of
+         * the nest's middle {@code nest} (where every strand comes out of the clump) and its last {@code tip} blocks.
+         */
+        public java.util.Set<Long> cells(int[] nest, double free, double tip) {
+            return cells(nest, free, tip, at.size() - 1);
+        }
+
+        /** The same, of its samples up to {@code last} alone (as it is kept when sent on from there), but its last {@code tip} blocks before it. */
+        public java.util.Set<Long> cells(int[] nest, double free, double tip, int last) {
+            java.util.Set<Long> out = new java.util.HashSet<>();
+            int upTo = (int) Math.floor((Math.min(last, at.size() - 1)) - tip / STEP);
+            for (int i = 0; i <= upTo && i < at.size(); i++) {
+                VineTendrils.Walker w = at.get(i);
+                if (Math.hypot(w.px - nest[0] - 0.5, w.pz - nest[2] - 0.5) > free) {
+                    out.add(key(w.bx + WebTexels.DX[w.side], w.by + WebTexels.DY[w.side], w.bz + WebTexels.DZ[w.side]));
+                }
+            }
+            return out;
+        }
+
+        public Way then(PathMap.Cells open, int from, int[] to, double most, long seed) {
+            return then(open, from, to, most, seed, 1);
         }
 
         /**
@@ -148,45 +184,138 @@ public final class NestStrand {
      * {@code to}, at most {@code most} blocks long: from the nest's middle over its floor, then along the way a walker
      * would take, wandering; it stops where it gets to if it cannot get there in that.
      */
-    public static Way out(PathMap.Cells open, int[] nest, int[] to, double most, long seed) {
+    public static Way out(PathMap.Cells open, int[] nest, int[] to, double most, long seed, double feels) {
+        return out(open, nest, to, most, seed, feels, java.util.Set.of());
+    }
+
+    /** The same, never onto the cells {@code avoid} (those the nest's other strands lie by, {@link Way#cells}). */
+    public static Way out(PathMap.Cells open, int[] nest, int[] to, double most, long seed, double feels, java.util.Set<Long> avoid) {
         VineTendrils.Walker w = VineTendrils.Walker.source(nest[0], nest[1] - 1, nest[2], 1, 0, 0);
         List<VineTendrils.Walker> at = new ArrayList<>();
         at.add(w);
-        creep(open, at, to, most, seed);
+        creep(open, at, to, most, seed, feels, avoid);
         return new Way(at, open);
     }
 
+    public static Way out(PathMap.Cells open, int[] nest, int[] to, double most, long seed) {
+        return out(open, nest, to, most, seed, 1);
+    }
+
     /** {@code at} walked on from its last sample toward {@code to} until it gets there or is {@code most} long. */
-    private static void creep(PathMap.Cells open, List<VineTendrils.Walker> at, int[] to, double most, long seed) {
+    private static void creep(PathMap.Cells open, List<VineTendrils.Walker> at, int[] to, double most, long seed, double feels,
+                              java.util.Set<Long> avoid) {
         VineTendrils.Walker w = at.get(at.size() - 1).copy();
         int[] from = stand(open, w.bx + WebTexels.DX[w.side], w.by + WebTexels.DY[w.side], w.bz + WebTexels.DZ[w.side]);
-        List<int[]> cells = cells(open, from, to);
+        List<int[]> cells = cells(open, from, to, avoid);
         if (cells.size() < 2) {
             return;
         }
         Random random = new Random(seed);
         double phase = random.nextDouble() * 100;
-        int k = 1, last = cells.size() - 1;
-        double s = (at.size() - 1) * STEP;
-        while (s < most) {
+        int k = 1, last = cells.size() - 1, aimAt = 1;
+        double s = (at.size() - 1) * STEP, begun = s;
+        while (s < most && s - begun < 4 * most) {
+            // On past each cell once it is passed, or once the next is no farther (heading on, it may pass by a cell).
+            while (k < last && (near(cells.get(k), w, PASSED) || nearer(cells.get(k), cells.get(k + 1), w))) {
+                k++;
+            }
             int[] c = cells.get(k);
             double cx = c[0] + 0.5, cy = c[1], cz = c[2] + 0.5;
-            while (k < last && Math.hypot(cx - w.px, cz - w.pz) < PASSED && Math.abs(cy - w.py) < 1.2) {
-                c = cells.get(++k);
-                cx = c[0] + 0.5;
-                cy = c[1];
-                cz = c[2] + 0.5;
-            }
-            double dx = cx - w.px, dy = cy - w.py, dz = cz - w.pz;
-            if (k == last && dx * dx + dy * dy + dz * dz < 0.25 * 0.25) {
+            if (k == last && Math.hypot(cx - w.px, cz - w.pz) < 0.25 && Math.abs(cy - w.py) < 0.6) {
                 break; // there
             }
-            w.steer(dx, dy, dz, STEER * STEP);
-            w.turn(WANDER * STEP * PerlinNoise.noise(s * 0.9 + phase, phase * 0.29, 7.7));
+            // Heading for the farthest cell on that it sees over the floor (not from block to block), swung to the side as
+            // the floor there leaves room; it steers softly, so it takes a turn wide, past and back.
+            aimAt = Math.max(aimAt, k);
+            while (aimAt < last && far(cells.get(aimAt + 1), w) <= AHEAD && seen(open, w, cells.get(aimAt + 1), avoid)) {
+                aimAt++;
+            }
+            while (aimAt > k && !seen(open, w, cells.get(aimAt), avoid)) {
+                aimAt--;
+            }
+            if (w.side != 1) {
+                aimAt = k; // up a step's face, or down one: over its edge to the cell beyond, as a walker climbs
+            }
+            double[] aim = aimAt == last || w.side != 1 ? new double[]{cells.get(aimAt)[0] + 0.5, cells.get(aimAt)[1], cells.get(aimAt)[2] + 0.5}
+                    : aside(open, cells.get(aimAt), w, avoid, feels * SWING * Math.max(-1, Math.min(1,
+                    1.6 * PerlinNoise.noise(s * 0.3 + phase, phase * 0.53, 2.9))));
+            VineTendrils.Walker was = avoid.isEmpty() ? null : w.copy();
+            if (w.side > 1 && Math.abs(c[1] - w.py) > 0.02) {
+                w.steer(0, c[1] > w.py ? 1 : -1, 0, CLIMB * STEP); // up or down a step's face to its edge, as a walker climbs
+            } else {
+                w.steer(aim[0] - w.px, aim[1] - w.py, aim[2] - w.pz, STEER * (2 - feels) * STEP); // angrier, straighter
+                w.turn(feels * WANDER * STEP * PerlinNoise.noise(s * 0.9 + phase, phase * 0.29, 7.7));
+            }
             w.move(open, STEP);
+            for (int tries = 0; was != null && tries < 3 && avoid.contains(key(w.bx + WebTexels.DX[w.side],
+                    w.by + WebTexels.DY[w.side], w.bz + WebTexels.DZ[w.side])); tries++) {
+                w = was.copy(); // onto another strand's cell: straight at the free cell it heads for instead, harder each try
+                w.steer(cx - w.px, cy - w.py, cz - w.pz, (4 + 4 * tries) * STEER * STEP);
+                w.move(open, STEP);
+            }
             s += STEP;
             at.add(w.copy());
         }
+    }
+
+    /** Whether the walker is this near the middle of the floor of cell {@code c} across, and on about its level. */
+    private static boolean near(int[] c, VineTendrils.Walker w, double far) {
+        return far(c, w) < far && level(c, w);
+    }
+
+    /** Whether the walker is about on cell {@code c}'s level: a cell under it only once down at it (a dip is gone into, never stepped over). */
+    private static boolean level(int[] c, VineTendrils.Walker w) {
+        return w.side == 1 && Math.abs(c[1] - w.py) < 0.05;
+    }
+
+    /** How far the walker is from the middle of the floor of cell {@code c} across. */
+    private static double far(int[] c, VineTendrils.Walker w) {
+        return Math.hypot(c[0] + 0.5 - w.px, c[2] + 0.5 - w.pz);
+    }
+
+    /** Whether cell {@code b} is no farther from the walker than cell {@code a} (the one before it), on about its level. */
+    private static boolean nearer(int[] a, int[] b, VineTendrils.Walker w) {
+        return far(b, w) <= far(a, w) && level(b, w);
+    }
+
+    /**
+     * Whether the walker sees the floor of cell {@code c} over the floor: on its level, the cells straight between open
+     * some 0.3 blocks either side of the line.
+     */
+    private static boolean seen(PathMap.Cells open, VineTendrils.Walker w, int[] c, java.util.Set<Long> avoid) {
+        if (Math.abs(c[1] - w.py) > 0.6) {
+            return false; // a step up or down: on to it cell by cell
+        }
+        double dx = c[0] + 0.5 - w.px, dz = c[2] + 0.5 - w.pz, d = Math.hypot(dx, dz);
+        if (d < 1e-6) {
+            return true;
+        }
+        double ux = dx / d, uz = dz / d;
+        for (double s = 0.2; s < d; s += 0.4) {
+            double x = w.px + ux * s, z = w.pz + uz * s;
+            if (!open.open((int) Math.floor(x), c[1], (int) Math.floor(z))
+                    || !open.open((int) Math.floor(x - uz * 0.3), c[1], (int) Math.floor(z + ux * 0.3))
+                    || !open.open((int) Math.floor(x + uz * 0.3), c[1], (int) Math.floor(z - ux * 0.3))
+                    || open.open((int) Math.floor(x), c[1] - 1, (int) Math.floor(z))
+                    || avoid.contains(key((int) Math.floor(x), c[1], (int) Math.floor(z)))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The middle of cell {@code c}'s floor swung {@code side} blocks to the left of the walker's way to it, as far as the floor there leaves room. */
+    private static double[] aside(PathMap.Cells open, int[] c, VineTendrils.Walker w, java.util.Set<Long> avoid, double side) {
+        double tx = c[0] + 0.5, tz = c[2] + 0.5, dx = tx - w.px, dz = tz - w.pz, d = Math.max(1e-6, Math.hypot(dx, dz));
+        for (double s = side; Math.abs(s) > 0.05; s *= 0.5) {
+            double sx = tx - dz / d * s, sz = tz + dx / d * s, gx = tx - dz / d * (s + 0.3 * Math.signum(s)), gz = tz + dx / d * (s + 0.3 * Math.signum(s));
+            if (open.open((int) Math.floor(sx), c[1], (int) Math.floor(sz)) && !open.open((int) Math.floor(sx), c[1] - 1, (int) Math.floor(sz))
+                    && !avoid.contains(key((int) Math.floor(sx), c[1], (int) Math.floor(sz)))
+                    && open.open((int) Math.floor(gx), c[1], (int) Math.floor(gz))) {
+                return new double[]{sx, c[1], sz};
+            }
+        }
+        return new double[]{tx, c[1], tz};
     }
 
     /** The open cell a strand lying by the open cell {@code x, y, z} stands in: down onto the floor under it (4 at most). */
@@ -203,16 +332,29 @@ public final class NestStrand {
      * {@code from} first.
      */
     public static List<int[]> cells(PathMap.Cells open, int[] from, int[] to) {
+        return cells(open, from, to, java.util.Set.of());
+    }
+
+    /** The same, never through the cells {@code avoid}: the nearest it can get to {@code to} past them. */
+    public static List<int[]> cells(PathMap.Cells open, int[] from, int[] to, java.util.Set<Long> avoid) {
         to = stand(open, to[0], to[1], to[2]);
-        Map<Long, long[]> came = new HashMap<>();
-        ArrayDeque<int[]> queue = new ArrayDeque<>();
-        queue.add(from);
-        came.put(key(from), new long[]{Long.MIN_VALUE});
+        Map<Long, long[]> came = new HashMap<>(); // {the cell it was come to from, the cost to it}
+        java.util.PriorityQueue<long[]> queue = new java.util.PriorityQueue<>((p, q) -> p[1] != q[1] ? Long.compare(p[1], q[1])
+                : Long.compare(p[2], q[2]));
+        long order = 0;
+        queue.add(new long[]{key(from), 0, order++});
+        came.put(key(from), new long[]{Long.MIN_VALUE, 0});
         int[] best = from;
         double bestD = far(from, to);
         int[][] sides = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-        while (!queue.isEmpty() && came.size() < CELLS) {
-            int[] c = queue.poll();
+        int done = 0;
+        while (!queue.isEmpty() && done < CELLS) {
+            long[] head = queue.poll();
+            if (head[1] > came.get(head[0])[1]) {
+                continue; // reached more cheaply since
+            }
+            done++;
+            int[] c = unkey(head[0]);
             double d = far(c, to);
             if (d < bestD) {
                 best = c;
@@ -240,8 +382,14 @@ public final class NestStrand {
                     continue; // a wall
                 }
                 int[] n = {x, y, z};
-                if (came.putIfAbsent(key(n), new long[]{key(c)}) == null) {
-                    queue.add(n);
+                if (avoid.contains(key(n))) {
+                    continue; // another strand lies there
+                }
+                long cost = head[1] + (y == c[1] ? LEVEL : LEVEL + STEP_COST * Math.abs(y - c[1]));
+                long[] was = came.get(key(n));
+                if (was == null || cost < was[1]) {
+                    came.put(key(n), new long[]{head[0], cost});
+                    queue.add(new long[]{key(n), cost, order++});
                 }
             }
         }
@@ -252,9 +400,17 @@ public final class NestStrand {
         return way;
     }
 
+    /** A step to a side costs so much on the walker's way, and so much more for each block up or down: it keeps to level floor. */
+    static final long LEVEL = 2, STEP_COST = 1;
+
     private static double far(int[] a, int[] b) {
         double dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
         return dx * dx + 2 * dy * dy + dz * dz;
+    }
+
+    /** A cell as one number (the cells a way lies by, {@link Way#cells}). */
+    public static long key(int x, int y, int z) {
+        return key(new int[]{x, y, z});
     }
 
     private static long key(int[] c) {

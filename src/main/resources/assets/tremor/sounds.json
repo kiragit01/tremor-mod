@@ -34,6 +34,15 @@
       "tremor:strike_2"
     ]
   },
+  "ambient.tremor.far_beat": {
+    "subtitle": "subtitles.tremor.far_beat",
+    "sounds": [
+      {"name": "minecraft:mob/warden/heartbeat_1", "pitch": 0.5},
+      {"name": "minecraft:mob/warden/heartbeat_2", "pitch": 0.5},
+      {"name": "minecraft:mob/warden/heartbeat_3", "pitch": 0.5},
+      {"name": "minecraft:mob/warden/heartbeat_4", "pitch": 0.5}
+    ]
+  },
   "entity.tremor.pulse": {
     "subtitle": "subtitles.tremor.pulse",
     "sounds": [

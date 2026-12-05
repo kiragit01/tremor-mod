@@ -3,13 +3,11 @@ package tremor.client.lair;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 import java.util.WeakHashMap;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -21,14 +19,11 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4fStack;
 import tremor.Tremor;
-import tremor.block.LairVeinBlock;
-import tremor.block.TremorBlocks;
 import tremor.core.lair.LairShape;
 import tremor.core.lair.MainNest;
 import tremor.core.shape.NestStrand;
@@ -38,20 +33,15 @@ import tremor.core.shape.WebTexels;
 
 /**
  * Draws the main nests of the lairs' caves ({@link MainNest}; the owner, 2026-12-03: «свой органически живой
- * визуал, от которого будет отходить лоза»): in the middle of each cave on the way a clump of the creature's flesh,
- * real blocks of it in free poses, tilted, sunk into the floor, each keeping a cube's shape, breathing slowly, a wave
- * of it running through the clump; its strands, the lair's own vine, curled round it on the floor in hard pixels as
- * the web is drawn ({@link NestStrand#curls}), lit by the cave's own light. Three looks to choose from
- * ({@code probe nest-a|nest-b|nest-c}). Render thread.
+ * визуал, от которого будет отходить лоза»): in the middle of each cave on the way a tulip of the creature's flesh
+ * ({@link NestTulip}), shut and breathing asleep, ajar while a strand of it is out, open wide as a cup while it holds
+ * someone; its strands, the lair's own vine, curled round it on the floor in hard pixels as the web is drawn
+ * ({@link NestStrand#curls}), lit by the cave's own light. Render thread.
  */
 public final class LairNests {
     private static final ResourceLocation FLESH = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/lair_vein");
     /** Its lumps are drawn this far from the camera at most (blocks), its strands this far, their dark texels this far. */
     private static final double FAR = 64, STRANDS_FAR = 40, RIM_FAR = 20;
-    /** A breath: so many ticks, and its wave through the clump runs over this share of it from its middle out. */
-    private static final double BREATH = 96, WAVE = 0.35;
-    /** How far a lump rises and swells with a breath (blocks; share of its size), and how far it rocks (radians). */
-    private static final double RISE = 0.035, SWELL = 0.035, ROCK = 0.05;
     /** A strand's texels lie this far off their face (blocks), more far off; its dark texels keep this much colour. */
     private static final float LIFT = 0.0045f, LIFT_DISTANCE = 16, RIM = 0.55f;
     /**
@@ -61,20 +51,17 @@ public final class LairNests {
     private static final double POINT = 0.45, RAG = 0.3;
     /** A part cut off dies away from the cut out this fast (blocks a tick), darkening this far ahead of where it is gone. */
     private static final double DIE = 0.2, WITHER = 0.9;
-    /** The look of the clumps, {@code probe nest-a|b|c}: a heap, a pod, a crown (the lead's pick for now; the owner chooses). */
-    static int look = 2;
-    private static final String[] LOOKS = {"a heap of lumps", "a pod on its roots", "a crown round a lit core"};
 
-    /** One lump: its middle from the nest's (x, up from the floor, z), its size, yaw, lean, own turn, look, its breath's lag. */
-    record Lump(double x, double y, double z, double size, float yaw, float tilt, float spin, int look, double lag) {
-    }
-
-    /** A main nest as this client keeps it: where, its lumps, its curls' faces (and their rectangles, worked out once). */
+    /**
+     * One strand of a main nest as this client keeps it: where, its nest's lumps and curls' faces (and their rectangles,
+     * worked out once, for its first strand; the others share them).
+     */
     static final class Nest {
         final int cave;
+        /** Which of its nest's strands it is ({@link MainNest#STRANDS}); the first draws the clump and curls. */
+        final int which;
         final int[] at;
         final long seed;
-        final List<Lump> lumps;
         final List<VineTendrils.Face> curls;
         final int[][] bright, dark;
         /** Its strand as last told: what it does, its tip at game time {@code told} and how fast it goes from there. */
@@ -84,6 +71,32 @@ public final class LairNests {
         int[] legs = new int[0];
         NestStrand.Way way;
         Strand strand;
+        /** Its nest's tulip as this client has it (its first strand's alone). */
+        NestTulip.State tulip;
+        /** Its nest's heart as last told (its first strand's alone): its life of its whole at {@code heartAt}, healing so much a tick from then; when it was last struck. */
+        double heart = Double.NaN, heartMost = tremor.core.lair.NestHeart.LIFE, heartHeals;
+        long heartAt, heartStruck = Long.MIN_VALUE;
+        /**
+         * Its tulip's snakes as last told ({@link NestSnakes}; its first strand's alone): when it opened (Long.MIN_VALUE:
+         * shut) and when this client saw it shut, their strikes taken, when each strike began, at whom, when each last
+         * dodged; and as this client draws them: where each lunges (for which strike), which way each faces and when that
+         * was eased last, when it last saw each struck, for which opening it tore each cut one.
+         */
+        long opened = Long.MIN_VALUE, shutAt = Long.MIN_VALUE;
+        /** When its nest died as last told (its first strand's alone; Long.MIN_VALUE: it lives; 0: long ago). */
+        long died = Long.MIN_VALUE;
+        int snakeHits;
+        final long[] snakeAt = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE}, snakeDodge = {Long.MIN_VALUE, Long.MIN_VALUE,
+                Long.MIN_VALUE}, snakeToFor = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE}, snakeTorn = {Long.MIN_VALUE,
+                Long.MIN_VALUE, Long.MIN_VALUE};
+        final int[] snakeAim = {-1, -1, -1};
+        final double[][] snakeTo = new double[3][];
+        final double[] snakeFace = {Double.NaN, Double.NaN, Double.NaN}, snakeFaceAt = new double[3], snakeHitSeen = {-1, -1, -1};
+
+        /** How much of its whole life its heart has now (1: whole). */
+        double heartShare(double now) {
+            return Double.isNaN(heart) ? 1 : Math.max(0, Math.min(heartMost, heart + heartHeals * Math.max(0, now - heartAt))) / heartMost;
+        }
         /** The part cut off it last, dying from {@code cut} out to {@code cutEnd} from {@code cutAt}. */
         Strand dying;
         double cut, cutEnd;
@@ -94,15 +107,27 @@ public final class LairNests {
          * last saw each struck (-1: not yet).
          */
         int held = -1, hits;
+        /** Where the strand hauling them was struck last (blocks from the legs along it; below 0: not struck). */
+        double haulAt = -1;
         long holdAt = Long.MIN_VALUE, freeAt = -1;
         tremor.core.lair.NestDrag drag;
-        final double[] cutSeen = new double[tremor.core.lair.NestDrag.TENTACLES], hitSeen = new double[tremor.core.lair.NestDrag.TENTACLES];
+        /** The body hauled as a weight by the strand ({@link tremor.core.lair.NestHaul.Weight}), worked out with the drag. */
+        tremor.core.lair.NestHaul.Weight haul;
+        final double[] cutSeen = new double[tremor.core.lair.NestDrag.TENTACLES],
+                hitSeen = new double[tremor.core.lair.NestDrag.TENTACLES + 1]; // the hauling strand's the last
 
-        Nest(LairShape shape, long lairSeed, int cave, int look) {
+        Nest(LairShape shape, long lairSeed, int cave, int which, Nest first) {
             this.cave = cave;
+            this.which = which;
+            seed = MainNest.seed(lairSeed, cave, which);
+            if (first != null) { // its nest's, kept with the first strand
+                at = first.at;
+                curls = first.curls;
+                bright = first.bright;
+                dark = first.dark;
+                return;
+            }
             at = MainNest.at(shape, cave);
-            seed = MainNest.seed(lairSeed, cave);
-            lumps = lumps(seed, look);
             curls = NestStrand.curls(shape::air, at, seed);
             bright = new int[curls.size()][];
             dark = new int[curls.size()][];
@@ -146,7 +171,6 @@ public final class LairNests {
     private static final Map<WorldLairClient.Known, Nest[]> NESTS = new WeakHashMap<>();
     private static final int[] ROWS = new int[16];
     private static final float[] shade = new float[6];
-    private static BlockState flesh, dim, lit, dark;
     private static long logNanos, logMost, logFrames, logQuads;
 
     private LairNests() {
@@ -155,32 +179,59 @@ public final class LairNests {
     /** Whether the nests are drawn at all ({@code probe nest-off|nest-on}: their frame's cost against none, as in 2.1.0). */
     static boolean drawn = true;
 
-    /** The dev switch: {@code a}, {@code b} or {@code c}; {@code off} or {@code on}. */
+    /** The dev switch: {@code off} or {@code on}. */
     public static String dev(String what) {
-        if (what.equals("off") || what.equals("on")) {
-            drawn = what.equals("on");
-            return "probe: the main nests " + (drawn ? "drawn" : "not drawn");
+        if (!what.equals("off") && !what.equals("on")) {
+            throw new IllegalArgumentException("nest-off|nest-on");
         }
-        look = switch (what) {
-            case "a" -> 0;
-            case "b" -> 1;
-            case "c" -> 2;
-            default -> throw new IllegalArgumentException("nest-a|nest-b|nest-c|nest-off|nest-on");
-        };
-        NESTS.clear();
-        return "probe: the main nests as " + LOOKS[look];
+        drawn = what.equals("on");
+        return "probe: the main nests " + (drawn ? "drawn" : "not drawn");
     }
 
-    /** The main nests of {@code known}, one a cave but the heart's (null there), worked out once. */
+    /**
+     * The strands of the main nests of {@code known}, cave c's {@link MainNest#STRANDS} from c times as many, the heart's
+     * none (null there), worked out once.
+     */
     static Nest[] nests(WorldLairClient.Known known) {
         return NESTS.computeIfAbsent(known, k -> {
             LairShape shape = k.shape();
-            Nest[] out = new Nest[shape.chambers.size()];
-            for (int c = 0; c < out.length; c++) {
-                out[c] = shape.chambers.get(c).heart ? null : new Nest(shape, k.seed, c, look);
+            Nest[] out = new Nest[shape.chambers.size() * MainNest.STRANDS];
+            for (int c = 0; c < shape.chambers.size(); c++) {
+                for (int s = 0; s < MainNest.STRANDS && !shape.chambers.get(c).heart; s++) {
+                    out[c * MainNest.STRANDS + s] = new Nest(shape, k.seed, c, s, out[c * MainNest.STRANDS]);
+                }
             }
             return out;
         });
+    }
+
+    /**
+     * {@code nest}'s way to the sounds {@code legs} as the server laid it: each leg kept off its nest's other strands as
+     * they lie now ({@link MainNest#avoid}) and off its own way so far ({@link MainNest#leg}); only the one added since it
+     * was last told, if that is all that changed.
+     */
+    private static NestStrand.Way way(WorldLairClient.Known known, Nest[] nests, Nest nest, int[] legs) {
+        if (legs.length == 0) {
+            return null;
+        }
+        List<NestStrand.Way> others = new ArrayList<>();
+        for (int s = 0; s < MainNest.STRANDS; s++) {
+            Nest o = nests[nest.cave * MainNest.STRANDS + s];
+            if (o != nest && o.way != null) {
+                others.add(o.way);
+            }
+        }
+        int n = legs.length / MainNest.LEG;
+        boolean on = nest.way != null && nest.legs.length == legs.length - MainNest.LEG
+                && java.util.Arrays.equals(nest.legs, 0, nest.legs.length, legs, 0, nest.legs.length);
+        // shortcut: told of it late (come near while it was out), its earlier legs keep off the others as they lie now,
+        // not as they lay when it was sent there; exact again once it has rested.
+        java.util.Set<Long> avoid = MainNest.avoid(nest.at, others);
+        NestStrand.Way way = on ? nest.way : null;
+        for (int i = on ? n - 1 : 0; i < n; i++) {
+            way = MainNest.leg(way, known.shape()::air, nest.at, legs, i, nest.seed, avoid);
+        }
+        return way;
     }
 
     /** The main nests of {@code known} if this client has worked them out (null: not yet). */
@@ -200,13 +251,14 @@ public final class LairNests {
             return;
         }
         Nest[] nests = nests(known);
-        Nest nest = p.cave() >= 0 && p.cave() < nests.length ? nests[p.cave()] : null;
+        int i = p.cave() * MainNest.STRANDS + p.strand();
+        Nest nest = p.cave() >= 0 && p.strand() >= 0 && p.strand() < MainNest.STRANDS && i < nests.length ? nests[i] : null;
         if (nest == null) {
             return;
         }
         if (!java.util.Arrays.equals(nest.legs, p.legs())) {
+            nest.way = way(known, nests, nest, p.legs());
             nest.legs = p.legs();
-            nest.way = nest.legs.length == 0 ? null : MainNest.way(known.shape()::air, nest.at, nest.legs, nest.seed);
             nest.strand = nest.way == null || nest.way.size() < 2 ? null
                     : new Strand(nest.way.ink(tremor.core.math.SeedMix.of(nest.seed, 0x1C4)));
         }
@@ -217,19 +269,29 @@ public final class LairNests {
             // Told of it late (come near after): what is left of it then.
             nest.dying = level.getGameTime() - p.cutAt() > (p.cutEnd() - p.cut() + WITHER) / DIE ? null : nest.strand;
         }
+        if (nest.phase == MainNest.HOLD && nest.drag != null && nest.haul != null
+                && tremor.core.lair.NestDrag.hits(p.hits(), tremor.core.lair.NestDrag.HAUL) >= tremor.core.lair.NestDrag.THROUGH
+                && tremor.core.lair.NestDrag.hits(nest.hits, tremor.core.lair.NestDrag.HAUL) < tremor.core.lair.NestDrag.THROUGH) {
+            NestHold.cutHaul(known, nest, p.haulAt(), level.getGameTime()); // torn as this client draws it now, before it lets go
+        }
+        if (nest.phase == MainNest.CLING && p.phase() != MainNest.CLING) {
+            NestHold.unclung(known, nest, level.getGameTime()); // torn off or cut: its line falls as this client draws it now
+        }
         NestHold.told(known, nest, p.held(), p.phase());
         if (p.phase() == MainNest.HOLD && p.holdAt() != nest.holdAt && nest.way != null) {
-            nest.drag = new tremor.core.lair.NestDrag(p.tip(), tremor.core.lair.NestDrag.hangArc(nest.way, nest.at, p.tip()));
+            nest.drag = new tremor.core.lair.NestDrag(p.tip(), p.hang()); // where the server hangs them, apart from the others
+            nest.haul = new tremor.core.lair.NestHaul.Weight(nest.way, known.shape()::air, nest.drag,
+                    tremor.core.math.SeedMix.of(nest.seed, p.holdAt()));
             nest.hits = 0;
             java.util.Arrays.fill(nest.cutSeen, -1);
             java.util.Arrays.fill(nest.hitSeen, -1);
         }
         double now = level.getGameTime();
-        for (int k = 0; k < tremor.core.lair.NestDrag.TENTACLES; k++) {
+        for (int k = 0; k <= tremor.core.lair.NestDrag.HAUL; k++) {
             int was = tremor.core.lair.NestDrag.hits(nest.hits, k), is = tremor.core.lair.NestDrag.hits(p.hits(), k);
             if (p.phase() == MainNest.HOLD && is > was) {
                 nest.hitSeen[k] = now;
-                if (is >= tremor.core.lair.NestDrag.THROUGH && nest.cutSeen[k] < 0) {
+                if (k < tremor.core.lair.NestDrag.TENTACLES && is >= tremor.core.lair.NestDrag.THROUGH && nest.cutSeen[k] < 0) {
                     nest.cutSeen[k] = now;
                 }
             }
@@ -237,6 +299,7 @@ public final class LairNests {
         nest.held = p.held();
         nest.holdAt = p.holdAt();
         nest.hits = p.hits();
+        nest.haulAt = p.haulAt();
         nest.freeAt = p.freeAt();
         nest.phase = p.phase();
         nest.tip = p.tip();
@@ -244,27 +307,63 @@ public final class LairNests {
         nest.rate = p.rate();
     }
 
-    /** The clump keeps the player off as far as this from its middle (blocks across) and this high (as {@link GripTouch}). */
-    private static final double SOLID = 0.8, SOLID_HIGH = 1.3;
+    /** The server tells of a main nest's heart ({@code tremor.lair.MainNests}): its life, healing, when last struck. */
+    public static void acceptHeart(tremor.network.TremorNestHeartPayload p) {
+        ClientLevel level = Minecraft.getInstance().level;
+        WorldLairClient.Known known = WorldLairClient.KNOWN.get(p.id());
+        if (level == null || known == null || known.level != level) {
+            return;
+        }
+        Nest[] nests = nests(known);
+        int i = p.cave() * MainNest.STRANDS;
+        Nest first = p.cave() >= 0 && i < nests.length ? nests[i] : null;
+        if (first == null) {
+            return;
+        }
+        first.heart = p.life();
+        first.heartMost = Math.max(1, p.most());
+        first.heartHeals = p.heals();
+        first.heartAt = p.at();
+        first.heartStruck = p.struck();
+        double now = level.getGameTime();
+        if (p.opened() == Long.MIN_VALUE && first.opened != Long.MIN_VALUE) {
+            first.shutAt = level.getGameTime(); // its snakes sink back into the cup from now
+        }
+        for (int s = 0; s < tremor.core.lair.NestSnake.SNAKES; s++) {
+            if (p.opened() == first.opened && tremor.core.lair.NestDrag.hits(p.snakeHits(), s) > tremor.core.lair.NestDrag.hits(first.snakeHits, s)) {
+                first.snakeHitSeen[s] = now;
+            }
+        }
+        first.opened = p.opened();
+        first.died = p.died();
+        first.snakeHits = p.snakeHits();
+        System.arraycopy(p.snakeAt(), 0, first.snakeAt, 0, first.snakeAt.length);
+        System.arraycopy(p.snakeAim(), 0, first.snakeAim, 0, first.snakeAim.length);
+        System.arraycopy(p.snakeDodge(), 0, first.snakeDodge, 0, first.snakeDodge.length);
+    }
+
+    /** The tulip keeps the player off as far as its petals reach ({@link NestTulip.State#reach}) and this high (as {@link GripTouch}). */
+    private static final double SOLID_HIGH = 2.1;
 
     /**
-     * Each tick, after the player has moved: out of a clump they have come into, sideways (its lumps are drawn, not
-     * blocks: walked into, it would swallow the camera). Their own client's motion, nothing from the server.
+     * Each tick, after the player has moved: out of a tulip they have come into, sideways (its blocks are drawn, not
+     * blocks of the world: walked into, it would swallow the camera). Their own client's motion, nothing from the server.
      */
     static void onPlayerTickPost(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof net.minecraft.client.player.LocalPlayer player) || player.isSpectator()
                 || player.noPhysics || WorldLairClient.KNOWN.isEmpty()) {
             return;
         }
-        double x = player.getX(), y = player.getY(), z = player.getZ(), reach = player.getBbWidth() / 2 + SOLID;
+        double x = player.getX(), y = player.getY(), z = player.getZ();
         for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
             if (known.level != player.level() || !known.near(x, y, z, 4)) {
                 continue;
             }
             for (Nest nest : nests(known)) {
-                if (nest == null) {
+                if (nest == null || nest.which != 0) { // one tulip a nest
                     continue;
                 }
+                double reach = player.getBbWidth() / 2 + (nest.tulip == null ? 0.95 : nest.tulip.reach());
                 double mx = known.x + nest.at[0] + 0.5, my = known.y + nest.at[1], mz = known.z + nest.at[2] + 0.5;
                 double dx = x - mx, dz = z - mz, d = Math.hypot(dx, dz);
                 if (d >= reach || y >= my + SOLID_HIGH || y + player.getBbHeight() <= my) {
@@ -289,76 +388,6 @@ public final class LairNests {
         }
     }
 
-    // ---- the clump ----
-
-    /**
-     * The lumps of a clump of look {@code look}, each its own by {@code seed} (never two alike, nothing in a row): the
-     * heap, a big lump half sunk with smaller ones leaning on it all round; the pod, two or three lumps stacked and
-     * leaning with low ones splayed round its foot like roots; the crown, lumps round a lit one sunk in the middle,
-     * leaning out like the petals of a bud.
-     */
-    static List<Lump> lumps(long seed, int look) {
-        Random r = new Random(seed);
-        List<Lump> out = new ArrayList<>();
-        double turn = r.nextDouble() * 2 * Math.PI;
-        switch (look) {
-            case 1 -> {
-                double lean = r.nextDouble() * 2 * Math.PI;
-                double[][] stack = {{0.86, 0.26, 0.14}, {0.72, 0.8, 0.32}, {0.48, 1.24, 0.5}};
-                double sx = 0, sz = 0;
-                for (int i = 0; i < stack.length; i++) {
-                    double size = stack[i][0] * (0.92 + 0.16 * r.nextDouble());
-                    if (i > 0) {
-                        sx += Math.cos(lean) * (0.07 + 0.06 * r.nextDouble());
-                        sz += Math.sin(lean) * (0.07 + 0.06 * r.nextDouble());
-                    }
-                    out.add(new Lump(sx, stack[i][1], sz, size, yaw(lean), (float) (stack[i][2] * (0.8 + 0.4 * r.nextDouble())),
-                            (float) (r.nextDouble() * 6.3), i == 1 ? 1 : 0, 0.1 * i));
-                }
-                int roots = 4 + r.nextInt(2);
-                for (int i = 0; i < roots; i++) {
-                    double a = turn + 2 * Math.PI * (i + 0.35 * r.nextDouble()) / roots, d = 0.62 + 0.2 * r.nextDouble();
-                    out.add(new Lump(d * Math.cos(a), 0.06 + 0.06 * r.nextDouble(), d * Math.sin(a),
-                            0.42 + 0.14 * r.nextDouble(), yaw(a), (float) (0.75 + 0.3 * r.nextDouble()),
-                            (float) (r.nextDouble() * 6.3), r.nextDouble() < 0.6 ? 3 : 0, 0.3 + 0.05 * i));
-                }
-            }
-            case 2 -> {
-                out.add(new Lump(0.05 * (r.nextDouble() - 0.5), 0.08, 0.05 * (r.nextDouble() - 0.5), 0.6, 0,
-                        (float) (0.2 * r.nextDouble()), (float) (r.nextDouble() * 6.3), 2, 0));
-                int petals = 6 + r.nextInt(2);
-                for (int i = 0; i < petals; i++) {
-                    double a = turn + 2 * Math.PI * (i + 0.3 * r.nextDouble()) / petals, d = 0.6 + 0.12 * r.nextDouble();
-                    out.add(new Lump(d * Math.cos(a), 0.24 + 0.1 * r.nextDouble(), d * Math.sin(a),
-                            0.5 + 0.13 * r.nextDouble(), yaw(a), (float) (0.55 + 0.22 * r.nextDouble()),
-                            (float) (0.4 * (r.nextDouble() - 0.5)), r.nextDouble() < 0.35 ? 3 : r.nextDouble() < 0.5 ? 1 : 0,
-                            0.15 + 0.04 * i));
-                }
-            }
-            default -> {
-                out.add(new Lump(0.06 * (r.nextDouble() - 0.5), 0.28, 0.06 * (r.nextDouble() - 0.5),
-                        0.9 + 0.1 * r.nextDouble(), (float) (r.nextDouble() * 6.3), (float) (0.12 + 0.12 * r.nextDouble()),
-                        0, 0, 0));
-                double a0 = r.nextDouble() * 2 * Math.PI;
-                out.add(new Lump(0.18 * Math.cos(a0), 0.84, 0.18 * Math.sin(a0), 0.46 + 0.08 * r.nextDouble(), yaw(a0),
-                        (float) (0.35 + 0.2 * r.nextDouble()), (float) (r.nextDouble() * 6.3), 1, 0.12));
-                int ring = 5 + r.nextInt(2);
-                for (int i = 0; i < ring; i++) {
-                    double a = turn + 2 * Math.PI * (i + 0.4 * r.nextDouble()) / ring, d = 0.66 + 0.16 * r.nextDouble();
-                    out.add(new Lump(d * Math.cos(a), 0.12 + 0.1 * r.nextDouble(), d * Math.sin(a),
-                            0.5 + 0.2 * r.nextDouble(), yaw(a), (float) (0.32 + 0.3 * r.nextDouble()),
-                            (float) (r.nextDouble() * 6.3), i % 3 == 0 ? 3 : i % 3 == 1 ? 0 : 1, 0.2 + 0.04 * i));
-                }
-            }
-        }
-        return out;
-    }
-
-    /** The yaw that leans a lump's top out along {@code a} (radians round from +x) under its X turn. */
-    private static float yaw(double a) {
-        return (float) (Math.PI / 2 - a);
-    }
-
     // ---- drawing ----
 
     static void onRenderLevelStage(RenderLevelStageEvent event) {
@@ -371,12 +400,6 @@ public final class LairNests {
         Vec3 cam = event.getCamera().getPosition();
         long began = System.nanoTime();
         double now = level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        if (flesh == null) {
-            flesh = TremorBlocks.LAIR_VEIN.get().defaultBlockState();
-            dim = flesh.setValue(LairVeinBlock.PULSE, 2);
-            lit = flesh.setValue(LairVeinBlock.PULSE, 1);
-            dark = TremorBlocks.LAIR_GRIP.get().defaultBlockState(); // the grip's own darker flesh
-        }
         for (Direction d : Direction.values()) {
             shade[d.ordinal()] = level.getShade(d, true);
         }
@@ -386,7 +409,7 @@ public final class LairNests {
         view.set(event.getModelViewMatrix());
         RenderSystem.applyModelViewMatrix();
         MultiBufferSource.BufferSource buffers = tremor.client.render.DeformationRenderer.buffers();
-        VertexConsumer out = buffers.getBuffer(RenderType.solid());
+        VertexConsumer out = buffers.getBuffer(RenderType.solid()), cracks = buffers.getBuffer(RenderType.cutout());
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         PoseStack pose = new PoseStack();
         int quads = 0;
@@ -394,7 +417,8 @@ public final class LairNests {
             if (known.level != level || !known.near(cam.x, cam.y, cam.z, FAR)) {
                 continue;
             }
-            for (Nest nest : nests(known)) {
+            Nest[] all = nests(known);
+            for (Nest nest : all) {
                 if (nest == null) {
                     continue;
                 }
@@ -404,22 +428,30 @@ public final class LairNests {
                 if (far > FAR || !level.isLoaded(pos) || level.getBlockState(pos).isSolidRender(level, pos)) {
                     continue; // far, or its cave filled (a closing)
                 }
-                if (event.getFrustum().isVisible(new AABB(mx - 4, my - 1, mz - 4, mx + 4, my + 3, mz + 4))) {
+                if (nest.which == 0) {
+                    NestTulip.ease(all, nest, now);
+                }
+                if (nest.which == 0 && event.getFrustum().isVisible(new AABB(mx - 4, my - 1, mz - 4, mx + 4, my + 3, mz + 4))) {
                     int light = LevelRenderer.getLightColor(level, pos);
-                    quads += clump(out, pose, mc, nest, mx, my, mz, now, light, cam);
+                    quads += NestTulip.draw(out, cracks, pose, mc, nest, mx, my, mz, now, light, cam);
                     if (far <= STRANDS_FAR) {
-                        quads += curls(out, level, known, nest, cam, fleshTex, pos, far <= RIM_FAR);
+                        quads += curls(out, level, known, nest, cam, fleshTex, pos, far <= RIM_FAR,
+                                nest.died == Long.MIN_VALUE ? 1 : 1 - 0.45F * (float) NestTulip.dead(nest, now));
                     }
                 }
                 // Its strand and whoever it holds may lie out of sight of the clump (the camera on them alone).
                 quads += strand(out, level, known, nest, cam, fleshTex, pos, now);
                 quads += NestHold.draw(out, pose, level, known, nest, cam, now);
+                if (nest.which == 0 && far <= FAR) {
+                    quads += NestSnakes.draw(out, pose, level, known, nest, cam, now);
+                }
             }
         }
         // The texels' depth bias, as the web's and the knots'; the lumps share it.
         RenderSystem.enablePolygonOffset();
         RenderSystem.polygonOffset(0f, -4f);
         buffers.endBatch(RenderType.solid());
+        buffers.endBatch(RenderType.cutout()); // a heart's wounds, the game's own cracks over its lumps
         RenderSystem.polygonOffset(0f, 0f);
         RenderSystem.disablePolygonOffset();
         view.popMatrix();
@@ -438,38 +470,9 @@ public final class LairNests {
         }
     }
 
-    /** The clump as it stands now: each lump breathing, the breath running out from its middle. Quads. */
-    private static int clump(VertexConsumer out, PoseStack pose, Minecraft mc, Nest nest, double mx, double my, double mz,
-                             double now, int light, Vec3 cam) {
-        var blocks = mc.getBlockRenderer();
-        double own = (nest.seed & 1023) / 1023.0;
-        int n = 0;
-        for (Lump l : nest.lumps) {
-            double b = Math.sin(2 * Math.PI * (now / BREATH + own - WAVE * l.lag()));
-            double size = l.size() * (1 + SWELL * b);
-            BlockState state = switch (l.look()) {
-                case 1 -> dim;
-                case 2 -> lit;
-                case 3 -> dark;
-                default -> flesh;
-            };
-            pose.pushPose();
-            pose.translate(mx + l.x() - cam.x, my + l.y() + RISE * b - cam.y, mz + l.z() - cam.z);
-            pose.mulPose(Axis.YP.rotation(l.yaw()));
-            pose.mulPose(Axis.XP.rotation(l.tilt() + (float) (ROCK * b)));
-            pose.mulPose(Axis.YP.rotation(l.spin()));
-            pose.scale((float) size, (float) size, (float) size);
-            pose.translate(-0.5, -0.5, -0.5);
-            LairVeins.cube(out, pose.last(), blocks.getBlockModel(state), state, light);
-            pose.popPose();
-            n += 6;
-        }
-        return n;
-    }
-
     /** The strands curled round it at rest: each face's bright rectangles, and its dark ones near enough. Quads. */
     private static int curls(VertexConsumer out, ClientLevel level, WorldLairClient.Known known, Nest nest, Vec3 cam,
-                             TextureAtlasSprite sprite, BlockPos.MutableBlockPos pos, boolean rims) {
+                             TextureAtlasSprite sprite, BlockPos.MutableBlockPos pos, boolean rims, float dry) {
         int n = 0;
         for (int f = 0; f < nest.curls.size(); f++) {
             VineTendrils.Face face = nest.curls.get(f);
@@ -484,13 +487,13 @@ public final class LairNests {
             float off = LIFT * Math.max(1f, (float) Math.sqrt(cx * cx + cy * cy + cz * cz) / LIFT_DISTANCE);
             int[] r = nest.bright[f];
             for (int i = 0; i < r.length; i += 4) {
-                quad(out, side, wx - cam.x, wy - cam.y, wz - cam.z, r, i, off, light, 1, sprite);
+                quad(out, side, wx - cam.x, wy - cam.y, wz - cam.z, r, i, off, light, dry, sprite);
             }
             n += r.length / 4;
             if (rims) {
                 r = nest.dark[f];
                 for (int i = 0; i < r.length; i += 4) {
-                    quad(out, side, wx - cam.x, wy - cam.y, wz - cam.z, r, i, off, light, RIM, sprite);
+                    quad(out, side, wx - cam.x, wy - cam.y, wz - cam.z, r, i, off, light, RIM * dry, sprite);
                 }
                 n += r.length / 4;
             }
@@ -507,6 +510,9 @@ public final class LairNests {
         int n = 0;
         if (nest.strand != null && nest.phase != MainNest.REST) {
             double tip = nest.phase == MainNest.HOLD && nest.drag != null ? NestHold.flatTip(nest, now) // its end lifted off
+                    : nest.phase == MainNest.OUT && nest.legs.length >= MainNest.LEG
+                    ? Math.max(0, nest.tip + nest.rate * MainNest.crept(nest.seed, nest.told, now,
+                    MainNest.feels(nest.legs[nest.legs.length - 1] / 100.0)))
                     : Math.max(0, nest.tip + nest.rate * Math.max(0, now - nest.told));
             n += texels(out, level, known, nest.strand, Double.NEGATIVE_INFINITY, tip, cam, sprite, pos);
         }

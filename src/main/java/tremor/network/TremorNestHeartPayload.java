@@ -1,0 +1,65 @@
+package tremor.network;
+
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import tremor.Tremor;
+
+/**
+ * The heart of a world lair cave's main nest ({@code tremor.lair.MainNests}, {@code tremor.core.lair.NestHeart}), told as
+ * it changes and now and then: the lair ({@code id}, as {@link TremorNestPayload} tells it), its cave, its life
+ * {@code life} of {@code most} at game time {@code at}, healing {@code heals} a tick from then (0 while open or whole),
+ * and when it was last struck ({@code struck}); its tulip's snakes ({@code tremor.core.lair.NestHeart}): when the tulip
+ * opened ({@code opened}, Long.MIN_VALUE: shut), each snake's strikes taken so far ({@code snakeHits}, 8 bits each),
+ * when its strike began and at whom ({@code snakeAt}, Long.MIN_VALUE: none; {@code snakeAim}, an entity id) and when it
+ * last dodged ({@code snakeDodge}); when the nest died ({@code died}, Long.MIN_VALUE: it lives; 0: long ago).
+ */
+public record TremorNestHeartPayload(int id, int cave, float life, float most, float heals, long at, long struck, long opened,
+                                     int snakeHits, long[] snakeAt, int[] snakeAim, long[] snakeDodge, long died)
+        implements CustomPacketPayload {
+    public static final Type<TremorNestHeartPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "nest_heart"));
+
+    public static final StreamCodec<FriendlyByteBuf, TremorNestHeartPayload> STREAM_CODEC =
+            StreamCodec.ofMember(TremorNestHeartPayload::write, TremorNestHeartPayload::read);
+
+    private void write(FriendlyByteBuf buf) {
+        buf.writeVarInt(id);
+        buf.writeVarInt(cave);
+        buf.writeFloat(life);
+        buf.writeFloat(most);
+        buf.writeFloat(heals);
+        buf.writeLong(at);
+        buf.writeLong(struck);
+        buf.writeLong(opened);
+        buf.writeInt(snakeHits);
+        for (int i = 0; i < tremor.core.lair.NestSnake.SNAKES; i++) {
+            buf.writeLong(snakeAt[i]);
+            buf.writeVarInt(snakeAim[i]);
+            buf.writeLong(snakeDodge[i]);
+        }
+        buf.writeLong(died);
+    }
+
+    private static TremorNestHeartPayload read(FriendlyByteBuf buf) {
+        int id = buf.readVarInt(), cave = buf.readVarInt();
+        float life = buf.readFloat(), most = buf.readFloat(), heals = buf.readFloat();
+        long at = buf.readLong(), struck = buf.readLong(), opened = buf.readLong();
+        int hits = buf.readInt(), n = tremor.core.lair.NestSnake.SNAKES;
+        long[] snakeAt = new long[n], snakeDodge = new long[n];
+        int[] snakeAim = new int[n];
+        for (int i = 0; i < n; i++) {
+            snakeAt[i] = buf.readLong();
+            snakeAim[i] = buf.readVarInt();
+            snakeDodge[i] = buf.readLong();
+        }
+        return new TremorNestHeartPayload(id, cave, life, most, heals, at, struck, opened, hits, snakeAt, snakeAim, snakeDodge,
+                buf.readLong());
+    }
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+}

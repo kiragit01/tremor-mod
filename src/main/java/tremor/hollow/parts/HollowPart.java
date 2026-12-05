@@ -275,6 +275,16 @@ public final class HollowPart extends Entity {
     }
 
     /** A plate begins to swallow {@code stack} (a single one is shown), now. */
+    /** An ear: its feelers cut ({@code tremor.hollow.events.FeelerRules}, two bits a feeler). */
+    public void feelers(int cut) {
+        entityData.set(HITS, cut);
+    }
+
+    /** A trap: a thing lies on it through its build-up ({@link #swallow} once its jaws meet on it; empty: taken away). */
+    public void lay(ItemStack stack) {
+        entityData.set(ITEM, stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1));
+    }
+
     public void swallow(ItemStack stack) {
         entityData.set(ITEM, stack.copyWithCount(1));
         entityData.set(T1, (int) level().getGameTime());
@@ -361,7 +371,10 @@ public final class HollowPart extends Entity {
 
     @Override
     public boolean skipAttackInteraction(Entity attacker) {
-        if (attacker instanceof Player && !level().isClientSide) {
+        if (attacker instanceof Player player && !level().isClientSide) {
+            if (isPickable()) {
+                tremor.item.ToolWear.strike(player); // wears as on a mob
+            }
             strike();
         }
         return true;
