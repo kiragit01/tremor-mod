@@ -38,8 +38,9 @@ import tremor.network.TremorNestPayload;
  * Its tip reaching a player takes them ({@link #grab}) as a film ({@link NestDrag}): it coils round their legs, draws
  * back to its nest pulling them feet first over the floor (their own client moves their body, this only follows), its
  * tentacles hang them head down by the feet; struck through ({@link #strike}) they drop free. Hung {@link NestDrag#WAKE}
- * ticks and not free, the whole cave wakes: each sleeper of it stirs and lets a small one out at them; the raid does
- * not begin. A nest puts out up to {@link MainNest#STRANDS} strands at once, each to its own sound
+ * ticks and not free while another player is in the lair ({@link #company}), the whole cave wakes: each sleeper of it
+ * stirs and lets a small one out at them; the raid does not begin. Alone, only its tentacles and snakes deal with
+ * them. A nest puts out up to {@link MainNest#STRANDS} strands at once, each to its own sound
  * ({@link MainNest#sent}) with its own way, catch, cut and growing back; they keep off each other's cells
  * ({@link MainNest#avoid}) and hang whoever they take apart ({@link NestDrag#APART}). While the lair sleeps, and in its
  * closing, where a strand only clings ({@link #clings}).
@@ -1057,8 +1058,13 @@ public final class MainNests {
             WorldLairs.status(level, "worldlair: NEST HUNG");
         }
         if (nest.freeAt < 0 && !nest.woke && t >= d.hang() + NestDrag.WAKE) {
-            nest.woke = true;
-            wake(level, lair, live, nest, player, now);
+            if (company(level, lair, live, player)) {
+                nest.woke = true;
+                wake(level, lair, live, nest, player, now);
+            } else if (t == d.hang() + NestDrag.WAKE) {
+                Tremor.LOGGER.info("Lair #{}: {} hangs from cave {}'s main nest alone in the lair: its cave is not woken, "
+                        + "its tentacles and snakes deal with them", lair.id, player.getGameProfile().getName(), nest.cave + 1);
+            }
         }
         if (nest.freeAt >= 0 && now >= nest.freeAt + NestDrag.DROP) {
             anger(nest, ANGER_FREE, now);
@@ -1072,7 +1078,28 @@ public final class MainNests {
         }
     }
 
-    /** Hung too long: the cave wakes, each of its sleepers stirs and lets a small one out at {@code player}. */
+    /** Another player is "in the lair" in one of its caves or on its way, or this near its way (blocks; {@link #company}). */
+    static final double COMPANY = 8;
+
+    /**
+     * Whether a player other than {@code player} is in {@code lair} now: alive, not looking on, in one of its caves or on
+     * its way or within {@link #COMPANY} blocks of the way. With company, the body a nest drags and hangs wakes the
+     * sleepers (the web carries its steps to them, and its cave wakes once it has hung {@link NestDrag#WAKE} ticks), so
+     * that small ones come to hinder whoever would free it; alone, only the nest's tentacles and snakes deal with it. The
+     * owner, 2026-12-05: «ну наверное если чел соло, то пусть щупальца будут чист да, а если с кем-то, то можно и клещей
+     * пускать чтоб мешали».
+     */
+    static boolean company(ServerLevel level, Lair lair, WorldLairs.Live live, ServerPlayer player) {
+        for (ServerPlayer p : level.players()) {
+            if (p != player && p.isAlive() && !p.isSpectator()
+                    && WorldLairs.level(lair, live.shape, p.getX(), p.getY(), p.getZ(), COMPANY) != Integer.MIN_VALUE) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Hung too long with company in the lair: the cave wakes, each of its sleepers stirs and lets a small one out at {@code player}. */
     private static void wake(ServerLevel level, Lair lair, WorldLairs.Live live, Nest nest, ServerPlayer player, long now) {
         level.playSound(null, lair.x + nest.at[0] + 0.5, lair.y + nest.at[1], lair.z + nest.at[2] + 0.5,
                 tremor.sound.TremorSounds.RUMBLE.get(), SoundSource.HOSTILE, 1.4F, 0.8F);

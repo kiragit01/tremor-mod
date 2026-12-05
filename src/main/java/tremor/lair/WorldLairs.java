@@ -3882,7 +3882,8 @@ public final class WorldLairs {
      * sooner again than {@link #STIR_AGAIN}, no more than {@link #ASLEEP_MINIS} out, only while the lair sleeps.
      * Sneaking steps over the web with care and it carries nothing (the owner, 2026-11-27: «на шифте пусть от лозы
      * спасает.. ты типа перешагиваешь аккуратно»); a knot stood on answers all the same. The web carries one player's
-     * step no sooner again than {@link #VEIN_AGAIN} (a step onto another texel, not standing on one).
+     * step no sooner again than {@link #VEIN_AGAIN} (a step onto another texel, not standing on one). A body a main nest
+     * drags or hangs is carried to them only while another player is in the lair ({@link MainNests#company}).
      */
     private static void veinStep(ServerLevel level, Lair lair, Live live, long now) {
         if (live.phase != Phase.ASLEEP) {
@@ -3897,8 +3898,9 @@ public final class WorldLairs {
         for (ServerPlayer player : level.players()) {
             double x = player.getX() - lair.x, y = player.getY() - lair.y, z = player.getZ() - lair.z;
             int fx = (int) Math.floor(x), fy = (int) Math.floor(y + 0.1), fz = (int) Math.floor(z);
-            if (player.isSpectator() || player.isCreative() || !player.onGround() || !live.shape.air(fx, fy, fz)) {
-                continue;
+            if (player.isSpectator() || player.isCreative() || !player.onGround() || !live.shape.air(fx, fy, fz)
+                    || MainNests.holds(level, player) && !MainNests.company(level, lair, live, player)) {
+                continue; // a body a nest drags or hangs, alone in the lair, wakes nothing: its tentacles and snakes deal with it
             }
             SleeperEntity nearest = null;
             double least = VEIN_REACH * VEIN_REACH;
