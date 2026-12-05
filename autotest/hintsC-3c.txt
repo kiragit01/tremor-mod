@@ -1,0 +1,61 @@
+# proto/hints, point 3 of briefs/hintsC.md, the Depth in a player's first trial (probe hints-forget first; the HUD on).
+# 1. The first act (route seed 7, visibility 48, normal): once the route is laid the player floats still; lost (8 s
+#    without coming 4 blocks nearer the first shelter's pocket), the pocket is marked (p_ every 2 ticks: the look then
+#    turned to it, probe hints-look); then the autopilot swims there (every 4 ticks): the mark goes once the head is in
+#    its air. 2. The lamp room (the tunnels alone, seed 5): in the room without the lamp, after 3 s the barrel is marked
+#    (b_ every 2 ticks, the look turned to it); the lamp given, the mark goes.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hintsC-3c.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd difficulty normal
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 4 true
+hud on
+probe hints-forget
+log --- 1: the first act, lost
+cmd tremor depth seed 7
+cmd tremor depth autopilot off
+cmd tremor depth film camera off
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks
+cmd tremor depth quiet on
+cmd tremor depth at 79
+cmd effect give @s minecraft:water_breathing 600 0 true
+wait 110
+probe hints-look
+every 2 p_
+wait 110
+every 0 p_
+every 4 p_
+cmd tremor depth autopilot flawless
+wait 400
+every 0 p_
+cmd tremor depth autopilot off
+cmd tremor depth leave
+wait 160
+log --- 2: the lamp room
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+wait 40
+cmd clear @s
+cmd tremor depth tunnels 5
+waitfor 300 depth: ROUTE
+wait 20
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd tremor depth way 6
+wait 30
+probe hints-look
+every 2 b_
+wait 70
+cmd give @s tremor:uv_lamp
+wait 30
+every 0 b_
+cmd tremor depth leave
+wait 120
+quit

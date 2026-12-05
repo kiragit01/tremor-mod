@@ -53,8 +53,20 @@ public final class SpotHints {
     public enum Thing {
         /** The tentacles holding a hung player, seen by them and by anyone by them. */
         HUNG(10, 120, 6),
+        /** The strand hauling someone to its nest (to the others), or clinging to one's legs in a lair's closing. */
+        HAUL(10, 40, 6),
+        /** The lit point of the tentacles holding a lair's heart in a raid; nobody striking it a while, due to all in the lair. */
+        HEART(20, -1, 8),
         /** The hollow's membrane across a way. */
-        SEAM(20, 200, 4.5);
+        SEAM(20, 200, 4.5),
+        /** The feelers of the hollow's ear. */
+        EAR(20, 200, 4.5),
+        /** The trap in the hollow's floor, sprung by a thing thrown onto it. */
+        TRAP(20, 200, 4.5),
+        /** The first air pocket of the Depth, in one's first trial, due once they are lost. */
+        POCKET(-1, -1, 64),
+        /** The barrel with the lamp in the Depth's lamp room, in one's first trial, due once they are lost there. */
+        BARREL(-1, -1, 12);
 
         final int first, idle;
         final double reach;
@@ -75,7 +87,7 @@ public final class SpotHints {
     public static final class Spot {
         public final Thing thing;
         /** Its points in the world, three numbers a point, in order along it where it is long (a tentacle, a cut's row). */
-        public double[] at = new double[3];
+        public double[] at = new double[0];
         /**
          * Each point's reach for the crosshair (how near the look's line must pass it, blocks): the hint goes to the one
          * the crosshair rests on within a block's reach; null: never (the hint stays on {@link #anchor}).
@@ -95,7 +107,7 @@ public final class SpotHints {
 
         private long fed = Long.MIN_VALUE, metAt = Long.MIN_VALUE, nearAt = Long.MIN_VALUE, movedAt = Long.MIN_VALUE;
         private double was = -1, struckAt = -1e9, shown, focus, tx = 1, ty, ax, ay, far;
-        private boolean showing, anchorOk;
+        private boolean showing, anchorOk, flipped;
         private double[] smooth, spotAt;
         private float[] sx = new float[0], sy = new float[0];
         private boolean[] ok = new boolean[0];
@@ -222,9 +234,7 @@ public final class SpotHints {
                 continue;
             }
             if (!s.showing) {
-                long quiet = now - Math.max(s.metAt, s.movedAt);
-                String why = s.due ? "due" : s.thing.first >= 0 && now - s.metAt >= s.thing.first && !learnt(s.thing)
-                        ? "met the first time" : s.thing.idle >= 0 && quiet >= s.thing.idle ? "nothing done a while" : null;
+                String why = HintRules.why(s.due, s.thing.first, s.thing.idle, now, s.metAt, s.movedAt, learnt(s.thing));
                 if (why != null) {
                     s.showing = true;
                     Tremor.LOGGER.info("Spot hints: {} shows ({}, {} ticks after it was met)",
@@ -273,6 +283,9 @@ public final class SpotHints {
         double best = Double.MAX_VALUE;
         for (Spot s : SPOTS.values()) {
             int n = s.count();
+            if (n == 0) {
+                continue; // not told its points yet
+            }
             if (s.smooth == null || s.smooth.length != s.at.length) {
                 s.smooth = s.at.clone();
             } else {
@@ -288,8 +301,10 @@ public final class SpotHints {
             place(s, follow, player.blockInteractionRange(), w, h);
             boolean inView = s.anchorOk && s.ax > -8 && s.ax < w + 8 && s.ay > -8 && s.ay < h + 8;
             s.shown = clamp(s.shown + (s.showing && inView ? dt : -dt) / FADE);
-            if (s.showing && inView) { // the one nearest the crosshair is shown, kept unless another is much nearer
-                double d = Math.hypot(s.ax - cx, s.ay - cy) - (s == lastFocus ? 24 : 0);
+            if (s.showing && inView) {
+                // The one the crosshair rests on is shown; else the one shown already, unless another is much nearer
+                // the crosshair; else the nearest (a hung body's sway brings each tentacle nearer by turns).
+                double d = Math.hypot(s.ax - cx, s.ay - cy) - (s.aimed >= 0 ? 1000 : 0) - (s == lastFocus ? 80 : 0);
                 if (d < best) {
                     best = d;
                     focus = s;
@@ -390,16 +405,26 @@ public final class SpotHints {
             uy = s.py < OFFSET + 18 ? 1 : -1;
         }
         int nx = (int) Math.round(ux * OFFSET), ny = (int) Math.round(uy * OFFSET);
-        // On the screen, clear of the hotbar and its bars.
-        int bx = s.px + nx, by = s.py + ny, r = HintDraw.RADIUS + 2;
-        if (bx < r || bx > w - r || by < r || by > h - 52 - r) {
+        // On the screen, clear of the hotbar and its bars, and off the crosshair; else the other side, kept there
+        // till this one is well clear.
+        if (s.flipped ? covers(s.px + nx, s.py + ny, w, h, 4) : covers(s.px + nx, s.py + ny, w, h, 0)
+                && !covers(s.px - nx, s.py - ny, w, h, 0)) {
             nx = -nx;
             ny = -ny;
+            s.flipped = true;
+        } else {
+            s.flipped = false;
         }
         if (first || Math.abs(nx - s.dx) + Math.abs(ny - s.dy) > 1) {
             s.dx = nx;
             s.dy = ny;
         }
+    }
+
+    /** Whether a hint with its middle at {@code x, y} would cover the crosshair or the hotbar, or leave the screen. */
+    private static boolean covers(int x, int y, int w, int h, int margin) {
+        int r = HintDraw.RADIUS + 2 + margin;
+        return x < r || x > w - r || y < r || y > h - 52 - r || Math.hypot(x - w / 2.0, y - h / 2.0) < r + 4;
     }
 
     // ---- what the player has learnt ----
@@ -423,6 +448,9 @@ public final class SpotHints {
         if (Files.exists(file())) {
             try (Reader in = Files.newBufferedReader(file())) {
                 LEARNT.load(in);
+                String mine = Minecraft.getInstance().getUser().getProfileId() + ".";
+                Tremor.LOGGER.info("Spot hints: {} read, this player has learnt {}", file().getFileName(), LEARNT.stringPropertyNames()
+                        .stream().filter(k -> k.startsWith(mine)).map(k -> k.substring(mine.length())).sorted().toList());
             } catch (IOException e) {
                 Tremor.LOGGER.warn("Spot hints: could not read {}: {}", file(), e.toString());
             }
@@ -452,8 +480,37 @@ public final class SpotHints {
         }
     }
 
-    /** Dev and films: {@code forget} every thing this player learnt, or {@code learn} them all. */
+    /**
+     * Dev and films: {@code forget} every thing this player learnt, or {@code learn} them all; {@code look}: the
+     * player's look turned to the hint showing (else the nearest thing told), as a hand on the mouse would.
+     */
     public static String dev(String what) {
+        if (what.equals("look")) {
+            LocalPlayer p = Minecraft.getInstance().player;
+            Vec3 eye = p == null ? Vec3.ZERO : p.getEyePosition();
+            Spot best = null;
+            double nearest = Double.MAX_VALUE;
+            for (Spot s : SPOTS.values()) {
+                int a = 3 * Math.min(s.anchor, s.count() - 1);
+                double d = s.count() == 0 ? Double.MAX_VALUE
+                        : eye.distanceTo(new Vec3(s.at[a], s.at[a + 1], s.at[a + 2])) - (s.showing ? 1000 : 0);
+                if (d < nearest) {
+                    nearest = d;
+                    best = s;
+                }
+            }
+            if (p == null || best == null) {
+                return "probe: no hint to look at";
+            }
+            int a = 3 * Math.min(best.anchor, best.count() - 1);
+            double dx = best.at[a] - eye.x, dy = best.at[a + 1] - eye.y, dz = best.at[a + 2] - eye.z;
+            float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)), pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
+            p.setYRot(yaw);
+            p.setXRot(pitch);
+            p.yRotO = yaw;
+            p.xRotO = pitch;
+            return "probe: the look turned to the " + best.thing.name().toLowerCase(Locale.ROOT) + " hint";
+        }
         load();
         for (Thing t : Thing.values()) {
             if (what.equals("forget")) {
@@ -461,7 +518,7 @@ public final class SpotHints {
             } else if (what.equals("learn")) {
                 LEARNT.setProperty(key(t), "learnt");
             } else {
-                throw new IllegalArgumentException("hints-forget|learn");
+                throw new IllegalArgumentException("hints-forget|learn|look");
             }
         }
         save();
