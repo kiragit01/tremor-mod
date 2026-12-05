@@ -43,6 +43,19 @@ final class NestTulip {
      * deepest lump the whole of it, the one at the foot a third), over this many ticks, and draw back over this many.
      */
     private static final double RISE = 0.26, RISES = 20, SINKS = 30;
+    /**
+     * Each in-breath a loose root drinks ({@link NestRoots#breath}): a shimmer of lighter flesh runs up it from the floor
+     * into the tulip, this wide along it (a share of the root), and it swells this much, then holds fast; on the
+     * out-breath it is this much duller and sags this far (blocks). Its flesh is drawn in the lair's lit flesh tinted down
+     * to its own colour (the flesh's, the grip's) at rest, up to {@link #DRINK} as the shimmer passes: flat colour on its
+     * own lumps, no halo, nothing round it lit; in a cave darker than that the lumps the shimmer passes are lit up to
+     * {@link #SHINE} (a block's light level) as the lair's veins flash on a beat, or in the cave's own dark (the lair's
+     * caves are lit by nothing) no colour of theirs would show at all. The owner, 2026-12-05: «чтоб сами корни это
+     * показывали условным "насыщением кислорода" типа чтоб было видно что на вдохе они начинает впитывать грубо говоря
+     * что-то может типа переливом».
+     */
+    private static final double SHIMMER = 0.3, SWELL = 0.1, DULL = 0.22, SAG = 0.03, SHINE = 9;
+    private static final float[] FLESH = {0.26F, 0.165F, 0.275F}, GRIP = {0.30F, 0.18F, 0.31F}, DRINK = {0.78F, 0.62F, 0.66F};
 
     /**
      * How far dead the nest of {@code first} is at {@code now} (0 alive .. 1 fallen, dried and shrunk), eased: falling
@@ -223,12 +236,22 @@ final class NestTulip {
                 n += cracks(cut, pose, mx + l.x() + jolt, y, mz + l.z() - jolt, size, l.yaw(), l.tilt(), l.spin(), cracks, light, cam);
             }
         }
-        // Its roots: loose, risen out of the rock (the deepest lumps the most), breathing with it.
-        double rise = NestHold.smooth(st.rise), breath = Math.sin(2 * Math.PI * (now / BREATH + own)) * alive * rise;
+        // Its roots: loose, risen out of the rock (the deepest lumps the most), drinking on the in-breath, slack on the out.
+        double rise = NestHold.smooth(st.rise) * alive, phase = NestRoots.breath(first.seed, now);
+        double swell = rise * (phase < 0.5 ? NestHold.smooth(phase / 0.25) : 1 - NestHold.smooth((phase - 0.5) / 0.1));
+        double slack = rise * (phase < 0.5 ? 0 : NestHold.smooth((phase - 0.5) / 0.1) * (1 - NestHold.smooth((phase - 0.9) / 0.1)));
+        double front = phase < 0.5 ? 1.25 - 1.6 * phase / 0.45 : 9; // the shimmer's middle along a root: from the floor (1) on into the tulip
+        float dull = (float) (1 - DULL * slack);
         for (Lump l : st.roots) {
-            double up = RISE * rise * (0.35 + 0.65 * l.u()) + 0.03 * breath;
-            n += cube(out, pose, blocks, states[l.look()], mx + l.x(), my + l.y() + up - 0.1 * dead, mz + l.z(),
-                    l.size() * (1 + 0.05 * breath), l.yaw(), l.tilt(), l.spin(), light, cam, tr, tg, tb);
+            double up = RISE * rise * (0.35 + 0.65 * l.u()) - SAG * slack, g = Math.max(0, 1 - Math.abs(l.u() - front) / SHIMMER);
+            float lit = (float) (NestHold.smooth(g) * rise);
+            float[] its = l.look() == 3 ? GRIP : FLESH;
+            boolean oil = l.look() == 4;
+            int shone = (light & 0xFFFF0000) | Math.max(light & 0xFFFF, (int) Math.round(16 * SHINE * lit)); // eased: a fraction of a level
+            n += cube(out, pose, blocks, oil ? states[4] : states[2], mx + l.x(), my + l.y() + up - 0.1 * dead, mz + l.z(),
+                    l.size() * (1 + SWELL * swell - 0.04 * slack), l.yaw(), l.tilt(), l.spin(), oil ? light : shone, cam,
+                    tr * dull * (oil ? 1 : its[0] + (DRINK[0] - its[0]) * lit), tg * dull * (oil ? 1 : its[1] + (DRINK[1] - its[1]) * lit),
+                    tb * dull * (oil ? 1 : its[2] + (DRINK[2] - its[2]) * lit));
         }
         for (int i = 0; i < st.petals.size(); i++) {
             Petal p = st.petals.get(i);
