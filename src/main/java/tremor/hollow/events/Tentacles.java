@@ -292,12 +292,13 @@ final class Tentacles extends Placed {
      * Test only ({@code events tear <n> <low|high>}): every strand whole again, then all torn through at once but one:
      * the one hanging clear of the floor whose lumps reach lowest where a body crosses it ({@code low}: to jump over),
      * or the one whose lumps hang highest over a body's place under it ({@code high}: to crouch under; first one that
-     * only a crouching player passes under). Points {@code from} and {@code to}: 1.1 to 1.7 blocks before it there, in
-     * the open, and on past it.
+     * only a crouching player passes under), where a body has room to stand 1.1 to 1.7 blocks before it. Points
+     * {@code from} and {@code to}: there, and on past it.
      */
     String keep(boolean high) {
-        double half = 0.3, bestV = high ? -9 : 9, bestU = 0, bestS = 0, shown = 0;
+        double half = 0.3, bestV = high ? -9 : 9, bestU = 0, bestS = 0, shown = 0, bestBack = 0;
         int best = -1;
+        ServerLevel level = (ServerLevel) stands.get(0).level();
         for (int k = 0; k < layout.size(); k++) {
             TentacleRules.Strand st = layout.get(k);
             for (double u = lo - 0.5 + half; u <= lo + open.length - 0.5 - half + 1e-9; u += 0.05) {
@@ -319,17 +320,19 @@ final class Tentacles extends Placed {
                 // crouching player (1.5 high) passes under and a standing one (1.8) runs into, about 1.62 over the floor
                 // first, else the highest underside.
                 double v = high ? under >= 1.52 && under <= 1.78 ? 9 - Math.abs(under - 1.62) : under : top + (under > 0.1 ? 0 : 9);
-                if (top > -9 && (high ? v > bestV : v < bestV)) {
+                double back = top > -9 && (high ? v > bestV : v < bestV) ? standBack(level, u, bottom + y, along / crossing) : 0;
+                if (back > 0) {
                     best = k;
                     bestU = u;
                     bestV = v;
                     bestS = along / crossing;
                     shown = high ? under : top;
+                    bestBack = back;
                 }
             }
         }
         if (best < 0) {
-            return "No strand crosses the way";
+            return "No strand crosses the way with room to stand before it";
         }
         long now = stands.get(best).level().getGameTime();
         for (int k = 0; k < stands.size(); k++) {
@@ -342,22 +345,7 @@ final class Tentacles extends Placed {
         while (y < open[column].length && !open[column][y]) {
             y++;
         }
-        // Where a body stands there that far before it, in the open (the way behind may jog aside).
-        ServerLevel level = (ServerLevel) stands.get(best).level();
-        double back = 1.7;
-        for (; back > 1.1; back -= 0.2) {
-            boolean clear = true;
-            for (double side : new double[]{-0.3, 0.3}) {
-                for (int up = 0; up < 2; up++) {
-                    clear &= HollowParts.passable(level, BlockPos.containing(world(cell, heading, bestU + side, bottom + y + up + 0.5,
-                            bestS - back)));
-                }
-            }
-            if (clear) {
-                break;
-            }
-        }
-        points.put("from", world(cell, heading, bestU, bottom + y, bestS - back));
+        points.put("from", world(cell, heading, bestU, bottom + y, bestS - bestBack));
         points.put("to", world(cell, heading, bestU, bottom + y + 1.4, bestS + 4));
         steps.put("from", answerStep - 1);
         steps.put("to", answerStep - 1);
@@ -365,6 +353,25 @@ final class Tentacles extends Placed {
                 best + 1, stands.size(), high ? "its underside" : "its top", shown, bestU, bestS);
         Tremor.LOGGER.info("Hollow events: tentacles: {}", told);
         return told;
+    }
+
+    /**
+     * How far before a strand {@code s} along the way, {@code u} across, a body stands in the open on the floor at
+     * {@code floor} (1.7 to 1.1 blocks, the farthest first: the way behind may jog aside); 0 if nowhere.
+     */
+    private double standBack(ServerLevel level, double u, double floor, double s) {
+        for (double back = 1.7; back > 1.05; back -= 0.2) {
+            boolean clear = true;
+            for (double side : new double[]{-0.3, 0.3}) {
+                for (int up = 0; up < 2; up++) {
+                    clear &= HollowParts.passable(level, BlockPos.containing(world(cell, heading, u + side, floor + up + 0.5, s - back)));
+                }
+            }
+            if (clear) {
+                return back;
+            }
+        }
+        return 0;
     }
 
     /** Whether {@code part} is one of the fewest to cut through for a gap (a test's walk cuts those). */

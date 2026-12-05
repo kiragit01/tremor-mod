@@ -1,4 +1,4 @@
-# proto/hollowtentacles, the strands' second part (briefs/hollowstrands2.md), run A6: a jump over a low strand, from the player's own eyes (looking down at it, pitch 35) and from a still camera behind the player and above it. The event laid by the events' pool in a real hollow of three hearts (the default world, entered at 38.5 64 43.5), forced to lay only it; all its strands torn but the one hanging lowest clear of the floor (events tear 1 low). No chat over the takes.
+# proto/hollowtentacles, the strands' second part (briefs/hollowstrands2.md), run A7: a jump over a low strand, from the player's own eyes (looking down at it, pitch 35) and from a still camera a block behind where the player starts and above, looking over its shoulder; the strand kept is one with room to stand 1.1 to 1.7 blocks before it (run A6 stood the player in the rock where the way jogged). The event laid by the events' pool in a real hollow of three hearts (the default world, entered at 38.5 64 43.5), forced to lay only it; all its strands torn but the one hanging lowest clear of the floor (events tear 1 low). No chat over the takes.
 # At /tick rate 5 for the takes. Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowstrands2-jump.txt -Ptremor_autotest_timeout=1200
 cmd gamerule sendCommandFeedback true
 waitchunks
@@ -108,9 +108,12 @@ log --- 2. take E: the same from a still camera behind and above
 cmd tremor hollow events tear 1 low
 wait 100
 cmd tremor hollow events go 1 answer 3
+wait 10
+cmd tremor hollow events slide 1 from
+wait 14
 cmd tremor hollow events face 1 to
 wait 10
-probe hollowcam--0.4,0.5,0
+probe hollowcam--1.0,0.4,0
 cmd tremor hollow events go 1 answer 3
 wait 20
 cmd tick rate 5
