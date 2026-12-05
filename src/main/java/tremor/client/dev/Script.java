@@ -54,6 +54,9 @@ import java.util.stream.Collectors;
  * lookat lair &lt;in|out|mini|off&gt;  from now on keep the camera turned along the way of the nearest lair in the
  *                              world, inward to its heart or out to its mouth (with forward held: a walk through it),
  *                              or (mini) on the nearest of its small ones; off stops
+ * lookat path &lt;x,z&gt; [x,z ...]  from now on keep the camera turned toward these points in turn (with forward held: a
+ *                              walk by them, jumping up a step it walks into), each passed within 0.6 blocks across;
+ *                              past the last it stops turning (lookat lair off stops it too)
  * press &lt;keys&gt;                 press movement keys (as for hold) and go on at once: they stay down while the steps
  *                              after it run (shots of a player who keeps sneaking), until release or the next hold ends
  * release                      release all movement keys now and stop sprinting
@@ -338,6 +341,18 @@ record Script(Path path, List<Step> steps) {
                     if (args.length == 1 && (args[0].equalsIgnoreCase("tremor") || args[0].equalsIgnoreCase("mirage")
                             || args[0].equalsIgnoreCase("oil"))) {
                         yield Step.of(line, source, Kind.LOOKAT, args[0].toLowerCase(Locale.ROOT), 0);
+                    }
+                    if (args.length >= 2 && args[0].equalsIgnoreCase("path")) {
+                        for (int i = 1; i < args.length; i++) {
+                            String[] xz = args[i].split(",");
+                            if (xz.length != 2) {
+                                throw new IllegalArgumentException("lookat path <x,z> [x,z ...]: " + args[i]);
+                            }
+                            parseDouble(xz[0]);
+                            parseDouble(xz[1]);
+                        }
+                        yield Step.of(line, source, Kind.LOOKAT, "path " + String.join(" ", java.util.Arrays.copyOfRange(args, 1,
+                                args.length)), 0);
                     }
                     if (args.length == 2 && args[0].equalsIgnoreCase("lair") && (args[1].equalsIgnoreCase("in")
                             || args[1].equalsIgnoreCase("out") || args[1].equalsIgnoreCase("off")

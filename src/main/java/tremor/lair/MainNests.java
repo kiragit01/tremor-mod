@@ -749,7 +749,15 @@ public final class MainNests {
             }
             double heard = tremor.core.hearing.Hearing.perceived(view, source, ear, vibration.loudness(),
                     vibration.footing(), vibration.foliage(view), params);
-            if (heard < params.threshold() * KEEN) {
+            double sneak = Double.NaN, reach = MainNest.sneakHeard(anger(first, now));
+            if (!(vibration.loudness() > 0) && vibration.note() != null && vibration.note().contains("sneaking")) {
+                // Silent to the hearing: heard only near its middle, the nearer the calmer it is (MainNest#sneakHeard).
+                sneak = source.distance(new tremor.core.math.Vec3(ear.x(), lair.y + first.at[1], ear.z()));
+                if (sneak > reach) {
+                    continue;
+                }
+                heard = params.threshold() * KEEN; // as a sound it just hears
+            } else if (heard < params.threshold() * KEEN) {
                 continue;
             }
             anger(first, ANGER_SOUND * Math.min(2, heard / (params.threshold() * KEEN)), now);
@@ -779,7 +787,9 @@ public final class MainNests {
             double ms = (System.nanoTime() - began) / 1e6;
             phase(level, lair, nest, MainNest.OUT, now);
             Tremor.LOGGER.info("Lair #{}: the main nest of cave {} hears {} ({} heard, {} its threshold) {} blocks off: "
-                            + "its strand {} creeps out to {} {} {}, {} blocks of way ({} ms)", lair.id, nest.cave + 1, vibration.event(),
+                            + "its strand {} creeps out to {} {} {}, {} blocks of way ({} ms)", lair.id, nest.cave + 1,
+                    Double.isNaN(sneak) ? vibration.event() : String.format(Locale.ROOT, "a sneaking %s %.1f blocks from its "
+                            + "middle (it hears one within %.1f)", vibration.event(), sneak, reach),
                     String.format(Locale.ROOT, "%.3f", heard), String.format(Locale.ROOT, "%.3f", params.threshold() * KEEN),
                     String.format(Locale.ROOT, "%.1f", source.distance(ear)), nest.which + 1, lair.x + to[0], lair.y + to[1], lair.z + to[2],
                     String.format(Locale.ROOT, "%.1f", nest.way.length()), String.format(Locale.ROOT, "%.2f", ms));

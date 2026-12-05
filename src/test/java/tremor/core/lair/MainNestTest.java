@@ -32,6 +32,15 @@ class MainNestTest {
     }
 
     @Test
+    void calmItHearsASneakingPlayerOnlyWithinTwoBlocksAngryOutToSeven() {
+        assertEquals(2, MainNest.sneakHeard(0), 1e-9, "calm");
+        assertEquals(4.5, MainNest.sneakHeard(0.5), 1e-9);
+        assertEquals(7, MainNest.sneakHeard(1), 1e-9, "full anger");
+        assertEquals(2, MainNest.sneakHeard(-0.3), 1e-9);
+        assertEquals(7, MainNest.sneakHeard(1.4), 1e-9);
+    }
+
+    @Test
     void calmItFeelsItsWayStoppingAndGoingOnAngryItGoesSteadierAndFaster() {
         assertEquals(3, 20 * MainNest.outSpeed(0), 1e-9, "blocks a second calm");
         assertEquals(8, 20 * MainNest.outSpeed(1), 1e-9, "at full anger");
