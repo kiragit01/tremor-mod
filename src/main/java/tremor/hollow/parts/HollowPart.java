@@ -371,6 +371,16 @@ public final class HollowPart extends Entity {
         entityData.set(HITS, hits() + 1);
     }
 
+    /** A strand torn through at its middle at {@code now}, as if struck so (a test's: {@code events tear}). */
+    public void tear(int now) {
+        if (kind() == TENTACLE && !gone()) {
+            CompoundTag told = new CompoundTag();
+            told.putIntArray("w", new int[]{500, NestDrag.THROUGH, now});
+            entityData.set(WOUNDS, told);
+            entityData.set(T1, now);
+        }
+    }
+
     /** Whole again, as laid (for a film's next take). */
     public void mend() {
         entityData.set(HITS, 0);

@@ -29,6 +29,8 @@ import tremor.hollow.parts.HollowParts;
 final class Tentacles extends Placed {
     /** It is first seen this many steps of its way before it (the fog's reach), and passed this many after. */
     static final int BEFORE = 3, AFTER = 3;
+    /** Test only ({@code events tentacles section <1|2|3|step|any>}, several joined by +): the next are laid only in a section of these kinds ({@link #kind}). */
+    static String asked;
 
     private final List<HollowPart> stands = new ArrayList<>();
     /** The section it hangs across ({@link TentacleRules#layout}'s), its strands there, the fewest to tear (a mask). */
@@ -79,11 +81,26 @@ final class Tentacles extends Placed {
                 ways.miss("not level");
                 continue;
             }
+            if (asked != null && !List.of(asked.split("\\+")).contains(kind(open))) {
+                ways.miss("a section " + kind(open));
+                continue;
+            }
             long seed = ways.seed ^ cell.asLong() * 0x2545F4914F6CDD1DL;
             TentacleRules.Thicket thicket = TentacleRules.layout(open, lo, bottom, seed,
                     TentacleRules.forcedCuts == null ? 0 : TentacleRules.forcedCuts);
             if (thicket == null) {
                 ways.miss("no strands that bar it and open");
+                if (asked != null) { // a test's: which section had none, top row first ('.' open, '#' rock)
+                    StringBuilder rows = new StringBuilder();
+                    for (int y = open[0].length - 1; y >= 0; y--) {
+                        for (boolean[] column : open) {
+                            rows.append(column[y] ? '.' : '#');
+                        }
+                        rows.append(y > 0 ? "/" : "");
+                    }
+                    Tremor.LOGGER.info("Hollow events: tentacles: none hung in a section {} at {} ({}, the way's cell {} across)",
+                            kind(open), text(cell), rows, -lo);
+                }
                 continue;
             }
             Tentacles event = new Tentacles();
@@ -96,6 +113,20 @@ final class Tentacles extends Placed {
             return event;
         }
         return null;
+    }
+
+    /** A section to a test: {@code step} if its floor is not level across, else how many columns wide it is. */
+    private static String kind(boolean[][] open) {
+        int lowest = Integer.MAX_VALUE, highest = Integer.MIN_VALUE;
+        for (boolean[] column : open) {
+            int y = 0;
+            while (y < column.length && !column[y]) {
+                y++;
+            }
+            lowest = Math.min(lowest, y);
+            highest = Math.max(highest, y);
+        }
+        return lowest != highest ? "step" : String.valueOf(open.length);
     }
 
     /** How far across the way {@code x, z} lies from {@code cell} (cells, toward {@code aside}). */
@@ -255,6 +286,85 @@ final class Tentacles extends Placed {
             java.util.Arrays.fill(side, 0);
         }
         last = player.position();
+    }
+
+    /**
+     * Test only ({@code events tear <n> <low|high>}): every strand whole again, then all torn through at once but one:
+     * the one hanging clear of the floor whose lumps reach lowest where a body crosses it ({@code low}: to jump over),
+     * or the one whose lumps hang highest over a body's place under it ({@code high}: to crouch under; first one that
+     * only a crouching player passes under). Points {@code from} and {@code to}: 1.1 to 1.7 blocks before it there, in
+     * the open, and on past it.
+     */
+    String keep(boolean high) {
+        double half = 0.3, bestV = high ? -9 : 9, bestU = 0, bestS = 0, shown = 0;
+        int best = -1;
+        for (int k = 0; k < layout.size(); k++) {
+            TentacleRules.Strand st = layout.get(k);
+            for (double u = lo - 0.5 + half; u <= lo + open.length - 0.5 - half + 1e-9; u += 0.05) {
+                int a = Math.max(0, Math.min(open.length - 1, (int) Math.floor(u + 0.5) - lo)), y = 0;
+                while (y < open[a].length && !open[a][y]) {
+                    y++;
+                }
+                double top = -9, under = 9, along = 0;
+                int crossing = 0;
+                for (int p = 0; p < st.line().length; p += 3) {
+                    if (Math.abs(st.line()[p] - u) < half + st.reach()) {
+                        top = Math.max(top, st.line()[p + 1] + st.reach() - bottom - y);
+                        under = Math.min(under, st.line()[p + 1] - st.reach() - bottom - y);
+                        along += st.line()[p + 2];
+                        crossing++;
+                    }
+                }
+                // Low: the lowest top of one hanging clear of the floor there (not lying on it by its end); high: one that a
+                // crouching player (1.5 high) passes under and a standing one (1.8) runs into, about 1.62 over the floor
+                // first, else the highest underside.
+                double v = high ? under >= 1.52 && under <= 1.78 ? 9 - Math.abs(under - 1.62) : under : top + (under > 0.1 ? 0 : 9);
+                if (top > -9 && (high ? v > bestV : v < bestV)) {
+                    best = k;
+                    bestU = u;
+                    bestV = v;
+                    bestS = along / crossing;
+                    shown = high ? under : top;
+                }
+            }
+        }
+        if (best < 0) {
+            return "No strand crosses the way";
+        }
+        long now = stands.get(best).level().getGameTime();
+        for (int k = 0; k < stands.size(); k++) {
+            stands.get(k).mend();
+            if (k != best) {
+                stands.get(k).tear((int) now);
+            }
+        }
+        int column = Math.max(0, Math.min(open.length - 1, (int) Math.floor(bestU + 0.5) - lo)), y = 0;
+        while (y < open[column].length && !open[column][y]) {
+            y++;
+        }
+        // Where a body stands there that far before it, in the open (the way behind may jog aside).
+        ServerLevel level = (ServerLevel) stands.get(best).level();
+        double back = 1.7;
+        for (; back > 1.1; back -= 0.2) {
+            boolean clear = true;
+            for (double side : new double[]{-0.3, 0.3}) {
+                for (int up = 0; up < 2; up++) {
+                    clear &= HollowParts.passable(level, BlockPos.containing(world(cell, heading, bestU + side, bottom + y + up + 0.5,
+                            bestS - back)));
+                }
+            }
+            if (clear) {
+                break;
+            }
+        }
+        points.put("from", world(cell, heading, bestU, bottom + y, bestS - back));
+        points.put("to", world(cell, heading, bestU, bottom + y + 1.4, bestS + 4));
+        steps.put("from", answerStep - 1);
+        steps.put("to", answerStep - 1);
+        String told = String.format(Locale.ROOT, "Strand %d of %d left whole, %s %.2f over the floor %.2f across, %.2f along",
+                best + 1, stands.size(), high ? "its underside" : "its top", shown, bestU, bestS);
+        Tremor.LOGGER.info("Hollow events: tentacles: {}", told);
+        return told;
     }
 
     /** Whether {@code part} is one of the fewest to cut through for a gap (a test's walk cuts those). */

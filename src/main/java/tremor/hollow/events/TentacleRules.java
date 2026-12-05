@@ -54,6 +54,8 @@ public final class TentacleRules {
     private static final int TRIES = 48;
     /** A test's count of strands to tear for the next ones laid (2 to 4), or null: as found ({@code /tremor hollow events tentacles}). */
     static Integer forcedCuts;
+    /** A test's fewest strands to hang for the next ones laid (4 to 8), or null: four to six, as drawn ({@code events tentacles strands}). */
+    static Integer forcedLeast;
 
     private TentacleRules() {
     }
@@ -179,7 +181,7 @@ public final class TentacleRules {
         Random r = new Random(seed * 0x9E3779B97F4A7C15L + 0x2545F4914F6CDD1DL);
         for (int attempt = 0; attempt < TRIES; attempt++) {
             List<Strand> strands = new ArrayList<>();
-            int least = FEWEST + r.nextInt(3);
+            int least = forcedLeast != null ? forcedLeast : FEWEST + r.nextInt(3);
             for (int tries = 0; tries < 90 && strands.size() < MOST; tries++) {
                 double[] hole = null;
                 if (strands.size() >= 2) {
