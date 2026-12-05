@@ -46,24 +46,28 @@ final class HintDraw {
             "....OSSSSSDDO...",
             "....OOOOOOOOO...",
             "................"};
-    /** The mark of a place to go: a bar and a dot (O oil, P the brightest, L lit, D the flesh's lit). */
+    /**
+     * The mark of a place to go, drawn as vanilla's own (its world list's warning mark; the owner, 2026-12-05: «выглядит
+     * неочень»): a bar two pixels wide, outlined, the brightest at its top darkening down, and its dot apart (O oil,
+     * P the brightest, L lit, D the flesh's lit).
+     */
     private static final String[] GO = {
             "................",
-            "......OOOO......",
-            ".....OPPLLO.....",
-            ".....OPPLLO.....",
-            ".....OPPLLO.....",
+            ".......OO.......",
+            "......OPPO......",
+            "......OPPO......",
+            "......OPPO......",
             "......OPLO......",
-            "......OPLO......",
-            "......OPLO......",
-            "......OPDO......",
+            "......OLLO......",
+            "......OLLO......",
+            "......OLLO......",
+            "......OLDO......",
             ".......OO.......",
             "................",
-            "......OOOO......",
-            ".....OPPLLO.....",
-            ".....OLLLDO.....",
-            "......OOOO......",
-            "................"};
+            ".......OO.......",
+            "......OLLO......",
+            "......OLDO......",
+            ".......OO......."};
 
     private static final Canvas CANVAS = new Canvas();
 
