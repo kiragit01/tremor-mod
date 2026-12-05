@@ -88,7 +88,6 @@ public final class LairClient {
         game.addListener(NestHold::onRenderLevelStage);
         game.addListener(NestHold::onInteraction);
         game.addListener(NestHold::onRenderHand);
-        game.addListener(HintMock::onRenderLevelStage); // MOCK: the hints
         game.addListener(AvalancheClient::onClientTick);
         game.addListener(AvalancheClient::onCameraAngles);
         game.addListener(GripTouch::onPlayerTickPost);

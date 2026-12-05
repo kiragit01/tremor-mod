@@ -1,0 +1,451 @@
+package tremor.client.hint;
+
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Predicate;
+
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
+import tremor.Tremor;
+import tremor.config.TremorConfig;
+
+/**
+ * Hints at the very spot (the owner's pick of the mock's looks, 2026-12-05: «C прям очень круто выглядит имхо»; «думаю
+ * это будет круто именно как для обучения в первый раз»): where to strike and with what, drawn by {@link HintDraw}
+ * beside the spot with a tail pointing at it. Each place tells its things here each tick or frame ({@link #spot}):
+ * their points, how far done, what does it. A thing shows once this player has been {@link Thing#first} ticks within
+ * its reach (as the mock had it: the hung tentacles once they face them, the seam after 5 s at it), stays till done
+ * or till they go off, and goes eased. Only this client's player sees their hints. {@code effects.spotHints} turns
+ * them off. Render thread.
+ */
+public final class SpotHints {
+    /**
+     * What is hinted, with when: shown after {@code first} ticks within {@code reach} (blocks from the eyes), again
+     * after {@code idle} ticks there with nothing done (-1: never).
+     */
+    public enum Thing {
+        /** The tentacles holding a hung player, seen by them and by anyone by them. */
+        HUNG(10, -1, 6),
+        /** The hollow's membrane across a way. */
+        SEAM(100, -1, 4);
+
+        final int first, idle;
+        final double reach;
+
+        Thing(int first, int idle, double reach) {
+            this.first = first;
+            this.idle = idle;
+            this.reach = reach;
+        }
+    }
+
+    /** The icon in the ring: the fitting tool (the bare fist if none), things to throw in turn, or a mark to go to. */
+    public enum Icon {
+        TOOL, THROW, GO
+    }
+
+    /** A thing as its place tells it: set its fields each time {@link #spot} gives it. */
+    public static final class Spot {
+        public final Thing thing;
+        /** Its points in the world, three numbers a point, in order along it where it is long (a tentacle, a cut's row). */
+        public double[] at = new double[3];
+        /**
+         * Each point's reach for the crosshair (how near the look's line must pass it, blocks): the hint goes to the one
+         * the crosshair rests on within a block's reach; null: never (the hint stays on {@link #anchor}).
+         */
+        public double[] aim;
+        /** The point hinted while the crosshair rests on none. */
+        public int anchor;
+        /** Strikes it takes, a segment of the ring each; how far it is done (0..1). */
+        public int strikes = 1;
+        public double done;
+        public Icon icon = Icon.TOOL;
+        /** The tool shown (empty: the bare fist), or the things shown in turn. */
+        public ItemStack tool = ItemStack.EMPTY;
+        public List<ItemStack> items = List.of();
+        /** Its place's own rule says it shows now, whatever this player has learnt. */
+        public boolean due;
+
+        private long fed = Long.MIN_VALUE, metAt = Long.MIN_VALUE, nearAt = Long.MIN_VALUE, movedAt = Long.MIN_VALUE;
+        private double was = -1, struckAt = -1e9, shown, focus, tx = 1, ty, ax, ay, far;
+        private boolean showing, anchorOk;
+        private double[] smooth, spotAt;
+        private float[] sx = new float[0], sy = new float[0];
+        private boolean[] ok = new boolean[0];
+        private int px = Integer.MIN_VALUE, py, dx, dy = -1, aimed = -1;
+
+        private Spot(Thing thing) {
+            this.thing = thing;
+        }
+
+        /** Room for {@code n} points (aimed at by the crosshair or not); what was there is kept if the count is the same. */
+        public void points(int n, boolean aimed) {
+            if (at.length != 3 * n) {
+                at = new double[3 * n];
+                smooth = null;
+                sx = new float[n];
+                sy = new float[n];
+                ok = new boolean[n];
+            }
+            aim = aimed ? aim != null && aim.length == n ? aim : new double[n] : null;
+            anchor = Math.min(anchor, n - 1);
+        }
+
+        /** One point only. */
+        public void point(double x, double y, double z) {
+            points(1, false);
+            at[0] = x;
+            at[1] = y;
+            at[2] = z;
+            anchor = 0;
+        }
+
+        int count() {
+            return at.length / 3;
+        }
+    }
+
+    private record Key(Thing thing, Object owner, int k) {
+    }
+
+    /** Within this far of the eyes a thing due is shown (a lair's heart to all in the lair). */
+    private static final double DUE_REACH = 32;
+    /** Shown, it stays till they are this much farther than its reach; walked off this long (ticks), it is met anew. */
+    private static final double AWAY = 2;
+    private static final int GONE = 40;
+    /** Points follow where they are over about this long (ticks); a hint eases in or out over this long (ticks). */
+    private static final double SMOOTH = 2.5, FADE = 8;
+    /** From the spot to the middle of the hint (GUI pixels): its ring's edge, the tail, a gap left over the spot. */
+    static final int OFFSET = 22;
+
+    private static final Map<Key, Spot> SPOTS = new HashMap<>();
+    private static final Matrix4f VIEW = new Matrix4f();
+    private static final Vector4f P = new Vector4f();
+    private static Vec3 from = Vec3.ZERO;
+    private static org.joml.Vector3f look = new org.joml.Vector3f();
+    private static double lastNow = Double.NaN;
+    private static Spot lastFocus;
+    /** What feeding and drawing took this frame (ns), and over the frames a hint was drawn: for the frame's cost. */
+    private static long spent, costNanos, costFrames, costMost;
+
+    private SpotHints() {
+    }
+
+    /** Whether hints are on (the setting). */
+    public static boolean on() {
+        return TremorConfig.CLIENT.spotHints.get();
+    }
+
+    /**
+     * Thing {@code thing} of {@code owner} (its {@code k}-th; the owner as kept by its place, the same object while it
+     * lasts) as its place tells it now: fill in its fields. A thing not told for a couple of ticks is not there to be
+     * done (gone, out of sight, done with).
+     */
+    public static Spot spot(Thing thing, Object owner, int k) {
+        long began = System.nanoTime();
+        Spot s = SPOTS.computeIfAbsent(new Key(thing, owner, k), key -> new Spot(thing));
+        ClientLevel level = Minecraft.getInstance().level;
+        s.fed = level == null ? 0 : level.getGameTime();
+        s.due = false;
+        spent += System.nanoTime() - began;
+        return s;
+    }
+
+    // ---- when ----
+
+    /** Each tick: whether each thing shows, by what the player has done with it and how long they have been by it. */
+    public static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        if (player == null || mc.level == null || SPOTS.isEmpty()) {
+            return;
+        }
+        long now = mc.level.getGameTime();
+        Vec3 eye = player.getEyePosition();
+        for (Iterator<Spot> it = SPOTS.values().iterator(); it.hasNext(); ) {
+            Spot s = it.next();
+            boolean fresh = now - s.fed <= 2 && s.count() > 0;
+            int a = 3 * Math.min(s.anchor, s.count() - 1);
+            double far = fresh ? eye.distanceTo(new Vec3(s.at[a], s.at[a + 1], s.at[a + 2])) : Double.MAX_VALUE;
+            boolean near = far <= s.thing.reach + (s.showing ? AWAY : 0) || s.due && far <= DUE_REACH;
+            if (!fresh || !near) {
+                s.showing = false;
+                if (now - s.nearAt > GONE) {
+                    s.metAt = Long.MIN_VALUE; // walked off: met anew when they come back
+                }
+                if (now - s.fed > 200 && s.shown <= 0) {
+                    it.remove();
+                }
+                continue;
+            }
+            s.nearAt = now;
+            if (s.metAt == Long.MIN_VALUE) {
+                s.metAt = now;
+            }
+            if (s.was >= 0 && s.done > s.was + 1e-6) { // a strike landed, a step of it done
+                s.movedAt = now;
+                s.struckAt = now;
+            }
+            s.was = s.done;
+            if (s.done >= 1) {
+                s.showing = false; // done: it goes, its last segment lit
+                continue;
+            }
+            if (!s.showing) {
+                long quiet = now - Math.max(s.metAt, s.movedAt);
+                s.showing = s.due || s.thing.first >= 0 && now - s.metAt >= s.thing.first
+                        || s.thing.idle >= 0 && quiet >= s.thing.idle;
+            }
+        }
+    }
+
+    // ---- where ----
+
+    public static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
+        event.registerBelow(VanillaGuiLayers.CROSSHAIR, ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "spot_hints"),
+                SpotHints::render);
+    }
+
+    /** Each frame, before the level's own things draw: the view the hints are placed by. */
+    public static void onRenderLevelStage(RenderLevelStageEvent event) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SOLID_BLOCKS) {
+            VIEW.set(event.getProjectionMatrix()).mul(event.getModelViewMatrix());
+            from = event.getCamera().getPosition();
+            look = event.getCamera().getLookVector();
+        }
+    }
+
+    public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        SPOTS.clear();
+        lastFocus = null;
+    }
+
+    private static void render(GuiGraphics g, DeltaTracker delta) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        if (SPOTS.isEmpty() || mc.level == null || player == null || mc.options.hideGui || !on()) {
+            spent = 0;
+            return;
+        }
+        long began = System.nanoTime();
+        double now = mc.level.getGameTime() + delta.getGameTimeDeltaPartialTick(false);
+        double dt = Double.isNaN(lastNow) ? 0 : Math.max(0, Math.min(4, now - lastNow));
+        lastNow = now;
+        double follow = 1 - Math.exp(-dt / SMOOTH);
+        int w = g.guiWidth(), h = g.guiHeight();
+        float cx = w / 2f, cy = h / 2f;
+        Spot focus = null;
+        double best = Double.MAX_VALUE;
+        for (Spot s : SPOTS.values()) {
+            int n = s.count();
+            if (s.smooth == null || s.smooth.length != s.at.length) {
+                s.smooth = s.at.clone();
+            } else {
+                for (int i = 0; i < s.at.length; i++) {
+                    s.smooth[i] += (s.at[i] - s.smooth[i]) * follow;
+                }
+            }
+            for (int i = 0; i < n; i++) {
+                s.ok[i] = project(s.smooth[3 * i], s.smooth[3 * i + 1], s.smooth[3 * i + 2], w, h);
+                s.sx[i] = P.x;
+                s.sy[i] = P.y;
+            }
+            place(s, follow, player.blockInteractionRange(), w, h);
+            boolean inView = s.anchorOk && s.ax > -8 && s.ax < w + 8 && s.ay > -8 && s.ay < h + 8;
+            s.shown = clamp(s.shown + (s.showing && inView ? dt : -dt) / FADE);
+            if (s.showing && inView) { // the one nearest the crosshair is shown, kept unless another is much nearer
+                double d = Math.hypot(s.ax - cx, s.ay - cy) - (s == lastFocus ? 24 : 0);
+                if (d < best) {
+                    best = d;
+                    focus = s;
+                }
+            }
+        }
+        lastFocus = focus;
+        boolean drawn = false;
+        for (Spot s : SPOTS.values()) {
+            s.focus = clamp(s.focus + (s == focus ? dt : -dt) / FADE);
+            double a = ease(s.shown) * ease(s.focus);
+            if (a > 0.01 && s.px != Integer.MIN_VALUE) {
+                HintDraw.hint(g, s.px + s.dx, s.py + s.dy, s.px, s.py, s.icon, s.tool, s.items, Math.max(1, s.strikes),
+                        Math.min(1, s.done), now, now - s.struckAt < 3, a, w, h);
+                drawn = true;
+            }
+        }
+        long took = System.nanoTime() - began + spent;
+        spent = 0;
+        if (drawn) {
+            costNanos += took;
+            costMost = Math.max(costMost, took);
+            if (++costFrames >= 600) {
+                Tremor.LOGGER.info(String.format(Locale.ROOT, "Spot hints: %d frames drawn with a hint, %.4f ms on average, %.4f ms at most",
+                        costFrames, costNanos / 1e6 / costFrames, costMost / 1e6));
+                costNanos = costFrames = costMost = 0;
+            }
+        }
+    }
+
+    /**
+     * Where the hint of {@code s} sits: its spot (the point the crosshair rests on, else its anchor), smoothed, in whole
+     * pixels; and the hint beside it, across the thing's way on the screen (above a single point), on the side with
+     * room, kept there till the other has much more.
+     */
+    private static void place(Spot s, double follow, double reach, int w, int h) {
+        int n = s.count(), target = Math.min(s.anchor, n - 1);
+        if (s.aim != null) {
+            int near = -1;
+            double nd = Double.MAX_VALUE;
+            for (int i = 0; i < n; i++) {
+                double d = along(s.smooth[3 * i], s.smooth[3 * i + 1], s.smooth[3 * i + 2], s.aim[i]);
+                if (d >= 0 && d <= reach && d < nd) {
+                    nd = d;
+                    near = i;
+                }
+            }
+            s.aimed = near;
+            target = near >= 0 ? near : target;
+        }
+        double x = s.smooth[3 * target], y = s.smooth[3 * target + 1], z = s.smooth[3 * target + 2];
+        if (s.spotAt == null) {
+            s.spotAt = new double[]{x, y, z};
+        } else {
+            s.spotAt[0] += (x - s.spotAt[0]) * follow;
+            s.spotAt[1] += (y - s.spotAt[1]) * follow;
+            s.spotAt[2] += (z - s.spotAt[2]) * follow;
+        }
+        s.far = from.distanceTo(new Vec3(s.spotAt[0], s.spotAt[1], s.spotAt[2]));
+        s.anchorOk = project(s.spotAt[0], s.spotAt[1], s.spotAt[2], w, h);
+        s.ax = P.x;
+        s.ay = P.y;
+        if (!s.anchorOk) {
+            return;
+        }
+        // Whole pixels, moved only once it has gone most of one: no flicker on a pixel's edge as the view sways.
+        boolean first = s.px == Integer.MIN_VALUE;
+        if (first || Math.abs(s.ax - s.px) > 0.8) {
+            s.px = (int) Math.round(s.ax);
+        }
+        if (first || Math.abs(s.ay - s.py) > 0.8) {
+            s.py = (int) Math.round(s.ay);
+        }
+        int i0 = Math.max(0, target - 2), i1 = Math.min(n - 1, target + 2);
+        boolean way = false;
+        if (i1 > i0 && s.ok[i0] && s.ok[i1]) {
+            double ex = s.sx[i1] - s.sx[i0], ey = s.sy[i1] - s.sy[i0], len = Math.hypot(ex, ey);
+            if (len > 1) { // the thing's way on the screen there, smoothed too
+                s.tx += (ex / len - s.tx) * follow * 0.6;
+                s.ty += (ey / len - s.ty) * follow * 0.6;
+                double l2 = Math.max(1e-6, Math.hypot(s.tx, s.ty));
+                s.tx /= l2;
+                s.ty /= l2;
+                way = true;
+            }
+        }
+        // Across its way, the side up and toward the screen's middle; above a single point (below at the screen's top).
+        double ux, uy;
+        if (way) {
+            double ox = -s.ty, oy = s.tx; // one side across; the other is its negative
+            double toward = (w / 2.0 - s.px) * ox + (h / 2.0 - s.py) * oy;
+            double score = -oy * 40 + toward * 0.3, kept = s.dx * ox + s.dy * oy;
+            boolean side = kept >= 0 ? score > -30 : score > 30; // keep the side it is on till the other is much better
+            ux = side ? ox : -ox;
+            uy = side ? oy : -oy;
+        } else {
+            ux = 0;
+            uy = s.py < OFFSET + 18 ? 1 : -1;
+        }
+        int nx = (int) Math.round(ux * OFFSET), ny = (int) Math.round(uy * OFFSET);
+        // On the screen, clear of the hotbar and its bars.
+        int bx = s.px + nx, by = s.py + ny, r = HintDraw.RADIUS + 2;
+        if (bx < r || bx > w - r || by < r || by > h - 52 - r) {
+            nx = -nx;
+            ny = -ny;
+        }
+        if (first || Math.abs(nx - s.dx) + Math.abs(ny - s.dy) > 1) {
+            s.dx = nx;
+            s.dy = ny;
+        }
+    }
+
+    // ---- small things ----
+
+    /**
+     * The fitting thing {@code fits} nearest the hand: held, else the hotbar's nearest the slot held, else anywhere
+     * carried, else the off hand; or empty.
+     */
+    public static ItemStack carried(Predicate<ItemStack> fits) {
+        LocalPlayer p = Minecraft.getInstance().player;
+        if (p == null) {
+            return ItemStack.EMPTY;
+        }
+        Inventory inv = p.getInventory();
+        if (fits(p.getMainHandItem(), fits)) {
+            return p.getMainHandItem();
+        }
+        for (int d = 1; d < 9; d++) {
+            for (int s : new int[]{inv.selected - d, inv.selected + d}) {
+                if (s >= 0 && s < 9 && fits(inv.items.get(s), fits)) {
+                    return inv.items.get(s);
+                }
+            }
+        }
+        for (int s = 9; s < inv.items.size(); s++) {
+            if (fits(inv.items.get(s), fits)) {
+                return inv.items.get(s);
+            }
+        }
+        return fits(p.getOffhandItem(), fits) ? p.getOffhandItem() : ItemStack.EMPTY;
+    }
+
+    private static boolean fits(ItemStack s, Predicate<ItemStack> fits) {
+        return !s.isEmpty() && fits.test(s);
+    }
+
+    /** How far along the look from the eyes it meets a ball round {@code x, y, z}; -1: never. */
+    private static double along(double x, double y, double z, double r) {
+        double ox = from.x - x, oy = from.y - y, oz = from.z - z;
+        double b = ox * look.x + oy * look.y + oz * look.z, c = ox * ox + oy * oy + oz * oz - r * r, disc = b * b - c;
+        if (disc < 0) {
+            return -1;
+        }
+        double t = -b - Math.sqrt(disc);
+        return t >= 0 ? t : -b + Math.sqrt(disc);
+    }
+
+    /** Where {@code x, y, z} falls on the GUI this frame into {@link #P}; false behind the eyes. */
+    private static boolean project(double x, double y, double z, int w, int h) {
+        P.set((float) (x - from.x), (float) (y - from.y), (float) (z - from.z), 1);
+        VIEW.transform(P);
+        if (P.w <= 0.05f) {
+            return false;
+        }
+        P.x = (P.x / P.w + 1) / 2 * w;
+        P.y = (1 - P.y / P.w) / 2 * h;
+        return true;
+    }
+
+    static double clamp(double v) {
+        return Math.max(0, Math.min(1, v));
+    }
+
+    static double ease(double v) {
+        return v * v * (3 - 2 * v);
+    }
+}

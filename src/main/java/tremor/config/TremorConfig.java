@@ -1336,7 +1336,7 @@ public final class TremorConfig {
         public final ModConfigSpec.BooleanValue seamCubic;
         public final ModConfigSpec.BooleanValue hangUpsideDown;
         public final ModConfigSpec.BooleanValue hints;
-        public final ModConfigSpec.BooleanValue seamHint;
+        public final ModConfigSpec.BooleanValue spotHints;
         public final ModConfigSpec.BooleanValue skipButton;
         public final ModConfigSpec.EnumValue<GripEnding> gripEnding;
         public final ModConfigSpec.BooleanValue packWaterFog;
@@ -1482,10 +1482,12 @@ public final class TremorConfig {
             hints = b.comment("Short hints over the hotbar the first time in a game one meets the hollow, a lair's raid and",
                             "its escape, for a player who has read nothing about the mod")
                     .translation(KEY + "effects.hints").define("hints", false);
-            seamHint = b.comment("The first time one stands 5 s at a membrane of flesh across a way in the hollow without",
-                            "cutting it, a hint in the air at its edge says what cuts it. It turns itself off once shown",
-                            "(or once one cuts a membrane); turn it on to see it again")
-                    .translation(KEY + "effects.seamHint").define("seamHint", true);
+            spotHints = b.comment("Hints at the very spot: where to strike and with what (the tool you carry nearest to hand",
+                            "in a ring of a segment a strike), where to throw a thing, where to go. Shown the first time",
+                            "you meet a thing that needs it, and again when you stay by it a while without doing it",
+                            "(remembered for each player in config/tremor-hints.properties: a thing once done no longer",
+                            "shows at first sight)")
+                    .translation(KEY + "effects.spotHints").define("spotHints", true);
             skipButton = b.comment("Show the button of the key that skips the Depth's first frame (shown two seconds as the",
                             "skip becomes there, and while the key is held); off, the key still skips")
                     .translation(KEY + "effects.skipButton").define("skipButton", true);
