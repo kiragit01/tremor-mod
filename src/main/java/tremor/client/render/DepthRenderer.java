@@ -526,12 +526,15 @@ public final class DepthRenderer {
     private static double farther, over, under, room;
 
     /**
-     * Sets this frame's {@link #deeper}: a cell at the edge of {@code vis} put out to twice the sight past it, but within
+     * Sets this frame's {@link #deeper}: a cell at the edge of {@code vis} put out to twice the sight past it in a shader
+     * pack's own thin fog, to the sight in ours (nothing is seen past it: farther, the far cells were gone well short of
+     * the edge, the creature coming out of the dark later than it did on LOW and MEDIUM), but within
      * {@link #VIEW_SHARE} of the view distance, under the water's surface and over the bottom of the world.
      */
     private static void deepen(double vis) {
         room = VIEW_SHARE * Minecraft.getInstance().options.getEffectiveRenderDistance() * 16;
-        farther = Math.max(0, Math.min(vis + 2 * DepthClient.fog(), room) / Math.max(1, vis) - 1);
+        double sight = DepthClient.fog(), out = DepthClient.packFog() ? vis + 2 * sight : sight;
+        farther = Math.max(0, Math.min(out, room) / Math.max(1, vis) - 1);
         over = tremor.depth.Depth.SURFACE_Y - WATER_MARGIN - camY;
         under = camY - WATER_MARGIN;
     }
