@@ -1413,6 +1413,11 @@ public final class TremorConfig {
             return rippleDust.get() && quality.get().dust;
         }
 
+        /** Whether the Depth's oil comes over the rock as blots (never on LOW: each face of rock it takes darkens whole). */
+        public boolean oilBlots() {
+            return quality.get() != Quality.LOW;
+        }
+
         Client(ModConfigSpec.Builder b) {
             b.comment("Rendering quality of the ground deformation").translation(KEY + "render").push("render");
             quality = b.comment("One switch for weaker computers: LOW draws a third of the block copies within half the",
@@ -1424,8 +1429,9 @@ public final class TremorConfig {
                             "shader pack's own fog a quarter or half of the way past the sight, out to twice which HIGH",
                             "draws it) and a third or two thirds of the blocks of the whirl in its maw; the hollow's",
                             "parts under a shader pack a quarter or half of the way past where its dark ends; the strands",
-                            "of a vine carpet half or three quarters as long; the oil's stains creeping over the rock in",
-                            "the Depth's tunnels half or three quarters as far")
+                            "of a vine carpet half or three quarters as long. The oil's blots creeping over the rock in the",
+                            "Depth's tunnels: MEDIUM draws them three quarters as far, LOW none at all (each face of rock",
+                            "the oil takes darkens whole and smoothly instead)")
                     .translation(KEY + "render.quality").defineEnum("quality", Quality.HIGH);
             maxDeformedBlocks = b.comment("Upper bound of block copies drawn per frame; the rest is skipped")
                     .translation(KEY + "render.maxDeformedBlocks").defineInRange("maxDeformedBlocks", 1500, 0, 500000);
