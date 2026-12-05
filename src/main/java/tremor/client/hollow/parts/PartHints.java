@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.ItemTags;
@@ -26,8 +27,8 @@ import tremor.hollow.parts.HollowPart;
  * пимпочка у круга вниз которая тоже неплохо читается»). Each tick, the parts within {@value #NEAR} blocks.
  */
 public final class PartHints {
-    /** Parts this near the player (blocks) are told to the hints. */
-    private static final double NEAR = 8;
+    /** Parts this near the player (blocks) are told to the hints; the twins' cord (at the first heart) this near. */
+    private static final double NEAR = 8, TWINS = 40;
     /** Things to throw shown at the most, and those shown if the player carries nothing that will do. */
     private static final int THINGS = 4;
     private static final List<ItemStack> COMMON = List.of(new ItemStack(Items.COBBLESTONE), new ItemStack(Items.DIRT),
@@ -43,14 +44,76 @@ public final class PartHints {
         if (player == null || mc.level == null || !SpotHints.on() || player.isSpectator()) {
             return;
         }
+        long now = mc.level.getGameTime();
         for (HollowPart part : mc.level.getEntitiesOfClass(HollowPart.class, player.getBoundingBox().inflate(NEAR),
-                p -> p.kind() == HollowPart.EAR || p.kind() == HollowPart.PLATE && p.geom().getBoolean("trap"))) {
-            if (part.kind() == HollowPart.EAR) {
-                ear(part);
-            } else {
-                trap(part, player);
+                p -> p.kind() == HollowPart.EAR || p.kind() == HollowPart.PLATE && p.geom().getBoolean("trap")
+                        || p.kind() == HollowPart.PLUG && p.geom().getBoolean("throat")
+                        || p.kind() == HollowPart.BUD && !p.geom().getBoolean("self"))) {
+            switch (part.kind()) {
+                case HollowPart.EAR -> ear(part);
+                case HollowPart.PLATE -> trap(part, player);
+                case HollowPart.PLUG -> throat(part, now);
+                default -> boil(part);
             }
         }
+        for (HollowPart part : mc.level.getEntitiesOfClass(HollowPart.class, player.getBoundingBox().inflate(TWINS),
+                p -> p.kind() == HollowPart.TWIN)) {
+            twin(part, now);
+        }
+    }
+
+    /**
+     * The throat, the way shut while it hears (any sound by its ear or by it; a sneak makes none) and open after a quiet
+     * while: the player's own sneak key on a key cap (the owner, 2026-12-05: «типа с надписью шифт? ну тоже можно»).
+     * Open: done (it shows only while shut; opened by them: learnt).
+     */
+    private static void throat(HollowPart part, long now) {
+        int[] c = part.geom().getIntArray("cells");
+        int n = c.length / 3;
+        double x = 0, y = 0, z = 0;
+        for (int i = 0; i < n; i++) {
+            x += c[3 * i];
+            y += c[3 * i + 1];
+            z += c[3 * i + 2];
+        }
+        SpotHints.Spot s = SpotHints.spot(SpotHints.Thing.THROAT, part, 0);
+        if (n == 0) {
+            s.point(part.getX(), part.getY() + 0.5, part.getZ());
+        } else {
+            s.point(x / n + 0.5, y / n + 0.5, z / n + 0.5);
+        }
+        s.icon = SpotHints.Icon.KEY;
+        String name = Minecraft.getInstance().options.keyShift.getTranslatedKeyMessage().getString();
+        s.key = name.substring(name.lastIndexOf(' ') + 1); // its last word: "Left Shift" is Shift
+        s.done = part.openTicks(now) > 0 ? 1 : 0;
+    }
+
+    /**
+     * A boil, of the tentacles holding a hollow's heart or of an overgrown way: any blow counts (a fist too), the blade
+     * carried nearest shown if there is one (the owner, 2026-12-05: «да надо»).
+     */
+    private static void boil(HollowPart part) {
+        SpotHints.Spot s = SpotHints.spot(SpotHints.Thing.BOIL, part, 0);
+        s.point(part.getX(), part.getY(), part.getZ());
+        s.tool = SpotHints.carried(t -> t.is(ItemTags.SWORDS) || t.is(ItemTags.AXES));
+        s.strikes = Math.max(1, part.blows());
+        s.done = part.gone() ? 1 : part.hits() / (double) s.strikes;
+    }
+
+    /**
+     * The twins, one heart broken: the mark on the other while its count runs (the owner, 2026-12-05: «можно тоже»);
+     * both broken: done.
+     */
+    private static void twin(HollowPart part, long now) {
+        int broken = part.brokenTwin();
+        if (broken == 0 || part.secondsLeft(now) < 0 && !part.gone()) {
+            return;
+        }
+        BlockPos other = BlockPos.of(part.geom().getLong(broken == 2 ? "a" : "b"));
+        SpotHints.Spot s = SpotHints.spot(SpotHints.Thing.TWIN, part, 0);
+        s.point(other.getX() + 0.5, other.getY() + 0.5, other.getZ() + 0.5);
+        s.icon = SpotHints.Icon.GO;
+        s.done = part.gone() ? 1 : 0;
     }
 
     /** An ear alive: its feelers' stages added up, out of three a feeler; a snip of the shears takes a whole one. */

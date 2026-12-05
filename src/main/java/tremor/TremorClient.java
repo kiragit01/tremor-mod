@@ -71,6 +71,7 @@ public final class TremorClient {
         game.addListener(tremor.client.hint.SpotHints::onLoggingOut);
         game.addListener(tremor.client.hollow.parts.PartHints::onClientTick);
         game.addListener(tremor.client.depth.DepthHints::onClientTick);
+        game.addListener(tremor.client.hint.BlockHints::onClientTick);
         game.addListener(tremor.client.hollow.parts.PartsTouch::onPlayerTickPost); // the grip's tentacles, door cords
         game.addListener(tremor.client.DebugScramble::onDebugText);
         game.addListener(ClientTremor::onLoggingOut);
