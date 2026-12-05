@@ -31,6 +31,10 @@ final class DepthPilot {
 
     /** How far ahead along the way it aims (cells), and the most it turns the view in a tick (degrees). */
     private static final double AHEAD = 1.4, TURN = 16;
+    /** A barring oil: how near its front is before the pilot shines on it, and how near it swims to it (blocks). */
+    private static final double LIGHT_FROM = 6, WAIT_SHORT = 1.9;
+    /** The crossing whose oil the pilot keeps the light on (its index along the way), or -1. */
+    private static int barHeld = -1;
     private static Mode mode = Mode.FETCH;
     private static int index, lastPocket = -1, modeTicks, breatheTicks;
     private static boolean driving;
@@ -105,8 +109,11 @@ final class DepthPilot {
         }
         double toJunction = bar == null ? 99 : bar.at() - index;
         long barFront = bar == null ? Long.MIN_VALUE : barFront(t, bar, way, oil.body());
-        // Out: some of it in the crossing or its side way's first cells.
+        // Out: some of it in the passage it shuts (its junction or its plug's cells toward the player).
         boolean barOut = barFront != Long.MIN_VALUE;
+        if (bar == null || index > bar.at()) {
+            barHeld = -1;
+        }
         boolean crank = false;
         if (modeTicks % 10 == 1) {
             tremor.Tremor.LOGGER.info("pilot: {} at {} ({}) near {} charge {} bar {} out {} air {}", mode, index,
@@ -210,14 +217,21 @@ final class DepthPilot {
                     set(Mode.BACK);
                     return;
                 }
-                // As a player does (the owner: one shines, it gives back, one swims quickly right past it): never
-                // stopping or turning aside, the view along the way, the ultraviolet on while the oil is in sight
-                // ahead; it draws back into its side way and wells out again behind.
+                // As a player does (the owner: one shines, it gives back, one swims quickly right past it): the view
+                // along the way, the ultraviolet on once the oil that shuts the way is near and in sight, and kept on
+                // the crossing until past its junction (let go sooner, it comes out again); never into the oil: it
+                // waits short of it while it draws back. It wells out again behind.
                 boolean barNear = bar != null && toJunction < 12 && toJunction > -1.5;
                 // Seen as the server lights it: the line meets nothing short of the oil's own block (a block with a
                 // collider: a plain clear line to its middle never misses it, and the pilot never lit it).
-                boolean sight = barFront != Long.MIN_VALUE && reaches(mc, p, world(center(barFront)));
-                boolean lightBar = barNear && barOut && sight && charge > 0;
+                Vec3 frontAt = barOut ? world(center(barFront)) : null;
+                boolean sight = barOut && reaches(mc, p, frontAt);
+                if (barNear && barOut && sight && charge > 0 && p.getEyePosition().distanceTo(frontAt) < LIGHT_FROM) {
+                    barHeld = bar.at();
+                }
+                boolean lightBar = barNear && barHeld == bar.at() && charge > 0;
+                boolean shortOf = barOut && toJunction > -0.5
+                        && frontAt.distanceTo(p.position().add(0, p.getBbHeight() / 2, 0)) < WAIT_SHORT;
                 double wanted = ChasePace.wanted(tuning, DepthAct.SWIM);
                 double stretch = (nextStop(t, index) - index) / (pace * 0.6) * 20;
                 crank = lamp && !lightBar && charge < 1 && !barNear && near > wanted * 1.1 && p.getAirSupply() - stretch > 60;
@@ -243,7 +257,7 @@ final class DepthPilot {
                     break;
                 }
                 steer(p, aim, TURN);
-                keys(o, true, !crank, false, false);
+                keys(o, !shortOf, !crank && !shortOf, false, false);
             }
             case RISE -> {
                 int[] w = way.get(index);
@@ -335,8 +349,10 @@ final class DepthPilot {
         o.keyAttack.setDown(wantUv && !crank && p.getMainHandItem().is(tremor.item.TremorItems.UV_LAMP.get()) && mc.screen == null);
     }
 
-    /** The foremost cell of a barring oil near its mouth (in the junction or the way's cells beside it, or its side
-     * way's first four cells), or {@code Long.MIN_VALUE} if it lies further back. */
+    /**
+     * The foremost cell of a barring oil in the passage it shuts (its plug's cells toward the player first, then the
+     * junction), or {@code Long.MIN_VALUE} if it lies back in its side way.
+     */
     private static long barFront(DepthTunnels t, DepthTunnels.Crossing x, List<int[]> way, long[] body) {
         java.util.Set<Long> filled = new java.util.HashSet<>();
         for (long b : body) {
@@ -345,9 +361,8 @@ final class DepthPilot {
             filled.add(DepthTunnels.key((int) Math.floor(cell[0]), (int) Math.floor(cell[1]), (int) Math.floor(cell[2])));
         }
         int j = x.at();
-        java.util.List<int[]> line = new java.util.ArrayList<>(List.of(way.get(j - 1), way.get(j), way.get(j + 1)));
-        line.addAll(x.side().subList(0, Math.min(4, x.side().size())));
-        for (int[] c : line) {
+        for (int n = tremor.core.depth.DepthBar.PLUG; n >= 0; n--) {
+            int[] c = way.get(j - n);
             long key = DepthTunnels.key(c[0], c[1], c[2]);
             if (filled.contains(key)) {
                 return key;

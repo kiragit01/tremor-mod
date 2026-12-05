@@ -12,7 +12,8 @@ import tremor.core.chase.ChasePace;
  * The second act's hunt as rules, the same on the server and in the tests' simulated runs: the pursuer
  * ({@link DepthOil}) paced by the mod's shared rule ({@link ChasePace}) so that it stays a breath behind whoever it
  * hunts, lurking under an air pocket, and the oils that bar crossings ({@link DepthBar}). The world (blocks, the beam's
- * geometry) is the caller's: each tick it says where the player is and what the ultraviolet falls on.
+ * geometry) is the caller's: each tick it says where the player is and what the ultraviolet falls on (for a bar, the
+ * cells it fills or the crossing it shuts, {@link DepthSight#lights}).
  * <p>
  * The pace: the distance is counted along the pursuer's own quickest way to the player, the hunted's fastest pace is
  * the tunnels' real sprint-swim ({@link DepthAct#SWIM}), and how fast the player is getting away is how fast their
@@ -67,7 +68,7 @@ public final class DepthOilHunt {
             }
         }
         for (DepthTunnels.Crossing c : tunnels.barred(act.barred())) {
-            bars.add(new DepthBar(c, way));
+            bars.add(new DepthBar(tunnels, c));
         }
     }
 
@@ -144,7 +145,7 @@ public final class DepthOilHunt {
         }
         for (int n = 0; n < bars.size(); n++) {
             DepthBar bar = bars.get(n);
-            bar.step(dt, Math.abs(in.along - bar.crossing().at()), in.barLit[n], in.barPush[n], act.retreat());
+            bar.step(dt, Math.abs(in.along - bar.crossing().at()), in.centre, in.barLit[n], in.barPush[n], act.retreat());
             if (bar.touches(in.centre[0], in.centre[1], in.centre[2])) {
                 return Caught.BAR;
             }

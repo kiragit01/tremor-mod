@@ -2039,17 +2039,26 @@ public final class Depth {
                     continue;
                 }
                 Vec3 at = Vec3.atCenterOf(e.cell(front));
-                // Lit if the beam falls on any of it, not only its front.
-                barLit[n] = false;
-                for (long cell : bars.get(n).filled()) {
-                    barLit[n] |= e.m.uv && lit(player, level, Vec3.atCenterOf(e.cell(cell)), UV_REACH + UV_EDGE);
+                // Lit if the beam falls on any of it, not only its front, or on the crossing it shuts (its junction
+                // and its plug's cells, empty or not): the light there keeps it in its side way. It sears only where
+                // the beam is on the oil itself.
+                boolean onOil = false, onCrossing = false;
+                if (e.m.uv) {
+                    for (long cell : bars.get(n).filled()) {
+                        onOil = onOil || lit(player, level, Vec3.atCenterOf(e.cell(cell)), UV_REACH + UV_EDGE);
+                    }
+                    onCrossing = onOil;
+                    for (long cell : bars.get(n).passage()) {
+                        onCrossing = onCrossing || lit(player, level, Vec3.atCenterOf(e.cell(cell)), UV_REACH + UV_EDGE);
+                    }
                 }
+                barLit[n] = onCrossing;
                 barPush[n] = eye.distanceTo(at) < UV_REACH;
                 if (e.m.uv && bars.get(n).awake() && (e.barLogged & 1L << n) == 0
                         && (barLit[n] || e.ticks % 4 == 0)) {
                     logBarSight(e, player, bars.get(n), n, barLit[n]);
                 }
-                if (barLit[n]) {
+                if (onOil) {
                     e.searAt = e.cell(front).asLong();
                 }
             }
@@ -2798,9 +2807,12 @@ public final class Depth {
         return player.isUsingItem() && player.getUseItem().is(tremor.item.TremorItems.UV_LAMP.get());
     }
 
-    /** Whether the player has the ultraviolet lamp with them. */
+    /**
+     * Whether the player has the ultraviolet lamp with them, whatever its charge (written on it once it runs down: a
+     * lamp with its charge on it is no longer the same stack as a new one).
+     */
     public static boolean hasLamp(net.minecraft.world.entity.player.Player player) {
-        return player.getInventory().contains(new net.minecraft.world.item.ItemStack(tremor.item.TremorItems.UV_LAMP.get()));
+        return player.getInventory().hasAnyOf(java.util.Set.of(tremor.item.TremorItems.UV_LAMP.get()));
     }
 
     /** Whether the plain lamp is in the player's main hand or off hand: the ordinary beam shines only then. */

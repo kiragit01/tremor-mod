@@ -172,11 +172,12 @@ class DepthOilMeetTest {
         for (long seed = from; seed <= to; seed++) {
             DepthTunnels t = DepthTunnels.of(seed);
             for (DepthTunnels.Crossing c : t.barred(act.barred())) {
-                DepthBar bar = new DepthBar(c, t.way());
+                DepthBar bar = new DepthBar(t, c);
                 double pos = Math.max(DepthTunnels.ROOM_END, c.at() - 20);
                 boolean caught = false;
                 for (int tick = 0; tick < 1200 && pos <= c.at() + 3; tick++) {
-                    bar.step(0.05, (int) Math.abs(Math.round(pos) - c.at()), false, false, act.retreat());
+                    bar.step(0.05, (int) Math.abs(Math.round(pos) - c.at()), DepthCrossingsTest.at(t, pos), false, false,
+                            act.retreat());
                     pos += DepthAct.SWIM * 0.05;
                     double[] p = DepthCrossingsTest.at(t, pos);
                     if (bar.touches(p[0], p[1], p[2])) {

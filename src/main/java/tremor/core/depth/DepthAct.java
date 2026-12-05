@@ -17,9 +17,10 @@ package tremor.core.depth;
  */
 public record DepthAct(double charge, double crank, double retreat, int barred, double room) {
     // The owner, 2026-11-22 (players found the tunnels far too hard): normal plays as easy did; hard as it was.
-    // Normal was 4.0, 1.2, 2.2, 2, 10.0 before.
-    public static final DepthAct EASY = new DepthAct(5.0, 1.0, 2.6, 1, 11.0);
-    public static final DepthAct NORMAL = new DepthAct(5.0, 1.0, 2.6, 1, 11.0);
+    // Normal was 4.0, 1.2, 2.2, 2, 10.0 before. The owner, 2026-12-05 («нужно наверное чуть чуть больше аспектов когда
+    // мазут спереди»): two oils barring crossings on easy and normal, one before.
+    public static final DepthAct EASY = new DepthAct(5.0, 1.0, 2.6, 2, 11.0);
+    public static final DepthAct NORMAL = new DepthAct(5.0, 1.0, 2.6, 2, 11.0);
     public static final DepthAct HARD = new DepthAct(3.2, 1.0, 2.0, 3, 6.0);
     /** The tunnels' real sprint-swim, corners and all, blocks a second: the hunted's fastest pace there. */
     public static final double SWIM = 3.3;
