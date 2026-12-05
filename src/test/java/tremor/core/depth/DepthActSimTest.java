@@ -19,6 +19,16 @@ class DepthActSimTest {
     }
 
     static Result run(long seed, DepthAct act, ChasePace.Tuning tuning, boolean slow) {
+        return run(seed, act, tuning, slow, null);
+    }
+
+    /** What a run shows each tick, after the hunt's step: for the tools that measure it ({@link DepthOilMeetTest}). */
+    interface Watch {
+        void tick(DepthTunnels t, double time, double pos, double[] centre, String mode, DepthOilHunt hunt,
+                  boolean lightBar, boolean lightOil);
+    }
+
+    static Result run(long seed, DepthAct act, ChasePace.Tuning tuning, boolean slow, Watch watch) {
         DepthTunnels t = DepthTunnels.of(seed);
         DepthOilHunt hunt = new DepthOilHunt(t, act, tuning);
         List<int[]> way = t.way();
@@ -186,6 +196,9 @@ class DepthActSimTest {
             long target = DepthTunnels.key((int) Math.floor(centre[0]), (int) Math.floor(centre[1]), (int) Math.floor(centre[2]));
             DepthOilHunt.Caught caught = hunt.tick(dt, new DepthOilHunt.Input(target, centre, along, inPocket,
                     lightOil && behind < 10.5, behind < 10, barLit, barPush));
+            if (watch != null) {
+                watch.tick(t, time, pos, centre, mode, hunt, lightBar, lightOil);
+            }
             if (caught != DepthOilHunt.Caught.NONE) {
                 return new Result(false, time, along, hunt.least(), hunt.mean(), caught.name().toLowerCase(Locale.ROOT) + " " + mode);
             }

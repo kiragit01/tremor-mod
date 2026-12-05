@@ -258,6 +258,14 @@ public final class Depth {
         double lurkFor;
         /** The barring oils whose first lighting has been logged (for the proof), by their index in the hunt's list. */
         long barLogged;
+        /**
+         * For the report, each barring oil's meeting with the player by its index in the hunt's list ({@link #meetBars}):
+         * whether it has come in sight, been lit, been passed (bits), the seconds of light on it, the cells swum on with it
+         * back in its side way and no light on it, and the cell of the way the player was in last tick.
+         */
+        long barSeen, barLitEver, barPassed;
+        final double[] barLight = new double[8], barFree = new double[8];
+        int barAlong = -1;
         /** This run's mark on its lamps let go, so that one met again after the run (in a chunk saved meanwhile) is
          * known for a stale one. */
         final String runTag = "tremor_depth_run_" + UUID.randomUUID();
@@ -2049,6 +2057,7 @@ public final class Depth {
             var caught = e.oilHunt.tick(0.05, new tremor.core.depth.DepthOilHunt.Input(target(e, player), c,
                     along < 0 ? -1000 : along, pocket, oilLit, oilPush, barLit, barPush));
             tremor.sound.TrialCues.bars(level, bars, cell -> Vec3.atCenterOf(e.cell(cell))); // one welling out is heard
+            meetBars(e, player, level, along, barLit);
             e.m.held = e.oil != null && e.oil.lit();
             if (e.m.held && e.searAt == Long.MIN_VALUE) {
                 e.searAt = BlockPos.containing(e.world(e.oil.headPosition())).asLong();
@@ -2614,6 +2623,52 @@ public final class Depth {
         var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, at,
                 net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, player));
         return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.getLocation().distanceTo(eye) > d - 0.6;
+    }
+
+    /**
+     * For the report (the measure of how the oil meets the player, {@code DepthOilMeetTest} offline): each oil barring
+     * a crossing, once its junction first comes in sight (a clear line from the eye, as far as the beam lights), logged
+     * as shutting the way ahead or lying back in its side way with the way open, at a turn or on a straight stretch; and
+     * on being passed, the seconds of light it took and the cells swum on to it and through it with it back in its side
+     * way and no light on it.
+     */
+    private static void meetBars(Event e, ServerPlayer player, ServerLevel level, int along, boolean[] barLit) {
+        java.util.List<tremor.core.depth.DepthBar> bars = e.oilHunt.bars();
+        Vec3 eye = player.getEyePosition();
+        for (int n = 0; n < bars.size() && n < e.barLight.length; n++) {
+            tremor.core.depth.DepthBar bar = bars.get(n);
+            long bit = 1L << n;
+            if ((e.barPassed & bit) != 0 || along < 0) {
+                continue;
+            }
+            int j = bar.crossing().at();
+            if (barLit[n]) {
+                e.barLight[n] += 0.05;
+                e.barLitEver |= bit;
+                e.barFree[n] = 0; // counted from the last light on it
+            } else if ((e.barLitEver & bit) != 0 && bar.open() && e.barAlong >= 0 && along > e.barAlong) {
+                e.barFree[n] += along - e.barAlong;
+            }
+            Vec3 mid = Vec3.atCenterOf(e.cell(e.tunnels().way().get(j)[0], e.tunnels().way().get(j)[1], e.tunnels().way().get(j)[2]));
+            if ((e.barSeen & bit) == 0 && along < j && eye.distanceTo(mid) <= UV_REACH + UV_EDGE) {
+                var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, mid,
+                        net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, player));
+                if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.getLocation().distanceTo(eye) > eye.distanceTo(mid) - 0.6) {
+                    e.barSeen |= bit;
+                    Tremor.LOGGER.info("depth: oil in front at cell {} first in sight from cell {}: {} (front {}{}), {}", j, along,
+                            bar.open() ? "the way ahead open, it lies back in its side way" : "the way ahead shut",
+                            String.format(java.util.Locale.ROOT, "%.1f", bar.front()), (e.barLitEver & bit) != 0 ? ", lit already" : "",
+                            e.tunnels().straight(j - 3, j + 3) ? "on a straight stretch" : "at a turn");
+                }
+            }
+            if ((e.barSeen & bit) != 0 && along > j) {
+                e.barPassed |= bit;
+                Tremor.LOGGER.info("depth: oil in front at cell {} passed: light {} s, swum on {} cells with it back in its side"
+                                + " way and no light on it", j, String.format(java.util.Locale.ROOT, "%.2f", e.barLight[n]),
+                        String.format(java.util.Locale.ROOT, "%.0f", e.barFree[n]));
+            }
+        }
+        e.barAlong = along;
     }
 
     /**

@@ -1,0 +1,92 @@
+# How the oil meets the player in the tunnels, in the game (the offline count is DepthOilMeetTest): the pilot from the
+# hole to the cave, fast, on normal seeds 1, 3, 4 and 5 and on hard seeds 1 and 3 (on seed 2 the pilot sticks at the
+# hole's mouth, an old weakness of its own). The server's log says, for each oil barring a crossing, whether the way
+# ahead was shut when its junction first came in sight or open with the oil back in its side way, at a turn or on a
+# straight stretch, and on passing it the light it took and the cells swum on with it back in its side way and no
+# light on it ("depth: oil in front at cell ..."). Each run is left at its end, so one stuck cannot hold the next. The
+# tunnels go by the mod's own difficulty (config difficulty), the game's alone leaves them on normal.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depthoil-meet.txt
+render 6
+cmd gamerule sendCommandFeedback false
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd gamemode survival
+cmd tremor depth quiet off
+cmd tremor depth pilot
+log --- meet normal seed 1
+cmd difficulty normal
+config difficulty NORMAL
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+waitfor 2800 depth: (OUT|CAUGHT)
+wait 100
+cmd tremor depth leave
+wait 40
+log --- meet normal seed 3
+cmd difficulty normal
+config difficulty NORMAL
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 3
+wait 60
+waitchunks
+waitfor 2800 depth: (OUT|CAUGHT)
+wait 100
+cmd tremor depth leave
+wait 40
+log --- meet normal seed 4
+cmd difficulty normal
+config difficulty NORMAL
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 4
+wait 60
+waitchunks
+waitfor 2800 depth: (OUT|CAUGHT)
+wait 100
+cmd tremor depth leave
+wait 40
+log --- meet normal seed 5
+cmd difficulty normal
+config difficulty NORMAL
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 5
+wait 60
+waitchunks
+waitfor 2800 depth: (OUT|CAUGHT)
+wait 100
+cmd tremor depth leave
+wait 40
+log --- meet hard seed 1
+cmd difficulty hard
+config difficulty HARD
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+waitfor 2800 depth: (OUT|CAUGHT)
+wait 100
+cmd tremor depth leave
+wait 40
+log --- meet hard seed 3
+cmd difficulty hard
+config difficulty HARD
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 3
+wait 60
+waitchunks
+waitfor 2800 depth: (OUT|CAUGHT)
+wait 100
+cmd tremor depth leave
+wait 40

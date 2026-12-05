@@ -139,6 +139,22 @@ public final class DepthTunnels {
     }
 
     /**
+     * Whether the way's cells from index {@code from} to {@code to} lie in one straight line, every step between them
+     * the same: a straight stretch; anything else has a turn in it (aside, up or down).
+     */
+    public boolean straight(int from, int to) {
+        from = Math.max(0, from);
+        to = Math.min(way.size() - 1, to);
+        for (int i = from + 2; i <= to; i++) {
+            int[] p = way.get(i - 2), q = way.get(i - 1), r = way.get(i);
+            if (r[0] - q[0] != q[0] - p[0] || r[1] - q[1] != q[1] - p[1] || r[2] - q[2] != q[2] - p[2]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * A crossing: where a side way joins the way, at index {@code at} of {@link #way}; {@code side} its cells from the
      * mouth outward. A dead end (a fork's: the wrong way, its mouth inked black from the start) or a short loop that
      * comes back into the way ({@code loop}), either way longer than the way itself.
