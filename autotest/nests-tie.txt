@@ -1,0 +1,139 @@
+# Point 4 of briefs/nestroots.md: tied with its own vine. Held use with the lair's vine (what a cut strand gives) on a
+# loose root for about 2 s winds it round the root where it goes into the floor: the root darkens and dries, the petal
+# over it pales; one vine a root, used up; each tie a small sound to the nest. All tied: in about 10 s the tulip pales,
+# droops and dies. The nest of cave 1 of the lair of nestdrag-film.txt (558 73 564), four roots: 1 south-west, 2 west,
+# 3 north, 4 south-east. The player in survival with 8 vine, sneaking 3 blocks off, night vision. A stone 10 blocks of
+# way off: the tulip ajar. From the east: root 4 (own eyes, a_), root 3 (a still camera, b_); round the north to the west
+# (c_); root 2 (own eyes, d_), root 1 (a still camera, e_): it pales, droops and dies. Grown back (a test command), the
+# fail: root 4 tied, then the strand home, the tulip shut first: it tears the tie a breath on, the vine lost (f_).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nests-tie.txt -Ptremor_autotest_timeout=2400
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud off
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd clear @s
+cmd item replace entity @s weapon.mainhand with tremor:lair_vine 8
+view first
+cmd tp @s 561.3 73 565.6 facing 559.4 72.9 565.4
+wait 60
+cmd tremor despawn all
+cmd tremor worldlair nest 1 anger 0
+wait 80
+cmd gamemode survival
+press sneak
+wait 10
+log --- a stone 10 blocks of way off: the tulip ajar, the roots loose
+cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 200 worldlair: NEST ROOTS LOOSE
+probe nestgrab-aim-root-3
+wait 6
+log --- root 4 (south-east) tied, the player's own eyes
+every 2 a_
+hold use+sneak 46
+press sneak
+wait 10
+every 0 -
+screenshot a_tied
+log --- root 3 (north) tied, a still camera
+probe nestgrab-cam-at-561.4,74.5,562.0,559.9,73.1,564.0
+probe nestgrab-aim-root-2
+wait 6
+every 2 b_
+hold use+sneak 46
+press sneak
+wait 10
+every 0 -
+screenshot b_tied
+probe nestgrab-cam-off
+log --- round the north to the west, sneaking 3 blocks off its middle
+every 2 c_
+lookat path 560.8,562.0 558.5,561.3 556.0,562.2 555.6,564.6
+hold forward+sneak 172
+lookat lair off
+press sneak
+every 0 -
+cmd tp @s 555.6 73 564.6 facing 557.6 72.9 564.4
+probe nestgrab-aim-root-1
+wait 6
+log --- root 2 (west) tied, own eyes
+every 2 d_
+hold use+sneak 46
+press sneak
+wait 10
+every 0 -
+screenshot d_tied
+log --- root 1 (south-west), the last, a still camera: it pales, droops and dies
+probe nestgrab-cam-at-556.9,74.6,567.9,557.0,73.1,565.0
+probe nestgrab-aim-root-0
+wait 6
+every 2 e_
+hold use+sneak 46
+press sneak
+wait 10
+wait 240
+every 0 -
+screenshot e_dead
+probe nestgrab-cam-off
+release
+cmd data get entity @s SelectedItem
+log --- grown back (a test command); the fail: root 4 tied, the tulip shut first
+cmd tremor worldlair nest 1 back 30
+waitfor 300 worldlair: NEST GROWS BACK
+wait 60
+cmd tp @s 561.3 73 565.6 facing 559.4 72.9 565.4
+press sneak
+wait 10
+cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 200 worldlair: NEST ROOTS LOOSE
+probe nestgrab-aim-root-3
+wait 6
+hold use+sneak 46
+press sneak
+wait 10
+probe nestgrab-cam-at-560.6,74.3,567.2,559.4,72.9,565.4
+log --- the strand draws back home, the tulip shuts: a breath on it tears the tie, the vine dying
+every 4 f_
+waitfor 1200 worldlair: NEST ROOTS IN
+waitfor 300 worldlair: NEST TIE TORN
+wait 60
+every 0 -
+screenshot f_torn
+probe nestgrab-cam-off
+release
+cmd kill @e[type=item]
+quit

@@ -1202,7 +1202,7 @@ public final class NestHold {
         }
         if (event.isUseItem()) { // use held on a loose root works at it (holdRoot): nothing behind it is used, nothing set down
             RootAim root = rootHand(mc.player) ? rootNow(mc) : null;
-            if (root != null && !blocked(mc, root.distance - 0.15)) {
+            if (root != null && !blocked(mc, root.distance - 0.15) || rootHeld != null) { // a hold on a root, done or not: nothing set down
                 event.setCanceled(true);
                 event.setSwingHand(false);
             }
@@ -1247,9 +1247,9 @@ public final class NestHold {
     /** The root the local player's hold began on (null: none). */
     private static RootAim rootHeld;
 
-    /** Whether {@code p}'s main hand may work at a root: empty, to pull it ({@link NestRoots}). */
+    /** Whether {@code p}'s main hand may work at a root: empty, to pull it, or holding the lair's vine, to tie it ({@link NestRoots}). */
     private static boolean rootHand(LocalPlayer p) {
-        return p.getMainHandItem().isEmpty();
+        return p.getMainHandItem().isEmpty() || p.getMainHandItem().is(TremorBlocks.LAIR_VINE_ITEM.get());
     }
 
     /** The loose root in the rock the crosshair rests on, the nearest within the hand's reach (its lumps out of the floor), or null. */
@@ -1291,8 +1291,10 @@ public final class NestHold {
      */
     private static RootAim rootNow(Minecraft mc) {
         RootAim h = rootHeld;
-        if (h != null && rootSince != Long.MIN_VALUE && h.known.level == mc.level && h.first.loose && h.first.died == Long.MIN_VALUE
-                && h.first.rootState[h.root] == NestRoots.IN) {
+        if (h == null) {
+            return rootAim(mc);
+        }
+        if (h.known.level == mc.level && h.first.loose && h.first.died == Long.MIN_VALUE && h.first.rootState[h.root] == NestRoots.IN) {
             tremor.core.lair.TulipShape.Lump l = h.first.tulip.roots.get(h.root * NestRoots.LUMPS + NestRoots.LUMPS / 2);
             double dx = h.known.x + h.first.at[0] + 0.5 + l.x() - mc.player.getX(), dz = h.known.z + h.first.at[2] + 0.5 + l.z() - mc.player.getZ();
             double dy = h.known.y + h.first.at[1] + Math.max(0, l.y()) - mc.player.getY();
@@ -1300,7 +1302,7 @@ public final class NestHold {
                 return h;
             }
         }
-        return rootAim(mc);
+        return null; // its hold over (pulled out, tied, drawn back, out of reach): nothing more till use is let go of
     }
 
     /**
@@ -1330,12 +1332,10 @@ public final class NestHold {
         }
         RootAim aim = rootLost || WorldLairClient.KNOWN.isEmpty() ? null : rootNow(mc);
         if (aim == null || blocked(mc, aim.distance - 0.15)) {
-            rootSince = Long.MIN_VALUE;
-            rootHeld = null;
-            return;
+            return; // nothing in hand, or its hold over: use still kept from the block or the air behind till it is let go of
         }
         long now = mc.level.getGameTime();
-        if (rootSince == Long.MIN_VALUE || aim != rootHeld) {
+        if (rootHeld == null) {
             rootSince = now; // taken hold of
             rootHeld = aim;
         }

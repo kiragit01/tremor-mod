@@ -66,6 +66,19 @@ final class NestTulip {
      */
     private static final double PAST = 0.4, BOW = 0.08, DRIES = 60, DRY_DARK = 0.45, DRY_SHRINK = 0.15, DROOP = 0.5, WILT = 0.25,
             JERK = 14;
+    /**
+     * Tied, the lair's vine winds round a root's middle lump (its {@link #TIED_LUMP}th, the last above the floor), a band
+     * of the vine's own hard pixels round it (its dark rim, its lighter core crossing over), wound round as it is held; the root
+     * beyond it dries as one pulled out, the petal over it pales (its colour times {@link #PALE}); torn, the vine dies back
+     * from its ends over {@link #TORN} ticks, darkening, as broken vine does. All its roots tied, the whole tulip pales and
+     * droops this far (radians) over {@link tremor.core.lair.NestRoots#STRANGLE} ticks, then dies.
+     */
+    private static final int TIED_LUMP = 2;
+    private static final double TORN = 30, STRANGLE_DROOP = 0.4;
+    private static final float[] PALE = {0.68F, 0.86F, 0.92F};
+    private static final net.minecraft.resources.ResourceLocation VINE_RIM =
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(tremor.Tremor.MODID, "block/lair_vein"),
+            VINE_CORE = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(tremor.Tremor.MODID, "block/lair_vein_dim");
 
     /**
      * How far dead the nest of {@code first} is at {@code now} (0 alive .. 1 fallen, dried and shrunk), eased: falling
@@ -95,6 +108,10 @@ final class NestTulip {
          */
         final double[] pulled = new double[NestRoots.MOST], dry = new double[NestRoots.MOST], droop;
         final int[] over;
+        /** Each root's vine as drawn: how far wound round (0..1, eased); each petal's paling over its roots tied (0..1). */
+        final double[] tie = new double[NestRoots.MOST], pale;
+        /** Strangled by its tied roots (it stays pale as it dies, till it grows back). */
+        boolean choked;
 
         State(long seed) {
             TulipShape shape = new TulipShape(seed);
@@ -104,6 +121,7 @@ final class NestTulip {
             lift = new double[petals.size()];
             aside = new double[petals.size()];
             droop = new double[petals.size()];
+            pale = new double[petals.size()];
             over = new int[roots.size() / NestRoots.LUMPS];
             for (int i = 0; i < over.length; i++) {
                 Lump foot = roots.get(i * NestRoots.LUMPS);
@@ -134,13 +152,18 @@ final class NestTulip {
             open += Math.max(-dt / SHUTS, Math.min(dt / OPENS, target - open));
             rise += Math.max(-dt / SINKS, Math.min(dt / RISES, (loose ? 1 : 0) - rise));
             java.util.Arrays.fill(droop, 0);
+            java.util.Arrays.fill(pale, 0);
             for (int i = 0; i < over.length; i++) { // drawn out as told, a little faster than pulled; back in as it sinks or jerks
-                boolean out = first.rootState[i] == NestRoots.OUT;
+                boolean out = first.rootState[i] == NestRoots.OUT, tied = first.rootState[i] == NestRoots.TIED;
                 boolean jerked = first.rootJerk[i] != Long.MIN_VALUE && now - first.rootJerk[i] < JERK;
                 double to = out ? NestRoots.LUMPS : first.rootPull[i];
                 pulled[i] += Math.max(-dt * (jerked ? 0.6 : 0.1), Math.min(dt * 1.4 * NestRoots.LUMPS / NestRoots.PULL, to - pulled[i]));
-                dry[i] += Math.max(-dt / DRIES, Math.min(dt / DRIES, (out ? 1 : 0) - dry[i]));
+                dry[i] += Math.max(-dt / DRIES, Math.min(dt / DRIES, (out || tied ? 1 : 0) - dry[i]));
+                tie[i] += Math.max(-dt / 10, Math.min(dt * 1.3 / NestRoots.TIE, (tied ? 1 : first.rootTie[i]) - tie[i]));
                 droop[over[i]] = Math.max(droop[over[i]], NestHold.smooth(dry[i]) * NestHold.smooth(pulled[i] / NestRoots.LUMPS));
+                if (tied || first.rootTorn[i] == Long.MIN_VALUE || now - first.rootTorn[i] > TORN) {
+                    pale[over[i]] = Math.max(pale[over[i]], tied ? NestHold.smooth(dry[i]) : 0);
+                }
             }
             gaps = exits;
             for (int i = 0; i < petals.size(); i++) {
@@ -289,7 +312,21 @@ final class NestTulip {
                         l.spin(), oil ? light : shone, cam,
                         tr * dull * (oil ? 1 : its[0] + (DRINK[0] - its[0]) * lit), tg * dull * (oil ? 1 : its[1] + (DRINK[1] - its[1]) * lit),
                         tb * dull * (oil ? 1 : its[2] + (DRINK[2] - its[2]) * lit));
+                if (k == TIED_LUMP) {
+                    double torn = first.rootTorn[i] == Long.MIN_VALUE ? -1 : (now - first.rootTorn[i]) / TORN;
+                    n += tie(out, pose, mc, mx + r[0], my + r[1], mz + r[2], r[3], l.yaw(), l.tilt(), l.spin(),
+                            torn >= 0 && torn < 1 ? 1 : st.tie[i], torn >= 0 && torn < 1 ? torn : 0, first.seed + 31L * i, light, cam,
+                            tr, tg, tb);
+                }
             }
+        }
+        // All its roots tied: it pales and droops till it dies (then falls as any killed one, from there).
+        double choked = first.strangled == Long.MIN_VALUE ? first.died != Long.MIN_VALUE && st.choked ? 1 - tremor.core.lair.NestHeart.back(first.died, now) : 0
+                : NestHold.smooth((now - first.strangled) / NestRoots.STRANGLE);
+        if (first.strangled != Long.MIN_VALUE) {
+            st.choked = true;
+        } else if (first.died == Long.MIN_VALUE) {
+            st.choked = false;
         }
         for (int i = 0; i < st.petals.size(); i++) {
             Petal p = st.petals.get(i);
@@ -297,17 +334,19 @@ final class NestTulip {
             double o = NestHold.smooth((lifted - p.delay()) / p.span());
             double b = Math.sin(2 * Math.PI * (now / BREATH + own - 0.35 * p.lag() / 6)) * alive; // a breath through it
             double quiver = 0.025 * Math.sin(now * 0.9 + 1.7 * i) * Math.sin(Math.PI * Math.min(1, open / 0.5)) * alive;
-            double phi = lerp(lerp(p.shut()[0], p.open()[0], o), p.dead()[0], dead) - 0.04 * b + quiver + DROOP * st.droop[i];
+            double phi = lerp(lerp(p.shut()[0], p.open()[0], o), p.dead()[0], dead) - 0.04 * b + quiver + DROOP * st.droop[i]
+                    + STRANGLE_DROOP * choked;
             double curl = lerp(lerp(p.shut()[1], p.open()[1], o), p.dead()[1], dead);
             double a = p.a() + st.aside[i], rad = p.r0(), y = p.y0() - 0.12 * dead, ca = Math.cos(a), sa = Math.sin(a);
             double grow = (1 + 0.03 * b) * (1 - 0.22 * dead);
             double[] s = p.sizes();
             for (int k = 0; k < s.length; k++) {
                 double size = s[k] * grow, side = p.twist() * k * 0.12;
-                float wilt = (float) (1 - WILT * st.droop[i]); // over a root pulled out
+                float wilt = (float) (1 - WILT * st.droop[i]), wan = (float) Math.max(st.pale[i], choked); // over a root pulled out, tied
                 n += cube(out, pose, blocks, states[p.tone()[k]], mx + ca * rad - sa * side, my + y, mz + sa * rad + ca * side,
                         size, (float) (Math.PI / 2 - a) + p.jitter()[3 * k], (float) phi + p.jitter()[3 * k + 1],
-                        p.jitter()[3 * k + 2], light, cam, tr * wilt, tg * wilt, tb * wilt);
+                        p.jitter()[3 * k + 2], light, cam, tr * wilt * (1 - (1 - PALE[0]) * wan), tg * wilt * (1 - (1 - PALE[1]) * wan),
+                        tb * wilt * (1 - (1 - PALE[2]) * wan));
                 if (k + 1 < s.length) {
                     double step = 0.75 * (s[k] + s[k + 1]) / 2 * grow, phi2 = phi + curl * step / grow, m = (phi + phi2) / 2;
                     rad += Math.sin(m) * step;
@@ -331,12 +370,13 @@ final class NestTulip {
         Lump l = st.roots.get(i * NestRoots.LUMPS + k);
         double dead = dead(first, now), phase = NestRoots.breath(first.seed, now);
         double loose = first.rootState[i] == NestRoots.IN ? NestHold.smooth(st.rise) * (1 - dead) : 0;
+        double risen = first.rootState[i] == NestRoots.TIED ? 1 - dead : loose; // tied, it stays as it was taken, choked
         double out = NestHold.smooth(Math.max(0, Math.min(1, st.pulled[i] - (NestRoots.LUMPS - 1 - k)))); // this lump drawn out
         double swell = loose * (1 - out) * (phase < 0.5 ? NestHold.smooth(phase / 0.25) : 1 - NestHold.smooth((phase - 0.5) / 0.1));
         double slack = loose * (phase < 0.5 ? 0 : NestHold.smooth((phase - 0.5) / 0.1) * (1 - NestHold.smooth((phase - 0.9) / 0.1)));
         double front = phase < 0.5 ? 1.25 - 1.6 * phase / 0.45 : 9; // the shimmer's middle along it: from the floor (1) on into the tulip
         double lit = NestHold.smooth(Math.max(0, 1 - Math.abs(l.u() - front) / SHIMMER)) * loose * (1 - out);
-        double x = l.x(), y = l.y() + RISE * loose * (0.35 + 0.65 * l.u()) - SAG * slack, z = l.z();
+        double x = l.x(), y = l.y() + RISE * risen * (0.35 + 0.65 * l.u()) - SAG * slack, z = l.z();
         if (out > 0) { // from its foot along the floor, swung halfway from its own way toward who pulls it, no longer than it was
             Lump foot = st.roots.get(i * NestRoots.LUMPS), tip = st.roots.get(i * NestRoots.LUMPS + NestRoots.LUMPS - 1);
             double rx = tip.x() - foot.x(), rz = tip.z() - foot.z(), len = Math.max(1e-6, Math.hypot(rx, rz));
@@ -358,6 +398,64 @@ final class NestTulip {
             y -= 0.07 * shake;
         }
         return new double[]{x, y, z, l.size() * (1 + SWELL * swell - 0.04 * slack) * (1 - DRY_SHRINK * dry), lit, dry, slack};
+    }
+
+    /**
+     * The lair's vine wound round a lump placed as {@link #cube} places it: a band three of the world's pixels high round
+     * its four sides, each pixel one flat colour of the vine's own (its dark rim), two strands of its lighter core crossing
+     * over it as they go round; {@code wound} of the way round (0..1); dying {@code torn} of the way (0..1: gone from both
+     * its ends to its middle, darkening); its own by {@code seed}. Quads.
+     */
+    private static int tie(VertexConsumer out, PoseStack pose, Minecraft mc, double x, double y, double z, double size, float yaw,
+                           float tilt, float spin, double wound, double torn, long seed, int light, Vec3 cam, float r, float g, float b) {
+        int cells = Math.max(3, (int) Math.round(size * 16)), round = 4 * cells; // its side in the world's pixels
+        int shown = (int) Math.round(round * Math.max(0, Math.min(1, wound))), lo = (int) Math.round(round / 2.0 * torn), hi = round - lo;
+        if (shown <= lo || size < 0.02) {
+            return 0;
+        }
+        var atlas = mc.getModelManager().getAtlas(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
+        net.minecraft.client.renderer.texture.TextureAtlasSprite core = atlas.getSprite(VINE_CORE), rim = atlas.getSprite(VINE_RIM);
+        float fade = (float) (1 - 0.5 * torn);
+        pose.pushPose();
+        pose.translate(x - cam.x, y - cam.y, z - cam.z);
+        pose.mulPose(Axis.YP.rotation(yaw));
+        pose.mulPose(Axis.XP.rotation(tilt));
+        pose.mulPose(Axis.YP.rotation(spin));
+        pose.scale((float) size, (float) size, (float) size);
+        pose.translate(-0.5, -0.5, -0.5);
+        PoseStack.Pose last = pose.last();
+        int phase = (int) (seed & 7), mid = cells / 2, n = 0;
+        for (int at = lo; at < Math.min(shown, hi); at++) {
+            for (int v = mid - 1; v <= mid + 1; v++) {
+                boolean strand = Math.floorMod(at + v + phase, 3) == 0 || Math.floorMod(at - v + phase, 4) == 0;
+                float k = (strand ? 1F : 0.55F) * fade;
+                n += texel(out, last, at / cells, cells, at % cells, v, strand ? core : rim, (int) ((seed >> (at % 13)) & 15),
+                        light, k * r, k * g, k * b);
+            }
+        }
+        pose.popPose();
+        return n;
+    }
+
+    /**
+     * Pixel {@code u, v} of a {@code cells} by {@code cells} grid (v up) on side {@code face} of the unit cube (0 south,
+     * 1 east, 2 north, 3 west, round it), just off it, one flat colour: texel {@code px} of {@code sprite}'s middle row.
+     */
+    private static int texel(VertexConsumer out, PoseStack.Pose pose, int face, int cells, int u, int v,
+                             net.minecraft.client.renderer.texture.TextureAtlasSprite sprite, int px, int light, float r, float g, float b) {
+        float e = 0.02F, a0 = u / (float) cells, a1 = (u + 1) / (float) cells, b0 = v / (float) cells, b1 = (v + 1) / (float) cells;
+        float[][] corners = {{a0, b0}, {a1, b0}, {a1, b1}, {a0, b1}};
+        float nx = face == 1 ? 1 : face == 3 ? -1 : 0, nz = face == 0 ? 1 : face == 2 ? -1 : 0;
+        float tu = sprite.getU((px + 0.5F) / 16F), tv = sprite.getV(8.5F / 16F);
+        for (float[] q : corners) {
+            float s = q[0], t = q[1];
+            float x = face == 0 ? s : face == 1 ? 1 + e : face == 2 ? 1 - s : -e;
+            float z = face == 0 ? 1 + e : face == 1 ? 1 - s : face == 2 ? -e : s;
+            out.addVertex(pose, x, t, z).setColor(r, g, b, 1F).setUv(tu, tv)
+                    .setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY).setLight(light)
+                    .setNormal(pose, nx, 0, nz);
+        }
+        return 1;
     }
 
     private static int cube(VertexConsumer out, PoseStack pose, BlockRenderDispatcher blocks, BlockState state, double x,

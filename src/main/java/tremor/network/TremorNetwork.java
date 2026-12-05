@@ -26,7 +26,8 @@ public final class TremorNetwork {
     // 69: the push of a hit on a hung body (nest); 70: a snake parried and cut (nest_heart, nest_strike)
     // 71: a nest's tulip's roots, loose or drawn back, each in the rock, pulled out or tied (nest_heart)
     // 72: a root pulled: how far drawn out, toward where, when it jerked back (nest_heart); a hold on one (nest_strike)
-    private static final String PROTOCOL = "72";
+    // 73: a root tied: how far the vine is wound round it, when the last was tied (nest_heart)
+    private static final String PROTOCOL = "73";
 
     private TremorNetwork() {
     }

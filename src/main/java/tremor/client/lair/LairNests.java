@@ -92,8 +92,15 @@ public final class LairNests {
         boolean loose;
         final int[] rootState = new int[tremor.core.lair.NestRoots.MOST];
         final long[] rootAt = new long[tremor.core.lair.NestRoots.MOST], rootJerk = new long[tremor.core.lair.NestRoots.MOST];
-        /** Each root as last told: how far drawn out of the floor (lumps), the way it is drawn out toward. */
-        final float[] rootPull = new float[tremor.core.lair.NestRoots.MOST], rootYaw = new float[tremor.core.lair.NestRoots.MOST];
+        /**
+         * Each root as last told: how far drawn out of the floor (lumps), the way it is drawn out toward, how far the vine is
+         * wound round it; when this client saw its tie torn (Long.MIN_VALUE: not); when its last root was tied (the tulip
+         * dying from then; Long.MIN_VALUE: not).
+         */
+        final float[] rootPull = new float[tremor.core.lair.NestRoots.MOST], rootYaw = new float[tremor.core.lair.NestRoots.MOST],
+                rootTie = new float[tremor.core.lair.NestRoots.MOST];
+        final long[] rootTorn = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
+        long strangled = Long.MIN_VALUE;
         int snakeHits;
         final long[] snakeAt = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE}, snakeDodge = {Long.MIN_VALUE, Long.MIN_VALUE,
                 Long.MIN_VALUE}, snakeToFor = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE}, snakeTorn = {Long.MIN_VALUE,
@@ -373,7 +380,15 @@ public final class LairNests {
         first.opened = p.opened();
         first.died = p.died();
         first.loose = p.loose();
+        for (int r = 0; r < first.rootState.length; r++) {
+            if (first.rootState[r] == tremor.core.lair.NestRoots.TIED && p.rootState()[r] == tremor.core.lair.NestRoots.IN
+                    && first.died == Long.MIN_VALUE) {
+                first.rootTorn[r] = level.getGameTime(); // its tie torn: the vine dies back as broken vine does
+            }
+        }
         System.arraycopy(p.rootState(), 0, first.rootState, 0, first.rootState.length);
+        System.arraycopy(p.rootTie(), 0, first.rootTie, 0, first.rootTie.length);
+        first.strangled = p.strangled();
         System.arraycopy(p.rootAt(), 0, first.rootAt, 0, first.rootAt.length);
         System.arraycopy(p.rootPull(), 0, first.rootPull, 0, first.rootPull.length);
         System.arraycopy(p.rootYaw(), 0, first.rootYaw, 0, first.rootYaw.length);

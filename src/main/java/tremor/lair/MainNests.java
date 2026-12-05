@@ -172,6 +172,14 @@ public final class MainNests {
         int wrongPulls;
         long rootNext = Long.MIN_VALUE;
         final java.util.Set<UUID> pulledBy = new java.util.HashSet<>();
+        /**
+         * Kept on its nest's first alone, its roots tied ({@link #tie}): how far each is wound round (0..1); who has tied
+         * its roots; when the next tie tears while its roots are drawn back (Long.MIN_VALUE: not drawn back); when its last
+         * root was tied, the tulip dying from then (Long.MIN_VALUE: not).
+         */
+        final float[] rootTie = new float[tremor.core.lair.NestRoots.MOST];
+        final java.util.Set<UUID> tiedBy = new java.util.HashSet<>();
+        long tearNext = Long.MIN_VALUE, strangled = Long.MIN_VALUE;
 
         Nest(LairShape shape, long seed, int cave, int which, Nest first) {
             this.cave = cave;
@@ -216,7 +224,7 @@ public final class MainNests {
     /** Each tick of a sleeping lair someone is near: each nest's heart, each strand on as it goes. */
     static void tick(ServerLevel level, Lair lair, WorldLairs.Live live, long now) {
         boolean closing = closing(live);
-        hearts(level, lair, nests(lair, live), live.phase == WorldLairs.Phase.ASLEEP && !closing, now);
+        hearts(level, lair, live, nests(lair, live), live.phase == WorldLairs.Phase.ASLEEP && !closing, now);
         for (Nest nest : nests(lair, live)) {
             if (nest == null || nest.phase == MainNest.REST) {
                 continue;
@@ -434,7 +442,7 @@ public final class MainNests {
      * whole life (more with its anger); a killed one grows back {@link tremor.core.lair.NestHeart#REGROWS} after it died.
      * Its roots loosen or draw back ({@link #loose}) while its lair sleeps ({@code asleep}).
      */
-    private static void hearts(ServerLevel level, Lair lair, Nest[] nests, boolean asleep, long now) {
+    private static void hearts(ServerLevel level, Lair lair, WorldLairs.Live live, Nest[] nests, boolean asleep, long now) {
         for (int c = 0; c < nests.length; c += MainNest.STRANDS) {
             Nest first = nests[c];
             if (first != null && !first.alive && first.died != Long.MIN_VALUE
@@ -469,6 +477,12 @@ public final class MainNests {
             }
             if (regrow(level, lair, first, !open && !ajar(nests, c), now)) {
                 told = true;
+            }
+            if (ties(level, lair, live, first, c / MainNest.STRANDS, now)) {
+                told = true;
+            }
+            if (!first.alive) {
+                continue; // strangled to death just now
             }
             if (first.loose) { // for the scripts' timing: the turns of its breath while its roots are loose
                 double was = tremor.core.lair.NestRoots.breath(first.seed, now - 1), is = tremor.core.lair.NestRoots.breath(first.seed, now);
@@ -511,7 +525,8 @@ public final class MainNests {
         first.loose = loose;
         for (int i = 0; !loose && i < tremor.core.lair.NestRoots.MOST; i++) {
             if (first.rootState[i] == tremor.core.lair.NestRoots.IN) {
-                first.rootPull[i] = 0; // its lumps drawn out sink back with it
+                first.rootPull[i] = 0; // its lumps drawn out sink back with it, a vine half wound falls off
+                first.rootTie[i] = 0;
             }
         }
         first.wrongPulls = 0;
@@ -569,15 +584,96 @@ public final class MainNests {
             return;
         }
         net.minecraft.world.phys.Vec3 at = rootAt(lair, first, i);
+        boolean vine = player.getMainHandItem().is(tremor.block.TremorBlocks.LAIR_VINE_ITEM.get());
         if (player.distanceToSqr(at) > tremor.core.lair.NestRoots.REACH * tremor.core.lair.NestRoots.REACH
-                || !player.getMainHandItem().isEmpty()) {
+                || !vine && !player.getMainHandItem().isEmpty()) {
             return;
         }
         // Held on: the ticks since this player last told of it; a hold begun anew counts as the client's few ticks.
-        long dt = player.getUUID().equals(first.rootBy[i]) && now - first.rootHeld[i] <= 6 ? now - first.rootHeld[i] : 2;
+        boolean on = player.getUUID().equals(first.rootBy[i]) && now - first.rootHeld[i] <= 6;
+        long dt = on ? now - first.rootHeld[i] : 2;
         first.rootBy[i] = player.getUUID();
         first.rootHeld[i] = now;
-        pull(level, lair, live, cave, first, i, player, dt, Math.atan2(player.getZ() - at.z, player.getX() - at.x), now);
+        if (vine) {
+            tie(level, lair, live, cave, first, i, player, on ? dt : 0, now);
+        } else {
+            pull(level, lair, live, cave, first, i, player, dt, Math.atan2(player.getZ() - at.z, player.getX() - at.x), now);
+        }
+    }
+
+    /**
+     * {@code player} winds the lair's vine in their hand round root {@code i} of the nest of {@code first} for {@code dt}
+     * more ticks (0: a hold begun anew): wound whole ({@link tremor.core.lair.NestRoots#TIE}), the root is tied, one vine
+     * used up, the nest hearing it as a small sound ({@link #ANGER_SOUND}).
+     */
+    private static void tie(ServerLevel level, Lair lair, WorldLairs.Live live, int cave, Nest first, int i, ServerPlayer player,
+                            long dt, long now) {
+        float was = first.rootTie[i];
+        first.rootTie[i] = (float) Math.min(1, (dt == 0 ? 0 : was) + Math.max(dt, 2) / (double) tremor.core.lair.NestRoots.TIE);
+        net.minecraft.world.phys.Vec3 at = rootAt(lair, first, i);
+        if (first.rootTie[i] < 1) {
+            if ((int) (4 * first.rootTie[i]) != (int) (4 * was) || dt == 0) { // told by quarters, its clients easing between
+                level.playSound(null, at.x, at.y, at.z, SoundEvents.GROWING_PLANT_CROP, SoundSource.BLOCKS, 0.4F, 1.3F);
+                tellHeart(level, lair, first, first.heartTold, now);
+            }
+            return;
+        }
+        first.rootState[i] = tremor.core.lair.NestRoots.TIED;
+        first.rootAt[i] = now;
+        first.tiedBy.add(player.getUUID());
+        if (!player.getAbilities().instabuild) {
+            player.getMainHandItem().shrink(1);
+        }
+        anger(first, ANGER_SOUND, now); // a small sound to it
+        level.playSound(null, at.x, at.y, at.z, SoundEvents.GROWING_PLANT_CROP, SoundSource.BLOCKS, 0.8F, 0.7F);
+        level.playSound(null, at.x, at.y, at.z, tremor.sound.TremorSounds.PULL.get(), SoundSource.HOSTILE, 0.4F, 1.5F);
+        Tremor.LOGGER.info("Lair #{}: {} ties root {} of cave {}'s main nest with its own vine (the nest angered to {})", lair.id,
+                player.getGameProfile().getName(), i + 1, first.cave + 1, String.format(Locale.ROOT, "%.2f", anger(first, now)));
+        WorldLairs.status(level, "worldlair: NEST ROOT TIED");
+        tellHeart(level, lair, first, first.heartTold, now);
+        rooted(level, lair, live, cave, first, player, now);
+    }
+
+    /**
+     * Each tick of a living nest: a vine half wound and let go of unwinds; its roots drawn back (not loose), the tulip
+     * tears its ties one a breath, the vine lost; all of them tied, it dies {@link tremor.core.lair.NestRoots#STRANGLE}
+     * ticks after the last. Whether its clients are to be told.
+     */
+    private static boolean ties(ServerLevel level, Lair lair, WorldLairs.Live live, Nest first, int cave, long now) {
+        if (first.strangled != Long.MIN_VALUE) {
+            if (now >= first.strangled + tremor.core.lair.NestRoots.STRANGLE) {
+                die(level, lair, live, cave, now, "its own vine", true);
+            }
+            return false;
+        }
+        boolean told = false;
+        for (int i = 0; i < tremor.core.lair.NestRoots.MOST; i++) {
+            if (first.rootTie[i] > 0 && first.rootState[i] == tremor.core.lair.NestRoots.IN && now - first.rootHeld[i] > 6) {
+                first.rootTie[i] = 0; // let go of before it was wound: it unwinds
+                told = true;
+            }
+        }
+        if (first.loose) {
+            first.tearNext = Long.MIN_VALUE;
+            return told;
+        }
+        if (first.tearNext == Long.MIN_VALUE) {
+            first.tearNext = now + (long) tremor.core.lair.NestRoots.BREATH;
+        }
+        for (int i = 0; now >= first.tearNext && i < tremor.core.lair.NestRoots.MOST; i++) {
+            if (first.rootState[i] == tremor.core.lair.NestRoots.TIED) {
+                first.rootState[i] = tremor.core.lair.NestRoots.IN;
+                first.rootTie[i] = 0;
+                first.rootAt[i] = now;
+                first.tearNext = now + (long) tremor.core.lair.NestRoots.BREATH;
+                net.minecraft.world.phys.Vec3 at = rootAt(lair, first, i);
+                level.playSound(null, at.x, at.y, at.z, tremor.sound.TremorSounds.GRIP_TEAR.get(), SoundSource.HOSTILE, 0.5F, 1.3F);
+                Tremor.LOGGER.info("Lair #{}: cave {}'s main nest tears the vine tied round its root {}", lair.id, first.cave + 1, i + 1);
+                WorldLairs.status(level, "worldlair: NEST TIE TORN");
+                return true;
+            }
+        }
+        return told;
     }
 
     /**
@@ -653,14 +749,29 @@ public final class MainNests {
         tellHeart(level, lair, first, first.heartTold, now);
     }
 
-    /** No root of the nest of {@code first} is left in the rock: it dies quietly ({@link #die}). */
+    /**
+     * No root of the nest of {@code first} is left in the rock: it dies quietly ({@link #die}), at once if all were pulled
+     * out, else strangled by the vine tied round them {@link tremor.core.lair.NestRoots#STRANGLE} ticks on ({@link #ties}),
+     * deaf and taking nobody meanwhile, its ties holding.
+     */
     private static void rooted(ServerLevel level, Lair lair, WorldLairs.Live live, int cave, Nest first, ServerPlayer player, long now) {
+        boolean tied = false;
         for (int i = 0; i < tremor.core.lair.NestRoots.count(first.tulip); i++) {
             if (first.rootState[i] == tremor.core.lair.NestRoots.IN) {
                 return;
             }
+            tied |= first.rootState[i] == tremor.core.lair.NestRoots.TIED;
         }
-        die(level, lair, live, cave, now, player.getGameProfile().getName(), true);
+        if (!tied) {
+            die(level, lair, live, cave, now, player.getGameProfile().getName(), true);
+            return;
+        }
+        first.strangled = now;
+        first.deafUntil = Math.max(first.deafUntil, now + tremor.core.lair.NestRoots.STRANGLE);
+        Tremor.LOGGER.info("Lair #{}: every root of cave {}'s main nest tied or pulled out: it pales and droops, dying in {} ticks",
+                lair.id, cave + 1, tremor.core.lair.NestRoots.STRANGLE);
+        WorldLairs.status(level, "worldlair: NEST STRANGLED");
+        tellHeart(level, lair, first, first.heartTold, now);
     }
 
     /** The damage type of a snake's strike ({@code data/tremor/damage_type/nest_lash.json}): a shield blocks it. */
@@ -938,6 +1049,7 @@ public final class MainNests {
         first.died = now;
         first.heart = 0;
         first.loose = false;
+        first.strangled = Long.MIN_VALUE;
         lair.nestDied(cave, now);
         WorldLairData.get(level).setDirty();
         first.snakeHits = NestDrag.hits(NestDrag.hits(NestDrag.hits(0, 0, NestDrag.THROUGH), 1, NestDrag.THROUGH), 2, NestDrag.THROUGH);
@@ -994,8 +1106,10 @@ public final class MainNests {
                 first.rootAt[i] = now;
             }
             first.rootPull[i] = 0;
+            first.rootTie[i] = 0;
         }
         first.pulledBy.clear();
+        first.tiedBy.clear();
         lair.nestDied(first.cave, Long.MIN_VALUE);
         WorldLairData.get(level).setDirty();
         tellHeart(level, lair, first, 0, now);
@@ -1029,7 +1143,8 @@ public final class MainNests {
                 first.cave, (float) (Double.isNaN(first.heart) ? most : first.heart), (float) most, (float) heals, now,
                 first.heartStruck, first.opened, first.snakeHits, first.snakeAt.clone(), first.snakeAim.clone(),
                 first.snakeDodge.clone(), first.snakeReel.clone(), first.snakeCut.clone(), first.died, first.loose,
-                first.rootState.clone(), first.rootAt.clone(), first.rootPull.clone(), first.rootYaw.clone(), first.rootJerk.clone());
+                first.rootState.clone(), first.rootAt.clone(), first.rootPull.clone(), first.rootYaw.clone(), first.rootJerk.clone(),
+                first.rootTie.clone(), first.strangled);
         for (ServerPlayer player : level.players()) {
             if (WorldLairs.about(lair, player.getX(), player.getZ(), WorldLairs.STAIN_TRACK)) {
                 PacketDistributor.sendToPlayer(player, told);
@@ -1298,6 +1413,9 @@ public final class MainNests {
 
     /** Whether the tip of {@code nest}'s strand has reached a player: it takes them. */
     private static void reaches(ServerLevel level, Lair lair, WorldLairs.Live live, Nest nest, long now) {
+        if (nest.first.strangled != Long.MIN_VALUE) {
+            return; // dying by its tied roots: it takes nobody
+        }
         double[] p = nest.way.point(nest.tip);
         double x = lair.x + p[0], y = lair.y + p[1], z = lair.z + p[2], anger = anger(nest, now);
         for (ServerPlayer player : level.players()) {

@@ -18,12 +18,13 @@ import tremor.Tremor;
  * tulip's roots stand loose ({@code loose}, {@code tremor.core.lair.NestRoots}), each root's state ({@code rootState}: in
  * the rock, pulled out, tied) and when that last changed ({@code rootAt}, Long.MIN_VALUE: never), how far it is drawn out
  * of the floor ({@code rootPull}, lumps), the way it is drawn out toward ({@code rootYaw}, radians round from +x) and when
- * it last jerked back ({@code rootJerk}, Long.MIN_VALUE: never).
+ * it last jerked back ({@code rootJerk}, Long.MIN_VALUE: never), how far the lair's vine is wound round it ({@code rootTie},
+ * 0..1); when its last root was tied, the tulip dying from then ({@code strangled}, Long.MIN_VALUE: not).
  */
 public record TremorNestHeartPayload(int id, int cave, float life, float most, float heals, long at, long struck, long opened,
                                      int snakeHits, long[] snakeAt, int[] snakeAim, long[] snakeDodge, long[] snakeReel,
                                      long[] snakeCut, long died, boolean loose, int[] rootState, long[] rootAt,
-                                     float[] rootPull, float[] rootYaw, long[] rootJerk)
+                                     float[] rootPull, float[] rootYaw, long[] rootJerk, float[] rootTie, long strangled)
         implements CustomPacketPayload {
     public static final Type<TremorNestHeartPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "nest_heart"));
@@ -56,7 +57,9 @@ public record TremorNestHeartPayload(int id, int cave, float life, float most, f
             buf.writeFloat(rootPull[i]);
             buf.writeFloat(rootYaw[i]);
             buf.writeLong(rootJerk[i]);
+            buf.writeFloat(rootTie[i]);
         }
+        buf.writeLong(strangled);
     }
 
     private static TremorNestHeartPayload read(FriendlyByteBuf buf) {
@@ -77,16 +80,18 @@ public record TremorNestHeartPayload(int id, int cave, float life, float most, f
         boolean loose = buf.readBoolean();
         int[] rootState = new int[tremor.core.lair.NestRoots.MOST];
         long[] rootAt = new long[tremor.core.lair.NestRoots.MOST], rootJerk = new long[tremor.core.lair.NestRoots.MOST];
-        float[] rootPull = new float[tremor.core.lair.NestRoots.MOST], rootYaw = new float[tremor.core.lair.NestRoots.MOST];
+        float[] rootPull = new float[tremor.core.lair.NestRoots.MOST], rootYaw = new float[tremor.core.lair.NestRoots.MOST],
+                rootTie = new float[tremor.core.lair.NestRoots.MOST];
         for (int i = 0; i < rootState.length; i++) {
             rootState[i] = buf.readByte();
             rootAt[i] = buf.readLong();
             rootPull[i] = buf.readFloat();
             rootYaw[i] = buf.readFloat();
             rootJerk[i] = buf.readLong();
+            rootTie[i] = buf.readFloat();
         }
         return new TremorNestHeartPayload(id, cave, life, most, heals, at, struck, opened, hits, snakeAt, snakeAim, snakeDodge,
-                snakeReel, snakeCut, died, loose, rootState, rootAt, rootPull, rootYaw, rootJerk);
+                snakeReel, snakeCut, died, loose, rootState, rootAt, rootPull, rootYaw, rootJerk, rootTie, buf.readLong());
     }
 
     @Override

@@ -31,6 +31,13 @@ public final class NestRoots {
      */
     public static final double PULL = 80, REACH = 5.5;
     public static final int WRONG = 2, LATE = 3, REGROW = 1200;
+    /**
+     * Held use with the lair's vine (what a cut strand gives) on a loose root for this many ticks (2 s) winds it round the
+     * root where it goes into the floor: the root tied, one vine used up; let go before, it unwinds. All its roots tied
+     * (or pulled out), the tulip dies {@link #STRANGLE} ticks (10 s) later, deaf and taking nobody meanwhile. Its roots
+     * drawn back first (the tulip shut, angry or holding someone), it tears the ties one a breath, the vine lost.
+     */
+    public static final int TIE = 40, STRANGLE = 200;
 
     private NestRoots() {
     }
