@@ -12,7 +12,9 @@
 # The pursuer is kept at the hole throughout (/tremor depth hold): these are the oils in front alone. The tunnels go by
 # the mod's own difficulty (config difficulty). A player who has shone the ultraviolet once (a, b, h) meets no stop;
 # /tremor depth newcomer makes them a newcomer again (c, d). Each scene starts once the game's own lines on entering
-# the tunnels have faded.
+# the tunnels have faded. The time stops some 36 ticks after the player sets off toward the oil (4.5 blocks from its
+# face): c stands still a while before the view is turned, d holds the key some 14 ticks into the slowing, time
+# most of the way to standing.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depthoil-films.txt -Ptremor_autotest_timeout=1500
 render 6
 cmd gamerule sendCommandFeedback false
@@ -142,8 +144,7 @@ wait 2
 every 2 c_
 wait 30
 press forward
-waitfor 300 to shine ultraviolet
-wait 40
+wait 75
 look 183 0
 wait 1
 look 186 0
@@ -202,7 +203,7 @@ wait 2
 every 2 d_
 wait 30
 press forward
-waitfor 300 to shine ultraviolet
+wait 52
 press attack
 wait 50
 release
