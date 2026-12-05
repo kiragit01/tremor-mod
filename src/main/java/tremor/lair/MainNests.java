@@ -647,6 +647,7 @@ public final class MainNests {
                 player.getGameProfile().getName(), i + 1, cave + 1, tool ? hand.getItem() : "a bare hand", hits, NestDrag.THROUGH,
                 hits >= NestDrag.THROUGH ? ": cut through" : "");
         WorldLairs.status(level, hits >= NestDrag.THROUGH ? "worldlair: NEST SNAKE CUT" : "worldlair: NEST SNAKE STRUCK");
+        tremor.item.ToolWear.strike(player); // worn as by a blow at a mob (read for the stroke first)
     }
 
     /** Where the heart of the nest of {@code first} is (world). */
@@ -717,6 +718,7 @@ public final class MainNests {
                 String.format(Locale.ROOT, "%.1f", first.heart),
                 String.format(Locale.ROOT, "%.1f", tremor.core.lair.NestHeart.most(anger(first, now))));
         WorldLairs.status(level, (quiet ? "worldlair: NEST QUIET " : "worldlair: NEST HEART ") + (int) Math.ceil(first.heart));
+        tremor.item.ToolWear.strike(player); // worn as by a blow at a mob (read for the stroke first)
     }
 
     /**
@@ -1247,6 +1249,7 @@ public final class MainNests {
         Tremor.LOGGER.info("Lair #{}: {} strikes the strand of cave {}'s main nest clinging to {}, with {}: {} of {}{}", lair.id,
                 player.getGameProfile().getName(), nest.cave + 1, held.getGameProfile().getName(), tool ? hand.getItem() : "a bare hand",
                 hits, NestDrag.THROUGH, hits >= NestDrag.THROUGH ? ": through" : "");
+        tremor.item.ToolWear.strike(player); // worn as by a blow at a mob (read for the stroke first)
         if (hits < NestDrag.THROUGH) {
             tell(level, lair, nest, now);
             return;
@@ -1491,6 +1494,7 @@ public final class MainNests {
         Tremor.LOGGER.info("Lair #{}: {} strikes tentacle {} of cave {}'s main nest with {}: {} of {}{}", lair.id,
                 player.getGameProfile().getName(), k + 1, nest.cave + 1, tool ? hand.getItem() : "a bare hand", hits,
                 NestDrag.THROUGH, nest.freeAt == now ? ": the last through, " + held.getGameProfile().getName() + " drops" : "");
+        tremor.item.ToolWear.strike(player); // worn as by a blow at a mob (read for the stroke first)
     }
 
     /**
@@ -1533,6 +1537,7 @@ public final class MainNests {
                         + "with {}: {} of {}{}", lair.id, player.getGameProfile().getName(), nest.cave + 1,
                 held == null ? "nobody" : held.getGameProfile().getName(), String.format(Locale.ROOT, "%.1f", at),
                 tool ? hand.getItem() : "a bare hand", hits, NestDrag.THROUGH, hits >= NestDrag.THROUGH ? ": through" : "");
+        tremor.item.ToolWear.strike(player); // worn as by a blow at a mob (read for the stroke first)
         if (hits < NestDrag.THROUGH) {
             tell(level, lair, nest, now);
             return;

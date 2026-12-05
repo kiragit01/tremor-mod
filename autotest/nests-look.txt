@@ -1,8 +1,8 @@
-# The main nests of a lair's caves, their three looks side by side (the owner, 2026-12-03: «главному гнезду в которого
-# будет свой органически живой визуал, от которого будет отходить лоза»): a heap (a), a pod (b), a crown (c). The lair
-# of lair-sound.txt (seed 21, mouth 545 101 610); for each look the nest of cave 1 and of cave 3 from 3 blocks before it
-# at the eyes, as the cave is lit and with night vision (_nv); then a close one (_close) and a breath (_breath: 2 s on).
-# Creative: nothing hears the camera. Sheet: tools/contact-sheet.py <report> _sheet.png a1 a1_nv a3 a3_nv b1 ...
+# The main nests of a lair's caves as they look now, the tulip of flesh (the three looks first mocked here, a heap, a
+# pod and a crown, gave way to it: the tulip of nesttulip; their probes are gone). The lair of lair-sound.txt (seed 21,
+# mouth 545 101 610); the nest of cave 1 and of cave 3 from 3 blocks before it at the eyes, as the cave is lit and with
+# night vision (_nv); then a close one (_close) and a breath (_breath: 2 s on). Creative: nothing hears the camera.
+# Sheet: tools/contact-sheet.py <report> _sheet.png t1 t1_nv t3 t3_nv t3_close t3_breath
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nests-look.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
@@ -38,63 +38,24 @@ waitfor 2400 worldlair: FORMED
 cmd kill @e[type=item]
 cmd gamemode creative
 hud off
-log --- a: a heap
-probe nest-a
+log --- the tulip
 cmd tremor worldlair go nest 1
 wait 60
-screenshot a1
+screenshot t1
 cmd effect give @s minecraft:night_vision infinite 0 true
 wait 10
-screenshot a1_nv
+screenshot t1_nv
 cmd effect clear @s
 cmd tremor worldlair go nest 3
 wait 60
-screenshot a3
+screenshot t3
 cmd effect give @s minecraft:night_vision infinite 0 true
 wait 10
-screenshot a3_nv
-cmd effect clear @s
-log --- b: a pod
-probe nest-b
-cmd tremor worldlair go nest 1
-wait 60
-screenshot b1
-cmd effect give @s minecraft:night_vision infinite 0 true
-wait 10
-screenshot b1_nv
-cmd effect clear @s
-cmd tremor worldlair go nest 3
-wait 60
-screenshot b3
-cmd effect give @s minecraft:night_vision infinite 0 true
-wait 10
-screenshot b3_nv
-cmd effect clear @s
-log --- c: a crown
-probe nest-c
-cmd tremor worldlair go nest 1
-wait 60
-screenshot c1
-cmd effect give @s minecraft:night_vision infinite 0 true
-wait 10
-screenshot c1_nv
-cmd effect clear @s
-cmd tremor worldlair go nest 3
-wait 60
-screenshot c3
-cmd effect give @s minecraft:night_vision infinite 0 true
-wait 10
-screenshot c3_nv
+screenshot t3_nv
 log --- close, and a breath on
 cmd tp @s ^ ^ ^1.2
 wait 20
-screenshot c3_close
+screenshot t3_close
 wait 40
-screenshot c3_breath
-probe nest-a
-wait 10
-screenshot a3_close
-probe nest-b
-wait 10
-screenshot b3_close
+screenshot t3_breath
 quit

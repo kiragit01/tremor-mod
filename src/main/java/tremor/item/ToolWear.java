@@ -7,7 +7,7 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * A blow of a tool or weapon at one of the mod's own struck things (a tick, an ear's feeler, a boil, the seam, the
- * lair's grip and heart) wears it as a blow at a mob does (the owner, 2026-12-04: «прочность чтоб тратилась при ударе
+ * lair's grip and heart, a main nest's tentacles, strand, snakes and heart) wears it as a blow at a mob does (the owner, 2026-12-04: «прочность чтоб тратилась при ударе
  * о клещей»; of the rest: «ну окей давай трать»): none of them is a mob to the game, so the game wears nothing.
  * Vanilla's own wear: Unbreaking counts, a tool worn out breaks, nothing in creative.
  */
