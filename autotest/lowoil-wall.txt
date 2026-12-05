@@ -1,0 +1,104 @@
+# The Depth's oil's stain coming over a flat wall of stone (the film's wall: /tremor depth wall, 13 by 9 blocks 7 ahead,
+# lit from the front, the oil coming from its left at the creature's speed), seen head-on.
+#   w1 .. w5     HIGH and LOW in the same frozen moments (ticks frozen and the game paused through both shots):
+#                w<n>_high, w<n>_low, 2, 3.5, 5, 6.5 and 8.5 s after the wall was built (the stain comes after 1 s)
+#   lg<NNNN>     the film again on LOW alone, 3.5 blocks from the wall, a frame every tick: the stain coming on LOW,
+#                each face it takes darkening whole, nothing popping in or out (the GIF)
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lowoil-wall.txt [-Ptremor_shaders=true]
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 0 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+hud off
+cmd tremor depth enter 48 scene
+waitfor 200 depth: VOID
+cmd tremor depth quiet on
+waitchunks
+wait 60
+cmd tremor depth at 2
+cmd tp @s 0.5 160 0.5 0 4
+wait 10
+log --- the wall on HIGH and LOW in the same frozen moments
+config client:render.quality HIGH
+cmd tremor depth wall
+cmd gamemode spectator
+cmd tp @s 0.5 160 0.5 0 4
+wait 40
+cmd tick freeze
+still on
+wait 10
+screenshot w1_high
+config client:render.quality LOW
+wait 4
+screenshot w1_low
+config client:render.quality HIGH
+wait 4
+still off
+cmd tick unfreeze
+wait 30
+cmd tick freeze
+still on
+wait 10
+screenshot w2_high
+config client:render.quality LOW
+wait 4
+screenshot w2_low
+config client:render.quality HIGH
+wait 4
+still off
+cmd tick unfreeze
+wait 30
+cmd tick freeze
+still on
+wait 10
+screenshot w3_high
+config client:render.quality LOW
+wait 4
+screenshot w3_low
+config client:render.quality HIGH
+wait 4
+still off
+cmd tick unfreeze
+wait 30
+cmd tick freeze
+still on
+wait 10
+screenshot w4_high
+config client:render.quality LOW
+wait 4
+screenshot w4_low
+config client:render.quality HIGH
+wait 4
+still off
+cmd tick unfreeze
+wait 40
+cmd tick freeze
+still on
+wait 10
+screenshot w5_high
+config client:render.quality LOW
+wait 4
+screenshot w5_low
+config client:render.quality HIGH
+wait 4
+still off
+cmd tick unfreeze
+wait 60
+log --- the film on LOW, 3.5 blocks from the wall, a frame every tick
+config client:render.quality LOW
+cmd tp @s 0.5 160 0.5 0 4
+wait 10
+cmd tremor depth wall
+cmd tp @s 0.5 160 3.5 0 4
+every 1 lg
+wait 200
+every 0 -
+config client:render.quality HIGH
+cmd gamemode survival
+cmd tremor depth leave
+wait 40
+hud on
+quit

@@ -1,0 +1,95 @@
+# The ink climbing a pocket's walls (normal, seed 1, as depth-oil-pocket-climb.txt, whose route lay 54 blocks higher):
+# the player's head in the air of the first pocket, the ultraviolet lamp in the main hand and the plain lamp in the off
+# hand, looking at the pocket's own wall just over the water while the pursuer lurks under the neck and its ink climbs
+# out of the water up the walls. HIGH and LOW in the same frozen moments (ticks frozen and the game paused through both
+# shots):
+#   p1   the ink creeping (p1_high, p1_low)
+#   p2   the ultraviolet on the walls for a second: the ink giving way (p2_high, p2_low)
+#   p3   let go for a second: the ink coming again (p3_high, p3_low)
+#   p4   a second on, the grace all but run out (p4_high, p4_low)
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lowoil-pocket.txt [-Ptremor_shaders=true]
+render 10
+cmd gamerule sendCommandFeedback false
+cmd difficulty easy
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth quiet on
+config client:render.quality HIGH
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 10
+hud off
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth way 2
+cmd tremor depth breathe 60
+cmd tremor depth way 32
+cmd tp @s 34.5 110.0 -353.5
+press jump
+look 0.00 35.00
+wait 260
+log --- p1: the ink creeping
+cmd tick freeze
+still on
+wait 10
+screenshot p1_high
+config client:render.quality LOW
+wait 4
+screenshot p1_low
+config client:render.quality HIGH
+wait 4
+still off
+cmd tick unfreeze
+log --- p2: the ultraviolet on
+press jump+attack
+wait 20
+cmd tick freeze
+still on
+wait 10
+screenshot p2_high
+config client:render.quality LOW
+wait 4
+screenshot p2_low
+config client:render.quality HIGH
+wait 4
+still off
+cmd tick unfreeze
+release
+press jump
+log --- p3: let go
+wait 20
+cmd tick freeze
+still on
+wait 10
+screenshot p3_high
+config client:render.quality LOW
+wait 4
+screenshot p3_low
+config client:render.quality HIGH
+wait 4
+still off
+cmd tick unfreeze
+wait 20
+log --- p4
+cmd tick freeze
+still on
+wait 10
+screenshot p4_high
+config client:render.quality LOW
+wait 4
+screenshot p4_low
+config client:render.quality HIGH
+wait 4
+still off
+cmd tick unfreeze
+release
+cmd tremor depth leave
+wait 100
+hud on
+quit
