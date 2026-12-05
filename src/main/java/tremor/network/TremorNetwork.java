@@ -29,7 +29,10 @@ public final class TremorNetwork {
     // 73: a root tied: how far the vine is wound round it, when the last was tied (nest_heart)
     // 69 on proto/hollowtentacles: a stroke at a strand across the hollow's way, where along it (strand_strike)
     // 74: the nests line's 73 and proto/hollowtentacles' 69 together (the test build proto/alltest)
-    private static final String PROTOCOL = "74";
+    // 59 on proto/depthoil: how far the player's run's time stands at the first meeting with the Depth's oil
+    // (TremorOilPayload.stopped)
+    // 75: 74 and proto/depthoil's 59 together (the test build proto/alltest)
+    private static final String PROTOCOL = "75";
 
     private TremorNetwork() {
     }

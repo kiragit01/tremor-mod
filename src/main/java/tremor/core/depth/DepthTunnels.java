@@ -139,6 +139,22 @@ public final class DepthTunnels {
     }
 
     /**
+     * Whether the way's cells from index {@code from} to {@code to} lie in one straight line, every step between them
+     * the same: a straight stretch; anything else has a turn in it (aside, up or down).
+     */
+    public boolean straight(int from, int to) {
+        from = Math.max(0, from);
+        to = Math.min(way.size() - 1, to);
+        for (int i = from + 2; i <= to; i++) {
+            int[] p = way.get(i - 2), q = way.get(i - 1), r = way.get(i);
+            if (r[0] - q[0] != q[0] - p[0] || r[1] - q[1] != q[1] - p[1] || r[2] - q[2] != q[2] - p[2]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * A crossing: where a side way joins the way, at index {@code at} of {@link #way}; {@code side} its cells from the
      * mouth outward. A dead end (a fork's: the wrong way, its mouth inked black from the start) or a short loop that
      * comes back into the way ({@code loop}), either way longer than the way itself.
@@ -151,11 +167,40 @@ public final class DepthTunnels {
         return Collections.unmodifiableList(crossings);
     }
 
-    /** The {@code n} crossings an oil bars ({@link DepthBar}), chosen by the seed, in order along the way. */
-    public List<Crossing> barred(int n) {
-        List<Crossing> out = new ArrayList<>(barOrder.subList(0, Math.min(n, barOrder.size())));
+    /**
+     * The crossings an oil bars ({@link DepthBar}) by {@code act}'s numbers, chosen by the seed, in order along the way:
+     * as many as it says, and where it says so only those on a straight stretch ({@link #onStraight}). The owner,
+     * 2026-12-05: «давай на норм и легкой сложности чтоб мазут был только на прямых дистанциях, а то когда мазут на
+     * повороте игроку нужно в полной темноте постараться понять где проход, это можно оставить для уровней сложности
+     * выше». On hard the same crossings as ever.
+     */
+    public List<Crossing> barred(DepthAct act) {
+        List<Crossing> out = new ArrayList<>();
+        for (Crossing c : barOrder) {
+            if (out.size() < act.barred() && (!act.straight() || onStraight(c))) {
+                out.add(c);
+            }
+        }
         out.sort((x, y) -> Integer.compare(x.at(), y.at()));
         return out;
+    }
+
+    /**
+     * How many cells either side of a crossing's junction the way must run in one line with it for the crossing to lie
+     * on a straight stretch: the oil's plug on the near side ({@link DepthBar#PLUG} cells at the most), and on the far
+     * side the way the player sees going straight on once the oil is driven back.
+     */
+    public static final int STRAIGHT = 3;
+
+    /**
+     * Whether a crossing lies on a straight stretch: the way in one line from {@value #STRAIGHT} cells before its
+     * junction to {@value #STRAIGHT} past it ({@link #straight}). Otherwise it lies at a turn: here always a fork where
+     * the way turns aside and its wrong way goes straight on (the loops aside and the other forks lie where the way runs
+     * straight by their making), so that, the oil driven back, the black niche is straight ahead and the way is to be
+     * found aside in the dark.
+     */
+    public boolean onStraight(Crossing c) {
+        return straight(c.at() - STRAIGHT, c.at() + STRAIGHT);
     }
 
     /** Every cell built, its key ({@link #key}) to its kind. */
