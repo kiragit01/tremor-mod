@@ -63,6 +63,11 @@ public final class TentacleRules {
      * and how it hangs at rest (its rope's points, {@code u, v, s} each).
      */
     public record Strand(double[] a, int fromA, double[] b, int fromB, double length, double size, double[] line) {
+        /** 1: it slants down toward less {@code u} (up toward more), -1: down toward more {@code u}. */
+        public int lean() {
+            return (b[0] - a[0]) * (b[1] - a[1]) > 0 ? 1 : -1;
+        }
+
         /** Its lumps reach this far from its line (blocks). */
         public double reach() {
             return 0.5 * size + 0.02;
@@ -138,10 +143,11 @@ public final class TentacleRules {
      * The strands of a section whose open cells are {@code open[a][y]} (column {@code lo + a} across, row
      * {@code bottom + y} up): each from a place on one face of its rock to a place on another, aslant, sagging by its
      * own slack, as thick as it happens, hung one after another across whatever hole is still left a body's size, four
-     * to eight in all; ragged, each its own by {@code seed}. Laid only if, all whole, no gap lets a player through,
-     * and some {@value #CUTS_FEWEST} to {@value #CUTS_MOST} of them torn open one ({@link #fewest}; exactly {@code only}
-     * if that is not 0: a test's); null if no way of hanging so is found, or the section is no plain tunnel (a column
-     * open in two runs), too wide, or has no room for a player.
+     * to eight in all; ragged, each its own by {@code seed}. Laid only if they are held on both walls and slant both
+     * ways ({@link #mixed}), all whole no gap lets a player through, and some {@value #CUTS_FEWEST} to
+     * {@value #CUTS_MOST} of them torn open one ({@link #fewest}; exactly {@code only} if that is not 0: a test's); null
+     * if no way of hanging so is found, or the section is no plain tunnel (a column open in two runs), too wide, or has
+     * no room for a player.
      */
     public static Thicket layout(boolean[][] open, int lo, int bottom, long seed, int only) {
         int width = open.length, height = open[0].length;
@@ -188,7 +194,7 @@ public final class TentacleRules {
                     strands.add(next);
                 }
             }
-            if (strands.size() < FEWEST) {
+            if (strands.size() < FEWEST || !mixed(strands)) {
                 continue;
             }
             Cut cut = fewest(grid, strands);
@@ -199,6 +205,24 @@ public final class TentacleRules {
             }
         }
         return null;
+    }
+
+    /**
+     * Whether {@code strands} are held on both walls and slant both ways, at least two down each way, some from the
+     * floor or the roof (the owner, 2026-12-05: «там все с одной стороны висят, типа только к одной стене прикреплены,
+     * а можно типа рандома чтоб что-то в одну сторону что-то в другую сторону висело?»).
+     */
+    static boolean mixed(List<Strand> strands) {
+        int low = 0, high = 0, ground = 0, up = 0;
+        for (Strand s : strands) {
+            for (int from : new int[]{s.fromA, s.fromB}) {
+                low += from == LOW ? 1 : 0;
+                high += from == HIGH ? 1 : 0;
+                ground += from == FLOOR || from == ROOF ? 1 : 0;
+            }
+            up += s.lean() > 0 ? 1 : 0;
+        }
+        return Math.min(low, high) >= 2 && ground > 0 && Math.min(up, strands.size() - up) >= 2;
     }
 
     /** A place on the rock of the section on side {@code from}: {@code u, v, s}; null if that side has none there. */
@@ -221,8 +245,9 @@ public final class TentacleRules {
 
     /**
      * One more strand for a section that has {@code strands}: between two faces, aslant (never level, never upright),
-     * its line through the open cells only, not beside one hanging nearly the same way, across {@code hole} (a hole a
-     * body's size still left: {@code u0, v0, u1, v1}; null: anywhere); null if this draw finds none.
+     * not slanting the way more of them do already, its line through the open cells only, not beside one hanging
+     * nearly the same way, across {@code hole} (a hole a body's size still left: {@code u0, v0, u1, v1}; null:
+     * anywhere); null if this draw finds none.
      */
     private static Strand strand(Random r, boolean[][] open, int lo, int bottom, int[] floor, int[] roof, List<Strand> strands,
                                  double[] hole) {
@@ -234,6 +259,13 @@ public final class TentacleRules {
         double du = b[0] - a[0], dv = b[1] - a[1], across = Math.hypot(du, dv);
         if (across < 1.2 || Math.abs(du) < 0.3 || Math.abs(dv) < 0.3) {
             return null; // too short, or too near level or upright
+        }
+        int leaning = 0;
+        for (Strand other : strands) {
+            leaning += other.lean();
+        }
+        if (leaning * (du * dv > 0 ? 1 : -1) > 0) {
+            return null; // slanting the way more of them do already: the other way first
         }
         boolean crosses = hole == null;
         for (int k = 1; k < 24; k++) {

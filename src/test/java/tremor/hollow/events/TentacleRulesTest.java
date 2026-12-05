@@ -127,6 +127,19 @@ class TentacleRulesTest {
                             + ") still stop a player");
                 }
             }
+            // Held on both walls, slanting both ways, some from the floor or the roof: never all from one side.
+            int low = 0, high = 0, ground = 0, rising = 0;
+            for (TentacleRules.Strand s : strands) {
+                for (int from : new int[]{s.fromA(), s.fromB()}) {
+                    low += from == TentacleRules.LOW ? 1 : 0;
+                    high += from == TentacleRules.HIGH ? 1 : 0;
+                    ground += from == TentacleRules.FLOOR || from == TentacleRules.ROOF ? 1 : 0;
+                }
+                rising += (s.b()[0] - s.a()[0]) * (s.b()[1] - s.a()[1]) > 0 ? 1 : 0;
+            }
+            assertTrue(low >= 2 && high >= 2, at + ": held on both walls (" + low + " ends on one, " + high + " on the other)");
+            assertTrue(rising >= 2 && n - rising >= 2, at + ": " + rising + " slant down to one side, " + (n - rising) + " to the other");
+            assertTrue(ground > 0, at + ": some from the floor or the roof");
             for (TentacleRules.Strand s : strands) {
                 double du = Math.abs(s.b()[0] - s.a()[0]), dv = Math.abs(s.b()[1] - s.a()[1]);
                 assertTrue(du >= 0.3 && dv >= 0.3, at + ": aslant, neither level nor upright");
