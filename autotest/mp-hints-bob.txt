@@ -1,0 +1,79 @@
+# proto/hints, point 3 of briefs/hintsC.md, Bob (tools/mp-test.sh mp-hints-alice.txt mp-hints-bob.txt): another player
+# beside Alice's way to the nest with an iron axe, nothing learnt (probe hints-forget): as the strand hauls her its hint
+# comes to him (met the first time) and his three strikes fill its ring (b1_, his own eyes). Then at the heart, the
+# heart's tentacles learnt (probe hints-learn): nobody strikes the lit point; after 15 s its hint comes to him as to her
+# (b2_), and her strikes fill it on his screen.
+cmd tremor status on
+waitchunks
+wait 1200
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd clear @s
+probe hints-forget
+cmd item replace entity @s weapon.mainhand with minecraft:iron_axe
+cmd execute at Alice rotated as Alice run tp @s ^2.5 ^ ^2.2
+wait 20
+waitchunks
+cmd execute at @s run tp @s ~ ~ ~ facing entity Alice feet
+view first
+hud on
+wait 20
+cmd say MARK bob-ready
+every 2 b1_
+waitfor 1200 worldlair: NEST HOLD
+cmd tremor despawn all
+wait 14
+probe nestgrab-aim-haul
+wait 2
+hold attack 1
+wait 5
+probe nestgrab-aim-haul
+wait 2
+hold attack 1
+wait 5
+probe nestgrab-aim-haul
+wait 2
+hold attack 1
+wait 5
+probe nestgrab-aim-haul
+wait 2
+hold attack 1
+wait 5
+wait 60
+every 0 b1_
+waitfor 1200 MARK alice-cut
+log --- 2: at the heart
+probe hints-learn
+waitfor 1200 MARK alice-at-heart
+cmd tp @s 653.5 52 628.5
+wait 10
+lookat 652.11 55.23 631.89
+cmd say MARK bob-at-heart
+waitfor 900 MARK crack
+lookat 652.11 55.23 631.89
+every 4 b2_
+wait 40
+lookat 652.11 55.23 631.89
+wait 40
+lookat 652.11 55.23 631.89
+wait 40
+lookat 652.11 55.23 631.89
+wait 40
+lookat 652.11 55.23 631.89
+wait 40
+lookat 652.11 55.23 631.89
+wait 40
+lookat 652.11 55.23 631.89
+wait 40
+lookat 652.11 55.23 631.89
+wait 40
+lookat 652.11 55.23 631.89
+wait 40
+lookat 652.11 55.23 631.89
+wait 40
+lookat 652.11 55.23 631.89
+every 0 b2_
+waitfor 600 MARK alice-done
+wait 40
+quit

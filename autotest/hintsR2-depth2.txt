@@ -1,0 +1,90 @@
+# proto/hints, the second round (the owner's answers of 2026-12-05), the Depth's new hints from the player's own eyes
+# (the HUD on; probe hints-forget first), the tunnels alone (seed 5, as exitstairs.txt; pockets at cells 31, 66, 104,
+# 143), the plain lamp given (its floating mark is filmed in the round's first takes):
+# ai_: no water breathing: short of half the air 11 cells before pocket 1, the mark on it; under its neck, swum up:
+#      its air reached, learnt, gone.
+# st_: on to the end, stood at the stairs' foot and stepped back: 10 s in the cave, the mark at the foot; up the
+#      stairs: learnt, gone.
+# u_:  the tunnels again, the UV lamp in hand, the oil let come, the ultraviolet never shone: the UV lamp's ring at the
+#      oil; the ultraviolet on (/tremor depth uv): learnt, gone.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hintsR2-depth2.txt -Ptremor_autotest_timeout=2600
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doMobSpawning false
+cmd time set 5000
+cmd weather clear
+cmd difficulty easy
+config spawn.baseChance 0
+config ambush.enabled false
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor belly clear
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd clear @s
+cmd tremor belly fill
+cmd tremor belly ending seed 5
+hud on
+probe hints-forget
+cmd tremor depth autopilot off
+cmd tremor depth tunnels 5
+waitfor 2400 depth: ROUTE
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd item replace entity @s weapon.offhand with tremor:lamp
+log --- ai: short of air (no water breathing)
+cmd tremor depth way 20
+wait 10
+every 4 ai_
+wait 170
+probe hints-look
+wait 30
+cmd tremor depth way 31
+hold jump 24
+wait 30
+every 0 ai_
+log --- st: the stairs up out of the cave
+cmd tremor depth breathe 600
+cmd tremor depth way 96
+cmd tremor depth way 173
+cmd tremor depth climb
+wait 10
+hold back 8
+every 4 st_
+wait 230
+probe hints-look
+wait 30
+cmd tremor depth climb
+hold forward+jump 26
+hold jump 30
+wait 20
+every 0 st_
+log --- u: the oil coming (the tunnels again)
+wait 100
+cmd tremor depth tunnels 5
+waitfor 2400 depth: ROUTE
+cmd clear @s tremor:lamp
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+cmd tremor depth breathe 600
+cmd tremor depth way 132
+every 4 u_
+wait 500
+probe hints-look
+wait 40
+cmd tremor depth uv
+wait 50
+every 0 u_
+cmd tremor depth uv
+quit

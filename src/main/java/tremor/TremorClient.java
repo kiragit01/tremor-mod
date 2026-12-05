@@ -28,8 +28,8 @@ public final class TremorClient {
         modBus.addListener(tremor.client.wasteland.ArrivalPetals::onRegisterGuiLayers);
         modBus.addListener(tremor.client.hollow.HollowTimeBar::onRegisterGuiLayers);
         modBus.addListener(tremor.client.MarksCounter::onRegisterGuiLayers);
-        modBus.addListener(tremor.client.hollow.cut.MembraneClient::onRegisterGuiLayers); // the hint at the seam
         modBus.addListener(tremor.client.depth.SkipButton::onRegisterGuiLayers);
+        modBus.addListener(tremor.client.hint.SpotHints::onRegisterGuiLayers); // the hints at the spot
         modBus.addListener(tremor.client.depth.SkipButton::onRegisterKeys);
         tremor.client.depth.SkipButton.init();
         modBus.addListener(tremor.client.DebugProbeHud::onRegisterGuiLayers);
@@ -65,6 +65,13 @@ public final class TremorClient {
         game.addListener(tremor.client.hollow.cut.MembraneClient::onInteraction);
         game.addListener(tremor.client.hollow.cut.MembraneClient::onHighlight);
         game.addListener(tremor.client.hollow.cut.MembraneClient::onPlayerTickPost);
+        // The hints at the spot: the view they are placed by, when each shows, and the places that tell their things.
+        game.addListener(tremor.client.hint.SpotHints::onRenderLevelStage);
+        game.addListener(tremor.client.hint.SpotHints::onClientTick);
+        game.addListener(tremor.client.hint.SpotHints::onLoggingOut);
+        game.addListener(tremor.client.hollow.parts.PartHints::onClientTick);
+        game.addListener(tremor.client.depth.DepthHints::onClientTick);
+        game.addListener(tremor.client.hint.BlockHints::onClientTick);
         game.addListener(tremor.client.hollow.parts.PartsTouch::onPlayerTickPost); // the grip's tentacles, door cords
         game.addListener(tremor.client.DebugScramble::onDebugText);
         game.addListener(ClientTremor::onLoggingOut);

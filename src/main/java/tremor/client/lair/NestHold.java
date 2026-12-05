@@ -1690,6 +1690,7 @@ public final class NestHold {
                     continue;
                 }
                 List<double[]> lumps = tentacle(known, nest, body, e, k, now), apart = cut ? new ArrayList<>() : null;
+                LairHints.tentacle(nest, k, lumps, now); // the hint of where to strike it and with what
                 for (int i = 0; i < lumps.size(); i++) {
                     double[] l = lumps.get(i);
                     double u = l[8], gash = Math.exp(-sq((u - 0.5) / 0.08));

@@ -1,0 +1,244 @@
+# proto/hints, point 3 of briefs/hintsC.md, the hollow's places from the player's own eyes (the default world, seed
+# 1337, real terrain; the HUD on; probe hints-forget first).
+# 1. The ear's feelers (the ear of a door that waits for quiet, event 3, forced, tried in four hollows: it is laid in
+#    some only; eN_ every 2 ticks): the hint comes at
+#    the knot (met the first time) with the shears carried, a ring of 4; a snip takes one off (1 of 4); with an iron
+#    sword in hand the ring is of 12 (three strikes a feeler) and its three strikes take the next (6 of 12); the shears
+#    again for the last two: deaf, the hint goes.
+# 2. The trap (event 9, forced; t_ every 2 ticks): a step before it the hint comes, the player's own things in turn
+#    (a stick, cobblestone, a torch, bread; never the sword or the shears they carry) with the small arrow; the stick
+#    dropped onto it: it shuts on it for good, the hint goes.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hintsC-3b.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud on
+probe hints-forget
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:resistance 1000 4 true
+cmd tremor belly clear
+log --- 1: the ear, hollow 1 of 4, entered from 40 40
+cmd gamemode creative
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd tremor hollow events force throat
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd item replace entity @s weapon.mainhand with minecraft:shears
+every 2 e1_
+cmd tremor hollow events go 1 sense 1
+cmd tremor hollow events face 1 sense
+wait 50
+cmd tremor hollow events face 1 sense
+wait 5
+hold use 1
+wait 30
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+wait 20
+hold attack 1
+wait 15
+hold attack 1
+wait 15
+hold attack 1
+wait 30
+cmd item replace entity @s weapon.mainhand with minecraft:shears
+wait 10
+hold use 1
+wait 12
+hold use 1
+wait 40
+every 0 e1_
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+waitchunks
+log --- 1: the ear, hollow 2 of 4, entered from -300 200
+cmd gamemode creative
+cmd spreadplayers -300 200 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd tremor hollow events force throat
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd item replace entity @s weapon.mainhand with minecraft:shears
+every 2 e2_
+cmd tremor hollow events go 1 sense 1
+cmd tremor hollow events face 1 sense
+wait 50
+cmd tremor hollow events face 1 sense
+wait 5
+hold use 1
+wait 30
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+wait 20
+hold attack 1
+wait 15
+hold attack 1
+wait 15
+hold attack 1
+wait 30
+cmd item replace entity @s weapon.mainhand with minecraft:shears
+wait 10
+hold use 1
+wait 12
+hold use 1
+wait 40
+every 0 e2_
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+waitchunks
+log --- 1: the ear, hollow 3 of 4, entered from 500 -400
+cmd gamemode creative
+cmd spreadplayers 500 -400 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd tremor hollow events force throat
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd item replace entity @s weapon.mainhand with minecraft:shears
+every 2 e3_
+cmd tremor hollow events go 1 sense 1
+cmd tremor hollow events face 1 sense
+wait 50
+cmd tremor hollow events face 1 sense
+wait 5
+hold use 1
+wait 30
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+wait 20
+hold attack 1
+wait 15
+hold attack 1
+wait 15
+hold attack 1
+wait 30
+cmd item replace entity @s weapon.mainhand with minecraft:shears
+wait 10
+hold use 1
+wait 12
+hold use 1
+wait 40
+every 0 e3_
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+waitchunks
+log --- 1: the ear, hollow 4 of 4, entered from 200 -150
+cmd gamemode creative
+cmd spreadplayers 200 -150 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd tremor hollow events force throat
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd item replace entity @s weapon.mainhand with minecraft:shears
+every 2 e4_
+cmd tremor hollow events go 1 sense 1
+cmd tremor hollow events face 1 sense
+wait 50
+cmd tremor hollow events face 1 sense
+wait 5
+hold use 1
+wait 30
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+wait 20
+hold attack 1
+wait 15
+hold attack 1
+wait 15
+hold attack 1
+wait 30
+cmd item replace entity @s weapon.mainhand with minecraft:shears
+wait 10
+hold use 1
+wait 12
+hold use 1
+wait 40
+every 0 e4_
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+waitchunks
+log --- 2: the trap
+cmd gamemode creative
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd give @s minecraft:stick 4
+cmd give @s minecraft:cobblestone 12
+cmd give @s minecraft:torch 6
+cmd give @s minecraft:bread 3
+cmd give @s minecraft:iron_sword
+cmd give @s minecraft:shears
+cmd tremor belly clear
+cmd tremor hollow events force trap
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+every 2 t_
+cmd tremor hollow events go 1 sense 1
+cmd tremor hollow events face 1 sense
+wait 150
+hold drop 1
+wait 70
+every 0 t_
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd tremor hollow events force draw
+quit

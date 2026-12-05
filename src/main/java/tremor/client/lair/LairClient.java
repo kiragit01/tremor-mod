@@ -88,6 +88,7 @@ public final class LairClient {
         game.addListener(NestHold::onRenderLevelStage);
         game.addListener(NestHold::onInteraction);
         game.addListener(NestHold::onRenderHand);
+        game.addListener(LairHints::onClientTick); // the hints of the strands and the heart's lit point
         game.addListener(AvalancheClient::onClientTick);
         game.addListener(AvalancheClient::onCameraAngles);
         game.addListener(GripTouch::onPlayerTickPost);
