@@ -127,7 +127,7 @@ public final class MainNests {
          * it lunges, its next strike no sooner, when it last dodged; and who struck its heart or a snake, when.
          */
         long opened = Long.MIN_VALUE;
-        /** Kept on its nest's first alone: when it died (Long.MIN_VALUE: it lives; 0: before anyone near now came). */
+        /** Kept on its nest's first alone: when it died (Long.MIN_VALUE: it lives), kept with the lair too. */
         long died = Long.MIN_VALUE;
         int snakeHits;
         final long[] snakeAt = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE}, snakeNext = new long[3],
@@ -165,9 +165,10 @@ public final class MainNests {
                 for (int k = 0; k < MainNest.STRANDS && !live.shape.chambers.get(c).heart; k++) {
                     nests[c * MainNest.STRANDS + k] = new Nest(live.shape, lair.seed, c, k, nests[c * MainNest.STRANDS]);
                 }
-                if (nests[c * MainNest.STRANDS] != null && (lair.deadNests & 1 << c) != 0) {
-                    nests[c * MainNest.STRANDS].alive = false; // killed before: it stays dead
-                    nests[c * MainNest.STRANDS].died = 0;
+                long died = lair.nestDied(c);
+                if (nests[c * MainNest.STRANDS] != null && died != Long.MIN_VALUE) {
+                    nests[c * MainNest.STRANDS].alive = false; // killed before: dead till it grows back (hearts)
+                    nests[c * MainNest.STRANDS].died = died;
                 }
             }
             live.nests = nests;
@@ -340,10 +341,17 @@ public final class MainNests {
         return false;
     }
 
-    /** Each tick: each living nest's heart heals while its tulip is shut, up to its whole life (more with its anger). */
+    /**
+     * Each tick: each living nest's heart heals while its tulip is shut, up to its whole life (more with its anger); a
+     * killed one grows back {@link tremor.core.lair.NestHeart#REGROWS} after it died.
+     */
     private static void hearts(ServerLevel level, Lair lair, Nest[] nests, long now) {
         for (int c = 0; c < nests.length; c += MainNest.STRANDS) {
             Nest first = nests[c];
+            if (first != null && !first.alive && first.died != Long.MIN_VALUE
+                    && now >= first.died + tremor.core.lair.NestHeart.REGROWS) {
+                revive(level, lair, first, now);
+            }
             if (first != null && !first.alive && Float.isNaN(first.heartTold)) {
                 first.heart = 0;
                 tellHeart(level, lair, first, 0, now); // killed before (kept with the lair): its clients are told once
@@ -597,11 +605,12 @@ public final class MainNests {
     }
 
     /**
-     * The heart of the main nest of {@code cave} has no life left: the nest dies for good ({@link Nest#alive} false, kept
-     * with the lair). Whoever it hangs drops free as when the last tentacle is cut (all three go through), one it drags
-     * or lifts is let go, one it clings to too; every strand of it out dies away from the root (cut there, giving
-     * nothing) and its snakes go limp; its clients let its petals fall outward, dry, darken and shrink. A dead nest
-     * hears nothing, puts out no strand, gives no vine and does nothing in its lair's closing.
+     * The heart of the main nest of {@code cave} has no life left: the nest dies ({@link Nest#alive} false, the time kept
+     * with the lair) till it grows back a game day later ({@link #revive}). Whoever it hangs drops free as when the last
+     * tentacle is cut (all three go through), one it drags or lifts is let go, one it clings to too; every strand of it
+     * out dies away from the root (cut there, giving nothing) and its snakes go limp; its clients let its petals fall
+     * outward, dry, darken and shrink. A dead nest hears nothing, puts out no strand, gives no vine and does nothing in
+     * its lair's closing.
      */
     private static void die(ServerLevel level, Lair lair, WorldLairs.Live live, int cave, long now, String by) {
         Nest[] nests = live.nests;
@@ -609,7 +618,7 @@ public final class MainNests {
         first.alive = false;
         first.died = now;
         first.heart = 0;
-        lair.deadNests |= 1 << cave;
+        lair.nestDied(cave, now);
         WorldLairData.get(level).setDirty();
         first.snakeHits = NestDrag.hits(NestDrag.hits(NestDrag.hits(0, 0, NestDrag.THROUGH), 1, NestDrag.THROUGH), 2, NestDrag.THROUGH);
         int freed = 0;
@@ -640,8 +649,45 @@ public final class MainNests {
                 tremor.sound.TremorSounds.SIGH.get(), SoundSource.HOSTILE, 1.0F, 0.6F);
         tellHeart(level, lair, first, 0, now);
         Tremor.LOGGER.info("Lair #{}: {} kills the main nest of cave {}: its heart has no life left; {} let go, its strands limp; "
-                + "it stays dead", lair.id, by, cave + 1, freed);
+                + "it grows back in {} ticks", lair.id, by, cave + 1, freed, tremor.core.lair.NestHeart.REGROWS);
         WorldLairs.status(level, "worldlair: NEST DIES");
+    }
+
+    /**
+     * The killed nest of {@code first} has grown back ({@link tremor.core.lair.NestHeart#REGROWS} after it died, its
+     * clients having filled it out over the last minute): it lives again, its heart whole, its snakes whole, calm; it
+     * hears, hunts and gives vine as before (its strands, cut at the root as it died, have grown back long since).
+     */
+    private static void revive(ServerLevel level, Lair lair, Nest first, long now) {
+        first.alive = true;
+        first.died = Long.MIN_VALUE;
+        first.heart = Double.NaN;
+        first.heartStruck = Long.MIN_VALUE;
+        first.snakeHits = 0;
+        first.anger = 0;
+        lair.nestDied(first.cave, Long.MIN_VALUE);
+        WorldLairData.get(level).setDirty();
+        tellHeart(level, lair, first, 0, now);
+        Tremor.LOGGER.info("Lair #{}: the main nest of cave {} has grown back", lair.id, first.cave + 1);
+        WorldLairs.status(level, "worldlair: NEST GROWS BACK");
+    }
+
+    /**
+     * For tests (/tremor worldlair nest n back ticks): the killed main nest of {@code cave} grows back so many ticks from
+     * now (it fills out over the last minute of them). False: that cave has none, or it lives.
+     */
+    static boolean back(ServerLevel level, Lair lair, WorldLairs.Live live, int cave, int ticks) {
+        Nest[] nests = nests(lair, live);
+        int c = cave * MainNest.STRANDS;
+        if (cave < 0 || c >= nests.length || nests[c] == null || nests[c].alive) {
+            return false;
+        }
+        long now = level.getGameTime();
+        nests[c].died = now + ticks - tremor.core.lair.NestHeart.REGROWS;
+        lair.nestDied(cave, nests[c].died);
+        WorldLairData.get(level).setDirty();
+        tellHeart(level, lair, nests[c], 0, now);
+        return true;
     }
 
     /** What the clients near {@code lair} are told of the heart of {@code first}'s nest now, healing {@code heals} a tick. */

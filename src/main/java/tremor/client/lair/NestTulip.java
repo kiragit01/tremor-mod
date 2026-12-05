@@ -37,9 +37,14 @@ final class NestTulip {
     private static final float[] DEAD = {0.5F, 0.42F, 0.38F};
     private static final double DIES = 60;
 
-    /** How far dead the nest of {@code first} is at {@code now} (0 alive .. 1 fallen, dried and shrunk), eased. */
+    /**
+     * How far dead the nest of {@code first} is at {@code now} (0 alive .. 1 fallen, dried and shrunk), eased: falling
+     * over {@link #DIES} from its death, filling out again over the last minute before it grows back
+     * ({@code tremor.core.lair.NestHeart#back}).
+     */
     static double dead(LairNests.Nest first, double now) {
-        return first.died == Long.MIN_VALUE ? 0 : NestHold.smooth((now - first.died) / DIES);
+        return first.died == Long.MIN_VALUE ? 0 : NestHold.smooth((now - first.died) / DIES)
+                * (1 - tremor.core.lair.NestHeart.back(first.died, now));
     }
 
     /** A petal: a chain of blocks from its foot round at {@code a}, out {@code r0}, up {@code y0}; its {phi, curl} shut, open, dead. */
@@ -201,7 +206,8 @@ final class NestTulip {
         }
         first.tulip.fallen = first.died != Long.MIN_VALUE;
         if (first.tulip.fallen) {
-            target = 0.15; // dead: fallen open a little, nothing out of it
+            // Dead: fallen open a little, nothing out of it; shut again as it grows back.
+            target = 0.15 * (1 - tremor.core.lair.NestHeart.back(first.died, now));
             n = 0;
         }
         first.tulip.ease(target, java.util.Arrays.copyOf(exits, n), now);
@@ -219,11 +225,12 @@ final class NestTulip {
         float tr = 1 - (1 - DEAD[0]) * (float) dead, tg = 1 - (1 - DEAD[1]) * (float) dead, tb = 1 - (1 - DEAD[2]) * (float) dead;
         int n = 0;
         // Its heart: beating (a beat and a lesser one), flinching when struck, its light its own, its wounds cracks.
-        double share = first.heartShare(now), since = now - first.heartStruck;
+        // Dead, the heart fills out again as the nest grows back (its light and its cracks with it).
+        double share = first.died != Long.MIN_VALUE ? 1 - dead : first.heartShare(now), since = now - first.heartStruck;
         double flinch = first.heartStruck == Long.MIN_VALUE || since < 0 ? 0 : Math.max(0, 1 - since / 8);
         double t = ((now + 97 * own) % 30 + 30) % 30;
         double beat = (t < 4 ? Math.sin(Math.PI * t / 4) : t >= 6 && t < 10 ? 0.6 * Math.sin(Math.PI * (t - 6) / 4) : 0) * alive;
-        int cracks = first.died != Long.MIN_VALUE ? 9 : tremor.core.lair.NestHeart.cracks(share, 1);
+        int cracks = tremor.core.lair.NestHeart.cracks(share, 1);
         int glow = net.minecraft.client.renderer.LightTexture.pack(Math.max(net.minecraft.client.renderer.LightTexture.block(light), 11),
                 net.minecraft.client.renderer.LightTexture.sky(light));
         double sunk = (tremor.core.lair.NestHeart.UP - tremor.core.lair.NestHeart.UP_SHUT) * (1 - st.shown()); // risen as it opens

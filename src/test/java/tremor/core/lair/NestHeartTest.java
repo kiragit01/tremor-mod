@@ -27,6 +27,19 @@ class NestHeartTest {
     }
 
     @Test
+    void killedItGrowsBackAGameDayLaterFillingOutOverTheLastMinute() {
+        long died = 100_000;
+        assertEquals(24000, NestHeart.REGROWS, "a game day");
+        assertEquals(0, NestHeart.back(died, died + 60), 1e-9, "fallen");
+        assertEquals(0, NestHeart.back(died, died + NestHeart.REGROWS - NestHeart.REGROW_OVER), 1e-9, "still dead a minute before");
+        double half = NestHeart.back(died, died + NestHeart.REGROWS - NestHeart.REGROW_OVER / 2);
+        assertTrue(half > 0.4 && half < 0.6, "filling out over the last minute: " + half);
+        assertEquals(1, NestHeart.back(died, died + NestHeart.REGROWS), 1e-9, "whole again");
+        assertTrue(1 - NestHeart.back(died, died + NestHeart.REGROWS - 20) < 0.01, "nothing pops: eased in at its end");
+        assertTrue(NestHeart.back(died, died + NestHeart.REGROWS - NestHeart.REGROW_OVER + 20) < 0.01, "and at its start");
+    }
+
+    @Test
     void itsWoundsAreTheGamesCracksDeeperTheLessLifeItHas() {
         assertEquals(-1, NestHeart.cracks(40, 40), "whole");
         assertEquals(0, NestHeart.cracks(39, 40));

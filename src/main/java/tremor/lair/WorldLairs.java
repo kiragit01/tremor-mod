@@ -4023,7 +4023,10 @@ public final class WorldLairs {
                         // For tests: cave n's main nest deaf for so many ticks, its strands as they are (a filmed player by
                         // its cup is not taken while its snakes are filmed).
                         .then(Commands.literal("deaf").then(Commands.argument("ticks", IntegerArgumentType.integer(0, 72000))
-                                .executes(WorldLairs::nestDeaf)))))
+                                .executes(WorldLairs::nestDeaf)))
+                        // For tests: cave n's killed main nest grows back so many ticks from now.
+                        .then(Commands.literal("back").then(Commands.argument("ticks", IntegerArgumentType.integer(0, 72000))
+                                .executes(WorldLairs::nestBack)))))
                 .then(Commands.literal("raid").executes(WorldLairs::raidCommand))
                 .then(Commands.literal("crack").executes(WorldLairs::crackCommand))
                 .then(Commands.literal("skip").executes(ctx -> skip(ctx, 1))
@@ -4448,6 +4451,23 @@ public final class WorldLairs {
             return 0;
         }
         ctx.getSource().sendSuccess(() -> Component.literal("Cave " + n + "'s main nest deaf for " + ticks + " ticks"), false);
+        return 1;
+    }
+
+    /** For tests: the killed main nest of cave n of the nearest lair grows back so many ticks from now (MainNests#back). */
+    private static int nestBack(CommandContext<CommandSourceStack> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        Lair[] lair = new Lair[1];
+        Live live = nearestLive(ctx, player, lair);
+        if (live == null) {
+            return 0;
+        }
+        int n = IntegerArgumentType.getInteger(ctx, "n"), ticks = IntegerArgumentType.getInteger(ctx, "ticks");
+        if (!MainNests.back(player.serverLevel(), lair[0], live, n - 1, ticks)) {
+            ctx.getSource().sendFailure(Component.literal("No killed main nest in cave " + n));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal("Cave " + n + "'s main nest grows back in " + ticks + " ticks"), false);
         return 1;
     }
 

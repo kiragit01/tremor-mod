@@ -24,6 +24,19 @@ public final class NestHeart {
     public static final double UP = 1.0, UP_SHUT = 0.55;
     /** It can be struck once its tulip has stood open this long after the drag (ticks: open enough to see it). */
     public static final int OPEN = 20;
+    /**
+     * Killed, its nest grows back this long after it died while its lair lives (ticks: a game day, 20 minutes), its dry
+     * petals filling out and reddening and its heart swelling back over the last {@link #REGROW_OVER} of it (a minute):
+     * then it hears, hunts and gives vine as before. The owner, 2026-12-05: «ну вообще можно им дать кулдаун
+     * восстановления, если логово живое. но просто не супер быстрое»; on a game day: «отлично».
+     */
+    public static final long REGROWS = 24000, REGROW_OVER = 1200;
+
+    /** How far a nest killed at game time {@code died} has grown back at {@code now} (0 dead .. 1 whole again), eased. */
+    public static double back(long died, double now) {
+        double k = Math.max(0, Math.min(1, (now - died - (REGROWS - REGROW_OVER)) / REGROW_OVER));
+        return k * k * (3 - 2 * k);
+    }
 
     private NestHeart() {
     }
