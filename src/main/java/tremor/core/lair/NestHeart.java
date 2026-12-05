@@ -47,9 +47,13 @@ public final class NestHeart {
     public static final double ARROW = 0.4;
     /**
      * The gap of the ajar tulip: its petals part over each strand out, so a stroke (or an arrow) reaches its heart only
-     * coming in within this much (radians, some 43 degrees) of where a strand leaves it.
+     * coming in within this much (radians, some 29 degrees) of where a strand leaves it; a stroke counts on its clients
+     * only along a line that passes between the parted petals as they are drawn (from some 2 blocks, about 20 degrees
+     * either way of the gap's middle: {@code tremor.client.lair.NestTulip.State#clear}). It was 0.75 (43 degrees), and a
+     * stroke 40 degrees round went through a petal to the heart. The owner, 2026-12-05: «я надеюсь удар не проходит
+     * сквозь щупальца а игроку рил в щели надо бить?».
      */
-    public static final double GAP = 0.75;
+    public static final double GAP = 0.5;
 
     /** How high its heart's middle stands over the floor in the ajar tulip (blocks): risen {@link #AJAR_RISE} of the way. */
     public static double ajarUp() {

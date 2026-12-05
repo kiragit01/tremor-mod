@@ -1104,7 +1104,8 @@ public final class NestHold {
                     // The heart in an open tulip's cup, by anyone (the one hung too), or through the gap of one ajar.
                     double t = along(eye, look, known.x + nest.at[0] + 0.5, known.y + nest.at[1] + nest.tulip.heartUp(),
                             known.z + nest.at[2] + 0.5, 0.42);
-                    if (t >= 0 && t <= reach && (heart == null || t < heart.distance)) {
+                    if (t >= 0 && t <= reach && (heart == null || t < heart.distance) && (nest.tulip.shown() > 0.6
+                            || nest.tulip.clear(eye.x, eye.y, eye.z, eye.x + look.x * t, eye.y + look.y * t, eye.z + look.z * t))) {
                         heart = new Aim(known, nest, NestDrag.HEART, t, 0);
                     }
                     // Its snakes, by anyone.
@@ -2277,6 +2278,58 @@ public final class NestHold {
             turnLeft = 4;
             turnHold = 16;
             return String.format(java.util.Locale.ROOT, "probe: the look turned to the heart at %.1f %.1f %.1f", best[0], best[1], best[2]);
+        }
+        if (what.equals("gap-scan")) { // how far round from where each strand out leaves the nearest ajar tulip a line from an eye to its heart passes between its petals as drawn
+            for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
+                LairNests.Nest[] nests = LairNests.cached(known);
+                for (int c = 0; nests != null && c < nests.length; c += MainNest.STRANDS) {
+                    LairNests.Nest first = nests[c];
+                    if (first == null || first.tulip == null || !first.tulip.ajar() || first.tulip.boxed == 0) {
+                        continue;
+                    }
+                    double mx = known.x + first.at[0] + 0.5, my = known.y + first.at[1], mz = known.z + first.at[2] + 0.5;
+                    StringBuilder out = new StringBuilder("probe: the stroke line to the heart clear between the petals (degrees round from each gap's middle)");
+                    for (double g : first.tulip.gaps) {
+                        out.append(String.format(java.util.Locale.ROOT, "; the gap at %.0f:", Math.toDegrees(g)));
+                        for (double far : new double[]{2.0, 3.0}) {
+                            for (double eyeUp : new double[]{1.62, 1.27}) {
+                                int lo = 1, hi = -1;
+                                for (int d = -90; d <= 90; d++) {
+                                    double b = g + Math.toRadians(d);
+                                    if (first.tulip.clear(mx + far * Math.cos(b), my + eyeUp, mz + far * Math.sin(b), mx,
+                                            my + first.tulip.heartUp(), mz)) {
+                                        lo = Math.min(lo, d);
+                                        hi = Math.max(hi, d);
+                                    }
+                                }
+                                out.append(String.format(java.util.Locale.ROOT, " %.0f blocks off, eye %.2f up: %s;", far, eyeUp,
+                                        hi < lo ? "nowhere" : lo + " to " + hi));
+                            }
+                        }
+                    }
+                    return out.toString();
+                }
+            }
+            return "probe: no ajar tulip drawn";
+        }
+        if (what.startsWith("gap-")) { // stands by the nearest ajar tulip so many degrees round from its first gap's middle, 2.3 blocks out, facing its heart
+            double deg = Double.parseDouble(what.substring(4));
+            for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
+                LairNests.Nest[] nests = LairNests.cached(known);
+                for (int c = 0; nests != null && c < nests.length; c += MainNest.STRANDS) {
+                    LairNests.Nest first = nests[c];
+                    if (first == null || first.tulip == null || first.tulip.gaps.length == 0) {
+                        continue;
+                    }
+                    double b = first.tulip.gaps[0] + Math.toRadians(deg), mx = known.x + first.at[0] + 0.5, mz = known.z + first.at[2] + 0.5;
+                    double y = known.y + first.at[1], x = mx + 2.3 * Math.cos(b), z = mz + 2.3 * Math.sin(b);
+                    mc.player.connection.sendCommand(String.format(java.util.Locale.ROOT, "tp @s %.2f %.2f %.2f facing %.2f %.2f %.2f",
+                            x, y, z, mx, y + first.tulip.heartUp(), mz));
+                    return String.format(java.util.Locale.ROOT, "probe: stood %.0f degrees round from the gap at %.0f, at %.2f %.2f %.2f",
+                            deg, Math.toDegrees(first.tulip.gaps[0]), x, y, z);
+                }
+            }
+            return "probe: no tulip with a gap";
         }
         if (what.startsWith("aim-root-")) { // the look turned to root n of the nearest main nest (its middle lump as drawn), kept on it
             int n = Integer.parseInt(what.substring(9));

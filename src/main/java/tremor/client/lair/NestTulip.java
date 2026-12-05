@@ -199,6 +199,69 @@ final class NestTulip {
             return !fallen && !Double.isNaN(open) && open >= 0.8 * AJAR && gaps.length > 0;
         }
 
+        /**
+         * Its petals' lumps as last drawn (world): {x, y, z, size, yaw, tilt, spin} each, {@link #boxed} of them: what a
+         * stroke at its heart through the gap must pass between ({@link #clear}).
+         */
+        float[] boxes = new float[7 * 32];
+        int boxed;
+
+        void box(double x, double y, double z, double size, float yaw, float tilt, float spin) {
+            if (7 * (boxed + 1) > boxes.length) {
+                boxes = java.util.Arrays.copyOf(boxes, boxes.length * 2);
+            }
+            int o = 7 * boxed++;
+            boxes[o] = (float) x;
+            boxes[o + 1] = (float) y;
+            boxes[o + 2] = (float) z;
+            boxes[o + 3] = (float) size;
+            boxes[o + 4] = yaw;
+            boxes[o + 5] = tilt;
+            boxes[o + 6] = spin;
+        }
+
+        /**
+         * Whether the line from {@code a} to {@code b} (world) passes between its petals as last drawn, through no lump of
+         * them: a stroke at its heart through the gap of the ajar tulip. The owner, 2026-12-05: «я надеюсь удар не проходит
+         * сквозь щупальца а игроку рил в щели надо бить?».
+         */
+        boolean clear(double ax, double ay, double az, double bx, double by, double bz) {
+            for (int i = 0; i < boxed; i++) {
+                int o = 7 * i;
+                double[] p = local(ax, ay, az, o), q = local(bx, by, bz, o);
+                double t0 = 0, t1 = 1;
+                boolean through = true;
+                for (int k = 0; k < 3 && through; k++) { // the line against the lump's own cube, a slab at a time
+                    double d = q[k] - p[k];
+                    if (Math.abs(d) < 1e-9) {
+                        through = p[k] >= -0.5 && p[k] <= 0.5;
+                        continue;
+                    }
+                    double ta = (-0.5 - p[k]) / d, tb = (0.5 - p[k]) / d;
+                    t0 = Math.max(t0, Math.min(ta, tb));
+                    t1 = Math.min(t1, Math.max(ta, tb));
+                    through = t0 <= t1;
+                }
+                if (through) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /** The point {@code x, y, z} (world) in the frame of lump {@code o} of {@link #boxes}: its cube from -0.5 to 0.5 each way. */
+        private double[] local(double x, double y, double z, int o) {
+            double s = boxes[o + 3], dx = x - boxes[o], dy = y - boxes[o + 1], dz = z - boxes[o + 2];
+            double c = Math.cos(boxes[o + 4]), n = Math.sin(boxes[o + 4]); // as cube() turns it, undone: its yaw, its tilt, its spin
+            double x1 = c * dx - n * dz, z1 = n * dx + c * dz;
+            c = Math.cos(boxes[o + 5]);
+            n = Math.sin(boxes[o + 5]);
+            double y2 = c * dy + n * z1, z2 = -n * dy + c * z1;
+            c = Math.cos(boxes[o + 6]);
+            n = Math.sin(boxes[o + 6]);
+            return new double[]{(c * x1 - n * z2) / s, y2 / s, (n * x1 + c * z2) / s};
+        }
+
         /** Whether a stroke going {@code dx, dz} comes into it through a gap of its parted petals ({@code NestHeart#GAP}). */
         boolean throughGap(double dx, double dz) {
             double from = Math.atan2(-dz, -dx);
@@ -328,6 +391,7 @@ final class NestTulip {
         } else if (first.died == Long.MIN_VALUE) {
             st.choked = false;
         }
+        st.boxed = 0;
         for (int i = 0; i < st.petals.size(); i++) {
             Petal p = st.petals.get(i);
             double lifted = open + 0.45 * st.lift[i] * (1 - open); // parted over a strand out
@@ -343,6 +407,8 @@ final class NestTulip {
             for (int k = 0; k < s.length; k++) {
                 double size = s[k] * grow, side = p.twist() * k * 0.12;
                 float wilt = (float) (1 - WILT * st.droop[i]), wan = (float) Math.max(st.pale[i], choked); // over a root pulled out, tied
+                st.box(mx + ca * rad - sa * side, my + y, mz + sa * rad + ca * side, size, (float) (Math.PI / 2 - a) + p.jitter()[3 * k],
+                        (float) phi + p.jitter()[3 * k + 1], p.jitter()[3 * k + 2]);
                 n += cube(out, pose, blocks, states[p.tone()[k]], mx + ca * rad - sa * side, my + y, mz + sa * rad + ca * side,
                         size, (float) (Math.PI / 2 - a) + p.jitter()[3 * k], (float) phi + p.jitter()[3 * k + 1],
                         p.jitter()[3 * k + 2], light, cam, tr * wilt * (1 - (1 - PALE[0]) * wan), tg * wilt * (1 - (1 - PALE[1]) * wan),
