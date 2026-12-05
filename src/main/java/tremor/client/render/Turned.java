@@ -28,7 +28,10 @@ final class Turned implements VertexConsumer {
         return this;
     }
 
-    /** Shrinks what follows by {@code s} about {@code (x, y, z)}, given as positions are (1 leaves it whole). */
+    /**
+     * Shrinks what follows by {@code s} about {@code (x, y, z)}, given as positions are (1 leaves it whole; above 1 it
+     * grows, and about the camera it is drawn farther off and as much larger, looking the same).
+     */
     Turned shrink(double x, double y, double z, double s) {
         mx = (float) x;
         my = (float) y;
