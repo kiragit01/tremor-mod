@@ -20,7 +20,8 @@ import tremor.network.TremorOilPayload;
  * own face at the oil's edge (blue, see-through) never tints it: it reflects no light at all. Its front flows instead of
  * stepping from block to block: a few copies at fractions of a block along its way, bulging and drawing in a little,
  * glide down the tunnel ahead of the real blocks. It has no eyes and no glint (the owner's look; the others are gone),
- * and its stain inks the rock over every texel of a block before the block turns ({@link #dabs}).
+ * and its stain inks the rock over every texel of a block before the block turns ({@link #dabs}); on LOW each face of
+ * rock it takes darkens whole instead ({@link #darken}).
  */
 public final class OilRenderer {
     /** Where the head was, tick by tick, newest last: the copies behind the head follow its way. */
@@ -260,8 +261,9 @@ public final class OilRenderer {
 
     /** One black copy of the oil, its middle at {@code (x, y, z)} from the camera, grown on every side by {@code grow}. */
     /**
-     * The dabs are drawn over this long (seconds) before a block goes black, and only this near the camera on HIGH (LOW
-     * and MEDIUM half and three quarters as near, a stain shrinking back over the last {@link #INK_EDGE} blocks of it).
+     * The dabs are drawn over this long (seconds) before a block goes black, and only this near the camera on HIGH
+     * (MEDIUM three quarters as near, a stain shrinking back over the last {@link #INK_EDGE} blocks of it; LOW draws
+     * none, {@link #darken}).
      */
     private static final double DAB_WINDOW = 1.2, DAB_NEAR = 14, INK_EDGE = 2;
 
@@ -274,6 +276,13 @@ public final class OilRenderer {
     private static final it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap stainSeen = new it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap();
 
     private static final double DAB_KEEP = 8;
+
+    /**
+     * On LOW, which leaves no ink on a block once it turned, how many ticks past its time a stain's block is still drawn
+     * as the oil's: the server may turn it late and the game draw its chunk anew late (with Sodium, under load), and its
+     * rock showed for a frame (seen under the owner's pack).
+     */
+    private static final double TURN_KEEP = 40;
 
     /** Each face's two axes across it, the first crossed with the second giving its outward normal. */
     private static final int[][][] FACE_AXES = {
@@ -299,13 +308,18 @@ public final class OilRenderer {
         Vec3 eye = who.getEyePosition(), look = who.getLookAngle();
         boolean uv = DepthClient.oil().uv();
         double inkNear = tremor.config.TremorConfig.CLIENT.nearer(DAB_NEAR);
+        // LOW draws no blots (the owner, 2026-12-05: «убрать мазут для лоу который по стенам спереди появляется, типа
+        // как кляксы»): each face of rock the stain takes darkens whole instead, and no vein's trail runs ahead.
+        boolean blotted = tremor.config.TremorConfig.CLIENT.oilBlots();
         for (int n = 0; n + 1 < stains.length; n += 2) {
             if (stains[n + 1] < 0) {
                 // A vein's trail, marked at tick -value.
-                BlockPos p = BlockPos.of(stains[n]);
-                tremor.core.depth.DepthLook.trail(p.getX(), p.getY(), p.getZ(), (ticks + stains[n + 1]) / 20, head.x,
-                        head.y, head.z, blots);
-                near.add(stains[n]);
+                if (blotted) {
+                    BlockPos p = BlockPos.of(stains[n]);
+                    tremor.core.depth.DepthLook.trail(p.getX(), p.getY(), p.getZ(), (ticks + stains[n + 1]) / 20, head.x,
+                            head.y, head.z, blots);
+                    near.add(stains[n]);
+                }
                 continue;
             }
             // A stain told of anew (a wall built again where one was) starts afresh.
@@ -317,30 +331,38 @@ public final class OilRenderer {
         for (var it = stainDue.long2LongEntrySet().iterator(); it.hasNext(); ) {
             var stain = it.next();
             long key = stain.getLongKey(), due = stain.getLongValue();
+            double keep = blotted ? DAB_KEEP : TURN_KEEP;
             // Kept past its time while any rock it spilled over is left round it, so no blot ever shrinks off a face;
             // dropped if its own block is rock again (a wall built anew), as a stain of something gone.
-            if (ticks > due + DAB_KEEP && (bareRound(level, BlockPos.of(key), at)
+            if (ticks > due + keep && (bareRound(level, BlockPos.of(key), at)
                     || !level.getBlockState(BlockPos.of(key)).is(tremor.block.TremorBlocks.OIL_MASS.get()))) {
                 it.remove();
                 stainSeen.remove(key);
                 continue;
             }
             BlockPos p = BlockPos.of(key);
-            if (ticks <= due + DAB_KEEP && level.getBlockState(p).is(tremor.block.TremorBlocks.OIL_MASS.get())
-                    && cam.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) < DAB_NEAR * DAB_NEAR) {
+            if (ticks <= due + keep && level.getBlockState(p).is(tremor.block.TremorBlocks.OIL_MASS.get())
+                    && cam.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) < DAB_NEAR * DAB_NEAR
+                    && (blotted || inView(p, cam))) {
                 // Just turned: the chunk is re-meshed a frame or more after the block changes, and till then the rock
                 // would show for that frame (measured: one frame at the rock's brightness). The oil block itself drawn
                 // a hair larger over it, lit as the chunk will light it, covers the gap and changes nothing after.
-                turned(out, level, p, cam);
+                turned(out, level, p, cam, tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState());
             }
             // From nothing when the stain was first told of (the server may tell of it later than the window before
             // its time), so nothing comes at once.
             double span = Math.min(20 * DAB_WINDOW, due - stainSeen.get(key));
             double progress = span <= 0 ? 1 : 1 - (due - ticks) / span;
             double far2 = cam.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5);
+            if (!blotted) {
+                if (progress > 0 && far2 < DAB_NEAR * DAB_NEAR) {
+                    darken(out, level, p, cam, progress);
+                }
+                continue;
+            }
             if (progress > 0 && far2 < inkNear * inkNear) {
-                // LOW and MEDIUM ink the rock only half or three quarters as far (the owner, 2026-12-04: «меньшие
-                // визуалы»), a stain near the edge of that drawn as if less far on, so none is gone at once.
+                // MEDIUM inks the rock only three quarters as far (the owner, 2026-12-04: «меньшие визуалы»), a stain
+                // near the edge of that drawn as if less far on, so none is gone at once.
                 double edge = inkNear < DAB_NEAR ? Math.max(0, Math.min(1, (inkNear - Math.sqrt(far2)) / INK_EDGE)) : 1;
                 double grown = Math.min(1, progress) * edge * edge * (3 - 2 * edge);
                 if (grown > 0) {
@@ -574,17 +596,105 @@ public final class OilRenderer {
         }
     }
 
+    /**
+     * Of a block's darkening on LOW, the share over which its rock goes down to black; the oil's own look comes up after.
+     */
+    private static final double DARK_ROCK = 0.8;
+
+    /**
+     * The stain coming over block {@code p} on LOW, {@code progress} of the way to its turn (1): no blots, the block's
+     * every face open to the water darkening whole and smoothly, its own look taken down to black and then the oil's own
+     * block (all but black itself) brought up out of black, so the oil block put in its place changes nothing.
+     */
+    private static void darken(VertexConsumer out, ClientLevel level, BlockPos p, Vec3 cam, double progress) {
+        var state = level.getBlockState(p);
+        if (!state.isSolid() || state.is(tremor.block.TremorBlocks.OIL_MASS.get())
+                || net.minecraft.client.renderer.ItemBlockRenderTypes.getChunkRenderType(state) != RenderType.solid()) {
+            return; // turned already (drawn by turned), gone, or no solid rock (a lantern simply turns at its time)
+        }
+        if (!inView(p, cam)) {
+            return;
+        }
+        double k = Math.min(1, progress), s = k < DARK_ROCK ? k / DARK_ROCK : (k - DARK_ROCK) / (1 - DARK_ROCK);
+        s = s * s * (3 - 2 * s);
+        turned(new Dimmed(out, (float) (k < DARK_ROCK ? 1 - s : s)), level, p, cam,
+                k < DARK_ROCK ? state : tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState());
+    }
+
+    /** Whether any of block {@code p} lies in this frame's view (the game would throw away what does not). */
+    private static boolean inView(BlockPos p, Vec3 cam) {
+        float x = (float) (p.getX() - cam.x), y = (float) (p.getY() - cam.y), z = (float) (p.getZ() - cam.z);
+        return view.testAab(x - 0.01f, y - 0.01f, z - 0.01f, x + 1.01f, y + 1.01f, z + 1.01f);
+    }
+
     private static final net.minecraft.util.RandomSource TURNED_RANDOM = net.minecraft.util.RandomSource.create();
 
-    /** The real oil block at {@code p}, drawn by the block renderer (smooth light and all) a hair larger. */
-    private static void turned(VertexConsumer out, ClientLevel level, BlockPos p, Vec3 cam) {
+    /**
+     * Block {@code state} at {@code p} (the real oil block once it turned), drawn by the block renderer (smooth light and
+     * all) a hair larger.
+     */
+    private static void turned(VertexConsumer out, ClientLevel level, BlockPos p, Vec3 cam,
+                               net.minecraft.world.level.block.state.BlockState state) {
         var pose = new com.mojang.blaze3d.vertex.PoseStack();
         pose.translate(p.getX() + 0.5 - cam.x, p.getY() + 0.5 - cam.y, p.getZ() + 0.5 - cam.z);
         pose.scale(1.004f, 1.004f, 1.004f);
         pose.translate(-0.5, -0.5, -0.5);
-        Minecraft.getInstance().getBlockRenderer().renderBatched(tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState(),
-                p, level, pose, out, true, TURNED_RANDOM, net.minecraftforge.client.model.data.ModelData.EMPTY,
-                RenderType.solid());
+        Minecraft.getInstance().getBlockRenderer().renderBatched(state, p, level, pose, out, true, TURNED_RANDOM,
+                net.minecraftforge.client.model.data.ModelData.EMPTY, RenderType.solid());
+    }
+
+    /** Passes vertices on with their colour taken down by a factor (rock going black under the stain on LOW). */
+    private record Dimmed(VertexConsumer to, float dim) implements VertexConsumer {
+        @Override
+        public VertexConsumer vertex(double x, double y, double z) {
+            to.vertex(x, y, z);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer color(int r, int g, int b, int a) {
+            to.color(Math.round(r * dim), Math.round(g * dim), Math.round(b * dim), a);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer uv(float u, float v) {
+            to.uv(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer overlayCoords(int u, int v) {
+            to.overlayCoords(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer uv2(int u, int v) {
+            to.uv2(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer normal(float x, float y, float z) {
+            to.normal(x, y, z);
+            return this;
+        }
+
+        @Override
+        public void endVertex() {
+            to.endVertex();
+        }
+
+        @Override
+        public void defaultColor(int r, int g, int b, int a) {
+            to.defaultColor(Math.round(r * dim), Math.round(g * dim), Math.round(b * dim), a);
+        }
+
+        @Override
+        public void unsetDefaultColor() {
+            to.unsetDefaultColor();
+        }
     }
 
     private static void black(VertexConsumer out, double x, double y, double z, float grow, long id) {
