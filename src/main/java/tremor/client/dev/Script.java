@@ -51,6 +51,7 @@ import java.util.stream.Collectors;
  * lookat &lt;x&gt; &lt;y&gt; &lt;z&gt;           turn the camera toward a point (from the player's eyes)
  * lookat tremor                turn the camera toward the middle of the biggest tremor's hill drawn now (none: stay)
  * lookat oil                   turn the camera toward the head of the Depth's oil in its tunnels (none: stay)
+ * lookat depth                 turn the camera toward the tip of the Depth's creature's head where it is drawn now
  * lookat lair &lt;in|out|mini|off&gt;  from now on keep the camera turned along the way of the nearest lair in the
  *                              world, inward to its heart or out to its mouth (with forward held: a walk through it),
  *                              or (mini) on the nearest of its small ones; off stops
@@ -336,7 +337,7 @@ record Script(Path path, List<Step> steps) {
                 }
                 case "lookat" -> {
                     if (args.length == 1 && (args[0].equalsIgnoreCase("tremor") || args[0].equalsIgnoreCase("mirage")
-                            || args[0].equalsIgnoreCase("oil"))) {
+                            || args[0].equalsIgnoreCase("oil") || args[0].equalsIgnoreCase("depth"))) {
                         yield Step.of(line, source, Kind.LOOKAT, args[0].toLowerCase(Locale.ROOT), 0);
                     }
                     if (args.length == 2 && args[0].equalsIgnoreCase("lair") && (args[1].equalsIgnoreCase("in")
@@ -344,7 +345,7 @@ record Script(Path path, List<Step> steps) {
                             || args[1].equalsIgnoreCase("mini"))) {
                         yield Step.of(line, source, Kind.LOOKAT, "lair " + args[1].toLowerCase(Locale.ROOT), 0);
                     }
-                    expectArgs(args, 3, 3, "lookat <x> <y> <z> | lookat tremor | lookat mirage | lookat oil | lookat lair <in|out|mini|off>");
+                    expectArgs(args, 3, 3, "lookat <x> <y> <z> | lookat tremor | lookat mirage | lookat oil | lookat depth | lookat lair <in|out|mini|off>");
                     for (String a : args) {
                         parseDouble(a);
                     }
