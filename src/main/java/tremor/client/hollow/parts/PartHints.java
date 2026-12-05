@@ -22,7 +22,8 @@ import tremor.hollow.parts.HollowPart;
  * a thing thrown onto it, its hint showing a few of the player's own things in turn and never a tool, so that any
  * thing reads as right and a tool does not read as a thing to break it with («чтоб переключались предметы, чтоб игрок
  * не подумал что в капкан только один конкретный предмет надо, и на всякий случай инструменты для капкана не
- * показывать»), with a small arrow: throw it, not place it. Each tick, the parts within {@value #NEAR} blocks.
+ * показывать»), the ring's pointer on its mouth (the small arrow went, 2026-12-05: «стрелка фигово выглядит... там
+ * пимпочка у круга вниз которая тоже неплохо читается»). Each tick, the parts within {@value #NEAR} blocks.
  */
 public final class PartHints {
     /** Parts this near the player (blocks) are told to the hints. */

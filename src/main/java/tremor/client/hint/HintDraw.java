@@ -14,7 +14,7 @@ import net.minecraft.world.item.ItemStack;
  * beside the spot with a short tail pointing at it, so the spot itself stays in sight; a plate of oil lies under the
  * whole ring and the empty segments are of mid flesh, so they read on dark flesh too; the bare fist is drawn in
  * vanilla's own manner (an outline a shade darker than the skin, lit from the top left, a pixel's grain). Things to
- * throw come in turn, sliding through the ring, with a small arrow down from them: throw it, not place it. A place to
+ * throw come in turn, sliding through the ring. A place to
  * go has a mark of its own. It comes in with its segments built round one by one and its icon risen from below.
  */
 final class HintDraw {
@@ -64,16 +64,6 @@ final class HintDraw {
             ".....OLLLDO.....",
             "......OOOO......",
             "................"};
-    /** The small arrow down from a thing to throw: throw it (O oil, P the brightest, L lit). */
-    private static final String[] ARROW = {
-            "OO......",
-            "OLO.....",
-            "OLLO....",
-            ".OLLO...",
-            "..OLLOOO",
-            "...OLLPO",
-            "...OLPPO",
-            "...OOOOO"};
 
     private static final Canvas CANVAS = new Canvas();
 
@@ -124,12 +114,6 @@ final class HintDraw {
                 }
                 g.disableScissor();
             }
-            CANVAS.clear();
-            sprite(ARROW, x + 3, y + 3, a, false);
-            g.pose().pushPose();
-            g.pose().translate(0, 0, 300); // over the item's icon
-            CANVAS.flush(g, a);
-            g.pose().popPose();
         }
     }
 
