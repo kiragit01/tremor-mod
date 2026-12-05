@@ -115,6 +115,12 @@ public final class LairNests {
         tremor.core.lair.NestHaul.Weight haul;
         final double[] cutSeen = new double[tremor.core.lair.NestDrag.TENTACLES],
                 hitSeen = new double[tremor.core.lair.NestDrag.TENTACLES + 1]; // the hauling strand's the last
+        /**
+         * The hits on the body it hangs this client has heard of, the latest few: {when it swings from (as soon as told,
+         * so nothing jumps), the push the way the body goes x, z} ({@link NestHold#swung}); the last one told.
+         */
+        final java.util.ArrayDeque<double[]> sways = new java.util.ArrayDeque<>();
+        long swayTold = Long.MIN_VALUE;
 
         Nest(LairShape shape, long lairSeed, int cave, int which, Nest first) {
             this.cave = cave;
@@ -285,6 +291,16 @@ public final class LairNests {
             nest.hits = 0;
             java.util.Arrays.fill(nest.cutSeen, -1);
             java.util.Arrays.fill(nest.hitSeen, -1);
+            nest.sways.clear();
+        }
+        if (p.swayAt() != Long.MIN_VALUE && p.swayAt() != nest.swayTold) {
+            nest.swayTold = p.swayAt();
+            if (level.getGameTime() - p.swayAt() < 20) { // told of an old one late (come near after): long still
+                nest.sways.addLast(new double[]{Math.max(p.swayAt(), level.getGameTime()), p.swayX(), p.swayZ()});
+                while (nest.sways.size() > 6) {
+                    nest.sways.removeFirst();
+                }
+            }
         }
         double now = level.getGameTime();
         for (int k = 0; k <= tremor.core.lair.NestDrag.HAUL; k++) {

@@ -391,8 +391,43 @@ public final class NestHold {
             sway = 0;
         }
         lift += 0.03 * sway * Math.sin(2 * Math.PI * t / 33);
+        // Swung by the hits on it once up, and still as it drops (the swing's own weight eased out with the fall).
+        double hit = !alive ? 0 : nest.freeAt >= 0 && now >= nest.freeAt
+                ? 1 - smooth((now - nest.freeAt) / NestDrag.DROP_FALL) : smooth((t - d.end() - NestDrag.GROW) / NestDrag.LIFT);
+        double[] sw = hit > 0 ? swung(nest, now, yaw) : null;
+        if (sw != null) {
+            rx += sw[0] * hit;
+            rz += sw[1] * hit;
+            yaw += sw[2] * hit;
+        }
         return new Pose(x, y + lift, z, yaw, tilt, rx + 0.06 * sway * Math.sin(2 * Math.PI * t / 41),
                 rz + 0.045 * sway * Math.sin(2 * Math.PI * t / 57 + 1.3), bend);
+    }
+
+    /**
+     * How the hits on the body {@code nest} hangs (facing {@code yaw}) swing it at {@code now} ({@link NestDrag#swing}),
+     * each its own swing from its feet away from where it came from, added up: {about the world's x, about its z
+     * (radians), its twist about its long axis (degrees), one way or the other by which side of its front the hit came
+     * from}. Every client the same, from what it was told.
+     */
+    static double[] swung(LairNests.Nest nest, double now, double yaw) {
+        double sx = 0, sz = 0, twist = 0, f = Math.toRadians(yaw);
+        for (double[] k : nest.sways) {
+            double s = now - k[0], strength = Math.hypot(k[1], k[2]);
+            if (s <= 0 || s > 200 || strength < 1e-4) {
+                continue;
+            }
+            double a = Math.toRadians(NestDrag.swing(s, strength)), ux = k[1] / strength, uz = k[2] / strength;
+            sz += a * ux; // the head goes out toward (ux, uz): about z for x, about x against z
+            sx -= a * uz;
+            twist += NestDrag.twist(s, strength) * (-Math.sin(f) * uz - Math.cos(f) * ux >= 0 ? 1 : -1);
+        }
+        double n = Math.hypot(sx, sz), most = Math.toRadians(NestDrag.SWAY_MOST);
+        if (n > most) {
+            sx *= most / n;
+            sz *= most / n;
+        }
+        return new double[]{sx, sz, Math.max(-NestDrag.TWIST_MOST, Math.min(NestDrag.TWIST_MOST, twist))};
     }
 
     /**
@@ -2108,6 +2143,21 @@ public final class NestHold {
             turnLeft = 4;
             turnHold = 16;
             return String.format(java.util.Locale.ROOT, "probe: the look turned to the heart at %.1f %.1f %.1f", best[0], best[1], best[2]);
+        }
+        if (what.equals("aim-player")) { // the look turned to the nearest other player's own body (where they are hit)
+            Entity best = null;
+            for (Entity e : mc.level.players()) {
+                if (e != p && (best == null || e.distanceToSqr(p) < best.distanceToSqr(p))) {
+                    best = e;
+                }
+            }
+            if (best == null) {
+                return "probe: no other player";
+            }
+            turn = angles(p.getEyePosition(), new double[]{best.getX(), best.getY() + best.getBbHeight() * 0.5, best.getZ()});
+            turnLeft = 4;
+            turnHold = 6;
+            return "probe: the look turned to " + best.getName().getString();
         }
         if (what.startsWith("aim-snake")) { // the look turned to snake n of the nearest open tulip (aim-snake: the one striking, else the first up; aim-snake-near: the nearest)
             double now = mc.level.getGameTime();

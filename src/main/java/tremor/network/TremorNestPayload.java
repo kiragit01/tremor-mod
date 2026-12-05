@@ -18,11 +18,13 @@ import tremor.Tremor;
  * its tentacles struck so far ({@code hits}, 8 bits each, the
  * strand hauling them the fourth) and when the last went through ({@code freeAt}; -1: not yet); where the hauling
  * strand was struck last ({@code haulAt}, blocks from the legs along it; below 0: not struck); how angry the nest is
- * now ({@code anger}, 0..1: {@code tremor.lair.MainNests#anger}). Each sound is told as {@code MainNest.LEG} numbers.
+ * now ({@code anger}, 0..1: {@code tremor.lair.MainNests#anger}); the last hit on the body it hangs ({@code swayAt},
+ * Long.MIN_VALUE: none; its push {@code swayX, swayZ}, blocks of knockback the way the body goes: its clients swing it,
+ * {@code tremor.core.lair.NestDrag#swing}). Each sound is told as {@code MainNest.LEG} numbers.
  */
 public record TremorNestPayload(int id, int cave, int strand, int phase, float tip, long at, float rate, int[] legs,
                                 float cut, float cutEnd, long cutAt, int held, long holdAt, float hang, int hits,
-                                long freeAt, float haulAt, float anger)
+                                long freeAt, float haulAt, float anger, long swayAt, float swayX, float swayZ)
         implements CustomPacketPayload {
     /** No more legs than this are told (the server keeps fewer). */
     public static final int MOST = 64;
@@ -55,6 +57,9 @@ public record TremorNestPayload(int id, int cave, int strand, int phase, float t
         buf.writeLong(freeAt);
         buf.writeFloat(haulAt);
         buf.writeFloat(anger);
+        buf.writeLong(swayAt);
+        buf.writeFloat(swayX);
+        buf.writeFloat(swayZ);
     }
 
     private static TremorNestPayload read(FriendlyByteBuf buf) {
@@ -72,7 +77,7 @@ public record TremorNestPayload(int id, int cave, int strand, int phase, float t
         }
         return new TremorNestPayload(id, cave, strand, phase, tip, at, rate, legs, buf.readFloat(), buf.readFloat(),
                 buf.readLong(), buf.readVarInt(), buf.readLong(), buf.readFloat(), buf.readInt(), buf.readLong(), buf.readFloat(),
-                buf.readFloat());
+                buf.readFloat(), buf.readLong(), buf.readFloat(), buf.readFloat());
     }
 
     @Override

@@ -23,7 +23,7 @@ public final class TremorNetwork {
     // 65: a nest's heart (nest_heart: its life and most, its healing, when struck); 66: its tulip's snakes (nest_heart);
     // 67: when a nest died (nest_heart)
     // 68: main's 58 and proto/nests' 67 together
-    private static final String PROTOCOL = "68";
+    private static final String PROTOCOL = "69";
 
     private TremorNetwork() {
     }

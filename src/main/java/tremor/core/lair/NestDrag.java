@@ -203,6 +203,42 @@ public final class NestDrag {
     /** The tentacles' twist of the hung body takes this long at least (ticks; up to 5 more by the seed). */
     public static final double TWIST = 18;
 
+    /**
+     * A hit on a hung body swings it from its feet as a weight on a rope, away from the side the hit came from: a hit as
+     * hard as vanilla's (its knockback 0.4: a sword's stroke, a tick's bite, a snake's strike) swings it out some
+     * {@link #SWING} degrees, a harder one up to {@link #SWING_MOST}, a swing every {@link #SWING_PERIOD} ticks, its reach
+     * halving every {@link #SWING_HALF} ticks (under a degree some 2.5 s on); with a slight twist about its own long axis,
+     * out to some {@link #TWIST_HIT} degrees, dying out sooner. Hits one on another add up to {@link #SWAY_MOST} degrees
+     * of swing at most, {@link #TWIST_MOST} of twist. The owner, 2026-12-05: «а можно ли сделать чтоб его будто
+     * покачивало от удара пока он висит?»; «ну качать получается от ног к телу, но наверное не сильно чтоб игрока не
+     * укачало, может даже чтоб слегка могло покрутить от центральной оси вправо влево, но так чтоб он мог дотянуться
+     * центром экрана до щупалец/сердца».
+     */
+    public static final double SWING = 7, SWING_MOST = 11, SWING_PERIOD = 40, SWING_HALF = 14, TWIST_HIT = 4,
+            TWIST_PERIOD = 30, TWIST_HALF = 10, SWAY_MOST = 12, TWIST_MOST = 6;
+    /** A vanilla hit's knockback, the measure of a hit's swing. */
+    public static final double KNOCK = 0.4;
+
+    /** How far (degrees) a hit {@code strength} hard (its knockback) has swung the body out {@code s} ticks after it. */
+    public static double swing(double s, double strength) {
+        return wave(s, Math.min(SWING_MOST, SWING * strength / KNOCK), SWING_PERIOD, SWING_HALF);
+    }
+
+    /** How far (degrees) a hit {@code strength} hard has twisted the body about its long axis {@code s} ticks after it. */
+    public static double twist(double s, double strength) {
+        return wave(s, Math.min(TWIST_HIT * SWING_MOST / SWING, TWIST_HIT * strength / KNOCK), TWIST_PERIOD, TWIST_HALF);
+    }
+
+    /** A swing from rest {@code s} ticks after a push, its first reach out {@code most}, its period and half-life (ticks). */
+    private static double wave(double s, double most, double period, double half) {
+        if (s <= 0) {
+            return 0;
+        }
+        // The first reach out comes a little before a quarter period, where the damped sine peaks.
+        double w = 2 * Math.PI / period, d = Math.log(2) / half, peak = Math.atan(w / d) / w;
+        return most * Math.exp(-d * (s - peak)) * Math.sin(w * s) / Math.sin(w * peak);
+    }
+
     private static double smoother(double x) {
         double t = Math.max(0, Math.min(1, x));
         return t * t * t * (t * (6 * t - 15) + 10);

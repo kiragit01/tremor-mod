@@ -137,6 +137,9 @@ public final class MainNests {
         final java.util.Map<UUID, Long> provoked = new java.util.HashMap<>();
         /** The strand out now creeps at this pace (blocks a tick) and feels its way this much: as angry as it was sent. */
         double rate = MainNest.OUT_SPEED, feels = 1;
+        /** The last hit on the body it hangs: when (Long.MIN_VALUE: none), its push the way the body goes (knockback). */
+        long swayAt = Long.MIN_VALUE;
+        float swayX, swayZ;
 
         Nest(LairShape shape, long seed, int cave, int which, Nest first) {
             this.cave = cave;
@@ -152,6 +155,7 @@ public final class MainNests {
 
     static void register(IEventBus game) {
         game.addListener(MainNests::onRightClickBlock);
+        game.addListener(MainNests::onKnockBack);
     }
 
     /**
@@ -1194,6 +1198,60 @@ public final class MainNests {
     // ---- the strikes ----
 
     /**
+     * A hit on a player a strand holds (a tick's bite, a snake's strike, another player's stroke, anything): no knockback,
+     * nor its motion sent to their client (vanilla's throws a hung body about, a block high); hung, every client swings
+     * the body on the tentacles instead ({@link NestDrag#swing}), away from the side the hit came from and as hard as
+     * the knockback would have been: they are told the push. Nothing of the body or the view is moved by the server.
+     */
+    private static void onKnockBack(net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        ServerLevel level = player.serverLevel();
+        for (WorldLairs.Live live : WorldLairs.lives(level)) {
+            for (int c = 0; live.nests != null && c < live.nests.length; c++) {
+                Nest nest = live.nests[c];
+                if (nest == null || nest.phase != MainNest.HOLD || !player.getUUID().equals(nest.held)) {
+                    continue;
+                }
+                event.setCanceled(true);
+                player.hurtMarked = false;
+                long now = level.getGameTime();
+                Lair lair = WorldLairs.lair(level, live.id);
+                if (lair == null || nest.freeAt >= 0 || nest.drag == null || now - nest.holdAt < nest.drag.hang()) {
+                    return; // dragged, lifted or dropping: no swing, only no throw
+                }
+                double x = -event.getRatioX(), z = -event.getRatioZ(), n = Math.hypot(x, z);
+                if (n < 1e-4) { // a hit from no side: out from the nest
+                    if (nest.way == null) {
+                        return;
+                    }
+                    double[] h = nest.way.point(nest.drag.to);
+                    x = h[0] - nest.at[0] - 0.5;
+                    z = h[2] - nest.at[2] - 0.5;
+                    n = Math.max(1e-4, Math.hypot(x, z));
+                }
+                float sx = (float) (x / n * event.getStrength()), sz = (float) (z / n * event.getStrength());
+                if (nest.swayAt == now) { // a stroke's own knockback and its sprint's: one push
+                    nest.swayX += sx;
+                    nest.swayZ += sz;
+                } else {
+                    nest.swayAt = now;
+                    nest.swayX = sx;
+                    nest.swayZ = sz;
+                }
+                Tremor.LOGGER.info("Lair #{}: {} hung from cave {}'s main nest is hit: no throw, swung {} toward {} {} ({} "
+                                + "degrees out)", lair.id, player.getGameProfile().getName(), nest.cave + 1,
+                        String.format(Locale.ROOT, "%.2f", event.getStrength()), String.format(Locale.ROOT, "%.2f", x / n),
+                        String.format(Locale.ROOT, "%.2f", z / n), String.format(Locale.ROOT, "%.1f",
+                                Math.min(NestDrag.SWING_MOST, NestDrag.SWING * Math.hypot(nest.swayX, nest.swayZ) / NestDrag.KNOCK)));
+                tell(level, lair, nest, now);
+                return;
+            }
+        }
+    }
+
+    /**
      * {@code player}'s client tells of a stroke at tentacle {@code k} of strand {@code strand} of the nest of cave
      * {@code cave} of the lair told as {@code id}: if it hangs someone (nobody free yet), the player is near and their last stroke counted
      * {@link NestDrag#GAP} ago, it takes the stroke ({@link NestDrag#strike}: shears, a sword or an axe cut fast); the
@@ -1402,7 +1460,8 @@ public final class MainNests {
                 && level.getPlayerByUUID(nest.held) instanceof ServerPlayer p ? p.getId() : -1;
         TremorNestPayload told = new TremorNestPayload(-1_000_000 - lair.id, nest.cave, nest.which, nest.phase, (float) nest.tip,
                 now, rate, legs(nest), nest.cut, nest.cutEnd, nest.cutAt, held, nest.holdAt,
-                nest.drag == null ? -1 : (float) nest.drag.to, nest.hits, nest.freeAt, nest.haulAt, (float) anger(nest, now));
+                nest.drag == null ? -1 : (float) nest.drag.to, nest.hits, nest.freeAt, nest.haulAt, (float) anger(nest, now),
+                nest.swayAt, nest.swayX, nest.swayZ);
         for (ServerPlayer player : level.players()) {
             if (WorldLairs.about(lair, player.getX(), player.getZ(), WorldLairs.STAIN_TRACK)) {
                 PacketDistributor.sendToPlayer(player, told);

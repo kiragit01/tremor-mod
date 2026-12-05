@@ -196,4 +196,31 @@ class NestDragTest {
         }
         assertTrue(left && right, "either way round");
     }
+
+    @Test
+    void aHitSwingsTheHungBodyGentlyFromItsFeetDyingOutInAFewSecondsWithASlightTwist() {
+        assertEquals(0, NestDrag.swing(0, NestDrag.KNOCK), 1e-9, "from rest");
+        double most = 0, at = 0, late = 0;
+        for (int s = 1; s <= 200; s++) {
+            double a = NestDrag.swing(s, NestDrag.KNOCK);
+            if (Math.abs(a) > most) {
+                most = Math.abs(a);
+                at = s;
+            }
+            if (s >= 50) {
+                late = Math.max(late, Math.abs(a));
+            }
+        }
+        assertEquals(NestDrag.SWING, most, 0.3, "a vanilla hit's swing out");
+        assertTrue(at > 5 && at < 12, "out first a little before a quarter swing: " + at);
+        assertTrue(late < 1.2, "under a degree or so some 2.5 s on: " + late);
+        assertTrue(NestDrag.swing(at, 1.0) <= NestDrag.SWING_MOST + 0.3, "a harder hit no further than the most");
+        assertTrue(NestDrag.swing(at, 0.2) < NestDrag.SWING / 2 + 0.3, "a softer one less");
+        assertTrue(NestDrag.swing(NestDrag.SWING_PERIOD * 0.75, NestDrag.KNOCK) < 0, "and back past the middle");
+        double twist = 0;
+        for (int s = 1; s <= 100; s++) {
+            twist = Math.max(twist, Math.abs(NestDrag.twist(s, NestDrag.KNOCK)));
+        }
+        assertTrue(twist > NestDrag.TWIST_HIT - 0.5 && twist <= NestDrag.TWIST_HIT + 0.3, "a slight twist: " + twist);
+    }
 }
