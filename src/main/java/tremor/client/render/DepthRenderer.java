@@ -284,6 +284,8 @@ public final class DepthRenderer {
         }
         double hole = rehearsing ? 0 : mawWidest;
         double vis2 = vis * vis, thick2 = THICK * THICK;
+        deepen(vis);
+        double[] f = pose.f(), up = pose.up(), side = pose.side();
         double reach = DepthEyes.reach();
         int from = Math.max(0, (int) Math.floor(cu - vis)), to = Math.min(DepthBody.LENGTH - 1, (int) Math.ceil(cu + vis));
         if (rehearsing) {
@@ -324,10 +326,12 @@ public final class DepthRenderer {
                         continue;
                     }
                     if (d > fadeFrom) {
-                        // Toward the edge of what is drawn the cell shrinks to nothing (its copies, too, about it), each
-                        // at a pace of its own, so the edge thins out raggedly, never as an even lattice of small cubes.
-                        double in = (vis - d) / Math.max(1e-6, vis - fadeFrom);
-                        out.shrink(x, y, z, smooth(Math.pow(in, Math.pow(2, 2 * DepthLook.unit(i, j, k, 41) - 1))));
+                        // Toward the edge of what is drawn the cell goes into the fog: drawn farther off and as much
+                        // larger, about the camera (its copies too), it looks the same but lies deeper in the fog, past
+                        // it at the edge. Shrunk to nothing there instead, the far cells came in as an even lattice
+                        // of small cubes, seen as the creature loading (the owner, 2026-12-05: «было видно как тварь
+                        // прогружается»), most of all head on.
+                        out.shrink(0, 0, 0, deeper(d, x * f[1] + y * up[1] + z * side[1], 0));
                         shrinking = true;
                     } else if (shrinking) {
                         out.shrink(0, 0, 0, 1);
@@ -449,7 +453,12 @@ public final class DepthRenderer {
         mark = part("skin", mark);
         DepthEyes.solid(out, t);
         mark = part("eye blocks", mark);
-        if (hole > 0 && cu * cu + cv * cv + cw * cw < (vis + 20) * (vis + 20)) {
+        double tip = Math.sqrt(cu * cu + cv * cv + cw * cw);
+        if (hole > 0 && tip < vis + 20) {
+            // The maw goes into the fog with the hide round it, as far off as its tip is: drawn as it was out to 20
+            // blocks past the edge, it came at once before its head did (and on LOW hung in the water without it).
+            double deep = deeper(tip, cu * f[1] - cv * up[1] - cw * side[1], MAW_RADIUS);
+            out.shrink(0, 0, 0, deep);
             // Black within a few blocks: a lit funnel of blocks one could name read as cheap.
             mawInside(out, hole, true);
             // Inside the teeth the whirl turns in the throat as wide as the hole, so it goes on while the teeth alone
@@ -459,11 +468,13 @@ public final class DepthRenderer {
                 // Rising from below: the teeth alone drawn with the fog held back, so the ring is seen coming.
                 buffers.endBatch(RenderType.solid());
                 out = turned(buffers.getBuffer(RenderType.solid()));
+                out.shrink(0, 0, 0, deep);
                 teeth(out, mawOpen, hole, t);
                 risingTeeth(buffers, DepthClient.fog());
             } else {
                 teeth(out, mawOpen, hole, t);
             }
+            out.shrink(0, 0, 0, 1);
         }
         mark = part("maw", mark);
         if (rehearsing) {
@@ -503,9 +514,47 @@ public final class DepthRenderer {
         return t * t * (3 - 2 * t);
     }
 
-    /** This frame's reach of the creature (blocks), and where its far cells begin to shrink toward it (the tail's too). */
+    /** How near the water's surface and the bottom of the world what is drawn farther off may be put (blocks). */
+    private static final double WATER_MARGIN = 6;
+    /**
+     * How much of the view distance what is drawn farther off may be put out to: past it a shader pack's own fog of the
+     * world's edge begins (Complementary's from seven tenths of it), and with it the pack's sky and clouds, which drew
+     * cells put out there bright through the water.
+     */
+    private static final double VIEW_SHARE = 0.68;
+    /** This frame's: how many times its distance farther a cell at the edge of what is drawn is put, and the room. */
+    private static double farther, over, under, room;
+
+    /**
+     * Sets this frame's {@link #deeper}: a cell at the edge of {@code vis} put out to twice the sight past it, but within
+     * {@link #VIEW_SHARE} of the view distance, under the water's surface and over the bottom of the world.
+     */
+    private static void deepen(double vis) {
+        room = VIEW_SHARE * Minecraft.getInstance().options.getEffectiveRenderDistance() * 16;
+        farther = Math.max(0, Math.min(vis + 2 * DepthClient.fog(), room) / Math.max(1, vis) - 1);
+        over = tremor.depth.Depth.SURFACE_Y - WATER_MARGIN - camY;
+        under = camY - WATER_MARGIN;
+    }
+
+    /**
+     * How many times farther off (and as much larger, about the camera) what lies {@code d} blocks off is drawn: as it
+     * is short of where the far cells begin to fade, ever farther toward the edge of what is drawn, and from there on
+     * {@code 1 + farther}; but never so far that, lying {@code rise} blocks over the camera in the world and reaching
+     * {@code size} blocks round that, it would leave the water or the {@link #room}.
+     */
+    private static double deeper(double d, double rise, double size) {
+        double edge = Math.max(0, Math.min(1, (d - fadeFrom) / Math.max(1e-6, reach - fadeFrom)));
+        double most = Math.min(room / Math.max(1, d), rise > 1e-6 ? (over - size) / rise
+                : rise < -1e-6 ? (under - size) / -rise : Double.POSITIVE_INFINITY);
+        return Math.max(1, Math.min(most, 1 + farther * edge * edge));
+    }
+
+    /**
+     * This frame's reach of the creature (blocks), and where its far cells begin to go into the fog toward it (the
+     * tail's loose blocks to shrink).
+     */
     static double reach, fadeFrom = Double.POSITIVE_INFINITY;
-    /** Over how far inside the reach a cell grows from nothing (blocks), at most. */
+    /** Over how far inside the reach a cell comes out of the fog (blocks), at most. */
     private static final double FADE = 16;
     /** How long the reach takes to be let out again after it was pulled in (seconds of the scene). */
     private static final double REACH_EASE = 3;
@@ -515,11 +564,12 @@ public final class DepthRenderer {
 
     /**
      * How far the creature is drawn this frame. In a shader pack's own fog ({@link DepthClient#packFog}), thinner than
-     * ours, twice the visibility, the cells shrinking to nothing over the last {@link #FADE} blocks of it, so it comes
-     * out of the pack's fog with no edge cut. Pulled in to the visibility before the first frame's way is chosen and
-     * wherever its course jumps (to the route, a cut of a film), all beyond the old sight as the scene has it, and let
-     * out again over {@link #REACH_EASE} seconds, the shrinking edge going out with it: so no jump is seen either. The
-     * shrinking never reaches into the old sight. Without a pack (or with our fog over it) as before.
+     * ours, twice the visibility, the cells going into the fog over the last {@link #FADE} blocks of it (drawn farther
+     * off, to twice the sight past the edge, as large as they look there), so it comes out of the pack's fog with no
+     * edge cut. Pulled in to the visibility before the first frame's way is chosen and wherever its course jumps (to
+     * the route, a cut of a film), all beyond the old sight as the scene has it, and let out again over
+     * {@link #REACH_EASE} seconds, the fading edge going out with it: so no jump is seen either. The fading never
+     * reaches into the old sight. Without a pack (or with our fog over it) as before.
      */
     private static double reach(double t) {
         double far = DepthClient.creatureReach(), sight = DepthClient.fog();
@@ -530,7 +580,7 @@ public final class DepthRenderer {
         reachU = cu;
         reachV = cv;
         reachW = cw;
-        if (far < sight) { // the client's cap nearer than one sees: its far cells grow in inside it, never cut off
+        if (far < sight) { // the client's cap nearer than one sees: its far cells fade into fog inside it, no cut
             fadeFrom = Math.max(0, far - FADE);
             return reach = far;
         }
