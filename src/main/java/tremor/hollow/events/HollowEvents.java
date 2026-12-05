@@ -333,6 +333,11 @@ public final class HollowEvents {
     }
 
     private static final java.util.Map<java.util.UUID, Glide> GLIDES = new java.util.HashMap<>();
+
+    /** Whether a test moves {@code player} now (a film's glide, a walk through): the strands across the way let them be. */
+    static boolean driven(ServerPlayer player) {
+        return GLIDES.containsKey(player.getUUID()) || Walkthrough.walking(player);
+    }
     /** A glide goes this far a tick (blocks): a walk. */
     private static final double GLIDE_PACE = 0.21;
 

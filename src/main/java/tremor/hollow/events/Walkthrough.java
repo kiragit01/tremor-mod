@@ -69,6 +69,10 @@ final class Walkthrough {
         return "Walking way " + w + " (" + path.size() + " steps, " + on.size() + " events)";
     }
 
+    static boolean walking(ServerPlayer player) {
+        return WALKING.containsKey(player.getUUID());
+    }
+
     /** One tick of {@code player}'s walk, if any. */
     static void tick(ServerLevel level, ServerPlayer player) {
         Walkthrough walk = WALKING.get(player.getUUID());
@@ -154,12 +158,12 @@ final class Walkthrough {
                     });
                 }
             } else if (part.kind() == HollowPart.TENTACLE && event instanceof Tentacles thicket && thicket.toCut(part)) {
-                // The fewest that open a gap, each struck through as the hand strikes it.
+                // The fewest that open a gap, each torn at its middle as the hand strikes it.
                 for (int k = 0; k < TentacleRules.strikes(false); k++) {
                     doing.add(() -> {
                         if (!part.gone()) {
-                            face(player, part.getBoundingBox().getCenter());
-                            part.skipAttackInteraction(player);
+                            face(player, thicket.at(part, 0.5));
+                            part.cut(player, 0.5);
                         }
                     });
                 }

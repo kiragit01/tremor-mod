@@ -10,6 +10,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -26,7 +27,8 @@ import tremor.core.lair.NestDrag;
  * in a level): a boil at a cord's end ({@link #BUD}), the plug it holds shut ({@link #PLUG}), the cord of an ear that
  * hears ({@link #EAR}: the ear itself is a block), a plate on the floor ({@link #PLATE}), what holds a heart while the
  * boils round it are whole ({@link #HOLD}: nothing of it is drawn), the cord between twin hearts ({@link #TWIN}), a
- * tentacle standing across the way ({@link #TENTACLE}: struck through by the vine's grab's rule, {@link #cut}). What
+ * strand hanging across the way ({@link #TENTACLE}: wounded where struck and torn there by the vine's grab's rule,
+ * {@link #cut}). What
  * it is, of which family of the look, where it lies and what it leads to are told once ({@link #GEOM}); what has
  * happened to it is told as game times ({@link #T0}, {@link #T1}), strokes taken ({@link #HITS}) and a thing it
  * swallows ({@link #ITEM}), from which every client draws it as it stands
@@ -59,17 +61,22 @@ public final class HollowPart extends Entity {
      * plate: the same for their cords ({@code face} the floor under the ear's block, the plate's own face). A plug:
      * {@code cells} ({@code x, y, z} of each open cell of the way's section it shuts), {@code way} (the side the way
      * runs toward), {@code seed}. A hold: {@code heart} (its block), {@code holds} (boils to burst). Twins: the cord's.
-     * A tentacle: {@code c0..c11} (its line, four points of a Bezier from its root to its tip), {@code root, tip} (its
-     * lumps' size there), {@code cut} (how far up it from the root it is cut through, blocks), {@code cx, cy, cz} (that
-     * point), {@code x0..z1} (the box it stops a player with while it stands), {@code way} (the side the way runs
-     * toward), {@code seed}.
+     * A strand across the way: {@code ax..bz} (its two ends in the rock), {@code length} (its own, blocks: more than
+     * the way between its ends, so it sags), {@code size} (its lumps'), {@code x0..z1} (the box it hangs in),
+     * {@code way} (the side the way runs toward), {@code seed}.
      */
     static final EntityDataAccessor<CompoundTag> GEOM = SynchedEntityData.defineId(HollowPart.class,
+            EntityDataSerializers.COMPOUND_TAG);
+    /**
+     * A strand's wounds, {@code w}: where along it (thousandths of its length), how deep, the game time of its last
+     * stroke, three numbers each ({@code tremor.hollow.events.TentacleRules#wound}); torn, it is torn at the one through.
+     */
+    static final EntityDataAccessor<CompoundTag> WOUNDS = SynchedEntityData.defineId(HollowPart.class,
             EntityDataSerializers.COMPOUND_TAG);
     public static final int NEVER = PartRules.NEVER;
     /** A boil has let go of what its cord held (once). */
     private boolean released;
-    /** Each player's last stroke at a tentacle that counted (game time): one in {@link NestDrag#GAP} ticks at the most. */
+    /** Each player's last stroke at a strand that counted (game time): one in {@link NestDrag#GAP} ticks at the most. */
     private static final java.util.Map<java.util.UUID, Long> STRUCK = new java.util.HashMap<>();
 
     public HollowPart(EntityType<? extends HollowPart> type, Level level) {
@@ -89,6 +96,12 @@ public final class HollowPart extends Entity {
         builder.define(T1, NEVER);
         builder.define(ITEM, ItemStack.EMPTY);
         builder.define(GEOM, new CompoundTag());
+        builder.define(WOUNDS, new CompoundTag());
+    }
+
+    /** A strand's wounds ({@link #WOUNDS}). */
+    public int[] wounds() {
+        return entityData.get(WOUNDS).getIntArray("w");
     }
 
     /** Makes it what it is, at {@code at}. */
@@ -181,18 +194,27 @@ public final class HollowPart extends Entity {
     }
 
     /**
-     * A stroke of {@code player} at a tentacle standing across the way (event 10), by the vine's grab's rule
-     * ({@link NestDrag#strike}: shears, a sword or an axe through in three strokes, anything else in eight; one player's
-     * strokes {@link NestDrag#GAP} ticks apart at the closest): it is gashed at its cut and jolts; the stroke that takes it
-     * through cuts it there ({@link #T1}). Heard as a boil's stroke is; the last as the grab's tentacle torn through.
+     * A stroke of {@code player} at a strand across the way (event 10), {@code at} along it (0..1, as their client tells
+     * it: {@code tremor.network.TremorStrandPayload}), by the vine's grab's rule ({@link NestDrag#strike}: shears, a
+     * sword or an axe through in three strokes at one place, anything else in eight; one player's strokes
+     * {@link NestDrag#GAP} ticks apart at the closest): it is wounded there, a wound near by deepened or a new one opened
+     * ({@code TentacleRules#wound}: the owner, 2026-12-05: «чтоб любая его часть могла порваться, типа прям динамически
+     * как у шва, и причем типа чтоб чел мог начинать рубить в разных местах на пофиг»); the stroke that takes a wound
+     * through tears the strand there ({@link #T1}). The tool wears as on a mob. Heard as a boil's stroke is; the last
+     * as the grab's tentacle torn through.
      */
-    public void cut(Player player) {
-        if (kind() != TENTACLE || gone() || player.isSpectator() || !(level() instanceof ServerLevel level)) {
+    public void cut(Player player, double at) {
+        if (kind() != TENTACLE || gone() || player.isSpectator() || !player.isAlive() || !(at >= 0 && at <= 1)
+                || !(level() instanceof ServerLevel level)) {
             return;
         }
+        CompoundTag geom = geom();
+        // Where it lands, about: on the way between its ends (it sags and gives a little off that).
+        Vec3 hit = new Vec3(Mth.lerp(at, geom.getDouble("ax"), geom.getDouble("bx")), Mth.lerp(at, geom.getDouble("ay"),
+                geom.getDouble("by")) - 0.1, Mth.lerp(at, geom.getDouble("az"), geom.getDouble("bz")));
         long now = level.getGameTime();
         Long last = STRUCK.get(player.getUUID());
-        if (last != null && now >= last && now < last + NestDrag.GAP) {
+        if (last != null && now >= last && now < last + NestDrag.GAP || player.getEyePosition().distanceToSqr(hit) > REACH * REACH) {
             return;
         }
         STRUCK.put(player.getUUID(), now);
@@ -200,18 +222,17 @@ public final class HollowPart extends Entity {
         // As tremor.lair.MainNests#strike tells a tool from a hand.
         boolean tool = hand.is(net.neoforged.neoforge.common.Tags.Items.TOOLS_SHEAR)
                 || hand.is(net.minecraft.tags.ItemTags.SWORDS) || hand.is(net.minecraft.tags.ItemTags.AXES);
-        int hits = NestDrag.strike(hits(), tool);
-        entityData.set(HITS, hits);
+        tremor.item.ToolWear.strike(player); // read before: a blade worn out by this stroke still cuts
+        int[] wounds = tremor.hollow.events.TentacleRules.wound(wounds(), at, tool, (int) now, geom.getDouble("length"));
+        CompoundTag told = new CompoundTag();
+        told.putIntArray("w", wounds);
+        entityData.set(WOUNDS, told);
+        entityData.set(HITS, hits() + 1);
         entityData.set(T0, (int) now);
-        boolean through = hits >= NestDrag.THROUGH;
-        CompoundTag geom = geom();
-        // Bits of flesh fly where the stroke landed, from in the tentacle (not off its box's face, into the eyes); the
-        // last one tears it through at its cut.
-        AABB box = getBoundingBox();
-        Vec3 eye = player.getEyePosition(), hit = box.clip(eye, eye.add(player.getViewVector(1).scale(8))).orElse(box.getCenter());
-        hit = new Vec3((hit.x + box.getCenter().x) / 2, hit.y, (hit.z + box.getCenter().z) / 2);
-        if (through) {
-            hit = new Vec3(geom.getDouble("cx"), geom.getDouble("cy"), geom.getDouble("cz"));
+        boolean through = tremor.hollow.events.TentacleRules.torn(wounds) >= 0;
+        int deep = 0;
+        for (int w = 0; w + 2 < wounds.length; w += 3) {
+            deep = wounds[w + 2] == (int) now ? wounds[w + 1] : deep;
         }
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, TremorBlocks.LAIR_VEIN.get().defaultBlockState()),
                 hit.x, hit.y, hit.z, through ? 20 : 5, 0.08, 0.1, 0.08, 0.05);
@@ -220,12 +241,16 @@ public final class HollowPart extends Entity {
             level.playSound(null, hit.x, hit.y, hit.z, tremor.sound.TremorSounds.GRIP_TEAR.get(), SoundSource.HOSTILE, 1.0f, 0.8f);
         } else {
             level.playSound(null, hit.x, hit.y, hit.z, SoundEvents.SCULK_BLOCK_HIT, SoundSource.HOSTILE, 0.8f,
-                    0.9f + 0.4f * hits / NestDrag.THROUGH);
+                    0.9f + 0.4f * deep / NestDrag.THROUGH);
         }
-        tremor.Tremor.LOGGER.info("Hollow parts: {} strikes the tentacle at {} with {}: {} of {}{}",
-                player.getGameProfile().getName(), String.format(java.util.Locale.ROOT, "%.1f %.1f %.1f", getX(), getY(),
-                        getZ()), tool ? hand.getItem() : "a bare hand", hits, NestDrag.THROUGH, through ? ", cut through" : "");
+        tremor.Tremor.LOGGER.info("Hollow parts: {} strikes the strand at {} at {} along it with {}: that wound {} of {}, {} wounds{}",
+                player.getGameProfile().getName(), String.format(java.util.Locale.ROOT, "%.1f %.1f %.1f", hit.x, hit.y, hit.z),
+                String.format(java.util.Locale.ROOT, "%.2f", at), tool ? hand.getItem() : "a bare hand", deep, NestDrag.THROUGH,
+                wounds.length / 3, through ? ", torn there" : "");
     }
+
+    /** A stroke at a strand lands within this far of the striker's eyes (blocks: a hand's reach, the strand's sag and give). */
+    private static final double REACH = 5;
 
     /** A knot bursts by itself (a signal came to it): as the last stroke, with nobody striking. */
     public void burst() {
@@ -351,6 +376,7 @@ public final class HollowPart extends Entity {
         entityData.set(HITS, 0);
         entityData.set(T0, NEVER);
         entityData.set(T1, NEVER);
+        entityData.set(WOUNDS, new CompoundTag());
         released = false;
     }
 
@@ -417,18 +443,19 @@ public final class HollowPart extends Entity {
     }
 
     /**
-     * A boil is struck while it is whole (a knot is not: it bursts by itself), a tentacle while it stands; a plug is in
-     * the way until it has withered open, a tentacle until it is cut through.
+     * A boil is struck while it is whole (a knot is not: it bursts by itself); a plug is in the way until it has
+     * withered open. A strand across the way is neither to the game: each client finds its own player's strokes at it
+     * and holds its own player back by it ({@code tremor.client.hollow.parts.TentacleLooks}).
      */
     @Override
     public boolean isPickable() {
-        return kind() == BUD && !gone() && !geom().getBoolean("self") || kind() == TENTACLE && !gone();
+        return kind() == BUD && !gone() && !geom().getBoolean("self");
     }
 
     @Override
     public boolean canBeCollidedWith() {
         return kind() == PLUG ? !(openTicks(level().getGameTime()) > PartRules.PLUG_PASS)
-                : kind() == TENTACLE ? !gone() : kind() == BUD && !gone() && !geom().getBoolean("soft");
+                : kind() == BUD && !gone() && !geom().getBoolean("soft");
     }
 
     @Override
@@ -437,11 +464,7 @@ public final class HollowPart extends Entity {
             if (isPickable()) {
                 tremor.item.ToolWear.strike(player); // wears as on a mob
             }
-            if (kind() == TENTACLE) {
-                cut(player);
-            } else {
-                strike();
-            }
+            strike();
         }
         return true;
     }

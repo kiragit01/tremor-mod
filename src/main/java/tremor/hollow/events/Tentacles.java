@@ -16,28 +16,33 @@ import tremor.hollow.parts.HollowPart;
 import tremor.hollow.parts.HollowParts;
 
 /**
- * Event 10, tentacles across the way (the owner, 2026-12-04: «давай сделай что в изнанке надо будет разрубать кучу
- * щупалец которые по пути к узлу будут стоять типа просто несколько щупалец которые стоят на пути к узлу и не дают пройти
- * как и все остальные элементы»): four to seven tentacles of flesh stand across a tunnel of the way to the node, from
- * its floor, its roof and its walls, close enough that nobody gets between them or round them ({@link TentacleRules});
- * each is struck through as the vine's grab's are (shears, a sword or an axe in three strikes, anything else in eight:
- * {@link HollowPart#cut}), comes apart at the cut, its piece falling limp, drying and dying away and its stump staying
- * (drawn by {@code tremor.client.hollow.parts.TentacleLooks}); once enough are cut for a player to fit through, the way
- * is open. As with the overgrown passage, nothing grows back and it waits as long as the player does; it goes with the
- * level. Each tentacle is a part ({@link HollowPart#TENTACLE}). Server thread.
+ * Event 10, the strands across the way (the owner, 2026-12-04: «в изнанке надо будет разрубать кучу щупалец которые по
+ * пути к узлу будут стоять»; 2026-12-05, of the first take: «я думал чтоб эти жгуты прям наискосок и может свисали
+ * слегка и чел бы их рубил и он типа на стенах бы свисали регдолом»): four to eight strands of flesh hang across a
+ * tunnel of the way to the node, each a rope from one face of the rock to another, aslant and sagging
+ * ({@link TentacleRules}, {@link StrandRope}); a body pulls them taut and they hold it back (each client its own
+ * player: {@code tremor.client.hollow.parts.TentacleLooks}; here only {@link #hold}); each is wounded where it is
+ * struck and torn where a wound has had its strokes ({@link HollowPart#cut}: the grab's rule), its halves left hanging
+ * from their ends; once those left whole leave room for a player, the way is open. Nothing grows back and it waits as
+ * long as the player does; it goes with the level. Each strand is a part ({@link HollowPart#TENTACLE}). Server thread.
  */
 final class Tentacles extends Placed {
     /** It is first seen this many steps of its way before it (the fog's reach), and passed this many after. */
     static final int BEFORE = 3, AFTER = 3;
 
     private final List<HollowPart> stands = new ArrayList<>();
-    /** The section it stands across ({@link TentacleRules#layout}'s), its tentacles there, the fewest to cut (a mask). */
+    /** The section it hangs across ({@link TentacleRules#layout}'s), its strands there, the fewest to tear (a mask). */
     private boolean[][] open;
     private int lo, bottom, fewest, cuts;
-    private List<TentacleRules.Stand> layout = List.of();
-    /** How many are cut through so far, and whether that let a player through. */
+    private List<TentacleRules.Strand> layout = List.of();
+    /** How many are torn so far, and whether that let a player through. */
     private int cutSeen;
     private boolean opened;
+    /** The section's cell and the way's heading there; each strand's side of the player ({@link #hold}); where they last stood rightly. */
+    private BlockPos cell;
+    private Direction heading;
+    private int[] side = new int[0];
+    private Vec3 good;
 
     private Tentacles() {
         super(EventKind.TENTACLES);
@@ -78,7 +83,7 @@ final class Tentacles extends Placed {
             TentacleRules.Thicket thicket = TentacleRules.layout(open, lo, bottom, seed,
                     TentacleRules.forcedCuts == null ? 0 : TentacleRules.forcedCuts);
             if (thicket == null) {
-                ways.miss("no tentacles that bar it and open");
+                ways.miss("no strands that bar it and open");
                 continue;
             }
             Tentacles event = new Tentacles();
@@ -105,78 +110,68 @@ final class Tentacles extends Placed {
                 cell.getZ() + 0.5 + u * aside.getStepZ() + s * heading.getStepZ());
     }
 
-    /** Lays its tentacles, one part each, and the points the films face. */
+    /** Lays its strands, one part each, and the points the films face. */
     private void lay(ServerLevel level, BlockPos cell, Direction heading, int[] cells, boolean[][] open, int lo, int bottom,
                      TentacleRules.Thicket thicket, long seed) {
         this.open = open;
         this.lo = lo;
         this.bottom = bottom;
-        layout = thicket.stands();
+        layout = thicket.strands();
         fewest = thicket.fewest();
         cuts = thicket.cuts();
+        this.cell = cell;
+        this.heading = heading;
+        side = new int[layout.size()];
         int strike = answerStep - 1; // where a player strikes them from
         List<Integer> first = new ArrayList<>();
-        List<double[]> curves = new ArrayList<>();
         for (int k = 0; k < layout.size(); k++) {
-            TentacleRules.Stand st = layout.get(k);
-            double[] curve = new double[12];
-            for (int p = 0; p < 4; p++) {
-                Vec3 at = world(cell, heading, st.curve()[3 * p], st.curve()[3 * p + 1], st.curve()[3 * p + 2]);
-                curve[3 * p] = at.x;
-                curve[3 * p + 1] = at.y;
-                curve[3 * p + 2] = at.z;
+            TentacleRules.Strand st = layout.get(k);
+            Vec3 a = world(cell, heading, st.a()[0], st.a()[1], st.a()[2]), b = world(cell, heading, st.b()[0], st.b()[1], st.b()[2]);
+            Vec3 middle = at(st, 0.5);
+            double x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y), z0 = Math.min(a.z, b.z);
+            double x1 = Math.max(a.x, b.x), y1 = Math.max(a.y, b.y), z1 = Math.max(a.z, b.z);
+            for (int p = 0; p < st.line().length; p += 3) {
+                y0 = Math.min(y0, st.line()[p + 1]);
             }
-            double[] cut = new double[3], middle = new double[3];
-            TentacleRules.point(curve, TentacleRules.at(TentacleRules.lengths(curve, 32), st.cut()), cut);
-            TentacleRules.point(curve, 0.5, middle);
-            Vec3 a = world(cell, heading, st.u0(), st.v0(), -TentacleRules.SLAB);
-            Vec3 b = world(cell, heading, st.u1(), st.v1(), TentacleRules.SLAB);
             CompoundTag geom = new CompoundTag();
-            for (int j = 0; j < 12; j++) {
-                geom.putDouble("c" + j, curve[j]);
-            }
-            geom.putDouble("root", st.root());
-            geom.putDouble("tip", st.tip());
-            geom.putDouble("cut", st.cut());
-            geom.putDouble("cx", cut[0]);
-            geom.putDouble("cy", cut[1]);
-            geom.putDouble("cz", cut[2]);
-            geom.putDouble("x0", Math.min(a.x, b.x));
-            geom.putDouble("y0", Math.min(a.y, b.y));
-            geom.putDouble("z0", Math.min(a.z, b.z));
-            geom.putDouble("x1", Math.max(a.x, b.x));
-            geom.putDouble("y1", Math.max(a.y, b.y));
-            geom.putDouble("z1", Math.max(a.z, b.z));
+            geom.putDouble("ax", a.x);
+            geom.putDouble("ay", a.y);
+            geom.putDouble("az", a.z);
+            geom.putDouble("bx", b.x);
+            geom.putDouble("by", b.y);
+            geom.putDouble("bz", b.z);
+            geom.putDouble("length", st.length());
+            geom.putDouble("size", st.size());
+            geom.putDouble("x0", x0);
+            geom.putDouble("y0", y0);
+            geom.putDouble("z0", z0);
+            geom.putDouble("x1", x1);
+            geom.putDouble("y1", y1);
+            geom.putDouble("z1", z1);
             geom.putInt("way", heading.get3DDataValue());
             geom.putLong("seed", seed * 31 + k);
-            stands.add(add(level, HollowPart.TENTACLE, FLESH, geom, new Vec3(middle[0], middle[1], middle[2])));
-            curves.add(curve);
-            // What a film strikes: the middle of it (a stroke counts anywhere on it; its cut is low, near the root).
-            points.put("t" + (k + 1), new Vec3(middle[0], middle[1], middle[2]));
+            stands.add(add(level, HollowPart.TENTACLE, FLESH, geom, middle));
+            points.put("t" + (k + 1), middle);
             steps.put("t" + (k + 1), strike);
             if ((cuts >> k & 1) != 0) {
                 first.add(k);
             }
         }
-        // The fewest to cut, for a film: left to right as one coming sees them, each where nothing still standing
-        // covers it from the eyes of one at the step before them (else a stroke lands on the one in front).
-        first.sort(Comparator.comparingDouble(k -> (layout.get(k).u0() + layout.get(k).u1()) / 2));
-        Vec3 eye = Vec3.atBottomCenterOf(path.get(Math.max(0, strike))).add(0, Ways.EYE, 0);
-        List<Integer> cut = new ArrayList<>();
-        for (int n = 0, all = first.size(); n < all; n++) {
-            int pick = first.get(0);
-            Vec3 aim = null;
-            for (int k : first) {
-                aim = clear(eye, k, curves.get(k), cut);
-                if (aim != null) {
-                    pick = k;
-                    break;
-                }
+        // The fewest to tear, for a film: left to right as one coming sees them, each struck where no other strand
+        // still whole hangs before it (cut<n>), and at two more places along it, a third and two thirds (cut<n>a, b).
+        first.sort(Comparator.comparingDouble(k -> (layout.get(k).a()[0] + layout.get(k).b()[0]) / 2));
+        int torn = 0;
+        for (int n = 0; n < first.size(); n++) {
+            int k = first.get(n);
+            TentacleRules.Strand st = layout.get(k);
+            double clear = TentacleRules.clear(layout, k, torn);
+            points.put("cut" + (n + 1), at(st, clear));
+            points.put("cut" + (n + 1) + "a", at(st, clear < 0.5 ? clear : clear - 0.3));
+            points.put("cut" + (n + 1) + "b", at(st, clear < 0.5 ? clear + 0.3 : clear));
+            for (String name : new String[]{"", "a", "b"}) {
+                steps.put("cut" + (n + 1) + name, strike);
             }
-            first.remove(Integer.valueOf(pick));
-            cut.add(pick);
-            points.put("cut" + (n + 1), aim != null ? aim : points.get("t" + (pick + 1)));
-            steps.put("cut" + (n + 1), strike);
+            torn |= 1 << k;
         }
         double middleU = lo + (open.length - 1) / 2.0;
         answer = world(cell, heading, middleU, bottom + 1.0, 0);
@@ -184,47 +179,83 @@ final class Tentacles extends Placed {
         points.put("gap", world(cell, heading, thicket.gapU(), thicket.gapV() + 0.9, 0));
         steps.put("gap", strike);
         // A film's walk through it: stood square in front of the gap, then on straight along the way.
-        points.put("front", world(cell, heading, thicket.gapU(), thicket.gapV(), -1));
+        points.put("front", world(cell, heading, thicket.gapU(), thicket.gapV(), -1.2));
         points.put("beyond", world(cell, heading, thicket.gapU(), thicket.gapV() + 1.5, 4));
+        // And into them whole: from the middle of the way a step before them.
+        points.put("lean", world(cell, heading, middleU, cell.getY(), -1.6));
+        points.put("into", world(cell, heading, middleU, cell.getY() + 1.4, 4));
         int past = Math.min(path.size() - 1, answerStep + AFTER);
         points.put("past", Vec3.atBottomCenterOf(path.get(past)).add(0, 1.4, 0));
         steps.put("past", past);
-        for (int c = 0; c + 2 < cells.length; c += 3) { // no moving wall takes or leaves the rock they grow out of
-            for (Direction side : Direction.values()) {
-                held.add(BlockPos.asLong(cells[c] + side.getStepX(), cells[c + 1] + side.getStepY(), cells[c + 2] + side.getStepZ()));
+        for (int c = 0; c + 2 < cells.length; c += 3) { // no moving wall takes or leaves the rock they hang from
+            for (Direction dir : Direction.values()) {
+                held.add(BlockPos.asLong(cells[c] + dir.getStepX(), cells[c + 1] + dir.getStepY(), cells[c + 2] + dir.getStepZ()));
             }
         }
-        where = String.format(Locale.ROOT, "%d tentacles across %s at %s (a section %d by %d), %d to cut through for a gap "
+        where = String.format(Locale.ROOT, "%d strands across %s at %s (a section %d by %d), %d to tear for a gap "
                         + "%.1f across", layout.size(), heading.getName(), text(cell), open.length, open[0].length, fewest,
                 thicket.gapU());
     }
 
+    /** The place {@code t} (0..1) along strand {@code st} as it hangs at rest, in the world. */
+    private Vec3 at(TentacleRules.Strand st, double t) {
+        int i = 3 * (int) Math.round(Math.max(0, Math.min(1, t)) * (st.line().length / 3 - 1));
+        return world(cell, heading, st.line()[i], st.line()[i + 1], st.line()[i + 2]);
+    }
+
+    /** The place {@code t} (0..1) along the strand {@code part} as it hangs at rest; null if it is none of these. */
+    Vec3 at(HollowPart part, double t) {
+        int k = stands.indexOf(part);
+        return k < 0 ? null : at(layout.get(k), t);
+    }
+
     /**
-     * A point of tentacle {@code k} (its line {@code curve}) within a stroke's reach of {@code eye} that no other tentacle
-     * standing (all but those in {@code cut}) covers from there; null if there is none.
+     * Nobody walks through a strand left whole. A player's own client holds them back as the strands they pull taut
+     * let them no further; the server only watches: a strand whose line crosses the player's body, seen along the way,
+     * is before them or behind them, as it was when it first crossed it, and stays so while it crosses it; a body that
+     * has gone on past such a strand farther than the strand can be pulled has walked through it (a modified client,
+     * or one that never got the strands), and is put back where it last stood rightly: its place only, never its
+     * look. One moved by a test (a glide, a walk through) or over more than a block and a half in a tick is left be.
      */
-    private Vec3 clear(Vec3 eye, int k, double[] curve, List<Integer> cut) {
-        double[] p = new double[3];
-        for (double t : new double[]{0.5, 0.4, 0.6, 0.3, 0.7, 0.25, 0.75, 0.2, 0.8, 0.15, 0.85}) {
-            TentacleRules.point(curve, t, p);
-            Vec3 at = new Vec3(p[0], p[1], p[2]), far = eye.add(at.subtract(eye).scale(1.3));
-            var own = stands.get(k).getBoundingBox().clip(eye, far);
-            if (own.isEmpty() || own.get().distanceTo(eye) > 2.9) {
-                continue;
-            }
-            boolean covered = false;
-            for (int o = 0; o < stands.size() && !covered; o++) {
-                if (o != k && !cut.contains(o)) {
-                    var other = stands.get(o).getBoundingBox().clip(eye, far);
-                    // Their boxes share one slab and overlap a little: one entered as near is as good as in front.
-                    covered = other.isPresent() && other.get().distanceTo(eye) < own.get().distanceTo(eye) + 0.02;
+    private void hold(ServerPlayer player) {
+        Direction aside = heading.getClockWise();
+        double x = player.getX() - cell.getX() - 0.5, z = player.getZ() - cell.getZ() - 0.5;
+        double pu = x * aside.getStepX() + z * aside.getStepZ(), ps = x * heading.getStepX() + z * heading.getStepZ();
+        double py = player.getY(), top = py + player.getBbHeight(), half = player.getBbWidth() / 2;
+        if (player.isSpectator() || player.noPhysics || Math.abs(ps) > 4 || HollowEvents.driven(player)
+                || good != null && good.distanceToSqr(player.position()) > 1.5 * 1.5) {
+            java.util.Arrays.fill(side, 0);
+            good = player.position();
+            return;
+        }
+        boolean through = false;
+        for (int k = 0; k < layout.size(); k++) {
+            TentacleRules.Strand st = layout.get(k);
+            double reach = st.reach(), sum = 0;
+            int crossing = 0;
+            for (int p = 0; p < st.line().length && !stands.get(k).gone(); p += 3) {
+                if (Math.abs(st.line()[p] - pu) < half + reach && st.line()[p + 1] > py - reach && st.line()[p + 1] < top + reach) {
+                    sum += st.line()[p + 2];
+                    crossing++;
                 }
             }
-            if (!covered) {
-                return at;
+            if (crossing == 0) {
+                side[k] = 0;
+                continue;
             }
+            double past = ps - sum / crossing;
+            if (side[k] == 0) {
+                side[k] = past < 0 ? -1 : 1;
+            }
+            through |= past * side[k] < -(half + st.give() + 0.25);
         }
-        return null;
+        if (!through) {
+            good = player.position();
+        } else if (good != null) {
+            Tremor.LOGGER.info("Hollow events: tentacles: {} went through a strand left whole, put back", player.getGameProfile().getName());
+            player.teleportTo(player.serverLevel(), good.x, good.y, good.z, java.util.Set.of(
+                    net.minecraft.world.entity.RelativeMovement.X_ROT, net.minecraft.world.entity.RelativeMovement.Y_ROT), 0, 0);
+        }
     }
 
     /** Whether {@code part} is one of the fewest to cut through for a gap (a test's walk cuts those). */
@@ -240,6 +271,7 @@ final class Tentacles extends Placed {
 
     @Override
     void tick(ServerLevel level, ServerPlayer player, long now) {
+        hold(player);
         int cut = 0, standing = 0;
         for (int k = 0; k < stands.size(); k++) {
             if (stands.get(k).gone()) {
@@ -252,14 +284,14 @@ final class Tentacles extends Placed {
             cutSeen = cut;
             boolean was = opened;
             opened = TentacleRules.passes(open, lo, bottom, layout, standing);
-            Tremor.LOGGER.info("Hollow events: tentacles: {} of {} cut through{}", cut, stands.size(),
+            Tremor.LOGGER.info("Hollow events: tentacles: {} of {} torn{}", cut, stands.size(),
                     opened ? was ? ", open" : ", the way is open" : ", still shut");
         }
     }
 
     @Override
     String describe() {
-        return super.describe() + String.format(Locale.ROOT, " (%d of %d cut through, %s)", cutSeen, stands.size(),
+        return super.describe() + String.format(Locale.ROOT, " (%d of %d torn, %s)", cutSeen, stands.size(),
                 opened ? "open" : "shut");
     }
 }

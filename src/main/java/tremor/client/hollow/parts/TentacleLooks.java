@@ -9,6 +9,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.block.model.BakedQuad;
@@ -19,57 +20,79 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import tremor.block.LairVeinBlock;
 import tremor.block.TremorBlocks;
 import tremor.core.lair.NestDrag;
+import tremor.hollow.events.StrandRope;
 import tremor.hollow.events.TentacleRules;
 import tremor.hollow.parts.HollowPart;
 
 /**
- * The tentacles standing across the way (event 10, {@code tremor.hollow.events.Tentacles}), drawn as the vine's grab
- * draws its own ({@code tremor.client.lair.NestHold}): lumps of flesh along each one's line, each a real block in a
- * free pose keeping its cube's shape, smaller to the tip, swaying slowly, more toward the tip, each its own way and
- * pace; in the hollow's flesh as its grip's tentacles are ({@link EventLooks}). Struck, a gash at its cut narrows and
- * darkens and the lumps there jolt (the grab's); struck through, the piece past the cut goes limp, falls, dries and
- * dies away from the cut ({@link Piece}), its stump staying. Every client draws the same from the server's numbers: the
- * piece is stepped a tick at a time from the moment of the cut. Render thread.
+ * The strands across the way (event 10, {@code tremor.hollow.events.Tentacles}; the owner, 2026-12-05: «я думал чтоб эти
+ * жгуты прям наискосок и может свисали слегка и чел бы их рубил и он типа на стенах бы свисали регдолом»), on this
+ * client: each a rope ({@link StrandRope}) hung between its two ends in the rock and stepped a tick at a time here,
+ * drawn as the vine's grab draws its tentacles ({@code tremor.client.lair.NestHold}): lumps of flesh along it, each a
+ * real block in a free pose keeping its cube's shape, in the hollow's flesh as its grip's tentacles are
+ * ({@link EventLooks}). It sags, and sways slowly. A body walking into it pushes its points before it and so pulls it
+ * taut; the tauter, the harder it pushes this client's own player back, until it lets them no further ({@link #hold}:
+ * «игрок... мог бы их своим телом натягивать слегка проступая вперед, но так как жгут динамически из-за него натянут
+ * он не дает дальше его натянуть типа опять же как выталкивание из мобов»); let go, it hangs a little longer than
+ * before. A stroke is found on the strand itself, where the crosshair rests on it ({@link #aim}), and told to the
+ * server; it dents the strand there, the dent running along it and dying down, and the wound it leaves narrows,
+ * darkens and stretches the strand at that place ({@link #loosen}); torn there, its two halves swing from their own
+ * ends and stay hanging, drying. Nothing here is the server's but the wounds and the tear. Main thread (the steps) and
+ * render thread (the drawing): one thread on a client.
  */
-final class TentacleLooks {
-    /** Lumps this share of their size apart along the line (the grab's coil's gap). */
+public final class TentacleLooks {
+    /** Lumps this share of their size apart along the strand (the grab's coil's gap). */
     private static final double GAP = 0.55;
-    /** The gash reaches this far either way of the cut (blocks), narrowing what it reaches by this share at the most. */
-    private static final double GASH = 0.28, NARROW = 0.45;
+    /** A wound reaches this far either way along the strand (blocks), narrowing the lumps it reaches by this share at the most. */
+    private static final double GASH = 0.22, NARROW = 0.5;
+    /** A stroke knocks the strand's points at it on this fast (blocks a tick), those within about this far along it (blocks). */
+    private static final double DENT = 0.22, DENT_WIDE = 0.28;
+    /** It sways as if pushed this much a tick (blocks a tick each tick), slowly, each its own way and pace. */
+    private static final double SWAY = 0.008;
+    /** Pulled as taut as it goes ({@link TentacleRules#STRETCH}) it pushes its player back this fast a tick for each of its two sides. */
+    private static final double PULL = 0.3;
+    /** Strands within this far of this client's player are stepped (blocks). */
+    private static final double NEAR = 24;
     /**
-     * A stroke jolts the lumps at the gash this far (blocks), dying down over this long (ticks): the grab's; and the whole
-     * tentacle shudders, its tip this far, so a stroke anywhere on it shows.
+     * A point on a block is kept out of it by this share of a lump's size and loses this share of its speed along a
+     * floor. Torn, a strand's halves dry after {@link #SETTLE} ticks over {@link #DRY}, this far toward {@link #DEAD},
+     * shrinking by {@link #SHRINK}; its lumps within {@link #FRAY} blocks of the tear are smaller, the nearer the more.
      */
-    private static final double JOLT = 0.08, JOLT_TICKS = 6, SHUDDER = 0.06;
-    /** The piece cut off is pushed on along the way this fast at its far end (blocks a tick), away from who cut it. */
-    private static final double PUSH = 0.06;
-    /**
-     * The piece cut off, as the grab's ({@code NestHold}'s Rope, its numbers copied): falling this much faster a tick
-     * (blocks), keeping this share of its speed, losing this share of it rubbing along a floor, held to itself in so many
-     * passes a tick, kept out of the blocks by this share of a lump's size. Lying, it dries after {@link #SETTLE} ticks
-     * over {@link #DRY}, shrinking by {@link #SHRINK} and darkening toward {@link #DEAD}, then dies away from the cut
-     * over {@link #DIE_SPREAD} ticks, each lump over {@link #DIE_OVER}.
-     */
-    private static final double WEIGHT = 0.05, KEEP = 0.96, RUB = 0.45, HALF = 0.7, SHRINK = 0.15, DIE_SPREAD = 8, DIE_OVER = 5;
-    private static final int PASSES = 12, SETTLE = 24, DRY = 30;
+    private static final double RUB = 0.45, HALF = 0.7, DRIES = 0.55, SHRINK = 0.1, FRAY = 0.3;
+    private static final int SETTLE = 30, DRY = 60;
     private static final float[] DEAD = {0.5F, 0.42F, 0.38F};
-    /** The piece is gone this long after the cut (ticks). */
-    private static final int GONE = SETTLE + DRY + (int) (DIE_SPREAD + DIE_OVER) + 1;
 
     private static final PoseStack POSE = new PoseStack();
     private static final RandomSource RANDOM = RandomSource.create(42);
     private static BlockState flesh, dim, dark;
     /** Each flesh's cube, its faces by side (6: those facing no side), asked of its model once. */
     private static final java.util.Map<BlockState, List<List<BakedQuad>>> FACES = new java.util.HashMap<>();
+    /** The bodies near this tick, the strand being stepped and its level ({@link #out}). */
+    private static final List<Player> BODIES = new ArrayList<>();
+    private static Kept stepping;
+    private static ClientLevel steppingLevel;
+    private static LocalPlayer own;
+    private static final BlockPos.MutableBlockPos CELL = new BlockPos.MutableBlockPos();
+    /** The last game time the attack key was up at a tick's end, and that of the last stroke (a click is one stroke). */
+    private static long upAt, blowAt = -1;
+    /** What the steps cost: nanoseconds, strands stepped and ticks, told in the log now and then. */
+    private static long stepNanos, stepped, stepTicks;
 
     private TentacleLooks() {
     }
@@ -77,23 +100,370 @@ final class TentacleLooks {
     /** Out of the world: the cubes asked of the models go (a resource pack may change them). */
     static void forget() {
         FACES.clear();
+        BODIES.clear();
+        stepping = null;
+        steppingLevel = null;
+        own = null;
     }
 
-    /** A tentacle's lumps at rest, worked out once from its telling, and the piece cut off it once it is cut. */
+    /** A strand on this client: its rope, its lumps, what of the server's telling it has taken in. */
     static final class Kept {
-        /** Each lump {x, y, z on its line, its size, yaw, tilt, spin, which flesh (0..1), how far along (blocks)}. */
+        StrandRope rope;
+        double length, size;
+        /** Each lump {its place along the rope's points, its size, yaw, tilt, spin, which flesh (0..1), how far along (blocks)}. */
         final List<double[]> lumps = new ArrayList<>();
-        /** Its length and where it is cut (blocks along), the first lump past the cut. */
-        double length, cut;
-        int past;
-        /** The way the way runs (the piece falls on along it), and the two ways it sways: along the way and across it. */
-        Vec3 way, across;
-        /** Its sway's paces (ticks a swing) and moments, by its seed. */
-        double pace1, pace2, phase1, phase2, joltPhase;
-        Piece piece;
+        /** Each lump's way along the rope as it hung at first: its cube turns as the rope turns from it. */
+        Vector3f[] along;
+        /** The wounds taken in; the game time it was stepped up to and that of its tear. */
+        int[] wounds = new int[0];
+        long tick = Long.MIN_VALUE, tornTick;
+        /** How much longer it has been pulled for good, and the tautest of the pull it is in. */
+        double loose, peak;
+        /** Its sway's paces (ticks a swing), moments and ways, by its seed. */
+        double pace1, pace2, phase1, phase2, swayX, swayZ;
+        /** The points this client's player pushed this tick. */
+        boolean[] touch;
     }
 
-    /** {@code part}'s tentacle at {@code now}: its lumps standing (all of it, or its stump once cut) and the piece cut off. Quads. */
+    private static Kept kept(CompoundTag geom) {
+        Kept kept = new Kept();
+        kept.length = geom.getDouble("length");
+        kept.size = geom.getDouble("size");
+        kept.rope = new StrandRope(new double[]{geom.getDouble("ax"), geom.getDouble("ay"), geom.getDouble("az")},
+                new double[]{geom.getDouble("bx"), geom.getDouble("by"), geom.getDouble("bz")}, kept.length);
+        kept.touch = new boolean[kept.rope.n];
+        Random random = new Random(geom.getLong("seed"));
+        double[] p = new double[3], q = new double[3];
+        List<Vector3f> along = new ArrayList<>();
+        for (double s = 0; s <= kept.length; ) {
+            double u = s / Math.max(1e-6, kept.length), f = u * (kept.rope.n - 1);
+            // Thicker by its ends in the rock, each lump its own size.
+            double size = kept.size * (1 + 0.25 * sq(2 * u - 1)) * (1 - TentacleRules.SPREAD + 2 * TentacleRules.SPREAD * random.nextDouble());
+            kept.lumps.add(new double[]{f, size, random.nextFloat() * 6.283, (random.nextFloat() - 0.5) * 0.7,
+                    random.nextFloat() * 6.283, random.nextDouble(), s});
+            kept.rope.point(f - 0.5, 1, p);
+            kept.rope.point(f + 0.5, 1, q);
+            Vector3f way = new Vector3f((float) (q[0] - p[0]), (float) (q[1] - p[1]), (float) (q[2] - p[2]));
+            along.add(way.lengthSquared() < 1e-10F ? new Vector3f(0, 1, 0) : way.normalize());
+            s += GAP * size;
+        }
+        kept.along = along.toArray(new Vector3f[0]);
+        kept.pace1 = 70 + 50 * random.nextDouble();
+        kept.pace2 = kept.pace1 * (1.3 + 0.3 * random.nextDouble());
+        kept.phase1 = random.nextDouble();
+        kept.phase2 = random.nextDouble();
+        double turn = 6.283 * random.nextDouble();
+        kept.swayX = Math.cos(turn);
+        kept.swayZ = Math.sin(turn);
+        return kept;
+    }
+
+    /**
+     * {@code part}'s strand as the server tells it at {@code now}: made if there is none ({@code kept} null) or it is
+     * whole again (a film's); each new stroke dents it and its wound stretches it; torn, it comes apart there (one torn
+     * before this client saw it hangs settled at once).
+     */
+    private static Kept sync(Kept kept, HollowPart part, ClientLevel level, long now) {
+        boolean fresh = kept == null || !part.gone() && kept.rope.torn >= 0;
+        if (fresh) {
+            kept = kept(part.geom());
+        }
+        int[] wounds = part.wounds();
+        if (!java.util.Arrays.equals(wounds, kept.wounds)) {
+            for (int w = 0; w + 2 < wounds.length; w += 3) {
+                boolean struck = w + 2 >= kept.wounds.length || kept.wounds[w + 2] != wounds[w + 2];
+                if (struck && now - wounds[w + 2] < 10) {
+                    dent(kept, level, wounds[w] / 1000.0);
+                }
+            }
+            kept.wounds = wounds;
+            loosen(kept);
+        }
+        if (part.gone() && kept.rope.torn < 0) {
+            double torn = TentacleRules.torn(wounds);
+            kept.rope.tear((int) Math.floor((torn < 0 ? 0.5 : torn) * (kept.rope.n - 1)));
+            kept.tornTick = Math.round(now - part.sinceGone(now));
+            if (now - kept.tornTick > 5) {
+                stepping = kept;
+                steppingLevel = level;
+                BODIES.clear();
+                kept.rope.settle(100, TentacleLooks::out);
+            }
+        }
+        return kept;
+    }
+
+    /** Each stretch of the strand is as long as its wounds and the pulls it has had leave it. */
+    private static void loosen(Kept kept) {
+        StrandRope rope = kept.rope;
+        for (int i = 0; i + 1 < rope.n; i++) {
+            rope.more[i] = 1 + kept.loose + TentacleRules.GASH_MORE * gash(kept, (i + 0.5) / (rope.n - 1) * kept.length);
+        }
+    }
+
+    /** How deep the strand is wounded {@code at} blocks along it: 1 through, at a wound's middle; nothing far from any. */
+    private static double gash(Kept kept, double at) {
+        double most = 0;
+        for (int w = 0; w + 2 < kept.wounds.length; w += 3) {
+            double d = (at - kept.wounds[w] / 1000.0 * kept.length) / GASH;
+            most = Math.max(most, Math.exp(-d * d) * kept.wounds[w + 1] / NestDrag.THROUGH);
+        }
+        return most;
+    }
+
+    /** A stroke {@code at} (0..1) along the strand knocks it on there, away from whoever stands nearest: a dent. */
+    private static void dent(Kept kept, ClientLevel level, double at) {
+        StrandRope rope = kept.rope;
+        int mid = (int) Math.round(at * (rope.n - 1));
+        Player by = level.getNearestPlayer(rope.x[mid], rope.y[mid], rope.z[mid], 8, false);
+        Vec3 way = by == null ? new Vec3(0, -1, 0) : by.getViewVector(1);
+        for (int i = 1; i < rope.n - 1; i++) {
+            double d = (i - at * (rope.n - 1)) * kept.length / (rope.n - 1) / DENT_WIDE, push = DENT * Math.exp(-d * d);
+            rope.push(i, way.x * push, way.y * push, way.z * push);
+        }
+    }
+
+    // ---- its steps, and the bodies in it ----
+
+    /** Each tick, after this client's player has moved: the strands near are stepped, and hold the player back. */
+    public static void onPlayerTickPost(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof LocalPlayer player)) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = player.clientLevel;
+        long now = level.getGameTime();
+        if (!mc.options.keyAttack.isDown()) {
+            upAt = now;
+        }
+        if (PartsRenderer.SEEN.isEmpty()) {
+            return;
+        }
+        long began = System.nanoTime();
+        own = player;
+        boolean any = false;
+        for (HollowPart part : PartsRenderer.SEEN) {
+            PartsRenderer.Built built = PartsRenderer.BUILT.get(part.getId());
+            if (part.kind() != HollowPart.TENTACLE || built == null || part.isRemoved() || part.level() != level
+                    || part.distanceToSqr(player) > NEAR * NEAR) {
+                continue;
+            }
+            if (!any) {
+                any = true;
+                BODIES.clear();
+                for (Player body : level.players()) {
+                    if (!body.isSpectator() && body.distanceToSqr(part) < 8 * 8) {
+                        BODIES.add(body);
+                    }
+                }
+            }
+            Kept kept = built.tentacle = sync(built.tentacle, part, level, now);
+            if (kept.tick == now) {
+                continue;
+            }
+            stepping = kept;
+            steppingLevel = level;
+            StrandRope rope = kept.rope;
+            java.util.Arrays.fill(kept.touch, false);
+            for (int i = 1; i < rope.n - 1; i++) {
+                double u = i / (double) (rope.n - 1), reach = rope.torn < 0 ? Math.sin(Math.PI * u) : 0.3;
+                double a = SWAY * reach * Math.sin(2 * Math.PI * (now / kept.pace1 + kept.phase1) - 2 * u);
+                double b = 0.6 * SWAY * reach * Math.sin(2 * Math.PI * (now / kept.pace2 + kept.phase2) - 1.3 * u);
+                rope.push(i, kept.swayX * a - kept.swayZ * b, 0.3 * b, kept.swayZ * a + kept.swayX * b);
+            }
+            rope.step(TentacleLooks::out);
+            kept.tick = now;
+            stepped++;
+            if (rope.torn < 0 && !player.isSpectator() && !player.noPhysics) {
+                hold(kept, player);
+            }
+        }
+        if (any) {
+            stepNanos += System.nanoTime() - began;
+            if (++stepTicks >= 600) {
+                tremor.Tremor.LOGGER.info("Hollow strands: {} stepped a tick, {} ms a tick", stepped / stepTicks,
+                        String.format(java.util.Locale.ROOT, "%.3f", stepNanos / 1e6 / stepTicks));
+                stepNanos = stepped = stepTicks = 0;
+            }
+        }
+    }
+
+    /**
+     * Point {@code i} of the strand being stepped is put out of the bodies near (out the side of the body it was on
+     * before the body moved, so a body walking into it carries it along before it) and, once a tick, out of the blocks
+     * (off a wall, onto a floor); the points this client's player pushed are marked.
+     */
+    private static void out(StrandRope rope, int i, boolean last) {
+        Kept kept = stepping;
+        double r = 0.5 * kept.size + 0.03;
+        for (Player body : BODIES) {
+            AABB box = body.getBoundingBox();
+            double x0 = box.minX - r, x1 = box.maxX + r, y0 = box.minY - r, y1 = box.maxY + r, z0 = box.minZ - r, z1 = box.maxZ + r;
+            double x = rope.x[i], y = rope.y[i], z = rope.z[i];
+            if (x <= x0 || x >= x1 || y <= y0 || y >= y1 || z <= z0 || z >= z1) {
+                continue;
+            }
+            double mx = body.getX() - body.xo, my = body.getY() - body.yo, mz = body.getZ() - body.zo, e = 1e-6;
+            double wx = rope.ox[i], wy = rope.oy[i], wz = rope.oz[i];
+            double[] in = {x - x0, x1 - x, y - y0, y1 - y, z - z0, z1 - z};
+            boolean[] was = {wx <= x0 - mx + e, wx >= x1 - mx - e, wy <= y0 - my + e, wy >= y1 - my - e, wz <= z0 - mz + e,
+                    wz >= z1 - mz - e};
+            int side = -1;
+            for (int pass = 0; pass < 2 && side < 0; pass++) { // the side it was on; else the nearest
+                for (int f = 0; f < 6; f++) {
+                    if ((pass == 1 || was[f]) && (side < 0 || in[f] < in[side])) {
+                        side = f;
+                    }
+                }
+            }
+            switch (side) {
+                case 0 -> rope.x[i] = x0;
+                case 1 -> rope.x[i] = x1;
+                case 2 -> rope.y[i] = y0;
+                case 3 -> rope.y[i] = y1;
+                case 4 -> rope.z[i] = z0;
+                default -> rope.z[i] = z1;
+            }
+            kept.touch[i] |= body == own;
+        }
+        if (!last || i < 2 || i > rope.n - 3 || steppingLevel == null) {
+            return; // by its ends it is in its own rock
+        }
+        ClientLevel level = steppingLevel;
+        double h = kept.size * HALF;
+        for (int side = 0; side < 4; side++) {
+            double ex = rope.x[i] + (side == 0 ? h : side == 1 ? -h : 0), ez = rope.z[i] + (side == 2 ? h : side == 3 ? -h : 0);
+            if (level.getBlockState(CELL.set(Mth.floor(ex), Mth.floor(rope.y[i]), Mth.floor(ez))).getCollisionShape(level, CELL).isEmpty()) {
+                continue;
+            }
+            if (side < 2) {
+                rope.x[i] = rope.px[i] = side == 0 ? CELL.getX() - h : CELL.getX() + 1 + h;
+            } else {
+                rope.z[i] = rope.pz[i] = side == 2 ? CELL.getZ() - h : CELL.getZ() + 1 + h;
+            }
+        }
+        CELL.set(Mth.floor(rope.x[i]), Mth.floor(rope.y[i] - h), Mth.floor(rope.z[i]));
+        VoxelShape shape = level.getBlockState(CELL).getCollisionShape(level, CELL);
+        if (!shape.isEmpty() && rope.y[i] - h < CELL.getY() + shape.max(Direction.Axis.Y)) {
+            rope.y[i] = rope.py[i] = CELL.getY() + shape.max(Direction.Axis.Y) + h;
+            rope.px[i] += (rope.x[i] - rope.px[i]) * RUB;
+            rope.pz[i] += (rope.z[i] - rope.pz[i]) * RUB;
+        }
+    }
+
+    /**
+     * A strand left whole holds {@code player}, who pushed it this tick, back: as a rope pulled round a body pulls on
+     * it, along the strand away from the body on both sides of it, the harder the tauter ({@link #PULL}, as the game
+     * pushes one out of a mob: speed, never place); pulled as taut as it goes ({@link TentacleRules#STRETCH}), the
+     * player's speed into it is gone too. Slack, it holds nobody; let go after a pull, it stays a little longer than
+     * it was ({@link TentacleRules#LOOSEN} at the most).
+     */
+    private static void hold(Kept kept, LocalPlayer player) {
+        StrandRope rope = kept.rope;
+        int a = -1, b = -1;
+        for (int i = 1; i < rope.n - 1; i++) {
+            if (kept.touch[i]) {
+                a = a < 0 ? i : a;
+                b = i;
+            }
+        }
+        if (a < 0) {
+            if (kept.peak > 0) {
+                kept.loose = Math.min(TentacleRules.LOOSEN, kept.loose + 0.35 * kept.peak);
+                kept.peak = 0;
+                loosen(kept);
+            }
+            return;
+        }
+        double taut = rope.taut(a, b);
+        kept.peak = Math.max(kept.peak, taut);
+        if (taut <= 0) {
+            return;
+        }
+        Vec3 one = new Vec3(rope.x[a - 1] - rope.x[a], rope.y[a - 1] - rope.y[a], rope.z[a - 1] - rope.z[a]).normalize();
+        Vec3 other = new Vec3(rope.x[b + 1] - rope.x[b], rope.y[b + 1] - rope.y[b], rope.z[b + 1] - rope.z[b]).normalize();
+        Vec3 pull = one.add(other).scale(PULL * Math.pow(taut / TentacleRules.STRETCH, 1.5));
+        if (pull.lengthSqr() > 0.45 * 0.45) {
+            pull = pull.normalize().scale(0.45);
+        }
+        Vec3 v = player.getDeltaMovement().add(pull.x, Math.min(0.06, pull.y), pull.z); // never lifted off the floor
+        if (taut > TentacleRules.STRETCH && pull.lengthSqr() > 1e-8) {
+            Vec3 back = pull.normalize();
+            double into = v.dot(back);
+            if (into < 0) {
+                v = v.subtract(back.scale(into));
+            }
+        }
+        player.setDeltaMovement(v);
+    }
+
+    // ---- a stroke at it ----
+
+    /** A strand the crosshair rests on, within a hand's reach and before what the game found: which, where along it, how far. */
+    private record Aim(HollowPart part, double at, double distance) {
+    }
+
+    private static Aim aim(Minecraft mc) {
+        LocalPlayer player = mc.player;
+        if (player == null || PartsRenderer.SEEN.isEmpty()) {
+            return null;
+        }
+        Vec3 eye = player.getEyePosition(), look = player.getViewVector(1);
+        double reach = player.entityInteractionRange();
+        if (mc.hitResult != null && mc.hitResult.getType() != HitResult.Type.MISS) {
+            reach = Math.min(reach, mc.hitResult.getLocation().distanceTo(eye));
+        }
+        Aim best = null;
+        for (HollowPart part : PartsRenderer.SEEN) {
+            PartsRenderer.Built built = PartsRenderer.BUILT.get(part.getId());
+            if (part.kind() != HollowPart.TENTACLE || part.gone() || part.isRemoved() || part.level() != player.level()
+                    || built == null || built.tentacle == null) {
+                continue;
+            }
+            StrandRope rope = built.tentacle.rope;
+            double r = 0.5 * built.tentacle.size + 0.07;
+            for (int i = 0; i < rope.n; i++) {
+                double cx = rope.x[i] - eye.x, cy = rope.y[i] - eye.y, cz = rope.z[i] - eye.z;
+                double t = cx * look.x + cy * look.y + cz * look.z, off = cx * cx + cy * cy + cz * cz - t * t;
+                if (t < 0 || off > r * r) {
+                    continue;
+                }
+                double d = t - Math.sqrt(r * r - off);
+                if (d <= reach && (best == null || d < best.distance)) {
+                    best = new Aim(part, i / (double) (rope.n - 1), d);
+                }
+            }
+        }
+        return best;
+    }
+
+    /**
+     * A click with the crosshair on a strand left whole first: nothing behind it is hit or mined. A new click is a
+     * stroke, told to the server with where along the strand it landed; the arm swings, and the swing comes back as
+     * after any blow. Where a hint at the strands would be shown from: {@link #aim} is not null (or a strand is near).
+     */
+    public static void onInteraction(InputEvent.InteractionKeyMappingTriggered event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!event.isAttack() || mc.player == null || mc.level == null) {
+            return;
+        }
+        Aim aim = aim(mc);
+        if (aim == null) {
+            return;
+        }
+        event.setCanceled(true);
+        event.setSwingHand(false);
+        if (blowAt < upAt && !mc.player.isSpectator()) {
+            blowAt = mc.level.getGameTime();
+            PacketDistributor.sendToServer(new tremor.network.TremorStrandPayload(aim.part.getId(), (float) aim.at));
+            mc.player.swing(InteractionHand.MAIN_HAND);
+            mc.player.resetAttackStrengthTicker();
+        }
+    }
+
+    // ---- drawing ----
+
+    /** {@code part}'s strand at {@code now}: its lumps along its rope as it hangs, whole or in its two halves. Quads. */
     static int draw(VertexConsumer out, float[] shade, ClientLevel level, HollowPart part, PartsRenderer.Built built,
                     double now, Vec3 cam) {
         if (flesh == null) { // the hollow's tentacle flesh, as EventLooks has it
@@ -101,103 +471,38 @@ final class TentacleLooks {
             flesh = dim.setValue(LairVeinBlock.PULSE, 2);
             dark = TremorBlocks.LAIR_GRIP.get().defaultBlockState();
         }
-        if (built.tentacle == null) {
-            built.tentacle = kept(part.geom());
-        }
-        Kept kept = built.tentacle;
-        boolean cut = part.gone();
-        int hits = part.hits(), cutAt = cut ? (int) Math.round(now - part.sinceGone(now)) : 0;
-        int quads = 0;
+        Kept kept = built.tentacle = sync(built.tentacle, part, level, (long) Math.floor(now));
+        StrandRope rope = kept.rope;
+        double partial = kept.tick == Long.MIN_VALUE ? 1 : Mth.clamp(now - kept.tick, 0, 1);
+        boolean torn = rope.torn >= 0;
+        double tornAt = torn ? (rope.torn + 0.5) / (rope.n - 1) * kept.length : 0;
+        double dry = torn ? smooth((now - kept.tornTick - SETTLE) / DRY) : 0;
+        double[] p = new double[3], q = new double[3], l = new double[7];
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
-        double since = part.sinceHit(now);
-        for (int i = 0; i < (cut ? kept.past : kept.lumps.size()); i++) {
-            double[] l = pose(kept, i, now, hits, since);
-            quads += lump(out, shade, level, cell, l, l[3], pick(kept, i, hits), cam, null, 0);
-        }
-        if (!cut) {
-            kept.piece = null;
-            return quads;
-        }
-        if (kept.piece == null || kept.piece.at != cutAt) {
-            kept.piece = now - cutAt < GONE ? new Piece(kept, cutAt, hits) : null;
-        }
-        if (kept.piece != null && !kept.piece.gone(now)) {
-            quads += kept.piece.draw(out, shade, level, cell, cam, now);
+        int quads = 0;
+        for (int i = 0; i < kept.lumps.size(); i++) {
+            double[] lump = kept.lumps.get(i);
+            double f = lump[0], lo = 0, hi = rope.n - 1;
+            if (torn) { // on its own half
+                boolean first = f <= rope.torn + 0.5;
+                lo = first ? 0 : rope.torn + 1;
+                hi = first ? rope.torn : rope.n - 1;
+                f = Math.max(lo, Math.min(hi, f));
+            }
+            rope.point(f, partial, l);
+            rope.point(Math.max(lo, f - 0.5), partial, p);
+            rope.point(Math.min(hi, f + 0.5), partial, q);
+            Vector3f way = new Vector3f((float) (q[0] - p[0]), (float) (q[1] - p[1]), (float) (q[2] - p[2]));
+            double gash = gash(kept, lump[6]), frayed = torn ? smooth(Math.abs(lump[6] - tornAt) / FRAY) : 1;
+            double size = lump[1] * (1 - NARROW * gash) * (0.45 + 0.55 * frayed) * (1 - SHRINK * dry);
+            BlockState state = lump[5] < 0.15 || gash > 0.3 || frayed < 0.5 ? dark : lump[5] < 0.45 ? dim : flesh;
+            l[4] = lump[2];
+            l[5] = lump[3];
+            l[6] = lump[4];
+            quads += lump(out, shade, level, cell, l, size, state, cam, way.lengthSquared() < 1e-10F ? null
+                    : new Quaternionf().rotationTo(kept.along[i], way.normalize()), (float) (DRIES * dry));
         }
         return quads;
-    }
-
-    /** A tentacle's lumps at rest from its telling: along its line from the root, each its own by its seed. */
-    private static Kept kept(CompoundTag geom) {
-        Kept kept = new Kept();
-        double[] curve = new double[12];
-        for (int j = 0; j < 12; j++) {
-            curve[j] = geom.getDouble("c" + j);
-        }
-        double root = geom.getDouble("root"), tip = geom.getDouble("tip");
-        double[] along = TentacleRules.lengths(curve, 64), p = new double[3];
-        kept.length = along[along.length - 1];
-        kept.cut = geom.getDouble("cut");
-        Random random = new Random(geom.getLong("seed"));
-        for (double s = 0; s <= kept.length; ) {
-            double u = s / Math.max(1e-6, kept.length);
-            double size = (root + (tip - root) * u) * (1 - TentacleRules.SPREAD + 2 * TentacleRules.SPREAD * random.nextDouble());
-            TentacleRules.point(curve, TentacleRules.at(along, s), p);
-            double j = TentacleRules.JITTER;
-            kept.lumps.add(new double[]{p[0] + j * (2 * random.nextDouble() - 1), p[1] + j * (2 * random.nextDouble() - 1),
-                    p[2] + j * (2 * random.nextDouble() - 1), size, random.nextFloat() * 6.283, (random.nextFloat() - 0.5) * 0.7,
-                    random.nextFloat() * 6.283, random.nextDouble(), s});
-            s += GAP * size;
-        }
-        kept.past = kept.lumps.size();
-        for (int i = 0; i < kept.lumps.size(); i++) {
-            if (kept.lumps.get(i)[8] >= kept.cut) {
-                kept.past = i;
-                break;
-            }
-        }
-        Direction way = Direction.from3DDataValue(geom.getInt("way"));
-        kept.way = new Vec3(way.getStepX(), 0, way.getStepZ());
-        Vec3 line = new Vec3(curve[9] - curve[0], curve[10] - curve[1], curve[11] - curve[2]).normalize();
-        Vec3 across = line.cross(kept.way);
-        kept.across = across.lengthSqr() < 1e-6 ? new Vec3(0, 1, 0) : across.normalize();
-        kept.pace1 = 80 + 40 * random.nextDouble();
-        kept.pace2 = kept.pace1 * (1.25 + 0.25 * random.nextDouble());
-        kept.phase1 = random.nextDouble();
-        kept.phase2 = random.nextDouble();
-        kept.joltPhase = 6.283 * random.nextDouble();
-        return kept;
-    }
-
-    /**
-     * Lump {@code i} as it stands at {@code now}: swayed, more toward the tip; narrowed at the gash by {@code hits} of
-     * {@link NestDrag#THROUGH}, jolted there and shuddering for a while {@code since} the last stroke. {x, y, z, size, yaw,
-     * tilt, spin}.
-     */
-    private static double[] pose(Kept kept, int i, double now, int hits, double since) {
-        double[] l = kept.lumps.get(i);
-        double u = l[8] / Math.max(1e-6, kept.length), reach = TentacleRules.SWAY * Math.pow(u, 1.5);
-        double a = 0.7 * reach * Math.sin(2 * Math.PI * (now / kept.pace1 + kept.phase1) - 1.3 * u);
-        double b = 0.7 * reach * Math.sin(2 * Math.PI * (now / kept.pace2 + kept.phase2) - 1.1 * u);
-        double gash = gash(kept, l[8]);
-        double jolt = Math.max(0, 1 - since / JOLT_TICKS) * (JOLT * gash + SHUDDER * Math.pow(u, 1.2))
-                * Math.sin(now * 2.1 + kept.joltPhase);
-        double x = l[0] + kept.way.x * a + kept.across.x * (b + jolt);
-        double y = l[1] + kept.way.y * a + kept.across.y * (b + jolt) + 0.5 * Math.abs(jolt);
-        double z = l[2] + kept.way.z * a + kept.across.z * (b + jolt);
-        return new double[]{x, y, z, l[3] * (1 - NARROW * gash * hits / NestDrag.THROUGH), l[4], l[5], l[6]};
-    }
-
-    /** How much of the gash lies on the lump {@code at} blocks along: 1 at the cut, nothing far from it. */
-    private static double gash(Kept kept, double at) {
-        double d = (at - kept.cut) / GASH;
-        return Math.exp(-d * d);
-    }
-
-    /** Lump {@code i}'s flesh: dark here and there as the grip's, dark at the gash once it is deep. */
-    private static BlockState pick(Kept kept, int i, int hits) {
-        double[] l = kept.lumps.get(i);
-        return l[7] < 0.15 || gash(kept, l[8]) * hits > NestDrag.THROUGH * 0.3 ? dark : l[7] < 0.45 ? dim : flesh;
     }
 
     /**
@@ -249,166 +554,6 @@ final class TentacleLooks {
     private static double smooth(double x) {
         double t = Math.max(0, Math.min(1, x));
         return t * t * (3 - 2 * t);
-    }
-
-    // ---- the piece cut off: limp ----
-
-    /**
-     * The piece of a tentacle past its cut, gone limp under its weight as a rope of its lumps, each keeping its cube shape
-     * and turned as the rope turns: as the vine's grab's pieces ({@code NestHold}'s Rope, trimmed to a piece held by
-     * nothing): pushed on along the way, it topples, falls and settles on the floor (kept out of the blocks), dries there
-     * and dies away from the cut. Made from the lumps as they stood at the tick of the cut and stepped a tick at a time
-     * from there, the same on every client.
-     */
-    private static final class Piece {
-        final int at, n;
-        final double[] x, y, z, px, py, pz, ox, oy, oz, size, order, rest;
-        final float[] yaw, tilt, spin;
-        final BlockState[] state;
-        /** Each lump's way along the rope when cut: its cube turns as the rope turns from it. */
-        final Vector3f[] along;
-        final double dryAt;
-        long tick;
-
-        Piece(Kept kept, int at, int hits) {
-            this.at = at;
-            n = kept.lumps.size() - kept.past;
-            x = new double[n];
-            y = new double[n];
-            z = new double[n];
-            px = new double[n];
-            py = new double[n];
-            pz = new double[n];
-            size = new double[n];
-            order = new double[n];
-            yaw = new float[n];
-            tilt = new float[n];
-            spin = new float[n];
-            state = new BlockState[n];
-            double far = Math.max(1e-6, kept.length - kept.cut);
-            for (int i = 0; i < n; i++) {
-                int k = kept.past + i;
-                double[] l = pose(kept, k, at, hits, 0); // as it stood at the stroke that cut it, jolting
-                x[i] = l[0];
-                y[i] = l[1];
-                z[i] = l[2];
-                size[i] = l[3];
-                yaw[i] = (float) l[4];
-                tilt[i] = (float) l[5];
-                spin[i] = (float) l[6];
-                state[i] = pick(kept, k, hits);
-                order[i] = Math.max(0, kept.lumps.get(k)[8] - kept.cut) / far;
-                double push = PUSH * order[i]; // the far end most: it topples away from the cut
-                px[i] = x[i] - kept.way.x * push;
-                py[i] = y[i];
-                pz[i] = z[i] - kept.way.z * push;
-            }
-            ox = x.clone();
-            oy = y.clone();
-            oz = z.clone();
-            rest = new double[Math.max(0, n - 1)];
-            for (int i = 0; i + 1 < n; i++) {
-                rest[i] = Math.sqrt(sq(x[i + 1] - x[i]) + sq(y[i + 1] - y[i]) + sq(z[i + 1] - z[i]));
-            }
-            along = new Vector3f[n];
-            for (int i = 0; i < n; i++) {
-                along[i] = way(i, x, y, z);
-            }
-            tick = at;
-            dryAt = at + SETTLE;
-        }
-
-        /** The way along the rope at lump {@code i} of the lumps at {@code ax, ay, az}: from the one before to the one after. */
-        Vector3f way(int i, double[] ax, double[] ay, double[] az) {
-            int a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
-            Vector3f v = new Vector3f((float) (ax[b] - ax[a]), (float) (ay[b] - ay[a]), (float) (az[b] - az[a]));
-            return v.lengthSquared() < 1e-10F ? new Vector3f(0, 1, 0) : v.normalize();
-        }
-
-        /** One tick: each lump on as it went, falling; held to its neighbours as far apart as they were; out of the blocks. */
-        void step(ClientLevel level, BlockPos.MutableBlockPos cell) {
-            for (int i = 0; i < n; i++) {
-                ox[i] = x[i];
-                oy[i] = y[i];
-                oz[i] = z[i];
-                double vx = (x[i] - px[i]) * KEEP, vy = (y[i] - py[i]) * KEEP, vz = (z[i] - pz[i]) * KEEP;
-                px[i] = x[i];
-                py[i] = y[i];
-                pz[i] = z[i];
-                x[i] += vx;
-                y[i] += vy - WEIGHT;
-                z[i] += vz;
-            }
-            for (int pass = 0; pass < PASSES; pass++) {
-                for (int i = 0; i + 1 < n; i++) {
-                    double dx = x[i + 1] - x[i], dy = y[i + 1] - y[i], dz = z[i + 1] - z[i];
-                    double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                    if (d < 1e-6) {
-                        continue;
-                    }
-                    double off = (d - rest[i]) / d * 0.5;
-                    x[i] += dx * off;
-                    y[i] += dy * off;
-                    z[i] += dz * off;
-                    x[i + 1] -= dx * off;
-                    y[i + 1] -= dy * off;
-                    z[i + 1] -= dz * off;
-                }
-            }
-            for (int i = 0; i < n; i++) {
-                collide(level, i, cell);
-            }
-        }
-
-        /** Lump {@code i} out of what it came into: off a wall either way; onto a floor, rubbed along it. */
-        void collide(ClientLevel level, int i, BlockPos.MutableBlockPos cell) {
-            double h = size[i] * HALF;
-            for (int side = 0; side < 4; side++) {
-                double ex = x[i] + (side == 0 ? h : side == 1 ? -h : 0), ez = z[i] + (side == 2 ? h : side == 3 ? -h : 0);
-                if (level.getBlockState(cell.set(Mth.floor(ex), Mth.floor(y[i]), Mth.floor(ez))).getCollisionShape(level, cell).isEmpty()) {
-                    continue;
-                }
-                if (side < 2) {
-                    x[i] = px[i] = side == 0 ? cell.getX() - h : cell.getX() + 1 + h;
-                } else {
-                    z[i] = pz[i] = side == 2 ? cell.getZ() - h : cell.getZ() + 1 + h;
-                }
-            }
-            cell.set(Mth.floor(x[i]), Mth.floor(y[i] - h), Mth.floor(z[i]));
-            VoxelShape shape = level.getBlockState(cell).getCollisionShape(level, cell);
-            if (!shape.isEmpty() && y[i] - h < cell.getY() + shape.max(Direction.Axis.Y)) {
-                y[i] = py[i] = cell.getY() + shape.max(Direction.Axis.Y) + h;
-                px[i] += (x[i] - px[i]) * RUB;
-                pz[i] += (z[i] - pz[i]) * RUB;
-            }
-        }
-
-        /** Stepped up to {@code now} and drawn between its last two ticks, dried and dying as far as it is then. */
-        int draw(VertexConsumer out, float[] shade, ClientLevel level, BlockPos.MutableBlockPos cell, Vec3 cam, double now) {
-            for (int steps = 0; tick < (long) Math.floor(now) && steps < 400; steps++) {
-                tick++;
-                step(level, cell);
-            }
-            double f = Mth.clamp(now - tick, 0, 1), dry = smooth((now - dryAt) / DRY), dies = dryAt + DRY;
-            double[] ax = new double[n], ay = new double[n], az = new double[n];
-            for (int i = 0; i < n; i++) {
-                ax[i] = Mth.lerp(f, ox[i], x[i]);
-                ay[i] = Mth.lerp(f, oy[i], y[i]);
-                az[i] = Mth.lerp(f, oz[i], z[i]);
-            }
-            int quads = 0;
-            for (int i = 0; i < n; i++) {
-                double grown = 1 - smooth((now - dies - DIE_SPREAD * order[i]) / DIE_OVER);
-                quads += lump(out, shade, level, cell, new double[]{ax[i], ay[i], az[i], 0, yaw[i], tilt[i], spin[i]},
-                        size[i] * grown * (1 - SHRINK * dry), state[i], cam,
-                        new Quaternionf().rotationTo(along[i], way(i, ax, ay, az)), (float) dry);
-            }
-            return quads;
-        }
-
-        boolean gone(double now) {
-            return now > at + GONE;
-        }
     }
 
     private static double sq(double x) {

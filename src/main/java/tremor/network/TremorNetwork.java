@@ -23,7 +23,8 @@ public final class TremorNetwork {
     // 65: a nest's heart (nest_heart: its life and most, its healing, when struck); 66: its tulip's snakes (nest_heart);
     // 67: when a nest died (nest_heart)
     // 68: main's 58 and proto/nests' 67 together
-    private static final String PROTOCOL = "68";
+    // 69 on proto/hollowtentacles: a stroke at a strand across the hollow's way, where along it (strand_strike)
+    private static final String PROTOCOL = "69";
 
     private TremorNetwork() {
     }
@@ -80,6 +81,11 @@ public final class TremorNetwork {
         registrar.playToServer(TremorNestStrikePayload.TYPE, TremorNestStrikePayload.STREAM_CODEC,
                 (payload, context) -> tremor.lair.MainNests.strike((net.minecraft.server.level.ServerPlayer) context.player(),
                         payload.id(), payload.cave(), payload.strand(), payload.tentacle(), payload.at()));
+        registrar.playToServer(TremorStrandPayload.TYPE, TremorStrandPayload.STREAM_CODEC, (payload, context) -> {
+            if (context.player().level().getEntity(payload.id()) instanceof tremor.hollow.parts.HollowPart part) {
+                part.cut(context.player(), payload.at());
+            }
+        });
         registrar.playToClient(TremorCuePayload.TYPE, TremorCuePayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.sound.TrialSounds.accept(payload));
         registrar.playToClient(TremorDebugPayload.TYPE, TremorDebugPayload.STREAM_CODEC,
