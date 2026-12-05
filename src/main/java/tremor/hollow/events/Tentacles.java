@@ -124,6 +124,13 @@ final class Tentacles extends Placed {
         side = new int[layout.size()];
         int strike = answerStep - 1; // where a player strikes them from
         List<Integer> first = new ArrayList<>();
+        // The fewest to tear, left to right as one coming sees them: a film tears them in that order (film: 1, 2...).
+        for (int k = 0; k < layout.size(); k++) {
+            if ((cuts >> k & 1) != 0) {
+                first.add(k);
+            }
+        }
+        first.sort(Comparator.comparingDouble(k -> (layout.get(k).a()[0] + layout.get(k).b()[0]) / 2));
         for (int k = 0; k < layout.size(); k++) {
             TentacleRules.Strand st = layout.get(k);
             Vec3 a = world(cell, heading, st.a()[0], st.a()[1], st.a()[2]), b = world(cell, heading, st.b()[0], st.b()[1], st.b()[2]);
@@ -150,27 +157,18 @@ final class Tentacles extends Placed {
             geom.putDouble("z1", z1);
             geom.putInt("way", heading.get3DDataValue());
             geom.putLong("seed", seed * 31 + k);
+            geom.putInt("film", first.indexOf(k) + 1);
             stands.add(add(level, HollowPart.TENTACLE, FLESH, geom, middle));
             points.put("t" + (k + 1), middle);
             steps.put("t" + (k + 1), strike);
-            if ((cuts >> k & 1) != 0) {
-                first.add(k);
-            }
         }
-        // The fewest to tear, for a film: left to right as one coming sees them, each struck where no other strand
-        // still whole hangs before it (cut<n>), and at two more places along it, a third and two thirds (cut<n>a, b).
-        first.sort(Comparator.comparingDouble(k -> (layout.get(k).a()[0] + layout.get(k).b()[0]) / 2));
+        // Each where no other strand still whole hangs before it as it hangs at rest (cut<n>); a film's own look
+        // finds the place on the strand as it hangs on its client (probe strand-<n>,<at>).
         int torn = 0;
         for (int n = 0; n < first.size(); n++) {
             int k = first.get(n);
-            TentacleRules.Strand st = layout.get(k);
-            double clear = TentacleRules.clear(layout, k, torn);
-            points.put("cut" + (n + 1), at(st, clear));
-            points.put("cut" + (n + 1) + "a", at(st, clear < 0.5 ? clear : clear - 0.3));
-            points.put("cut" + (n + 1) + "b", at(st, clear < 0.5 ? clear + 0.3 : clear));
-            for (String name : new String[]{"", "a", "b"}) {
-                steps.put("cut" + (n + 1) + name, strike);
-            }
+            points.put("cut" + (n + 1), at(layout.get(k), TentacleRules.clear(layout, k, torn)));
+            steps.put("cut" + (n + 1), strike);
             torn |= 1 << k;
         }
         double middleU = lo + (open.length - 1) / 2.0;

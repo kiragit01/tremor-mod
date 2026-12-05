@@ -60,7 +60,7 @@ public final class StrandRope {
         ox = x.clone();
         oy = y.clone();
         oz = z.clone();
-        settle(120, null);
+        settle(60, null);
     }
 
     /** So many ticks pass with nobody watching: it hangs still after (nothing drawn starts mid-swing). */

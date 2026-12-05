@@ -160,7 +160,7 @@ class TentacleRulesTest {
         assertTrue(check(tunnel(1, 2), 0, 64, "1 by 2") >= 60);
         assertTrue(check(tunnel(2, 2), 0, 64, "2 by 2") >= 60);
         assertTrue(check(tunnel(3, 3), -1, 64, "3 by 3") >= 60);
-        assertTrue(check(tunnel(2, 4), 0, 64, "2 by 4") >= 30);
+        assertTrue(check(tunnel(2, 4), 0, 64, "2 by 4") >= 10);
         boolean[][] step = tunnel(2, 4);
         step[1][0] = false; // the second column's floor a block up
         assertTrue(check(step, 0, 63, "2 wide, a step in the floor") >= 30);

@@ -35,7 +35,7 @@ public final class TentacleRules {
      * it is longer than the way between its ends by so much (its slack: it sags), its ends within this far of the
      * section's middle along the way (so the strands slant along the way too and cross one another unevenly).
      */
-    public static final double THIN = 0.13, THICK = 0.2, SPREAD = 0.12, SLACK_LEAST = 0.012, SLACK_MOST = 0.04, DEPTH = 0.42;
+    public static final double THIN = 0.09, THICK = 0.15, SPREAD = 0.12, SLACK_LEAST = 0.012, SLACK_MOST = 0.04, DEPTH = 0.42;
     /**
      * A strand pulled this much longer than itself lets a body no further ({@code TentacleLooks} pushes its own player
      * back harder the nearer to it); let go, it stays up to this much longer than it was (it sags a little more).

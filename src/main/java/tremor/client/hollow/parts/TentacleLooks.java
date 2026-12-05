@@ -65,8 +65,11 @@ public final class TentacleLooks {
     private static final double DENT = 0.22, DENT_WIDE = 0.28;
     /** It sways as if pushed this much a tick (blocks a tick each tick), slowly, each its own way and pace. */
     private static final double SWAY = 0.008;
-    /** Pulled as taut as it goes ({@link TentacleRules#STRETCH}) it pushes its player back this fast a tick for each of its two sides. */
-    private static final double PULL = 0.3;
+    /**
+     * The way round the body longer than the strand by {@link #FEEL} of it, it pushes its player back this fast a tick
+     * for each of its two sides (in between, by as much of that), following by this share a tick.
+     */
+    private static final double PULL = 0.2, FEEL = 0.09, EASE = 0.3;
     /** Strands within this far of this client's player are stepped (blocks). */
     private static final double NEAR = 24;
     /**
@@ -93,6 +96,7 @@ public final class TentacleLooks {
     private static long upAt, blowAt = -1;
     /** What the steps cost: nanoseconds, strands stepped and ticks, told in the log now and then. */
     private static long stepNanos, stepped, stepTicks;
+    private static final boolean TRACE = false;
 
     private TentacleLooks() {
     }
@@ -119,6 +123,8 @@ public final class TentacleLooks {
         long tick = Long.MIN_VALUE, tornTick;
         /** How much longer it has been pulled for good, and the tautest of the pull it is in. */
         double loose, peak;
+        /** How it pushes this client's player back now (blocks a tick each tick). */
+        Vec3 pull = Vec3.ZERO;
         /** Its sway's paces (ticks a swing), moments and ways, by its seed. */
         double pace1, pace2, phase1, phase2, swayX, swayZ;
         /** The points this client's player pushed this tick. */
@@ -368,6 +374,7 @@ public final class TentacleLooks {
             }
         }
         if (a < 0) {
+            kept.pull = kept.pull.scale(1 - EASE);
             if (kept.peak > 0) {
                 kept.loose = Math.min(TentacleRules.LOOSEN, kept.loose + 0.35 * kept.peak);
                 kept.peak = 0;
@@ -377,24 +384,29 @@ public final class TentacleLooks {
         }
         double taut = rope.taut(a, b);
         kept.peak = Math.max(kept.peak, taut);
-        if (taut <= 0) {
-            return;
-        }
         Vec3 one = new Vec3(rope.x[a - 1] - rope.x[a], rope.y[a - 1] - rope.y[a], rope.z[a - 1] - rope.z[a]).normalize();
         Vec3 other = new Vec3(rope.x[b + 1] - rope.x[b], rope.y[b + 1] - rope.y[b], rope.z[b + 1] - rope.z[b]).normalize();
-        Vec3 pull = one.add(other).scale(PULL * Math.pow(taut / TentacleRules.STRETCH, 1.5));
-        if (pull.lengthSqr() > 0.45 * 0.45) {
-            pull = pull.normalize().scale(0.45);
+        Vec3 pull = one.add(other).scale(PULL * Math.max(0, taut) / FEEL);
+        if (pull.lengthSqr() > 0.2 * 0.2) { // no kick: past that it only stops them
+            pull = pull.normalize().scale(0.2);
         }
-        Vec3 v = player.getDeltaMovement().add(pull.x, Math.min(0.06, pull.y), pull.z); // never lifted off the floor
-        if (taut > TentacleRules.STRETCH && pull.lengthSqr() > 1e-8) {
-            Vec3 back = pull.normalize();
-            double into = v.dot(back);
-            if (into < 0) {
-                v = v.subtract(back.scale(into));
-            }
+        // Eased in over a few ticks: the pull follows the body a tick late, and by itself would shake it.
+        pull = kept.pull = kept.pull.add(pull.subtract(kept.pull).scale(EASE));
+        if (pull.lengthSqr() < 1e-8) {
+            return;
         }
+        Vec3 back = pull.normalize(), v = player.getDeltaMovement();
+        double into = v.dot(back);
+        if (into < 0) { // its speed into the strand dies in it, the more the tauter
+            v = v.subtract(back.scale(into * Math.min(1, Math.max(0, taut) / FEEL)));
+        }
+        v = v.add(pull.x, Math.min(0.06, pull.y), pull.z); // never lifted off the floor
         player.setDeltaMovement(v);
+        if (TRACE) {
+            tremor.Tremor.LOGGER.info("Hollow strands: holds the player at {}: pulled {} of {} longer, pushed back {} a tick", String.format(
+                    java.util.Locale.ROOT, "%.2f %.2f %.2f", player.getX(), player.getY(), player.getZ()), String.format(java.util.Locale.ROOT,
+                    "%.3f", taut), FEEL, String.format(java.util.Locale.ROOT, "%.3f", pull.length()));
+        }
     }
 
     // ---- a stroke at it ----
@@ -459,6 +471,52 @@ public final class TentacleLooks {
             mc.player.swing(InteractionHand.MAIN_HAND);
             mc.player.resetAttackStrengthTicker();
         }
+    }
+
+    /**
+     * Test only ({@code probe strand-<n>,<at>}): turns this client's player, by 15 degrees at the most, to look at the
+     * {@code n}-th of the strands a film tears (the server's {@code film} of its telling), about {@code at} (0..1) along
+     * it as it hangs now, at the place nearest that where the crosshair rests on that strand and no other.
+     */
+    public static String dev(String what) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        String[] by = what.split(",");
+        int n = Integer.parseInt(by[0]);
+        double at = by.length > 1 ? Double.parseDouble(by[1]) : 0.5;
+        if (player == null) {
+            return "probe: no player";
+        }
+        for (HollowPart part : PartsRenderer.SEEN) {
+            PartsRenderer.Built built = PartsRenderer.BUILT.get(part.getId());
+            if (part.kind() != HollowPart.TENTACLE || part.geom().getInt("film") != n || built == null || built.tentacle == null) {
+                continue;
+            }
+            StrandRope rope = built.tentacle.rope;
+            Vec3 eye = player.getEyePosition();
+            float yaw0 = player.getYRot(), pitch0 = player.getXRot();
+            float yaw = yaw0, pitch = pitch0;
+            boolean clear = false;
+            for (double off : new double[]{0, -0.04, 0.04, -0.08, 0.08, -0.12, 0.12, -0.16, 0.16, -0.2, 0.2, 0}) {
+                int i = (int) Math.round(Math.max(0.1, Math.min(0.9, at + off)) * (rope.n - 1));
+                double dx = rope.x[i] - eye.x, dy = rope.y[i] - eye.y, dz = rope.z[i] - eye.z;
+                yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+                pitch = (float) Math.toDegrees(-Math.atan2(dy, Math.hypot(dx, dz)));
+                player.setYRot(yaw);
+                player.setXRot(pitch);
+                Aim aim = aim(mc);
+                clear = aim != null && aim.part == part;
+                if (clear) {
+                    break;
+                }
+            }
+            float turn = Mth.wrapDegrees(yaw - yaw0), nod = pitch - pitch0;
+            player.setYRot(yaw0 + Mth.clamp(turn, -15, 15));
+            player.setXRot(pitch0 + Mth.clamp(nod, -15, 15));
+            return String.format(java.util.Locale.ROOT, "probe: turning to strand %d at %.2f (%s), %.0f and %.0f degrees to go", n, at,
+                    clear ? "clear" : "covered", Math.abs(turn) - Math.min(15, Math.abs(turn)), Math.abs(nod) - Math.min(15, Math.abs(nod)));
+        }
+        return "probe: no strand " + n;
     }
 
     // ---- drawing ----
