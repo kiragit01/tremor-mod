@@ -38,11 +38,11 @@ final class Tentacles extends Placed {
     /** How many are torn so far, and whether that let a player through. */
     private int cutSeen;
     private boolean opened;
-    /** The section's cell and the way's heading there; each strand's side of the player ({@link #hold}); where they last stood rightly. */
+    /** The section's cell and the way's heading there; each strand's side of the player ({@link #hold}); where they stood a tick ago. */
     private BlockPos cell;
     private Direction heading;
     private int[] side = new int[0];
-    private Vec3 good;
+    private Vec3 last;
 
     private Tentacles() {
         super(EventKind.TENTACLES);
@@ -209,11 +209,13 @@ final class Tentacles extends Placed {
 
     /**
      * Nobody walks through a strand left whole. A player's own client holds them back as the strands they pull taut
-     * let them no further; the server only watches: a strand whose line crosses the player's body, seen along the way,
-     * is before them or behind them, as it was when it first crossed it, and stays so while it crosses it; a body that
-     * has gone on past such a strand farther than the strand can be pulled has walked through it (a modified client,
-     * or one that never got the strands), and is put back where it last stood rightly: its place only, never its
-     * look. One moved by a test (a glide, a walk through) or over more than a block and a half in a tick is left be.
+     * let them no further; the server only watches and never moves anybody for them (the owner, 2026-12-05: «мне
+     * главное чтоб простой игрок не телепортировался из-за сильного пинга из-за нагрузки нашего мода»): a strand whose
+     * line crosses the player's body, seen along the way, is before them or behind them, as it was when it first
+     * crossed it, and stays so while it crosses it; a body that has gone on past such a strand farther than the strand
+     * can be pulled has walked through it (a modified client, or one that never got the strands), and that is only
+     * written to the log, once: the sides are taken anew from where it is. One moved by a test (a glide, a walk
+     * through) or over more than a block and a half in a tick is left be.
      */
     private void hold(ServerPlayer player) {
         Direction aside = heading.getClockWise();
@@ -221,9 +223,9 @@ final class Tentacles extends Placed {
         double pu = x * aside.getStepX() + z * aside.getStepZ(), ps = x * heading.getStepX() + z * heading.getStepZ();
         double py = player.getY(), top = py + player.getBbHeight(), half = player.getBbWidth() / 2;
         if (player.isSpectator() || player.noPhysics || Math.abs(ps) > 4 || HollowEvents.driven(player)
-                || good != null && good.distanceToSqr(player.position()) > 1.5 * 1.5) {
+                || last != null && last.distanceToSqr(player.position()) > 1.5 * 1.5) {
             java.util.Arrays.fill(side, 0);
-            good = player.position();
+            last = player.position();
             return;
         }
         boolean through = false;
@@ -247,13 +249,12 @@ final class Tentacles extends Placed {
             }
             through |= past * side[k] < -(half + st.give() + 0.25);
         }
-        if (!through) {
-            good = player.position();
-        } else if (good != null) {
-            Tremor.LOGGER.info("Hollow events: tentacles: {} went through a strand left whole, put back", player.getGameProfile().getName());
-            player.teleportTo(player.serverLevel(), good.x, good.y, good.z, java.util.Set.of(
-                    net.minecraft.world.entity.RelativeMovement.X_ROT, net.minecraft.world.entity.RelativeMovement.Y_ROT), 0, 0);
+        if (through) {
+            Tremor.LOGGER.info("Hollow events: tentacles: {} went through a strand left whole at {} (left be)",
+                    player.getGameProfile().getName(), text(player.blockPosition()));
+            java.util.Arrays.fill(side, 0);
         }
+        last = player.position();
     }
 
     /** Whether {@code part} is one of the fewest to cut through for a gap (a test's walk cuts those). */
