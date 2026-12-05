@@ -112,6 +112,7 @@ public final class Tremor {
         game.addListener(tremor.entity.ResonanceArrows::onImpact);
         game.addListener(tremor.entity.ResonanceArrows::onUseItem);
         game.addListener(tremor.hollow.Marks::onClone);
+        game.addListener(tremor.depth.Depth::onClone);
         game.addListener(tremor.entity.ResonanceArrows::onServerStopped);
         game.addListener(tremor.entity.Traps::onLevelTick);
         game.addListener(tremor.entity.Traps::onPlayerTick);

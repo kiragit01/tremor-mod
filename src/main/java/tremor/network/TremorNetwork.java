@@ -13,8 +13,9 @@ public final class TremorNetwork {
     // walls and roofs too); 54: a membrane's look may carry the seam's old test look (Membrane.STEPPED); 55: one sleuths'
     // word a tick to each player for all of them, packed small (Compact); 56: the lair payload's MEND kind, a block a
     // world lair mends (the clients draw its vines); 57: the faces of a won world lair's web the shears took off (vine);
-    // 58: the oil splashes round the living lairs near a player and the spots broken clean (TremorSplashPayload)
-    private static final String PROTOCOL = "58";
+    // 58: the oil splashes round the living lairs near a player and the spots broken clean (TremorSplashPayload); 59:
+    // how far the player's run's time stands at the first meeting with the Depth's oil (TremorOilPayload.stopped)
+    private static final String PROTOCOL = "59";
 
     private TremorNetwork() {
     }

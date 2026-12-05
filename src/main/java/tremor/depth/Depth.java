@@ -108,6 +108,8 @@ public final class Depth {
     private static boolean pilot;
     /** Whether the pilot plays a slow player ({@code /tremor depth pilot slow}): for the proof that the act can be lost. */
     private static boolean slowPilot;
+    /** Whether the pursuer stays at the hole ({@code /tremor depth hold}): a film's, for a scene at an oil in front alone. */
+    private static boolean holdOil;
     /** Whether the next run starts at the wall's hole, the first frame and the route skipped ({@code tunnels}). */
     private static boolean nextDirect;
     /**
@@ -266,6 +268,18 @@ public final class Depth {
         long barSeen, barLitEver, barPassed;
         final double[] barLight = new double[8], barFree = new double[8];
         int barAlong = -1;
+        /**
+         * The first meeting ({@link #firstMeeting}): how far this run's time has come to a stop, 0..1 before it is eased
+         * ({@link #pace}); 0 none, 1 stopping or stood still, 2 coming back; the air the player had as it began (none
+         * is lost while it stands); and the ticks this run's own time has lost by it, and of those the whole ticks
+         * that what waits on the game's ticks has been put off by.
+         */
+        double stop, lag;
+        int stopping, stopAir;
+        long lagTicks;
+        /** The oil that stopped time at the first meeting (its index among the bars), and the one that, the lamp shone on
+         * it, keeps out of the way until the player is through its crossing; -1 none. */
+        int stopBar = -1, yieldBar = -1;
         /** This run's mark on its lamps let go, so that one met again after the run (in a chunk saved meanwhile) is
          * known for a stale one. */
         final String runTag = "tremor_depth_run_" + UUID.randomUUID();
@@ -524,6 +538,13 @@ public final class Depth {
                     return 1;
                 }))
                 .then(Commands.literal("uv").executes(Depth::uvCommand))
+                .then(Commands.literal("newcomer").executes(Depth::newcomerCommand))
+                .then(Commands.literal("hold").executes(ctx -> {
+                    holdOil = !holdOil;
+                    ctx.getSource().sendSuccess(() -> Component.literal("The Depth: the pursuer "
+                            + (holdOil ? "stays at the hole" : "sets off as ever")), false);
+                    return 1;
+                }))
                 .then(Commands.literal("breathe").then(Commands.argument("seconds", IntegerArgumentType.integer(1, 600))
                         .executes(ctx -> {
                             // A film's: water breathing without its icon or swirls, for a long wait in the tunnels.
@@ -1055,7 +1076,7 @@ public final class Depth {
         // The plain lamp falters as the oil closes in behind (the owner could not tell when to turn): its beam flickers
         // and dims, more the nearer it is, never quite out; the client flickers its lens and its sputter by the same.
         e.falter = plain && !e.m.uv && e.oilHunt != null ? tremor.core.depth.DepthLampFalter.dim(
-                tremor.core.depth.DepthLampFalter.strength(e.oilHunt.behind()), level.getGameTime(), e.seed) : 0;
+                tremor.core.depth.DepthLampFalter.strength(e.oilHunt.behind()), level.getGameTime() - e.lagTicks, e.seed) : 0;
         for (int n = 0; n < BEAM_AT.length && (e.m.uv || plain); n++) {
             BlockPos pos = BlockPos.containing(eye.add(look.scale(Math.max(0.3, Math.min(BEAM_AT[n], open)))));
             if (!e.keep.contains(pos)) {
@@ -2016,7 +2037,7 @@ public final class Depth {
         }
         shutMouth(e, player, level, now);
         blow(e, level, now);
-        if (e.oilHunt.setsOff(t, me) && !sealed && e.oil == null) {
+        if (e.oilHunt.setsOff(t, me) && !sealed && e.oil == null && !holdOil) {
             e.oilHunt.setOff();
             e.oil = e.oilHunt.oil();
             Tremor.LOGGER.info("depth: the oil sets off from the hole");
@@ -2063,7 +2084,17 @@ public final class Depth {
                 }
             }
             int along = along(e, c), pocket = pocketOf(e, player);
-            var caught = e.oilHunt.tick(0.05, new tremor.core.depth.DepthOilHunt.Input(target(e, player), c,
+            firstMeeting(e, player, level, along, pocket);
+            if (e.yieldBar >= 0 && along > bars.get(e.yieldBar).crossing().at()) {
+                e.yieldBar = -1;
+            } else if (e.yieldBar >= 0) {
+                // The first meeting's oil keeps out of the way until the player is through its crossing, as if the
+                // light stayed on it: the way ahead free for a while, so they learn the lamp (the owner: «мазут должен
+                // предполагать что дальше будет свободный проход»).
+                barLit[e.yieldBar] = true;
+                barPush[e.yieldBar] = true;
+            }
+            var caught = e.oilHunt.tick(0.05, pace(e), new tremor.core.depth.DepthOilHunt.Input(target(e, player), c,
                     along < 0 ? -1000 : along, pocket, oilLit, oilPush, barLit, barPush));
             tremor.sound.TrialCues.bars(level, bars, cell -> Vec3.atCenterOf(e.cell(cell))); // one welling out is heard
             meetBars(e, player, level, along, barLit);
@@ -2624,14 +2655,16 @@ public final class Depth {
      * cone round it, with no rock between.
      */
     private static boolean lit(ServerPlayer player, ServerLevel level, Vec3 at, double reach) {
-        if (!inBeam(player, at, reach)) {
-            return false;
-        }
+        return inBeam(player, at, reach) && seen(player, level, at);
+    }
+
+    /** Whether the line from the eye to {@code at} meets no block short of its own (0.6 short of it). */
+    private static boolean seen(ServerPlayer player, ServerLevel level, Vec3 at) {
         Vec3 eye = player.getEyePosition();
-        double d = at.distanceTo(eye);
         var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, at,
                 net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, player));
-        return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.getLocation().distanceTo(eye) > d - 0.6;
+        return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS
+                || hit.getLocation().distanceTo(eye) > eye.distanceTo(at) - 0.6;
     }
 
     /**
@@ -2778,6 +2811,9 @@ public final class Depth {
         }
         if (e.m.uv != uvWas) {
             Tremor.LOGGER.info("depth: the lantern on {}", e.m.uv ? "ultraviolet" : "light");
+        }
+        if (e.m.uv && !usedUv(player)) {
+            player.getPersistentData().putBoolean(UV_USED, true);
         }
         if (!e.m.uvHinted && hasLamp(player)) {
             e.m.uvHinted = true;
@@ -3020,6 +3056,110 @@ public final class Depth {
         }
         setUvKey(e, player, !e.m.uvKey);
         return 1;
+    }
+
+    /** {@code /tremor depth newcomer}: the player as one who has never shone the ultraviolet (a film's: the first meeting). */
+    private static int newcomerCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        player.getPersistentData().remove(UV_USED);
+        ctx.getSource().sendSuccess(() -> Component.literal("The Depth: never shone the ultraviolet"), false);
+        return 1;
+    }
+
+    /** The first meeting: seconds for time to come to a stop, and to come back once the lamp is shone. */
+    static final double STOP_IN = 1.0, STOP_OUT = 0.7;
+    /** How near the oil that shuts the way the player's eyes come (blocks) before time stops. */
+    static final double STOP_NEAR = 4.5;
+    /** The mark of a player who has shone the ultraviolet (their persistent data, over a death too). */
+    private static final String UV_USED = "tremor_uv_used";
+
+    /** Whether the player has ever shone the ultraviolet. */
+    public static boolean usedUv(net.minecraft.world.entity.player.Player player) {
+        return player.getPersistentData().getBoolean(UV_USED);
+    }
+
+    /** The mark goes with the player over a death (a new player entity). */
+    public static void onClone(net.neoforged.neoforge.event.entity.player.PlayerEvent.Clone event) {
+        if (usedUv(event.getOriginal())) {
+            event.getEntity().getPersistentData().putBoolean(UV_USED, true);
+        }
+    }
+
+    /** The pace of a run's own time now: 1 as ever, 0 stood still, eased in and out of it. */
+    static double pace(Event e) {
+        return tremor.core.depth.DepthStill.pace(e.stop);
+    }
+
+    /**
+     * The first meeting (the owner, 2026-12-05: «время замораживается и игрок тоже, останавливается все, мазут типа
+     * перекрыл проход и вот игрок уже неподалеку от мазута, визуально время замедляется как во всех экшен играх, и
+     * показывает что надо зажать кнопку чтобы убрать мазут с пути»): the first time a player who has never shone the
+     * ultraviolet comes within {@value #STOP_NEAR} blocks of an oil that shuts their way, in sight of it, with the lamp,
+     * this run's time slows to a stop over {@value #STOP_IN} s, its oil and its creature with it (and what its client
+     * draws, and the player, held by their own client: {@code DepthStop}), and stands until they shine the lamp; then it
+     * comes back over {@value #STOP_OUT} s, the ultraviolet working on the oil at once at its full pace, and that oil
+     * keeps out of the way until the player is through its crossing. Shone already as it begins, it comes back from
+     * wherever it got to. Nothing of anyone else's run nor the server's ticks stops; no air is lost while it stands. Once
+     * a player: shining the lamp marks them for good.
+     */
+    private static void firstMeeting(Event e, ServerPlayer player, ServerLevel level, int along, int pocket) {
+        if (e.stopping == 0) {
+            if (along < 0 || pocket >= 0 || usedUv(player) || !hasLamp(player)) {
+                return;
+            }
+            Vec3 eye = player.getEyePosition();
+            for (int n = 0; n < e.oilHunt.bars().size(); n++) {
+                tremor.core.depth.DepthBar bar = e.oilHunt.bars().get(n);
+                long front = bar.frontCell();
+                if (bar.open() || along >= bar.crossing().at() || front == DepthOil.NONE) {
+                    continue;
+                }
+                Vec3 at = Vec3.atCenterOf(e.cell(front));
+                if (eye.distanceTo(at) <= STOP_NEAR && seen(player, level, at)) {
+                    e.stopping = 1;
+                    e.stopBar = n;
+                    e.stopAir = player.getAirSupply();
+                    Tremor.LOGGER.info("depth: the first meeting: time stops at the oil at cell {} (front {}), the player at"
+                            + " cell {}", bar.crossing().at(), String.format(java.util.Locale.ROOT, "%.1f", bar.front()), along);
+                    break;
+                }
+            }
+            return;
+        }
+        if (e.stopping == 1) {
+            e.stop = Math.min(1, e.stop + 0.05 / STOP_IN);
+            if (e.m.uv) {
+                e.stopping = 2;
+                e.yieldBar = e.stopBar;
+                Tremor.LOGGER.info("depth: the first meeting: the lamp shone, time comes back from {} stopped",
+                        String.format(java.util.Locale.ROOT, "%.2f", 1 - pace(e)));
+            }
+        } else {
+            e.stop = Math.max(0, e.stop - 0.05 / STOP_OUT);
+            if (e.stop == 0) {
+                e.stopping = 0;
+                Tremor.LOGGER.info("depth: the first meeting: time runs again");
+            }
+        }
+        e.lag += 1 - pace(e);
+        while (e.lag >= e.lagTicks + 1) {
+            // What waits on the game's ticks waits for the run's time: the stains coming over rock and the veins'
+            // trails (the client draws them by how near their tick is, so they stand as they are), the roof's cracks
+            // and the far draining.
+            e.lagTicks++;
+            e.stainDue.replaceAll((b, at) -> at + 1);
+            e.trails.replaceAll((b, at) -> at + 1);
+            if (e.seepAt > 0) {
+                e.seepAt++;
+                e.drainAt++;
+            }
+            if (e.seep != null) {
+                e.seepFrom++;
+            }
+        }
+        if (player.getAirSupply() < e.stopAir) {
+            player.setAirSupply(e.stopAir);
+        }
     }
 
     /**
@@ -3323,7 +3463,7 @@ public final class Depth {
         BlockPos from = w.left().offset(-w.right()[0] * 2, w.height() / 2, -w.right()[1] * 2);
         PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, from.getX() + 0.5, from.getY() + 0.5,
                 from.getZ() + 0.5, false, e.m.uv, false, (float) e.m.charge, -1, new long[0], pilot,
-                stainPairs(e, player.blockPosition(), 24), false, Long.MIN_VALUE, 0f, false));
+                stainPairs(e, player.blockPosition(), 24), false, Long.MIN_VALUE, 0f, 0f, false));
         e.sentBody = null; // what the client keeps is now this film's: the next word tells all
     }
 
@@ -3401,13 +3541,14 @@ public final class Depth {
         long[] told = same ? NOTHING : body, toldStains = same ? NOTHING : stains;
         if (e.oil == null) {
             PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, 0, 0, 0, false, e.m.uv, false,
-                    (float) e.m.charge, e.collapse, told, pilot, toldStains, slowPilot, e.searAt, (float) e.falter, same));
+                    (float) e.m.charge, e.collapse, told, pilot, toldStains, slowPilot, e.searAt, (float) e.falter,
+                    (float) (1 - pace(e)), same));
             return;
         }
         Vec3 head = e.world(e.oil.headPosition());
         PacketDistributor.sendToPlayer(player, new TremorOilPayload(true, head.x, head.y, head.z, e.oil.inRock(), e.m.uv,
                 e.m.held, (float) e.m.charge, e.collapse, told, pilot, toldStains, slowPilot, e.searAt, (float) e.falter,
-                same));
+                (float) (1 - pace(e)), same));
     }
 
     private static final long[] NOTHING = new long[0];

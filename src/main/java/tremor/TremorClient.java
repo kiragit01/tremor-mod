@@ -150,6 +150,10 @@ public final class TremorClient {
         game.addListener(tremor.client.depth.DepthClient::onCameraDistance);
         game.addListener(tremor.client.depth.DepthClient::onPlayerTickPre);
         game.addListener(tremor.client.depth.DepthClient::onMovementInput);
+        game.addListener(tremor.client.depth.DepthStop::onMovementInput);
+        game.addListener(tremor.client.depth.DepthStop::onPlayerTickPre);
+        game.addListener(tremor.client.depth.DepthStop::onRenderFrame);
+        game.addListener(tremor.client.depth.DepthStop::onClientTick);
         game.addListener(tremor.client.depth.DepthClient::onLoggingOut);
         tremor.client.render.RenderStats.stage(game, "depth creature", tremor.client.render.DepthRenderer::onRenderLevelStage);
         // The quiet stretches' small events, after the creature (a lantern to falter is picked as it draws them).

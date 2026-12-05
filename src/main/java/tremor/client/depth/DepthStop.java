@@ -1,0 +1,166 @@
+package tremor.client.depth;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The first meeting with the oil, on this player's own client (the server stops their run's time: {@code
+ * tremor.depth.Depth#firstMeeting}): what they see of it slows to a stop with the run, and they with it. They do not
+ * move; the view turns a little only, braking softly toward the edge of a cone round where it looked as time began to
+ * stop, which closes in as time slows (to {@value #CONE} degrees once it stands) and opens again as it comes back,
+ * never on the view itself; the line that tells them to hold the lamp stays on screen meanwhile. Nothing here is the
+ * server's: it never moves their body nor turns their view.
+ */
+public final class DepthStop {
+    /** How far the view turns from where it looked as time began to stop (degrees) once time stands, braking softly. */
+    static final double CONE = 14;
+    /** How often the line is told again while time stands (ticks): the game's own line fades after three seconds. */
+    private static final int PROMPT_EVERY = 40;
+    /** How far time has slowed before the line is told (well on its way, so it reads as the stop's). */
+    private static final double PROMPT_FROM = 0.3;
+
+    private static boolean held;
+    private static float centreYaw, centrePitch, lastYaw, lastPitch;
+    /** Where the view looks off the cone's middle (degrees: yaw, pitch). */
+    private static double offYaw, offPitch;
+    private static int promptTicks;
+    /** Whether the lamp has been shone since time began to stop: then the line is not told again. */
+    private static boolean shone;
+    /** The ticks this run's time has lost on this client (the server's own count, near enough). */
+    private static double lag;
+    /** The pace of time at the player's last tick. */
+    private static double lastPace = 1;
+
+    private DepthStop() {
+    }
+
+    /** How far time stands for this player now: 0 running as ever, 1 stopped (the server's, eased there). */
+    public static double stopped() {
+        return DepthClient.here() ? Mth.clamp(DepthClient.oil().stopped(), 0, 1) : 0;
+    }
+
+    /** The pace of what this player sees of their run: 1 as ever, 0 stopped. */
+    public static double pace() {
+        return 1 - stopped();
+    }
+
+    /**
+     * This player's run's own time on their client, in ticks: the game's less what the first meeting has held back,
+     * for what the client alone times (the oil's cells swelling in, its front's lumps).
+     */
+    public static double ticks(net.minecraft.world.level.Level level, float partialTick) {
+        return level.getGameTime() - lag + partialTick * pace();
+    }
+
+    /**
+     * The game's time in ticks for what the server times by the game's ticks (its stains: put off tick by tick while
+     * time stands, so between ticks they must not run on either).
+     */
+    public static double gameTicks(net.minecraft.world.level.Level level, float partialTick) {
+        return level.getGameTime() + partialTick * pace();
+    }
+
+    /**
+     * The view while time stands, each frame after the mouse has turned it: the turn kept within the cone, braking
+     * softly toward its edge (inward it turns freely); the cone is as wide as time is slow ({@value #CONE} degrees over
+     * how far it stands), but never narrower than where the view already looks, so it never pulls the view in. The
+     * rotation is the player's own, so what they see and where the lamp shines stay one.
+     */
+    public static void onRenderFrame(net.neoforged.neoforge.client.event.RenderFrameEvent.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer p = mc.player;
+        double s = stopped();
+        if (p == null || s <= 0 || tremor.client.Subject.replayCamera(p)) {
+            held = false;
+            return;
+        }
+        if (!held) {
+            held = true;
+            centreYaw = lastYaw = p.getYRot();
+            centrePitch = lastPitch = p.getXRot();
+            offYaw = offPitch = 0;
+        }
+        double cone = Math.max(CONE / Math.max(1e-3, s), Math.hypot(offYaw, offPitch));
+        double dYaw = Mth.wrapDegrees(p.getYRot() - lastYaw), dPitch = p.getXRot() - lastPitch;
+        double[] off = tremor.core.depth.DepthStill.brake(offYaw, offPitch, dYaw, dPitch, cone);
+        offYaw = off[0];
+        offPitch = Mth.clamp(centrePitch + off[1], -90, 90) - centrePitch;
+        float yaw = (float) (centreYaw + offYaw), pitch = (float) (centrePitch + offPitch);
+        // As the game's own turn does it: the last tick's rotation moved by as much, so nothing between ticks jumps.
+        p.yRotO += yaw - p.getYRot();
+        p.xRotO += pitch - p.getXRot();
+        p.setYRot(yaw);
+        p.setXRot(pitch);
+        lastYaw = yaw;
+        lastPitch = pitch;
+    }
+
+    /** They do not swim while time stands: the keys' pull eased off with time's pace, none once it stands. */
+    public static void onMovementInput(net.neoforged.neoforge.client.event.MovementInputUpdateEvent event) {
+        double pace = pace();
+        if (pace >= 1 || !(event.getEntity() instanceof LocalPlayer)
+                || tremor.client.Subject.replayCamera(event.getEntity())) {
+            return;
+        }
+        event.getInput().forwardImpulse *= (float) pace;
+        event.getInput().leftImpulse *= (float) pace;
+        if (pace < 0.5) {
+            event.getInput().jumping = false;
+            event.getInput().shiftKeyDown = false;
+        }
+    }
+
+    /**
+     * Their body slows with time as their keys' pull does: its speed is taken down tick by tick by as much as time's
+     * pace has fallen, so that what they swim each tick is what they would at full pace times the pace, and they come
+     * to rest with it, smoothly (and set off again from rest as it comes back).
+     */
+    public static void onPlayerTickPre(net.neoforged.neoforge.event.tick.PlayerTickEvent.Pre event) {
+        if (!(event.getEntity() instanceof LocalPlayer player) || tremor.client.Subject.replayCamera(player)) {
+            return;
+        }
+        double pace = pace();
+        if (pace < 1) {
+            player.setDeltaMovement(pace <= 0 ? Vec3.ZERO
+                    : player.getDeltaMovement().scale(Math.min(4, pace / Math.max(lastPace, 1e-3))));
+        }
+        lastPace = pace;
+    }
+
+    /**
+     * This run's lost time counted as the server counts it, and while time stands and the lamp is not yet shone, the
+     * line that says to hold it kept on screen.
+     */
+    public static void onClientTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!DepthClient.here()) {
+            lag = 0;
+        } else if (!mc.isPaused()) {
+            lag += stopped();
+        }
+        if (stopped() <= 0) {
+            shone = false;
+        }
+        shone |= stopped() > 0 && DepthClient.oil().uv();
+        if (mc.player == null || mc.isPaused() || stopped() < PROMPT_FROM || shone) {
+            promptTicks = 0;
+            return;
+        }
+        if (promptTicks-- <= 0) {
+            prompt(mc);
+            promptTicks = PROMPT_EVERY;
+        }
+    }
+
+    /**
+     * The one place the first meeting's prompt is shown: the line the game shows when the lamp is first taken, naming
+     * the player's own key for it ({@code tremor.depth.uv_hint}). The mod's hint look is to take it over here.
+     */
+    static void prompt(Minecraft mc) {
+        mc.gui.setOverlayMessage(Component.translatable("tremor.depth.uv_hint", Component.keybind("key.attack")),
+                false);
+    }
+}

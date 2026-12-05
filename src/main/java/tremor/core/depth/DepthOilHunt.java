@@ -125,6 +125,16 @@ public final class DepthOilHunt {
      * bar.
      */
     public Caught tick(double dt, Input in) {
+        return tick(dt, 1, in);
+    }
+
+    /**
+     * {@link #tick(double, Input)} with the run's time going at {@code pace} (1 as ever, 0 stood still: the first
+     * meeting): the pursuer, the barring oils and the grace go by {@code dt * pace}, but a barring oil the light is on by
+     * the whole of {@code dt} (the ultraviolet works at once, at its full pace, as time comes back); how fast the player
+     * gets away is reckoned by the real {@code dt}.
+     */
+    public Caught tick(double dt, double pace, Input in) {
         Integer found = toEnd.get(cellOf(in.centre));
         double here = found != null ? found : lastToEnd;
         if (!Double.isNaN(lastToEnd) && !Double.isNaN(here)) {
@@ -143,9 +153,11 @@ public final class DepthOilHunt {
             }
             lurked = false;
         }
+        double run = dt * pace;
         for (int n = 0; n < bars.size(); n++) {
             DepthBar bar = bars.get(n);
-            bar.step(dt, Math.abs(in.along - bar.crossing().at()), in.centre, in.barLit[n], in.barPush[n], act.retreat());
+            bar.step(in.barLit[n] ? dt : run, Math.abs(in.along - bar.crossing().at()), in.centre, in.barLit[n],
+                    in.barPush[n], act.retreat());
             if (bar.touches(in.centre[0], in.centre[1], in.centre[2])) {
                 return Caught.BAR;
             }
@@ -164,7 +176,7 @@ public final class DepthOilHunt {
             lurking = toFoot <= LURK;
             lurked |= lurking;
             if (lurking) {
-                sheltered += dt;
+                sheltered += run;
             }
             speed = lurking ? 0 : ChasePace.speed(tuning, DepthAct.SWIM, toFoot, 0);
         } else {
@@ -172,11 +184,11 @@ public final class DepthOilHunt {
             speed = ChasePace.speed(tuning, DepthAct.SWIM, behind, Math.max(0, Double.isNaN(fleeing) ? 0 : fleeing));
         }
         if (stir > 0) {
-            stir = Math.max(0, stir - dt);
+            stir = Math.max(0, stir - run);
             speed = 0;
         }
         boolean lit = in.oilLit && in.pocket < 0;
-        oil.step(dt, goal, lit, lit && in.oilPush, speed);
+        oil.step(run, goal, lit, lit && in.oilPush, speed);
         if (behind < Double.MAX_VALUE / 2) {
             least = Math.min(least, behind);
             sum += behind;
