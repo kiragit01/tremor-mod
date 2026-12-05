@@ -907,6 +907,16 @@ final class AutoTestRunner {
                     report.line("lookat " + step.text() + "; " + tremor.client.lair.WorldLairClient.cost());
                     break;
                 }
+                if (step.text().equals("depth")) {
+                    // The tip of the Depth's creature's head where it is drawn now (depth-loading.txt).
+                    double t = tremor.client.depth.DepthClient.time(0);
+                    if (!(t >= 0)) {
+                        report.line("lookat depth: not in the Depth");
+                        break;
+                    }
+                    var head = tremor.client.depth.DepthClient.pose(t, 0);
+                    xyz = new String[]{String.valueOf(head.x()), String.valueOf(head.y()), String.valueOf(head.z())};
+                }
                 if (step.text().equals("mirage")) {
                     // A film's camera on the wasteland's mirage piece nearest the player (its places are random).
                     double[] at = tremor.client.render.MirageRenderer.nearest(player.getX(), player.getZ());

@@ -1,0 +1,128 @@
+# The Depth's creature coming at the player in the trial, filmed to see whether it can be seen coming in piece by
+# piece (the owner, 2026-12-05, on the teaser's previews: «было видно как тварь прогружается, надеюсь это не будет также
+# в игре у меня под определенным ракурсом»). Under a shader pack's own fog it is drawn to twice the visibility and its
+# far cells come in over the last 16 blocks of that; without a pack only a reach nearer than the sight has such cells.
+# HIGH quality but for low_; but for first_ a frame every tick at the game's pace (1.20.1 has no /tick: the copy on main
+# slows the game to 5 ticks a second for these frames, the same moments of the scene).
+#   first_  the first frame (seed 7, as packfog2.txt's cr_), a frame every 2 ticks at the game's pace: the creature
+#           coming up out of the far dark, 35.5 to 48.5 s
+#   chase_  the chase setting off on the route (seed 7): from 63 blocks behind the player it comes on and opens its maw,
+#           the camera on its head
+#   far_    the player taken 45 blocks farther on, looking back at it; side_ then 30 blocks to one side, looking at it
+#   low_    the chase setting off again on LOW (its far cells nearer)
+#   below_  out of bounds, 80 blocks off the route: it comes up from below, the player looking straight down
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-loading.txt -Ptremor_autotest_timeout=1500 [-Ptremor_shaders=true]
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty peaceful
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode creative
+cmd effect clear @s
+cmd clear @s
+cmd tremor depth autopilot off
+cmd tremor depth film pops off
+config client:render.quality HIGH
+hud off
+
+log --- the first frame: the creature coming up out of the far dark (seed 7), after its skin is worked out (some
+log     seconds after one first comes into the Depth; in play the first frame gives it 37)
+cmd tremor depth seed 7
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+wait 400
+look 120 0
+cmd tremor depth at 29
+waitfor 200 depth: APPROACH
+wait 110
+every 2 first_
+wait 260
+every 0 -
+cmd tremor depth leave
+wait 100
+
+log --- the chase setting off behind the player on the route (seed 7)
+cmd tremor depth seed 7
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd item replace entity @s weapon.offhand with tremor:lamp
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd tremor depth breathe 600
+wait 100
+lookat 4.2 110.9 15.0
+wait 4
+cmd tremor depth chase 0.00
+wait 2
+lookat depth
+every 1 chase_
+wait 130
+every 0 -
+log --- the player 45 blocks farther on, looking back at it
+lookat depth
+cmd tp @s ^ ^ ^-45
+wait 2
+lookat depth
+every 1 far_
+wait 40
+every 0 -
+log --- 30 blocks to one side, looking at it
+cmd tp @s ^30 ^ ^
+wait 2
+lookat depth
+every 1 side_
+wait 40
+every 0 -
+cmd tremor depth leave
+wait 100
+
+log --- the chase again on LOW
+config client:render.quality LOW
+cmd tremor depth seed 7
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd item replace entity @s weapon.offhand with tremor:lamp
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd tremor depth breathe 600
+wait 100
+lookat 4.2 110.9 15.0
+wait 4
+cmd tremor depth chase 0.00
+wait 2
+lookat depth
+every 1 low_
+wait 130
+every 0 -
+cmd tremor depth leave
+wait 100
+config client:render.quality HIGH
+
+log --- out of bounds: it comes up from below
+cmd tremor depth seed 7
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd tremor depth breathe 600
+wait 100
+cmd tp @s ^80 ^ ^
+wait 20
+look 160 90
+every 1 below_
+wait 200
+every 0 -
+wait 100
+cmd tremor depth leave
+wait 80
+quit
