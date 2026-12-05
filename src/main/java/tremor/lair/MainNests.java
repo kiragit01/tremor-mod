@@ -1086,6 +1086,19 @@ public final class MainNests {
                 lair.id, by, cave + 1, quiet ? " quietly, by its roots" : ": its heart has no life left", freed,
                 tremor.core.lair.NestHeart.REGROWS);
         WorldLairs.status(level, quiet ? "worldlair: NEST DIES QUIETLY" : "worldlair: NEST DIES");
+        if (quiet) { // the advancement of the way it was killed, to each who did it (every root the one way)
+            boolean pulled = false, tied = false;
+            for (int i = 0; i < tremor.core.lair.NestRoots.count(first.tulip); i++) {
+                pulled |= first.rootState[i] == tremor.core.lair.NestRoots.OUT;
+                tied |= first.rootState[i] == tremor.core.lair.NestRoots.TIED;
+            }
+            for (UUID who : pulled != tied ? (pulled ? first.pulledBy : first.tiedBy) : java.util.Set.<UUID>of()) {
+                if (level.getPlayerByUUID(who) instanceof ServerPlayer p) {
+                    tremor.advancement.TremorTriggers.fire(pulled ? tremor.advancement.TremorTriggers.NEST_ROOTS
+                            : tremor.advancement.TremorTriggers.NEST_TIED, p);
+                }
+            }
+        }
     }
 
     /**

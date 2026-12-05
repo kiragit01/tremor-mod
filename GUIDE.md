@@ -320,7 +320,7 @@ Besides the geophone, the thumper and the node (above), these are the blocks you
 
 ## Advancements
 
-15 of them, in a tab of their own. Their descriptions are hints too. What gives each:
+17 of them, in a tab of their own. Their descriptions are hints too. What gives each:
 
 - Tremor: a creature comes near enough to hear or see its hill.
 - The Hollow: an Awakening begins on you.
@@ -328,6 +328,8 @@ Besides the geophone, the thumper and the node (above), these are the blocks you
 - A Pulse Not Yours: get a resonant helmet.
 - The Horde Answers: call the ritual.
 - Hush, They Sleep: walk into a living lair.
+- Pulled Up by the Roots: kill a nest quietly, pulling every root of its tulip out by hand while they hang slack (it lets them loose only while it stands ajar, calm and holding nobody, and they drink on its in-breath).
+- Tied with Its Own Vine: kill a nest quietly, tying every root of its tulip with its own vine, a vine a root (it lets them loose only while it stands ajar, calm and holding nobody).
 - The Lair Wakes: be in a lair when its raid begins.
 - The Grip Loosens: be in the raid when a tentacle tears away.
 - Don't Look Back: take a lair's node.

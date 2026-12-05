@@ -1,0 +1,20 @@
+{
+  "parent": "tremor:lair",
+  "display": {
+    "icon": {
+      "id": "minecraft:hanging_roots"
+    },
+    "title": {
+      "translate": "advancements.tremor.nest_roots.title"
+    },
+    "description": {
+      "translate": "advancements.tremor.nest_roots.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "nest_roots": {
+      "trigger": "tremor:nest_roots"
+    }
+  }
+}

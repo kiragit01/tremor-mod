@@ -1,0 +1,216 @@
+# Point 5 of briefs/nestroots.md: the advancements of the nests' quiet deaths, goals under "Hush, They Sleep" (the lair),
+# not hidden: Pulled Up by the Roots (every root of a nest pulled out, the player among those who pulled) and Tied with
+# Its Own Vine (every root tied with its vine). The tab first, the player having walked into the lair (given by command
+# here): both goals seen ahead with their hints, in English (e_) and Russian (r_). Then the two real quiet kills of the
+# nest of cave 1 (558 73 564; roots 1 south-west, 2 west, 3 north, 4 south-east), the HUD on, the toasts as they come
+# (t_): its roots tied with 4 vine (some 10 s after the last it dies), grown back (a test command), its roots pulled out.
+# The tab again after, both goals reached (a_ English, b_ Russian).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nests-adv.txt -Ptremor_autotest_timeout=2400
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule announceAdvancements true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+config awakening.lethal false
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd clear @s
+cmd advancement revoke @s from tremor:root
+cmd advancement grant @s only tremor:root
+cmd advancement grant @s only tremor:lair
+cmd gamerule sendCommandFeedback false
+view first
+cmd tp @s 561.3 73 565.6 facing 559.4 72.9 565.4
+hud on
+wait 160
+log --- the tab: both goals ahead under the lair, their hints (English)
+probe advancements
+wait 10
+screenshot e_tree
+probe advancements-nest_roots
+wait 10
+probe advancements-nest_roots
+wait 3
+screenshot e_nest_roots
+probe advancements-nest_tied
+wait 10
+probe advancements-nest_tied
+wait 3
+screenshot e_nest_tied
+probe close
+wait 10
+probe lang-ru_ru
+wait 120
+probe advancements
+wait 10
+screenshot r_tree
+probe advancements-nest_roots
+wait 10
+probe advancements-nest_roots
+wait 3
+screenshot r_nest_roots
+probe advancements-nest_tied
+wait 10
+probe advancements-nest_tied
+wait 3
+screenshot r_nest_tied
+probe close
+wait 10
+probe lang-en_us
+wait 120
+cmd tremor despawn all
+cmd item replace entity @s weapon.mainhand with tremor:lair_vine 8
+cmd tremor worldlair nest 1 anger 0
+wait 80
+cmd gamemode survival
+press sneak
+wait 10
+log --- the first quiet kill: every root tied with its vine
+cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 200 worldlair: NEST ROOTS LOOSE
+probe nestgrab-aim-root-3
+wait 6
+hold use+sneak 46
+press sneak
+probe nestgrab-aim-root-2
+wait 6
+hold use+sneak 46
+press sneak
+lookat path 560.8,562.0 558.5,561.3 556.0,562.2 555.6,564.6
+hold forward+sneak 172
+lookat lair off
+press sneak
+cmd tp @s 555.6 73 564.6 facing 557.6 72.9 564.4
+probe nestgrab-aim-root-1
+wait 6
+hold use+sneak 46
+press sneak
+probe nestgrab-aim-root-0
+wait 6
+hold use+sneak 46
+press sneak
+every 4 t_tied_
+waitfor 400 worldlair: NEST DIES QUIETLY
+wait 120
+every 0 -
+screenshot t_tied
+release
+log --- grown back (a test command); the second quiet kill: every root pulled out
+cmd tremor worldlair nest 1 back 30
+waitfor 300 worldlair: NEST GROWS BACK
+wait 60
+cmd clear @s
+cmd tp @s 561.3 73 565.6 facing 559.4 72.9 565.4
+press sneak
+wait 10
+cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 200 worldlair: NEST ROOTS LOOSE
+probe nestgrab-aim-root-3
+wait 6
+waitfor 120 worldlair: NEST BREATHES OUT
+hold use+sneak 46
+press sneak
+waitfor 120 worldlair: NEST BREATHES OUT
+hold use+sneak 46
+press sneak
+cmd summon item 558.5 77.2 571.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+probe nestgrab-aim-root-2
+wait 6
+waitfor 120 worldlair: NEST BREATHES OUT
+hold use+sneak 46
+press sneak
+waitfor 120 worldlair: NEST BREATHES OUT
+hold use+sneak 46
+press sneak
+cmd summon item 560.5 77.2 571.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+lookat path 560.8,562.0 558.5,561.3 556.0,562.2 555.6,564.6
+hold forward+sneak 172
+lookat lair off
+press sneak
+cmd tp @s 555.6 73 564.6 facing 557.6 72.9 564.4
+cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+probe nestgrab-aim-root-1
+wait 6
+waitfor 120 worldlair: NEST BREATHES OUT
+hold use+sneak 46
+press sneak
+waitfor 120 worldlair: NEST BREATHES OUT
+hold use+sneak 46
+press sneak
+probe nestgrab-aim-root-0
+wait 6
+waitfor 120 worldlair: NEST BREATHES OUT
+hold use+sneak 46
+press sneak
+waitfor 120 worldlair: NEST BREATHES OUT
+every 4 t_roots_
+hold use+sneak 46
+press sneak
+wait 120
+every 0 -
+screenshot t_roots
+release
+log --- the tab after: both goals reached
+cmd gamemode creative
+wait 20
+probe advancements
+wait 10
+screenshot a_tree
+probe advancements-nest_roots
+wait 10
+probe advancements-nest_roots
+wait 3
+screenshot a_nest_roots
+probe advancements-nest_tied
+wait 10
+probe advancements-nest_tied
+wait 3
+screenshot a_nest_tied
+probe close
+wait 10
+probe lang-ru_ru
+wait 120
+probe advancements
+wait 10
+screenshot b_tree
+probe advancements-nest_roots
+wait 10
+probe advancements-nest_roots
+wait 3
+screenshot b_nest_roots
+probe close
+wait 10
+probe lang-en_us
+wait 120
+cmd kill @e[type=item]
+quit

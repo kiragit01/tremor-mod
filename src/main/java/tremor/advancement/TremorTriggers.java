@@ -46,6 +46,13 @@ public final class TremorTriggers {
     public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> DEPTH = moment("depth");
     /** The player arrives on the belly's shore. */
     public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> SHORE = moment("shore");
+    /**
+     * A main nest dies quietly by its roots ({@code tremor.lair.MainNests}): all of them pulled out, the player among those
+     * who pulled them ({@code nest_roots}); all of them tied with its own vine, the player among those who tied them
+     * ({@code nest_tied}). The owner, 2026-12-05: «можно добавить достижения типа для стелс убийства где будет описано это».
+     */
+    public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> NEST_ROOTS = moment("nest_roots");
+    public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> NEST_TIED = moment("nest_tied");
 
     private TremorTriggers() {
     }
