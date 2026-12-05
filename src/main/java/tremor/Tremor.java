@@ -120,6 +120,8 @@ public final class Tremor {
         game.addListener(tremor.entity.Traps::onServerStopped);
         tremor.lair.WorldLairs.register(game);
         tremor.lair.LairGen.registerGame(game);
+        tremor.lair.FarBeat.register(game);
+        tremor.lair.OilSplashes.register(game);
         game.addListener(tremor.hearing.Voices::onLevelTick);
         game.addListener(tremor.hearing.Voices::onPlayerLoggedIn);
         // Lowest priority, cancelled ones included: what matters is the final state of the world.
@@ -221,6 +223,9 @@ public final class Tremor {
         game.addListener(SprintLock::onPlayerTick);
         // The careful pull out of a cache (a mock, easy to remove with its class).
         game.addListener(tremor.hollow.CarefulPull::onLeftClickBlock);
+        // The hollow's ear: its feelers cut by a blade or shears.
+        game.addListener(tremor.hollow.events.Ear::onLeftClickBlock);
+        game.addListener(tremor.hollow.events.Ear::onRightClickBlock);
         game.addListener(tremor.hollow.CarefulPull::onBreakSpeed);
         game.addListener(tremor.hollow.CarefulPull::onPlayerTick);
         // The membranes of flesh cut open with a blade (a mock, easy to remove with its package).

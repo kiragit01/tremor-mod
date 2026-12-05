@@ -1,0 +1,83 @@
+# Point 4, Bob (tools/mp-test.sh mp-snakes-alice.txt mp-snakes-bob.txt): in survival (the snakes strike no one in
+# creative), an iron sword in his hand and a shield in the other, his health kept up by regeneration; the nest is left
+# deaf while he is by it, so that no strand takes him as he is filmed (its snakes are not deaf). Once Alice has struck a
+# snake, he stands a step off the cup on the west side (b_, every tick at /tick rate 4): he strikes the heart and the
+# snakes turn on him; his shield raised toward them holds their strikes; lowered, he strikes the heart again and is
+# struck; then he strikes the snake nearest him till it is cut through.
+cmd tremor status on
+waitchunks
+wait 1200
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:regeneration infinite 3 true
+cmd clear @s
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+cmd item replace entity @s weapon.offhand with minecraft:shield
+cmd gamemode creative
+cmd tp @s 552.5 74 564.5 facing 558.5 74.5 564.5
+wait 20
+waitchunks
+cmd tp @s 552.5 74 564.5 facing 558.5 74.5 564.5
+view first
+hud on
+wait 20
+cmd say MARK bob-ready
+waitfor 3000 MARK alice-snaked
+cmd tremor worldlair nest 1 deaf 6000
+cmd gamemode survival
+cmd tp @s 555.6 73 564.5 facing 558.5 74.0 564.5
+wait 10
+every 1 b_
+log --- he strikes the heart: its snakes turn on him
+probe nestgrab-aim-heart
+wait 6
+hold attack 1
+wait 10
+log --- his shield raised toward them: their strikes held
+probe nestgrab-aim-heart
+press use
+waitfor 600 worldlair: NEST LASH BLOCKED
+wait 40
+waitfor 300 worldlair: NEST LASH BLOCKED
+wait 20
+release
+log --- the shield down; he strikes the heart again: struck
+probe nestgrab-aim-heart
+wait 6
+hold attack 1
+wait 160
+log --- he strikes the snake nearest him till it is cut through (idle, it dodges now and then)
+probe nestgrab-aim-snake-near
+wait 6
+hold attack 1
+wait 12
+probe nestgrab-aim-snake-near
+wait 6
+hold attack 1
+wait 12
+probe nestgrab-aim-snake-near
+wait 6
+hold attack 1
+wait 12
+probe nestgrab-aim-snake-near
+wait 6
+hold attack 1
+wait 12
+probe nestgrab-aim-snake-near
+wait 6
+hold attack 1
+wait 12
+probe nestgrab-aim-snake-near
+wait 6
+hold attack 1
+wait 12
+probe nestgrab-aim-snake-near
+wait 6
+hold attack 1
+wait 40
+every 0 b_
+screenshot b_end
+cmd gamemode creative
+cmd say MARK bob-done
+wait 60
+quit

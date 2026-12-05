@@ -1,0 +1,154 @@
+# Proof that the Depth's oil in the tunnels is drawn the same after its frame-time fixes (a copy wholly outside the
+# view left out; its stains kept with less work a frame) as before them. Every pair is one frame shot twice with ticks
+# frozen and the game paused through both: <name>_cut as the oil is drawn now, <name>_whole as before (whole on: every
+# copy over its body, those outside the view too).
+# The two must be the same pixel for pixel:
+#   python tools/same-frames.py <report>
+# In the same frozen moment <name>_low on LOW, which draws the oil's stains over the rock half as far (a stain shrinking
+# back over the last two blocks of that), for the sheet of HIGH against LOW. Each of the three is benched in the paused
+# frame (bench <name>: its frames' cost; with -Ptremor_autotest_frames=true the trace's sections are the same names).
+#   o20, o35, o50, o65  the oil after the swimmer in the tunnels (seed 5, the pilot swimming), seen through the
+#                       swimmer's eyes turned back on the oil's head (lookat oil), 20, 35, 50 and 65 s into the chase
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=perf-same-oil.txt
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty peaceful
+cmd difficulty easy
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+cmd tremor depth quiet off
+cmd tremor depth seed 5
+cmd tremor depth pilot
+cmd tremor depth autopilot off
+cmd tremor depth film pops off
+hud off
+whole off
+config client:render.quality HIGH
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd clear @s
+cmd tremor belly clear
+log --- the tunnels
+cmd tremor depth tunnels 5
+wait 400
+cmd tick freeze
+wait 20
+lookat oil
+wait 4
+still on
+wait 200
+log --- trace: o20 cut
+screenshot o20_cut
+bench o20_cut 40
+whole on
+wait 10
+log --- trace: o20 whole
+screenshot o20_whole
+bench o20_whole 40
+whole off
+config client:render.quality LOW
+wait 10
+log --- trace: o20 low
+screenshot o20_low
+bench o20_low 40
+log --- trace: end
+config client:render.quality HIGH
+wait 4
+still off
+wait 4
+cmd tick unfreeze
+wait 300
+cmd tick freeze
+wait 20
+lookat oil
+wait 4
+still on
+wait 200
+log --- trace: o35 cut
+screenshot o35_cut
+bench o35_cut 40
+whole on
+wait 10
+log --- trace: o35 whole
+screenshot o35_whole
+bench o35_whole 40
+whole off
+config client:render.quality LOW
+wait 10
+log --- trace: o35 low
+screenshot o35_low
+bench o35_low 40
+log --- trace: end
+config client:render.quality HIGH
+wait 4
+still off
+wait 4
+cmd tick unfreeze
+wait 300
+cmd tick freeze
+wait 20
+lookat oil
+wait 4
+still on
+wait 200
+log --- trace: o50 cut
+screenshot o50_cut
+bench o50_cut 40
+whole on
+wait 10
+log --- trace: o50 whole
+screenshot o50_whole
+bench o50_whole 40
+whole off
+config client:render.quality LOW
+wait 10
+log --- trace: o50 low
+screenshot o50_low
+bench o50_low 40
+log --- trace: end
+config client:render.quality HIGH
+wait 4
+still off
+wait 4
+cmd tick unfreeze
+wait 300
+cmd tick freeze
+wait 20
+lookat oil
+wait 4
+still on
+wait 200
+log --- trace: o65 cut
+screenshot o65_cut
+bench o65_cut 40
+whole on
+wait 10
+log --- trace: o65 whole
+screenshot o65_whole
+bench o65_whole 40
+whole off
+config client:render.quality LOW
+wait 10
+log --- trace: o65 low
+screenshot o65_low
+bench o65_low 40
+log --- trace: end
+config client:render.quality HIGH
+wait 4
+still off
+wait 4
+cmd tick unfreeze
+wait 20
+cmd tremor depth leave
+wait 60
+quit

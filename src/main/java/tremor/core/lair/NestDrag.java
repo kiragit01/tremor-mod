@@ -16,8 +16,11 @@ public final class NestDrag {
     public static final int COIL = 12;
     /** Pulled off their feet onto their back over this long (ticks) as the drag sets off. */
     public static final int FALL = 10;
-    /** The drag's pace (blocks a tick: 2.5 a second), reached and left over this long (ticks) at its two ends. */
-    public static final double PACE = 0.125;
+    /**
+     * The drag's pace (blocks a tick: 3.5 a second, steady), reached and left over this long (ticks) at its two ends. The
+     * owner, 2026-12-04: «не надо рывками, его должно быстро тянуть просто не ровно как по рельсам».
+     */
+    public static final double PACE = 0.175;
     public static final int EASE = 10;
     /** At the nest its tentacles grow up to the feet over this long (ticks), then lift the player over this long. */
     public static final int GROW = 12, LIFT = 18;
@@ -25,8 +28,23 @@ public final class NestDrag {
     public static final int WAKE = 120;
     /** Cut free: they fall onto their back, lie, stand up (ticks each). */
     public static final int DROP_FALL = 8, DROP_LIE = 6, DROP_STAND = 14, DROP = DROP_FALL + DROP_LIE + DROP_STAND;
-    /** So many tentacles hold the feet. */
-    public static final int TENTACLES = 3;
+    /**
+     * So many tentacles hold the feet; the strand hauling them is struck as one more ({@link #hits} of this); a stroke at
+     * the heart in the tulip's open cup is told as this one ({@code tremor.core.lair.NestHeart}), at one of its snakes as
+     * this one and on ({@link NestSnake}).
+     */
+    public static final int TENTACLES = 3, HAUL = 3, HEART = 4, SNAKE = 5;
+    /**
+     * The hauling strand lifts off the floor this far ahead of the legs (blocks of its way) and its lifted end up to the
+     * coil counts as this much of it: where a stroke {@code at} blocks from the legs along it falls on its way ({@link #cutArc}).
+     */
+    public static final double LAND = 0.9, COME = 1.0;
+
+    /** Where on the way a stroke {@code at} blocks from the legs along the hauling strand falls, its feet {@code arc} along the way. */
+    public static double cutArc(double arc, double at) {
+        double lift = Math.max(0, arc - LAND);
+        return Math.max(0, Math.min(lift, lift - (at - COME)));
+    }
     /**
      * A tentacle is through at {@link #THROUGH}; a strike with shears, a sword or an axe takes {@link #TOOL} of it (3
      * strikes), anything else or a bare hand {@link #BARE} (8); one player's strikes count {@link #GAP} ticks apart at
@@ -34,12 +52,15 @@ public final class NestDrag {
      */
     public static final int THROUGH = 24, TOOL = 8, BARE = 3, GAP = 5;
     /**
-     * The player hangs this far from the nest's middle (blocks of the way), their feet this high over the floor; cut
-     * free, their feet go back along the way as the body falls, at most this far (blocks), so the head lands where it
-     * hung, clear of the nest, and they lie and stand up on the floor they were dragged over ({@link #back}). The owner,
-     * 2026-12-03: «падает он пока плохо прям в само гнездо».
+     * The player hangs this far from the nest's middle (blocks of the way), outside its tulip's open cup ({@link #CUP}),
+     * their feet this high over the floor; cut free, their feet go back along the way as the body falls, at most this far
+     * (blocks), so the head lands where it hung, clear of the nest, and they lie and stand up on the floor they were
+     * dragged over ({@link #back}). The owner, 2026-12-03: «падает он пока плохо прям в само гнездо»; 2026-12-04, on the
+     * tulip: «если несколько игроков будет сразу, то наверное будет корректно держать игрока вне чаши».
      */
-    public static final double HANG_OFF = 1.9, FEET_UP = 3.24, DROP_BACK = 1.6;
+    public static final double HANG_OFF = 2.5, FEET_UP = 3.24, DROP_BACK = 1.6;
+    /** The tulip's petals, open as a cup, reach this far from its middle (blocks across): nobody stands or hangs nearer. */
+    public static final double CUP = 1.95;
 
     /** The feet's arc along the way at the grab and where the drag ends; how long it takes (ticks). */
     public final double from, to;
@@ -111,6 +132,40 @@ public final class NestDrag {
         return tip;
     }
 
+    /** Two bodies a nest's strands hang at once hang at least this far apart (blocks across), at most this much past {@link #HANG_OFF}. */
+    public static final double APART = 1.5;
+
+    /**
+     * The same, at least {@link #APART} across from each of {@code taken} (where the nest's other strands hang theirs,
+     * {x, z} as the way's points): the first such arc out to {@link #HANG_OFF} and {@link #APART} more from the nest's
+     * middle, else the one in that ring farthest from them; the tip if it is not out so far.
+     */
+    public static double hangArc(NestStrand.Way way, int[] at, double tip, java.util.List<double[]> taken) {
+        double best = -1, bestFar = -1;
+        for (double arc = 0; arc < tip; arc += NestStrand.STEP) {
+            double[] p = way.point(arc);
+            double off = Math.hypot(p[0] - at[0] - 0.5, p[2] - at[2] - 0.5);
+            if (off < HANG_OFF) {
+                continue;
+            }
+            if (off > HANG_OFF + APART) {
+                break;
+            }
+            double far = Double.MAX_VALUE;
+            for (double[] t : taken) {
+                far = Math.min(far, Math.hypot(p[0] - t[0], p[2] - t[1]));
+            }
+            if (far >= APART) {
+                return arc;
+            }
+            if (far > bestFar) {
+                bestFar = far;
+                best = arc;
+            }
+        }
+        return best >= 0 ? best : hangArc(way, at, tip);
+    }
+
     /**
      * The held player's own view rolled (degrees): upside down while their body hangs head down and the view is in their
      * eyes ({@code eyes}: how far, 0..1), eased in with the lift ({@code tilt}: degrees tipped back, head down at 180)
@@ -124,28 +179,33 @@ public final class NestDrag {
 
     /**
      * How far the tentacles have turned the body they hang about the upright (degrees, from the way's facing; half a turn:
-     * its chest to them) {@code s} ticks after they began, just before it is up: half a turn one way or the other in three
-     * uneven pulls with a stop after each of the first two, a little past and back, some 1.5 to 2 s in all; then it stays
-     * facing them, swaying a few degrees as a weight on them. Its way and its pulls are its own by the nest's {@code seed}
-     * and the hold's {@code holdAt}, the same on every client. The owner, 2026-12-04: «когда щупальца его разворачивают, то тогда он уже может их рубить
-     * и тд. типа то что происходит с телом, то игрок и должен видеть».
+     * its chest to them) {@code s} ticks after they began, just before it is up: half a turn one way or the other in one
+     * easy twist, eased in and out over {@link #TWIST} ticks or a little more, carried a few degrees past by its weight and
+     * settling back; then it stays facing them, swaying a few degrees as a weight on them. Its way and its pace are its
+     * own by the nest's {@code seed} and the hold's {@code holdAt}, the same on every client. The owner, 2026-12-04:
+     * «когда щупальца его разворачивают, то тогда он уже может их рубить и тд»; on the three pulls it was: «я не понял
+     * зачем эти рывки, щупальца ведь легко типа перекрутят игрока».
      */
     public static double turned(long seed, long holdAt, double s) {
         if (s <= 0) {
             return 0;
         }
         java.util.Random r = new java.util.Random(tremor.core.math.SeedMix.of(seed, holdAt));
-        double way = r.nextBoolean() ? 180 : -180, first = 0.42 + 0.14 * r.nextDouble();
-        double second = (1 - first) * (0.5 + 0.2 * r.nextDouble()), past = 0.03 + 0.04 * r.nextDouble();
-        double pull1 = 7 + 3 * r.nextDouble(), stop1 = 2 + 2 * r.nextDouble(), pull2 = 5 + 3 * r.nextDouble();
-        double stop2 = 2 + 2 * r.nextDouble(), pull3 = 6 + 2 * r.nextDouble(), back = 8, phase = 2 * Math.PI * r.nextDouble();
-        double at = pull1 + stop1, done = first * smooth(s / pull1) + second * smooth((s - at) / pull2);
-        at += pull2 + stop2;
-        done += (1 - first - second + past) * smooth((s - at) / pull3);
-        at += pull3;
-        done -= past * smooth((s - at) / back);
-        at += back;
+        double way = r.nextBoolean() ? 180 : -180, twist = TWIST + 5 * r.nextDouble(), past = 0.025 + 0.015 * r.nextDouble();
+        double settle = 10 + 4 * r.nextDouble(), phase = 2 * Math.PI * r.nextDouble();
+        // The weight swells past through the twist's second half, furthest just after it, and settles back.
+        double swell = 0.5 * twist, peak = twist + 3;
+        double done = smoother(s / twist) + past * (smooth((s - swell) / (peak - swell)) - smooth((s - peak) / settle));
+        double at = peak + settle;
         return way * done + 4 * smooth((s - at) / 20) * Math.sin(2 * Math.PI * (s - at) / 61 + phase);
+    }
+
+    /** The tentacles' twist of the hung body takes this long at least (ticks; up to 5 more by the seed). */
+    public static final double TWIST = 18;
+
+    private static double smoother(double x) {
+        double t = Math.max(0, Math.min(1, x));
+        return t * t * t * (t * (6 * t - 15) + 10);
     }
 
     /**

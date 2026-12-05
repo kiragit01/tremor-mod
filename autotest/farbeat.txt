@@ -1,0 +1,60 @@
+# proto/lairlead: the far beat underground. A new world with the world's structures: over a lair of the world's
+# generation (adopted), then 250 blocks east of it on the surface at night: the command's beat facing four ways (its
+# side moves), then five minutes of the beats as they come by themselves (SOUND lines: where each sounded, 12 blocks off
+# toward the heart, and how loud); then by day on the surface (not heard by itself) and by day 25 blocks under it (heard).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=farbeat.txt -Ptremor_autotest_world=farbeat
+#      -Ptremor_autotest_fresh=true -Ptremor_autotest_structures=true -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty peaceful
+cmd gamemode spectator
+config spawn.baseChance 0
+log --- a lair of the world's generation, adopted
+cmd tremor lairgen go
+wait 300
+waitchunks
+wait 100
+cmd tremor worldlair list
+log --- 250 blocks east, on the ground, at night
+cmd gamemode creative
+cmd time set midnight
+cmd execute as @s at @s run tp @s ~250 ~ ~
+wait 100
+waitchunks
+cmd execute as @s at @s positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ 0 0
+wait 60
+sounds on
+cmd tremor lair beat
+wait 15
+screenshot b1_subtitle_south
+wait 45
+cmd tp @s ~ ~ ~ 90 0
+cmd tremor lair beat
+wait 60
+cmd tp @s ~ ~ ~ 180 0
+cmd tremor lair beat
+wait 60
+cmd tp @s ~ ~ ~ -90 0
+cmd tremor lair beat
+wait 15
+screenshot b2_subtitle_east
+wait 45
+log --- five minutes of beats as they come by themselves (some 100 s apart at 250 blocks)
+wait 6000
+log --- by day on the surface: not heard by itself
+cmd time set noon
+cmd tremor lair beat
+wait 1200
+log --- by day, 25 blocks under the ground: heard
+cmd execute as @s at @s run tp @s ~ ~-25 ~
+cmd tremor lair beat
+wait 15
+screenshot b3_subtitle_underground
+wait 2400
+sounds off
+quit

@@ -358,7 +358,7 @@ public final class ProbeTool {
                 if (what.startsWith("hollowcam-")) { // a still camera in the hollow for a film of its tentacles
                     return tremor.client.hollow.parts.HollowWatch.dev(what.substring("hollowcam-".length()));
                 }
-                if (what.startsWith("nest-")) { // the caves' main nests, their looks to choose from
+                if (what.startsWith("nest-")) { // the caves' main nests drawn or not
                     return tremor.client.lair.LairNests.dev(what.substring("nest-".length()));
                 }
                 if (what.startsWith("vine-")) { // the web's rare stir, its variants (both by default)

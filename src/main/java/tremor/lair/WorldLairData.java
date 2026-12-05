@@ -56,6 +56,11 @@ public final class WorldLairData extends SavedData {
         final it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet scraped = new it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet();
         /** How many raids on it failed, nobody left at its heart, since its heart was last taken: it grows stronger. */
         int failed;
+        /**
+         * Its main nests killed, a bit each by their cave ({@code MainNests}): a dead nest stays dead for good, through
+         * its later raids and its closing, a restart, and its coming alive again after a lost raid.
+         */
+        int deadNests;
         /** The fingers of its grip broken away, a bit each by their place in {@code Grip.fingers}: its stone claws. */
         int gone;
         /** Of those, the stone claws that have crumbled away in it spent (struck, or the floor dug from under them). */
@@ -153,6 +158,9 @@ public final class WorldLairData extends SavedData {
             t.putLong("since", l.since);
             t.putInt("gone", l.gone);
             t.putInt("crumbled", l.crumbled);
+            if (l.deadNests != 0) {
+                t.putInt("deadNests", l.deadNests);
+            }
             t.putBoolean("gripRead", l.gripRead);
             if (l.outline != null) {
                 t.putIntArray("outline", l.outline);
@@ -210,6 +218,7 @@ public final class WorldLairData extends SavedData {
             l.since = t.getLong("since");
             l.gone = t.getInt("gone");
             l.crumbled = t.getInt("crumbled");
+            l.deadNests = t.getInt("deadNests");
             l.gripRead = t.getBoolean("gripRead");
             int[] outline = t.getIntArray("outline");
             l.outline = outline.length == WorldLairs.OUTLINE ? outline : null;

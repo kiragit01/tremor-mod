@@ -71,6 +71,11 @@ abstract class Placed {
     void noise(ServerLevel level, Vec3 at, double loudness, long now) {
     }
 
+    /** Its ear, if it has one. */
+    Ear ear() {
+        return null;
+    }
+
     /** Whether it holds the heart at {@code pos} so that it cannot be broken. */
     boolean holdsHeart(BlockPos pos) {
         return false;
