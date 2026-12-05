@@ -437,7 +437,7 @@ public final class DepthClient {
      * quality draws less of it where the fog all but hides it (the owner, 2026-12-04: «можешь ли ты везде где тяжело
      * слабым пк сделать более простые или примитивные или меньшие визуалы»): in a pack's fog, of the way past the sight
      * LOW a quarter and MEDIUM half (the far body there, seen through most of the pack's fog, was most of what it
-     * cost); in our own fog LOW to 85 % of the sight and MEDIUM to 92.5 %, its far cells shrinking to nothing inside
+     * cost); in our own fog LOW to 85 % of the sight and MEDIUM to 92.5 %, its far cells going into the fog inside
      * that as they do inside any nearer reach.
      */
     public static double creatureReach() {

@@ -79,7 +79,7 @@ final class DepthTailRenderer {
         VertexConsumer solid = buffers.getBuffer(RenderType.solid());
         var player = tremor.client.Subject.of(Minecraft.getInstance());
         Vec3 me = player == null ? null : player.getBoundingBox().getCenter();
-        // As far as the body is drawn this frame, shrinking toward that edge as its cells do.
+        // As far as the body is drawn this frame, shrinking toward that edge (the body's cells go into the fog there).
         double far = DepthRenderer.reach, from = DepthRenderer.fadeFrom;
         for (long n = DepthTail.first(t, rate); n <= DepthTail.last(t, rate); n++) {
             // Sunk beyond the fog by the end of its life.

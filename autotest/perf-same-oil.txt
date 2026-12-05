@@ -4,9 +4,10 @@
 # copy over its body, those outside the view too).
 # The two must be the same pixel for pixel:
 #   python tools/same-frames.py <report>
-# In the same frozen moment <name>_low on LOW, which draws the oil's stains over the rock half as far (a stain shrinking
-# back over the last two blocks of that), for the sheet of HIGH against LOW. Each of the three is benched in the paused
-# frame (bench <name>: its frames' cost; with -Ptremor_autotest_frames=true the trace's sections are the same names).
+# In the same frozen moment <name>_low on LOW, which draws no blots of the oil's stain over the rock: each face of rock
+# the oil takes darkens whole instead (lowoil-wall.txt shows it from close; here the oil is mostly behind the tunnel's
+# turns). Each of the three is benched in the paused frame (bench <name>: its frames' cost; with
+# -Ptremor_autotest_frames=true the trace's sections are the same names).
 #   o20, o35, o50, o65  the oil after the swimmer in the tunnels (seed 5, the pilot swimming), seen through the
 #                       swimmer's eyes turned back on the oil's head (lookat oil), 20, 35, 50 and 65 s into the chase
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=perf-same-oil.txt
