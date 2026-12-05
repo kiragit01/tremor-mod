@@ -66,7 +66,37 @@ public final class SpotHints {
         /** The first air pocket of the Depth, in one's first trial, due once they are lost. */
         POCKET(-1, -1, 64),
         /** The barrel with the lamp in the Depth's lamp room, in one's first trial, due once they are lost there. */
-        BARREL(-1, -1, 12);
+        BARREL(-1, -1, 12),
+        /** The node fallen at a lair heart's foot once its last tentacle let go: take it. */
+        NODE(20, 100, 8),
+        /** The tick mending a crack on a tentacle holding the heart, as it clings there: a blade kills it. */
+        MENDER(4, 100, 8),
+        /** A lair's heart not yet touched: touch it (a strike or a use) and the raid begins. */
+        TOUCH(20, 100, 4.5),
+        /** The small one come up at a player in the resonant helmet: struck as it bites, it dies. */
+        SMALL(2, 100, 6),
+        /** The heart in a main nest's open tulip, to one who has stood by it a while. */
+        TULIP(-1, 100, 8),
+        /** The throat, a way shut while it hears: sneak (or stand still) and it opens. */
+        THROAT(20, 100, 6),
+        /** A boil: of the tentacles holding a hollow's heart, or of an overgrown way. */
+        BOIL(20, 100, 4.5),
+        /** The twins: one heart broken, the other before its count runs out. */
+        TWIN(20, 100, 32),
+        /** A heart node: break it. */
+        HEART_NODE(20, 100, 6),
+        /** A rubble cache: break it, a shovel quickest. */
+        CACHE(20, 100, 4.5),
+        /** A cache pulled carefully: its knot, kept under the crosshair while the button is held. */
+        PULL(20, 100, 4.5),
+        /** The Depth's plain lamp floating on arrival: take it. */
+        LAMP(20, 100, 8),
+        /** The Depth's oil coming at one who has never shone the ultraviolet: the lamp's ultraviolet, at the oil. */
+        UV(2, -1, 16),
+        /** The tunnels' air pockets, to one short of air in their first trial. */
+        AIR(-1, -1, 16),
+        /** The stairs up out of the cave after the tunnels, to one who has stood in the cave a while. */
+        STAIRS(-1, -1, 40);
 
         final int first, idle;
         final double reach;
@@ -78,9 +108,12 @@ public final class SpotHints {
         }
     }
 
-    /** The icon in the ring: the fitting tool (the bare fist if none), things to throw in turn, or a mark to go to. */
+    /**
+     * The icon in the ring: the fitting tool (the bare fist if none), things to throw in turn, a mark to go to, or a key
+     * of the player's own (its name on a key cap, in vanilla's font).
+     */
     public enum Icon {
-        TOOL, THROW, GO
+        TOOL, THROW, GO, KEY
     }
 
     /** A thing as its place tells it: set its fields each time {@link #spot} gives it. */
@@ -104,6 +137,10 @@ public final class SpotHints {
         public List<ItemStack> items = List.of();
         /** Its place's own rule says it shows now, whatever this player has learnt. */
         public boolean due;
+        /** The name on the key cap of {@link Icon#KEY}. */
+        public String key = "";
+        /** Its ring lit only while {@link #open} (the moment to strike), else dark, with no segment blinking. */
+        public boolean timed, open;
 
         private long fed = Long.MIN_VALUE, metAt = Long.MIN_VALUE, nearAt = Long.MIN_VALUE, movedAt = Long.MIN_VALUE;
         private double was = -1, struckAt = -1e9, shown, focus, tx = 1, ty, ax, ay, far;
@@ -318,7 +355,8 @@ public final class SpotHints {
             double a = ease(s.shown) * ease(s.focus);
             if (a > 0.01 && s.px != Integer.MIN_VALUE) {
                 HintDraw.hint(g, s.px + s.dx, s.py + s.dy, s.px, s.py, s.icon, s.tool, s.items, Math.max(1, s.strikes),
-                        Math.min(1, s.done), now, now - s.struckAt < 3, a, w, h);
+                        s.timed ? s.open || s.done >= 1 ? 1 : 0 : Math.min(1, s.done), now,
+                        s.timed ? s.open : now - s.struckAt < 3, a, w, h, s.key, s.timed);
                 drawn = true;
             }
         }

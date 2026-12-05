@@ -8,17 +8,25 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.Tags;
 import tremor.client.hint.SpotHints;
+import tremor.block.TremorBlocks;
 import tremor.core.lair.Grip;
+import tremor.core.lair.HeartRules;
 import tremor.core.lair.MainNest;
 import tremor.core.lair.NestDrag;
 import tremor.core.lair.RaidRules;
+import tremor.item.ResonantHelmetItem;
+import tremor.lair.MiniTremor;
 
 /**
  * The lair's things hinted ({@link SpotHints}): the tentacles holding a hung player (told by {@link NestHold#draw}'s
@@ -32,7 +40,9 @@ import tremor.core.lair.RaidRules;
 final class LairHints {
     /** Nobody has struck the lit point for this long (ticks; or since it lit): everyone in the lair is shown it. */
     static final int HEART_IDLE = 15 * 20;
-    private static final ItemStack IRON_PICKAXE = new ItemStack(Items.IRON_PICKAXE);
+    private static final ItemStack IRON_PICKAXE = new ItemStack(Items.IRON_PICKAXE), IRON_SWORD = new ItemStack(Items.IRON_SWORD);
+    /** Small ones and ticks this near the player are told (blocks). */
+    private static final double MINIS = 10;
 
     /**
      * What this client last saw of a lair's lit point: which, how far cracked, how many burst, the times; the point
@@ -41,6 +51,8 @@ final class LairHints {
     private static final class Watch {
         int finger = -1, point = -1, cracked, burst, burstFinger = -1, burstPoint;
         long litAt, struckAt = Long.MIN_VALUE, burstAt;
+        /** Its raid's bar seen (the heart touched). */
+        boolean raided;
     }
 
     /** A point burst, its hint is shown whole this long (ticks) as it goes. */
@@ -86,11 +98,16 @@ final class LairHints {
     static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (player == null || mc.level == null || !SpotHints.on() || WorldLairClient.KNOWN.isEmpty()) {
+        if (player == null || mc.level == null || !SpotHints.on()) {
             WATCHED.clear();
             return;
         }
         long now = mc.level.getGameTime();
+        minis(mc, player); // the hollow's too (its event of ticks), so before the lairs
+        if (WorldLairClient.KNOWN.isEmpty()) {
+            WATCHED.clear();
+            return;
+        }
         Vec3 eye = player.getEyePosition();
         WATCHED.keySet().removeIf(known -> !WorldLairClient.KNOWN.containsValue(known));
         for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
@@ -101,10 +118,121 @@ final class LairHints {
             for (LairNests.Nest nest : nests == null ? new LairNests.Nest[0] : nests) {
                 if (nest != null) {
                     strand(mc, known, nest, now);
+                    tulip(known, nest, now);
                 }
             }
             heart(known, eye, now);
+            touch(known, eye);
+            node(mc, player, known);
         }
+    }
+
+    /**
+     * The ticks mending a crack as they cling (a blade's blow of 4 or more kills one: {@code HeartRules}), and the small
+     * ones come up at a player in the resonant helmet, their ring lit only while the heart is open as they bite, the
+     * moment a strike kills (the owner, 2026-12-05: «тоже надо»). Each its own hint; a kill shows its ring whole a moment.
+     */
+    private static void minis(Minecraft mc, LocalPlayer player) {
+        boolean helmet = ResonantHelmetItem.worn(player);
+        for (MiniTremor m : mc.level.getEntitiesOfClass(MiniTremor.class, player.getBoundingBox().inflate(MINIS))) {
+            int state = m.state(), age = m.stateAge();
+            boolean killed = state == MiniTremor.BURST && age < WHOLE;
+            boolean mending = state == MiniTremor.MEND || state == MiniTremor.FEED || killed && m.struckMending();
+            boolean small = !mending && helmet && (state == MiniTremor.UP || killed);
+            if (!mending && !small) {
+                continue;
+            }
+            SpotHints.Spot s = SpotHints.spot(mending ? SpotHints.Thing.MENDER : SpotHints.Thing.SMALL, m, 0);
+            aimed(s, m.getX(), m.getY() + (mending ? 0.3 : 0.6), m.getZ(), 0.5);
+            ItemStack blade = SpotHints.carried(t -> t.is(ItemTags.SWORDS) || t.is(ItemTags.AXES));
+            s.tool = blade.isEmpty() ? IRON_SWORD : blade;
+            s.done = killed ? 1 : 0;
+            s.timed = small;
+            s.open = small && (killed || HeartRules.open(age));
+        }
+    }
+
+    /**
+     * The heart of a lair not yet raided here (its raid's bar never seen, its grip whole): the fist, touch it (the
+     * owner, 2026-12-05: «короче считай везде можно добавить»). Its bar coming while the player is by it: learnt.
+     */
+    private static void touch(WorldLairClient.Known known, Vec3 eye) {
+        Watch w = WATCHED.computeIfAbsent(known, k -> new Watch());
+        int[] h = known.shape().heartAt;
+        double x = known.x + h[0] + 0.5, y = known.y + h[1] + 0.5, z = known.z + h[2] + 0.5;
+        boolean raided = LairBar.raided(known);
+        if (raided && !w.raided && eye.distanceTo(new Vec3(x, y, z)) < 6.5) {
+            SpotHints.learn(SpotHints.Thing.TOUCH);
+        }
+        w.raided = raided;
+        if (raided || known.stage < 0 || !whole(known) || known.takenAt != Long.MIN_VALUE) {
+            return;
+        }
+        SpotHints.Spot s = SpotHints.spot(SpotHints.Thing.TOUCH, known, 0);
+        s.point(x, y, z);
+        s.tool = ItemStack.EMPTY; // the fist: a touch, a strike or a use
+    }
+
+    /** A one-point spot the crosshair rests on within {@code r} blocks of it (its hint then shown before others near). */
+    private static void aimed(SpotHints.Spot s, double x, double y, double z, double r) {
+        s.points(1, true);
+        s.at[0] = x;
+        s.at[1] = y;
+        s.at[2] = z;
+        s.aim[0] = r;
+        s.anchor = 0;
+    }
+
+    /** Whether every finger of {@code known}'s grip stands whole, no crack shown on it (a grip never touched). */
+    private static boolean whole(WorldLairClient.Known known) {
+        List<Grip.Finger> fingers = LairGrip.grip(known).fingers;
+        for (int f = 0; f < fingers.size() && f < Grip.TOLD; f++) {
+            if (Grip.gone(known.gripState, f) || Grip.cracked(known.gripState, f) > 0 || Grip.look(known.gripState, f, 0) != Grip.WHOLE) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The node fallen at the heart's foot as the last tentacle let go: the mark, take it (taken: learnt). */
+    private static void node(Minecraft mc, LocalPlayer player, WorldLairClient.Known known) {
+        if (player.getInventory().hasAnyMatching(i -> i.is(TremorBlocks.NODE_ITEM.get()))) {
+            SpotHints.learn(SpotHints.Thing.NODE);
+        }
+        if (known.stage >= 0 || known.takenAt != Long.MIN_VALUE) {
+            return;
+        }
+        int[] h = known.shape().heartAt;
+        AABB around = new AABB(known.x + h[0], known.y + h[1], known.z + h[2], known.x + h[0] + 1, known.y + h[1] + 1,
+                known.z + h[2] + 1).inflate(8);
+        for (ItemEntity e : mc.level.getEntitiesOfClass(ItemEntity.class, around, i -> i.getItem().is(TremorBlocks.NODE_ITEM.get()))) {
+            SpotHints.Spot s = SpotHints.spot(SpotHints.Thing.NODE, e, 0);
+            s.point(e.getX(), e.getY() + 0.3, e.getZ());
+            s.icon = SpotHints.Icon.GO;
+        }
+    }
+
+    /**
+     * The heart in an open tulip (as {@code NestHold.aim} takes it), to one who has stood by it a while: the blade
+     * carried nearest (an iron sword if none), the strokes its life takes at that blade's full swing (the owner,
+     * 2026-12-05: «тоже да»). Its life's share gone fills the ring.
+     */
+    private static void tulip(WorldLairClient.Known known, LairNests.Nest nest, long now) {
+        if (nest.which != 0 || nest.died != Long.MIN_VALUE || nest.tulip == null || nest.tulip.shown() <= 0.6) {
+            return;
+        }
+        SpotHints.Spot s = SpotHints.spot(SpotHints.Thing.TULIP, nest, 0);
+        aimed(s, known.x + nest.at[0] + 0.5, known.y + nest.at[1] + tremor.core.lair.NestHeart.UP, known.z + nest.at[2] + 0.5, 0.42);
+        ItemStack blade = SpotHints.carried(t -> t.is(ItemTags.SWORDS) || t.is(ItemTags.AXES));
+        s.tool = blade.isEmpty() ? IRON_SWORD : blade;
+        double[] hit = {1}; // a hand's own, and the blade's
+        s.tool.getAttributeModifiers().forEach(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
+            if (attribute.is(Attributes.ATTACK_DAMAGE)) {
+                hit[0] += modifier.amount();
+            }
+        });
+        s.strikes = (int) Math.ceil(nest.heartMost / hit[0]);
+        s.done = 1 - nest.heartShare(now);
     }
 
     /**

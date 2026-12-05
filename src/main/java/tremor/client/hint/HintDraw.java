@@ -80,7 +80,7 @@ final class HintDraw {
      * or {@code items} in turn) in it; {@code a}: how far it is in (0..1).
      */
     static void hint(GuiGraphics g, int x, int y, int sx, int sy, SpotHints.Icon icon, ItemStack tool, List<ItemStack> items,
-                     int n, double done, double now, boolean flash, double a, int w, int h) {
+                     int n, double done, double now, boolean flash, double a, int w, int h, String key, boolean steady) {
         int bump = flash ? 2 : now % BEAT < 1.5 ? 1 : 0, r0 = R0 + bump;
         // The plate of oil under the whole ring: the thing behind shows through it a little.
         CANVAS.clear();
@@ -94,13 +94,20 @@ final class HintDraw {
         }
         CANVAS.flush(g, a * 0.62);
         CANVAS.clear();
-        ring(x, y, r0, n, done * n, now, flash, a);
+        ring(x, y, r0, n, done * n, now, flash, a, steady);
         tail(x, y, sx, sy, r0 + 3, a);
+        net.minecraft.client.gui.Font font = Minecraft.getInstance().font;
+        if (icon == SpotHints.Icon.KEY) {
+            cap(x, y, font.width(key));
+        }
         boolean fist = icon == SpotHints.Icon.TOOL && tool.isEmpty();
         if (fist || icon == SpotHints.Icon.GO) {
             sprite(fist ? FIST : GO, x - 8, y - 8, a, fist);
         }
         CANVAS.flush(g, a);
+        if (icon == SpotHints.Icon.KEY) { // the key's own name in vanilla's font, with vanilla's shadow
+            g.drawString(font, key, x - font.width(key) / 2, y - 3, Math.max(4, (int) Math.round(255 * a)) << 24 | PALE, true);
+        }
         if (icon == SpotHints.Icon.TOOL && !tool.isEmpty()) {
             icon(g, tool, x - 8, y - 8, a);
         } else if (icon == SpotHints.Icon.THROW && !items.isEmpty()) {
@@ -126,9 +133,9 @@ final class HintDraw {
      * the top round clockwise with a notch between each, those {@code filled} lit (the newest bright a moment after a
      * strike), the next blinking, the rest empty; built in segment by segment as it eases in ({@code build}).
      */
-    private static void ring(int x, int y, int r0, int n, double filled, double now, boolean flash, double build) {
+    private static void ring(int x, int y, int r0, int n, double filled, double now, boolean flash, double build, boolean steady) {
         int r1 = r0 + 3, newest = (int) Math.ceil(filled) - 1, shown = (int) Math.ceil(build * n);
-        boolean blink = (long) Math.floor(now / 2.5) % 2 == 0;
+        boolean blink = !steady && (long) Math.floor(now / 2.5) % 2 == 0;
         for (int dy = -r1 - 1; dy <= r1; dy++) {
             for (int dx = -r1 - 1; dx <= r1; dx++) {
                 double ox = dx + 0.5, oy = dy + 0.5, d = Math.sqrt(ox * ox + oy * oy);
@@ -185,6 +192,17 @@ final class HintDraw {
                 if (across <= wide) {
                     CANVAS.put(x + dx, y + dy, across <= wide - 1 && along <= out ? LIT2 : OIL, 1);
                 }
+            }
+        }
+    }
+
+    /** A key cap for a name {@code tw} pixels wide, its middle at {@code x, y}: oil, a lit edge along its top. */
+    private static void cap(int x, int y, int tw) {
+        int left = x - (tw + 1) / 2 - 2, right = left + tw + 3, top = y - 5, bottom = y + 6;
+        for (int j = top; j <= bottom; j++) {
+            for (int i = left; i <= right; i++) {
+                boolean edge = i == left || i == right || j == top || j == bottom;
+                CANVAS.put(i, j, edge ? OIL : j == top + 1 ? MID : OIL2, 3);
             }
         }
     }
