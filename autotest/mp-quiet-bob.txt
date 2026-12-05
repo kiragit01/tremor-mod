@@ -1,0 +1,23 @@
+# Point 5, Bob (tools/mp-test.sh mp-quiet-alice.txt mp-quiet-bob.txt): in creative (not heard, not taken), standing in
+# the cave's south looking at the nest and Alice east of it: the stone sends a strand out, the tulip stands ajar, she
+# strikes its heart through the gap, it angers and draws its strand back in a hurry and shuts (b_, his eyes, every 2
+# ticks).
+cmd tremor status on
+waitchunks
+wait 1200
+cmd gamemode creative
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tp @s 560.5 74 569.5 facing 559.5 74 564.5
+wait 20
+waitchunks
+cmd tp @s 560.5 74 569.5 facing 559.5 74 564.5
+view first
+hud off
+cmd say MARK bob-ready
+waitfor 6000 MARK alice-quiet
+every 2 b_
+waitfor 3000 MARK alice-done
+every 0 b_
+screenshot b_end
+wait 20
+quit

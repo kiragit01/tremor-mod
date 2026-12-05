@@ -62,6 +62,8 @@ final class NestTulip {
         final List<Lump> roots, core;
         /** How far open it is (0 shut .. 1 a cup), each petal parted over a strand out (its lift, its turn aside). */
         double open = Double.NaN;
+        /** The bearings its strands out leave it at now (radians round from +x): its petals part over them. */
+        double[] gaps = new double[0];
         final double[] lift, aside;
         double at = Double.NaN;
 
@@ -117,6 +119,7 @@ final class NestTulip {
                 dt = 1e9;
             }
             open += Math.max(-dt / SHUTS, Math.min(dt / OPENS, target - open));
+            gaps = exits;
             for (int i = 0; i < petals.size(); i++) {
                 double up = 0, side = 0;
                 for (double exit : exits) {
@@ -143,6 +146,32 @@ final class NestTulip {
         /** How far open it stands now, eased (0 shut .. 1 a cup). */
         double shown() {
             return Double.isNaN(open) ? 0 : NestHold.smooth(open);
+        }
+
+        /** Whether it stands ajar now, its heart risen into the gap of its parted petals (struck through it). */
+        boolean ajar() {
+            return !fallen && !Double.isNaN(open) && open >= 0.8 * AJAR && gaps.length > 0;
+        }
+
+        /** Whether a stroke going {@code dx, dz} comes into it through a gap of its parted petals ({@code NestHeart#GAP}). */
+        boolean throughGap(double dx, double dz) {
+            double from = Math.atan2(-dz, -dx);
+            for (double g : gaps) {
+                if (Math.abs(Math.IEEEremainder(from - g, 2 * Math.PI)) <= tremor.core.lair.NestHeart.GAP) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /**
+         * How high its heart's middle stands over the floor now (blocks): sunk in the bud shut, risen into the gap
+         * between its parted petals ajar ({@code NestHeart#AJAR_RISE}), on its stalk at the open cup's rim.
+         */
+        double heartUp() {
+            double rise = fallen || Double.isNaN(open) ? shown()
+                    : Math.max(shown(), tremor.core.lair.NestHeart.AJAR_RISE * NestHold.smooth(open / AJAR));
+            return tremor.core.lair.NestHeart.UP_SHUT + (tremor.core.lair.NestHeart.UP - tremor.core.lair.NestHeart.UP_SHUT) * rise;
         }
     }
 
@@ -233,7 +262,7 @@ final class NestTulip {
         int cracks = tremor.core.lair.NestHeart.cracks(share, 1);
         int glow = net.minecraft.client.renderer.LightTexture.pack(Math.max(net.minecraft.client.renderer.LightTexture.block(light), 11),
                 net.minecraft.client.renderer.LightTexture.sky(light));
-        double sunk = (tremor.core.lair.NestHeart.UP - tremor.core.lair.NestHeart.UP_SHUT) * (1 - st.shown()); // risen as it opens
+        double sunk = tremor.core.lair.NestHeart.UP - st.heartUp(); // risen as it stands ajar and opens
         for (int i = 0; i < st.core.size(); i++) {
             Lump l = st.core.get(i);
             BlockState state = l.look() == 2 && dead > 0.5 ? states[3] : l.look() == 2 && share < 0.4 ? states[1] : states[l.look()];

@@ -3781,7 +3781,7 @@ public final class WorldLairs {
                 if (view == null) {
                     view = new tremor.world.LevelVoxelView(level);
                 }
-                MainNests.heard(level, lair, live, vibration, view, params, now);
+                MainNests.heard(level, lair, live, vibration, view, params, now, player);
             }
             if (player == null || live.phase != Phase.ASLEEP) {
                 continue; // a sleeper answers a player's sounds alone, and only while the lair sleeps

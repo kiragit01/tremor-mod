@@ -40,6 +40,17 @@ class NestHeartTest {
     }
 
     @Test
+    void aQuietStrokeThroughTheAjarTulipTakesThreeTimesAsMuchThenItsStrandsHurryBack() {
+        double quiet = NestHeart.damage(6, 1, false) * NestHeart.QUIET;
+        assertEquals(18, quiet, 1e-9, "an iron sword, sneaking and unnoticed");
+        assertEquals(4, Math.ceil((NestHeart.LIFE - quiet) / NestHeart.damage(6, 1, false)), 1e-9, "then 4 full strokes");
+        assertTrue(NestHeart.ajarUp() > NestHeart.UP_SHUT && NestHeart.ajarUp() < NestHeart.UP, "risen into the gap");
+        assertEquals(50, 10 / MainNest.HURRY, 1e-9, "a strand 10 blocks out hurries back in 2.5 s");
+        assertEquals(400, 10 / MainNest.BACK_SPEED, 1e-9, "calm, it draws back in 20 s");
+        assertTrue(NestHeart.GAP < Math.PI / 2, "the gap is the parted petals' side only");
+    }
+
+    @Test
     void itsWoundsAreTheGamesCracksDeeperTheLessLifeItHas() {
         assertEquals(-1, NestHeart.cracks(40, 40), "whole");
         assertEquals(0, NestHeart.cracks(39, 40));

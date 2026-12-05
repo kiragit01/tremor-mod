@@ -25,6 +25,26 @@ public final class NestHeart {
     /** It can be struck once its tulip has stood open this long after the drag (ticks: open enough to see it). */
     public static final int OPEN = 20;
     /**
+     * While a strand of its nest is out the tulip stands ajar and its heart, risen this far of the way from shut to open
+     * into the gap between the parted petals, can be struck through it. The first stroke of a sneaking player at a calm
+     * nest (its anger under {@link #QUIET_CALM}) that has not noticed them (no sound of theirs heard, no stroke of theirs,
+     * in {@link #UNNOTICED} ticks) does {@link #QUIET} times as much; then the nest is angered and its strands hurry back
+     * ({@code MainNest#HURRY}). The owner, 2026-12-05: «чтобы игрок мог типа по стелсу зачистить логово надо способ,
+     * типа теми же выброшенными блоками или стрелами чтоб можно было отвлечь и что-то сделать для убийства гнезда».
+     */
+    public static final double AJAR_RISE = 0.75, QUIET = 3, QUIET_CALM = 0.3;
+    public static final int UNNOTICED = 200;
+    /**
+     * The gap of the ajar tulip: its petals part over each strand out, so a stroke (or an arrow) reaches its heart only
+     * coming in within this much (radians, some 43 degrees) of where a strand leaves it.
+     */
+    public static final double GAP = 0.75;
+
+    /** How high its heart's middle stands over the floor in the ajar tulip (blocks): risen {@link #AJAR_RISE} of the way. */
+    public static double ajarUp() {
+        return UP_SHUT + (UP - UP_SHUT) * AJAR_RISE;
+    }
+    /**
      * Killed, its nest grows back this long after it died while its lair lives (ticks: a game day, 20 minutes), its dry
      * petals filling out and reddening and its heart swelling back over the last {@link #REGROW_OVER} of it (a minute):
      * then it hears, hunts and gives vine as before. The owner, 2026-12-05: «ну вообще можно им дать кулдаун

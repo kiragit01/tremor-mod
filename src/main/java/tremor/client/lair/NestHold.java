@@ -1096,9 +1096,10 @@ public final class NestHold {
                 continue;
             }
             for (LairNests.Nest nest : nests) {
-                if (nest != null && nest.which == 0 && nest.died == Long.MIN_VALUE && nest.tulip != null && nest.tulip.shown() > 0.6) {
-                    // The heart in an open tulip's cup, by anyone (the one hung too).
-                    double t = along(eye, look, known.x + nest.at[0] + 0.5, known.y + nest.at[1] + tremor.core.lair.NestHeart.UP,
+                if (nest != null && nest.which == 0 && nest.died == Long.MIN_VALUE && nest.tulip != null
+                        && (nest.tulip.shown() > 0.6 || nest.tulip.ajar() && nest.tulip.throughGap(look.x, look.z))) {
+                    // The heart in an open tulip's cup, by anyone (the one hung too), or through the gap of one ajar.
+                    double t = along(eye, look, known.x + nest.at[0] + 0.5, known.y + nest.at[1] + nest.tulip.heartUp(),
                             known.z + nest.at[2] + 0.5, 0.42);
                     if (t >= 0 && t <= reach && (heart == null || t < heart.distance)) {
                         heart = new Aim(known, nest, NestDrag.HEART, t, 0);
@@ -2127,7 +2128,8 @@ public final class NestHold {
                 LairNests.Nest[] nests = LairNests.cached(known);
                 for (int c = 0; nests != null && c < nests.length; c += MainNest.STRANDS) {
                     if (nests[c] != null) {
-                        double[] h = {known.x + nests[c].at[0] + 0.5, known.y + nests[c].at[1] + tremor.core.lair.NestHeart.UP,
+                        double[] h = {known.x + nests[c].at[0] + 0.5, known.y + nests[c].at[1]
+                                + (nests[c].tulip == null ? tremor.core.lair.NestHeart.UP : nests[c].tulip.heartUp()),
                                 known.z + nests[c].at[2] + 0.5};
                         if (best == null || p.distanceToSqr(h[0], h[1], h[2]) < p.distanceToSqr(best[0], best[1], best[2])) {
                             best = h;
