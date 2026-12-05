@@ -58,11 +58,11 @@ public final class SpotHints {
         /** The lit point of the tentacles holding a lair's heart in a raid; nobody striking it a while, due to all in the lair. */
         HEART(20, -1, 8),
         /** The hollow's membrane across a way. */
-        SEAM(20, 200, 4.5),
+        SEAM(20, 100, 4.5),
         /** The feelers of the hollow's ear. */
-        EAR(20, 200, 4.5),
+        EAR(20, 100, 4.5),
         /** The trap in the hollow's floor, sprung by a thing thrown onto it. */
-        TRAP(20, 200, 4.5),
+        TRAP(20, 100, 4.5),
         /** The first air pocket of the Depth, in one's first trial, due once they are lost. */
         POCKET(-1, -1, 64),
         /** The barrel with the lamp in the Depth's lamp room, in one's first trial, due once they are lost there. */
