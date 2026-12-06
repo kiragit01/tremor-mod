@@ -12,13 +12,13 @@ class MembraneTest {
     /** A sword's swing comes back in 12.5 ticks: a steady hand strikes every 14. */
     private static final float PACE = 14;
 
-    /** The server takes a player's blows no faster than a click with the key let up between can come: one in two ticks. */
+    /** The server takes a player's blows five ticks apart at the closest, as at the nests' parts: weak ones in a hurry never cut sooner. */
     @Test
-    void blowsFasterThanAHandAreIgnored() {
+    void blowsInAHurryAreIgnored() {
         assertFalse(Membrane.tooSoon(null, 100));
         assertTrue(Membrane.tooSoon(100L, 100));
-        assertTrue(Membrane.tooSoon(100L, 101));
-        assertFalse(Membrane.tooSoon(100L, 102));
+        assertTrue(Membrane.tooSoon(100L, 104));
+        assertFalse(Membrane.tooSoon(100L, 105));
     }
 
     /** A tunnel's section, all of it membrane. */
@@ -48,7 +48,7 @@ class MembraneTest {
     private static int cutAcross(Membrane m, int side, float now, int most, float pace) {
         for (int blow = 1; blow <= most; blow++, now += pace) {
             float[] at = aimFor(m, side, now);
-            assertEquals(Membrane.Did.CUT, m.hit(at[0], at[1], true, false, 1, 1, now), "blow " + blow);
+            assertEquals(Membrane.Did.CUT, m.hit(at[0], at[1], 1, false, 1, now), "blow " + blow);
             if (blow == 1) {
                 assertEquals(side, m.side());
             }
@@ -64,14 +64,14 @@ class MembraneTest {
     @Test
     void aFistOnlyDentsAndABladeBitesOnlyNearAnEdge() {
         Membrane m = membrane(2, 3, 5);
-        assertEquals(Membrane.Did.DENT, m.hit(2, 24, false, false, 1, 1, 3));
+        assertEquals(Membrane.Did.DENT, m.hit(2, 24, 1 / 6.0, false, 1, 3));
         assertEquals(3, m.dentAt());
         assertEquals(0, m.cuts().length);
         // In the middle the blade finds nothing to bite on: the flesh gives, and that is all.
-        assertEquals(Membrane.Did.DENT, m.hit(16, 24, true, false, 1, 1, 5));
+        assertEquals(Membrane.Did.DENT, m.hit(16, 24, 1, false, 1, 5));
         assertEquals(0, m.cuts().length);
         assertNull(m.tip(5));
-        assertEquals(Membrane.Did.CUT, m.hit(3, 24, true, false, 1, 1, 7));
+        assertEquals(Membrane.Did.CUT, m.hit(3, 24, 1, false, 1, 7));
         assertEquals(0, m.side());
         assertTrue(m.cuts().length >= 8, m.cuts().length + " texels cut");
     }
@@ -92,23 +92,23 @@ class MembraneTest {
         Membrane m = membrane(2, 3, 3);
         cutAcross(m, 0, 0, 6, PACE);
         assertEquals(3, m.blowsAcross());
-        assertEquals(Membrane.Did.NOTHING, m.hit(10, 10, true, false, 1, 1, 200)); // torn: nothing more
+        assertEquals(Membrane.Did.NOTHING, m.hit(10, 10, 1, false, 1, 200)); // torn: nothing more
     }
 
     @Test
     void aBlowOffTheStripOrUnchargedOnlyDents() {
         Membrane m = membrane(2, 3, 8);
-        assertEquals(Membrane.Did.CUT, m.hit(2, 30, true, false, 1, 1, 0));
+        assertEquals(Membrane.Did.CUT, m.hit(2, 30, 1, false, 1, 0));
         float[] tip = m.tip(4);
         assertNotNull(tip);
         int cut = m.cuts().length;
         // Well above the strip, and behind where it began: the flesh gives, the cut goes nowhere.
-        assertEquals(Membrane.Did.DENT, m.hit(tip[0] + 4, tip[1] + 16, true, false, 1, 1, 14));
-        assertEquals(Membrane.Did.DENT, m.hit(tip[0] - 9, tip[1], true, false, 1, 1, 15));
+        assertEquals(Membrane.Did.DENT, m.hit(tip[0] + 4, tip[1] + 16, 1, false, 1, 14));
+        assertEquals(Membrane.Did.DENT, m.hit(tip[0] - 9, tip[1], 1, false, 1, 15));
         assertEquals(cut, m.cuts().length);
         // A blow whose swing has hardly come back only knocks; half come back, it carries the cut a short way.
-        assertEquals(Membrane.Did.DENT, m.hit(tip[0] + 5, tip[1], true, false, 0.3f, 1, 16));
-        assertEquals(Membrane.Did.CUT, m.hit(tip[0] + 5, tip[1], true, false, 0.6f, 1, 18));
+        assertEquals(Membrane.Did.DENT, m.hit(tip[0] + 5, tip[1], 0.09, false, 1, 16));
+        assertEquals(Membrane.Did.CUT, m.hit(tip[0] + 5, tip[1], 0.36, false, 1, 18));
         float[] on = m.tip(24);
         assertTrue(on[0] - tip[0] > 2 && on[0] - tip[0] < 6, "half a swing carried it " + (on[0] - tip[0]));
     }
@@ -116,9 +116,9 @@ class MembraneTest {
     @Test
     void aPauseWeavesTheCutShutFromWhereItCameToBackAndALongOneLosesIt() {
         Membrane m = membrane(2, 3, 4);
-        m.hit(2, 24, true, false, 1, 1, 0);
+        m.hit(2, 24, 1, false, 1, 0);
         float[] first = m.tip(14);
-        m.hit(first[0] + 6, first[1], true, false, 1, 1, 14);
+        m.hit(first[0] + 6, first[1], 1, false, 1, 14);
         float last = 14, start = last + Membrane.WEAVE_AFTER;
         float[] tip = m.tip(last + 6);
         assertTrue(tip[0] > 18, "two blows came to " + tip[0]);
@@ -128,8 +128,8 @@ class MembraneTest {
         }
         assertEquals(1, weaves);
         Membrane again = membrane(2, 3, 4);
-        again.hit(2, 24, true, false, 1, 1, 0);
-        again.hit(first[0] + 6, first[1], true, false, 1, 1, 14);
+        again.hit(2, 24, 1, false, 1, 0);
+        again.hit(first[0] + 6, first[1], 1, false, 1, 14);
         // Until the weaving begins nothing closes; then the end it came to first, the edge it began at last.
         assertEquals(tip[0], again.tip(start)[0], 0.01);
         float[] closing = again.tip(start + Membrane.KNIT + 6);
@@ -153,28 +153,28 @@ class MembraneTest {
         float later = start + 60;
         assertNull(again.tip(later));
         assertEquals(0, open(again, later));
-        assertEquals(Membrane.Did.DENT, again.hit(tip[0] - 4, tip[1], true, false, 1, 1, later));
-        assertEquals(Membrane.Did.CUT, again.hit(again.w - 2, 20, true, false, 1, 1, later + 1));
+        assertEquals(Membrane.Did.DENT, again.hit(tip[0] - 4, tip[1], 1, false, 1, later));
+        assertEquals(Membrane.Did.CUT, again.hit(again.w - 2, 20, 1, false, 1, later + 1));
         assertEquals(1, again.side());
     }
 
     @Test
     void aBlowWhileItWeavesCarriesOnFromWhereItHasClosedToAndStopsTheWeaving() {
         Membrane m = membrane(2, 3, 6);
-        m.hit(2, 24, true, false, 1, 1, 0);
+        m.hit(2, 24, 1, false, 1, 0);
         float[] first = m.tip(14);
-        m.hit(first[0] + 6, first[1], true, false, 1, 1, 14);
+        m.hit(first[0] + 6, first[1], 1, false, 1, 14);
         float before = m.tip(20)[0], late = 14 + Membrane.WEAVE_AFTER + Membrane.KNIT + 5;
         float[] back = m.tip(late);
         assertTrue(back[0] < before - 3);
         int start = 1 + 24 * m.w;
-        assertEquals(Membrane.Did.CUT, m.hit(back[0] + 6, back[1], true, false, 1, 1, late));
+        assertEquals(Membrane.Did.CUT, m.hit(back[0] + 6, back[1], 1, false, 1, late));
         assertTrue(m.healAt(start) >= late + Membrane.WEAVE_AFTER, "the weaving did not stop");
         assertTrue(m.tip(late + 6)[0] > back[0] + 8);
         boolean torn = false;
         for (float now = late + PACE; now < late + 5 * PACE && !torn; now += PACE) {
             float[] at = aimFor(m, 0, now);
-            m.hit(at[0], at[1], true, false, 1, 1, now);
+            m.hit(at[0], at[1], 1, false, 1, now);
             for (int t = 0; t < PACE; t++) {
                 torn |= m.tick(now + t) == Membrane.Did.TORN;
             }
@@ -185,11 +185,11 @@ class MembraneTest {
     @Test
     void aSlitIsAHairWhenCutGapesInItsMiddleLaterAndNothingPopsAsItWeavesShut() {
         Membrane m = membrane(2, 3, 4);
-        m.hit(2, 24, true, false, 1, 1, 0);
+        m.hit(2, 24, 1, false, 1, 0);
         int cut = m.cuts().length;
         assertTrue(open(m, 3) <= cut + 2, "a fresh slit gapes already: " + open(m, 3) + " of " + cut);
         float[] first = m.tip(14);
-        m.hit(first[0] + 6, first[1], true, false, 1, 1, 14);
+        m.hit(first[0] + 6, first[1], 1, false, 1, 14);
         Membrane.Field later = m.field(30);
         int middle = 0, end = 0;
         for (int v = 0; v < m.h; v++) {
@@ -290,9 +290,9 @@ class MembraneTest {
     @Test
     void theOtherSidesCopyShowsTheSame() {
         Membrane m = membrane(2, 3, 7);
-        m.hit(2, 24, true, false, 1, 1, 0);
+        m.hit(2, 24, 1, false, 1, 0);
         float[] first = m.tip(14);
-        m.hit(first[0] + 6, first[1], true, true, 1, 1, 14);
+        m.hit(first[0] + 6, first[1], 1, true, 1, 14);
         Membrane copy = membrane(2, 3, 7);
         int[] cuts = m.cuts();
         float[] cutAts = new float[cuts.length], healAts = new float[cuts.length];

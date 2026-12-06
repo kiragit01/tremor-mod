@@ -172,25 +172,42 @@ public final class HollowPart extends Entity {
 
     // ---- what happens to it (server) ----
 
-    /** A stroke at a boil: it flinches; the last one bursts it, and the slack sets out along its cord. */
-    public void strike() {
+    /**
+     * A blow of {@code damage} at a boil: it flinches; the one that takes the last of its life ({@link #life}) bursts it,
+     * and the slack sets out along its cord.
+     */
+    public void strike(double damage) {
         if (kind() != BUD || gone() || !(level() instanceof ServerLevel level)) {
             return;
         }
-        int now = (int) level.getGameTime(), hits = hits() + 1;
+        int now = (int) level.getGameTime(), hits = NestDrag.strike(hits(), damage, life());
         entityData.set(HITS, hits);
         entityData.set(T0, now);
-        boolean burst = hits >= blows();
+        boolean burst = hits >= NestDrag.THROUGH;
         Vec3 at = position();
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, TremorBlocks.LAIR_VEIN.get().defaultBlockState()),
                 at.x, at.y, at.z, burst ? 26 : 7, 0.12, 0.12, 0.12, 0.08);
         level.playSound(null, at.x, at.y, at.z, burst ? SoundEvents.SCULK_BLOCK_BREAK : SoundEvents.SCULK_BLOCK_HIT,
-                SoundSource.HOSTILE, burst ? 1.0f : 0.8f, burst ? 0.7f : 0.9f + 0.15f * hits);
+                SoundSource.HOSTILE, burst ? 1.0f : 0.8f, burst ? 0.7f : 0.9f + 0.15f * strokes());
         if (burst) {
             entityData.set(T1, now);
         }
-        tremor.Tremor.LOGGER.info("Hollow parts: the boil took stroke {} of {} at game time {}{}", hits, blows(),
-                now, burst ? " and burst" : "");
+        tremor.Tremor.LOGGER.info("Hollow parts: the boil took a blow of {} damage at game time {}: {} of {}{}",
+                String.format(java.util.Locale.ROOT, "%.1f", damage), now, hits, NestDrag.THROUGH, burst ? ", burst" : "");
+    }
+
+    /**
+     * A stroke of {@code player} at a boil: the blow's damage ({@link tremor.item.Blows#struck}), the boil's strokes
+     * {@link NestDrag#GAP} ticks apart at the closest (weak blows in a hurry would burst it sooner than full swings); what
+     * struck wears as on a mob.
+     */
+    private void strike(Player player) {
+        if (!isPickable() || since() && level().getGameTime() - entityData.get(T0) < NestDrag.GAP) {
+            return;
+        }
+        double damage = tremor.item.Blows.struck(player);
+        tremor.item.ToolWear.strike(player); // read before: a blade worn out by this stroke still strikes
+        strike(damage);
     }
 
     /**
@@ -254,15 +271,24 @@ public final class HollowPart extends Entity {
     /** A knot bursts by itself (a signal came to it): as the last stroke, with nobody striking. */
     public void burst() {
         if (kind() == BUD && !gone()) {
-            entityData.set(HITS, blows() - 1);
-            strike();
+            strike(life());
         }
     }
 
-    /** The blows a boil takes to burst: its own ({@code hits}, event 1's), else the parts' three. */
+    /** The full swings of an iron sword a boil takes to burst: its own ({@code hits}, an overgrown way's), else the parts' three. */
     public int blows() {
         CompoundTag geom = geom();
         return geom.contains("hits") ? geom.getInt("hits") : PartRules.BURST_HITS;
+    }
+
+    /** A boil's life ({@link NestDrag#strike}): {@link NestDrag#STRAND_LIFE} for the parts' three blows, so much a blow. */
+    public double life() {
+        return blows() * NestDrag.STRAND_LIFE / PartRules.BURST_HITS;
+    }
+
+    /** How far a boil is to bursting, in its {@link #blows} (its looks: one more of its lumps lit a blow). */
+    public int strokes() {
+        return (int) Math.ceil(hits() * blows() / (double) NestDrag.THROUGH - 1e-9);
     }
 
     /**
@@ -470,10 +496,7 @@ public final class HollowPart extends Entity {
     @Override
     public boolean skipAttackInteraction(Entity attacker) {
         if (attacker instanceof Player player && !level().isClientSide) {
-            if (isPickable()) {
-                tremor.item.ToolWear.strike(player); // wears as on a mob
-            }
-            strike();
+            strike(player);
         }
         return true;
     }

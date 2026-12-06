@@ -353,7 +353,7 @@ public final class PartsRenderer {
                 // The burrow's flesh dries once its tick is out and away.
                 Poses.pit(tile, now, gone < 0 ? -1 : gone - PartRules.BURST_TICKS - 14, false, tile.nowHigh, tile.nowLook);
             } else if (kind == HollowPart.BUD) {
-                Poses.bud(tile, built.family, built.reach, now, part.getId(), part.hits(), part.sinceHit(now), gone,
+                Poses.bud(tile, built.family, built.reach, now, part.getId(), part.strokes(), part.sinceHit(now), gone,
                         tile.nowHigh, tile.nowLook);
             } else if (kind == HollowPart.PLATE) {
                 Poses.pit(tile, now, -1, part.since(), tile.nowHigh, tile.nowLook);

@@ -374,17 +374,18 @@ public final class Membranes {
             return;
         }
         ItemStack held = player.getMainHandItem();
-        boolean axe = held.is(ItemTags.AXES), blade = axe || held.is(ItemTags.SWORDS);
-        tremor.item.ToolWear.strike(player); // wears as on a mob (read before, so a blade worn out still cuts)
-        // A blow is as strong as the swing had come back (the game's own measure); then it comes back anew.
-        float strength = player.getAttackStrengthScale(0.5F);
-        player.resetAttackStrengthTicker();
+        boolean axe = held.is(ItemTags.AXES);
+        // A blow takes the weapon's damage as far as its swing had come back, as on a mob, then the swing comes back anew
+        // (point 9 of briefs/fixes-nests.md): its power is that over an iron sword's full swing.
+        double damage = tremor.item.Blows.struck(player), power = damage / tremor.core.lair.NestDrag.IRON;
+        tremor.item.ToolWear.strike(player); // wears as on a mob (read after: a blade worn out by it still cuts)
+        boolean blade = power >= Membrane.WEAKEST;
         // The flesh gives away from the one who struck it.
         double side = laid.alongX ? at.z - player.getZ() : at.x - player.getX();
-        Membrane.Did did = laid.flesh.hit(cut.u(), cut.v(), blade, axe, strength, side >= 0 ? 1 : -1, laid.now());
-        Tremor.LOGGER.info("Membrane {}: a blow at {} {} with {} at {} of its swing: {}", laid.id,
+        Membrane.Did did = laid.flesh.hit(cut.u(), cut.v(), power, axe, side >= 0 ? 1 : -1, laid.now());
+        Tremor.LOGGER.info("Membrane {}: a blow at {} {} with {} ({} damage): {}", laid.id,
                 String.format(Locale.ROOT, "%.1f", cut.u()), String.format(Locale.ROOT, "%.1f", cut.v()),
-                held.getItem(), String.format(Locale.ROOT, "%.2f", strength), did);
+                held.isEmpty() ? "a bare hand" : held.getItem(), String.format(Locale.ROOT, "%.1f", damage), did);
         if (did == Membrane.Did.DENT) {
             sound(laid, at, SoundEvents.SCULK_BLOCK_HIT, 0.9F, blade ? 0.8F : 0.6F);
             if (blade) {
@@ -392,7 +393,7 @@ public final class Membranes {
             }
         } else if (did == Membrane.Did.CUT) {
             sound(laid, at, SoundEvents.PLAYER_ATTACK_SWEEP, 0.5F, 1.2F);
-            sound(laid, at, TremorSounds.GRIP_SPLIT.get(), 0.5F + 0.3F * strength,
+            sound(laid, at, TremorSounds.GRIP_SPLIT.get(), 0.5F + 0.3F * (float) Math.min(1, power),
                     0.9F + 0.3F * laid.level.random.nextFloat());
             float[] tip = laid.flesh.tip(laid.now() + 4);
             chips(laid, tip == null ? at : laid.at(tip[0], tip[1]), 6);

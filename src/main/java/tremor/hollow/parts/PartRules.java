@@ -5,7 +5,7 @@ package tremor.hollow.parts;
  * times what happens, and the clients, which draw it. Plain Java.
  */
 public final class PartRules {
-    /** A boil bursts at this many strokes of the hand: about a second of striking. */
+    /** A boil bursts at this many full swings of an iron sword (its life: {@code HollowPart#life}), sooner with a stronger weapon. */
     public static final int BURST_HITS = 3;
     /** It flinches for this long after a stroke, and bursts over this long (ticks). */
     public static final double FLINCH_TICKS = 7, BURST_TICKS = 10;

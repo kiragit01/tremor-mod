@@ -47,12 +47,22 @@ public final class NestDrag {
         return Math.max(0, Math.min(lift, lift - (at - COME)));
     }
     /**
-     * A part of the creature's flesh struck (a tentacle, a strand) is through at {@link #THROUGH}; a strike at a nest's
-     * tentacle or strand with shears, a sword or an axe takes {@link #TOOL} of it (3 strikes), anything else or a bare
-     * hand {@link #BARE} (8); a blow at a hollow's strand by its damage ({@link #strike(int, double, double)}); one
-     * player's strikes count {@link #GAP} ticks apart at the closest (4 a second).
+     * A part of the creature's flesh struck (a tentacle, a strand, a snake; a hollow's strand, boil or feeler) is through
+     * at {@link #THROUGH}: each blow takes its damage of the part's life ({@link #strike(int, double, double)}), as a blow
+     * at a mob does, so a better weapon cuts sooner (point 9 of briefs/fixes-nests.md; the owner, 2026-12-06: «игрок с
+     * деревянным мечом и с незеритовым должны одинаково бить по количеству, наверное это странно, ведь игрок
+     * прокачивается»); one player's strikes count {@link #GAP} ticks apart at the closest (4 a second), so that weak
+     * blows in a hurry never cut sooner than full swings.
      */
-    public static final int THROUGH = 240, TOOL = 80, BARE = 30, GAP = 5;
+    public static final int THROUGH = 240, GAP = 5;
+    /** An iron sword's full swing (its attack): the measure the parts' lives are set by. Shears cut as one. */
+    public static final double IRON = 6;
+    /**
+     * The life of what took three blade strikes and eight of a hand before (a nest's strand hauling or clinging to
+     * someone, a snake of its tulip; a hollow's boil, an ear's feeler): three full swings of an iron sword or of shears,
+     * two of a netherite sword or an iron axe, four of a wooden or a stone sword, sixteen of a bare hand.
+     */
+    public static final double STRAND_LIFE = 16;
     /**
      * A tentacle holding a hung player is cut through by blows taking this much of it ({@link #blow}): a full swing of an
      * iron sword (6), of shears (as an iron sword) or of an axe cuts one, a wooden sword's two, a bare hand's six; a swing
@@ -401,11 +411,6 @@ public final class NestDrag {
     public static double back(double u) {
         double k = Math.max(0, Math.min(1, u / DROP_FALL));
         return DROP_BACK * Math.sin(Math.PI / 2 * k * k * (3 - 2 * k));
-    }
-
-    /** How far through ({@link #THROUGH}) a tentacle struck so far {@code hits} is after one more strike, with a tool or not. */
-    public static int strike(int hits, boolean tool) {
-        return Math.min(THROUGH, hits + (tool ? TOOL : BARE));
     }
 
     /**

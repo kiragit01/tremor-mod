@@ -259,7 +259,7 @@ final class EventLooks {
             double r = (0.15 + 0.05 * random.nextDouble()) * scale * (1 + 1.6 * burst);
             double size = (0.17 + 0.08 * random.nextDouble()) * scale * grown * (1 + 0.06 * Math.sin(now / 23 + i * 2.3));
             float lean = (random.nextFloat() - 0.5f) * 0.9f, yaw = random.nextFloat() * 6.283f;
-            BlockState state = i < part.hits() || burst > 0 ? lit : i % 3 == 0 ? dark : i % 3 == 1 ? dim : flesh;
+            BlockState state = i < part.strokes() || burst > 0 ? lit : i % 3 == 0 ? dark : i % 3 == 1 ? dim : flesh;
             lump(state, px - cam.x, py - cam.y, pz - cam.z, side, r * Math.cos(angle), 0.4 * size, r * Math.sin(angle),
                     size, size, size, yaw, lean, light);
         }

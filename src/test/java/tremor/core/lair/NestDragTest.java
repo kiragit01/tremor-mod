@@ -66,6 +66,17 @@ class NestDragTest {
     }
 
     @Test
+    void aStrandASnakeABoilOrAFeelerTakesThreeFullSwingsOfAnIronSwordTwoOfANetheriteOne() {
+        assertEquals(4, NestDrag.blows(4, NestDrag.STRAND_LIFE), "a wooden sword");
+        assertEquals(4, NestDrag.blows(5, NestDrag.STRAND_LIFE), "a stone sword");
+        assertEquals(3, NestDrag.blows(NestDrag.IRON, NestDrag.STRAND_LIFE), "an iron sword, shears");
+        assertEquals(3, NestDrag.blows(7, NestDrag.STRAND_LIFE), "a diamond sword");
+        assertEquals(2, NestDrag.blows(8, NestDrag.STRAND_LIFE), "a netherite sword");
+        assertEquals(2, NestDrag.blows(9, NestDrag.STRAND_LIFE), "an iron axe");
+        assertEquals(16, NestDrag.blows(1, NestDrag.STRAND_LIFE), "a bare hand");
+    }
+
+    @Test
     void anIronSwordCutsATentacleInOneFullSwingAWoodenInTwoAHandInSix() {
         assertEquals(3, blowsToFree(6), "an iron sword, shears: one a tentacle");
         assertEquals(6, blowsToFree(4), "a wooden sword: two");

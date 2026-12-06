@@ -14,9 +14,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import tremor.Tremor;
+import tremor.core.lair.NestDrag;
 import tremor.hollow.parts.HollowPart;
 import tremor.hollow.parts.HollowParts;
-import tremor.hollow.parts.PartRules;
 
 /**
  * Test only ({@code /tremor hollow events walkthrough <way>}): walks a player along one of the level's ways from its
@@ -151,10 +151,16 @@ final class Walkthrough {
     private void plan(ServerLevel level, ServerPlayer player, Placed event) {
         for (HollowPart part : event.parts) {
             if (part.kind() == HollowPart.BUD && part.isPickable()) {
-                for (int k = 0; k < PartRules.BURST_HITS; k++) {
+                // As many as the hand's blows a stroke apart take (its swing as far back as it comes in that time), one more.
+                double charge = Math.min(1, (STROKE_TICKS + 0.5) / player.getCurrentItemAttackStrengthDelay());
+                int blows = 1 + NestDrag.blows(NestDrag.blow(tremor.item.Blows.full(player, player.getMainHandItem()), 0,
+                        charge, false), part.life());
+                for (int k = 0; k < blows; k++) {
                     doing.add(() -> {
-                        face(player, part.getBoundingBox().getCenter());
-                        part.skipAttackInteraction(player); // as the player's own stroke: HollowPart's door for it
+                        if (part.isPickable()) {
+                            face(player, part.getBoundingBox().getCenter());
+                            part.skipAttackInteraction(player); // as the player's own stroke: HollowPart's door for it
+                        }
                     });
                 }
             } else if (part.kind() == HollowPart.TENTACLE && event instanceof Tentacles thicket && thicket.toCut(part)) {

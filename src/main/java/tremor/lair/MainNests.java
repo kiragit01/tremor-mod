@@ -956,8 +956,8 @@ public final class MainNests {
 
     /**
      * {@code player} strikes snake {@code i} of the nest of {@code cave}: near enough, their last stroke {@link NestDrag#GAP}
-     * ago; idle, it dodges now and then ({@link tremor.core.lair.NestSnake#DODGE}); else shears, a sword or an axe cut it
-     * through in three strikes, anything else in eight ({@link NestDrag#strike}).
+     * ago; idle, it dodges now and then ({@link tremor.core.lair.NestSnake#DODGE}); else it takes the blow's damage
+     * ({@link tremor.item.Blows#struck}) of its life, {@link NestDrag#STRAND_LIFE}.
      */
     private static void snakeStruck(ServerLevel level, Lair lair, WorldLairs.Live live, int cave, int i, ServerPlayer player, long now,
                                     boolean head) {
@@ -991,9 +991,8 @@ public final class MainNests {
             return;
         }
         ItemStack hand = player.getMainHandItem();
-        boolean tool = hand.is(Tags.Items.TOOLS_SHEAR) || hand.is(net.minecraft.tags.ItemTags.SWORDS)
-                || hand.is(net.minecraft.tags.ItemTags.AXES);
-        int hits = NestDrag.strike(NestDrag.hits(first.snakeHits, i), tool);
+        double damage = tremor.item.Blows.struck(player);
+        int hits = NestDrag.strike(NestDrag.hits(first.snakeHits, i), damage, NestDrag.STRAND_LIFE);
         first.snakeHits = NestDrag.hits(first.snakeHits, i, hits);
         if (hits >= NestDrag.THROUGH) {
             first.snakeCut[i] = now; // it grows back out of the cup from then (NestSnake#REGROW)
@@ -1002,9 +1001,9 @@ public final class MainNests {
         level.playSound(null, root.x, root.y + 1, root.z, tremor.sound.TremorSounds.GRIP_TEAR.get(), SoundSource.HOSTILE,
                 hits >= NestDrag.THROUGH ? 1.0F : 0.55F, hits >= NestDrag.THROUGH ? 0.8F : 1.2F + 0.2F * level.random.nextFloat());
         tellHeart(level, lair, first, first.heartTold, now);
-        Tremor.LOGGER.info("Lair #{}: {} strikes snake {} of cave {}'s main nest with {}: {} of {}{}", lair.id,
-                player.getGameProfile().getName(), i + 1, cave + 1, tool ? hand.getItem() : "a bare hand", hits, NestDrag.THROUGH,
-                hits >= NestDrag.THROUGH ? ": cut through" : "");
+        Tremor.LOGGER.info("Lair #{}: {} strikes snake {} of cave {}'s main nest with {} ({} damage): {} of {}{}", lair.id,
+                player.getGameProfile().getName(), i + 1, cave + 1, hand.isEmpty() ? "a bare hand" : hand.getItem(),
+                String.format(Locale.ROOT, "%.1f", damage), hits, NestDrag.THROUGH, hits >= NestDrag.THROUGH ? ": cut through" : "");
         WorldLairs.status(level, hits >= NestDrag.THROUGH ? "worldlair: NEST SNAKE CUT" : "worldlair: NEST SNAKE STRUCK");
         tremor.item.ToolWear.strike(player); // worn as by a blow at a mob (read for the stroke first)
     }
@@ -1693,8 +1692,8 @@ public final class MainNests {
 
     /**
      * {@code player} strikes the strand clinging to someone (themselves too, at their own legs), near enough, their last
-     * stroke {@link NestDrag#GAP} ago: shears, a sword or an axe cut it in three strikes, anything else in eight
-     * ({@link NestDrag#strike}); through, it lets go.
+     * stroke {@link NestDrag#GAP} ago: it takes the blow's damage ({@link tremor.item.Blows#struck}) of its life,
+     * {@link NestDrag#STRAND_LIFE}; through, it lets go.
      */
     private static void clingStruck(ServerLevel level, Lair lair, Nest nest, ServerPlayer player, long now) {
         ServerPlayer held = level.getPlayerByUUID(nest.held) instanceof ServerPlayer h ? h : null;
@@ -1704,14 +1703,14 @@ public final class MainNests {
         }
         nest.struckAt.put(player.getUUID(), now);
         ItemStack hand = player.getMainHandItem();
-        boolean tool = hand.is(Tags.Items.TOOLS_SHEAR) || hand.is(net.minecraft.tags.ItemTags.SWORDS)
-                || hand.is(net.minecraft.tags.ItemTags.AXES);
-        int hits = NestDrag.strike(NestDrag.hits(nest.hits, NestDrag.HAUL), tool);
+        double damage = tremor.item.Blows.struck(player);
+        int hits = NestDrag.strike(NestDrag.hits(nest.hits, NestDrag.HAUL), damage, NestDrag.STRAND_LIFE);
         nest.hits = NestDrag.hits(nest.hits, NestDrag.HAUL, hits);
         level.playSound(null, held.getX(), held.getY() + 0.3, held.getZ(), tremor.sound.TremorSounds.GRIP_TEAR.get(),
                 SoundSource.HOSTILE, hits >= NestDrag.THROUGH ? 1.0F : 0.55F, hits >= NestDrag.THROUGH ? 0.8F : 1.2F + 0.2F * level.random.nextFloat());
-        Tremor.LOGGER.info("Lair #{}: {} strikes the strand of cave {}'s main nest clinging to {}, with {}: {} of {}{}", lair.id,
-                player.getGameProfile().getName(), nest.cave + 1, held.getGameProfile().getName(), tool ? hand.getItem() : "a bare hand",
+        Tremor.LOGGER.info("Lair #{}: {} strikes the strand of cave {}'s main nest clinging to {}, with {} ({} damage): {} of {}{}",
+                lair.id, player.getGameProfile().getName(), nest.cave + 1, held.getGameProfile().getName(),
+                hand.isEmpty() ? "a bare hand" : hand.getItem(), String.format(Locale.ROOT, "%.1f", damage),
                 hits, NestDrag.THROUGH, hits >= NestDrag.THROUGH ? ": through" : "");
         tremor.item.ToolWear.strike(player); // worn as by a blow at a mob (read for the stroke first)
         if (hits < NestDrag.THROUGH) {
@@ -1970,9 +1969,9 @@ public final class MainNests {
 
     /**
      * {@code player}, not the one held, strikes the strand of {@code nest} hauling someone {@code at} blocks from their
-     * legs along it, near enough to where that is and their last stroke {@link NestDrag#GAP} ago: shears, a sword or an
-     * axe cut it through in three strikes, anything else in eight ({@link NestDrag#strike}), as the tentacles that hang
-     * one. Through, it comes apart there (its clients let its two pieces fall limp), the one dragged is let go where
+     * legs along it, near enough to where that is and their last stroke {@link NestDrag#GAP} ago: it takes the blow's
+     * damage ({@link tremor.item.Blows#struck}) of its life, {@link NestDrag#STRAND_LIFE}, as the tentacles that hang one
+     * take theirs. Through, it comes apart there (its clients let its two pieces fall limp), the one dragged is let go where
      * they lie and stands up, and the nest hears nothing for {@link #CUT_DEAF} ticks, as after a release; what is left
      * of it draws back from there. The owner, 2026-12-04: «было бы круто, если бы другой игрок мог обрубить щупальца
      * которые тащат игрока».
@@ -1996,18 +1995,18 @@ public final class MainNests {
         }
         nest.struckAt.put(player.getUUID(), now);
         ItemStack hand = player.getMainHandItem();
-        boolean tool = hand.is(Tags.Items.TOOLS_SHEAR) || hand.is(net.minecraft.tags.ItemTags.SWORDS)
-                || hand.is(net.minecraft.tags.ItemTags.AXES);
-        int hits = NestDrag.strike(NestDrag.hits(nest.hits, NestDrag.HAUL), tool);
+        double damage = tremor.item.Blows.struck(player);
+        int hits = NestDrag.strike(NestDrag.hits(nest.hits, NestDrag.HAUL), damage, NestDrag.STRAND_LIFE);
         nest.hits = NestDrag.hits(nest.hits, NestDrag.HAUL, hits);
         nest.haulAt = at;
         level.playSound(null, px, py + 0.2, pz, tremor.sound.TremorSounds.GRIP_TEAR.get(), SoundSource.HOSTILE,
                 hits >= NestDrag.THROUGH ? 1.0F : 0.55F, hits >= NestDrag.THROUGH ? 0.8F : 1.2F + 0.2F * level.random.nextFloat());
         ServerPlayer held = level.getPlayerByUUID(nest.held) instanceof ServerPlayer h ? h : null;
         Tremor.LOGGER.info("Lair #{}: {} strikes the strand of cave {}'s main nest hauling {}, {} blocks from their legs, "
-                        + "with {}: {} of {}{}", lair.id, player.getGameProfile().getName(), nest.cave + 1,
+                        + "with {} ({} damage): {} of {}{}", lair.id, player.getGameProfile().getName(), nest.cave + 1,
                 held == null ? "nobody" : held.getGameProfile().getName(), String.format(Locale.ROOT, "%.1f", at),
-                tool ? hand.getItem() : "a bare hand", hits, NestDrag.THROUGH, hits >= NestDrag.THROUGH ? ": through" : "");
+                hand.isEmpty() ? "a bare hand" : hand.getItem(), String.format(Locale.ROOT, "%.1f", damage), hits,
+                NestDrag.THROUGH, hits >= NestDrag.THROUGH ? ": through" : "");
         tremor.item.ToolWear.strike(player); // worn as by a blow at a mob (read for the stroke first)
         if (hits < NestDrag.THROUGH) {
             tell(level, lair, nest, now);
