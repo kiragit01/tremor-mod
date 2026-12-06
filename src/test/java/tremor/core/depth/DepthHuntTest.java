@@ -34,26 +34,27 @@ class DepthHuntTest {
     }
 
     @Test
-    void whileTheGraceLastsItComesOnToTheShelterMouthAndStopsThereThenTakesIt() {
-        // The player breathes in a pocket at (0, 107, 0), its throat's foot seven blocks under it, the way on toward -x;
-        // it comes from forty blocks back along +x.
-        double[] stop = {0, 107, 0, -1, 0};
-        DepthHunt h = new DepthHunt(40, 100, 0, new double[]{-1, 0, 0});
-        double least = Double.MAX_VALUE;
-        for (int n = 0; n < 20 * 40; n++) {
-            h.step(DT, ChasePace.NORMAL, PACE, 0, 107, 0, stop);
-            least = Math.min(least, h.toShelter(0, 107, 0));
-            assertFalse(h.touches(0, 107, 0, 1.5), "never takes the shelter while the grace lasts");
+    void itNeverStopsButSlowsEarlySoTheBreathRunsOutAsItComesToTheMouthThenTakesOneWhoStays() {
+        // The player breathes in a pocket at (0, 107, 0), its throat's foot seven blocks under it, the way on toward -x,
+        // with the breath's 4.5 seconds before it; it comes from twelve blocks back along +x.
+        DepthHunt h = new DepthHunt(12, 100, 0, new double[]{-1, 0, 0});
+        double breath = DepthHunt.breath(ChasePace.NORMAL), t = 0, slowest = 99;
+        while (t < breath - 0.05) {
+            h.step(DT, ChasePace.NORMAL, PACE, 0, 107, 0, DepthHunt.ahead(0, 107, 0, -1, 0, breath - t, true));
+            t += DT;
+            if (t > 1) {
+                slowest = Math.min(slowest, h.speed());
+            }
+            assertFalse(h.touches(0, 107, 0, 1.5), "not before the breath runs out");
         }
-        assertEquals(DepthHunt.STOP, h.toShelter(0, 107, 0), 0.6, "at rest at its mouth");
-        assertTrue(least > DepthHunt.STOP - 0.6, "never past it: " + least);
-        assertTrue(h.speed() < DepthHunt.DRIFT + 0.01, "come to rest but for a drift: " + h.speed());
+        assertTrue(slowest >= DepthHunt.LEAST * DepthHunt.pace(ChasePace.NORMAL) * PACE - 1e-6, "always swimming: " + slowest);
+        assertEquals(DepthHunt.STOP, h.toShelter(0, 107, 0), 1.0, "at the mouth as the breath runs out");
         int n = 0;
         while (!h.touches(0, 107, 0, 1.5) && n < 20 * 10) {
-            h.step(DT, ChasePace.NORMAL, PACE, 0, 107, 0, null);
+            h.step(DT, ChasePace.NORMAL, PACE, 0, 107, 0, DepthHunt.ahead(0, 107, 0, -1, 0, 0, true));
             n++;
         }
-        assertTrue(n < 20 * 3, "then takes it within seconds: " + n);
+        assertTrue(n < 20 * 2, "then takes it at once: " + n);
     }
 
     @Test
@@ -61,23 +62,22 @@ class DepthHuntTest {
         // It comes up sixty degrees off the way on: it swings, heavily, to lie along it, so its maw follows them out.
         double[] f = {-Math.cos(Math.toRadians(60)), 0, Math.sin(Math.toRadians(60))};
         DepthHunt h = new DepthHunt(60, 100, -30, f);
-        double[] stop = {0, 107, 0, -1, 0};
         for (int n = 0; n < 20 * 40; n++) {
-            h.step(DT, ChasePace.NORMAL, PACE, 0, 107, 0, stop);
-            assertFalse(h.touches(0, 107, 0, 1.5), "never takes the shelter while the grace lasts");
+            h.step(DT, ChasePace.NORMAL, PACE, 0, 107, 0, DepthHunt.ahead(0, 107, 0, -1, 0, 40.05 - n * DT, true));
+            assertFalse(h.touches(0, 107, 0, 1.5), "never takes the shelter while the breath lasts");
         }
         assertTrue(h.heading()[0] < -0.95, "lies along the way on: " + h.heading()[0]);
     }
 
     @Test
     void aSwimmerALittlePastItsTeethCanStillSwimOut() {
-        // A swimmer still in its way until it has them a block and a half past its teeth, then sprint-swimming straight
-        // on: it never catches them; one who stays is caught within the second.
+        // A swimmer still in its way until it has them seven blocks past its teeth, then sprint-swimming straight on: it
+        // never catches them; one who stays is caught within the second.
         for (boolean stays : new boolean[]{false, true}) {
             DepthHunt h = new DepthHunt(30, 100, 0, new double[]{-1, 0, 0});
             double teeth = DepthChase.front(DepthChase.MAW_RIM), px = 0;
             int n = 0;
-            while (h.pose().body(px, 100, 0)[0] < teeth + 1.5 && n < 20 * 60) {
+            while (h.pose().body(px, 100, 0)[0] < teeth + 7 && n < 20 * 60) {
                 h.step(DT, ChasePace.HARD, PACE, px, 100, 0, null);
                 assertFalse(h.pose().catches(px, 100, 0), "not before its teeth");
                 n++;
@@ -112,28 +112,49 @@ class DepthHuntTest {
     }
 
     @Test
-    void itHoldsOffForThreeQuartersOfTheGraceButNeverLessThanABreath() {
-        assertTrue(DepthHunt.lurks(ChasePace.NORMAL, 4.4) && !DepthHunt.lurks(ChasePace.NORMAL, 4.6));
-        assertTrue(DepthHunt.lurks(ChasePace.EASY, 5.9) && !DepthHunt.lurks(ChasePace.EASY, 6.1));
-        assertTrue(DepthHunt.lurks(ChasePace.HARD, 3.9) && !DepthHunt.lurks(ChasePace.HARD, 4.1));
+    void itGivesThreeQuartersOfTheGraceToBreatheButNeverLessThanABreath() {
+        assertEquals(4.5, DepthHunt.breath(ChasePace.NORMAL), 1e-9);
+        assertEquals(6, DepthHunt.breath(ChasePace.EASY), 1e-9);
+        assertEquals(4, DepthHunt.breath(ChasePace.HARD), 1e-9);
+        // Set out for a shelter forty blocks off along level water (its throat's foot right before them): a sprint there,
+        // up its throat, and the breath.
+        assertEquals(47 / DepthRoute.SWIM + 4.5, DepthHunt.due(ChasePace.NORMAL, 40, 100, 0, 0, 107, 0), 1e-9);
     }
 
     @Test
-    void insideItsMawsReachItKeepsOnStraightThroughEveryDodge() {
-        // Sixteen blocks behind a player fleeing at full pace who dodges five blocks left, right, up and down: its axis
-        // never tilts after them, and it drifts up or down no faster than DRIFT.
+    void insideItsMawsReachItKeepsOnStraightThroughEveryDodgeAndNeverRisesOrSinksAfterThem() {
+        // Sixteen blocks behind a player fleeing at full pace who dodges five blocks left and right and bobs three up and
+        // down: its axis never tilts after them and its height never changes.
         DepthHunt h = new DepthHunt(16, 100, 0, new double[]{-1, 0, 0});
         double[] before = h.heading();
         double px = 0;
         for (int n = 0; n < 20 * 8; n++) {
-            double t = n * DT, side = 5 * Math.sin(Math.PI * t), up = 5 * Math.sin(Math.PI * t + 1), y = h.y();
+            double t = n * DT, side = 5 * Math.sin(Math.PI * t), up = 3 * Math.sin(2 * Math.PI * t + 1);
             px -= PACE * DT;
             h.step(DT, ChasePace.NORMAL, PACE, px, 100 + up, side, null);
-            assertTrue(Math.abs(h.y() - y) <= DepthHunt.DRIFT * DT + 1e-9, "only drifts up or down: " + (h.y() - y) / DT);
+            assertEquals(100, h.y(), 1e-9, "never rises or sinks after them");
             assertTrue(h.behind(px, 100 + up, side) > 0, "never caught");
         }
         double[] now = h.heading();
         assertEquals(1, before[0] * now[0] + before[1] * now[1] + before[2] * now[2], 1e-12, "its axis never tilted");
+    }
+
+    @Test
+    void insideItsMawsReachItLeansHeavilyTowardOneWellBelowIt() {
+        // A player twelve blocks under its axis, sixteen before it, keeping ahead of it: it leans down toward them,
+        // never faster than a third of its turning.
+        DepthHunt h = new DepthHunt(16, 100, 0, new double[]{-1, 0, 0});
+        double[] before = h.heading();
+        double px = 0;
+        for (int n = 0; n < 20 * 6; n++) {
+            px -= DepthHunt.pace(ChasePace.NORMAL) * PACE * DT;
+            h.step(DT, ChasePace.NORMAL, PACE, px, 88, 0, null);
+            double[] now = h.heading();
+            double cos = before[0] * now[0] + before[1] * now[1] + before[2] * now[2];
+            assertTrue(Math.acos(Math.min(1, cos)) <= DepthHunt.TURN * DepthHunt.LEAN * DT + 1e-9, "heavily");
+            before = now;
+        }
+        assertTrue(h.heading()[1] < -0.02, "leans down toward them: " + h.heading()[1]);
     }
 
     @Test

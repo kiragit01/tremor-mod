@@ -3,9 +3,10 @@
 # кармане ты видел как она тебя догоняет уже»). Seed 7, creative (the catch still ends the run), the route laid the way
 # the player faces (look 160 0: toward yaw 10). Slowed to 5 ticks a second, a frame every 2 ticks (10 to a second of the
 # game).
-#   pocket_  on Normal, in shelter 1's pocket (7 120 -31), breathing and looking down its throat while it comes on and
-#            comes to rest at the mouth (the status MOUTH), then sinking out and sprint-swimming on along the route
-#            (toward yaw 166), right in front of its teeth
+#   pocket_  on Normal, in shelter 1's pocket (7 120 -31), breathing and looking down its throat while it comes on,
+#            never stopping (the owner, 2026-12-06: «никаких блять остановок, она должна всегда плыть»), until it is
+#            near the mouth (the status NEAR), then sinking out in time and sprint-swimming on along the route (toward
+#            yaw 166), right in front of its teeth
 # Then the autopilot swims the whole route flawlessly at the game's pace, nothing filmed, for the log.
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depthbeast-pocket.txt -Ptremor_autotest_timeout=1800 [-Ptremor_shaders=true]
 cmd tremor status on
@@ -44,8 +45,8 @@ wait 20
 cmd tick rate 5
 wait 2
 every 2 pocket_
-waitfor 600 depth: MOUTH
-wait 16
+waitfor 600 depth: NEAR
+wait 10
 release
 hold sneak 24
 look 166 10

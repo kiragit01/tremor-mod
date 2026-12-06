@@ -70,6 +70,8 @@ public final class Depth {
     /** Dark after the move, for the chunks around to arrive. */
     static final int ARRIVE_TICKS = 30;
     static final int FADE_OUT_TICKS = 20;
+    /** How near the creature's front is to the mouth of the shelter the player is at when the server says NEAR. */
+    private static final double NEAR = 8;
     /** The lantern: how far along the view each light sits (blocks) and how bright it is, the brightest nearest. */
     static final double[] BEAM_AT = {2, 5, 8, 11};
     static final int[] BEAM_LEVEL = {15, 14, 13, 12};
@@ -135,8 +137,6 @@ public final class Depth {
         final Vec3 fromPos;
         /** Decompression sickness: rising too fast or too high in the open water. */
         final tremor.core.depth.DepthBends bends = new tremor.core.depth.DepthBends();
-        /** Seconds the player has breathed in each shelter, by its number. */
-        final double[] sheltered = new double[DepthRoute.SHELTERS + 1];
         /** What the player is told when brought back at the end of a run in play. */
         String said;
         /** A totem of undying answered a killing blow: the stage begins again ({@link #saved}). An oil barring a
@@ -200,10 +200,16 @@ public final class Depth {
         /** Game tick each shelter was eaten at, by its number; -1: not yet. */
         final long[] eaten = new long[DepthRoute.SHELTERS + 1];
         /**
-         * Whether the player was a little past the creature's teeth last tick, not yet caught, and whether it was at rest
-         * at the mouth of the shelter they breathe in (a film's statuses).
+         * Whether the player was a little past the creature's teeth last tick, not yet caught, and whether it was near
+         * the mouth of the shelter they are at (a film's statuses).
          */
-        boolean pastTeeth, atMouth;
+        boolean pastTeeth, near;
+        /**
+         * The shelter the player makes for (-1: none yet), the farthest one they have been at, and the game tick before
+         * which the creature does not come to the mouth of the one they make for (fixed as they set out for it).
+         */
+        int making = -1, lastAt;
+        long breathEnds;
         /** For the report: the least and the summed distance behind while the player swam, and over how many ticks. */
         double least = Double.MAX_VALUE, sumBehind;
         int swum, lastShelter;
@@ -1377,29 +1383,23 @@ public final class Depth {
 
     /**
      * The creature hunting the player, each tick: it steers at them at its one pace (by the world's difficulty,
-     * {@link tremor.core.depth.DepthHunt#pace}), comes on while they breathe in a shelter but no farther than its mouth
-     * for its share of the difficulty's grace ({@link tremor.core.depth.DepthHunt#lurks}), eats every shelter it
-     * touches, and catches whoever gets a little past its teeth.
+     * {@link tremor.core.depth.DepthHunt#pace}), never stopping: for the shelter they make for it slows early, so as to
+     * come to its mouth only as a sprint-swimmer's breath there runs out ({@link tremor.core.depth.DepthHunt#due}),
+     * eats every shelter it touches, and catches whoever gets well past its teeth.
      */
     private static void hunt(Event e, ServerPlayer player, ServerLevel level) {
         long now = level.getGameTime();
         Vec3 c = player.position().add(0, player.getBbHeight() / 2, 0);
         var tuning = tremor.core.chase.ChasePace.of(tremor.config.Difficulty.current().gameLevel(level.getDifficulty().getId()));
-        // The grace runs only while they breathe (their head in the pocket's air) and it waits at the shelter's mouth,
-        // to be seen there, not while it is still coming.
-        boolean breathing = !player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER);
         int in = 0;
         for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
             if (e.eaten[i] < 0 && inShelter(e, player, i)) {
                 in = i;
                 e.lastShelter = Math.max(e.lastShelter, i);
-                double[] pocket = pocket(e, i);
-                if (breathing && e.hunt.atMouth(pocket[0], pocket[1], pocket[2])) {
-                    e.m.sheltered[i] += 0.05;
-                }
             }
         }
-        // It holds off while they are at a shelter (in it, or climbing in or dropping out) and the grace lasts.
+        // The shelter they are at (in it, or climbing in or dropping out), else the next one not eaten past the farthest
+        // they have been at: the one they make for. The time it gives them is fixed as they set out for it.
         int at = 0;
         for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
             double[] pocket = pocket(e, i);
@@ -1407,18 +1407,32 @@ public final class Depth {
                 at = i;
             }
         }
-        boolean lurking = at > 0 && tremor.core.depth.DepthHunt.lurks(tuning, e.m.sheltered[at]);
-        // While the grace lasts it comes on only as far as the shelter's mouth, lining up along the way on.
-        double[] shelter = lurking ? pocket(e, at) : null;
-        e.hunt.step(0.05, tuning, DepthRoute.SWIM, c.x, c.y, c.z, lurking ? tremor.core.depth.DepthHunt.stop(shelter[0],
-                shelter[1], shelter[2], e.route.x(at + 1) - e.route.x(at), e.route.z(at + 1) - e.route.z(at)) : null);
-        boolean mouth = lurking && e.hunt.atMouth(shelter[0], shelter[1], shelter[2]);
-        if (mouth && !e.atMouth) {
-            Tremor.LOGGER.info("depth: at the mouth of shelter {} {} s after it set off", at,
-                    String.format(java.util.Locale.ROOT, "%.1f", (now - e.chase) / 20.0));
-            status(player, "MOUTH");
+        e.lastAt = Math.max(e.lastAt, at);
+        int making = at;
+        for (int i = e.lastAt + 1; making == 0 && i <= DepthRoute.SHELTERS; i++) {
+            making = e.eaten[i] < 0 ? i : 0;
         }
-        e.atMouth = mouth;
+        double[] shelter = making > 0 ? pocket(e, making) : null;
+        if (making != e.making) {
+            // None once it has eaten the one they were at or making for: it comes on.
+            e.breathEnds = making > 0 && !(e.making > 0 && e.eaten[e.making] >= 0) ? now + Math.round(20
+                    * tremor.core.depth.DepthHunt.due(tuning, c.x, c.y, c.z, shelter[0], shelter[1], shelter[2])) : now;
+            e.making = making;
+        }
+        double left = (e.breathEnds - now) / 20.0;
+        e.hunt.step(0.05, tuning, DepthRoute.SWIM, c.x, c.y, c.z, making > 0 ? tremor.core.depth.DepthHunt.ahead(shelter[0],
+                shelter[1], shelter[2], e.route.x(making + 1) - e.route.x(making), e.route.z(making + 1) - e.route.z(making),
+                left, at == making) : null);
+        // Near the mouth of the shelter they are at: a film waits on this to leave in time.
+        boolean near = at > 0 && at == making && e.hunt.toShelter(shelter[0], shelter[1], shelter[2])
+                < tremor.core.depth.DepthHunt.STOP + NEAR;
+        if (near && !e.near) {
+            Tremor.LOGGER.info("depth: near the mouth of shelter {} {} s after it set off, {} s of its breath left", at,
+                    String.format(java.util.Locale.ROOT, "%.1f", (now - e.chase) / 20.0),
+                    String.format(java.util.Locale.ROOT, "%.1f", left));
+            status(player, "NEAR");
+        }
+        e.near = near;
         for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
             double[] pocket = pocket(e, i);
             if (e.eaten[i] < 0 && e.hunt.touches(pocket[0], pocket[1], pocket[2], 1.5)) {
@@ -1439,7 +1453,8 @@ public final class Depth {
                     String.format(java.util.Locale.ROOT, "%.1f", behind),
                     String.format(java.util.Locale.ROOT, "%.1f", tremor.core.chase.ChasePace.wanted(tuning, DepthRoute.SWIM)),
                     String.format(java.util.Locale.ROOT, "%.2f", e.hunt.speed()),
-                    (in > 0 ? "in shelter " + in : at > 0 ? "at shelter " + at : "swimming") + (lurking ? ", it lurks" : "")
+                    (in > 0 ? "in shelter " + in : at > 0 ? "at shelter " + at : "swimming") + (making > 0 && left > 0
+                            ? String.format(java.util.Locale.ROOT, ", %.1f s before it may come to shelter %d", left, making) : "")
                             + String.format(java.util.Locale.ROOT, " at %.1f %.1f %.1f, it at %.1f %.1f %.1f facing yaw %.1f pitch %.1f",
                             c.x, c.y, c.z, e.hunt.x(), e.hunt.y(), e.hunt.z(),
                             Math.toDegrees(Math.atan2(-e.hunt.heading()[0], e.hunt.heading()[2])),

@@ -260,11 +260,12 @@ public final class DepthRenderer {
         mawRadius = MAW_RADIUS * big;
         mawRings = (int) Math.round(MAW_DEEP * big);
         double mawOpen = maw(partialTick);
-        // While it shuts over a caught player the hole and the throat keep the widest the maw has been, and only the
-        // teeth draw in: a narrowing throat closed its walls on the player inside it, and skin coming back at the
-        // rim as the hole shrank was seen to pop.
+        // While it shuts over a caught player the throat and its whirl keep the widest the maw has been (a narrowing
+        // throat closed its walls on the player inside it), and the hide closes in behind the teeth as they draw in
+        // (below: cut as wide as the throat, the teeth drew in alone and hung in an open hole, the owner, 2026-12-06:
+        // «кольцо зубов смыкалось без кожи рядом и будто зубы просто парили»).
         if (!rehearsing) {
-            mawWidest = DepthClient.lungeMaw(partialTick) >= 0 ? Math.max(mawWidest, mawOpen) : mawOpen;
+            mawWidest = DepthClient.lungeMaw(partialTick) >= 0 || !Double.isNaN(snapAt) ? Math.max(mawWidest, mawOpen) : mawOpen;
         }
         double hole = rehearsing ? 0 : mawWidest;
         double vis2 = vis * vis, thick2 = THICK * THICK;
@@ -332,8 +333,17 @@ public final class DepthRenderer {
                             continue;
                         }
                     }
-                    if (hole > 0 && i < MAW_DEEP && inMaw(j + 0.5, k + 0.5, hole, -0.3)) {
-                        continue;
+                    if (hole > 0 && i < MAW_DEEP) {
+                        double mv = j + 0.5, mw = k + 0.5, rho = Math.hypot(mv, mw), lip = rim(Math.atan2(mv, mw), mawOpen) - 0.3;
+                        if (rho < lip) {
+                            continue;
+                        }
+                        if (mawOpen < hole && rho < rim(Math.atan2(mv, mw), hole) - 0.3) {
+                            // Shutting: the hide closes in behind the teeth, each block of it swelling back from nothing
+                            // as the lip passes it, so none pops in.
+                            out.shrink(x, y, z, Math.min(1, (rho - lip) / SWELL));
+                            shrinking = true;
+                        }
                     }
                     double dim = 1;
                     if (layer == 1) {
@@ -1053,6 +1063,12 @@ public final class DepthRenderer {
     private static List<VertexList> teethMeshes;
     /** Seconds after it set off when its head first came within {@link DepthChase#MAW_NEAR} of the player; NaN: not yet. */
     private static double mawSince = Double.NaN;
+    /**
+     * When its maw began to snap shut on a player caught in the chase (the chase's seconds), or NaN; it shuts over SNAP
+     * seconds, within the screen's fade to black, its hide closing in behind its teeth over SWELL blocks.
+     */
+    private static double snapAt = Double.NaN;
+    private static final double SNAP = 0.6, SWELL = 1.5;
     /** The widest the maw has been in this catch from below (as open as it is, otherwise). */
     private static double mawWidest;
 
@@ -1065,13 +1081,21 @@ public final class DepthRenderer {
         double c = DepthClient.chaseTime(partialTick);
         if (!(c >= 0) || c < mawSince) {
             mawSince = Double.NaN;
+            snapAt = Double.NaN;
             return 0;
         }
         // The camera is -cu ahead of the head's tip.
         if (Double.isNaN(mawSince) && -cu < DepthChase.MAW_NEAR) {
             mawSince = c;
         }
-        return Double.isNaN(mawSince) ? 0 : DepthChase.maw(c - mawSince);
+        double open = Double.isNaN(mawSince) ? 0 : DepthChase.maw(c - mawSince);
+        // Caught (the run's end darkening the screen with the camera in its maw, past its teeth): it snaps shut on them
+        // (the owner, 2026-12-06: «пусть прям пасть схлопывается с игроком»).
+        if (Double.isNaN(snapAt) && open > 0 && tremor.client.ClientBlackout.opacity() > 0
+                && Math.hypot(cv, cw) < DepthChase.MAW_RIM && cu > DepthChase.front(DepthChase.MAW_RIM)) {
+            snapAt = c;
+        }
+        return Double.isNaN(snapAt) ? open : open * (1 - smooth(Math.min(1, (c - snapAt) / SNAP)));
     }
 
     /**
@@ -1106,11 +1130,6 @@ public final class DepthRenderer {
     /** The maw's rim's radius round the head's axis at the angle {@code theta}: uneven, never a circle. */
     private static double rim(double theta, double open) {
         return mawRadius * open * (1 + 0.12 * Math.sin(3 * theta + 1) + 0.07 * Math.sin(7 * theta + 2.3));
-    }
-
-    /** Whether {@code (v, w)} across the head lies within the maw's rim grown by {@code grow}. */
-    private static boolean inMaw(double v, double w, double open, double grow) {
-        return Math.hypot(v, w) < rim(Math.atan2(v, w), open) + grow;
     }
 
     /** How far back from the tip the head's blunt front lies at {@code r} from its axis. */

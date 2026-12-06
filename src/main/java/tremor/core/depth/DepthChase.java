@@ -22,9 +22,11 @@ public final class DepthChase {
      * Its open maw's rim, where its teeth stand (blocks from its axis: twice the first maw's 12), and how far past the
      * ring of its teeth a swimmer may get and still swim out ({@code PAST}): the owner, 2026-12-06: «можно было бы даже
      * сделать чтоб игрок мог слегка за линию её зубов попадать и будро успеть выплыть из пасти»; it took them 3 blocks
-     * before its front, before they reached its teeth. Beyond the rim its brow takes them at {@code BROW}.
+     * before its front, before they reached its teeth), and then 8, the maw snapping shut on them deep inside (the
+     * owner: «пусть прям пасть схлопывается с игроком, получается может вообще и на 8 блоков внутрь можно, чтоб
+     * захлопнуть игрока»; it was 2). Beyond the rim its brow takes them at {@code BROW}.
      */
-    public static final double MAW_RIM = 24, PAST = 2, BROW = 1;
+    public static final double MAW_RIM = 24, PAST = 8, BROW = 1;
     /** Its maw opens when its head is within this many blocks of the player, over {@code MAW_SECONDS}. */
     public static final double MAW_NEAR = 40, MAW_SECONDS = 2;
     /** How long a shelter takes to break up once the head reaches it (seconds). */

@@ -1,0 +1,83 @@
+# Snapped in the Depth creature's maw, from the eyes (the owner, 2026-12-06: «пусть прям пасть схлопывается с игроком,
+# получается может вообще и на 8 блоков внутрь можно, чтоб захлопнуть игрока»; «кольцо зубов смыкалось без кожи рядом
+# и будто зубы просто парили, надо сделать норм закрывание пасти»). Seed 7, Normal, creative (the catch still ends the
+# run), the route laid the way the player faces (look 160 0: toward yaw 10). Between shelters 1 and 2 the player stays
+# in its way, looking at it as it comes, slowed to 5 ticks a second, a frame every 2 ticks; once it has them past its
+# teeth (the status TEETH) they look away from it, out through its open maw (toward yaw 166, its heading), and stay:
+# eight blocks in its maw snaps shut on them, its hide closing in behind its teeth, as the screen goes black. That
+# part at the game's own pace (the fade to black runs on real time), a frame every tick.
+#   snap_   from the player's eyes
+#   lunge_  then caught from below for going off the route (70 blocks aside), seen from 24 blocks to the side and 10
+#           up: its maw shutting over them, its hide closing in behind its teeth (slowed to 5 ticks a second, a frame
+#           every 2)
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depthbeast-snap.txt -Ptremor_autotest_timeout=900 [-Ptremor_shaders=true]
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty peaceful
+cmd difficulty normal
+cmd tremor difficulty normal
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode creative
+cmd effect clear @s
+cmd clear @s
+cmd tremor depth autopilot off
+cmd tremor depth film pops off
+config client:render.quality HIGH
+hud off
+
+log --- snapped in its maw
+cmd tremor depth seed 7
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd item replace entity @s weapon.offhand with tremor:lamp
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd tremor depth breathe 600
+wait 200
+cmd tp @s 2.9 120.0 -45.0 0 0
+wait 20
+cmd tremor depth chase 8.00
+wait 20
+lookat depth
+cmd tick rate 5
+wait 2
+every 2 snap_
+waitfor 1200 depth: TEETH
+look 166 0
+cmd tick rate 20
+every 1 snap_
+waitfor 200 depth: CAUGHT
+wait 40
+every 0 -
+wait 100
+
+log --- caught from below for going off the route, from the side
+cmd tremor depth seed 7
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd tremor depth breathe 600
+wait 40
+cmd execute at @s run tp @s ~70 ~ ~ ~ 10
+look 0 10
+view back
+cmd tremor depth film camera 24 10 0
+cmd tick rate 5
+every 2 lunge_
+waitfor 600 depth: CAUGHT
+wait 30
+every 0 -
+cmd tick rate 20
+cmd tremor depth film camera off
+view first
+wait 100
+
+quit

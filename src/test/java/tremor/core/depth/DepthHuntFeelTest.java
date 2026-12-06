@@ -56,7 +56,8 @@ class DepthHuntFeelTest {
         double[] p = {r.x(0), r.y(0), r.z(0)};
         double speed = share * DepthRoute.SWIM, air = 300, breathing = -1, breathAt = 0, t = 0, weaveT = 0;
         DepthHunt hunt = null;
-        double[] sheltered = new double[n + 1];
+        int madeFor = -1;
+        double due = 0;
         boolean[] eaten = new boolean[n + 1];
         int target = 0;
         Feel feel = new Feel();
@@ -112,20 +113,25 @@ class DepthHuntFeelTest {
             if (hunt == null) {
                 continue;
             }
-            // The grace runs only while they breathe and it waits at the shelter's mouth.
-            if (shelter > 0 && hunt.atMouth(Math.floor(r.x(shelter)) + 1, Math.floor(r.y(shelter)) + 1, Math.floor(r.z(shelter)) + 1)) {
-                sheltered[shelter] += DT;
-            }
             int zone = 0;
             for (int i = 1; i <= n; i++) {
                 if (DepthHunt.underShelter(p[0], p[1], p[2], Math.floor(r.x(i)) + 1, Math.floor(r.y(i)) + 1, Math.floor(r.z(i)) + 1)) {
                     zone = i;
                 }
             }
-            boolean lurking = zone > 0 && !eaten[zone] && DepthHunt.lurks(tuning, sheltered[zone]);
-            double[] stop = lurking ? DepthHunt.stop(Math.floor(r.x(zone)) + 1, Math.floor(r.y(zone)) + 1, Math.floor(r.z(zone)) + 1,
-                    r.x(zone + 1) - r.x(zone), r.z(zone + 1) - r.z(zone)) : null;
-            hunt.step(DT, tuning, DepthRoute.SWIM, p[0], p[1], p[2], stop);
+            // The shelter they make for, and the time it gives them, fixed as they set out for it.
+            int making = target < 2 * n ? target / 2 + 1 : 0;
+            if (making != madeFor) {
+                // None once it has eaten the one they were at or making for: it comes on.
+                due = making > 0 && !(madeFor > 0 && eaten[madeFor]) ? t + DepthHunt.due(tuning, p[0], p[1], p[2],
+                        Math.floor(r.x(making)) + 1, Math.floor(r.y(making)) + 1, Math.floor(r.z(making)) + 1) : t;
+                madeFor = making;
+            }
+            boolean lurking = making > 0 && zone == making && due > t;
+            double[] ahead = making > 0 && !eaten[making] ? DepthHunt.ahead(Math.floor(r.x(making)) + 1, Math.floor(r.y(making)) + 1,
+                    Math.floor(r.z(making)) + 1, r.x(making + 1) - r.x(making), r.z(making + 1) - r.z(making), due - t,
+                    zone == making) : null;
+            hunt.step(DT, tuning, DepthRoute.SWIM, p[0], p[1], p[2], ahead);
             for (int i = 1; i <= n; i++) {
                 eaten[i] |= hunt.touches(Math.floor(r.x(i)) + 1, Math.floor(r.y(i)) + 1, Math.floor(r.z(i)) + 1, 1.5);
             }
@@ -148,7 +154,7 @@ class DepthHuntFeelTest {
                 }
             }
             before = f;
-            boolean still = seen && hunt.speed() < STILL && !lurking;
+            boolean still = seen && hunt.speed() < STILL;
             if (still) {
                 feel.stillSlowest = Math.min(feel.stillSlowest, hunt.speed());
             }
@@ -255,15 +261,16 @@ class DepthHuntFeelTest {
                     }
                 }
                 java.util.Collections.sort(all);
-                // Every flawless swimmer gets out; inside its maw's reach, chasing, it all but never turns after them.
+                // Every flawless swimmer gets out.
                 if (!weave) {
                     assertEquals(runs, reached, names[d] + " flawless reached " + reached);
                 }
-                assertTrue(reachSum / Math.max(1, reachTicks) < 0.5, "turning within the maw's reach " + reachSum / Math.max(1, reachTicks));
+                // Within its maw's reach it only leans, heavily, toward one well above or below it.
+                assertTrue(reachSum / Math.max(1, reachTicks) < Math.toDegrees(DepthHunt.TURN * DepthHunt.LEAN),
+                        "turning within the maw's reach " + reachSum / Math.max(1, reachTicks));
                 assertTrue(most <= Math.toDegrees(DepthHunt.TURN) + 1e-3, "never faster than its rate: " + most);
-                // Never standing and staring: under a block a second only at a shelter's mouth while the grace lasts, and
-                // for a moment as it sets off again from there.
-                assertTrue(longest < 1, "never stands but at a shelter's mouth: " + longest);
+                // It never stops: never under a block a second while it can be seen.
+                assertEquals(0, stills, names[d] + ": it stood " + stills + " times, the longest " + longest + " s");
                 double p95 = all.isEmpty() ? 0 : all.get((int) (all.size() * 0.95));
                 System.out.println(String.format(java.util.Locale.ROOT,
                         "feel %s %s: %d/%d reached; turning in sight %.2f deg/s mean, %.2f p95, %.2f most;"
