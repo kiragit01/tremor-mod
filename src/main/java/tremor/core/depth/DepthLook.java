@@ -187,6 +187,12 @@ public final class DepthLook {
     }
 
     /**
+     * The time told for a stain of set black the light is burning off: this plus how far it is gone, in thousandths (the
+     * client draws it that far gone, whatever the time; Depth's sear).
+     */
+    public static final long BURNING = Long.MAX_VALUE / 8;
+
+    /**
      * How long after the oil's body comes beside it rock block {@code (x, y, z)} goes black (seconds): patch by patch
      * (a slow noise plus a little of its own), a few islands holding out a second or two more.
      */

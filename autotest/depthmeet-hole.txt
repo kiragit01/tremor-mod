@@ -1,0 +1,39 @@
+# depthmeet: the hole in the wall at the open water's end marked for one who has never gone through it (the owner,
+# 2026-12-06: «эта дыра в стене вообще не читается для новичков, типа после большой твари игрок подплывая к стене может
+# не понять что происходит»), from the player's eyes: come up to the wall (put before it by /tremor depth tunnels, the
+# hints forgotten), by it 5 s without going in: the mark at the hole; swum in: learnt, gone. Normal, seed 6.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depthmeet-hole.txt
+render 6
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd tremor depth quiet off
+cmd tremor depth hold
+cmd effect give @s minecraft:resistance infinite 2 true
+hud on
+probe hints-forget
+cmd difficulty normal
+config difficulty NORMAL
+cmd tremor depth tunnels 6
+waitfor 300 depth: ROUTE
+waitchunks
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth breathe 300
+look -90 0
+every 4 h_
+wait 150
+# the hole's floor is a little above the pool's: up into it, then level along it
+look -90 -20
+press forward+sprint
+wait 15
+look -90 0
+wait 45
+release
+wait 30
+every 0 -
+cmd tremor depth leave
+wait 60
+cmd tremor depth hold
+quit
