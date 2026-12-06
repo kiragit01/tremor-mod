@@ -4,7 +4,8 @@
 # twice as wide (maw-2); the frame is the same in all three but for the maw (still). Parts: the maw's own time
 # (throat, whirl, teeth) and its quads. A run alone in the client queue (mc-client.sh exclusive). Each moment's maw-2 is
 # shot again drawn whole (whole on: every copy and face, as before what the camera cannot see was left out), for the two
-# pictures to be compared: they must be the same.
+# pictures to be compared: they must be the same. Then on LOW, with no maw and with the creature's own (its simpler
+# teeth there), labels cNNN-L0 and cNNN-L2.
 #   cNNN  NNN ticks after it set off: c110 the maw out of the dark, c140 nearer, c170 near, c200 the throat about
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depthbeast-bench.txt -Ptremor_autotest_timeout=1200 [-Ptremor_shaders=true]
 cmd tremor status on
@@ -54,7 +55,17 @@ whole on
 wait 3
 screenshot c110_2w
 whole off
-probe maw-1
+config client:render.quality LOW
+wait 3
+probe maw-0
+wait 3
+bench c110-L0 80
+probe maw-own
+wait 3
+screenshot c110_L
+bench c110-L2 80
+config client:render.quality HIGH
+probe maw-own
 still off
 wait 29
 lookat depth
@@ -76,7 +87,17 @@ whole on
 wait 3
 screenshot c140_2w
 whole off
-probe maw-1
+config client:render.quality LOW
+wait 3
+probe maw-0
+wait 3
+bench c140-L0 80
+probe maw-own
+wait 3
+screenshot c140_L
+bench c140-L2 80
+config client:render.quality HIGH
+probe maw-own
 still off
 wait 29
 lookat depth
@@ -98,7 +119,17 @@ whole on
 wait 3
 screenshot c170_2w
 whole off
-probe maw-1
+config client:render.quality LOW
+wait 3
+probe maw-0
+wait 3
+bench c170-L0 80
+probe maw-own
+wait 3
+screenshot c170_L
+bench c170-L2 80
+config client:render.quality HIGH
+probe maw-own
 still off
 wait 29
 lookat depth
@@ -120,7 +151,17 @@ whole on
 wait 3
 screenshot c200_2w
 whole off
-probe maw-1
+config client:render.quality LOW
+wait 3
+probe maw-0
+wait 3
+bench c200-L0 80
+probe maw-own
+wait 3
+screenshot c200_L
+bench c200-L2 80
+config client:render.quality HIGH
+probe maw-own
 still off
 wait 20
 cmd tremor depth leave

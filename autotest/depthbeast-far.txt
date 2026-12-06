@@ -1,0 +1,113 @@
+# The Depth creature's maw, twice as wide, coming out of the far dark (the owner, 2026-12-06: the maw x2 as the
+# creature's own; the lead: no piece-by-piece coming in, no maw before its head): depth-loading.txt's scenes but the
+# first frame (its maw is shut there), each with the maw as the creature now has it. HIGH but for low_; slowed to 5
+# ticks a second, a frame every tick (20 to a second of the game).
+#   chase_  the chase setting off on the route (seed 7): from 63 blocks behind the player it comes on and opens its maw,
+#           the camera on its head
+#   far_    the player taken 45 blocks farther on, looking back at it; side_ then 30 blocks to one side, looking at it
+#   low_    the chase setting off again on LOW (its far cells nearer, the simpler maw)
+#   below_  out of bounds, 80 blocks off the route: it comes up from below, the player looking straight down
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depthbeast-far.txt -Ptremor_autotest_timeout=1500 [-Ptremor_shaders=true]
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty peaceful
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode creative
+cmd effect clear @s
+cmd clear @s
+cmd tremor depth autopilot off
+cmd tremor depth film pops off
+config client:render.quality HIGH
+hud off
+
+log --- the chase setting off behind the player on the route (seed 7)
+cmd tremor depth seed 7
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd item replace entity @s weapon.offhand with tremor:lamp
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd tremor depth breathe 600
+wait 300
+lookat 4.2 110.9 15.0
+cmd tick rate 5
+wait 4
+cmd tremor depth chase 0.00
+wait 2
+lookat depth
+every 1 chase_
+wait 130
+every 0 -
+log --- the player 45 blocks farther on, looking back at it
+lookat depth
+cmd tp @s ^ ^ ^-45
+wait 2
+lookat depth
+every 1 far_
+wait 40
+every 0 -
+log --- 30 blocks to one side, looking at it
+cmd tp @s ^30 ^ ^
+wait 2
+lookat depth
+every 1 side_
+wait 40
+every 0 -
+cmd tick rate 20
+cmd tremor depth leave
+wait 100
+
+log --- the chase again on LOW
+config client:render.quality LOW
+cmd tremor depth seed 7
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd item replace entity @s weapon.offhand with tremor:lamp
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd tremor depth breathe 600
+wait 100
+lookat 4.2 110.9 15.0
+cmd tick rate 5
+wait 4
+cmd tremor depth chase 0.00
+wait 2
+lookat depth
+every 1 low_
+wait 130
+every 0 -
+cmd tick rate 20
+cmd tremor depth leave
+wait 100
+config client:render.quality HIGH
+
+log --- out of bounds: it comes up from below
+cmd tremor depth seed 7
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd tremor depth breathe 600
+wait 100
+cmd tp @s ^80 ^ ^
+wait 20
+look 160 90
+cmd tick rate 5
+every 1 below_
+wait 200
+every 0 -
+cmd tick rate 20
+wait 100
+cmd tremor depth leave
+wait 80
+quit

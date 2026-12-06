@@ -256,7 +256,7 @@ public final class DepthRenderer {
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         Turned out = turned(rehearsing ? NOWHERE : buffers.getBuffer(RenderType.solid()));
         boolean shrinking = false;
-        big = Math.max(1, Math.min(3, DepthFilm.maw));
+        big = DepthFilm.maw > 0 ? Math.min(3, DepthFilm.maw) : MAW_SIZE;
         mawRadius = MAW_RADIUS * big;
         mawRings = (int) Math.round(MAW_DEEP * big);
         double mawOpen = maw(partialTick);
@@ -439,7 +439,7 @@ public final class DepthRenderer {
         mark = part("eye blocks", mark);
         double tip = Math.sqrt(cu * cu + cv * cv + cw * cw);
         int mawVertices = vertices;
-        if (hole > 0 && tip < vis + 8 + mawRadius && DepthFilm.maw > 0 && mawSeen()) {
+        if (hole > 0 && tip < vis + 8 + mawRadius && DepthFilm.maw != 0 && mawSeen()) {
             // The maw goes into the fog with the hide round it, as far off as its tip is: drawn as it was out to 20
             // blocks past the edge, it came at once before its head did (and on LOW hung in the water without it).
             double deep = deeper(tip, cu * f[1] - cv * up[1] - cw * side[1], mawRadius);
@@ -1033,12 +1033,18 @@ public final class DepthRenderer {
 
     /** The maw: its radius when wide open, how deep its throat goes (blocks), and the pale blocks of its teeth. */
     private static final double MAW_RADIUS = 12;
+    /**
+     * The creature's maw is twice as wide as it was first made (the owner, 2026-12-06, from proto/bigmaw's pictures:
+     * «давай x2 ты ведь сделаешь это пастью твари по стандарту?»), in the trial and wherever it opens.
+     */
+    private static final double MAW_SIZE = 2;
     private static final int MAW_DEEP = 12;
     /**
-     * This frame's maw, {@link DepthFilm#maw} times the old one ({@code big}): its radius, and as many more rings in its
-     * throat, so they still overlap as they did (no water between them); the throat as deep as it was (made as much
-     * deeper, its far end lay past the fog with the player near, and the hole showed the water). The teeth's rows,
-     * fangs and working and the whirl's count grow with it; every piece stays a whole block (proto/bigmaw's mock).
+     * This frame's maw, {@link #MAW_SIZE} times the old one ({@code big}; a bench's {@link DepthFilm#maw}): its radius,
+     * and as many more rings in its throat, so they still overlap as they did (no water between them); the throat as
+     * deep as it was (made as much deeper, its far end lay past the fog with the player near, and the hole showed the
+     * water). The teeth's rows, fangs and working and the whirl's count grow with it; every piece stays a whole block
+     * (proto/bigmaw's mock).
      */
     private static double big = 1, mawRadius = MAW_RADIUS;
     private static int mawRings = MAW_DEEP;
@@ -1148,19 +1154,28 @@ public final class DepthRenderer {
     }
 
     /**
-     * The teeth: three uneven rows of pale blocks round the rim, each tooth a run of copies pointing in toward the axis
-     * and a little forward, the inner row's fangs two to six long, the outer ones one or two; the rows work slowly, turning a little one way and the
+     * The teeth: three uneven rows of pale blocks round the rim (two on the lower qualities), each tooth a run of copies
+     * pointing in toward the axis and a little forward, the inner row's fangs two to six long, the outer ones one or two
+     * (times the maw's size); the rows work slowly, turning a little one way and the
      * other and drawing in and out, and sink back into the head as the maw shuts. Never darker than a faint light, so
      * they ring the black hole even beyond the beam.
      */
     private static void teeth(VertexConsumer out, double open, double widest, double t) {
+        // On the lower qualities a simpler maw, as large and of the same shape from afar (the owner, 2026-12-06: «для
+        // присетов поставишь там на низких более простые рты»): its middle row left out, the long fangs within and the
+        // outer row's edge kept, and on LOW a third fewer teeth round each row.
+        tremor.config.TremorConfig.Quality quality = tremor.config.TremorConfig.CLIENT.quality.get();
+        double apart = quality == tremor.config.TremorConfig.Quality.LOW ? 1.7 * 1.5 : 1.7;
         for (int row = 0; row < 3; row++) {
+            if (row == 1 && quality != tremor.config.TremorConfig.Quality.HIGH) {
+                continue;
+            }
             double turn = (row % 2 == 0 ? 1 : -1) * 0.025 * t + 0.12 * Math.sin(t * 0.31 + row * 1.9);
             double work = big * (row == 0 ? 0.4 : 0.25) * Math.sin(t * 0.9 + row * 2.1);
             // As many teeth as round the widest it has been: drawing in, none comes or goes. A bigger maw: the rows as
             // much farther apart, the fangs as much longer (more blocks each) and as many more round, the blocks whole.
             double ring = mawRadius * widest + 0.4 + row * 1.3 * big;
-            int n = Math.max(6, (int) (2 * Math.PI * ring / 1.7));
+            int n = Math.max(6, (int) (2 * Math.PI * ring / apart));
             for (int k = 0; k < n; k++) {
                 double theta = 2 * Math.PI * (k + 0.6 * (unit(row, k, 0, 7) - 0.5)) / n + turn;
                 double base = rim(theta, open) + 0.4 + row * 1.3 * big, root = front(base);
