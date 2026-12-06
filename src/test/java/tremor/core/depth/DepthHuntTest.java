@@ -71,13 +71,13 @@ class DepthHuntTest {
 
     @Test
     void aSwimmerALittlePastItsTeethCanStillSwimOut() {
-        // A swimmer still in its way until it has them a block and a half past its teeth, then sprint-swimming straight
-        // on: it never catches them; one who stays is caught within the second.
+        // A swimmer still in its way until it has them seven blocks past its teeth, then sprint-swimming straight on: it
+        // never catches them; one who stays is caught within the second.
         for (boolean stays : new boolean[]{false, true}) {
             DepthHunt h = new DepthHunt(30, 100, 0, new double[]{-1, 0, 0});
             double teeth = DepthChase.front(DepthChase.MAW_RIM), px = 0;
             int n = 0;
-            while (h.pose().body(px, 100, 0)[0] < teeth + 1.5 && n < 20 * 60) {
+            while (h.pose().body(px, 100, 0)[0] < teeth + 7 && n < 20 * 60) {
                 h.step(DT, ChasePace.HARD, PACE, px, 100, 0, null);
                 assertFalse(h.pose().catches(px, 100, 0), "not before its teeth");
                 n++;

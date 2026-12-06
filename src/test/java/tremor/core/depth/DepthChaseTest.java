@@ -53,13 +53,13 @@ class DepthChaseTest {
         assertEquals(0, p.side()[1], 1e-9);
         double[] f = p.f();
         // Its teeth stand on its blunt front at its maw's rim, a block back from the tip: a swimmer on its axis may get
-        // two blocks past them and still swim out.
+        // eight blocks past them before its maw snaps shut on them.
         double teeth = DepthChase.front(DepthChase.MAW_RIM);
         assertEquals(1, teeth, 0.05);
         assertFalse(p.catches(p.x() + f[0] * 2.5, p.y() + f[1] * 2.5, p.z() + f[2] * 2.5), "before its teeth");
-        assertFalse(p.catches(p.x() - f[0] * (teeth + 1.9), p.y() - f[1] * (teeth + 1.9), p.z() - f[2] * (teeth + 1.9)),
-                "a little past them");
-        assertTrue(p.catches(p.x() - f[0] * (teeth + 2.1), p.y() - f[1] * (teeth + 2.1), p.z() - f[2] * (teeth + 2.1)),
+        assertFalse(p.catches(p.x() - f[0] * (teeth + 7.9), p.y() - f[1] * (teeth + 7.9), p.z() - f[2] * (teeth + 7.9)),
+                "well past them");
+        assertTrue(p.catches(p.x() - f[0] * (teeth + 8.1), p.y() - f[1] * (teeth + 8.1), p.z() - f[2] * (teeth + 8.1)),
                 "past them by more");
         // Beyond the rim its brow, a little further back off its axis, takes a swimmer only right at it.
         double[] side = p.side();

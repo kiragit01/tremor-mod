@@ -207,12 +207,13 @@ public final class DepthHunt {
 
     /**
      * How freely it turns after a swimmer at {@code b} in its body's axes: 0 inside its maw's reach ({@link #MAW_REACH}),
-     * 1 beyond it by {@link #REACH_EDGE}, or farther ahead than its maw opens at by as much, or beside its head.
+     * past its teeth too, where its maw shuts on them ({@link DepthChase#PAST}), 1 beyond it by {@link #REACH_EDGE}, or
+     * farther ahead than its maw opens at by as much, or beside its head.
      */
     static double keen(double[] b) {
         double r = Math.hypot(b[1], b[2]), ahead = DepthChase.front(r) - b[0];
         if (ahead < 0) {
-            return 1;
+            return r < MAW_REACH ? 0 : 1;
         }
         return Math.max(smooth((r - MAW_REACH) / REACH_EDGE), smooth((ahead - DepthChase.MAW_NEAR) / REACH_EDGE));
     }
