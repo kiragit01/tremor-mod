@@ -205,7 +205,7 @@ public final class HollowPart extends Entity {
         if (!isPickable() || since() && level().getGameTime() - entityData.get(T0) < NestDrag.GAP) {
             return;
         }
-        double damage = tremor.item.Blows.struck(player);
+        double damage = tremor.item.Blows.struck(player, life(), hand(), 0);
         tremor.item.ToolWear.strike(player); // read before: a blade worn out by this stroke still strikes
         strike(damage);
     }
@@ -284,6 +284,11 @@ public final class HollowPart extends Entity {
     /** A boil's life ({@link NestDrag#strike}): {@link NestDrag#STRAND_LIFE} for the parts' three blows, so much a blow. */
     public double life() {
         return blows() * NestDrag.STRAND_LIFE / PartRules.BURST_HITS;
+    }
+
+    /** The full blows of a bare hand a boil takes to burst ({@link PartRules#BURST_HAND} for the parts' three blows). */
+    public int hand() {
+        return PartRules.BURST_HAND * blows() / PartRules.BURST_HITS;
     }
 
     /** How far a boil is to bursting, in its {@link #blows} (its looks: one more of its lumps lit a blow). */

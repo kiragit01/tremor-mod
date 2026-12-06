@@ -12,8 +12,12 @@ import tremor.core.lair.NestDrag;
  */
 public final class FeelerRules {
     public static final int FEELERS = 4, WHOLE = 0, NOTCHED = 1, THREAD = 2, OFF = 3;
-    /** A feeler's life: as a nest's strand's. */
+    /**
+     * A feeler's life by a weapon's damage, as a snake's; a bare hand's and shears' own blows a feeler (the owner,
+     * 2026-12-06: «усик уха (10 рукой, ножницами вроде по одному на каждый усик удару надо)»).
+     */
     public static final double LIFE = NestDrag.STRAND_LIFE;
+    public static final int HAND = 10, SHEARS = 1;
 
     private FeelerRules() {
     }

@@ -77,6 +77,23 @@ class NestDragTest {
     }
 
     @Test
+    void theHaulingAndTheClingingStrandTakeTheOwnersNumbers() {
+        assertEquals(3, NestDrag.blows(NestDrag.IRON, NestDrag.HAUL_LIFE), "hauling: iron 3");
+        assertEquals(2, NestDrag.blows(7, NestDrag.HAUL_LIFE), "diamond 2");
+        assertEquals(2, NestDrag.blows(8, NestDrag.HAUL_LIFE), "netherite 2");
+        assertEquals(4, NestDrag.blows(4, NestDrag.HAUL_LIFE), "wooden 4");
+        assertEquals(3, NestDrag.blows(5, NestDrag.HAUL_LIFE), "stone 3");
+        assertEquals(2, NestDrag.blows(NestDrag.IRON, NestDrag.CLING_LIFE), "clinging: iron 2");
+        assertEquals(3, NestDrag.blows(4, NestDrag.CLING_LIFE), "wooden 3");
+        assertEquals(3, NestDrag.blows(5, NestDrag.CLING_LIFE), "stone 3");
+        // A hand's and shears' own counts (tremor.item.Blows#full: the life over the count) come out exact.
+        for (int own : new int[]{1, 2, 4, 6, 7, 10}) {
+            assertEquals(own, NestDrag.blows(NestDrag.HAUL_LIFE / own, NestDrag.HAUL_LIFE), "own " + own);
+            assertEquals(own, NestDrag.blows(NestDrag.STRAND_LIFE / own, NestDrag.STRAND_LIFE), "own " + own);
+        }
+    }
+
+    @Test
     void anIronSwordCutsATentacleInOneFullSwingAWoodenInTwoAHandInSix() {
         assertEquals(3, blowsToFree(6), "an iron sword, shears: one a tentacle");
         assertEquals(6, blowsToFree(4), "a wooden sword: two");

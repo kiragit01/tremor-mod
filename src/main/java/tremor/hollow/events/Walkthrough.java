@@ -153,8 +153,8 @@ final class Walkthrough {
             if (part.kind() == HollowPart.BUD && part.isPickable()) {
                 // As many as the hand's blows a stroke apart take (its swing as far back as it comes in that time), one more.
                 double charge = Math.min(1, (STROKE_TICKS + 0.5) / player.getCurrentItemAttackStrengthDelay());
-                int blows = 1 + NestDrag.blows(NestDrag.blow(tremor.item.Blows.full(player, player.getMainHandItem()), 0,
-                        charge, false), part.life());
+                int blows = 1 + NestDrag.blows(NestDrag.blow(tremor.item.Blows.full(player, player.getMainHandItem(),
+                        part.life(), part.hand(), 0), 0, charge, false), part.life());
                 for (int k = 0; k < blows; k++) {
                     doing.add(() -> {
                         if (part.isPickable()) {
