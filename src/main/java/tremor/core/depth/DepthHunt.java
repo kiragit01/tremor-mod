@@ -7,9 +7,10 @@ import tremor.core.chase.ChasePace;
  * (never along a fixed way), turning no faster than {@link #TURN}, so it comes on evenly and relentlessly and never
  * snaps round; its turning builds up and dies away with the weight of its size ({@link #SPIN_UP}), and once the player
  * is inside its maw's reach it does not turn after them at all ({@link #MAW_REACH}). It comes on at one pace the
- * whole way ({@link #pace}), slower than a sprint-swim and faster than a plain swim, whatever the player does: while
- * they breathe in a shelter it keeps coming, so they see it near, and while the grace lasts (the caller says when, by
- * {@link #lurks}) it stops only at the shelter's mouth ({@link #STOP}); then it comes regardless.
+ * whole way ({@link #pace}), slower than a sprint-swim and faster than a plain swim, and it never stops: where it gives
+ * a breath at a shelter it slows early, while the player still swims there, so as to come to the shelter's mouth
+ * ({@link #STOP}) only as a sprint-swimmer's breath there runs out ({@link #due}), never under {@link #LEAST} of its
+ * pace; one who stays longer is reached and eaten.
  * <p>
  * Kept by the server and stepped every tick; the client is sent where its head is and which way it faces.
  */
@@ -55,10 +56,19 @@ public final class DepthHunt {
      */
     public static final double CALM_PACE = 0.74, NORMAL_PACE = 0.75, HARD_PACE = 0.76;
     /**
-     * While the grace lasts its front stops this short of the shelter (blocks from the pocket and its throat): at its
-     * mouth, never on it, so the longer one breathes there, the nearer it is when they leave.
+     * Where it gives a breath it comes to this short of the shelter (blocks from the pocket and its throat), its mouth,
+     * only as the breath runs out, so the longer one breathes there, the nearer it is when they leave.
      */
     public static final double STOP = 2.5;
+    /**
+     * The least it slows to where it gives a breath, a share of its pace: it never stops nor waits, it always swims on,
+     * and one breathing in a pocket sees it coming along its teeth (the owner, 2026-12-06: «никаких блять остановок,
+     * она должна всегда плыть и ты должен это ощущать, тварь может замедляться преждевременно НО ПЛЫТЬ ВСЕГДА»; it
+     * came to rest at the shelter's mouth while the grace lasted).
+     */
+    public static final double LEAST = 0.4;
+    /** How fast it may ease off (blocks a second, each second): over seconds, as a body this vast would. */
+    public static final double EASE = 0.4;
     /**
      * While they breathe it swings, heavily as ever, to come at the shelter along the way they will leave by: toward a
      * point this far on past the throat's foot along the way on (blocks), level with the foot, so that its maw is
@@ -67,12 +77,11 @@ public final class DepthHunt {
      */
     public static final double LEAD = 36;
     /**
-     * The share of the difficulty's grace ({@link ChasePace.Tuning#grace}) it spares a player breathing in a shelter
-     * for, waiting at its mouth ({@link #atMouth}; counted from when it was near, the grace ran out as it came up on
-     * calm and normal and it took the shelter without stopping) (the owner, 2026-11-29: «надо чуть меньше времени
-     * давать там сидеть»; it was the whole grace, 8, 6 and 4 seconds on easy, normal and hard), never under LEAST_GRACE
-     * seconds: the game fills the air back in 3.75, and with less on hard a flawless player was caught (the proof: 9 of
-     * 10 reached the wall). So now 6, 4.5 and 4.
+     * The share of the difficulty's grace ({@link ChasePace.Tuning#grace}) it gives a sprint-swimmer to breathe at each
+     * shelter ({@link #breath}) (the owner, 2026-11-29: «надо чуть меньше времени давать там сидеть»; it was the whole
+     * grace, 8, 6 and 4 seconds on easy, normal and hard), never under LEAST_GRACE seconds: the game fills the air back
+     * in 3.75, and with less on hard a flawless player was caught (the proof: 9 of 10 reached the wall). So now 6, 4.5
+     * and 4.
      */
     public static final double GRACE = 0.75, LEAST_GRACE = 4;
     /** How fast its speed may change (blocks a second, each second): nothing in it starts or stops at once. */
@@ -83,6 +92,8 @@ public final class DepthHunt {
     private static final double MAX_PITCH = 0.85;
 
     private double x, y, z, time;
+    /** The speed it last wanted (blocks a second): it eases off from it no faster than {@link #EASE}. */
+    private double wanted;
     /** Its heading, its motion (blocks a second) and its turning (about this axis, as long as its radians a second). */
     private final double[] f, v = new double[3], spin = new double[3];
 
@@ -107,25 +118,29 @@ public final class DepthHunt {
 
     /**
      * One step of {@code dt} seconds after the player whose middle is at {@code (px, py, pz)}, where the sprint-swim is
-     * {@code pace} blocks a second. With a {@code stop} (the middle of the pocket of the shelter the player is at and
-     * the way on from it, level and unit: {x, y, z, wx, wz}, while the grace lasts) it still comes on, lining up along
-     * the way on ({@link #LEAD}), but eases to rest {@link #STOP} short of that shelter.
+     * {@code pace} blocks a second. With an {@code ahead} ({@link #ahead}: the shelter the player makes for or is at,
+     * and the seconds left before it may come to its mouth) it slows, never under {@link #LEAST} of its pace, so as to
+     * come to that mouth no sooner, lining up along the way on ({@link #LEAD}) while the player is at the shelter.
      */
-    public void step(double dt, ChasePace.Tuning tuning, double pace, double px, double py, double pz, double[] stop) {
+    public void step(double dt, ChasePace.Tuning tuning, double pace, double px, double py, double pz, double[] ahead) {
         time += dt;
         DepthChase.Pose now = pose();
         double[] b = now.body(px, py, pz);
         double keen = keen(b);
-        if (stop != null) {
-            turn(stop[0] + stop[3] * LEAD - x, stop[1] - 7 - y, stop[2] + stop[4] * LEAD - z, dt, 1);
+        boolean giving = ahead != null && ahead[5] > 0;
+        if (giving && ahead[6] > 0) {
+            turn(ahead[0] + ahead[3] * LEAD - x, ahead[1] - 7 - y, ahead[2] + ahead[4] * LEAD - z, dt, 1);
         } else {
             turn(px - x, py - y, pz - z, dt, keen);
         }
-        double s = pace(tuning) * pace;
-        if (stop != null) {
-            // A body this vast cannot stop at once: it eases off in time to come to rest at the shelter's mouth.
-            s = Math.min(s, Math.sqrt(2 * ACCEL * Math.max(0, toShelter(stop[0], stop[1], stop[2]) - STOP)));
+        double full = pace(tuning) * pace, s = full;
+        if (giving) {
+            // It never stops: it slows early, while they still swim to the shelter, to come to its mouth only as the
+            // breath there runs out (a speed it then keeps, slowing no more), and swims on all the while.
+            s = Math.max(LEAST * full, Math.min(full, Math.max(0, toShelter(ahead[0], ahead[1], ahead[2]) - STOP) / ahead[5]));
         }
+        s = Math.max(s, wanted - EASE * dt);
+        wanted = s;
         // Inside its maw's reach, where it does not turn after them, it drifts a little up or down toward them along its
         // own up instead, its axis as it was.
         double drift = Math.max(-DRIFT, Math.min(DRIFT, b[1] / DRIFT_TIME)) * (1 - keen);
@@ -143,12 +158,31 @@ public final class DepthHunt {
     }
 
     /**
-     * What {@link #step} takes while the grace lasts: the middle of the shelter's pocket {@code (sx, sy, sz)} and the way
-     * on from it {@code (wx, wz)} (level, need not be unit).
+     * What {@link #step} takes for the shelter the player makes for or is at: the middle of its pocket
+     * {@code (sx, sy, sz)}, the way on from it {@code (wx, wz)} (level, need not be unit), the seconds {@code left}
+     * before it may come to its mouth (from {@link #due}; none left: it comes on regardless) and whether the player is
+     * at it ({@link #underShelter}).
      */
-    public static double[] stop(double sx, double sy, double sz, double wx, double wz) {
+    public static double[] ahead(double sx, double sy, double sz, double wx, double wz, double left, boolean at) {
         double l = Math.max(1e-9, Math.hypot(wx, wz));
-        return new double[]{sx, sy, sz, wx / l, wz / l};
+        return new double[]{sx, sy, sz, wx / l, wz / l, left, at ? 1 : 0};
+    }
+
+    /**
+     * Seconds from now before it may come to the mouth of the shelter whose pocket's middle is {@code (sx, sy, sz)}, for
+     * a player at {@code (px, py, pz)} who now makes for it: a sprint-swim there (by its throat's foot seven blocks
+     * under it, unless they are at it already) and a {@link #breath}. Fixed when they set out for it: a slower swimmer
+     * has the less breath, and one who stays past it is reached.
+     */
+    public static double due(ChasePace.Tuning tuning, double px, double py, double pz, double sx, double sy, double sz) {
+        double way = underShelter(px, py, pz, sx, sy, sz) ? Math.sqrt((px - sx) * (px - sx) + (py - sy) * (py - sy) + (pz - sz) * (pz - sz))
+                : Math.sqrt((px - sx) * (px - sx) + (py - sy + 7) * (py - sy + 7) + (pz - sz) * (pz - sz)) + 7;
+        return way / DepthRoute.SWIM + breath(tuning);
+    }
+
+    /** Seconds of breath it gives a sprint-swimmer at each shelter ({@link #GRACE}): 6, 4.5 and 4. */
+    public static double breath(ChasePace.Tuning tuning) {
+        return Math.min(tuning.grace(), Math.max(LEAST_GRACE, tuning.grace() * GRACE));
     }
 
     /** Its pace on the difficulty of {@code tuning}, a share of the sprint-swim ({@link #CALM_PACE}). */
@@ -169,19 +203,6 @@ public final class DepthHunt {
             least = Math.min(least, Math.max(0, front - b[0]));
         }
         return least;
-    }
-
-    /**
-     * Whether its front waits at the mouth of the shelter whose pocket's middle is {@code (sx, sy, sz)}, come to rest
-     * there: the grace runs only then ({@link #lurks}), so it is seen waiting, not while it is still coming.
-     */
-    public boolean atMouth(double sx, double sy, double sz) {
-        return toShelter(sx, sy, sz) < STOP + 1;
-    }
-
-    /** Whether it still spares a player who has breathed {@code sheltered} seconds in a shelter ({@link #GRACE}). */
-    public static boolean lurks(ChasePace.Tuning tuning, double sheltered) {
-        return sheltered < Math.min(tuning.grace(), Math.max(LEAST_GRACE, tuning.grace() * GRACE));
     }
 
     /**
@@ -286,9 +307,8 @@ public final class DepthHunt {
 
     /**
      * Whether a player's middle at {@code (px, py, pz)} is at the shelter whose pocket's middle is {@code (sx, sy, sz)}:
-     * in its pocket or its throat, or just under it on the way in or out. It holds off from them there while the
-     * grace lasts (the grace itself runs only while they breathe), so that the climb in and the drop out are not a
-     * slow player's straight swim to it.
+     * in its pocket or its throat, or just under it on the way in or out. It lines up along the way on while they are
+     * there and the breath lasts.
      */
     public static boolean underShelter(double px, double py, double pz, double sx, double sy, double sz) {
         return Math.hypot(px - sx, pz - sz) < 2.5 && py < sy + 1.5 && py > sy - 9;
