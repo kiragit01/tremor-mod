@@ -33,10 +33,13 @@ public final class DepthHints {
     static final double OIL_NEAR = 8;
     /** In the cave after the tunnels this long (ticks) without going up: the stairs' foot is marked. */
     static final int CAVE = 10 * 20;
+    /** By the wall at the open water's end (its hole this near the eyes, blocks) this long (ticks) without going in. */
+    static final double WALL_NEAR = 10;
+    static final int WALL = 5 * 20;
     private static final Object POCKET = new Object(), BARREL = new Object(), OIL = new Object(), STAIRS = new Object(),
-            AIR = new Object(), MEET = new Object();
+            AIR = new Object(), MEET = new Object(), HOLE = new Object();
     private static double nearest = Double.NaN;
-    private static long nearerAt, roomSince = -1, caveSince = -1;
+    private static long nearerAt, roomSince = -1, caveSince = -1, wallSince = -1;
 
     private DepthHints() {
     }
@@ -53,6 +56,7 @@ public final class DepthHints {
         Vec3 eye = player.getEyePosition();
         lamp(mc, player);
         tunnels(player, now, eye);
+        hole(now, eye);
         DepthRoute route = DepthClient.route();
         long[] eaten = DepthClient.hunt().eaten();
         if (route != null && DepthClient.state().tunnels() < 0 && DepthClient.hunt().laid() && route.count() > 1
@@ -94,6 +98,31 @@ public final class DepthHints {
             if (has) {
                 SpotHints.learn(SpotHints.Thing.BARREL);
             }
+        }
+    }
+
+    /**
+     * The hole in the wall at the open water's end, to one who has never gone through it (the owner, 2026-12-06: «эта
+     * дыра в стене вообще не читается для новичков, типа после большой твари игрок подплывая к стене может не понять что
+     * происходит»): its mark once they have been by the wall {@value #WALL} ticks without going in; in: learnt.
+     */
+    private static void hole(long now, Vec3 eye) {
+        DepthRoute route = DepthClient.route();
+        if (DepthClient.state().tunnels() >= 0 || route == null || SpotHints.learnt(SpotHints.Thing.HOLE)) {
+            if (DepthClient.state().tunnels() >= 0 && !SpotHints.learnt(SpotHints.Thing.HOLE)) {
+                SpotHints.learn(SpotHints.Thing.HOLE);
+            }
+            wallSince = -1;
+            return;
+        }
+        int h = route.hole();
+        Vec3 mouth = new Vec3(route.x(h), route.y(h), route.z(h));
+        wallSince = eye.distanceTo(mouth) < WALL_NEAR ? wallSince < 0 ? now : wallSince : -1;
+        if (wallSince >= 0) {
+            SpotHints.Spot s = SpotHints.spot(SpotHints.Thing.HOLE, HOLE, 0);
+            s.point(mouth.x, mouth.y, mouth.z);
+            s.icon = SpotHints.Icon.GO;
+            s.due = now - wallSince >= WALL;
         }
     }
 

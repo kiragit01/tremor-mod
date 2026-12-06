@@ -96,7 +96,9 @@ public final class SpotHints {
         /** The tunnels' air pockets, to one short of air in their first trial. */
         AIR(-1, -1, 16),
         /** The stairs up out of the cave after the tunnels, to one who has stood in the cave a while. */
-        STAIRS(-1, -1, 40);
+        STAIRS(-1, -1, 40),
+        /** The hole in the wall at the open water's end, to one who has been by the wall a while without going in. */
+        HOLE(-1, -1, 24);
 
         final int first, idle;
         final double reach;
