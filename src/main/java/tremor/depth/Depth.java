@@ -379,6 +379,16 @@ public final class Depth {
             mouth = BlockPos.containing(r.x(h), r.y(h), r.z(h));
         }
 
+        /** The cells of the broken opening round the hole's mouth that are not whole stone ({@link DepthWall#opened}). */
+        private java.util.Set<Long> mouthCells;
+
+        java.util.Set<Long> mouth() {
+            if (mouthCells == null) {
+                mouthCells = DepthWall.opened(seed);
+            }
+            return mouthCells;
+        }
+
         DepthTunnels tunnels() {
             if (tunnels == null) {
                 tunnels = tunnelsAhead != null ? tunnelsAhead.join() : DepthTunnels.of(seed, first);
@@ -1766,7 +1776,7 @@ public final class Depth {
                 continue; // never out of the water: it stops a few blocks under the surface (and over the floor)
             }
             // No light in the hole without a thing that gives it: the line's last lantern beside it shows the way.
-            BlockState state = c[3] == DepthWall.LIGHT ? Blocks.WATER.defaultBlockState() : WALL[c[3]].defaultBlockState();
+            BlockState state = c[3] == DepthWall.LIGHT ? Blocks.WATER.defaultBlockState() : mouthState(c, n);
             // No neighbour told of its shape, as place(): the water beside it set flowing ran into the lamp room's air.
             level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             e.built.add(pos);
@@ -1774,6 +1784,47 @@ public final class Depth {
                 e.keep.add(pos);
             }
         }
+    }
+
+    /**
+     * A cell of the wall as a block: one of its stones, or of the broken opening round the hole's mouth
+     * ({@link DepthWall#mouth}): its stone cobbled or cracked, a slab or a stair of it, glow lichen or the lair's vine on
+     * faces, all in the water; the ways in the wall's cells turned into the world's by its facing {@code n}.
+     */
+    private static BlockState mouthState(int[] c, int[] n) {
+        int data = c.length > 4 ? c[4] : 0;
+        return switch (c[3]) {
+            case DepthWall.COBBLE -> (data == 1 ? Blocks.CRACKED_DEEPSLATE_TILES : Blocks.COBBLED_DEEPSLATE).defaultBlockState();
+            case DepthWall.SLAB -> ((data & 2) != 0 ? Blocks.BLACKSTONE_SLAB : Blocks.COBBLED_DEEPSLATE_SLAB).defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.SlabBlock.TYPE, (data & 1) != 0
+                            ? net.minecraft.world.level.block.state.properties.SlabType.TOP
+                            : net.minecraft.world.level.block.state.properties.SlabType.BOTTOM)
+                    .setValue(net.minecraft.world.level.block.SlabBlock.WATERLOGGED, true);
+            case DepthWall.STAIR -> ((data & 16) != 0 ? Blocks.BLACKSTONE_STAIRS : Blocks.COBBLED_DEEPSLATE_STAIRS).defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.StairBlock.FACING, wallWay(n, data & 7))
+                    .setValue(net.minecraft.world.level.block.StairBlock.HALF, (data & 8) != 0
+                            ? net.minecraft.world.level.block.state.properties.Half.TOP
+                            : net.minecraft.world.level.block.state.properties.Half.BOTTOM)
+                    .setValue(net.minecraft.world.level.block.StairBlock.WATERLOGGED, true);
+            case DepthWall.LICHEN, DepthWall.VINE -> {
+                BlockState carpet = (c[3] == DepthWall.LICHEN ? Blocks.GLOW_LICHEN : tremor.block.TremorBlocks.LAIR_VINE.get())
+                        .defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, true);
+                for (int w = 0; w < DepthWall.WAYS.length; w++) {
+                    if ((data & 1 << w) != 0) {
+                        carpet = carpet.setValue(net.minecraft.world.level.block.MultifaceBlock.getFaceProperty(wallWay(n, w)), true);
+                    }
+                }
+                yield carpet;
+            }
+            default -> WALL[c[3]].defaultBlockState();
+        };
+    }
+
+    /** The world's way of way {@code w} of the wall's cells ({@link DepthWall#WAYS}), the wall facing {@code n}. */
+    private static net.minecraft.core.Direction wallWay(int[] n, int w) {
+        int[] d = DepthWall.WAYS[w];
+        // a across (to the left going in), b up, k in: as buildWall puts a cell.
+        return net.minecraft.core.Direction.fromDelta(-n[1] * d[0] + n[0] * d[2], d[1], n[0] * d[0] + n[1] * d[2]);
     }
 
     /** Whether the player has swum into the hole in the wall. */
@@ -1895,8 +1946,9 @@ public final class Depth {
                     && !here.is(ROCK[0]) && !here.is(ROCK[1]) && !here.is(ROCK[2]);
             if (roomRock) {
                 e.ground.put(pos.immutable(), here);
-            } else if (kind == DepthTunnels.ROCK ? !here.is(Blocks.WATER) : here == want || e.keep.contains(pos)) {
-                continue;
+            } else if (kind == DepthTunnels.ROCK ? !here.is(Blocks.WATER) || e.mouth().contains(c.getKey())
+                    : here == want || e.keep.contains(pos)) {
+                continue; // the rock round the hole leaves the wall's broken opening open
             }
             place(level, pos, want);
             e.built.add(pos);
