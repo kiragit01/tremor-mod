@@ -81,6 +81,19 @@ class GrowthTest {
     }
 
     @Test
+    void grownItHearsMobsLessAndThePlayerMore() {
+        double[] mob = {1.0, 0.85, 0.7, 0.55, 0.4};
+        BehaviorParams p = BehaviorParams.defaults();
+        for (int l = 0; l <= Growth.MAX; l++) {
+            assertEquals(mob[l], Growth.mobEar(l), 1e-9);
+        }
+        // A calm one goes for a sound heard at least this loud: how much louder than today it must be made.
+        double calm0 = p.dormantReactLoudness(), calm4 = Growth.behavior(p, 4).dormantReactLoudness();
+        assertEquals(1.79, calm4 / Growth.mobEar(4) / calm0, 0.01, "a mob: some 1.8 times as loud as today");
+        assertEquals(0.71, calm4 / calm0, 0.01, "a player: some 1.4 times easier");
+    }
+
+    @Test
     void itHuntsFasterButNeverPastTheCap() {
         double[] speed = {4.8, 5.0, 5.2, 5.4, 5.6};
         for (int l = 0; l <= Growth.MAX; l++) {

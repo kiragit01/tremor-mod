@@ -602,6 +602,9 @@ public final class TremorRuntime {
         boolean decoy = tremor.core.behavior.Growth.decoy(vibration.event());
         double weight = decoy ? mind(entity).decoyWeight(now) : 1; // grown, a thrown thing fools it once
         perceived *= weight;
+        if (vibration.mob()) {
+            perceived *= tremor.core.behavior.Growth.mobEar(mind(entity).growth()); // grown, it tells the player
+        }
         Stage stage = entity.stage();
         if (!(perceived >= params.threshold())) {
             return new Perception(listener, distance, perceived, false, 0, entity.anger(), stage, stage, null);

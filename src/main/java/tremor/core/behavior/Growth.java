@@ -79,6 +79,14 @@ public final class Growth {
      */
     static final double HUNT_CAP = 1.35;
     /**
+     * It learns to tell the player from the mobs (the owner: «игрока она будет лучше слышать а мобов слабее сильно,
+     * чтобы меньше отвлекаться»): what a mob makes (its steps, its falls) reaches it this many times as loud as it
+     * does today, on top of its calm ear opening for everything ({@link #CALM_EAR}): at level 4 a mob must be some 1.8
+     * times as loud as today to draw it calm, while a player is some 1.4 times easier to hear. What a heard mob angers
+     * it ({@code hearing.mobAngerFactor}) stays as it is, of a quieter sound.
+     */
+    static final double[] MOB_EAR = {1.0, 0.85, 0.7, 0.55, 0.4};
+    /**
      * The hill drawn out toward its prey grows or goes back by this much of its stretch a second at most: the whole
      * 2/3 of level 4 in a third of a second, so that it keeps up with a hill closing at its peak speed (7.5 blocks a
      * second over the 5 blocks it is drawn out in) and never lags behind the catch.
@@ -127,6 +135,11 @@ public final class Growth {
      */
     public static double hunt(double today, int level) {
         return Math.max(today, Math.min(today * ratio(HUNT_SPEED, level), HUNT_CAP));
+    }
+
+    /** How loud a mob's sound reaches it at {@code level}, of how loud it reaches it today ({@link #MOB_EAR}). */
+    public static double mobEar(int level) {
+        return MOB_EAR[capped(level, false)];
     }
 
     /** How long it seeks at the top of its anger (seconds), from {@code awakening.seekSeconds}. */
