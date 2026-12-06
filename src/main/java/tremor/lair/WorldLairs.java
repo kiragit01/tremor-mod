@@ -649,7 +649,7 @@ public final class WorldLairs {
             }
             return;
         }
-        BlockState now = seal(f.level, pos, was, shape(f.lair), f.lair.seed, c, f.zones[i], i >= f.seal);
+        BlockState now = seal(f.level, pos, was, shape(f.lair), f.lair.seed, c, f.zones[i], i >= f.seal, false);
         if (now != null) {
             f.level.setBlock(pos, now, FLAGS);
             f.carved++;
@@ -679,16 +679,18 @@ public final class WorldLairs {
      * the walls themselves, what would flow or fall in and the floor under its air are sealed with oiled stone, and the
      * rest is the ground as it was, black where the oil has soaked it. With {@link #blots} on, no oiled stone: what is
      * sealed is the ground's own rock, the soaked rock stays as it was, and the clients paint the oil over it. Never what
-     * the player made, nor a thing that holds things (not {@link #natural}). {@code LairStructure} carves by the same rule.
+     * the player made, nor a thing that holds things (not {@link #natural}). {@code LairStructure} carves by the same rule,
+     * {@code built} (at the world's generation, where nothing is a player's yet): what else the generation put there (a
+     * mineshaft's rails and fences, a structure's corridor) counts as the ground's, so its openings are shut too.
      */
     static BlockState seal(net.minecraft.world.level.LevelReader level, BlockPos pos, BlockState was, LairShape shape,
-                           long seed, int[] c, int zone, boolean wall) {
+                           long seed, int[] c, int zone, boolean wall, boolean built) {
         boolean wet = !was.getFluidState().isEmpty();
         boolean loose = !wet && !was.isCollisionShapeFullBlock(level, pos); // air, or a thing not a whole block
         boolean falling = was.getBlock() instanceof net.minecraft.world.level.block.FallingBlock;
         boolean under = c[1] < 0;
         BlockState oiled = TremorBlocks.OILED_STONE.get().defaultBlockState();
-        if (!wet && !was.isAir() && !natural(was) && !(loose && plant(was))) {
+        if (!built && !wet && !was.isAir() && !natural(was) && !(loose && plant(was))) {
             return null;
         }
         if (!wall) {
@@ -718,6 +720,9 @@ public final class WorldLairs {
      */
     static BlockState ground(net.minecraft.world.level.LevelReader level, BlockPos pos) {
         for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+            if (!level.hasChunkAt(pos.relative(d))) {
+                continue; // a chunk not loaded whole beside a lair's chunk shut as it loads (LairStructure.Piece#shut)
+            }
             BlockState there = level.getBlockState(pos.relative(d));
             if (there.is(BlockTags.BASE_STONE_OVERWORLD)) {
                 return there;

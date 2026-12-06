@@ -33,6 +33,7 @@ import tremor.lair.WorldLairData.Lair;
  * costs nothing until a player first comes near it (into a chunk within {@link #REACH} chunks of one its box covers);
  * then it is taken into {@link WorldLairData} as a lair carved and asleep, once (it is known by its mouth, after a
  * restart too), and {@link WorldLairs} runs it as any other. Its caches are filled then, on the server's own thread.
+ * Each chunk of a lair, as it first loads whole, has its seal and walls shut again ({@link LairStructure.Piece#shut}).
  */
 public final class LairGen {
     private static final DeferredRegister<StructureType<?>> TYPES = DeferredRegister.create(Registries.STRUCTURE_TYPE,
@@ -50,6 +51,11 @@ public final class LairGen {
 
     /** The starts already looked at since the server started (chunk positions): each is looked up once. */
     private static final Set<Long> SEEN = new HashSet<>();
+    /** Chunks of a lair just generated and loaded whole, to be shut on the next tick ({@link #shut}); so many a tick at most. */
+    private static final java.util.Queue<Long> FRESH = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private static final int SHUT_A_TICK = 8;
+    /** The cost of shutting, told in the log now and then: chunks, nanoseconds, the longest, blocks built up. */
+    private static long shutChunks, shutNanos, shutWorst, shutBlocks;
 
     private LairGen() {
     }
@@ -61,11 +67,19 @@ public final class LairGen {
 
     public static void registerGame(IEventBus game) {
         game.addListener(LairGen::onServerTick);
-        game.addListener((ServerStoppedEvent event) -> SEEN.clear());
+        game.addListener(LairGen::onChunkLoad);
+        game.addListener((ServerStoppedEvent event) -> {
+            SEEN.clear();
+            FRESH.clear();
+        });
         game.addListener((net.neoforged.neoforge.event.RegisterCommandsEvent event) -> event.getDispatcher().register(
                 net.minecraft.commands.Commands.literal("tremor").requires(s -> s.hasPermission(2))
                         .then(net.minecraft.commands.Commands.literal("lairgen").then(net.minecraft.commands.Commands
                                 .literal("check").executes(ctx -> check(ctx.getSource())))
+                                .then(net.minecraft.commands.Commands.literal("look").then(net.minecraft.commands.Commands
+                                        .argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
+                                        .executes(ctx -> look(ctx.getSource(), net.minecraft.commands.arguments.coordinates
+                                                .BlockPosArgument.getBlockPos(ctx, "pos")))))
                                 .then(net.minecraft.commands.Commands.literal("go").executes(ctx -> go(ctx.getSource()))))));
     }
 
@@ -91,15 +105,32 @@ public final class LairGen {
         return 1;
     }
 
-    private static void onServerTick(ServerTickEvent.Post event) {
-        if (event.getServer().getTickCount() % 20 != 7) {
+    /**
+     * A chunk of the overworld just generated, loaded whole (all the chunks round it have had their features, which
+     * reach a chunk across: nothing lays more into it): if a lair runs through it, it is shut on the next tick.
+     */
+    private static void onChunkLoad(net.neoforged.neoforge.event.level.ChunkEvent.Load event) {
+        if (!event.isNewChunk() || !(event.getLevel() instanceof ServerLevel level) || level.dimension() != Level.OVERWORLD) {
             return;
         }
+        Structure lair = level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(LAIR);
+        if (lair != null && !event.getChunk().getReferencesForStructure(lair).isEmpty()) {
+            FRESH.add(event.getChunk().getPos().toLong());
+        }
+    }
+
+    private static void onServerTick(ServerTickEvent.Post event) {
         ServerLevel level = event.getServer().getLevel(Level.OVERWORLD);
         Structure lair = level == null ? null
                 : level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(LAIR);
         if (lair == null) {
             return; // taken out by a datapack
+        }
+        for (int n = 0; n < SHUT_A_TICK && !FRESH.isEmpty(); n++) {
+            shut(level, lair, FRESH.poll());
+        }
+        if (event.getServer().getTickCount() % 20 != 7) {
+            return;
         }
         for (ServerPlayer player : level.players()) {
             ChunkPos at = player.chunkPosition();
@@ -124,6 +155,35 @@ public final class LairGen {
                     WorldLairs.about(l, p.getX(), p.getZ(), WorldLairs.ACTIVE))) {
                 fill(level, l);
             }
+        }
+    }
+
+    /** The lairs running through chunk {@code at}, just loaded whole, are shut there ({@link LairStructure.Piece#shut}). */
+    private static void shut(ServerLevel level, Structure structure, long at) {
+        ChunkPos pos = new ChunkPos(at);
+        ChunkAccess chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
+        if (chunk == null) {
+            return; // shortcut: unloaded again within a tick of loading, it is not shut; rare, a pass at a later load if it shows
+        }
+        long begun = System.nanoTime();
+        int blocks = 0;
+        for (long start : chunk.getReferencesForStructure(structure)) {
+            StructureStart s = level.getChunk(ChunkPos.getX(start), ChunkPos.getZ(start), ChunkStatus.STRUCTURE_STARTS)
+                    .getStartForStructure(structure);
+            if (s != null && s.isValid() && !s.getPieces().isEmpty() && s.getPieces().get(0) instanceof LairStructure.Piece p) {
+                blocks += p.shut(level, pos);
+            }
+        }
+        long took = System.nanoTime() - begun;
+        shutChunks++;
+        shutNanos += took;
+        shutWorst = Math.max(shutWorst, took);
+        shutBlocks += blocks;
+        if (blocks > 0 || shutChunks % 16 == 1) {
+            Tremor.LOGGER.info("Lairs shut as their chunks load: chunk {} {}, {} blocks built up; {} chunks so far, {} ms a"
+                    + " chunk, {} ms the longest, {} blocks in all", pos.x, pos.z, blocks, shutChunks,
+                    String.format(java.util.Locale.ROOT, "%.2f", shutNanos / 1e6 / shutChunks),
+                    String.format(java.util.Locale.ROOT, "%.2f", shutWorst / 1e6), shutBlocks);
         }
     }
 
@@ -205,6 +265,28 @@ public final class LairGen {
                 }
             }
         }
+        // Its walls under the mouth's level open in the world (a cave's air, a structure's corridor, water, a thing not a
+        // whole block): an opening into it from outside, which its generation shuts (LairStructure: point 3 of
+        // briefs/fixes-nests.md).
+        tremor.core.lair.LairCells lc = new tremor.core.lair.LairCells(shape);
+        int openings = 0;
+        StringBuilder where = new StringBuilder();
+        java.util.Map<String, Integer> through = new java.util.TreeMap<>();
+        for (int i = lc.seal; i < lc.walls; i++) {
+            int[] c = LairShape.cell(lc.cells[i]);
+            BlockPos pos = WorldLairs.at(lair, c[0], c[1], c[2]);
+            if (c[1] >= 0 || !level.isLoaded(pos)) {
+                continue;
+            }
+            net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
+            if (state.getFluidState().isEmpty() && state.isCollisionShapeFullBlock(level, pos)) {
+                continue;
+            }
+            through.merge(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(), 1, Integer::sum);
+            if (openings++ < 8) {
+                where.append(' ').append(pos.toShortString());
+            }
+        }
         int span = shape.max[1] - shape.min[1] + 1;
         java.awt.image.BufferedImage img = new java.awt.image.BufferedImage((2 * w + 3) * scale, (d + 2) * scale,
                 java.awt.image.BufferedImage.TYPE_INT_RGB);
@@ -236,11 +318,50 @@ public final class LairGen {
         }
         String text = String.format(java.util.Locale.ROOT,
                 "Lair #%d (seed %d): %d of %d cells of its air open in the world, %d not loaded, %d blocked, %d of them"
-                        + " not the socket nor a cache's%s %s; plan %s",
-                lair.id, lair.seed, opened, air, unloaded, air - opened - unloaded, strays, odd, kinds, file.toAbsolutePath());
+                        + " not the socket nor a cache's%s %s; %d cells of its walls under its mouth open (an opening into it)%s %s;"
+                        + " plan %s",
+                lair.id, lair.seed, opened, air, unloaded, air - opened - unloaded, strays, odd, kinds, openings, where,
+                through, file.toAbsolutePath());
         Tremor.LOGGER.info(text);
         source.sendSuccess(() -> net.minecraft.network.chat.Component.literal(text), false);
         return opened;
+    }
+
+    /**
+     * {@code /tremor lairgen look <pos>} (films): the player stood with their eyes in the nearest lair's open air two to
+     * four blocks from {@code pos}, the nearest such, looking at it.
+     */
+    private static int look(net.minecraft.commands.CommandSourceStack source, BlockPos target)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        ServerLevel level = player.serverLevel();
+        Lair lair = WorldLairData.get(level).lairs().stream()
+                .min(java.util.Comparator.comparingDouble(l -> l.distance(target.getX(), target.getZ()))).orElse(null);
+        if (lair == null) {
+            source.sendFailure(net.minecraft.network.chat.Component.literal("No lair adopted yet"));
+            return 0;
+        }
+        LairShape shape = WorldLairs.shape(lair);
+        BlockPos best = null;
+        double nearest = Double.MAX_VALUE;
+        for (BlockPos p : BlockPos.betweenClosed(target.offset(-4, -4, -4), target.offset(4, 4, 4))) {
+            double d = Math.sqrt(p.distSqr(target));
+            if (d >= 2 && d < nearest && shape.air(p.getX() - lair.x, p.getY() - lair.y, p.getZ() - lair.z)
+                    && level.getBlockState(p).isAir()) {
+                nearest = d;
+                best = p.immutable();
+            }
+        }
+        if (best == null) {
+            source.sendFailure(net.minecraft.network.chat.Component.literal("No open air of the lair by " + target.toShortString()));
+            return 0;
+        }
+        double dx = target.getX() - best.getX(), dy = target.getY() - best.getY(), dz = target.getZ() - best.getZ();
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)), pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
+        player.teleportTo(level, best.getX() + 0.5, best.getY() + 0.5 - player.getEyeHeight(), best.getZ() + 0.5, Set.of(), yaw, pitch);
+        String text = "Eyes at " + best.toShortString() + " in lair #" + lair.id + "'s air, looking at " + target.toShortString();
+        source.sendSuccess(() -> net.minecraft.network.chat.Component.literal(text), false);
+        return 1;
     }
 
     /** The caches of {@code lair} laid empty at generation, whose chunks are in, are filled (the belly's old loot). */
