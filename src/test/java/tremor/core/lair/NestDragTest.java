@@ -66,31 +66,29 @@ class NestDragTest {
     }
 
     @Test
-    void shearsASwordOrAnAxeCutFreeInTimeABareHandHardly() {
-        int tool = 0, bare = 0, toolStrikes = 0, bareStrikes = 0;
-        while (!NestDrag.free(tool)) {
-            int k = 0;
-            while (NestDrag.hits(tool, k) >= NestDrag.THROUGH) {
-                k++;
-            }
-            tool = NestDrag.hits(tool, k, NestDrag.strike(NestDrag.hits(tool, k), true));
-            toolStrikes++;
-        }
-        while (!NestDrag.free(bare)) {
-            int k = 0;
-            while (NestDrag.hits(bare, k) >= NestDrag.THROUGH) {
-                k++;
-            }
-            bare = NestDrag.hits(bare, k, NestDrag.strike(NestDrag.hits(bare, k), false));
-            bareStrikes++;
-        }
-        assertEquals(9, toolStrikes, "three each");
-        assertEquals(24, bareStrikes, "eight each");
-        // Struck as fast as they count: shears in under half the time, a bare hand only just, never with a miss.
-        int toolTicks = (toolStrikes - 1) * NestDrag.GAP, bareTicks = (bareStrikes - 1) * NestDrag.GAP;
-        assertTrue(toolTicks <= NestDrag.WAKE / 2, toolTicks + " ticks");
-        assertTrue(bareTicks > NestDrag.WAKE - 2 * NestDrag.GAP && bareTicks + 10 > NestDrag.WAKE, bareTicks + " ticks");
+    void anIronSwordCutsATentacleInOneFullSwingAWoodenInTwoAHandInSix() {
+        assertEquals(3, blowsToFree(6), "an iron sword, shears: one a tentacle");
+        assertEquals(6, blowsToFree(4), "a wooden sword: two");
+        assertEquals(3, blowsToFree(8), "a netherite sword: one");
+        assertEquals(18, blowsToFree(1), "a bare hand: six");
+        // Its full swings at their quickest (a hand's comes back in GAP ticks, a sword's in 12.5): free before the cave wakes.
+        assertTrue((blowsToFree(1) - 1) * NestDrag.GAP < NestDrag.WAKE);
+        assertTrue((blowsToFree(4) - 1) * 13 < NestDrag.WAKE);
         assertFalse(NestDrag.free(NestDrag.hits(0, 0, NestDrag.THROUGH)), "one through of three");
+    }
+
+    /** The blows of {@code damage} each that cut every tentacle holding someone, one after another. */
+    private static int blowsToFree(double damage) {
+        int hits = 0, blows = 0;
+        while (!NestDrag.free(hits)) {
+            int k = 0;
+            while (NestDrag.hits(hits, k) >= NestDrag.THROUGH) {
+                k++;
+            }
+            hits = NestDrag.hits(hits, k, NestDrag.strike(NestDrag.hits(hits, k), damage, NestDrag.TENTACLE_LIFE));
+            blows++;
+        }
+        return blows;
     }
 
     @Test

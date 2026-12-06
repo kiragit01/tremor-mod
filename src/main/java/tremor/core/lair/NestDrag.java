@@ -54,6 +54,13 @@ public final class NestDrag {
      */
     public static final int THROUGH = 240, TOOL = 80, BARE = 30, GAP = 5;
     /**
+     * A tentacle holding a hung player is cut through by blows taking this much of it ({@link #blow}): a full swing of an
+     * iron sword (6), of shears (as an iron sword) or of an axe cuts one, a wooden sword's two, a bare hand's six; a swing
+     * not come back takes less. Point 8 of briefs/fixes-nests.md (the hung one needed 9 blade blows to get free and only
+     * 7 to kill the heart, so nobody cut the tentacles); the owner, 2026-12-06: «Но вообще мне механика да, делаем так».
+     */
+    public static final double TENTACLE_LIFE = 6;
+    /**
      * The player hangs this far from the nest's middle (blocks of the way), outside its tulip's open cup ({@link #CUP}),
      * their feet this high over the floor; cut free, their feet go back along the way as the body falls, at most this far
      * (blocks), so the head lands where it hung, clear of the nest, and they lie and stand up on the floor they were

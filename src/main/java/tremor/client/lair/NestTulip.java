@@ -303,7 +303,8 @@ final class NestTulip {
 
     /**
      * Where the tulip of {@code first} (its nest's first strand) is going: open wide once a strand of it has dragged
-     * someone to it, ajar while any is out, else shut; and the bearings its strands out leave it at.
+     * someone to it or while it flinches, the one it held just cut free; ajar while any is out, else shut; and the
+     * bearings its strands out leave it at.
      */
     static void ease(LairNests.Nest[] nests, LairNests.Nest first, double now) {
         double target = 0;
@@ -319,6 +320,9 @@ final class NestTulip {
                 double[] p = s.way.point(Math.min(1.4, s.way.length()));
                 exits[n++] = Math.atan2(p[2] - first.at[2] - 0.5, p[0] - first.at[0] - 0.5);
             }
+        }
+        if (now < first.flinchUntil) {
+            target = 1;
         }
         if (first.tulip == null) {
             first.tulip = new State(first.seed);

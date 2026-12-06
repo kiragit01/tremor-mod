@@ -91,6 +91,8 @@ public final class NestHold {
     private static final double ROOT_SIZE = 0.22, TIP_SIZE = 0.14, ROOT_OUT = 0.4, ROOT_UP = 0.7;
     /** A lump grows in over this many lumps' worth of the front passing; one struck through dies over these ticks. */
     private static final double GROW_OVER = 3, DIE_SPREAD = 8, DIE_OVER = 5;
+    /** A squeeze of the body it hangs (a blow at its heart by someone else) tightens its tentacles, eased off over this long (ticks). */
+    private static final double SQUEEZE_OVER = 10;
     /**
      * A piece of a tentacle struck through ({@link Rope}): falling this much faster a tick (blocks), keeping this share of
      * its speed, losing this share of it rubbing along a floor, held to itself in so many passes a tick, kept out of the
@@ -225,6 +227,8 @@ public final class NestHold {
     private static double[] heartLook;
     /** Probe aim-snake: the snake the look is kept on as it moves. */
     private static SnakeLook snakeLook;
+    /** Probe aim-k: the tentacle the look is kept on as the hung body swings (-1: none). */
+    private static int tentacleLook = -1;
 
     private record SnakeLook(WorldLairClient.Known known, LairNests.Nest first, int i) {
     }
@@ -675,10 +679,17 @@ public final class NestHold {
                 turn = angles(sight(mc)[0], lumps.get(lumps.size() * 3 / 4));
             }
         }
+        if (tentacleLook >= 0 && turn != null && mc.player != null && mc.level != null) {
+            Held h = held(mc.player.getId());
+            double now = mc.level.getGameTime();
+            turn = h == null ? turn : angles(sight(mc)[0], tentacle(h.known, h.nest, pose(h.known, h.nest, mc.player, now, 1, true),
+                    mc.player, tentacleLook, now).get((int) (0.4 * TENTACLE_LUMPS)));
+        }
         if (turn == null) {
             bodyLook = null;
             heartLook = null;
             snakeLook = null;
+            tentacleLook = -1;
         }
         if (haulAim > 0 && mc.player != null && mc.level != null) { // probe aim-haul: kept on it 1.6 blocks from the legs
             haulAim--;
@@ -694,12 +705,13 @@ public final class NestHold {
             double k = turnLeft > 0 ? 1.0 / turnLeft-- : 0;
             mc.player.setYRot((float) (mc.player.getYRot() + (k > 0 ? dy * k : Mth.clamp(dy, -8, 8))));
             mc.player.setXRot((float) (mc.player.getXRot() + (k > 0 ? dp * k : Mth.clamp(dp, -8, 8))));
-            if (turnLeft <= 0 && (bodyLook == null && heartLook == null && snakeLook == null && Math.abs(dy) < 0.5
+            if (turnLeft <= 0 && (bodyLook == null && heartLook == null && snakeLook == null && tentacleLook < 0 && Math.abs(dy) < 0.5
                     && Math.abs(dp) < 0.5 || turnHold-- <= 0)) {
                 turn = null;
                 bodyLook = null;
                 heartLook = null;
                 snakeLook = null;
+                tentacleLook = -1;
             }
         }
         int m = mode(mc);
@@ -1088,6 +1100,24 @@ public final class NestHold {
                 : new Vec3[]{camera.getPosition(), new Vec3(camera.getLookVector())};
     }
 
+    /**
+     * Whether a strand of the nest whose first strand is {@code first} hangs this client's player now: they strike only
+     * the tentacles holding them, not its heart, and see no ring at it (point 8 of briefs/fixes-nests.md).
+     */
+    static boolean hung(WorldLairClient.Known known, LairNests.Nest first, double now) {
+        Entity player = Minecraft.getInstance().player;
+        LairNests.Nest[] nests = LairNests.cached(known);
+        for (int k = 0; player != null && nests != null && k < MainNest.STRANDS; k++) {
+            int i = first.cave * MainNest.STRANDS + k;
+            LairNests.Nest n = i < nests.length ? nests[i] : null;
+            if (n != null && n.phase == MainNest.HOLD && n.held == player.getId() && n.freeAt < 0 && n.drag != null
+                    && now - n.holdAt >= n.drag.hang()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static Aim aim(Minecraft mc) {
         Vec3[] sight = sight(mc);
         Vec3 eye = sight[0], look = sight[1];
@@ -1101,15 +1131,16 @@ public final class NestHold {
             for (LairNests.Nest nest : nests) {
                 if (nest != null && nest.which == 0 && nest.died == Long.MIN_VALUE && nest.tulip != null
                         && (nest.tulip.shown() > 0.6 || nest.tulip.ajar() && nest.tulip.throughGap(look.x, look.z))) {
-                    // The heart in an open tulip's cup, by anyone (the one hung too), or through the gap of one ajar.
+                    // The heart in an open tulip's cup, by anyone but the one it hangs (they strike only its tentacles), or
+                    // through the gap of one ajar.
                     double t = along(eye, look, known.x + nest.at[0] + 0.5, known.y + nest.at[1] + nest.tulip.heartUp(),
                             known.z + nest.at[2] + 0.5, 0.42);
-                    if (t >= 0 && t <= reach && (heart == null || t < heart.distance) && (nest.tulip.shown() > 0.6
+                    if (t >= 0 && t <= reach && (heart == null || t < heart.distance) && !hung(known, nest, now) && (nest.tulip.shown() > 0.6
                             || nest.tulip.clear(eye.x, eye.y, eye.z, eye.x + look.x * t, eye.y + look.y * t, eye.z + look.z * t))) {
                         heart = new Aim(known, nest, NestDrag.HEART, t, 0);
                     }
-                    // Its snakes, by anyone.
-                    double[] snake = NestSnakes.aim(mc.level, known, nest, eye, look, reach, now);
+                    // Its snakes, by anyone but the one it hangs (they strike only the tentacles holding them).
+                    double[] snake = hung(known, nest, now) ? null : NestSnakes.aim(mc.level, known, nest, eye, look, reach, now);
                     if (snake != null && (best == null || snake[1] < best.distance)) {
                         best = new Aim(known, nest, NestDrag.SNAKE + (int) snake[0], snake[1], snake[2]); // at: its head
                     }
@@ -1678,9 +1709,12 @@ public final class NestHold {
             quads += lump(out, pose, level, cell, blocks, l, l[3] * grown, l[7] > 0 ? dark : flesh, cam);
         }
         // The tentacles, once at the nest: grown from the cup up to the feet, a gash where struck; once through, torn
-        // into two pieces as they are drawn this frame, which fall from then on.
+        // into two pieces as they are drawn this frame, which fall from then on. Squeezing the body (a blow at the heart
+        // by someone else) they tighten: swell, darken and shiver along their whole length, and ease back.
         if (t >= d.end()) {
             double up = smooth((t - d.end()) / NestDrag.GROW) * (TENTACLE_LUMPS + GROW_OVER);
+            double sq = nest.squeezeAt == Long.MIN_VALUE ? 0 : now - nest.squeezeAt;
+            double squeezed = sq < 0 || sq > SQUEEZE_OVER ? 0 : sq < 2 ? smooth(sq / 2) : 1 - smooth((sq - 2) / (SQUEEZE_OVER - 2));
             for (int k = 0; k < NestDrag.TENTACLES; k++) {
                 int hits = NestDrag.hits(nest.hits, k);
                 double struck = nest.hitSeen[k];
@@ -1698,13 +1732,15 @@ public final class NestHold {
                     if (grown <= 0.01) {
                         continue;
                     }
-                    l[0] += jolt * gash * Math.sin(now * 2.1 + k);
+                    l[0] += jolt * gash * Math.sin(now * 2.1 + k) + 0.035 * squeezed * Math.sin(now * 3.3 + 1.7 * i + k);
                     l[1] += jolt * gash * 0.5;
-                    boolean darker = l[7] > 0 || gash * hits > NestDrag.THROUGH * 0.3;
+                    l[2] += 0.035 * squeezed * Math.cos(now * 2.9 + 1.3 * i + k);
+                    boolean darker = l[7] > 0 || gash * hits > NestDrag.THROUGH * 0.3 || squeezed > 0.5;
+                    double size = l[3] * grown * (1 + 0.22 * squeezed);
                     if (cut) {
-                        apart.add(new double[]{l[0], l[1], l[2], l[3] * grown, l[4], l[5], l[6], darker ? 1 : 0, u});
+                        apart.add(new double[]{l[0], l[1], l[2], size, l[4], l[5], l[6], darker ? 1 : 0, u});
                     } else {
-                        quads += lump(out, pose, level, cell, blocks, l, l[3] * grown, darker ? dark : flesh, cam);
+                        quads += lump(out, pose, level, cell, blocks, l, size, darker ? dark : flesh, cam);
                     }
                 }
                 if (cut) {
@@ -2232,6 +2268,7 @@ public final class NestHold {
         }
         heartLook = null;
         snakeLook = null;
+        tentacleLook = -1;
         if (what.equals("cam-off")) {
             watch = null;
             return "probe: the player's own view";
@@ -2434,18 +2471,27 @@ public final class NestHold {
             return "probe: field of view " + mc.options.fov().get();
         }
         bodyLook = null;
-        if (what.startsWith("aim-")) {
-            int k = Integer.parseInt(what.substring(4));
+        if (what.startsWith("aim-")) { // aim-k: tentacle k; aim-next: the first not cut through
             Held h = held(p.getId());
             if (h == null) {
                 return "probe: not held";
             }
+            int k = 0;
+            if (what.equals("aim-next")) {
+                while (k < NestDrag.TENTACLES - 1 && NestDrag.hits(h.nest.hits, k) >= NestDrag.THROUGH) {
+                    k++;
+                }
+            } else {
+                k = Integer.parseInt(what.substring(4));
+            }
             double now = mc.level.getGameTime();
-            double[] l = tentacle(h.known, h.nest, pose(h.known, h.nest, p, now, 1, false), p, k, now).get((int) (0.4 * TENTACLE_LUMPS));
+            // As the stroke finds it (NestHold#aim): the body as drawn, swinging where it was struck.
+            double[] l = tentacle(h.known, h.nest, pose(h.known, h.nest, p, now, 1, true), p, k, now).get((int) (0.4 * TENTACLE_LUMPS));
             Vec3 eye = sight(mc)[0]; // as the stroke looks: from the film's eyes in first person
             turn = angles(eye, l);
             turnLeft = 6;
             turnHold = 12;
+            tentacleLook = k; // kept on it as the body swings
             return String.format(java.util.Locale.ROOT, "probe: the look turned to tentacle %d at %.1f %.1f %.1f", k, l[0], l[1], l[2]);
         }
         if (what.startsWith("look-")) { // turned by so much more as a mouse would, over 8 ticks

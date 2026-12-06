@@ -138,6 +138,12 @@ public final class LairNests {
          */
         final java.util.ArrayDeque<double[]> sways = new java.util.ArrayDeque<>();
         long swayTold = Long.MIN_VALUE;
+        /**
+         * When it last squeezed the body it hangs, as told (a blow at its heart by someone else: its tentacles tighten,
+         * {@link NestHold}); till when its nest flinches with its tulip held open (its first strand's alone; the one it
+         * held just cut free, {@link NestTulip#ease}).
+         */
+        long squeezeAt = Long.MIN_VALUE, flinchUntil = Long.MIN_VALUE;
         /** When the ground under its way was last looked at ({@link #relay}); its part shed then, withering from {@code shedFrom} to {@code shedTo}. */
         long checked;
         Strand shed;
@@ -380,6 +386,7 @@ public final class LairNests {
         nest.held = p.held();
         nest.holdAt = p.holdAt();
         nest.hits = p.hits();
+        nest.squeezeAt = p.squeezeAt();
         nest.haulAt = p.haulAt();
         nest.freeAt = p.freeAt();
         nest.phase = p.phase();
@@ -427,6 +434,7 @@ public final class LairNests {
         System.arraycopy(p.rootState(), 0, first.rootState, 0, first.rootState.length);
         System.arraycopy(p.rootTie(), 0, first.rootTie, 0, first.rootTie.length);
         first.strangled = p.strangled();
+        first.flinchUntil = p.flinch();
         System.arraycopy(p.rootAt(), 0, first.rootAt, 0, first.rootAt.length);
         System.arraycopy(p.rootPull(), 0, first.rootPull, 0, first.rootPull.length);
         System.arraycopy(p.rootYaw(), 0, first.rootYaw, 0, first.rootYaw.length);
