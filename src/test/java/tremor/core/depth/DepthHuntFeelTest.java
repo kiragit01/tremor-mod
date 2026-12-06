@@ -234,6 +234,8 @@ class DepthHuntFeelTest {
                 }
                 assertTrue(reachSum / Math.max(1, reachTicks) < 0.5, "turning within the maw's reach " + reachSum / Math.max(1, reachTicks));
                 assertTrue(most <= Math.toDegrees(DepthHunt.TURN) + 1e-3, "never faster than its rate: " + most);
+                // Holding off it never settles: under a block a second in sight only where it turns about, briefly.
+                assertTrue(longest < 2.5, "never stands long: " + longest);
                 double p95 = all.isEmpty() ? 0 : all.get((int) (all.size() * 0.95));
                 System.out.println(String.format(java.util.Locale.ROOT,
                         "feel %s %s: %d/%d reached; turning in sight %.2f deg/s mean, %.2f p95, %.2f most;"

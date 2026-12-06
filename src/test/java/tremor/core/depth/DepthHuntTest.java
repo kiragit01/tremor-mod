@@ -34,7 +34,8 @@ class DepthHuntTest {
             h.step(DT, ChasePace.NORMAL, PACE, 0, 100, 0, 0, 0, 0, DepthHunt.holdPoint(0, 100, 0, 1, 0, ChasePace.NORMAL, PACE));
         }
         double wanted = ChasePace.wanted(ChasePace.NORMAL, PACE);
-        assertEquals(wanted + DepthHunt.LURK_BACK, h.behind(0, 100, 0), 1.5, "holds off a little beyond its wanted distance");
+        double off = h.behind(0, 100, 0) - wanted - DepthHunt.LURK_BACK;
+        assertTrue(off > -1.5 && off < 2 * DepthHunt.SWING + 1.5, "holds off a little beyond its wanted distance: " + off);
         int n = 0;
         while (h.behind(0, 100, 0) > 0 && n < 20 * 30) {
             h.step(DT, ChasePace.NORMAL, PACE, 0, 100, 0, 0, 0, 0, null);
@@ -61,6 +62,22 @@ class DepthHuntTest {
         assertTrue(highZ - lowZ > 6, "sways across the view: " + (highZ - lowZ));
         assertTrue(highY - lowY > 2, "rises and falls: " + (highY - lowY));
         assertTrue(least > ChasePace.wanted(ChasePace.NORMAL, PACE), "never comes in: " + least);
+    }
+
+    @Test
+    void holdingOffItNeverSettles() {
+        // However long they breathe, it never all but stops there: never under a block a second for a second together.
+        DepthHunt h = DepthHunt.behind(0, 100, 0, 1, 0, 48, 0);
+        double[] hold = DepthHunt.holdPoint(0, 100, 0, 1, 0, ChasePace.NORMAL, PACE);
+        double slow = 0, longest = 0;
+        for (int n = 0; n < 20 * 90; n++) {
+            h.step(DT, ChasePace.NORMAL, PACE, 0, 107, 0, 0, 0, 0, hold);
+            slow = h.speed() < 1 ? slow + DT : 0;
+            if (n > 20 * 20) {
+                longest = Math.max(longest, slow);
+            }
+        }
+        assertTrue(longest < 1, "never settles: " + longest);
     }
 
     @Test

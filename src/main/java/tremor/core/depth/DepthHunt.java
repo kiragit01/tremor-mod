@@ -47,11 +47,15 @@ public final class DepthHunt {
     public static final double DRIFT = 0.8, DRIFT_TIME = 3;
     /**
      * Holding off, it is never still (the owner, 2026-11-29: «тварь в глубине не должна просто стоять на месте пока чел
-     * в воздушном кармане»; it stopped dead on its hold point): it sways across the player's view this far either way
-     * (blocks) over SWAY_PERIOD seconds and rises and falls RISE over RISE_PERIOD, easing through every turn, as it
-     * only ever slides, drifts and sways.
+     * в воздушном кармане»; it stopped dead on its hold point): it glides across the player's view this far either way
+     * (blocks) over SWAY_PERIOD seconds, drifting back as far as twice SWING at the middle of every other pass, and
+     * heaves up and down RISE over RISE_PERIOD, going along with that motion rather than easing in on a point (the
+     * owner, 2026-12-06: «до сих пор ощущается как тварь иногда просто стоит и смотрит на тебя»: easing in on its
+     * swaying point it went under a block a second for up to five seconds at every shelter, turning to face the
+     * player). So it never goes much under a block a second there but where it turns about, as it only ever slides,
+     * drifts and heaves.
      */
-    public static final double SWAY = 6, SWAY_PERIOD = 18, RISE = 2, RISE_PERIOD = 13;
+    public static final double SWAY = 8, SWAY_PERIOD = 18, SWING = 3, RISE = 3, RISE_PERIOD = 13;
     /**
      * The share of the difficulty's grace ({@link ChasePace.Tuning#grace}) it holds off a player breathing in a shelter
      * for (the owner, 2026-11-29: «надо чуть меньше времени давать там сидеть»; it was the whole grace, 8, 6 and 4
@@ -97,8 +101,8 @@ public final class DepthHunt {
      * it lurks instead of coming on: it turns, heavily as ever, to lie along the way on, and holds off on the shelter's
      * far side of it, level with that point, as far off as it is, but always straight back along its own heading, so
      * the shelter lies before its maw while it turns (its front is hundreds of blocks across: facing past the shelter,
-     * its brow lay against the pocket and took the one breathing there), swaying across their view and rising and
-     * falling ({@link #holdPoint}, {@link #SWAY}).
+     * its brow lay against the pocket and took the one breathing there), gliding across their view, drifting back and
+     * heaving up and down about that place, never settling ({@link #holdPoint}, {@link #SWAY}).
      */
     public void step(double dt, ChasePace.Tuning tuning, double pace, double px, double py, double pz, double vx,
                      double vy, double vz, double[] hold) {
@@ -113,15 +117,19 @@ public final class DepthHunt {
         }
         double[] want;
         if (hold != null) {
-            // To where it holds off, surging if it is far, easing in on it: the shelter straight ahead along its heading
-            // at the hold point's distance, the place swaying across that heading.
+            // To where it holds off (the shelter straight ahead along its heading at the hold point's distance), surging
+            // if it is far, and along with that place's own drift: across its heading and back, back a little and in,
+            // up and down, so it goes on and never settles on it.
             double off = hold[5], fl = Math.max(1e-9, Math.hypot(f[0], f[2])), fx = f[0] / fl, fz = f[2] / fl;
-            double sx = hold[0] + hold[3] * off, sz = hold[2] + hold[4] * off;
-            double side = SWAY * Math.sin(2 * Math.PI * time / SWAY_PERIOD), up = RISE * Math.sin(2 * Math.PI * time / RISE_PERIOD);
-            double hx = sx - fx * off - fz * side - x, hy = hold[1] + up - y, hz = sz - fz * off + fx * side - z;
+            double sx = hold[0] + hold[3] * off, sz = hold[2] + hold[4] * off, w = 2 * Math.PI / SWAY_PERIOD;
+            double wr = 2 * Math.PI / RISE_PERIOD, side = SWAY * Math.sin(w * time), back = off + SWING * (1 - Math.cos(w * time));
+            double hx = sx - fx * back - fz * side - x, hy = hold[1] + RISE * Math.sin(wr * time) - y,
+                    hz = sz - fz * back + fx * side - z;
             double d = Math.sqrt(hx * hx + hy * hy + hz * hz);
-            double s = Math.min(ChasePace.speed(tuning, pace, d + ChasePace.wanted(tuning, pace), 0), d / 2);
-            want = d < 1e-6 ? new double[3] : new double[]{hx / d * s, hy / d * s, hz / d * s};
+            double s = d < 1e-6 ? 0 : Math.min(ChasePace.speed(tuning, pace, d + ChasePace.wanted(tuning, pace), 0), d / 2) / d;
+            double across = SWAY * w * Math.cos(w * time), away = SWING * w * Math.sin(w * time);
+            want = new double[]{hx * s - fz * across - fx * away, hy * s + RISE * wr * Math.cos(wr * time),
+                    hz * s + fx * across - fz * away};
         } else {
             double behind = behind(px, py, pz), fleeing = vx * f[0] + vy * f[1] + vz * f[2];
             // Never faster than it could still slow to the player's own pace within the distance left: a body this
