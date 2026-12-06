@@ -578,6 +578,7 @@ public final class DepthClient {
             }
         }
         pocketBubbles(mc, c);
+        meetBubbles(mc, c);
         double lunge = lungeTime(0);
         pull = lunge >= 0 ? DepthLunge.dread(lunge) : 0;
         uvMotes(mc);
@@ -618,10 +619,42 @@ public final class DepthClient {
                     continue;
                 }
                 if (mc.level.random.nextDouble() < BUBBLE_CHANCE * DepthStop.pace()) {
-                    mc.particleEngine.add(new Bubble(mc.level, w[0], w[1], w[2], mc.level.random));
+                    mc.particleEngine.add(new Bubble(mc.level, w[0], w[1], w[2], mc.level.random, 200));
                 }
             }
         }
+    }
+
+    /** The tunnels the first meeting's oil's face was found in, and that face (its plug's cell nearest the player). */
+    private static tremor.core.depth.DepthTunnels meetOf;
+    private static long meetFace;
+
+    /**
+     * The first meeting's oil lets out a bubble now and then off its face, in the lamp's light, so that its stop is seen
+     * (nothing else that moves is in sight there: the specks fade out within five blocks, the plug is black and still):
+     * they hang still with time and rise on as it comes back. Each swells out of the oil and shrinks away under the roof;
+     * fewer as time slows, none once it stands; none once the oil has drawn back from its face.
+     */
+    private static void meetBubbles(Minecraft mc, Vec3 camera) {
+        tremor.core.depth.DepthTunnels t = state.tunnels() >= 0 ? tunnels() : null;
+        RandomSource r = mc.level.random;
+        if (t == null || t.meeting() == null || !(r.nextDouble() < 0.25 * DepthStop.pace())) {
+            return;
+        }
+        if (meetOf != t) {
+            meetOf = t;
+            meetFace = new tremor.core.depth.DepthBar(t, t.meeting()).faceCell();
+        }
+        int a = tremor.core.depth.DepthTunnels.a(meetFace), b = tremor.core.depth.DepthTunnels.b(meetFace),
+                k = tremor.core.depth.DepthTunnels.k(meetFace);
+        double[] mid = tunnelPoint(a + 0.5, b + 0.5, k + 0.5);
+        long cell = net.minecraft.core.BlockPos.containing(mid[0], mid[1], mid[2]).asLong();
+        if (camera.distanceToSqr(mid[0], mid[1], mid[2]) > 16 * 16 || java.util.Arrays.stream(oil.body()).noneMatch(c -> c == cell)) {
+            return;
+        }
+        // On its face toward the player (the meeting's stretch runs on along k), low on it, just out of the oil.
+        double[] p = tunnelPoint(a + 0.15 + 0.7 * r.nextDouble(), b + 0.05 + 0.5 * r.nextDouble(), k - 0.06);
+        mc.particleEngine.add(new Bubble(mc.level, p[0], p[1], p[2], r, 16 + r.nextInt(12)));
     }
 
     /** What the server was last told of the attack key held with the lamp. */
@@ -703,12 +736,13 @@ public final class DepthClient {
 
     /**
      * A pocket's bubble: the game's own bubble, rising as a bubble column's does, but swelling from nothing over its
-     * first ticks as it leaves the rock, so none pops up in the water; it ends in the air as the game's own does.
+     * first ticks as it leaves the rock, so none pops up in the water; it ends in the air as the game's own does, or,
+     * kept under rock, shrinks away over its last ticks of {@code life}.
      */
     private static final class Bubble extends Slowed {
         private final float full;
 
-        Bubble(ClientLevel level, double x, double y, double z, RandomSource random) {
+        Bubble(ClientLevel level, double x, double y, double z, RandomSource random, int life) {
             super(level, x, y, z);
             setSprite(((TextureAtlas) Minecraft.getInstance().getTextureManager()
                     .getTexture(TextureAtlas.LOCATION_PARTICLES))
@@ -720,7 +754,7 @@ public final class DepthClient {
             xd = (random.nextDouble() * 2 - 1) * 0.02;
             yd = (random.nextDouble() * 2 - 1) * 0.02;
             zd = (random.nextDouble() * 2 - 1) * 0.02;
-            lifetime = 200; // long enough to reach the air
+            lifetime = life; // a pocket's: long enough to reach the air
         }
 
         @Override
@@ -734,7 +768,8 @@ public final class DepthClient {
 
         @Override
         public float getQuadSize(float partialTick) {
-            return full * Math.min(1, (age + partialTick * (float) DepthStop.pace()) / 10f);
+            float t = age + partialTick * (float) DepthStop.pace();
+            return full * Math.min(1, t / 10f) * Math.max(0, Math.min(1, (lifetime - t) / 6f));
         }
 
         @Override

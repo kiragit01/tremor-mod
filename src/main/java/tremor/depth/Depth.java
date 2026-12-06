@@ -3072,8 +3072,13 @@ public final class Depth {
 
     /** The first meeting: seconds for time to come to a stop, and to come back once the lamp is shone. */
     static final double STOP_IN = 1.0, STOP_OUT = 0.7;
-    /** How near the oil that shuts the way the player's eyes come (blocks) before time stops. */
-    static final double STOP_NEAR = 4.5;
+    /**
+     * How near the oil that shuts the way the player's eyes come (blocks) before time stops: they slow to a stand with it
+     * over some blocks more (half a second's swim), so a swimmer stands some 3.5 blocks off it, one crawling some 6, the
+     * oil in plain view in their lamp's light (from 4.5 a swimmer came to stand all but in it, in the dark: the lamp's
+     * light has no room there).
+     */
+    static final double STOP_NEAR = 7;
     /** The mark of a player who has shone the ultraviolet (their persistent data, over a death too). */
     private static final String UV_USED = "tremor_uv_used";
 
