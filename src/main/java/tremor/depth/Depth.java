@@ -2795,7 +2795,7 @@ public final class Depth {
      * gone; out of the light it grows again. A vein's trail likewise. Rock already turned black gives way too, the same
      * look but far slower (the owner, 2026-12-06: «этот мазут на стенах сильно дольше он ведь типа застывший... при
      * обычном заплыве чтоб стены так и были в мазуте когда игрок просто основной убивающий мазут высжег»): only once the
-     * light has stayed on it {@link #SET_HOLD} seconds without a break (an oil is driven back in less), then over
+     * light has stayed on it {@link #SET_HOLD} seconds without a break, then over
      * {@link #SET_CLEAR} seconds more of light, holding where it got to while the light is off; told to the client as
      * {@link tremor.core.depth.DepthLook#BURNING} plus how far gone, rock again a tick after it starts; burnt off, it is
      * gone for good (an oil coming beside it again stains it anew).
@@ -2857,8 +2857,11 @@ public final class Depth {
 
     /** A stain's time once burnt off by the light: never. */
     private static final long BURNT = Long.MAX_VALUE / 4;
-    /** Set black gives way once the light has stayed on it this long (seconds), then clears over this long of light. */
-    static final double SET_HOLD = 3, SET_CLEAR = 5;
+    /**
+     * Set black gives way once the light has stayed on it this long (seconds), then clears over this long of light (the
+     * owner, 2026-12-06, on 3 s: «пусть за 1 секунду он начинает пропадать и просто более медленно сходить будет ещё»).
+     */
+    static final double SET_HOLD = 1, SET_CLEAR = 7.5;
 
     /**
      * The ultraviolet is on while the attack key is held with the lamp in hand and it has charge ({@link #onUvKey}).
