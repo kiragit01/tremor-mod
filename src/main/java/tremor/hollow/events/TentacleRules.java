@@ -14,9 +14,9 @@ import tremor.core.lair.NestDrag;
  * toward its clockwise side), {@code v} up (world y), {@code s} along (0 the cell's middle, toward the heart). Each
  * strand is a rope ({@link StrandRope}) from one face of the rock to another (a wall, the floor, the roof), aslant, a
  * little longer than the way between its ends, so it sags. A body that a strand's line crosses, seen along the way, is
- * caught by it; a gap is a place where no strand left whole crosses a body. Struck as the vine's grab's tentacles are
- * ({@link NestDrag#strike}), anywhere along it ({@link #wound}). Plain Java: the server lays them, the clients hang
- * them from the same numbers.
+ * caught by it; a gap is a place where no strand left whole crosses a body. Struck by the blows' damage
+ * ({@link NestDrag#strike(int, double, double)}), anywhere along it ({@link #wound}). Plain Java: the server lays them,
+ * the clients hang them from the same numbers.
  */
 public final class TentacleRules {
     /** Four to eight of them. */
@@ -90,25 +90,29 @@ public final class TentacleRules {
     public record Thicket(List<Strand> strands, int fewest, int cuts, double gapU, double gapV) {
     }
 
-    /** The strikes at one place a strand takes to be torn there: 3 with shears, a sword or an axe, 8 with anything else. */
-    public static int strikes(boolean tool) {
-        int hits = 0, strikes = 0;
-        while (hits < NestDrag.THROUGH) {
-            hits = NestDrag.strike(hits, tool);
-            strikes++;
-        }
-        return strikes;
+    /**
+     * A strand is torn at one place once the blows there have taken this much of it ({@link NestDrag#blow}): one full
+     * swing of an iron sword (6), of shears (as an iron sword) or of any axe, two of a wooden or a golden sword (4), five
+     * of a bare hand (1). The owner, 2026-12-06 (a hand tore one on the 8th blow, shears and an iron axe on the 3rd):
+     * «давай с 1-2 удара мечом/ножницами/топором и с 4-5 рукой».
+     */
+    public static final double LIFE = 5;
+
+    /** The full blows of {@code damage} each at one place that a strand takes to be torn there. */
+    public static int blows(double damage) {
+        return NestDrag.blows(damage, LIFE);
     }
 
     // ---- its wounds ----
 
     /**
      * A strand's wounds ({@code where} along it in thousandths of its length, how deep of {@link NestDrag#THROUGH}, the
-     * game time of its last stroke: three numbers each) after a stroke {@code at} (0..1 along it) at {@code now}, with a
-     * tool or not, the strand {@code length} long: the wound within {@link #NEAR} of the stroke is deepened (the nearest),
-     * else a new one opens there ({@link #WOUNDS} at the most: then the nearest is deepened wherever it is).
+     * game time of its last stroke: three numbers each) after a stroke {@code at} (0..1 along it) at {@code now} of
+     * {@code damage} ({@link NestDrag#blow}), the strand {@code length} long: the wound within {@link #NEAR} of the
+     * stroke is deepened (the nearest), else a new one opens there ({@link #WOUNDS} at the most: then the nearest is
+     * deepened wherever it is).
      */
-    public static int[] wound(int[] wounds, double at, boolean tool, int now, double length) {
+    public static int[] wound(int[] wounds, double at, double damage, int now, double length) {
         int where = (int) Math.round(1000 * Math.max(0, Math.min(1, at))), best = -1;
         for (int w = 0; w + 2 < wounds.length; w += 3) {
             if (best < 0 || Math.abs(wounds[w] - where) < Math.abs(wounds[best] - where)) {
@@ -119,12 +123,12 @@ public final class TentacleRules {
         if (!near && wounds.length < 3 * WOUNDS) {
             int[] out = java.util.Arrays.copyOf(wounds, wounds.length + 3);
             out[wounds.length] = where;
-            out[wounds.length + 1] = NestDrag.strike(0, tool);
+            out[wounds.length + 1] = NestDrag.strike(0, damage, LIFE);
             out[wounds.length + 2] = now;
             return out;
         }
         int[] out = wounds.clone();
-        out[best + 1] = NestDrag.strike(out[best + 1], tool);
+        out[best + 1] = NestDrag.strike(out[best + 1], damage, LIFE);
         out[best + 2] = now;
         return out;
     }

@@ -52,6 +52,20 @@ class NestDragTest {
     }
 
     @Test
+    void aBlowTakesTheWeaponsDamageAsFarAsTheSwingHasComeBackItsSharpnessTooAndAtLeastAStep() {
+        assertEquals(6, NestDrag.blow(6, 0, 1, false), 1e-9, "an iron sword's full swing");
+        assertEquals(9, NestDrag.blow(6, 3, 1, false), 1e-9, "Sharpness V over it, as vanilla adds it");
+        assertEquals(6 * 0.4 + 1.5, NestDrag.blow(6, 3, 0.5, false), 1e-9, "half back: a fifth and the curve, its Sharpness half");
+        assertEquals(9, NestDrag.blow(6, 0, 1, true), 1e-9, "critical");
+        assertEquals(1, NestDrag.blows(8, 6), "a netherite sword through a part of 6 at once");
+        assertEquals(2, NestDrag.blows(4, 6), "a wooden one in two");
+        assertEquals(6, NestDrag.blows(1, 6), "a bare hand in six");
+        assertEquals(3, NestDrag.blows(6, 18));
+        assertEquals(18, NestDrag.blows(1, 18), "a full swing of a hand is 1, however long the part");
+        assertEquals(1, NestDrag.strike(0, 1e-6, 18), "the weakest blow a step at least");
+    }
+
+    @Test
     void shearsASwordOrAnAxeCutFreeInTimeABareHandHardly() {
         int tool = 0, bare = 0, toolStrikes = 0, bareStrikes = 0;
         while (!NestDrag.free(tool)) {

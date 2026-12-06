@@ -158,8 +158,9 @@ final class Walkthrough {
                     });
                 }
             } else if (part.kind() == HollowPart.TENTACLE && event instanceof Tentacles thicket && thicket.toCut(part)) {
-                // The fewest that open a gap, each torn at its middle as the hand strikes it.
-                for (int k = 0; k < TentacleRules.strikes(false); k++) {
+                // The fewest that open a gap, each torn at its middle as the hand strikes it (twice the full blows: a
+                // swing not come back takes less).
+                for (int k = 0; k < 2 * TentacleRules.blows(1); k++) {
                     doing.add(() -> {
                         if (!part.gone()) {
                             face(player, thicket.at(part, 0.5));

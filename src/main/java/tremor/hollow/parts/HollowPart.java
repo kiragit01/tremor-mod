@@ -195,9 +195,9 @@ public final class HollowPart extends Entity {
 
     /**
      * A stroke of {@code player} at a strand across the way (event 10), {@code at} along it (0..1, as their client tells
-     * it: {@code tremor.network.TremorStrandPayload}), by the vine's grab's rule ({@link NestDrag#strike}: shears, a
-     * sword or an axe through in three strokes at one place, anything else in eight; one player's strokes
-     * {@link NestDrag#GAP} ticks apart at the closest): it is wounded there, a wound near by deepened or a new one opened
+     * it: {@code tremor.network.TremorStrandPayload}), by its damage ({@link tremor.item.Blows#struck}: an iron sword
+     * through in one full swing at one place, a wooden one in two, a bare hand in five, {@link TentacleRules#LIFE}; one
+     * player's strokes {@link NestDrag#GAP} ticks apart at the closest): it is wounded there, a wound near by deepened or a new one opened
      * ({@code TentacleRules#wound}: the owner, 2026-12-05: «чтоб любая его часть могла порваться, типа прям динамически
      * как у шва, и причем типа чтоб чел мог начинать рубить в разных местах на пофиг»); the stroke that takes a wound
      * through tears the strand there ({@link #T1}). The tool wears as on a mob. Heard as a boil's stroke is; the last
@@ -219,11 +219,9 @@ public final class HollowPart extends Entity {
         }
         STRUCK.put(player.getUUID(), now);
         ItemStack hand = player.getMainHandItem();
-        // As tremor.lair.MainNests#strike tells a tool from a hand.
-        boolean tool = hand.is(net.neoforged.neoforge.common.Tags.Items.TOOLS_SHEAR)
-                || hand.is(net.minecraft.tags.ItemTags.SWORDS) || hand.is(net.minecraft.tags.ItemTags.AXES);
+        double damage = tremor.item.Blows.struck(player);
         tremor.item.ToolWear.strike(player); // read before: a blade worn out by this stroke still cuts
-        int[] wounds = tremor.hollow.events.TentacleRules.wound(wounds(), at, tool, (int) now, geom.getDouble("length"));
+        int[] wounds = tremor.hollow.events.TentacleRules.wound(wounds(), at, damage, (int) now, geom.getDouble("length"));
         CompoundTag told = new CompoundTag();
         told.putIntArray("w", wounds);
         entityData.set(WOUNDS, told);
@@ -243,9 +241,10 @@ public final class HollowPart extends Entity {
             level.playSound(null, hit.x, hit.y, hit.z, SoundEvents.SCULK_BLOCK_HIT, SoundSource.HOSTILE, 0.8f,
                     0.9f + 0.4f * deep / NestDrag.THROUGH);
         }
-        tremor.Tremor.LOGGER.info("Hollow parts: {} strikes the strand at {} at {} along it with {}: that wound {} of {}, {} wounds{}",
+        tremor.Tremor.LOGGER.info("Hollow parts: {} strikes the strand at {} at {} along it with {} ({} damage): that wound {} of {}, {} wounds{}",
                 player.getGameProfile().getName(), String.format(java.util.Locale.ROOT, "%.1f %.1f %.1f", hit.x, hit.y, hit.z),
-                String.format(java.util.Locale.ROOT, "%.2f", at), tool ? hand.getItem() : "a bare hand", deep, NestDrag.THROUGH,
+                String.format(java.util.Locale.ROOT, "%.2f", at), hand.isEmpty() ? "a bare hand" : hand.getItem(),
+                String.format(java.util.Locale.ROOT, "%.1f", damage), deep, NestDrag.THROUGH,
                 wounds.length / 3, through ? ", torn there" : "");
     }
 

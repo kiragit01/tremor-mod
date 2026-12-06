@@ -47,11 +47,12 @@ public final class NestDrag {
         return Math.max(0, Math.min(lift, lift - (at - COME)));
     }
     /**
-     * A tentacle is through at {@link #THROUGH}; a strike with shears, a sword or an axe takes {@link #TOOL} of it (3
-     * strikes), anything else or a bare hand {@link #BARE} (8); one player's strikes count {@link #GAP} ticks apart at
-     * the closest (4 a second).
+     * A part of the creature's flesh struck (a tentacle, a strand) is through at {@link #THROUGH}; a strike at a nest's
+     * tentacle or strand with shears, a sword or an axe takes {@link #TOOL} of it (3 strikes), anything else or a bare
+     * hand {@link #BARE} (8); a blow at a hollow's strand by its damage ({@link #strike(int, double, double)}); one
+     * player's strikes count {@link #GAP} ticks apart at the closest (4 a second).
      */
-    public static final int THROUGH = 24, TOOL = 8, BARE = 3, GAP = 5;
+    public static final int THROUGH = 240, TOOL = 80, BARE = 30, GAP = 5;
     /**
      * The player hangs this far from the nest's middle (blocks of the way), outside its tulip's open cup ({@link #CUP}),
      * their feet this high over the floor; cut free, their feet go back along the way as the body falls, at most this far
@@ -398,6 +399,35 @@ public final class NestDrag {
     /** How far through ({@link #THROUGH}) a tentacle struck so far {@code hits} is after one more strike, with a tool or not. */
     public static int strike(int hits, boolean tool) {
         return Math.min(THROUGH, hits + (tool ? TOOL : BARE));
+    }
+
+    /**
+     * What a blow takes from a part of the creature's flesh, by the weapon's damage and not its kind: as a blow at a mob,
+     * the weapon's {@code attack} as far as the swing has come back ({@code charge} 0..1), half again {@code critical}
+     * ({@link NestHeart#damage}), and its enchantments' {@code bonus} (Sharpness) as far as the swing has come back, as
+     * vanilla adds it. The owner, 2026-12-06: «игрок с деревянным мечом и с незеритовым должны одинаково бить по
+     * количеству, наверное это странно, ведь игрок прокачивается».
+     */
+    public static double blow(double attack, double bonus, double charge, boolean critical) {
+        return NestHeart.damage(attack, charge, critical) + Math.max(0, bonus) * Math.max(0, Math.min(1, charge));
+    }
+
+    /**
+     * How far through ({@link #THROUGH}) a part that takes {@code life} of blows' damage is, struck so far {@code hits},
+     * after a blow of {@code damage}: a step at the least.
+     */
+    public static int strike(int hits, double damage, double life) {
+        return Math.min(THROUGH, hits + Math.max(1, (int) Math.ceil(THROUGH * damage / life - 1e-9)));
+    }
+
+    /** The blows of {@code damage} each that a part of {@code life} takes to go through. */
+    public static int blows(double damage, double life) {
+        int hits = 0, n = 0;
+        while (hits < THROUGH) {
+            hits = strike(hits, damage, life);
+            n++;
+        }
+        return n;
     }
 
     /** The hits of tentacle {@code k} of {@code packed} (8 bits each), and {@code packed} with them {@code hits}. */
