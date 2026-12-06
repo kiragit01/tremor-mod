@@ -34,17 +34,21 @@ public final class DepthHunt {
     /**
      * Within this far of its axis (blocks), and nearer its front than its maw opens at ({@link DepthChase#MAW_NEAR}),
      * the swimmer is inside its maw's reach (the rim of its maw, twice the first one's 12): there it keeps on straight,
-     * never tilting its axis after their dodges up, down, left or right, at most drifting a little up or down
-     * ({@link #DRIFT}) (the owner, 2026-12-06: «та если игрок попадает в область рта то она может просто дальше плыть
-     * прямо, или чуть просто вверх вниз двигаться без конкретного скоса по оси. ну опять же, это должно ощущаться как
-     * то что громадная тварь хочет тебя съесть»). Its turning comes back over {@link #REACH_EDGE} blocks past either.
+     * never turning after their dodges up, down, left or right (the owner, 2026-12-06: «та если игрок попадает в
+     * область рта то она может просто дальше плыть прямо ... это должно ощущаться как то что громадная тварь хочет тебя
+     * съесть»), only leaning toward a swimmer well above or below it ({@link #FREE}). Its turning comes back over
+     * {@link #REACH_EDGE} blocks past either.
      */
     public static final double MAW_REACH = 24, REACH_EDGE = 8;
     /**
-     * Inside its maw's reach it drifts along its own up toward the swimmer at most this fast (blocks a second), easing
-     * over DRIFT_TIME seconds: up or down a little, its axis as it was.
+     * Inside its maw's reach it never rises or sinks after the swimmer's ups and downs (the owner, 2026-12-06: «это
+     * выглядит очень криво что тварь за ним верх вниз двигается, это не должно быть так, тварь всё же может наклоняться
+     * в нужную сторону, но не так резво»; it drifted up or down toward them at up to 0.8 blocks a second, after a player
+     * bobbing in a pocket too): within FREE blocks above or below its axis they move it not at all; past that it leans,
+     * its heading pitching toward them at LEAN of its turning (a degree a second), easing in and out as its turning
+     * does, toward a point LEAN_AHEAD blocks before it.
      */
-    public static final double DRIFT = 0.8, DRIFT_TIME = 3;
+    public static final double FREE = 4, LEAN = 1 / 3.0, LEAN_AHEAD = 40;
     /**
      * Its pace on calm, normal and hard, a share of the sprint-swim: one pace the whole way (the owner, 2026-12-06: «я
      * думал чтоб тварь в целом просто всю дорогу за тобой гналась относительно с одной и той же скоростью, чтоб пока ты
@@ -128,10 +132,15 @@ public final class DepthHunt {
         double[] b = now.body(px, py, pz);
         double keen = keen(b);
         boolean giving = ahead != null && ahead[5] > 0;
+        double[] up = now.up();
         if (giving && ahead[6] > 0) {
             turn(ahead[0] + ahead[3] * LEAD - x, ahead[1] - 7 - y, ahead[2] + ahead[4] * LEAD - z, dt, 1);
-        } else {
+        } else if (keen > 0) {
             turn(px - x, py - y, pz - z, dt, keen);
+        } else {
+            // Inside its maw's reach: no turning after them, and their ups and downs within FREE move it not at all.
+            double lean = Math.abs(b[1]) > FREE ? b[1] - Math.signum(b[1]) * FREE : 0;
+            turn(f[0] * LEAN_AHEAD + up[0] * lean, f[1] * LEAN_AHEAD + up[1] * lean, f[2] * LEAN_AHEAD + up[2] * lean, dt, LEAN);
         }
         double full = pace(tuning) * pace, s = full;
         if (giving) {
@@ -141,11 +150,7 @@ public final class DepthHunt {
         }
         s = Math.max(s, wanted - EASE * dt);
         wanted = s;
-        // Inside its maw's reach, where it does not turn after them, it drifts a little up or down toward them along its
-        // own up instead, its axis as it was.
-        double drift = Math.max(-DRIFT, Math.min(DRIFT, b[1] / DRIFT_TIME)) * (1 - keen);
-        double[] up = now.up();
-        double[] want = {f[0] * s + up[0] * drift, f[1] * s + up[1] * drift, f[2] * s + up[2] * drift};
+        double[] want = {f[0] * s, f[1] * s, f[2] * s};
         // Its motion changes by no more than ACCEL a second, whichever way.
         double dx = want[0] - v[0], dy = want[1] - v[1], dz = want[2] - v[2], dl = Math.sqrt(dx * dx + dy * dy + dz * dz);
         double k = dl > ACCEL * dt ? ACCEL * dt / dl : 1;

@@ -261,11 +261,13 @@ class DepthHuntFeelTest {
                     }
                 }
                 java.util.Collections.sort(all);
-                // Every flawless swimmer gets out; inside its maw's reach, chasing, it all but never turns after them.
+                // Every flawless swimmer gets out.
                 if (!weave) {
                     assertEquals(runs, reached, names[d] + " flawless reached " + reached);
                 }
-                assertTrue(reachSum / Math.max(1, reachTicks) < 0.5, "turning within the maw's reach " + reachSum / Math.max(1, reachTicks));
+                // Within its maw's reach it only leans, heavily, toward one well above or below it.
+                assertTrue(reachSum / Math.max(1, reachTicks) < Math.toDegrees(DepthHunt.TURN * DepthHunt.LEAN),
+                        "turning within the maw's reach " + reachSum / Math.max(1, reachTicks));
                 assertTrue(most <= Math.toDegrees(DepthHunt.TURN) + 1e-3, "never faster than its rate: " + most);
                 // It never stops: never under a block a second while it can be seen.
                 assertEquals(0, stills, names[d] + ": it stood " + stills + " times, the longest " + longest + " s");

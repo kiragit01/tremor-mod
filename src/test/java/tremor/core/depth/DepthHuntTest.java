@@ -122,21 +122,39 @@ class DepthHuntTest {
     }
 
     @Test
-    void insideItsMawsReachItKeepsOnStraightThroughEveryDodge() {
-        // Sixteen blocks behind a player fleeing at full pace who dodges five blocks left, right, up and down: its axis
-        // never tilts after them, and it drifts up or down no faster than DRIFT.
+    void insideItsMawsReachItKeepsOnStraightThroughEveryDodgeAndNeverRisesOrSinksAfterThem() {
+        // Sixteen blocks behind a player fleeing at full pace who dodges five blocks left and right and bobs three up and
+        // down: its axis never tilts after them and its height never changes.
         DepthHunt h = new DepthHunt(16, 100, 0, new double[]{-1, 0, 0});
         double[] before = h.heading();
         double px = 0;
         for (int n = 0; n < 20 * 8; n++) {
-            double t = n * DT, side = 5 * Math.sin(Math.PI * t), up = 5 * Math.sin(Math.PI * t + 1), y = h.y();
+            double t = n * DT, side = 5 * Math.sin(Math.PI * t), up = 3 * Math.sin(2 * Math.PI * t + 1);
             px -= PACE * DT;
             h.step(DT, ChasePace.NORMAL, PACE, px, 100 + up, side, null);
-            assertTrue(Math.abs(h.y() - y) <= DepthHunt.DRIFT * DT + 1e-9, "only drifts up or down: " + (h.y() - y) / DT);
+            assertEquals(100, h.y(), 1e-9, "never rises or sinks after them");
             assertTrue(h.behind(px, 100 + up, side) > 0, "never caught");
         }
         double[] now = h.heading();
         assertEquals(1, before[0] * now[0] + before[1] * now[1] + before[2] * now[2], 1e-12, "its axis never tilted");
+    }
+
+    @Test
+    void insideItsMawsReachItLeansHeavilyTowardOneWellBelowIt() {
+        // A player twelve blocks under its axis, sixteen before it, keeping ahead of it: it leans down toward them,
+        // never faster than a third of its turning.
+        DepthHunt h = new DepthHunt(16, 100, 0, new double[]{-1, 0, 0});
+        double[] before = h.heading();
+        double px = 0;
+        for (int n = 0; n < 20 * 6; n++) {
+            px -= DepthHunt.pace(ChasePace.NORMAL) * PACE * DT;
+            h.step(DT, ChasePace.NORMAL, PACE, px, 88, 0, null);
+            double[] now = h.heading();
+            double cos = before[0] * now[0] + before[1] * now[1] + before[2] * now[2];
+            assertTrue(Math.acos(Math.min(1, cos)) <= DepthHunt.TURN * DepthHunt.LEAN * DT + 1e-9, "heavily");
+            before = now;
+        }
+        assertTrue(h.heading()[1] < -0.02, "leans down toward them: " + h.heading()[1]);
     }
 
     @Test
