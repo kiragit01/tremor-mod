@@ -108,4 +108,39 @@ class MainNestTest {
             assertEquals(java.util.Arrays.toString(a.face(i)), java.util.Arrays.toString(b.face(i)));
         }
     }
+
+    @Test
+    void theFloorUnderEachMainNestIsTheTopBlockWithinTwoOfItsMiddleNotTheAirNorTheRockBelowNorTheHeartsCave() {
+        for (long seed : new long[]{3, 41, 977}) {
+            LairShape shape = new LairShape(seed, 5, 5, 2, 3);
+            int found = 0;
+            for (int c = 0; c < shape.chambers.size(); c++) {
+                int[] at = MainNest.at(shape, c);
+                if (at == null) {
+                    continue;
+                }
+                int x = at[0], y = at[1] - 1, z = at[2];
+                if (shape.air(x, y, z) || !shape.air(x, y + 1, z)) {
+                    continue; // the way cut its middle; the next one tells
+                }
+                found++;
+                assertTrue(MainNest.under(shape, x, y, z), "its middle's floor, cave " + c + " seed " + seed);
+                assertTrue(!MainNest.under(shape, x, y + 1, z), "the air over it");
+                assertTrue(!MainNest.under(shape, x, y - 1, z), "the rock below it");
+                assertTrue(!MainNest.under(shape, x + MainNest.UNDER + 1, y, z) || nearAnother(shape, c, x + MainNest.UNDER + 1, z),
+                        "three across");
+            }
+            assertTrue(found > 0, "some main nest's middle on its floor, seed " + seed);
+        }
+    }
+
+    private static boolean nearAnother(LairShape shape, int cave, int x, int z) {
+        for (int c = 0; c < shape.chambers.size(); c++) {
+            int[] at = c == cave ? null : MainNest.at(shape, c);
+            if (at != null && Math.abs(x - at[0]) <= MainNest.UNDER && Math.abs(z - at[2]) <= MainNest.UNDER) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

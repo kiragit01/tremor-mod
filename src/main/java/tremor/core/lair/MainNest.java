@@ -89,6 +89,28 @@ public final class MainNest {
         return new int[]{c.x, y == Integer.MIN_VALUE ? c.y : y, c.z};
     }
 
+    /** The floor this far across from a main nest's middle column (blocks: its petals open and its roots reach so far) is under it. */
+    public static final int UNDER = 2;
+
+    /**
+     * Whether the cell is of the floor under a main nest, which the world's side mends as the heart's cave's own
+     * ({@code tremor.lair.LairMend}; the owner, 2026-12-06: «под гнездом нельзя ломать блоки, там тоже должно быть
+     * восстановление»): not of the lair's air, the lair's air right over it, within {@link #UNDER} across of a nest's
+     * middle column and a step of the level it sits on (one block deep: the floor its tulip, roots and strands lie on).
+     */
+    public static boolean under(LairShape shape, int x, int y, int z) {
+        if (shape.air(x, y, z) || !shape.air(x, y + 1, z)) {
+            return false;
+        }
+        for (int c = 0; c < shape.chambers.size(); c++) {
+            int[] at = shape.chambers.get(c).heart ? null : at(shape, c);
+            if (at != null && Math.abs(x - at[0]) <= UNDER && Math.abs(z - at[2]) <= UNDER && Math.abs(y + 1 - at[1]) <= 1) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** The seed of the main nest of cave {@code cave} of the lair seeded {@code seed}: its look and its strands'. */
     public static long seed(long seed, int cave) {
         return SeedMix.of(seed, 0x4E57 + cave);
