@@ -10,6 +10,13 @@ class HeartClockTest {
     private static final double EPS = 1e-9;
 
     @Test
+    void aBrokenHeartGrantsTheWalkToTheNextAtTheLeastTheConfigsSeconds() {
+        assertEquals(30.5, HeartClock.heartSeconds(20, 64, 58), EPS, "back 64 steps, out 58, at 4 blocks a second");
+        assertEquals(20, HeartClock.heartSeconds(20, 30, 34), EPS, "short ways: the config's");
+        assertEquals(20, HeartClock.heartSeconds(20, 0, 0), EPS, "a twin, none of the plan left");
+    }
+
+    @Test
     void asManyHeartsAsTremorsMergedFourAtMost() {
         assertEquals(1, HeartClock.hearts(1, true));
         assertEquals(2, HeartClock.hearts(2, true));
