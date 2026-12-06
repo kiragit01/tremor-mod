@@ -54,14 +54,26 @@ public final class VineCarpetBlockEntity extends BlockEntity {
         return version;
     }
 
+    /**
+     * Put into its level: laid now, if it was not loaded with its time (its clients: till the server's word of it
+     * comes). Here and not in {@link #onLoad}, which the game calls a tick later, after the server has already sent the
+     * new carpet to its clients: they took its time as unset and drew nothing of its strands till a block near it
+     * changed (the owner, 2026-12-06: «почему то при ставки лозы как настила надо обновить блок рядом чтоб увидеть
+     * распространение»).
+     */
+    @Override
+    public void setLevel(Level level) {
+        super.setLevel(level);
+        if (placedAt == Long.MIN_VALUE) {
+            placedAt = level.getGameTime();
+        }
+    }
+
     @Override
     public void onLoad() {
         super.onLoad();
         if (level == null) {
             return;
-        }
-        if (placedAt == Long.MIN_VALUE) {
-            placedAt = level.getGameTime(); // laid now (its clients: till the server's word of it comes)
         }
         if (level.isClientSide) {
             tremor.client.lair.VineCarpets.laid(this);
