@@ -324,10 +324,9 @@ public final class OilRenderer {
                 }
                 continue;
             }
-            // A stain told of anew (a wall built again where one was) starts afresh; one told of with its time all but
-            // come is black the light has begun to burn off (Depth#sear): drawn whole, going from there.
+            // A stain told of anew (a wall built again where one was) starts afresh.
             if (Math.abs(stainDue.getOrDefault(stains[n], Long.MIN_VALUE / 2) - stains[n + 1]) > 40) {
-                stainSeen.put(stains[n], stains[n + 1] - ticks <= 6 ? stains[n + 1] - 20 * DAB_WINDOW : ticks);
+                stainSeen.put(stains[n], ticks);
             }
             stainDue.put(stains[n], stains[n + 1]);
         }
@@ -355,7 +354,10 @@ public final class OilRenderer {
             // From nothing when the stain was first told of (the server may tell of it later than the window before
             // its time), so nothing comes at once.
             double span = Math.min(20 * DAB_WINDOW, due - stainSeen.get(key));
-            double progress = span <= 0 ? 1 : 1 - (due - ticks) / span;
+            // Set black the light is burning off is told by how far it is gone (Depth#sear), not by a time.
+            double progress = due >= tremor.core.depth.DepthLook.BURNING
+                    ? Math.min(1, 1 - (due - tremor.core.depth.DepthLook.BURNING) / 1000.0)
+                    : span <= 0 ? 1 : 1 - (due - ticks) / span;
             double far2 = cam.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5);
             if (!blotted) {
                 if (progress > 0 && far2 < DAB_NEAR * DAB_NEAR) {

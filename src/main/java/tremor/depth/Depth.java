@@ -322,6 +322,9 @@ public final class Depth {
         final Map<BlockPos, Long> stainDue = new HashMap<>();
         /** Rock the stain has turned black, and what it was; and black the light is burning off ({@link Depth#sear}). */
         final Map<BlockPos, BlockState> smeared = new HashMap<>(), burning = new HashMap<>();
+        /** Seconds the light has stayed on each block of set black without a break, and the tick it last shone. */
+        final Map<BlockPos, Double> heat = new HashMap<>();
+        long searTick;
         /** The stain spreading over a wall ({@code /tremor depth wall}), or null. */
         Wall wall;
         /** Rock a vein's trail runs over ahead of the oil (its veins as trails), and the game tick it was marked at. */
@@ -2789,25 +2792,40 @@ public final class Depth {
      * The ink running ahead of the oil gives way to the ultraviolet too (the owner: "when one shines on them, they also
      * disappear"): every stain still coming over rock in the beam is put back in time, two ticks a tick, so the client,
      * which draws a stain by how near its time is, shrinks it pixel by pixel the reverse of how it grew, until it is
-     * gone; out of the light it grows again. A vein's trail likewise. Rock already turned black gives way the same (the
-     * owner, 2026-12-06, on the oil smeared on the walls: «если это легко добавить и не будет грузить, то было бы круто»):
-     * told as a stain due at once, which the client draws whole over its black block, rock again a tick later, then put
-     * back in time as the rest; burnt off, it is gone for good (an oil coming beside it again stains it anew).
+     * gone; out of the light it grows again. A vein's trail likewise. Rock already turned black gives way too, the same
+     * look but far slower (the owner, 2026-12-06: «этот мазут на стенах сильно дольше он ведь типа застывший... при
+     * обычном заплыве чтоб стены так и были в мазуте когда игрок просто основной убивающий мазут высжег»): only once the
+     * light has stayed on it {@link #SET_HOLD} seconds without a break (an oil is driven back in less), then over
+     * {@link #SET_CLEAR} seconds more of light, holding where it got to while the light is off; told to the client as
+     * {@link tremor.core.depth.DepthLook#BURNING} plus how far gone, rock again a tick after it starts; burnt off, it is
+     * gone for good (an oil coming beside it again stains it anew).
      */
     private static void sear(Event e, ServerPlayer player, long now) {
         // The client draws a stain over its last 24 ticks: put that far off, it is gone.
         int window = 24;
-        for (var burnt : e.burning.entrySet()) {
-            if (player.serverLevel().getBlockState(burnt.getKey()).is(tremor.block.TremorBlocks.OIL_MASS.get())) {
-                place(player.serverLevel(), burnt.getKey(), burnt.getValue());
-            }
-        }
         for (var due : e.stainDue.entrySet()) {
             BlockPos b = due.getKey();
             if (due.getValue() > now && due.getValue() < now + window && inBeamBlock(player, b)) {
                 due.setValue(Math.min(due.getValue() + 2, now + window));
-                if (due.getValue() >= now + window && e.burning.remove(b) != null) {
-                    due.setValue(BURNT);
+            }
+        }
+        long burning = tremor.core.depth.DepthLook.BURNING;
+        for (var it = e.burning.entrySet().iterator(); it.hasNext(); ) {
+            var burnt = it.next();
+            BlockPos b = burnt.getKey();
+            Long due = e.stainDue.get(b);
+            if (due == null || due < burning) {
+                it.remove(); // stained anew meanwhile: a stain coming again like any
+                if (player.serverLevel().getBlockState(b).is(tremor.block.TremorBlocks.OIL_MASS.get())) {
+                    e.smeared.put(b, burnt.getValue());
+                }
+            } else if (player.serverLevel().getBlockState(b).is(tremor.block.TremorBlocks.OIL_MASS.get())) {
+                place(player.serverLevel(), b, burnt.getValue());
+            } else if (inBeamBlock(player, b)) {
+                long gone = due + Math.round(1000 / (20 * SET_CLEAR));
+                e.stainDue.put(b, gone >= burning + 1000 ? BURNT : gone);
+                if (gone >= burning + 1000) {
+                    it.remove();
                 }
             }
         }
@@ -2816,20 +2834,31 @@ public final class Depth {
                 mark.setValue(Math.min(mark.getValue() + 2, now));
             }
         }
+        if (e.searTick != now - 1) {
+            e.heat.clear(); // the light was off: it starts again on every block
+        }
+        e.searTick = now;
         Vec3 eye = player.getEyePosition();
         for (var it = e.smeared.entrySet().iterator(); it.hasNext(); ) {
             var set = it.next();
             BlockPos b = set.getKey();
             if (b.distToCenterSqr(eye.x, eye.y, eye.z) < (UV_REACH + 1) * (UV_REACH + 1) && inBeamBlock(player, b)) {
-                e.burning.put(b, set.getValue());
-                e.stainDue.put(b, now + 2);
-                it.remove();
+                if (e.heat.merge(b, 0.05, Double::sum) >= SET_HOLD) {
+                    e.heat.remove(b);
+                    e.burning.put(b, set.getValue());
+                    e.stainDue.put(b, burning);
+                    it.remove();
+                }
+            } else {
+                e.heat.remove(b);
             }
         }
     }
 
     /** A stain's time once burnt off by the light: never. */
     private static final long BURNT = Long.MAX_VALUE / 4;
+    /** Set black gives way once the light has stayed on it this long (seconds), then clears over this long of light. */
+    static final double SET_HOLD = 3, SET_CLEAR = 5;
 
     /**
      * The ultraviolet is on while the attack key is held with the lamp in hand and it has charge ({@link #onUvKey}).
@@ -3203,7 +3232,7 @@ public final class Depth {
             // trails (the client draws them by how near their tick is, so they stand as they are), the roof's cracks
             // and the far draining.
             e.lagTicks++;
-            e.stainDue.replaceAll((b, at) -> at + 1);
+            e.stainDue.replaceAll((b, at) -> at >= tremor.core.depth.DepthLook.BURNING ? at : at + 1);
             e.trails.replaceAll((b, at) -> at + 1);
             if (e.seepAt > 0) {
                 e.seepAt++;
