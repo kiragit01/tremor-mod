@@ -200,7 +200,7 @@ Take the node and run. The lair closes behind you from its deepest part outward 
 
 Out alive: the lair is shut for good, and no creature rises within 96 blocks of it for 10 days. The node is yours (it's a trap now, more on that below).
 
-While the lair is alive, its heart's cave mends itself: whatever you break there comes back. Die in the raid and everything you carried goes into the belly, nothing stays for a run back, and the lair gets stronger: bigger waves and one more tentacle next time.
+While the lair is alive, its heart's cave mends itself: whatever you break there comes back. So does the floor under the main nest of each other cave (the tulip of flesh in its middle) and right round it. Die in the raid and everything you carried goes into the belly, nothing stays for a run back, and the lair gets stronger: bigger waves and one more tentacle next time.
 
 ## The trial
 
