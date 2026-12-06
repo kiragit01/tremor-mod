@@ -13,9 +13,9 @@ import tremor.core.depth.DepthTunnels;
  * move, and stay as they swam (the meeting's stretch is a tunnel one cell high, {@link DepthTunnels#MEET}: there is no
  * room to stand up); the view turns a little only, braking softly toward the edge of a cone round the oil that shuts
  * the way, so it can be looked at and lit, which closes in as time slows (to {@value #CONE} degrees once it stands, but
- * never narrower than where the view looks: it is never pulled) and opens again as it comes back; the line that tells
- * them to hold the lamp stays on screen meanwhile. Nothing here is the server's: it never moves their body nor turns
- * their view.
+ * never narrower than where the view looks: it is never pulled) and opens again as it comes back; the hints' ring at
+ * the oil says to hold the lamp meanwhile ({@link DepthHints}). Nothing here is the server's: it never moves their body
+ * nor turns their view.
  */
 public final class DepthStop {
     /** How far the view turns from the oil (degrees) once time stands, braking softly. */
@@ -158,7 +158,9 @@ public final class DepthStop {
 
     /**
      * This run's lost time counted as the server counts it, and while time stands and the lamp is not yet shone, the
-     * line that says to hold it kept on screen.
+     * line that says to hold it kept on screen, only for one who has turned the hints off: the hints show the ring at
+     * the oil in its place ({@link DepthHints}; the owner, 2026-12-06, on the line: «это тоже как-то дешево
+     * выглядит»), and nobody is left in stopped time without a word.
      */
     public static void onClientTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
@@ -171,7 +173,7 @@ public final class DepthStop {
             shone = false;
         }
         shone |= stopped() > 0 && DepthClient.oil().uv();
-        if (mc.player == null || mc.isPaused() || stopped() < PROMPT_FROM || shone) {
+        if (mc.player == null || mc.isPaused() || stopped() < PROMPT_FROM || shone || tremor.client.hint.SpotHints.on()) {
             promptTicks = 0;
             return;
         }
@@ -182,8 +184,8 @@ public final class DepthStop {
     }
 
     /**
-     * The one place the first meeting's prompt is shown: the line the game shows when the lamp is first taken, naming
-     * the player's own key for it ({@code tremor.depth.uv_hint}). The mod's hint look is to take it over here.
+     * The first meeting's line for one with the hints off: the line the game shows when the lamp is first taken, naming
+     * the player's own key for it ({@code tremor.depth.uv_hint}).
      */
     static void prompt(Minecraft mc) {
         mc.gui.setOverlayMessage(Component.translatable("tremor.depth.uv_hint", Component.keybind("key.attack")),
