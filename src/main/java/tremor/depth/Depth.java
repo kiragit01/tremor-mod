@@ -240,6 +240,9 @@ public final class Depth {
         final boolean direct;
         /** When the player asked to skip the first frame ({@link #onSkip}), the screen going black meanwhile; 0: not. */
         long skipAt;
+        /** A first trial's run: its player had never shone the ultraviolet as it began; its tunnels have the first
+         * meeting's stretch ({@link DepthTunnels#MEET}). */
+        final boolean first;
         /** The tunnels behind the hole (made when first wanted), the way into the hole, and the hole's mouth. */
         private DepthTunnels tunnels;
         /** The tunnels worked out off the server thread from the start (they hang on the seed alone; ~150 ms). */
@@ -338,7 +341,8 @@ public final class Depth {
             nextSeed = null;
             this.route = DepthRoute.of(seed, arriveX, ARRIVE_Y, arriveZ);
             long tunnelSeed = seed;
-            this.tunnelsAhead = java.util.concurrent.CompletableFuture.supplyAsync(() -> DepthTunnels.of(tunnelSeed));
+            boolean firstTrial = this.first = !usedUv(p);
+            this.tunnelsAhead = java.util.concurrent.CompletableFuture.supplyAsync(() -> DepthTunnels.of(tunnelSeed, firstTrial));
             this.routeX = arriveX;
             this.routeY = ARRIVE_Y;
             this.routeZ = arriveZ;
@@ -364,7 +368,7 @@ public final class Depth {
 
         DepthTunnels tunnels() {
             if (tunnels == null) {
-                tunnels = tunnelsAhead != null ? tunnelsAhead.join() : DepthTunnels.of(seed);
+                tunnels = tunnelsAhead != null ? tunnelsAhead.join() : DepthTunnels.of(seed, first);
             }
             return tunnels;
         }
@@ -3094,8 +3098,9 @@ public final class Depth {
      * The first meeting (the owner, 2026-12-05: «время замораживается и игрок тоже, останавливается все, мазут типа
      * перекрыл проход и вот игрок уже неподалеку от мазута, визуально время замедляется как во всех экшен играх, и
      * показывает что надо зажать кнопку чтобы убрать мазут с пути»): the first time a player who has never shone the
-     * ultraviolet comes within {@value #STOP_NEAR} blocks of an oil that shuts their way, in sight of it, with the lamp,
-     * this run's time slows to a stop over {@value #STOP_IN} s, its oil and its creature with it (and what its client
+     * ultraviolet comes within {@value #STOP_NEAR} blocks of the oil that shuts their way at the first meeting's fork
+     * (a first trial's own stretch, the same for everyone: {@link DepthTunnels#MEET}; nowhere else), in sight of it,
+     * with the lamp, this run's time slows to a stop over {@value #STOP_IN} s, its oil and its creature with it (and what its client
      * draws, and the player, held by their own client: {@code DepthStop}), and stands until they shine the lamp; then it
      * comes back over {@value #STOP_OUT} s, the ultraviolet working on the oil at once at its full pace, and that oil
      * keeps out of the way until the player is through its crossing. Shone already as it begins, it comes back from
@@ -3104,14 +3109,16 @@ public final class Depth {
      */
     private static void firstMeeting(Event e, ServerPlayer player, ServerLevel level, int along, int pocket) {
         if (e.stopping == 0) {
-            if (along < 0 || pocket >= 0 || usedUv(player) || !hasLamp(player)) {
+            if (along < 0 || pocket >= 0 || usedUv(player) || !hasLamp(player) || e.tunnels().meeting() == null) {
                 return;
             }
             Vec3 eye = player.getEyePosition();
             for (int n = 0; n < e.oilHunt.bars().size(); n++) {
                 tremor.core.depth.DepthBar bar = e.oilHunt.bars().get(n);
                 long front = bar.frontCell();
-                if (bar.open() || along >= bar.crossing().at() || front == DepthOil.NONE) {
+                // Only at the first meeting's own stretch (a first trial's), never at a random place.
+                if (bar.crossing() != e.tunnels().meeting() || bar.open() || along >= bar.crossing().at()
+                        || front == DepthOil.NONE) {
                     continue;
                 }
                 Vec3 at = Vec3.atCenterOf(e.cell(front));
@@ -3670,7 +3677,7 @@ public final class Depth {
     private static void send(Event e, ServerPlayer player) {
         e.sentBody = null; // a word of the scene may clear the client's oil: the next tells all of it
         PacketDistributor.sendToPlayer(player, new TremorDepthPayload(e.phase == Phase.INSIDE ? e.start : TremorDepthPayload.NO_SCENE,
-                visibility, lookFlags, e.arriveX, ARRIVE_Y, e.arriveZ, e.play, e.seed, e.chase, e.inTunnels));
+                visibility, lookFlags, e.arriveX, ARRIVE_Y, e.arriveZ, e.play, e.seed, e.chase, e.inTunnels, e.first));
     }
 
     // ---- the end ----

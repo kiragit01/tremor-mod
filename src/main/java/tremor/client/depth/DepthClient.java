@@ -129,12 +129,16 @@ public final class DepthClient {
         if (payload.active() && !state.active()) {
             anchor = new tremor.core.depth.DepthAnchor(payload.x(), payload.y(), payload.z());
         }
-        if (payload.active() && payload.play() && (tunnelsAhead == null || aheadSeed != payload.seed())) {
-            // The tunnels hang on the seed alone and take 50 to 700 ms to work out: off the render thread, from the
-            // run's first word, long before the player swims into the hole (where it was a frame that long).
+        if (payload.active() && payload.play() && (tunnelsAhead == null || aheadSeed != payload.seed()
+                || aheadFirst != payload.first())) {
+            // The tunnels hang on the seed alone (and whether it is a first trial) and take 50 to 700 ms to work out:
+            // off the render thread, from the run's first word, long before the player swims into the hole (where it
+            // was a frame that long).
             long seed = payload.seed();
+            boolean first = payload.first();
             aheadSeed = seed;
-            tunnelsAhead = java.util.concurrent.CompletableFuture.supplyAsync(() -> tremor.core.depth.DepthTunnels.of(seed));
+            aheadFirst = first;
+            tunnelsAhead = java.util.concurrent.CompletableFuture.supplyAsync(() -> tremor.core.depth.DepthTunnels.of(seed, first));
         }
         state = payload;
         if (!payload.active()) {
@@ -324,19 +328,24 @@ public final class DepthClient {
 
     private static tremor.core.depth.DepthTunnels tunnels;
     private static long tunnelsSeed;
-    /** The tunnels being worked out ahead ({@link #accept}), and for which seed. */
+    private static boolean tunnelsFirst;
+    /** The tunnels being worked out ahead ({@link #accept}), and for which seed (and whether a first trial's). */
     private static java.util.concurrent.CompletableFuture<tremor.core.depth.DepthTunnels> tunnelsAhead;
     private static long aheadSeed;
+    private static boolean aheadFirst;
 
     /** This run's tunnels behind the wall's hole, or null if the scene does not go on into play. */
     public static tremor.core.depth.DepthTunnels tunnels() {
         if (route() == null) {
             return null;
         }
-        if (tunnels == null || tunnelsSeed != state.seed()) {
+        if (tunnels == null || tunnelsSeed != state.seed() || tunnelsFirst != state.first()) {
             long seed = state.seed();
-            tunnels = tunnelsAhead != null && aheadSeed == seed ? tunnelsAhead.join() : tremor.core.depth.DepthTunnels.of(seed);
+            boolean first = state.first();
+            tunnels = tunnelsAhead != null && aheadSeed == seed && aheadFirst == first ? tunnelsAhead.join()
+                    : tremor.core.depth.DepthTunnels.of(seed, first);
             tunnelsSeed = seed;
+            tunnelsFirst = first;
         }
         return tunnels;
     }
