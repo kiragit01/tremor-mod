@@ -1,7 +1,8 @@
 # depthmeet: the hole in the wall at the open water's end marked for one who has never gone through it (the owner,
 # 2026-12-06: «эта дыра в стене вообще не читается для новичков, типа после большой твари игрок подплывая к стене может
 # не понять что происходит»), from the player's eyes: come up to the wall (put before it by /tremor depth tunnels, the
-# hints forgotten), by it 5 s without going in: the mark at the hole; swum in: learnt, gone. Normal, seed 6.
+# hints forgotten), the water's specks drawn into the hole (anyone's), by it 5 s without going in: the mark at the hole;
+# swum in: learnt, gone. Normal, seed 6.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depthmeet-hole.txt
 render 6
 cmd gamerule sendCommandFeedback false
@@ -32,6 +33,12 @@ look -90 0
 wait 45
 release
 wait 30
+every 0 -
+# c: in the lamp room, its hole down into the tunnels in sight 15 s, the roof's knocks ahead coming meanwhile (no crack on
+# the rock round it: «будто их надо доломать, убирай его»)
+look -90 35
+every 20 c_
+wait 300
 every 0 -
 cmd tremor depth leave
 wait 60

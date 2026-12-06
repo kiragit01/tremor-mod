@@ -579,6 +579,7 @@ public final class DepthClient {
         }
         pocketBubbles(mc, c);
         meetBubbles(mc, c);
+        holeSnow(mc, c);
         double lunge = lungeTime(0);
         pull = lunge >= 0 ? DepthLunge.dread(lunge) : 0;
         uvMotes(mc);
@@ -655,6 +656,39 @@ public final class DepthClient {
         // On its face toward the player (the meeting's stretch runs on along k), low on it, just out of the oil.
         double[] p = tunnelPoint(a + 0.15 + 0.7 * r.nextDouble(), b + 0.05 + 0.5 * r.nextDouble(), k - 0.06);
         mc.particleEngine.add(new Bubble(mc.level, p[0], p[1], p[2], r, 16 + r.nextInt(12)));
+    }
+
+    /** How near the camera the wall's hole must be for its specks (blocks), and how far out before it they start. */
+    private static final double HOLE_NEAR = 20, HOLE_OUT = 3;
+
+    /**
+     * The wall's hole at the open water's end read as the way on, by anyone there before going in (the owner,
+     * 2026-12-06: «может сделать снег водный чтоб из дыры или в дыру лез»): the water's own specks drawn into its mouth
+     * from the water before the wall, now and then one or two, from anywhere out to {@value #HOLE_OUT} blocks, each on
+     * its own line at its own pace, through the rock round the mouth as through water (none sticks), on into the hole.
+     */
+    private static void holeSnow(Minecraft mc, Vec3 camera) {
+        DepthRoute route = route();
+        RandomSource r = mc.level.random;
+        if (route == null || state.tunnels() >= 0 || route.count() < 2) {
+            return;
+        }
+        int h = route.hole();
+        int[] n = tremor.core.depth.DepthWall.facing(route);
+        Vec3 mouth = Vec3.atCenterOf(net.minecraft.core.BlockPos.containing(route.x(h), route.y(h), route.z(h)));
+        if (camera.distanceToSqr(mouth) > HOLE_NEAR * HOLE_NEAR) {
+            return;
+        }
+        for (int i = r.nextDouble() < 0.7 ? r.nextDouble() < 0.35 ? 2 : 1 : 0; i > 0; i--) {
+            double d = 0.8 + HOLE_OUT * r.nextDouble(), spread = 0.2 + 0.4 * d;
+            double across = (r.nextDouble() * 2 - 1) * spread, up = (r.nextDouble() * 2 - 1) * spread;
+            Vec3 p = mouth.add(-n[0] * d - n[1] * across, up, -n[1] * d + n[0] * across);
+            if (mc.level.getFluidState(net.minecraft.core.BlockPos.containing(p)).is(net.minecraft.tags.FluidTags.WATER)) {
+                Vec3 to = mouth.add(n[0] * 1.5, (r.nextDouble() - 0.5) * 0.4, n[1] * 1.5);
+                mc.particleEngine.add(new Snow(mc.level, p.x, p.y, p.z, r, true, true)
+                        .drift(to.subtract(p).normalize().scale(0.03 + 0.03 * r.nextDouble())));
+            }
+        }
     }
 
     /** What the server was last told of the attack key held with the lamp. */
@@ -1060,6 +1094,14 @@ public final class DepthClient {
             friction = 1;
             gravity = 0;
             hasPhysics = false;
+        }
+
+        /** Drifting its own way at its own pace (blocks a tick): drawn into the wall's hole ({@link #holeSnow}). */
+        Snow drift(Vec3 v) {
+            xd = driftX = v.x;
+            yd = driftY = v.y;
+            zd = driftZ = v.z;
+            return this;
         }
 
         @Override
