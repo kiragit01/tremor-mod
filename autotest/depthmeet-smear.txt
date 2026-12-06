@@ -1,0 +1,96 @@
+# depthmeet: the black an oil leaves on the rock round where it shut the way, kept (the owner, 2026-12-06, on its
+# taking away: «Не понимаю зачем ты будешь убирать мазут со стен размазаный после твари, он ведь и так обжигается
+# уфешкой»), and a fork no oil bars, plain rock. Normal, seed 6 (a first trial's: the first meeting's fork at 25, its
+# notch on the right; a fork no oil bars at 60, its notch on the right), from the player's eyes, a frame every two ticks:
+#   p  the first meeting's fork after its oil drew back: time stands, the lamp held, time back, the oil into its notch;
+#      the lamp off, the black it left on the rock in view; the lamp wound a little and shone on that black
+#   w  the fork at 60 that no oil bars, swum by, looked into
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depthmeet-smear.txt
+render 6
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd tremor depth quiet off
+cmd tremor depth hold
+cmd effect give @s minecraft:resistance infinite 2 true
+hud on
+probe hints-forget
+cmd difficulty normal
+config difficulty NORMAL
+log --- p: the first meeting's fork after its oil drew back
+cmd tremor depth newcomer
+cmd tremor depth tunnels 6
+waitfor 300 depth: ROUTE
+waitchunks
+wait 10
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth breathe 300
+cmd tremor depth way 13
+look -90 0
+wait 60
+every 2 p_
+press forward+sprint
+wait 40
+release
+wait 40
+press attack
+wait 45
+release
+wait 40
+press use
+wait 40
+release
+press attack
+wait 25
+look -82 0
+wait 15
+look -98 0
+wait 15
+look -90 0
+wait 10
+release
+wait 40
+every 0 -
+cmd tremor depth leave
+wait 60
+log --- w: the fork at 60 that no oil bars
+cmd tremor depth newcomer
+cmd tremor depth tunnels 6
+waitfor 300 depth: ROUTE
+waitchunks
+wait 10
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth breathe 300
+cmd tremor depth way 56
+look -90 0
+wait 40
+every 2 w_
+press forward
+wait 30
+release
+look -80 0
+wait 1
+look -70 1
+wait 1
+look -62 2
+wait 1
+look -56 3
+wait 25
+look -66 2
+wait 1
+look -78 1
+wait 1
+look -90 0
+wait 2
+press forward
+wait 30
+release
+every 0 -
+cmd tremor depth leave
+wait 60
+cmd tremor depth hold
+quit
