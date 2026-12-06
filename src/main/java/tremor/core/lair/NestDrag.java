@@ -64,6 +64,12 @@ public final class NestDrag {
      */
     public static final double STRAND_LIFE = 16;
     /**
+     * The life of a hollow's boil of the parts' three blows: three full swings of an iron sword, two of a diamond or a
+     * netherite one (the owner, 2026-12-06: «Нарыв алмазный пусть уже будет 2»), four of a wooden one, three of a stone one;
+     * an overgrown way's boil of fewer blows so much less ({@code HollowPart#life}).
+     */
+    public static final double BOIL_LIFE = 14;
+    /**
      * A strand hauling someone to its nest (the owner's numbers, 2026-12-06: «железный 3 удара, алмаз, незерит 2 удара,
      * ножницы 1 удар, рукой 7 ударов»): its life by a weapon's damage (iron 3, diamond and netherite 2, wooden 4, stone
      * 3), and a bare hand's and shears' own blows.

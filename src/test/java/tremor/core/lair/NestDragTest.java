@@ -74,6 +74,11 @@ class NestDragTest {
         assertEquals(2, NestDrag.blows(8, NestDrag.STRAND_LIFE), "a netherite sword");
         assertEquals(2, NestDrag.blows(9, NestDrag.STRAND_LIFE), "an iron axe");
         assertEquals(16, NestDrag.blows(1, NestDrag.STRAND_LIFE), "a bare hand");
+        assertEquals(3, NestDrag.blows(NestDrag.IRON, NestDrag.BOIL_LIFE), "a boil: an iron sword");
+        assertEquals(2, NestDrag.blows(7, NestDrag.BOIL_LIFE), "a boil: a diamond sword");
+        assertEquals(2, NestDrag.blows(8, NestDrag.BOIL_LIFE), "a boil: a netherite sword");
+        assertEquals(4, NestDrag.blows(4, NestDrag.BOIL_LIFE), "a boil: a wooden sword");
+        assertEquals(3, NestDrag.blows(5, NestDrag.BOIL_LIFE), "a boil: a stone sword");
     }
 
     @Test

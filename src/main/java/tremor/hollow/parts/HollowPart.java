@@ -281,9 +281,9 @@ public final class HollowPart extends Entity {
         return geom.contains("hits") ? geom.getInt("hits") : PartRules.BURST_HITS;
     }
 
-    /** A boil's life ({@link NestDrag#strike}): {@link NestDrag#STRAND_LIFE} for the parts' three blows, so much a blow. */
+    /** A boil's life ({@link NestDrag#strike}): {@link NestDrag#BOIL_LIFE} for the parts' three blows, so much a blow. */
     public double life() {
-        return blows() * NestDrag.STRAND_LIFE / PartRules.BURST_HITS;
+        return blows() * NestDrag.BOIL_LIFE / PartRules.BURST_HITS;
     }
 
     /** The full blows of a bare hand a boil takes to burst ({@link PartRules#BURST_HAND} for the parts' three blows). */
