@@ -1429,8 +1429,10 @@ public final class Depth {
                     String.format(java.util.Locale.ROOT, "%.1f", tremor.core.chase.ChasePace.wanted(tuning, DepthRoute.SWIM)),
                     String.format(java.util.Locale.ROOT, "%.2f", e.hunt.speed()),
                     (in > 0 ? "in shelter " + in : at > 0 ? "at shelter " + at : "swimming") + (lurking ? ", it lurks" : "")
-                            + String.format(java.util.Locale.ROOT, " at %.1f %.1f %.1f, it at %.1f %.1f %.1f", c.x, c.y, c.z,
-                            e.hunt.x(), e.hunt.y(), e.hunt.z()));
+                            + String.format(java.util.Locale.ROOT, " at %.1f %.1f %.1f, it at %.1f %.1f %.1f facing yaw %.1f pitch %.1f",
+                            c.x, c.y, c.z, e.hunt.x(), e.hunt.y(), e.hunt.z(),
+                            Math.toDegrees(Math.atan2(-e.hunt.heading()[0], e.hunt.heading()[2])),
+                            Math.toDegrees(Math.asin(e.hunt.heading()[1]))));
         }
         sendHunt(e, player);
         if (e.hunt.pose().catches(c.x, c.y, c.z)) {

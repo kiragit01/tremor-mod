@@ -90,6 +90,54 @@ class DepthHuntTest {
     }
 
     @Test
+    void insideItsMawsReachItKeepsOnStraightThroughEveryDodge() {
+        // Sixteen blocks behind a player fleeing at full pace who dodges five blocks left, right, up and down: its axis
+        // never tilts after them, and it drifts up or down no faster than DRIFT.
+        DepthHunt h = new DepthHunt(16, 100, 0, new double[]{-1, 0, 0});
+        double[] before = h.heading();
+        double px = 0;
+        for (int n = 0; n < 20 * 8; n++) {
+            double t = n * DT, side = 5 * Math.sin(Math.PI * t), up = 5 * Math.sin(Math.PI * t + 1), y = h.y();
+            px -= PACE * DT;
+            h.step(DT, ChasePace.NORMAL, PACE, px, 100 + up, side, -PACE, 5 * Math.PI * Math.cos(Math.PI * t + 1),
+                    5 * Math.PI * Math.cos(Math.PI * t), null);
+            assertTrue(Math.abs(h.y() - y) <= DepthHunt.DRIFT * DT + 1e-9, "only drifts up or down: " + (h.y() - y) / DT);
+            assertTrue(h.behind(px, 100 + up, side) > 0, "never caught");
+        }
+        double[] now = h.heading();
+        assertEquals(1, before[0] * now[0] + before[1] * now[1] + before[2] * now[2], 1e-12, "its axis never tilted");
+    }
+
+    @Test
+    void outsideItsMawsReachItTurnsHeavily() {
+        // Far off, the player well out to its side: it turns after them, slowly, no faster than its rate.
+        DepthHunt h = new DepthHunt(0, 100, 0, new double[]{1, 0, 0});
+        double[] before = h.heading();
+        for (int n = 0; n < 20 * 3; n++) {
+            h.step(DT, ChasePace.NORMAL, PACE, 60, 100, 60, 0, 0, 0, null);
+        }
+        double[] now = h.heading();
+        double turned = Math.acos(Math.min(1, before[0] * now[0] + before[1] * now[1] + before[2] * now[2]));
+        assertTrue(turned > Math.toRadians(1) && turned <= DepthHunt.TURN * 3 + 1e-9, "turns, heavily: " + Math.toDegrees(turned));
+    }
+
+    @Test
+    void holdingOffItLiesBeforeTheShelterAlongItsOwnHeading() {
+        // It comes up facing well past the shelter (its heading 60 degrees off the way on): its brow, hundreds of blocks
+        // across, must never come up to the one breathing there, and it turns to lie along the way on.
+        double[] f = {-Math.cos(Math.toRadians(60)), 0, Math.sin(Math.toRadians(60))};
+        DepthHunt h = new DepthHunt(40, 100, -10, f);
+        double[] hold = DepthHunt.holdPoint(0, 100, 0, 1, 0, ChasePace.NORMAL, PACE);
+        double least = Double.MAX_VALUE;
+        for (int n = 0; n < 20 * 40; n++) {
+            h.step(DT, ChasePace.NORMAL, PACE, 0, 107, 0, 0, 0, 0, hold);
+            least = Math.min(least, h.behind(0, 107, 0));
+        }
+        assertTrue(least > ChasePace.wanted(ChasePace.NORMAL, PACE), "never comes up to the pocket: " + least);
+        assertTrue(h.heading()[0] < -0.99, "lies along the way on: " + h.heading()[0]);
+    }
+
+    @Test
     void itNeverTurnsFasterThanItsRate() {
         DepthHunt h = new DepthHunt(0, 100, 0, new double[]{1, 0, 0});
         double[] before = h.heading();

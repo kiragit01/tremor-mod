@@ -5,25 +5,46 @@ import tremor.core.chase.ChasePace;
 /**
  * The creature of the Depth hunting the player in person, after the first frame: its head steers toward the player
  * (never along a fixed way), turning no faster than {@link #TURN}, so it comes on evenly and relentlessly and never
- * snaps round; its turning builds up and dies away with the weight of its size ({@link #SPIN_UP}); its speed comes
+ * snaps round; its turning builds up and dies away with the weight of its size ({@link #SPIN_UP}), and once the player
+ * is inside its maw's reach it does not turn after them at all ({@link #MAW_REACH}); its speed comes
  * from {@link ChasePace} with the sprint-swim's pace, so it stays a breath behind whoever it hunts, the fastest and the
  * slowest alike. While the player breathes in a shelter it holds off a little beyond its wanted distance, beside the way
- * out, facing them, never still there ({@link #SWAY}; the caller says when, by {@link #lurks}); then it comes
- * regardless.
+ * out, lying along the way on with the shelter before its maw, never still there ({@link #SWAY}; the caller says when,
+ * by {@link #lurks}); then it comes regardless.
  * <p>
  * Kept by the server and stepped every tick; the client is sent where its head is and which way it faces.
  */
 public final class DepthHunt {
-    /** The most its heading turns in a second: its front is hundreds of blocks across, so even this sweeps it fast. */
-    public static final double TURN = Math.toRadians(9);
+    /**
+     * The most its heading turns in a second: its front is hundreds of blocks across, so even this sweeps it far (the
+     * owner, 2026-12-06: «ну типа ГРОМАДИНА а крутиться как будто юркая такая, а должно быть ощущение что это ты в
+     * сложной ситуации а не она под тебя подстраивается так легко»; it was 9 degrees).
+     */
+    public static final double TURN = Math.toRadians(3);
     /**
      * How fast its turning may build up or die away (radians a second, each second): it swings round with the weight of
      * its size, slow to start and slow to stop, so a step of the player aside is not followed at once (the owner,
      * 2026-11-29: «чуть правее левее и огромная тварь будто под меня ровняется моментально»; it turned at its whole
      * rate at once). Not much less: at half this it swung past the player and its flank caught flawless swimmers on
-     * hard (the proof: 4 of 10 reached the wall).
+     * hard (the proof: 4 of 10 reached the wall). Now a quarter of that (it was 6 degrees a second, each second): it no
+     * longer turns after a swimmer inside its maw's reach, and holding off it lies before the shelter along its own
+     * heading, so it swings past nobody (on paper every flawless swimmer still reaches the wall on every difficulty).
      */
-    public static final double SPIN_UP = Math.toRadians(6);
+    public static final double SPIN_UP = Math.toRadians(1.5);
+    /**
+     * Within this far of its axis (blocks), and nearer its front than its maw opens at ({@link DepthChase#MAW_NEAR}),
+     * the swimmer is inside its maw's reach (the rim of its maw, twice the first one's 12): there it keeps on straight,
+     * never tilting its axis after their dodges up, down, left or right, at most drifting a little up or down
+     * ({@link #DRIFT}) (the owner, 2026-12-06: «та если игрок попадает в область рта то она может просто дальше плыть
+     * прямо, или чуть просто вверх вниз двигаться без конкретного скоса по оси. ну опять же, это должно ощущаться как
+     * то что громадная тварь хочет тебя съесть»). Its turning comes back over {@link #REACH_EDGE} blocks past either.
+     */
+    public static final double MAW_REACH = 24, REACH_EDGE = 8;
+    /**
+     * Inside its maw's reach it drifts along its own up toward the swimmer at most this fast (blocks a second), easing
+     * over DRIFT_TIME seconds: up or down a little, its axis as it was.
+     */
+    public static final double DRIFT = 0.8, DRIFT_TIME = 3;
     /**
      * Holding off, it is never still (the owner, 2026-11-29: «тварь в глубине не должна просто стоять на месте пока чел
      * в воздушном кармане»; it stopped dead on its hold point): it sways across the player's view this far either way
@@ -73,19 +94,31 @@ public final class DepthHunt {
     /**
      * One step of {@code dt} seconds after the player whose middle is at {@code (px, py, pz)}, moving at
      * {@code (vx, vy, vz)} blocks a second. With a {@code hold} point (the player is at a shelter and the grace lasts)
-     * it lurks: it still turns to face them, maw on them, but drifts about that point instead of coming on, swaying
-     * across their view and rising and falling ({@link #holdPoint}, {@link #SWAY}).
+     * it lurks instead of coming on: it turns, heavily as ever, to lie along the way on, and holds off on the shelter's
+     * far side of it, level with that point, as far off as it is, but always straight back along its own heading, so
+     * the shelter lies before its maw while it turns (its front is hundreds of blocks across: facing past the shelter,
+     * its brow lay against the pocket and took the one breathing there), swaying across their view and rising and
+     * falling ({@link #holdPoint}, {@link #SWAY}).
      */
     public void step(double dt, ChasePace.Tuning tuning, double pace, double px, double py, double pz, double vx,
                      double vy, double vz, double[] hold) {
         time += dt;
-        turn(px - x, py - y, pz - z, dt);
+        DepthChase.Pose now = pose();
+        double[] b = now.body(px, py, pz);
+        double keen = keen(b);
+        if (hold != null) {
+            turn(hold[3], 0, hold[4], dt, 1); // along the way on, level: not after the player
+        } else {
+            turn(px - x, py - y, pz - z, dt, keen);
+        }
         double[] want;
         if (hold != null) {
-            // To the hold point, surging if it is far, easing in on it; the point itself sways square to the player.
-            double ox = hold[0] - px, oz = hold[2] - pz, ol = Math.max(1e-9, Math.hypot(ox, oz));
+            // To where it holds off, surging if it is far, easing in on it: the shelter straight ahead along its heading
+            // at the hold point's distance, the place swaying across that heading.
+            double off = hold[5], fl = Math.max(1e-9, Math.hypot(f[0], f[2])), fx = f[0] / fl, fz = f[2] / fl;
+            double sx = hold[0] + hold[3] * off, sz = hold[2] + hold[4] * off;
             double side = SWAY * Math.sin(2 * Math.PI * time / SWAY_PERIOD), up = RISE * Math.sin(2 * Math.PI * time / RISE_PERIOD);
-            double hx = hold[0] - oz / ol * side - x, hy = hold[1] + up - y, hz = hold[2] + ox / ol * side - z;
+            double hx = sx - fx * off - fz * side - x, hy = hold[1] + up - y, hz = sz - fz * off + fx * side - z;
             double d = Math.sqrt(hx * hx + hy * hy + hz * hz);
             double s = Math.min(ChasePace.speed(tuning, pace, d + ChasePace.wanted(tuning, pace), 0), d / 2);
             want = d < 1e-6 ? new double[3] : new double[]{hx / d * s, hy / d * s, hz / d * s};
@@ -95,7 +128,11 @@ public final class DepthHunt {
             // vast cannot stop at once, and coming in from afar it would otherwise overrun its gap.
             double s = Math.min(ChasePace.speed(tuning, pace, behind, fleeing),
                     Math.max(0, fleeing) + Math.sqrt(2 * ACCEL * behind));
-            want = new double[]{f[0] * s, f[1] * s, f[2] * s};
+            // Inside its maw's reach, where it does not turn after them, it drifts a little up or down toward them along
+            // its own up instead, its axis as it was.
+            double drift = Math.max(-DRIFT, Math.min(DRIFT, b[1] / DRIFT_TIME)) * (1 - keen);
+            double[] up = now.up();
+            want = new double[]{f[0] * s + up[0] * drift, f[1] * s + up[1] * drift, f[2] * s + up[2] * drift};
         }
         // Its motion changes by no more than ACCEL a second, whichever way.
         double dx = want[0] - v[0], dy = want[1] - v[1], dz = want[2] - v[2], dl = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -112,11 +149,12 @@ public final class DepthHunt {
      * Where it holds off from a player breathing in a shelter: level with the throat's foot {@code (ux, uy, uz)} (the
      * way out of the shelter is down, then on), on the side it came from {@code (bx, bz)} (level, need not be unit),
      * {@link #LURK_BACK} beyond its wanted distance: so that dropping out of the shelter is not swimming into its maw.
+     * Then the way from there to the shelter (level, unit) and that distance, which it holds off by along its heading.
      */
     public static double[] holdPoint(double ux, double uy, double uz, double bx, double bz, ChasePace.Tuning tuning,
                                      double pace) {
         double l = Math.max(1e-9, Math.hypot(bx, bz)), d = ChasePace.wanted(tuning, pace) + LURK_BACK + DepthChase.CATCH;
-        return new double[]{ux + bx / l * d, uy, uz + bz / l * d};
+        return new double[]{ux + bx / l * d, uy, uz + bz / l * d, -bx / l, -bz / l, d};
     }
 
     /** Whether it still holds off a player who has breathed {@code sheltered} seconds in a shelter ({@link #GRACE}). */
@@ -125,10 +163,28 @@ public final class DepthHunt {
     }
 
     /**
-     * Swings the heading toward {@code (dx, dy, dz)} over {@code dt} seconds: its turning eases up by {@link #SPIN_UP}
-     * to at most {@link #TURN} and eases off in time to come to rest facing that way.
+     * How freely it turns after a swimmer at {@code b} in its body's axes: 0 inside its maw's reach ({@link #MAW_REACH}),
+     * 1 beyond it by {@link #REACH_EDGE}, or farther ahead than its maw opens at by as much, or beside its head.
      */
-    private void turn(double dx, double dy, double dz, double dt) {
+    static double keen(double[] b) {
+        double r = Math.hypot(b[1], b[2]), ahead = front(r) - b[0];
+        if (ahead < 0) {
+            return 1;
+        }
+        return Math.max(smooth((r - MAW_REACH) / REACH_EDGE), smooth((ahead - DepthChase.MAW_NEAR) / REACH_EDGE));
+    }
+
+    private static double smooth(double x) {
+        double t = Math.max(0, Math.min(1, x));
+        return t * t * (3 - 2 * t);
+    }
+
+    /**
+     * Swings the heading toward {@code (dx, dy, dz)} over {@code dt} seconds: its turning eases up by {@link #SPIN_UP}
+     * to at most {@link #TURN} ({@code keen} of it: none inside its maw's reach) and eases off in time to come to rest
+     * facing that way.
+     */
+    private void turn(double dx, double dy, double dz, double dt, double keen) {
         double[] want = new double[3];
         double l = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (l > 1e-6) {
@@ -146,7 +202,7 @@ public final class DepthHunt {
                 al = 1;
             }
             if (al >= 1e-6) {
-                double rate = Math.min(TURN, Math.sqrt(2 * SPIN_UP * angle)) / al;
+                double rate = keen * Math.min(TURN, Math.sqrt(2 * SPIN_UP * angle)) / al;
                 want = new double[]{ax * rate, ay * rate, az * rate};
             }
         }
