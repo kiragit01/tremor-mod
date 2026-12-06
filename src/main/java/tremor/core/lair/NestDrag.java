@@ -58,11 +58,30 @@ public final class NestDrag {
     /** An iron sword's full swing (its attack): the measure the parts' lives are set by. Shears cut as one. */
     public static final double IRON = 6;
     /**
-     * The life of what took three blade strikes and eight of a hand before (a nest's strand hauling or clinging to
-     * someone, a snake of its tulip; a hollow's boil, an ear's feeler): three full swings of an iron sword or of shears,
-     * two of a netherite sword or an iron axe, four of a wooden or a stone sword, sixteen of a bare hand.
+     * The life of a snake of a nest's tulip, a hollow's boil, an ear's feeler (what took three blade strikes before):
+     * three full swings of an iron sword or of shears, two of a netherite sword or an iron axe, four of a wooden or a
+     * stone sword, sixteen of a bare hand (a boil and a feeler count a hand's blows their own way).
      */
     public static final double STRAND_LIFE = 16;
+    /**
+     * The life of a hollow's boil of the parts' three blows: three full swings of an iron sword, two of a diamond or a
+     * netherite one (the owner, 2026-12-06: «Нарыв алмазный пусть уже будет 2»), four of a wooden one, three of a stone one;
+     * an overgrown way's boil of fewer blows so much less ({@code HollowPart#life}).
+     */
+    public static final double BOIL_LIFE = 14;
+    /**
+     * A strand hauling someone to its nest (the owner's numbers, 2026-12-06: «железный 3 удара, алмаз, незерит 2 удара,
+     * ножницы 1 удар, рукой 7 ударов»): its life by a weapon's damage (iron 3, diamond and netherite 2, wooden 4, stone
+     * 3), and a bare hand's and shears' own blows.
+     */
+    public static final double HAUL_LIFE = 14;
+    public static final int HAUL_HAND = 7, HAUL_SHEARS = 1;
+    /**
+     * A strand clinging to someone's legs in a lair's closing (his numbers: «железным мечом пусть будет 2 клика, ножницами
+     * 1, рукой 4»): iron 2, wooden and stone 3 by damage, a bare hand's and shears' own blows.
+     */
+    public static final double CLING_LIFE = 12;
+    public static final int CLING_HAND = 4, CLING_SHEARS = 1;
     /**
      * A tentacle holding a hung player is cut through by blows taking this much of it ({@link #blow}): a full swing of an
      * iron sword (6), of shears (as an iron sword) or of an axe cuts one, a wooden sword's two, a bare hand's six; a swing

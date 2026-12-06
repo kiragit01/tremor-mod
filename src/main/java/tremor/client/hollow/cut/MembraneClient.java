@@ -521,7 +521,7 @@ public final class MembraneClient {
         // An iron sword's full swings by its width, more or fewer by the damage of the tool shown (point 9).
         LocalPlayer player = Minecraft.getInstance().player;
         double power = player == null ? 1 : tremor.item.Blows.full(player, s.tool) / tremor.core.lair.NestDrag.IRON;
-        s.strikes = (int) Math.ceil(Mth.clamp(near.wide + 1, 2, 4) / Math.max(Membrane.WEAKEST, power) - 1e-9);
+        s.strikes = (int) Math.ceil(Mth.clamp(near.wide + 1, 2, 4) / power - 1e-9);
         s.done = Math.min(1, through);
     }
 

@@ -29,6 +29,15 @@ public final class Blows {
 
     /** The damage of {@code player}'s blow now with what they hold (server); their swing then comes back anew. */
     public static double struck(Player player) {
+        return struck(player, 0, 0, 0);
+    }
+
+    /**
+     * {@link #struck(Player)} at a part of {@code life} whose own numbers say a bare hand (or anything that strikes as
+     * one) takes it in {@code hand} full blows and shears in {@code shears} (0: by their damage): what such a blow
+     * takes, as far as its swing had come back (the owner, 2026-12-06, his numbers for each part).
+     */
+    public static double struck(Player player, double life, int hand, int shears) {
         ItemStack stack = player.getMainHandItem();
         double attack = player.getAttributeValue(Attributes.ATTACK_DAMAGE) + (stack.is(Tags.Items.TOOLS_SHEAR) ? SHEARS : 0);
         double bonus = player.level() instanceof ServerLevel level ? EnchantmentHelper.modifyDamage(level, stack, player,
@@ -36,7 +45,15 @@ public final class Blows {
         double charge = player.getAttackStrengthScale(0.5F);
         boolean critical = critical(player, charge);
         player.resetAttackStrengthTicker();
-        return NestDrag.blow(attack, bonus, charge, critical);
+        double damage = NestDrag.blow(attack, bonus, charge, critical);
+        int own = own(player, stack, attack, hand, shears);
+        return own > 0 ? damage / attack * life / own : damage;
+    }
+
+    /** The part's own count for what {@code stack} is ({@code attack} with it in hand): shears', a bare hand's, or 0. */
+    private static int own(Player player, ItemStack stack, double attack, int hand, int shears) {
+        return stack.is(Tags.Items.TOOLS_SHEAR) ? shears
+                : attack <= player.getAttributeBaseValue(Attributes.ATTACK_DAMAGE) ? hand : 0;
     }
 
     /** Vanilla's critical strike: the swing back, falling, not climbing, in water, blinded, riding nor sprinting. */
@@ -62,5 +79,12 @@ public final class Blows {
         int sharpness = player.level().registryAccess().lookup(Registries.ENCHANTMENT).flatMap(r -> r.get(Enchantments.SHARPNESS))
                 .map(stack.getEnchantments()::getLevel).orElse(0);
         return attack[0] + (sharpness > 0 ? 0.5 * sharpness + 0.5 : 0);
+    }
+
+    /** {@link #full(Player, ItemStack)} at a part of {@code life} with its own counts ({@link #struck(Player, double, int, int)}). */
+    public static double full(Player player, ItemStack stack, double life, int hand, int shears) {
+        double attack = full(player, stack);
+        int own = own(player, stack, attack, hand, shears);
+        return own > 0 ? life / own : attack;
     }
 }

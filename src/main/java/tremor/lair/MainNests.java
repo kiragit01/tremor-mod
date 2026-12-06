@@ -1693,7 +1693,7 @@ public final class MainNests {
     /**
      * {@code player} strikes the strand clinging to someone (themselves too, at their own legs), near enough, their last
      * stroke {@link NestDrag#GAP} ago: it takes the blow's damage ({@link tremor.item.Blows#struck}) of its life,
-     * {@link NestDrag#STRAND_LIFE}; through, it lets go.
+     * {@link NestDrag#CLING_LIFE}, a hand's and shears' blows by its own counts; through, it lets go.
      */
     private static void clingStruck(ServerLevel level, Lair lair, Nest nest, ServerPlayer player, long now) {
         ServerPlayer held = level.getPlayerByUUID(nest.held) instanceof ServerPlayer h ? h : null;
@@ -1703,8 +1703,8 @@ public final class MainNests {
         }
         nest.struckAt.put(player.getUUID(), now);
         ItemStack hand = player.getMainHandItem();
-        double damage = tremor.item.Blows.struck(player);
-        int hits = NestDrag.strike(NestDrag.hits(nest.hits, NestDrag.HAUL), damage, NestDrag.STRAND_LIFE);
+        double damage = tremor.item.Blows.struck(player, NestDrag.CLING_LIFE, NestDrag.CLING_HAND, NestDrag.CLING_SHEARS);
+        int hits = NestDrag.strike(NestDrag.hits(nest.hits, NestDrag.HAUL), damage, NestDrag.CLING_LIFE);
         nest.hits = NestDrag.hits(nest.hits, NestDrag.HAUL, hits);
         level.playSound(null, held.getX(), held.getY() + 0.3, held.getZ(), tremor.sound.TremorSounds.GRIP_TEAR.get(),
                 SoundSource.HOSTILE, hits >= NestDrag.THROUGH ? 1.0F : 0.55F, hits >= NestDrag.THROUGH ? 0.8F : 1.2F + 0.2F * level.random.nextFloat());
@@ -1970,8 +1970,8 @@ public final class MainNests {
     /**
      * {@code player}, not the one held, strikes the strand of {@code nest} hauling someone {@code at} blocks from their
      * legs along it, near enough to where that is and their last stroke {@link NestDrag#GAP} ago: it takes the blow's
-     * damage ({@link tremor.item.Blows#struck}) of its life, {@link NestDrag#STRAND_LIFE}, as the tentacles that hang one
-     * take theirs. Through, it comes apart there (its clients let its two pieces fall limp), the one dragged is let go where
+     * damage ({@link tremor.item.Blows#struck}) of its life, {@link NestDrag#HAUL_LIFE}, a hand's and shears' blows by
+     * its own counts. Through, it comes apart there (its clients let its two pieces fall limp), the one dragged is let go where
      * they lie and stands up, and the nest hears nothing for {@link #CUT_DEAF} ticks, as after a release; what is left
      * of it draws back from there. The owner, 2026-12-04: «было бы круто, если бы другой игрок мог обрубить щупальца
      * которые тащат игрока».
@@ -1995,8 +1995,8 @@ public final class MainNests {
         }
         nest.struckAt.put(player.getUUID(), now);
         ItemStack hand = player.getMainHandItem();
-        double damage = tremor.item.Blows.struck(player);
-        int hits = NestDrag.strike(NestDrag.hits(nest.hits, NestDrag.HAUL), damage, NestDrag.STRAND_LIFE);
+        double damage = tremor.item.Blows.struck(player, NestDrag.HAUL_LIFE, NestDrag.HAUL_HAND, NestDrag.HAUL_SHEARS);
+        int hits = NestDrag.strike(NestDrag.hits(nest.hits, NestDrag.HAUL), damage, NestDrag.HAUL_LIFE);
         nest.hits = NestDrag.hits(nest.hits, NestDrag.HAUL, hits);
         nest.haulAt = at;
         level.playSound(null, px, py + 0.2, pz, tremor.sound.TremorSounds.GRIP_TEAR.get(), SoundSource.HOSTILE,

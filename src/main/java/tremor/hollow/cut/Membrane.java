@@ -74,12 +74,13 @@ public final class Membrane {
     static final double TURN = 0.55;
     /**
      * A blow's slit runs on this fast (texels a tick), wandering up to this far either side of its way (texels). A blow
-     * carries the cut its power of a step; under this much of a texel, nothing.
+     * carries the cut its power of a step; under this much of a texel, nothing (a swing hardly come back).
      */
-    static final float RUNS = 4, WANDER = 1.3f, LEAST = 1.5f;
+    static final float RUNS = 4, WANDER = 1.3f, LEAST = 1f;
     /**
-     * A blow's power is its damage over an iron sword's full swing ({@link tremor.core.lair.NestDrag#IRON}); under this
-     * much it only dents the flesh: a fist's, even critical, or a swing hardly come back.
+     * A blow's power is its damage over an iron sword's full swing ({@link tremor.core.lair.NestDrag#IRON}): anything
+     * tears the flesh, a fist a sixth of a sword's step a blow (the owner, 2026-12-06: «может дать возможность шов рвать
+     * чем угодно просто очень слабо»); under this much the blow sounds a knock, not a blade's bite.
      */
     public static final double WEAKEST = 0.3;
     /**
@@ -309,7 +310,7 @@ public final class Membrane {
 
     /**
      * A blow of {@code power} at (u, v), texels ({@code push}: which way through the membrane the flesh gives, +1 or -1).
-     * One under {@link #WEAKEST} only dents it. A blow's first within {@link #EDGE} of an edge starts a cut there; each
+     * A blow's first within {@link #EDGE} of an edge starts a cut there; each
      * blow after it near where the cut has come to, along the strip from that edge, carries it on toward the edge across
      * its power of a step (a step a half to a quarter of the way, by the membrane's width there: an iron sword's full
      * swing); one anywhere else only dents it too. Woven shut all the way back, the cut is gone and begins anew at an
@@ -323,7 +324,7 @@ public final class Membrane {
         dentV = v;
         dentAt = now;
         dentPush = push;
-        if (power < WEAKEST) {
+        if (!(power > 0)) {
             return Did.DENT;
         }
         int tip = tipPoint(now), edge = side;

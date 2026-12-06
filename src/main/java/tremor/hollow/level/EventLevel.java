@@ -810,7 +810,7 @@ final class EventLevel {
                 // A twin's first gives no time: else breaking it and letting it grow back would give time without end.
                 double bonus = events.heartBroken(hollow, pos, hollow.getGameTime()) ? 0
                         : nightmare ? tremor.hollow.Nightmare.HEART_SECONDS
-                        : TremorConfig.COMMON.hollow.heartBonusSeconds.get();
+                        : HeartClock.heartSeconds(TremorConfig.COMMON.hollow.heartBonusSeconds.get(), steps(i), nextSteps());
                 clock.grant(bonus);
                 Outcomes.heart(player);
                 Tremor.LOGGER.info(String.format(Locale.ROOT, "Hollow level: %s destroyed heart %d of %d at %s after "
@@ -820,6 +820,22 @@ final class EventLevel {
             }
         }
         return true;
+    }
+
+    /** The steps of node {@code i}'s way (0 for one not of the plan: a twin). */
+    private int steps(int i) {
+        return i < plan.lengths().size() ? plan.lengths().get(i) : 0;
+    }
+
+    /** The steps of the shortest way to a node not broken yet (0: none of the plan left). */
+    private int nextSteps() {
+        int least = Integer.MAX_VALUE;
+        for (int i = 0; i < nodes.size(); i++) {
+            if (!broken[i] && steps(i) > 0) {
+                least = Math.min(least, steps(i));
+            }
+        }
+        return least == Integer.MAX_VALUE ? 0 : least;
     }
 
     /** The events of the pool laid in this level. */

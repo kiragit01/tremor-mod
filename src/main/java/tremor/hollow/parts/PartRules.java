@@ -7,6 +7,8 @@ package tremor.hollow.parts;
 public final class PartRules {
     /** A boil bursts at this many full swings of an iron sword (its life: {@code HollowPart#life}), sooner with a stronger weapon. */
     public static final int BURST_HITS = 3;
+    /** ...and at this many of a bare hand (the owner, 2026-12-06: «нарыв (рукой 6 раз)»), as many a blow for a boil of fewer. */
+    public static final int BURST_HAND = 6;
     /** It flinches for this long after a stroke, and bursts over this long (ticks). */
     public static final double FLINCH_TICKS = 7, BURST_TICKS = 10;
     /** The slack runs along a cut cord this fast, and a signal along a living one (blocks a second): the eye follows. */

@@ -104,7 +104,7 @@ public final class Ear {
         double damage = 0;
         if (!shears) {
             struckAt = now;
-            damage = tremor.item.Blows.struck(player); // read before the wear below: a blade worn out by it still cuts
+            damage = tremor.item.Blows.struck(player, FeelerRules.LIFE, FeelerRules.HAND, FeelerRules.SHEARS); // before the wear
         }
         feelers = shears ? FeelerRules.snip(feelers, f) : FeelerRules.strike(feelers, f, damage);
         cord.feelers(feelers);

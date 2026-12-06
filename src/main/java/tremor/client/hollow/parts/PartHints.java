@@ -98,7 +98,7 @@ public final class PartHints {
         SpotHints.Spot s = SpotHints.spot(SpotHints.Thing.BOIL, part, 0);
         s.point(part.getX(), part.getY(), part.getZ());
         s.tool = SpotHints.carried(t -> t.is(ItemTags.SWORDS) || t.is(ItemTags.AXES));
-        s.strikes = NestDrag.blows(Blows.full(player, s.tool), part.life());
+        s.strikes = NestDrag.blows(Blows.full(player, s.tool, part.life(), part.hand(), 0), part.life());
         s.done = part.gone() ? 1 : part.hits() / (double) NestDrag.THROUGH;
     }
 
@@ -134,7 +134,8 @@ public final class PartHints {
         s.point(part.getX(), part.getY() + 0.35, part.getZ());
         ItemStack tool = SpotHints.carried(t -> t.is(Items.SHEARS) || t.is(ItemTags.SWORDS) || t.is(ItemTags.AXES));
         s.tool = tool.isEmpty() ? SHEARS : tool;
-        s.strikes = FeelerRules.FEELERS * (s.tool.is(Items.SHEARS) ? 1 : NestDrag.blows(Blows.full(player, s.tool), FeelerRules.LIFE));
+        s.strikes = FeelerRules.FEELERS * NestDrag.blows(Blows.full(player, s.tool, FeelerRules.LIFE, FeelerRules.HAND,
+                FeelerRules.SHEARS), FeelerRules.LIFE);
         s.done = through / (double) (FeelerRules.FEELERS * NestDrag.THROUGH);
     }
 
