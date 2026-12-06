@@ -48,6 +48,18 @@ public final class DepthBar {
     public static final double SPARE = 1.6;
     /** Let go, it wavers this long (seconds) before it comes out again. */
     public static final double WAVER = DepthOil.Recoil.WAVER;
+    /**
+     * In a loop (its side way comes back into the way a few cells on) it stops this many cells short of where the loop
+     * comes back, and the world walls that mouth up ({@link #walled}): filled to it, it lay beside the way there, black,
+     * shutting nothing (the owner, 2026-12-06: «когда по ровному туннелю плывешь, а сбоку просто черные блоки
+     * мазутные какие-то»). Two, so the wall is no cell of its own side and no stain of it reaches the wall.
+     */
+    public static final int LOOP_SHORT = 2;
+
+    /** The cell that walls up the far mouth of a barred loop (its side way's last, by the way), or null for a fork. */
+    public static int[] walled(DepthTunnels.Crossing crossing) {
+        return crossing.loop() ? crossing.side().get(crossing.side().size() - 1) : null;
+    }
 
     private final DepthTunnels.Crossing crossing;
     private final List<long[]> line = new ArrayList<>();
@@ -77,7 +89,7 @@ public final class DepthBar {
         face = DepthTunnels.key(f[0], f[1], f[2]);
         add(way.get(j), 0.5);
         List<int[]> side = crossing.side();
-        for (int i = 0; i < side.size(); i++) {
+        for (int i = 0; i < side.size() - (crossing.loop() ? LOOP_SHORT : 0); i++) {
             add(side.get(i), -0.5 - i);
         }
     }

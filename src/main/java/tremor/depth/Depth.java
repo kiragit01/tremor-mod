@@ -1903,7 +1903,22 @@ public final class Depth {
         // (the owner, 2026-12-06: «мазут который просто на стене рядом стоит не перекрывая путь, оно выглядит как баг,
         // если это намерено, то наверное убирай»). A notch a cell deep needs no ink to be told from the way.
         for (DepthTunnels.Crossing c : e.tunnels().barred(e.act)) {
-            if (c.loop()) {
+            int[] w = tremor.core.depth.DepthBar.walled(c);
+            if (w != null) {
+                // A barred loop: where it comes back into the way it is walled up with the rock beside it, its oil two
+                // cells short of the wall (DepthBar.LOOP_SHORT), so no black lies there beside the way.
+                BlockState rock = Blocks.DEEPSLATE.defaultBlockState();
+                for (int[] d : DepthTunnels.NEIGHBOURS) {
+                    BlockState beside = level.getBlockState(e.cell(w[0] + d[0], w[1] + d[1], w[2] + d[2]));
+                    if (e.tunnels().kind(w[0] + d[0], w[1] + d[1], w[2] + d[2]) == DepthTunnels.ROCK && beside.isSolid()
+                            && !beside.is(tremor.block.TremorBlocks.OIL_MASS.get())) {
+                        rock = beside;
+                        break;
+                    }
+                }
+                BlockPos pos = e.cell(w[0], w[1], w[2]);
+                place(level, pos, rock);
+                e.built.add(pos);
                 continue;
             }
             for (int n = 0; n < Math.min(2, c.side().size()); n++) {

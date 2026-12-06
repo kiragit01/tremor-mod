@@ -1,0 +1,175 @@
+# depthmeet: what is black beside the way along a run's straight stretches (the owner, 2026-12-06: «я про мазут, когда
+# по ровному туннелю плывешь, а сбоку просто черные блоки мазутные какие-то»), from the player's eyes. Seed 6, not a
+# first trial (the ultraviolet once used first, as in the owner's own runs: the seed's tunnels as they always were; its
+# tunnels along yaw -90, +a to the right): crossings at 54 and 92 (bends, the way turning, the wrong way straight on: no
+# oil on Normal, an oil each on Hard), 132 (a fork on a straight stretch, an oil on both) and 151 (a loop on the left of
+# a straight stretch, 147 to 165, an oil on Normal, coming back into the way at 155). Normal, the pursuer held at the hole:
+#   l   the loop's straight stretch past its crossing: the loop's far mouth at 155 on the left, swum by and looked into
+#   b   the bend at 54 and the bend at 92 from the straight before each: the wrong way straight on at the end
+#   f   the fork at 132 on its straight stretch: its oil out, lit back, swum by (its notch on the side)
+# Hard, the pursuer let go, the tunnels' pilot swimming the whole run (/tremor depth pilot, the lamps in hand):
+#   h   a frame every half second
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depthmeet-sides.txt -Ptremor_autotest_timeout=1500
+render 8
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd tremor depth quiet off
+cmd effect give @s minecraft:resistance infinite 2 true
+hud on
+cmd difficulty normal
+config difficulty NORMAL
+log --- the ultraviolet used once, so the runs are not a first trial
+cmd tremor depth tunnels 6
+waitfor 300 depth: ROUTE
+waitchunks
+wait 10
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+cmd tremor depth way 13
+wait 10
+press attack
+wait 10
+release
+cmd tremor depth leave
+wait 60
+cmd tremor depth hold
+log --- l: the loop's straight stretch, its far mouth at 155 on the left
+cmd tremor depth tunnels 6
+waitfor 300 depth: ROUTE
+waitchunks
+wait 10
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth breathe 300
+cmd tremor depth way 153
+wait 20
+# once more: once in a while the first comes before the play is under way
+cmd tremor depth way 153
+look -90 0
+wait 40
+every 2 l_
+wait 10
+press forward
+wait 8
+release
+look -100 0
+wait 1
+look -112 0
+wait 1
+look -124 2
+wait 6
+press forward
+wait 6
+release
+look -140 4
+wait 1
+look -158 6
+wait 1
+look -175 8
+wait 25
+look -160 6
+wait 1
+look -130 3
+wait 1
+look -100 0
+wait 1
+look -90 0
+press forward
+wait 12
+release
+look -60 0
+wait 1
+look -20 0
+wait 1
+look 20 0
+wait 1
+look 60 0
+wait 1
+look 90 0
+wait 25
+every 0 -
+cmd tremor depth leave
+wait 60
+log --- b: the bends at 54 and 92, the wrong way straight on
+cmd tremor depth tunnels 6
+waitfor 300 depth: ROUTE
+waitchunks
+wait 10
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth breathe 300
+cmd tremor depth way 47
+wait 20
+# once more: once in a while the first comes before the play is under way
+cmd tremor depth way 47
+look -90 0
+wait 40
+every 2 b_
+press forward
+wait 30
+release
+wait 15
+every 0 -
+cmd tremor depth way 86
+look -90 0
+wait 40
+every 2 b_
+press forward
+wait 30
+release
+wait 15
+every 0 -
+cmd tremor depth leave
+wait 60
+log --- f: the fork at 132 on its straight stretch
+cmd tremor depth tunnels 6
+waitfor 300 depth: ROUTE
+waitchunks
+wait 10
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth breathe 300
+cmd tremor depth way 123
+wait 20
+# once more: once in a while the first comes before the play is under way
+cmd tremor depth way 123
+look -90 0
+wait 40
+every 2 f_
+press forward
+wait 10
+release
+press attack
+wait 40
+press forward+attack
+wait 30
+release
+press forward
+wait 10
+release
+wait 20
+every 0 -
+cmd tremor depth leave
+wait 60
+cmd tremor depth hold
+log --- h: a whole run on Hard by the pilot
+cmd difficulty hard
+config difficulty HARD
+cmd tremor depth tunnels 6
+waitfor 300 depth: ROUTE
+waitchunks
+wait 10
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth way 1
+wait 5
+cmd tremor depth pilot
+every 10 h_
+waitfor 6000 depth: (OUT|CAUGHT)|drowned|died
+every 0 -
+cmd tremor depth leave
+wait 60
+cmd tremor depth pilot
+quit
