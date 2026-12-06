@@ -344,6 +344,11 @@ public final class ProbeTool {
                 if (what.equals("skip-press")) { // the Depth's first frame skipped as if its key were held through
                     return tremor.client.depth.SkipButton.press();
                 }
+                if (what.startsWith("maw-")) { // the Depth creature's maw at a size, or none (0), for a bench: works while still
+                    double size = Double.parseDouble(what.substring("maw-".length()));
+                    tremor.core.depth.DepthFilm.maw = size <= 0 ? 0 : Math.max(1, Math.min(3, size));
+                    return "probe: the Depth's maw drawn " + tremor.core.depth.DepthFilm.maw + " times its old opening";
+                }
                 if (what.startsWith("skip-")) { // the skip button held still at a fill, for stills
                     return tremor.client.depth.SkipButton.dev(what.substring("skip-".length()));
                 }

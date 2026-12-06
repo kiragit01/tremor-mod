@@ -60,7 +60,8 @@ public final class DepthRenderer {
     static double camX, camY, camZ, cu, cv, cw;
     /** The eyes of the player the scene is played round (Subject), in the world and in the body's axes. */
     static double eyeX, eyeY, eyeZ, su, sv, sw;
-    private static int copies, vertices;
+    /** This frame's copies and vertices; the eye's, teeth's and whirl's cubes add theirs too ({@link DepthEyes#cube}). */
+    static int copies, vertices;
     private static List<VertexList> pool;
     /** Each face's unit step in the body's (u, v, w), by the open bits' order (as {@link DepthBody}'s). */
     private static final int[][] STEP = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {1, 0, 0}, {-1, 0, 0}};
@@ -255,6 +256,9 @@ public final class DepthRenderer {
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         Turned out = turned(rehearsing ? NOWHERE : buffers.getBuffer(RenderType.solid()));
         boolean shrinking = false;
+        big = Math.max(1, Math.min(3, DepthFilm.maw));
+        mawRadius = MAW_RADIUS * big;
+        mawRings = (int) Math.round(MAW_DEEP * big);
         double mawOpen = maw(partialTick);
         // While it shuts over a caught player the hole and the throat keep the widest the maw has been, and only the
         // teeth draw in: a narrowing throat closed its walls on the player inside it, and skin coming back at the
@@ -434,16 +438,19 @@ public final class DepthRenderer {
         DepthEyes.solid(out, t);
         mark = part("eye blocks", mark);
         double tip = Math.sqrt(cu * cu + cv * cv + cw * cw);
-        if (hole > 0 && tip < vis + 20) {
+        int mawVertices = vertices;
+        if (hole > 0 && tip < vis + 8 + mawRadius && DepthFilm.maw > 0 && mawSeen()) {
             // The maw goes into the fog with the hide round it, as far off as its tip is: drawn as it was out to 20
             // blocks past the edge, it came at once before its head did (and on LOW hung in the water without it).
-            double deep = deeper(tip, cu * f[1] - cv * up[1] - cw * side[1], MAW_RADIUS);
+            double deep = deeper(tip, cu * f[1] - cv * up[1] - cw * side[1], mawRadius);
             out.shrink(0, 0, 0, deep);
             // Black within a few blocks: a lit funnel of blocks one could name read as cheap.
             mawInside(out, hole, true);
+            mark = part("maw throat", mark); // the maw's time by its pieces, for a bench
             // Inside the teeth the whirl turns in the throat as wide as the hole, so it goes on while the teeth alone
             // draw in behind a caught player.
             maelstrom(out, hole, DepthClient.chaseTime(partialTick));
+            mark = part("maw whirl", mark);
             if (DepthClient.lungeMaw(partialTick) >= 0) {
                 // Rising from below: the teeth alone drawn with the fog held back, so the ring is seen coming.
                 buffers.endBatch(RenderType.solid());
@@ -456,7 +463,11 @@ public final class DepthRenderer {
             }
             out.shrink(0, 0, 0, 1);
         }
-        mark = part("maw", mark);
+        mark = part("maw teeth", mark);
+        if (!rehearsing) {
+            // The maw's quads in a frame, as a "part" of a bench's breakdown (it prints thousands of them).
+            RenderStats.part("maw quads (thousands)", (vertices - mawVertices) / 4 * 1000L);
+        }
         if (rehearsing) {
             DepthEyes.texels(t);
             return mark;
@@ -924,6 +935,37 @@ public final class DepthRenderer {
         return hidden | DepthUnseen.away(x, y, z);
     }
 
+    /** The faces of a cube by its own axes x, y and z, by the directions' bits ({@link DepthUnseen#away}): + and -. */
+    private static final int[] PLUS = {32, 2, 8}, MINUS = {16, 1, 4};
+
+    /**
+     * For a cube {@code size} of a block across, its middle at {@code (x, y, z)} from the camera (as copies are given)
+     * and turned by {@code spin} (rows; null: square): -1 if it lies wholly out of view, else its faces turned away
+     * from the camera (by its own axes, turned as it is), which the game would throw away itself once drawn. So
+     * nothing seen changes: the maw's teeth and whirl, thousands of cubes, were drawn whole wherever they were.
+     */
+    static int cubeHidden(double x, double y, double z, double size, double[][] spin) {
+        if (asBefore) {
+            return 0;
+        }
+        double half = size / 2;
+        if (DepthUnseen.outside(sides, x, y, z, half * 1.733 + 0.5)) {
+            return -1;
+        }
+        int hidden = 0;
+        for (int a = 0; a < 3; a++) {
+            // The middle's reach from the camera along the cube's own axis a (a column of its turning).
+            double along = spin == null ? (a == 0 ? x : a == 1 ? y : z) : spin[0][a] * x + spin[1][a] * y + spin[2][a] * z;
+            if (along + half > DepthUnseen.BEHIND) {
+                hidden |= PLUS[a];
+            }
+            if (half - along > DepthUnseen.BEHIND) {
+                hidden |= MINUS[a];
+            }
+        }
+        return hidden;
+    }
+
     /** One copy, its middle at {@code (x, y, z) + 0.5} from the camera, at the light there (at least {@code minBlock}). */
     private static void emit(VertexConsumer out, VertexList mesh, double x, double y, double z, int hidden, int minBlock) {
         emit(out, mesh, x, y, z, hidden, minBlock, 1);
@@ -992,6 +1034,14 @@ public final class DepthRenderer {
     /** The maw: its radius when wide open, how deep its throat goes (blocks), and the pale blocks of its teeth. */
     private static final double MAW_RADIUS = 12;
     private static final int MAW_DEEP = 12;
+    /**
+     * This frame's maw, {@link DepthFilm#maw} times the old one ({@code big}): its radius, and as many more rings in its
+     * throat, so they still overlap as they did (no water between them); the throat as deep as it was (made as much
+     * deeper, its far end lay past the fog with the player near, and the hole showed the water). The teeth's rows,
+     * fangs and working and the whirl's count grow with it; every piece stays a whole block (proto/bigmaw's mock).
+     */
+    private static double big = 1, mawRadius = MAW_RADIUS;
+    private static int mawRings = MAW_DEEP;
     /** The teeth are never darker than this block light: pale, they ring the hole even beyond the beam. */
     private static final int TEETH_LIGHT = 8;
     private static List<VertexList> teethMeshes;
@@ -1018,9 +1068,38 @@ public final class DepthRenderer {
         return Double.isNaN(mawSince) ? 0 : DepthChase.maw(c - mawSince);
     }
 
+    /**
+     * Whether anything of the maw can be seen this frame: not when all of it (its teeth, throat and whirl, within a
+     * ball round its middle) lies out of view, as it does behind a swimmer fleeing it, nor when the camera is beside
+     * the head behind its brow, which hides the maw from there (the head's blunt front is convex: what is behind the
+     * brow's slope at the maw's widest, toward the camera, is behind all of it). Everything of the maw was worked out
+     * and drawn wherever the camera looked.
+     */
+    private static boolean mawSeen() {
+        if (asBefore) {
+            return true;
+        }
+        // Across: the whirl's blocks are torn from the throat's wall up to a quarter past the rim's widest (1.19 of
+        // the radius), and the teeth's rows reach out some way past it; along: the fangs' tips to the throat's back.
+        double across = 1.5 * mawRadius + 3, mid = 5.5, along = 7 + 4 * big;
+        if (DepthUnseen.outside(sides, cu - mid, -cv, -cw, Math.sqrt(across * across + along * along))) {
+            return false;
+        }
+        double off = Math.hypot(cv, cw);
+        if (off <= across) {
+            return true;
+        }
+        // The brow's slope at the maw's widest, and how far the camera is behind its line there (its teeth stand out
+        // in front of the brow by at most this much).
+        double a = Math.min(0.99, across / DepthBody.RADIUS);
+        double slope = DepthBody.HEAD * a / DepthBody.RADIUS / Math.sqrt(1 - a * a);
+        double behind = cu - (front(across) + slope * (off - across));
+        return behind < (3 * big + 2) * Math.sqrt(1 + slope * slope);
+    }
+
     /** The maw's rim's radius round the head's axis at the angle {@code theta}: uneven, never a circle. */
     private static double rim(double theta, double open) {
-        return MAW_RADIUS * open * (1 + 0.12 * Math.sin(3 * theta + 1) + 0.07 * Math.sin(7 * theta + 2.3));
+        return mawRadius * open * (1 + 0.12 * Math.sin(3 * theta + 1) + 0.07 * Math.sin(7 * theta + 2.3));
     }
 
     /** Whether {@code (v, w)} across the head lies within the maw's rim grown by {@code grow}. */
@@ -1041,19 +1120,22 @@ public final class DepthRenderer {
      * back), so the hole is darker than the skin round it and black in its depth.
      */
     private static void mawInside(VertexConsumer out, double open, boolean black) {
-        for (int d = 0; d <= MAW_DEEP; d++) {
-            double narrow = 1 - 0.75 * d / MAW_DEEP;
-            double most = MAW_RADIUS * open * 1.2 * narrow + 0.5;
+        for (int d = 0; d <= mawRings; d++) {
+            double deep = (double) d * MAW_DEEP / mawRings, narrow = 1 - 0.75 * d / mawRings;
+            double most = mawRadius * open * 1.2 * narrow + 0.5;
             int n = Math.max(8, (int) Math.ceil(2 * Math.PI * most));
             for (int a = 0; a < n; a++) {
                 double theta = 2 * Math.PI * a / n, r = rim(theta, open) * narrow + 0.5;
-                double u = front(r) + d, v = r * Math.sin(theta), w = r * Math.cos(theta);
+                double u = front(r) + deep, v = r * Math.sin(theta), w = r * Math.cos(theta);
+                if (!asBefore && DepthUnseen.outside(sides, cu - u, v - cv, w - cw, DepthUnseen.OUT)) {
+                    continue; // as emit would find, before its block is chosen
+                }
                 // The maelstrom's funnel goes black within a few blocks: everything drawn down it is lost in the dark.
-                double dim = black ? 0.6 * Math.max(0, 1 - d / 3.0) : 0.85 - 0.7 * d / MAW_DEEP;
+                double dim = black ? 0.6 * Math.max(0, 1 - deep / 3.0) : 0.85 - 0.7 * deep / MAW_DEEP;
                 emit(out, skin(d, a, 900), cu - u - 0.5, v - cv - 0.5, w - cw - 0.5, 0, 0, dim);
             }
         }
-        double back = MAW_RADIUS * open * (1 - 0.75) + 0.5;
+        double back = mawRadius * open * (1 - 0.75) + 0.5;
         for (int a = (int) -Math.ceil(back); a <= back; a++) {
             for (int b = (int) -Math.ceil(back); b <= back; b++) {
                 double v = a + 0.5, w = b + 0.5;
@@ -1074,32 +1156,41 @@ public final class DepthRenderer {
     private static void teeth(VertexConsumer out, double open, double widest, double t) {
         for (int row = 0; row < 3; row++) {
             double turn = (row % 2 == 0 ? 1 : -1) * 0.025 * t + 0.12 * Math.sin(t * 0.31 + row * 1.9);
-            double work = (row == 0 ? 0.4 : 0.25) * Math.sin(t * 0.9 + row * 2.1);
-            // As many teeth as round the widest it has been: drawing in, none comes or goes.
-            double ring = MAW_RADIUS * widest + 0.4 + row * 1.3;
+            double work = big * (row == 0 ? 0.4 : 0.25) * Math.sin(t * 0.9 + row * 2.1);
+            // As many teeth as round the widest it has been: drawing in, none comes or goes. A bigger maw: the rows as
+            // much farther apart, the fangs as much longer (more blocks each) and as many more round, the blocks whole.
+            double ring = mawRadius * widest + 0.4 + row * 1.3 * big;
             int n = Math.max(6, (int) (2 * Math.PI * ring / 1.7));
             for (int k = 0; k < n; k++) {
                 double theta = 2 * Math.PI * (k + 0.6 * (unit(row, k, 0, 7) - 0.5)) / n + turn;
-                double base = rim(theta, open) + 0.4 + row * 1.3;
+                double base = rim(theta, open) + 0.4 + row * 1.3 * big, root = front(base);
+                double sin = Math.sin(theta), cos = Math.cos(theta);
                 // The inner row's fangs reach far in, so the maw shows as teeth even from within the beam's reach.
-                int length = row == 0 ? 2 + (int) (unit(row, k, 0, 8) * 5) : 1 + (int) (unit(row, k, 0, 8) * (3 - row));
+                int length = (int) Math.round(big * (row == 0 ? 2 + (int) (unit(row, k, 0, 8) * 5)
+                        : 1 + (int) (unit(row, k, 0, 8) * (3 - row))));
                 for (int m = 0; m < length; m++) {
                     double r = Math.max(0, base - m * 0.9 - work);
-                    double u = front(base) - 0.6 - m * 0.35 + (1 - open) * 3;
-                    double v = r * Math.sin(theta), w = r * Math.cos(theta);
+                    double u = root - 0.6 - m * 0.35 + (1 - open) * 3 * big;
+                    // A tooth wholly out of view is not worked out (its set off the line is a quarter block at most).
+                    if (!asBefore && DepthUnseen.outside(sides, cu - u, r * sin - cv, r * cos - cw, 1.8)) {
+                        continue;
+                    }
                     VertexList mesh = teethMeshes.get((int) (unit(row, k, m, 9) * teethMeshes.size()));
                     // Ragged in size (whole texels, 12 to 16 of a block's 16) and in set (a little off the line,
                     // each tilted its own way), so no ring of even cubes.
                     double size = (12 + (int) (unit(row, k, m, 10) * 5)) / 16.0;
                     double jr = 0.5 * (unit(row, k, m, 11) - 0.5), ju = 0.5 * (unit(row, k, m, 12) - 0.5);
-                    double[] p = {u + ju, (r + jr) * Math.sin(theta), (r + jr) * Math.cos(theta)};
-                    DepthEyes.cube(out, mesh, p, size, 1, tilt(row * 4099 + k * 31 + m), p, TEETH_LIGHT);
+                    DepthEyes.cube(out, mesh, u + ju, (r + jr) * sin, (r + jr) * cos, size, 1,
+                            tilt(row * 4099 + k * 31 + m), TEETH_LIGHT);
                 }
             }
         }
     }
 
-    /** A tooth's own fixed tilt: up to 18 degrees about an axis hashed from {@code n}. */
+    /** The tilt {@link #tilt} hands out: worked out anew for each tooth in turn, made once. */
+    private static final double[][] TILT = new double[3][3];
+
+    /** A tooth's own fixed tilt: up to 18 degrees about an axis hashed from {@code n} (into {@link #TILT}). */
     private static double[][] tilt(int n) {
         double ax = unit(n, 1, 0, 13) - 0.5, ay = unit(n, 2, 0, 13) - 0.5, az = unit(n, 3, 0, 13) - 0.5;
         double l = Math.max(1e-6, Math.sqrt(ax * ax + ay * ay + az * az)), a = Math.toRadians(18) * unit(n, 4, 0, 13);
@@ -1107,9 +1198,17 @@ public final class DepthRenderer {
         ay /= l;
         az /= l;
         double c = Math.cos(a), s = Math.sin(a), t = 1 - c;
-        return new double[][]{{t * ax * ax + c, t * ax * ay - s * az, t * ax * az + s * ay},
-                {t * ax * ay + s * az, t * ay * ay + c, t * ay * az - s * ax},
-                {t * ax * az - s * ay, t * ay * az + s * ax, t * az * az + c}};
+        double[][] m = TILT;
+        m[0][0] = t * ax * ax + c;
+        m[0][1] = t * ax * ay - s * az;
+        m[0][2] = t * ax * az + s * ay;
+        m[1][0] = t * ax * ay + s * az;
+        m[1][1] = t * ay * ay + c;
+        m[1][2] = t * ay * az - s * ax;
+        m[2][0] = t * ax * az - s * ay;
+        m[2][1] = t * ay * az + s * ax;
+        m[2][2] = t * az * az + c;
+        return m;
     }
 
     /** The maw as a maelstrom ({@code /tremor depth maw maelstrom}) instead of teeth, and how many blocks it draws in. */
@@ -1134,14 +1233,15 @@ public final class DepthRenderer {
         double pace = 0.25 + 1.25 * near * near;
         whirlClock += dt * pace;
         if (whirlTumbles == null) {
-            whirlTumbles = new tremor.core.depth.Tumble[WHIRL];
-            for (int n = 0; n < WHIRL; n++) {
+            // As many as the biggest maw takes (3 times as wide: 9 times the blocks, as thick as at 1).
+            whirlTumbles = new tremor.core.depth.Tumble[WHIRL * 9];
+            for (int n = 0; n < whirlTumbles.length; n++) {
                 whirlTumbles[n] = new tremor.core.depth.Tumble(n * 11 + 2003, 0.3, 3.5);
             }
         }
         List<VertexList> world = DeformationRenderer.chaosPool(level);
         // Fewer blocks in the whirl on the lower qualities, each going its own way as on HIGH.
-        for (int n = 0, whirl = tremor.config.TremorConfig.CLIENT.pieces(WHIRL); n < whirl; n++) {
+        for (int n = 0, whirl = tremor.config.TremorConfig.CLIENT.pieces((int) Math.round(WHIRL * big * big)); n < whirl; n++) {
             whirlTumbles[n].advance(chase, dt * (0.4 + near));
             double f = whirlClock * (0.08 + 0.07 * unit(n, 0, 0, 40)) + unit(n, 0, 0, 41);
             int pass = (int) Math.floor(f), h = n * 1009 + pass;
@@ -1165,8 +1265,8 @@ public final class DepthRenderer {
                     : world.get((int) (unit(h, 1, 0, 48) * world.size()));
             // Never darker than the teeth's faint light, as they are: the whirl shows from afar beyond the beam, and
             // its own darkening toward the middle takes it into the black.
-            double[] p = {u, r * Math.sin(theta), r * Math.cos(theta)};
-            DepthEyes.cube(out, mesh, p, size, Math.pow(1 - life, 1.4), whirlTumbles[n].matrix(), p, TEETH_LIGHT);
+            DepthEyes.cube(out, mesh, u, r * Math.sin(theta), r * Math.cos(theta), size, Math.pow(1 - life, 1.4),
+                    whirlTumbles[n].matrix(), TEETH_LIGHT);
         }
     }
 

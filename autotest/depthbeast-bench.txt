@@ -1,0 +1,128 @@
+# What the Depth creature's maw costs to draw (the owner, 2026-12-06: the maw twice as wide as the creature's own, «если
+# сильная нагрузка будет» a setting): frozen moments of the chase (seed 7, creative, the player still at the route's
+# start, looking at the head's tip), each benched with no maw drawn (probe maw-0), the old maw (maw-1) and the maw
+# twice as wide (maw-2); the frame is the same in all three but for the maw (still). Parts: the maw's own time
+# (throat, whirl, teeth) and its quads. A run alone in the client queue (mc-client.sh exclusive). Each moment's maw-2 is
+# shot again drawn whole (whole on: every copy and face, as before what the camera cannot see was left out), for the two
+# pictures to be compared: they must be the same.
+#   cNNN  NNN ticks after it set off: c110 the maw out of the dark, c140 nearer, c170 near, c200 the throat about
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depthbeast-bench.txt -Ptremor_autotest_timeout=1200 [-Ptremor_shaders=true]
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty peaceful
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode creative
+cmd effect clear @s
+cmd clear @s
+cmd tremor depth autopilot off
+cmd tremor depth film pops off
+config client:render.quality HIGH
+hud off
+cmd tremor depth seed 7
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd item replace entity @s weapon.offhand with tremor:lamp
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd tremor depth breathe 600
+wait 200
+lookat 4.2 110.9 15.0
+cmd tremor depth chase 0.00
+wait 109
+lookat depth
+wait 1
+still on
+wait 5
+probe maw-0
+wait 3
+bench c110-0 80
+probe maw-1
+wait 3
+screenshot c110_1
+bench c110-1 80
+probe maw-2
+wait 3
+screenshot c110_2
+bench c110-2 80
+whole on
+wait 3
+screenshot c110_2w
+whole off
+probe maw-1
+still off
+wait 29
+lookat depth
+wait 1
+still on
+wait 5
+probe maw-0
+wait 3
+bench c140-0 80
+probe maw-1
+wait 3
+screenshot c140_1
+bench c140-1 80
+probe maw-2
+wait 3
+screenshot c140_2
+bench c140-2 80
+whole on
+wait 3
+screenshot c140_2w
+whole off
+probe maw-1
+still off
+wait 29
+lookat depth
+wait 1
+still on
+wait 5
+probe maw-0
+wait 3
+bench c170-0 80
+probe maw-1
+wait 3
+screenshot c170_1
+bench c170-1 80
+probe maw-2
+wait 3
+screenshot c170_2
+bench c170-2 80
+whole on
+wait 3
+screenshot c170_2w
+whole off
+probe maw-1
+still off
+wait 29
+lookat depth
+wait 1
+still on
+wait 5
+probe maw-0
+wait 3
+bench c200-0 80
+probe maw-1
+wait 3
+screenshot c200_1
+bench c200-1 80
+probe maw-2
+wait 3
+screenshot c200_2
+bench c200-2 80
+whole on
+wait 3
+screenshot c200_2w
+whole off
+probe maw-1
+still off
+wait 20
+cmd tremor depth leave
+wait 60
+quit

@@ -34,6 +34,11 @@ public final class DepthFilm {
      */
     public static volatile long clock = -1;
     public static volatile boolean snow = true;
+    /**
+     * How many times its old opening the creature's maw is drawn, 1 to 3 (a script's {@code probe maw-<size>}, for a
+     * bench); 0 draws no maw at all, for a bench's measure of what the maw costs.
+     */
+    public static volatile double maw = 1;
 
     private DepthFilm() {
     }

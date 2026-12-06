@@ -359,17 +359,36 @@ final class VertexList implements VertexConsumer {
 
     /** {@link #emitShaded} at the light {@code light} (packed) instead of the light it was baked with. */
     int emitLitGrown(VertexConsumer out, float dx, float dy, float dz, float grow, int light, float shade) {
+        return emitLitGrown(out, dx, dy, dz, grow, 0, light, shade);
+    }
+
+    /**
+     * {@link #emitLitGrown(VertexConsumer, float, float, float, float, int, float)} but for the quads on a face of the
+     * voxel whose bit is set in {@code hidden} (by {@link Direction} ordinal); returns how many vertices it emitted.
+     */
+    int emitLitGrown(VertexConsumer out, float dx, float dy, float dz, float grow, int hidden, int light, float shade) {
+        byte[] face = hidden == 0 ? null : faces();
         float[] d = data;
         float s = 1 + 2 * grow, c = 0.5f - 0.5f * s;
         dx += c;
         dy += c;
         dz += c;
-        for (int i = 0, o = 0; i < size; i++, o += STRIDE) {
-            out.addVertex(d[o] * s + dx, d[o + 1] * s + dy, d[o + 2] * s + dz,
-                    tint(scale(Float.floatToRawIntBits(d[o + 8]), shade)), d[o + 3], d[o + 4], OverlayTexture.NO_OVERLAY,
-                    light, d[o + 5], d[o + 6], d[o + 7]);
+        int emitted = 0;
+        for (int q = 0; q + 4 <= size; q += 4) {
+            if (face != null) {
+                int f = face[q >> 2];
+                if (f >= 0 && (hidden >> f & 1) != 0) {
+                    continue;
+                }
+            }
+            for (int i = q, o = q * STRIDE; i < q + 4; i++, o += STRIDE) {
+                out.addVertex(d[o] * s + dx, d[o + 1] * s + dy, d[o + 2] * s + dz,
+                        tint(scale(Float.floatToRawIntBits(d[o + 8]), shade)), d[o + 3], d[o + 4], OverlayTexture.NO_OVERLAY,
+                        light, d[o + 5], d[o + 6], d[o + 7]);
+            }
+            emitted += 4;
         }
-        return size;
+        return emitted;
     }
 
     /** An ARGB colour with red, green and blue times {@code factor} (clamped), alpha kept. */
