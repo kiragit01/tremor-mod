@@ -83,8 +83,7 @@ public final class PartHints {
             s.point(x / n + 0.5, y / n + 0.5, z / n + 0.5);
         }
         s.icon = SpotHints.Icon.KEY;
-        String name = Minecraft.getInstance().options.keyShift.getTranslatedKeyMessage().getString();
-        s.key = name.substring(name.lastIndexOf(' ') + 1); // its last word: "Left Shift" is Shift
+        s.key = SpotHints.keyName(Minecraft.getInstance().options.keyShift);
         s.done = part.openTicks(now) > 0 ? 1 : 0;
     }
 

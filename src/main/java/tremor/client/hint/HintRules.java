@@ -22,4 +22,22 @@ final class HintRules {
         }
         return idle >= 0 && now - Math.max(metAt, movedAt) >= idle ? "nothing done a while" : null;
     }
+
+    /**
+     * The name of the key {@code id} ({@code key.keyboard.left.shift}, {@code key.keyboard.c}, {@code key.mouse.4}) as
+     * keyboards print it, in any language: a letter or a digit as it is, a named key by its English word (Shift, Ctrl,
+     * Alt, Tab...), its side left out; a mouse button as the game names it ({@code translated}). The game's own names are
+     * of the player's language and the Russian puts the side last, «Shift слева»: its last word, «слева», showed.
+     */
+    static String keyName(String id, String translated) {
+        String prefix = "key.keyboard.";
+        if (!id.startsWith(prefix)) {
+            return translated;
+        }
+        String name = id.substring(prefix.length()).replace("left.", "").replace("right.", "").replace('.', ' ');
+        if (name.equals("control")) {
+            return "Ctrl";
+        }
+        return name.isEmpty() ? translated : Character.toUpperCase(name.charAt(0)) + name.substring(1);
+    }
 }

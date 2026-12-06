@@ -629,6 +629,11 @@ public final class SpotHints {
 
     // ---- small things ----
 
+    /** The name of {@code mapping}'s key as keyboards print it, in any language ({@link HintRules#keyName}). */
+    public static String keyName(net.minecraft.client.KeyMapping mapping) {
+        return HintRules.keyName(mapping.getKey().getName(), mapping.getTranslatedKeyMessage().getString());
+    }
+
     /**
      * The fitting thing {@code fits} nearest the hand: held, else the hotbar's nearest the slot held, else anywhere
      * carried, else the off hand; or empty.
