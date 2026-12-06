@@ -35,7 +35,8 @@ public final class TremorNetwork {
     // 76 on proto/fixnests: a nest's flinch, the one it held just cut free (nest_heart); when it last squeezed the
     // body it hangs (nest)
     // 76 on proto/depthmeet: whether a Depth run is its player's first trial (TremorDepthPayload.first)
-    // 77: proto/fixnests' 76 and proto/depthmeet's 76 together (the test build proto/alltest)    private static final String PROTOCOL = "77";
+    // 77: proto/fixnests' 76 and proto/depthmeet's 76 together (the test build proto/alltest)
+    private static final String PROTOCOL = "77";
 
     private TremorNetwork() {
     }
