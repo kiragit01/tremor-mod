@@ -199,8 +199,11 @@ public final class Depth {
         tremor.core.depth.DepthHunt hunt;
         /** Game tick each shelter was eaten at, by its number; -1: not yet. */
         final long[] eaten = new long[DepthRoute.SHELTERS + 1];
-        /** Whether the player was a little past the creature's teeth last tick, not yet caught (a film's status). */
-        boolean pastTeeth;
+        /**
+         * Whether the player was a little past the creature's teeth last tick, not yet caught, and whether it was at rest
+         * at the mouth of the shelter they breathe in (a film's statuses).
+         */
+        boolean pastTeeth, atMouth;
         /** For the report: the least and the summed distance behind while the player swam, and over how many ticks. */
         double least = Double.MAX_VALUE, sumBehind;
         int swum, lastShelter;
@@ -1373,16 +1376,16 @@ public final class Depth {
         long now = level.getGameTime();
         Vec3 c = player.position().add(0, player.getBbHeight() / 2, 0);
         var tuning = tremor.core.chase.ChasePace.of(tremor.config.Difficulty.current().gameLevel(level.getDifficulty().getId()));
-        // The grace runs only while they breathe (their head in the pocket's air) and it is near enough to be seen
-        // coming, not while it is still far off.
-        boolean near = e.hunt.behind(c.x, c.y, c.z) <= 2 * tremor.core.chase.ChasePace.wanted(tuning, DepthRoute.SWIM)
-                && !player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER);
+        // The grace runs only while they breathe (their head in the pocket's air) and it waits at the shelter's mouth,
+        // to be seen there, not while it is still coming.
+        boolean breathing = !player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER);
         int in = 0;
         for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
             if (e.eaten[i] < 0 && inShelter(e, player, i)) {
                 in = i;
                 e.lastShelter = Math.max(e.lastShelter, i);
-                if (near) {
+                double[] pocket = pocket(e, i);
+                if (breathing && e.hunt.atMouth(pocket[0], pocket[1], pocket[2])) {
                     e.m.sheltered[i] += 0.05;
                 }
             }
@@ -1400,6 +1403,13 @@ public final class Depth {
         double[] shelter = lurking ? pocket(e, at) : null;
         e.hunt.step(0.05, tuning, DepthRoute.SWIM, c.x, c.y, c.z, lurking ? tremor.core.depth.DepthHunt.stop(shelter[0],
                 shelter[1], shelter[2], e.route.x(at + 1) - e.route.x(at), e.route.z(at + 1) - e.route.z(at)) : null);
+        boolean mouth = lurking && e.hunt.atMouth(shelter[0], shelter[1], shelter[2]);
+        if (mouth && !e.atMouth) {
+            Tremor.LOGGER.info("depth: at the mouth of shelter {} {} s after it set off", at,
+                    String.format(java.util.Locale.ROOT, "%.1f", (now - e.chase) / 20.0));
+            status(player, "MOUTH");
+        }
+        e.atMouth = mouth;
         for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
             double[] pocket = pocket(e, i);
             if (e.eaten[i] < 0 && e.hunt.touches(pocket[0], pocket[1], pocket[2], 1.5)) {

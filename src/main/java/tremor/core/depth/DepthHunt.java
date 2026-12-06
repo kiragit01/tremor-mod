@@ -7,7 +7,7 @@ import tremor.core.chase.ChasePace;
  * (never along a fixed way), turning no faster than {@link #TURN}, so it comes on evenly and relentlessly and never
  * snaps round; its turning builds up and dies away with the weight of its size ({@link #SPIN_UP}), and once the player
  * is inside its maw's reach it does not turn after them at all ({@link #MAW_REACH}). It comes on at one pace the
- * whole way ({@link #pace}), slower than a sprint-swim, whatever the player does: while
+ * whole way ({@link #pace}), slower than a sprint-swim and faster than a plain swim, whatever the player does: while
  * they breathe in a shelter it keeps coming, so they see it near, and while the grace lasts (the caller says when, by
  * {@link #lurks}) it stops only at the shelter's mouth ({@link #STOP}); then it comes regardless.
  * <p>
@@ -48,10 +48,12 @@ public final class DepthHunt {
      * Its pace on calm, normal and hard, a share of the sprint-swim: one pace the whole way (the owner, 2026-12-06: «я
      * думал чтоб тварь в целом просто всю дорогу за тобой гналась относительно с одной и той же скоростью, чтоб пока ты
      * стоял в воздушном кармане ты видел как она тебя догоняет уже»; it kept a breath behind, slowing while the player
-     * breathed and holding off at the shelters, gliding there). Slower than the sprint-swim, so a flawless swimmer
-     * outswims it; for now the same on every difficulty.
+     * breathed and holding off at the shelters, gliding there): 2.9, 2.94 and 2.98 blocks a second. A flawless
+     * sprint-swimmer outswims it on every difficulty; one who swims without the sprint (half the pace) does not (the
+     * owner: «если медленный пловец это который плывет без ускорения то он и не должен выживать»): on calm, its legs
+     * short and its shelters many, less than this let a few of them through (on paper 3 of 200 at 0.7).
      */
-    public static final double CALM_PACE = 0.7, NORMAL_PACE = 0.7, HARD_PACE = 0.7;
+    public static final double CALM_PACE = 0.74, NORMAL_PACE = 0.75, HARD_PACE = 0.76;
     /**
      * While the grace lasts its front stops this short of the shelter (blocks from the pocket and its throat): at its
      * mouth, never on it, so the longer one breathes there, the nearer it is when they leave.
@@ -59,17 +61,18 @@ public final class DepthHunt {
     public static final double STOP = 2.5;
     /**
      * While they breathe it swings, heavily as ever, to come at the shelter along the way they will leave by: toward a
-     * point this far on past the throat's foot along the way on (blocks), so that its maw is behind them when they go.
-     * Coming at it as it came, its face lay across their way out, and a flawless swimmer leaving along the route swam
-     * across its maw into the rim.
+     * point this far on past the throat's foot along the way on (blocks), level with the foot, so that its maw is
+     * behind them when they go. Coming at it as it came, its face lay across their way out, and a flawless swimmer
+     * leaving along the route swam across its maw into the rim.
      */
     public static final double LEAD = 36;
     /**
      * The share of the difficulty's grace ({@link ChasePace.Tuning#grace}) it spares a player breathing in a shelter
-     * for, stopping at its mouth (the owner, 2026-11-29: «надо чуть меньше времени давать там сидеть»; it was the whole
-     * grace, 8, 6 and 4 seconds on easy, normal and hard), never under LEAST_GRACE seconds: the game fills the air back
-     * in 3.75, and with less on hard a flawless player was caught (the proof: 9 of 10 reached the wall). So now 6, 4.5
-     * and 4.
+     * for, waiting at its mouth ({@link #atMouth}; counted from when it was near, the grace ran out as it came up on
+     * calm and normal and it took the shelter without stopping) (the owner, 2026-11-29: «надо чуть меньше времени
+     * давать там сидеть»; it was the whole grace, 8, 6 and 4 seconds on easy, normal and hard), never under LEAST_GRACE
+     * seconds: the game fills the air back in 3.75, and with less on hard a flawless player was caught (the proof: 9 of
+     * 10 reached the wall). So now 6, 4.5 and 4.
      */
     public static final double GRACE = 0.75, LEAST_GRACE = 4;
     /** How fast its speed may change (blocks a second, each second): nothing in it starts or stops at once. */
@@ -114,7 +117,7 @@ public final class DepthHunt {
         double[] b = now.body(px, py, pz);
         double keen = keen(b);
         if (stop != null) {
-            turn(stop[0] + stop[3] * LEAD - x, 0, stop[2] + stop[4] * LEAD - z, dt, 1); // level, as it waits
+            turn(stop[0] + stop[3] * LEAD - x, stop[1] - 7 - y, stop[2] + stop[4] * LEAD - z, dt, 1);
         } else {
             turn(px - x, py - y, pz - z, dt, keen);
         }
@@ -166,6 +169,14 @@ public final class DepthHunt {
             least = Math.min(least, Math.max(0, front - b[0]));
         }
         return least;
+    }
+
+    /**
+     * Whether its front waits at the mouth of the shelter whose pocket's middle is {@code (sx, sy, sz)}, come to rest
+     * there: the grace runs only then ({@link #lurks}), so it is seen waiting, not while it is still coming.
+     */
+    public boolean atMouth(double sx, double sy, double sz) {
+        return toShelter(sx, sy, sz) < STOP + 1;
     }
 
     /** Whether it still spares a player who has breathed {@code sheltered} seconds in a shelter ({@link #GRACE}). */

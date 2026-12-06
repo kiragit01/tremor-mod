@@ -9,7 +9,8 @@ import tremor.core.chase.ChasePace;
  * The proof on paper, before the game: a simulated player swims each seed's route from shelter to shelter (under the
  * throat, up into the pocket, breathing what the next leg needs, down and on) while a {@link DepthHunt} hunts them by
  * the server's rules. A flawless player must reach the wall on every difficulty; a slow one (60% of the pace, breathing
- * twice as long) must be caught on hard. Prints the table the game's runs are checked against.
+ * twice as long) must be caught on hard, and one swimming without the sprint (vanilla's plain swim, half the pace) on
+ * every difficulty. Prints the table the game's runs are checked against.
  */
 class DepthHuntProofTest {
     private static final double DT = 0.05, VIS = 48;
@@ -92,8 +93,8 @@ class DepthHuntProofTest {
             if (hunt == null) {
                 continue;
             }
-            boolean near = hunt.behind(p[0], p[1], p[2]) <= 2 * ChasePace.wanted(tuning, DepthRoute.SWIM);
-            if (shelter > 0 && near) {
+            // The grace runs only while they breathe and it waits at the shelter's mouth.
+            if (shelter > 0 && hunt.atMouth(Math.floor(r.x(shelter)) + 1, Math.floor(r.y(shelter)) + 1, Math.floor(r.z(shelter)) + 1)) {
                 sheltered[shelter] += DT;
             }
             int zone = 0;
@@ -135,11 +136,12 @@ class DepthHuntProofTest {
         ChasePace.Tuning[] tunings = {ChasePace.EASY, ChasePace.NORMAL, ChasePace.HARD};
         int slowCaughtHard = 0;
         for (int d = 0; d < 3; d++) {
-            for (int kind = 0; kind < 3; kind++) {
+            for (int kind = 0; kind < 4; kind++) {
                 int reached = 0;
                 StringBuilder row = new StringBuilder();
                 for (long seed = 1; seed <= 10; seed++) {
-                    double[] o = kind == 0 ? run(seed, tunings[d], 1, 1) : run(seed, tunings[d], 0.6, 2, kind == 2);
+                    double[] o = kind == 0 ? run(seed, tunings[d], 1, 1) : kind == 3 ? run(seed, tunings[d], 0.5, 1)
+                            : run(seed, tunings[d], 0.6, 2, kind == 2);
                     reached += (int) o[0];
                     row.append(String.format(java.util.Locale.ROOT, " %s%.0f(%.1f/%.1f,%.0fs,air %.1f)",
                             o[0] > 0 ? "W" : o[5] == 1 ? "D" : "C", o[1], o[2], o[3], o[4], o[6]));
@@ -147,10 +149,13 @@ class DepthHuntProofTest {
                         slowCaughtHard++;
                     }
                 }
-                System.out.println("proof " + names[d] + " " + (kind == 0 ? "flawless" : kind == 1 ? "slow" : "slow, air unlimited") + ": " + reached
-                        + "/10 reached;" + row);
+                System.out.println("proof " + names[d] + " " + (kind == 0 ? "flawless" : kind == 1 ? "slow" : kind == 2
+                        ? "slow, air unlimited" : "without the sprint") + ": " + reached + "/10 reached;" + row);
                 if (kind == 0) {
                     assertTrue(reached == 10, names[d] + " flawless reached " + reached);
+                }
+                if (kind == 3) {
+                    assertTrue(reached == 0, names[d] + " without the sprint reached " + reached);
                 }
             }
         }

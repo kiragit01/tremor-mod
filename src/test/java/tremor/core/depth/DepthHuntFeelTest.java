@@ -35,6 +35,11 @@ class DepthHuntFeelTest {
     }
 
     static Feel run(long seed, ChasePace.Tuning tuning, boolean weave) {
+        return run(seed, tuning, weave, 1, 1);
+    }
+
+    /** A swimmer at {@code share} of the sprint-swim who breathes {@code breatheTimes} as long as the next leg needs. */
+    static Feel run(long seed, ChasePace.Tuning tuning, boolean weave, double share, double breatheTimes) {
         int difficulty = tuning == ChasePace.EASY ? 1 : tuning == ChasePace.NORMAL ? 2 : 3;
         DepthRoute r = DepthRoute.of(seed, 0.5, 110, 0.5, Math.toRadians(30), DepthRoute.firstLeg(difficulty, VIS - 14),
                 difficulty);
@@ -49,7 +54,7 @@ class DepthHuntFeelTest {
         way[2 * n] = new double[]{r.x(h), r.y(h), r.z(h)};
         way[2 * n + 1] = way[2 * n];
         double[] p = {r.x(0), r.y(0), r.z(0)};
-        double speed = DepthRoute.SWIM, air = 300, breathing = -1, breathAt = 0, t = 0, weaveT = 0;
+        double speed = share * DepthRoute.SWIM, air = 300, breathing = -1, breathAt = 0, t = 0, weaveT = 0;
         DepthHunt hunt = null;
         double[] sheltered = new double[n + 1];
         boolean[] eaten = new boolean[n + 1];
@@ -65,7 +70,7 @@ class DepthHuntFeelTest {
                 breathing += DT;
                 double next = dist(way[target], way[target + 1]) + dist(way[target + 1], way[Math.min(target + 2, way.length - 1)]);
                 double need = Math.min(300, next / speed * 20 + 50);
-                if (air >= need && breathing >= Math.max(0, need - breathAt) / 80) {
+                if (air >= need && breathing >= breatheTimes * Math.max(0, need - breathAt) / 80) {
                     breathing = -1;
                     target++;
                 }
@@ -107,8 +112,8 @@ class DepthHuntFeelTest {
             if (hunt == null) {
                 continue;
             }
-            boolean near = hunt.behind(p[0], p[1], p[2]) <= 2 * ChasePace.wanted(tuning, DepthRoute.SWIM);
-            if (shelter > 0 && near) {
+            // The grace runs only while they breathe and it waits at the shelter's mouth.
+            if (shelter > 0 && hunt.atMouth(Math.floor(r.x(shelter)) + 1, Math.floor(r.y(shelter)) + 1, Math.floor(r.z(shelter)) + 1)) {
                 sheltered[shelter] += DT;
             }
             int zone = 0;
@@ -193,6 +198,27 @@ class DepthHuntFeelTest {
 
     private static double dist(double[] a, double[] b) {
         return Math.sqrt(Math.pow(a[0] - b[0], 2) + Math.pow(a[1] - b[1], 2) + Math.pow(a[2] - b[2], 2));
+    }
+
+    @Test
+    void whoGetsOut() {
+        // 200 seeds each: the flawless sprint-swimmer, the weaving one, the slow one (60% of the pace, breathing twice as
+        // long) and one swimming without the sprint (vanilla's plain swim, half the pace, breathing what it needs).
+        String[] names = {"calm", "normal", "hard"};
+        ChasePace.Tuning[] tunings = {ChasePace.EASY, ChasePace.NORMAL, ChasePace.HARD};
+        for (int d = 0; d < 3; d++) {
+            int flawless = 0, weaving = 0, slow = 0, plain = 0;
+            for (long seed = 1; seed <= 200; seed++) {
+                flawless += run(seed, tunings[d], false, 1, 1).reached ? 1 : 0;
+                weaving += run(seed, tunings[d], true, 1, 1).reached ? 1 : 0;
+                slow += run(seed, tunings[d], false, 0.6, 2).reached ? 1 : 0;
+                plain += run(seed, tunings[d], false, 0.5, 1).reached ? 1 : 0;
+            }
+            System.out.println(String.format(java.util.Locale.ROOT, "out %s: flawless %d, weaving %d, slow %d,"
+                    + " without the sprint %d (of 200)", names[d], flawless, weaving, slow, plain));
+            assertEquals(200, flawless, names[d] + ": every flawless sprint-swimmer gets out");
+            assertEquals(0, plain, names[d] + ": nobody swimming without the sprint does");
+        }
     }
 
     @Test

@@ -1,0 +1,87 @@
+# A last-moment escape from just inside the Depth creature's teeth (the owner, 2026-12-06: «можно было бы даже сделать
+# чтоб игрок мог слегка за линию её зубов попадать и будро успеть выплыть из пасти»). Seed 7, Normal, creative (the
+# catch still ends the run), the route laid the way the player faces (look 160 0: toward yaw 10). Between shelters 1 and
+# 2 the player stays in its way, looking back at it; once it has them past its teeth (the status TEETH), they turn and
+# sprint-swim straight on along the route (toward yaw 166), out of its maw. Slowed to 5 ticks a second, a frame every 2
+# ticks (10 to a second of the game).
+#   teeth_  from the player's eyes
+#   tooth_  the same in the third person: from behind (F5) while it comes, from the front once they turn, so its maw
+#           stays in sight behind them
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depthbeast-teeth.txt -Ptremor_autotest_timeout=1500 [-Ptremor_shaders=true]
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty peaceful
+cmd difficulty normal
+cmd tremor difficulty normal
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode creative
+cmd effect clear @s
+cmd clear @s
+cmd tremor depth autopilot off
+cmd tremor depth film pops off
+config client:render.quality HIGH
+hud off
+
+log --- just inside its teeth, then out
+cmd tremor depth seed 7
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd item replace entity @s weapon.offhand with tremor:lamp
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd tremor depth breathe 600
+wait 200
+cmd tp @s 2.9 120.0 -45.0 0 0
+wait 20
+cmd tremor depth chase 8.00
+wait 20
+lookat depth
+cmd tick rate 5
+wait 2
+every 2 teeth_
+waitfor 1200 depth: TEETH
+look 166 0
+hold forward+sprint 80
+every 0 -
+cmd tick rate 20
+wait 20
+cmd tremor depth leave
+wait 100
+
+log --- the same in the third person
+cmd tremor depth seed 7
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd item replace entity @s weapon.offhand with tremor:lamp
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd tremor depth breathe 600
+wait 200
+cmd tp @s 2.9 120.0 -45.0 0 0
+wait 20
+cmd tremor depth chase 8.00
+wait 20
+lookat depth
+view back
+cmd tick rate 5
+wait 2
+every 2 tooth_
+waitfor 1200 depth: TEETH
+look 166 0
+view front
+hold forward+sprint 80
+every 0 -
+cmd tick rate 20
+view first
+wait 20
+cmd tremor depth leave
+wait 100
+
+quit
