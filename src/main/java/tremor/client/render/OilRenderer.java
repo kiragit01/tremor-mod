@@ -324,9 +324,10 @@ public final class OilRenderer {
                 }
                 continue;
             }
-            // A stain told of anew (a wall built again where one was) starts afresh.
+            // A stain told of anew (a wall built again where one was) starts afresh; one told of with its time all but
+            // come is black the light has begun to burn off (Depth#sear): drawn whole, going from there.
             if (Math.abs(stainDue.getOrDefault(stains[n], Long.MIN_VALUE / 2) - stains[n + 1]) > 40) {
-                stainSeen.put(stains[n], ticks);
+                stainSeen.put(stains[n], stains[n + 1] - ticks <= 6 ? stains[n + 1] - 20 * DAB_WINDOW : ticks);
             }
             stainDue.put(stains[n], stains[n + 1]);
         }

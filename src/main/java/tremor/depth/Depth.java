@@ -320,6 +320,8 @@ public final class Depth {
         final java.util.Set<BlockPos> body = new java.util.HashSet<>();
         /** Rock the oil's stain is coming to, and the game tick it goes black at (the client dabs it till then). */
         final Map<BlockPos, Long> stainDue = new HashMap<>();
+        /** Rock the stain has turned black, and what it was; and black the light is burning off ({@link Depth#sear}). */
+        final Map<BlockPos, BlockState> smeared = new HashMap<>(), burning = new HashMap<>();
         /** The stain spreading over a wall ({@code /tremor depth wall}), or null. */
         Wall wall;
         /** Rock a vein's trail runs over ahead of the oil (its veins as trails), and the game tick it was marked at. */
@@ -2787,15 +2789,26 @@ public final class Depth {
      * The ink running ahead of the oil gives way to the ultraviolet too (the owner: "when one shines on them, they also
      * disappear"): every stain still coming over rock in the beam is put back in time, two ticks a tick, so the client,
      * which draws a stain by how near its time is, shrinks it pixel by pixel the reverse of how it grew, until it is
-     * gone; out of the light it grows again. A vein's trail likewise. Rock already turned to oil stays.
+     * gone; out of the light it grows again. A vein's trail likewise. Rock already turned black gives way the same (the
+     * owner, 2026-12-06, on the oil smeared on the walls: «если это легко добавить и не будет грузить, то было бы круто»):
+     * told as a stain due at once, which the client draws whole over its black block, rock again a tick later, then put
+     * back in time as the rest; burnt off, it is gone for good (an oil coming beside it again stains it anew).
      */
     private static void sear(Event e, ServerPlayer player, long now) {
         // The client draws a stain over its last 24 ticks: put that far off, it is gone.
         int window = 24;
+        for (var burnt : e.burning.entrySet()) {
+            if (player.serverLevel().getBlockState(burnt.getKey()).is(tremor.block.TremorBlocks.OIL_MASS.get())) {
+                place(player.serverLevel(), burnt.getKey(), burnt.getValue());
+            }
+        }
         for (var due : e.stainDue.entrySet()) {
             BlockPos b = due.getKey();
             if (due.getValue() > now && due.getValue() < now + window && inBeamBlock(player, b)) {
                 due.setValue(Math.min(due.getValue() + 2, now + window));
+                if (due.getValue() >= now + window && e.burning.remove(b) != null) {
+                    due.setValue(BURNT);
+                }
             }
         }
         for (var mark : e.trails.entrySet()) {
@@ -2803,7 +2816,20 @@ public final class Depth {
                 mark.setValue(Math.min(mark.getValue() + 2, now));
             }
         }
+        Vec3 eye = player.getEyePosition();
+        for (var it = e.smeared.entrySet().iterator(); it.hasNext(); ) {
+            var set = it.next();
+            BlockPos b = set.getKey();
+            if (b.distToCenterSqr(eye.x, eye.y, eye.z) < (UV_REACH + 1) * (UV_REACH + 1) && inBeamBlock(player, b)) {
+                e.burning.put(b, set.getValue());
+                e.stainDue.put(b, now + 2);
+                it.remove();
+            }
+        }
     }
+
+    /** A stain's time once burnt off by the light: never. */
+    private static final long BURNT = Long.MAX_VALUE / 4;
 
     /**
      * The ultraviolet is on while the attack key is held with the lamp in hand and it has charge ({@link #onUvKey}).
@@ -3363,7 +3389,12 @@ public final class Depth {
         for (var it = e.stainDue.entrySet().iterator(); it.hasNext(); ) {
             var due = it.next();
             if (due.getValue() <= level.getGameTime()) {
-                stain(e, level, due.getKey());
+                BlockState was = e.burning.remove(due.getKey());
+                if (was != null && level.getBlockState(due.getKey()).is(tremor.block.TremorBlocks.OIL_MASS.get())) {
+                    e.smeared.put(due.getKey(), was); // the light gone before its rock was back: black as it was
+                } else {
+                    stain(e, level, due.getKey());
+                }
                 it.remove();
             }
         }
@@ -3550,6 +3581,7 @@ public final class Depth {
                 || here.is(tremor.block.TremorBlocks.OIL_MASS.get()) || !here.isSolid()) {
             return;
         }
+        e.smeared.put(pos.immutable(), here);
         place(level, pos, tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState());
         e.built.add(pos);
         e.trails.remove(pos);
