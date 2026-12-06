@@ -174,7 +174,8 @@ final class NestSnakes {
             }
             if (cut(first, i)) {
                 long torn = first.snakeCut[i] != Long.MIN_VALUE ? first.snakeCut[i] : first.opened;
-                if (first.opened != Long.MIN_VALUE && first.snakeTorn[i] != torn) { // once a cut: its two pieces fall
+                // Once a cut, while it still stands (risen: its nest's death shuts the cup as it tears them): its two pieces fall.
+                if (torn != Long.MIN_VALUE && first.snakeTorn[i] != torn) {
                     first.snakeTorn[i] = torn;
                     NestHold.tearSnake(known, first, i, wholeLumps(level, known, first, i, now), now);
                 }

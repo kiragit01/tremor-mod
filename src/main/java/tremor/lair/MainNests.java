@@ -1089,6 +1089,14 @@ public final class MainNests {
         first.strangled = Long.MIN_VALUE;
         lair.nestDied(cave, now);
         WorldLairData.get(level).setDirty();
+        // Its cup open no more (its clients sink what of its snakes still stands; a snake cut before never grows back on
+        // it: the owner, 2026-12-06, a tentacle left standing on a dead nest); each snake not yet cut is torn now.
+        first.opened = Long.MIN_VALUE;
+        for (int i = 0; i < tremor.core.lair.NestSnake.SNAKES; i++) {
+            if (NestDrag.hits(first.snakeHits, i) < NestDrag.THROUGH) {
+                first.snakeCut[i] = now;
+            }
+        }
         first.snakeHits = NestDrag.hits(NestDrag.hits(NestDrag.hits(0, 0, NestDrag.THROUGH), 1, NestDrag.THROUGH), 2, NestDrag.THROUGH);
         int freed = 0;
         for (int k = 0; k < MainNest.STRANDS; k++) {
