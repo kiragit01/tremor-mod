@@ -69,6 +69,15 @@ final class HintDraw {
             "......OLDO......",
             ".......OO......."};
 
+    /**
+     * The key a hint asks for, on vanilla's own button sprite (point 6 of briefs/fixes-nests.md: of four looks side by
+     * side, the cap of oil, this button, a small figure sneaking and the name alone in the ring, the button read best: it
+     * is how the game's own controls show a key, so it reads as a key at once and in any language, and its grey stands
+     * out on the dark flesh; the owner of the cap, 2026-12-05: «мне не нравится как выглядит»).
+     */
+    private static final net.minecraft.resources.ResourceLocation BUTTON =
+            net.minecraft.resources.ResourceLocation.withDefaultNamespace("widget/button");
+
     private static final Canvas CANVAS = new Canvas();
 
     private HintDraw() {
@@ -97,16 +106,18 @@ final class HintDraw {
         ring(x, y, r0, n, done * n, now, flash, a, steady);
         tail(x, y, sx, sy, r0 + 3, a);
         net.minecraft.client.gui.Font font = Minecraft.getInstance().font;
-        if (icon == SpotHints.Icon.KEY) {
-            cap(x, y, font.width(key));
-        }
         boolean fist = icon == SpotHints.Icon.TOOL && tool.isEmpty();
         if (fist || icon == SpotHints.Icon.GO) {
             sprite(fist ? FIST : GO, x - 8, y - 8, a, fist);
         }
         CANVAS.flush(g, a);
-        if (icon == SpotHints.Icon.KEY) { // the key's own name in vanilla's font, with vanilla's shadow
-            g.drawString(font, key, x - font.width(key) / 2, y - 3, Math.max(4, (int) Math.round(255 * a)) << 24 | PALE, true);
+        if (icon == SpotHints.Icon.KEY) { // the key on vanilla's own button, as its controls show one, over the ring
+            int bw = font.width(key) + 8, bh = 14;
+            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+            g.setColor(1, 1, 1, (float) a);
+            g.blitSprite(BUTTON, x - bw / 2, y - bh / 2, bw, bh);
+            g.setColor(1, 1, 1, 1);
+            g.drawString(font, key, x - font.width(key) / 2, y - 3, Math.max(4, (int) Math.round(255 * a)) << 24 | 0xFFFFFF, true);
         }
         if (icon == SpotHints.Icon.TOOL && !tool.isEmpty()) {
             icon(g, tool, x - 8, y - 8, a);
@@ -192,17 +203,6 @@ final class HintDraw {
                 if (across <= wide) {
                     CANVAS.put(x + dx, y + dy, across <= wide - 1 && along <= out ? LIT2 : OIL, 1);
                 }
-            }
-        }
-    }
-
-    /** A key cap for a name {@code tw} pixels wide, its middle at {@code x, y}: oil, a lit edge along its top. */
-    private static void cap(int x, int y, int tw) {
-        int left = x - (tw + 1) / 2 - 2, right = left + tw + 3, top = y - 5, bottom = y + 6;
-        for (int j = top; j <= bottom; j++) {
-            for (int i = left; i <= right; i++) {
-                boolean edge = i == left || i == right || j == top || j == bottom;
-                CANVAS.put(i, j, edge ? OIL : j == top + 1 ? MID : OIL2, 3);
             }
         }
     }

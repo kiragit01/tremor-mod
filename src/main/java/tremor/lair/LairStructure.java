@@ -39,9 +39,11 @@ import tremor.core.math.SeedMix;
  * start in ground nobody has been to, found by {@code /locate structure tremor:lair}. Its one piece carves, chunk by
  * chunk as the world generates, the cells of the lair's {@link LairShape} that fall in the chunk, by the rules of
  * a lair carved over the ticks ({@link WorldLairs}), from the seed alone and only inside the chunk being generated;
- * it takes any ground (terracotta, mud, tuff as well as stone) but goes round the pieces of other structures and
- * anything that holds things.
- * It becomes a live lair of {@link WorldLairData} when a player first comes near ({@link LairGen}).
+ * it takes any ground (terracotta, mud, tuff as well as stone) and is laid over whatever else the generation put there
+ * (a mineshaft's corridor, a stronghold's room: the owner, 2026-12-06, a mineshaft through a lair's roof, «думаю лучше
+ * любое что угодно такое пусть перекрывается»), all but anything that holds things and the unbreakable. What the
+ * chunks beside lay into it after it (their features reach a chunk across) is shut as the chunk first loads whole
+ * ({@link Piece#shut}). It becomes a live lair of {@link WorldLairData} when a player first comes near ({@link LairGen}).
  */
 public final class LairStructure extends Structure {
     public static final MapCodec<LairStructure> CODEC = simpleCodec(LairStructure::new);
@@ -353,18 +355,9 @@ public final class LairStructure extends Structure {
         public void postProcess(WorldGenLevel level, StructureManager structures, ChunkGenerator gen, RandomSource random,
                                 BoundingBox box, ChunkPos chunk, BlockPos pivot) {
             long begun = System.nanoTime();
-            // The pieces of the other structures here (a mineshaft's corridors, a stronghold's rooms, an ancient city, a
-            // trial chamber): the lair goes round them, whatever they are made of.
-            java.util.List<BoundingBox> others = new java.util.ArrayList<>();
-            for (net.minecraft.world.level.levelgen.structure.StructureStart start
-                    : structures.startsForStructure(chunk, s -> !(s instanceof LairStructure))) {
-                for (StructurePiece piece : start.getPieces()) {
-                    if (piece.getBoundingBox().intersects(box)) {
-                        others.add(piece.getBoundingBox());
-                    }
-                }
-            }
-            carve(level, box, others);
+            Plan plan = plan();
+            cells(level, box, plan.cells.cells.length, Block.UPDATE_CLIENTS);
+            laid(level, box, Block.UPDATE_CLIENTS);
             long took = System.nanoTime() - begun;
             long n = CHUNKS_CARVED.incrementAndGet(), all = NANOS.addAndGet(took);
             WORST.accumulateAndGet(took, Math::max);
@@ -375,16 +368,37 @@ public final class LairStructure extends Structure {
             }
         }
 
-        /** What of the lair lies in {@code box} (one chunk) is carved: walls, air, then the socket, the heart, the caches. */
-        private void carve(WorldGenLevel level, BoundingBox box, java.util.List<BoundingBox> others) {
+        /**
+         * What of the lair lies in chunk {@code chunk}, loaded whole for the first time, is laid again over what the
+         * generation of the chunks beside it put there after it was carved (a geode's shell and hollow, a dungeon, a
+         * lake: their features reach a chunk across, and a chunk is whole only once all round it have had theirs), by the
+         * same rule: its seal and walls, its air, then what stands in its air. The blocks changed.
+         */
+        int shut(net.minecraft.server.level.ServerLevel level, ChunkPos chunk) {
+            BoundingBox box = new BoundingBox(chunk.getMinBlockX(), level.getMinBuildHeight(), chunk.getMinBlockZ(),
+                    chunk.getMaxBlockX(), level.getMaxBuildHeight() - 1, chunk.getMaxBlockZ());
+            if (!box.intersects(getBoundingBox())) {
+                return 0;
+            }
+            int changed = cells(level, box, plan().cells.cells.length, WorldLairs.FLAGS);
+            laid(level, box, WorldLairs.FLAGS);
+            return changed;
+        }
+
+        /**
+         * The cells of the lair numbered under {@code upTo} that lie in {@code box} (one chunk) are carved: its seal and
+         * walls ({@link LairCells#walls} of them), then its air. The blocks changed.
+         */
+        private int cells(WorldGenLevel level, BoundingBox box, int upTo, int flags) {
             Plan plan = plan();
             LairShape shape = plan.shape;
             LairCells cells = plan.cells;
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            int[] changed = {0};
             cells.in(box.minX() - x, box.minZ() - z, box.maxX() - x, box.maxZ() - z, i -> {
                 int[] c = LairShape.cell(cells.cells[i]);
                 pos.set(x + c[0], y + c[1], z + c[2]);
-                if (!box.isInside(pos) || inside(others, pos)) {
+                if (i >= upTo || !box.isInside(pos)) {
                     return;
                 }
                 BlockState was = level.getBlockState(pos);
@@ -394,16 +408,26 @@ public final class LairStructure extends Structure {
                 }
                 if (i >= cells.walls) {
                     if (!was.isAir()) {
-                        level.setBlock(pos, (c[1] < 0 ? Blocks.CAVE_AIR : Blocks.AIR).defaultBlockState(), Block.UPDATE_CLIENTS);
+                        level.setBlock(pos, (c[1] < 0 ? Blocks.CAVE_AIR : Blocks.AIR).defaultBlockState(), flags);
+                        changed[0]++;
                     }
                     return;
                 }
-                // As WorldLairs.carve: its seal and walls whole under the mouth's level, the world's caves built up there.
-                BlockState now = WorldLairs.seal(level, pos, was, shape, seed, c, cells.zones[i], i >= cells.seal);
-                if (now != null) {
-                    level.setBlock(pos, now, Block.UPDATE_CLIENTS);
+                // As WorldLairs.carve: its seal and walls whole under the mouth's level, the world's caves and what else
+                // the generation opened there built up.
+                BlockState now = WorldLairs.seal(level, pos, was, shape, seed, c, cells.zones[i], i >= cells.seal, true);
+                if (now != null && now != was) {
+                    level.setBlock(pos, now, flags);
+                    changed[0]++;
                 }
             });
+            return changed[0];
+        }
+
+        /** What stands in the lair's air in {@code box} (one chunk) is laid, set with {@code flags}: the socket, the heart, the caches. */
+        private void laid(WorldGenLevel level, BoundingBox box, int flags) {
+            Plan plan = plan();
+            LairShape shape = plan.shape;
             BlockState flesh = TremorBlocks.LAIR_VEIN.get().defaultBlockState();
             java.util.Set<Long> blocks = tremor.core.lair.Grip.socket(shape, seed);
             for (int i = 0; i < shape.socket.size(); i++) {
@@ -414,11 +438,11 @@ public final class LairStructure extends Structure {
                 // ground's own rock (the oil painted on it, as WorldLairs lays it); none by a finger. Only what is in
                 // this chunk: the rock is told by its neighbours.
                 if (blocks.contains(key) && box.isInside(at)) {
-                    set(level, box, others, s, i < 2 || Math.floorMod(SeedMix.of(seed, key), 3) == 0 ? flesh
+                    set(level, box, flags, s, i < 2 || Math.floorMod(SeedMix.of(seed, key), 3) == 0 ? flesh
                             : WorldLairs.sealing(level, at));
                 }
             }
-            set(level, box, others, shape.heartAt, TremorBlocks.LAIR_HEART.get().defaultBlockState());
+            set(level, box, flags, shape.heartAt, TremorBlocks.LAIR_HEART.get().defaultBlockState());
             for (int i = 0; i < shape.caches.size(); i++) {
                 int[] c = shape.caches.get(i);
                 if (!shape.air(c[0], c[1], c[2]) || shape.air(c[0], c[1] - 1, c[2])) {
@@ -431,38 +455,28 @@ public final class LairStructure extends Structure {
                         java.util.Random r = new java.util.Random(SeedMix.of(seed ^ 0xCA7E, LairShape.key(bx, c[1], bz)));
                         if ((dx != 0 || dz != 0) && r.nextDouble() < 0.6 && shape.air(bx, c[1], bz)
                                 && !shape.air(bx, c[1] - 1, bz)) {
-                            set(level, box, others, new int[]{bx, c[1], bz}, rubble(r));
+                            set(level, box, flags, new int[]{bx, c[1], bz}, rubble(r));
                             if (r.nextDouble() < 0.3 && shape.air(bx, c[1] + 1, bz)) {
-                                set(level, box, others, new int[]{bx, c[1] + 1, bz}, rubble(r));
+                                set(level, box, flags, new int[]{bx, c[1] + 1, bz}, rubble(r));
                             }
                         }
                     }
                 }
                 // Filled when the lair is adopted (LairGen): its loot is rolled on the server's own thread.
-                set(level, box, others, c, TremorBlocks.RUBBLE_CACHE.get().defaultBlockState());
+                set(level, box, flags, c, TremorBlocks.RUBBLE_CACHE.get().defaultBlockState());
                 java.util.Random r = new java.util.Random(SeedMix.of(seed, 0xCAC1 + i));
                 if (r.nextBoolean()) {
-                    set(level, box, others, new int[]{c[0], c[1] + 1, c[2]}, rubble(r)); // half buried
+                    set(level, box, flags, new int[]{c[0], c[1] + 1, c[2]}, rubble(r)); // half buried
                 }
             }
         }
 
-        private void set(WorldGenLevel level, BoundingBox box, java.util.List<BoundingBox> others, int[] c,
-                         BlockState state) {
+        private void set(WorldGenLevel level, BoundingBox box, int flags, int[] c, BlockState state) {
             BlockPos pos = new BlockPos(x + c[0], y + c[1], z + c[2]);
-            if (box.isInside(pos) && !inside(others, pos) && carvable(level, pos, level.getBlockState(pos))) {
-                level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+            if (box.isInside(pos) && carvable(level, pos, level.getBlockState(pos))) {
+                level.setBlock(pos, state, flags);
             }
         }
-    }
-
-    private static boolean inside(java.util.List<BoundingBox> boxes, BlockPos pos) {
-        for (BoundingBox b : boxes) {
-            if (b.isInside(pos)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** As WorldLairs' own: not the unbreakable, nothing holding things, not the mod's blocks (but its oiled stone). */

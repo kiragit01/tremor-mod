@@ -1,0 +1,87 @@
+# proto/fixnests, point 3 (briefs/fixes-nests.md): the lairs of a new world's generation (seed 1337, structures on)
+# looked over for what other generation opened into them. At each place the nearest lair is found (lairgen go),
+# adopted, its chunks loaded, and lairgen check tells its air blocked (a structure in it: planks, rails, bricks) and
+# its walls under the mouth open (a cave's air, a corridor, water), with where; its plan from above in the game's folder
+# (lairgen-plan-<id>.png: red where the lair's air holds a block it did not lay).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=fixnests-gen-find.txt -Ptremor_autotest_world=fixgen
+#      -Ptremor_autotest_fresh=true -Ptremor_autotest_structures=true -Ptremor_autotest_timeout=2400
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd gamemode spectator
+render 12
+log --- lair 1: near the spawn
+cmd tremor lairgen go
+wait 100
+waitchunks 1200
+wait 100
+waitchunks 600
+cmd tremor lairgen check
+log --- lair 2: from 1500 0
+cmd tp @s 1500 200 0
+wait 40
+cmd tremor lairgen go
+wait 100
+waitchunks 1200
+wait 100
+waitchunks 600
+cmd tremor lairgen check
+log --- lair 3: from 0 1500
+cmd tp @s 0 200 1500
+wait 40
+cmd tremor lairgen go
+wait 100
+waitchunks 1200
+wait 100
+waitchunks 600
+cmd tremor lairgen check
+log --- lair 4: from -1500 0
+cmd tp @s -1500 200 0
+wait 40
+cmd tremor lairgen go
+wait 100
+waitchunks 1200
+wait 100
+waitchunks 600
+cmd tremor lairgen check
+log --- lair 5: from 0 -1500
+cmd tp @s 0 200 -1500
+wait 40
+cmd tremor lairgen go
+wait 100
+waitchunks 1200
+wait 100
+waitchunks 600
+cmd tremor lairgen check
+log --- lair 6: from 1500 1500
+cmd tp @s 1500 200 1500
+wait 40
+cmd tremor lairgen go
+wait 100
+waitchunks 1200
+wait 100
+waitchunks 600
+cmd tremor lairgen check
+log --- lair 7: from -1500 -1500
+cmd tp @s -1500 200 -1500
+wait 40
+cmd tremor lairgen go
+wait 100
+waitchunks 1200
+wait 100
+waitchunks 600
+cmd tremor lairgen check
+log --- lair 8: from 3000 0
+cmd tp @s 3000 200 0
+wait 40
+cmd tremor lairgen go
+wait 100
+waitchunks 1200
+wait 100
+waitchunks 600
+cmd tremor lairgen check
+quit

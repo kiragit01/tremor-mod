@@ -1,0 +1,126 @@
+# proto/fixnests points 1 and 5 (briefs/fixes-nests.md). The nest of cave 1 of the lair of nestdrag-film.txt (seed 21,
+# 558 73 564). G (point 5): two floor blocks four east of its middle dug with an iron pickaxe (g_): not under it, they
+# stay dug, and a stone sends its strand out over them (s_ from above): it follows the ground there. Point 1, a dead
+# main nest leaves nothing standing, the ways it dies other than by strikes at its heart (fixnests-nests.txt, D): O, a
+# stone sends its strand out; out, it is killed (/tremor worldlair nest 1 heart 0) (o_ every 2 ticks from a still
+# camera, 12 s). Grown back (a test command). A: it takes the player six blocks east and hauls them; a second into the
+# haul it is killed (a_ every 2 ticks from a still camera, 12 s), then the player stands and looks at it (z_). (The
+# quiet death by tied roots, the scene of nests-tie.txt, did not come to its end here: the third root's tie does not
+# take in the script, the root breathing under the crosshair.)
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=fixnests-deaths.txt -Ptremor_autotest_timeout=2400
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud off
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd clear @s
+view first
+log --- G: two blocks dug four east of the nest's middle (not under it): they stay dug; its strand creeps through them
+cmd tremor worldlair nest 1 deaf 4000
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+cmd tp @s 563.5 73 563.5 facing 562.5 71.38 563.5
+wait 40
+cmd gamemode survival
+wait 10
+every 2 g_
+hold attack 16
+wait 30
+cmd tp @s 563.5 73 562.5 facing 562.5 71.38 562.5
+wait 10
+hold attack 16
+wait 30
+every 0 g_
+cmd gamemode creative
+cmd tp @s 564.5 73 566.5 facing 562.5 72 563
+cmd kill @e[type=item]
+cmd tremor worldlair nest 1 deaf 0
+cmd tremor worldlair nest 1 anger 0
+wait 40
+probe nestgrab-cam-at-560.5,76.7,566.5,563.5,72.5,562.5
+wait 6
+every 2 s_
+cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 200 worldlair: NEST OUT
+waitfor 400 worldlair: NEST LIE
+wait 30
+every 0 s_
+screenshot s_lying
+probe nestgrab-cam-off
+cmd kill @e[type=item]
+waitfor 1500 worldlair: NEST REST
+cmd fill 562 72 562 562 72 563 minecraft:stone
+log --- O: killed while its strand is out
+cmd gamemode creative
+cmd tp @s 558.5 73 570.0 facing 559.5 72 564.5
+probe nestgrab-cam-at-558.5,75.2,568.8,561.4,74.2,563.0
+wait 20
+cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 200 worldlair: NEST OUT
+wait 30
+every 2 o_
+wait 6
+cmd tremor worldlair nest 1 heart 0
+wait 240
+every 0 o_
+probe nestgrab-cam-off
+cmd kill @e[type=item]
+log --- grown back
+cmd tremor worldlair nest 1 back 30
+waitfor 300 worldlair: NEST GROWS BACK
+wait 60
+log --- A: killed while it hauls the player
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+cmd tp @s 564.5 74 564.5 facing 558.5 74.5 564.5
+wait 30
+cmd gamemode survival
+cmd tremor despawn all
+probe nestgrab-cam-at-558.5,75.2,568.8,561.0,74.0,564.5
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 400 worldlair: NEST HOLD
+cmd kill @e[type=item]
+every 2 a_
+wait 20
+cmd tremor worldlair nest 1 heart 0
+wait 240
+every 0 a_
+probe nestgrab-cam-off
+hold back 6
+wait 10
+probe nestgrab-aim-heart
+wait 20
+screenshot z_dead
+quit

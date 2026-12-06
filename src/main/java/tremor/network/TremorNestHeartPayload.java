@@ -19,12 +19,14 @@ import tremor.Tremor;
  * the rock, pulled out, tied) and when that last changed ({@code rootAt}, Long.MIN_VALUE: never), how far it is drawn out
  * of the floor ({@code rootPull}, lumps), the way it is drawn out toward ({@code rootYaw}, radians round from +x) and when
  * it last jerked back ({@code rootJerk}, Long.MIN_VALUE: never), how far the lair's vine is wound round it ({@code rootTie},
- * 0..1); when its last root was tied, the tulip dying from then ({@code strangled}, Long.MIN_VALUE: not).
+ * 0..1); when its last root was tied, the tulip dying from then ({@code strangled}, Long.MIN_VALUE: not); till when it
+ * flinches with its tulip held open, the one it held just cut free ({@code flinch}, Long.MIN_VALUE: not).
  */
 public record TremorNestHeartPayload(int id, int cave, float life, float most, float heals, long at, long struck, long opened,
                                      int snakeHits, long[] snakeAt, int[] snakeAim, long[] snakeDodge, long[] snakeReel,
                                      long[] snakeCut, long died, boolean loose, int[] rootState, long[] rootAt,
-                                     float[] rootPull, float[] rootYaw, long[] rootJerk, float[] rootTie, long strangled)
+                                     float[] rootPull, float[] rootYaw, long[] rootJerk, float[] rootTie, long strangled,
+                                     long flinch)
         implements CustomPacketPayload {
     public static final Type<TremorNestHeartPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "nest_heart"));
@@ -60,6 +62,7 @@ public record TremorNestHeartPayload(int id, int cave, float life, float most, f
             buf.writeFloat(rootTie[i]);
         }
         buf.writeLong(strangled);
+        buf.writeLong(flinch);
     }
 
     private static TremorNestHeartPayload read(FriendlyByteBuf buf) {
@@ -91,7 +94,8 @@ public record TremorNestHeartPayload(int id, int cave, float life, float most, f
             rootTie[i] = buf.readFloat();
         }
         return new TremorNestHeartPayload(id, cave, life, most, heals, at, struck, opened, hits, snakeAt, snakeAim, snakeDodge,
-                snakeReel, snakeCut, died, loose, rootState, rootAt, rootPull, rootYaw, rootJerk, rootTie, buf.readLong());
+                snakeReel, snakeCut, died, loose, rootState, rootAt, rootPull, rootYaw, rootJerk, rootTie, buf.readLong(),
+                buf.readLong());
     }
 
     @Override

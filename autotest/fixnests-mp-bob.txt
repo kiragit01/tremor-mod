@@ -1,0 +1,43 @@
+# proto/fixnests, point 8 (briefs/fixes-nests.md), Bob (tools/mp-test.sh fixnests-mp-alice.txt fixnests-mp-bob.txt): a
+# friend striking the heart of the nest that holds Alice: from beside the nest, an iron sword, four full swings at the
+# heart; each squeezes her for half a heart, the tentacles tightening. His own eyes (b_ every 2 ticks).
+cmd tremor status on
+waitchunks
+wait 1200
+cmd gamemode creative
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd clear @s
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+cmd tp @s 561.5 73 567.5 facing 558.5 74 564.5
+wait 40
+waitchunks
+view first
+hud off
+cmd say MARK bob-ready
+waitfor 1200 MARK alice-hung
+cmd gamemode survival
+wait 30
+every 2 b_
+probe nestgrab-aim-heart
+wait 16
+hold attack 1
+wait 16
+probe nestgrab-aim-heart
+wait 2
+hold attack 1
+wait 16
+probe nestgrab-aim-heart
+wait 2
+hold attack 1
+wait 16
+probe nestgrab-aim-heart
+wait 2
+hold attack 1
+wait 40
+every 0 b_
+screenshot b_end
+cmd say MARK bob-done
+cmd gamemode creative
+wait 100
+quit

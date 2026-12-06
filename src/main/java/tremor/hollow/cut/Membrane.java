@@ -41,8 +41,11 @@ public final class Membrane {
      */
     public static final int STEPPED = 16;
     public static final float NEVER = Float.POSITIVE_INFINITY;
-    /** A player strikes once in this many ticks at the most: their client tells a blow only for a click after the key was up. */
-    public static final int BLOW_TICKS = 2;
+    /**
+     * A player's blows count this many ticks apart at the closest, as at a nest's parts: weak blows in a hurry would cut
+     * sooner than full swings (point 9 of briefs/fixes-nests.md).
+     */
+    public static final int BLOW_TICKS = tremor.core.lair.NestDrag.GAP;
 
     /** A cut texel pulls on the flesh this far round it (texels), with its whole weight after this many ticks. */
     static final int REACH = 7;
@@ -71,9 +74,14 @@ public final class Membrane {
     static final double TURN = 0.55;
     /**
      * A blow's slit runs on this fast (texels a tick), wandering up to this far either side of its way (texels). A blow
-     * whose swing had not come back carries the cut its strength squared of a step; under this much of a texel, nothing.
+     * carries the cut its power of a step; under this much of a texel, nothing.
      */
     static final float RUNS = 4, WANDER = 1.3f, LEAST = 1.5f;
+    /**
+     * A blow's power is its damage over an iron sword's full swing ({@link tremor.core.lair.NestDrag#IRON}); under this
+     * much it only dents the flesh: a fist's, even critical, or a swing hardly come back.
+     */
+    public static final double WEAKEST = 0.3;
     /**
      * The cut weaves itself shut: this many ticks after the last blow that carried it, it starts at where it has come
      * to, closing back this fast (texels a tick), each texel's edges coming together over this many ticks before it
@@ -300,14 +308,14 @@ public final class Membrane {
     // ---- cutting ----
 
     /**
-     * A blow at (u, v), texels ({@code push}: which way through the membrane the flesh gives, +1 or -1). A fist, or any
-     * tool but a blade, only dents it. A blade's first blow within {@link #EDGE} of an edge starts a cut there; each blow
-     * after it near where the cut has come to, along the strip from that edge, carries it on a step toward the edge
-     * across (a half to a quarter of the way, by the membrane's width there), shorter for a blow whose swing had not come
-     * back ({@code strength}, the game's 0..1); a blade anywhere else only dents it too. Woven shut all the way back,
-     * the cut is gone and begins anew at an edge.
+     * A blow of {@code power} at (u, v), texels ({@code push}: which way through the membrane the flesh gives, +1 or -1).
+     * One under {@link #WEAKEST} only dents it. A blow's first within {@link #EDGE} of an edge starts a cut there; each
+     * blow after it near where the cut has come to, along the strip from that edge, carries it on toward the edge across
+     * its power of a step (a step a half to a quarter of the way, by the membrane's width there: an iron sword's full
+     * swing); one anywhere else only dents it too. Woven shut all the way back, the cut is gone and begins anew at an
+     * edge.
      */
-    public Did hit(float u, float v, boolean blade, boolean axe, float strength, int push, float now) {
+    public Did hit(float u, float v, double power, boolean axe, int push, float now) {
         if (torn()) {
             return Did.NOTHING;
         }
@@ -315,7 +323,7 @@ public final class Membrane {
         dentV = v;
         dentAt = now;
         dentPush = push;
-        if (!blade) {
+        if (power < WEAKEST) {
             return Did.DENT;
         }
         int tip = tipPoint(now), edge = side;
@@ -345,7 +353,7 @@ public final class Membrane {
             return Did.DENT; // off the strip, or far from where the cut has come to
         }
         float full = tip < 0 ? span / Math.max(2, Math.min(4, Math.round(span / PIXELS) + 1)) : step;
-        float forward = full * strength * strength;
+        float forward = (float) (full * power);
         if (forward < LEAST) {
             return Did.DENT; // a swing not come back: the blade only knocks
         }
