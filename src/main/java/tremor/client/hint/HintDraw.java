@@ -69,15 +69,6 @@ final class HintDraw {
             "......OLDO......",
             ".......OO......."};
 
-    /**
-     * The key a hint asks for, on vanilla's own button sprite (point 6 of briefs/fixes-nests.md: of four looks side by
-     * side, the cap of oil, this button, a small figure sneaking and the name alone in the ring, the button read best: it
-     * is how the game's own controls show a key, so it reads as a key at once and in any language, and its grey stands
-     * out on the dark flesh; the owner of the cap, 2026-12-05: «мне не нравится как выглядит»).
-     */
-    private static final net.minecraft.resources.ResourceLocation BUTTON =
-            net.minecraft.resources.ResourceLocation.withDefaultNamespace("widget/button");
-
     private static final Canvas CANVAS = new Canvas();
 
     private HintDraw() {
@@ -111,13 +102,11 @@ final class HintDraw {
             sprite(fist ? FIST : GO, x - 8, y - 8, a, fist);
         }
         CANVAS.flush(g, a);
-        if (icon == SpotHints.Icon.KEY) { // the key on vanilla's own button, as its controls show one, over the ring
-            int bw = font.width(key) + 8, bh = 14;
-            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-            g.setColor(1, 1, 1, (float) a);
-            g.blitSprite(BUTTON, x - bw / 2, y - bh / 2, bw, bh);
-            g.setColor(1, 1, 1, 1);
-            g.drawString(font, key, x - font.width(key) / 2, y - 3, Math.max(4, (int) Math.round(255 * a)) << 24 | 0xFFFFFF, true);
+        if (icon == SpotHints.Icon.KEY) {
+            // The key's name alone in the ring, in vanilla's font with its shadow: of four looks side by side (the cap of
+            // oil, vanilla's button, a small figure sneaking, the name alone) the owner's pick, 2026-12-06: «последний
+            // самый норм».
+            g.drawString(font, key, x - font.width(key) / 2, y - 3, Math.max(4, (int) Math.round(255 * a)) << 24 | PALE, true);
         }
         if (icon == SpotHints.Icon.TOOL && !tool.isEmpty()) {
             icon(g, tool, x - 8, y - 8, a);
