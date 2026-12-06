@@ -46,9 +46,14 @@ class MembraneTest {
 
     /** Full blows from edge {@code side} every {@code pace} ticks from {@code now} on: how many it took to tear (-1: not in {@code most}). */
     private static int cutAcross(Membrane m, int side, float now, int most, float pace) {
+        return cutAcross(m, side, now, most, pace, 1);
+    }
+
+    /** As above, blows of {@code power} (a fist's: a sixth). */
+    private static int cutAcross(Membrane m, int side, float now, int most, float pace, double power) {
         for (int blow = 1; blow <= most; blow++, now += pace) {
             float[] at = aimFor(m, side, now);
-            assertEquals(Membrane.Did.CUT, m.hit(at[0], at[1], 1, false, 1, now), "blow " + blow);
+            assertEquals(Membrane.Did.CUT, m.hit(at[0], at[1], power, false, 1, now), "blow " + blow);
             if (blow == 1) {
                 assertEquals(side, m.side());
             }
@@ -61,10 +66,23 @@ class MembraneTest {
         return -1;
     }
 
+    /** A fist's swing comes back in 5 ticks: a steady fist strikes every 6. */
+    private static final float FIST_PACE = 6;
+
     @Test
-    void aFistOnlyDentsAndABladeBitesOnlyNearAnEdge() {
+    void aFistTearsItTooOnlyVeryWeakly() {
+        for (long seed = 1; seed <= 12; seed++) {
+            // A sword's two, three, four (fromAnyEdge...): a fist's sixth of a step a blow, a texel at the least.
+            assertEquals(7, cutAcross(membrane(1, 2, seed), 0, 0, 40, FIST_PACE, 1 / 6.0), "seed " + seed + " one wide");
+            assertEquals(13, cutAcross(membrane(2, 3, seed), 0, 0, 40, FIST_PACE, 1 / 6.0), "seed " + seed + " two wide");
+            assertEquals(20, cutAcross(membrane(5, 2, seed), 1, 0, 40, FIST_PACE, 1 / 6.0), "seed " + seed + " five wide");
+        }
+    }
+
+    @Test
+    void aBladeBitesOnlyNearAnEdge() {
         Membrane m = membrane(2, 3, 5);
-        assertEquals(Membrane.Did.DENT, m.hit(2, 24, 1 / 6.0, false, 1, 3));
+        assertEquals(Membrane.Did.DENT, m.hit(16, 24, 1, false, 1, 3));
         assertEquals(3, m.dentAt());
         assertEquals(0, m.cuts().length);
         // In the middle the blade finds nothing to bite on: the flesh gives, and that is all.
@@ -107,7 +125,7 @@ class MembraneTest {
         assertEquals(Membrane.Did.DENT, m.hit(tip[0] - 9, tip[1], 1, false, 1, 15));
         assertEquals(cut, m.cuts().length);
         // A blow whose swing has hardly come back only knocks; half come back, it carries the cut a short way.
-        assertEquals(Membrane.Did.DENT, m.hit(tip[0] + 5, tip[1], 0.09, false, 1, 16));
+        assertEquals(Membrane.Did.DENT, m.hit(tip[0] + 5, tip[1], 0.05, false, 1, 16));
         assertEquals(Membrane.Did.CUT, m.hit(tip[0] + 5, tip[1], 0.36, false, 1, 18));
         float[] on = m.tip(24);
         assertTrue(on[0] - tip[0] > 2 && on[0] - tip[0] < 6, "half a swing carried it " + (on[0] - tip[0]));
