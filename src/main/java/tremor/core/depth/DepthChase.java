@@ -6,16 +6,25 @@ package tremor.core.depth;
  * and comes on evenly,
  * relentlessly, at {@value #SPEED} blocks a second: 4.6 to the 5.6 the brief takes a sprint-swim for, of vanilla's
  * real sprint-swim ({@link DepthRoute#SWIM}), so the player gains on it only while swimming and every second spent
- * breathing costs ground. It eats every shelter its head reaches and catches whoever is within {@value #CATCH} blocks
- * of its front. Set off from there, it reaches each shelter some 8 to 5 seconds after a player who breathes no more
- * than they need has left it, so it is seen behind, 20 to 30 blocks off, swallowing the shelter they were just in.
+ * breathing costs ground. It eats every shelter its head reaches and catches whoever gets {@value #PAST} blocks past
+ * its teeth ({@link #toCatch}). Set off from there, it reaches each shelter some 8 to 5 seconds after a player who
+ * breathes no more than they need has left it, so it is seen behind, 20 to 30 blocks off, swallowing the shelter they
+ * were just in.
  * Times are seconds since it set off.
  * <p>
  * Where the body is ({@link Pose}): its head on the route, facing along it, the body lying back along that heading;
  * in the first frame the same pose stands for {@link DepthMotion}'s, the body along the world's x.
  */
 public final class DepthChase {
+    /** {@code CATCH}: beside its head, how near its skin takes a swimmer (and the route chase's front). */
     public static final double SPEED = 3.2, BEHIND = 36, CATCH = 3;
+    /**
+     * Its open maw's rim, where its teeth stand (blocks from its axis: twice the first maw's 12), and how far past the
+     * ring of its teeth a swimmer may get and still swim out ({@code PAST}): the owner, 2026-12-06: «можно было бы даже
+     * сделать чтоб игрок мог слегка за линию её зубов попадать и будро успеть выплыть из пасти»; it took them 3 blocks
+     * before its front, before they reached its teeth. Beyond the rim its brow takes them at {@code BROW}.
+     */
+    public static final double MAW_RIM = 24, PAST = 2, BROW = 1;
     /** Its maw opens when its head is within this many blocks of the player, over {@code MAW_SECONDS}. */
     public static final double MAW_NEAR = 40, MAW_SECONDS = 2;
     /** How long a shelter takes to break up once the head reaches it (seconds). */
@@ -90,16 +99,32 @@ public final class DepthChase {
                     dx * side[0] + dy * side[1] + dz * side[2]};
         }
 
-        /** Whether a point in the world is within {@link #CATCH} of the front of its head. */
+        /** Whether a point in the world is caught: {@link #PAST} past its teeth, at its brow or beside its head. */
         public boolean catches(double px, double py, double pz) {
             double[] b = body(px, py, pz);
-            double r = Math.hypot(b[1], b[2]), a = Math.min(1, r / DepthBody.RADIUS);
-            // The blunt front of the head, nearly flat round its axis: ahead of it the distance is along the axis.
-            double front = DepthBody.HEAD * (1 - Math.sqrt(1 - a * a));
-            if (b[0] < front) {
-                return front - b[0] < CATCH;
-            }
-            return b[0] < DepthBody.HEAD && DepthBody.outside(b[0], b[1], b[2]) < CATCH;
+            boolean beside = Math.hypot(b[1], b[2]) >= MAW_RIM && b[0] >= front(Math.hypot(b[1], b[2]));
+            return toCatch(b) < 0 && (!beside || b[0] < DepthBody.HEAD);
         }
+    }
+
+    /**
+     * How far a point at {@code b} in its body's axes is from being caught (blocks; under nothing: caught). Within its
+     * maw's rim, along its axis to {@link #PAST} past the ring of its teeth (the rim's depth on the blunt front: the
+     * head's tip is a block before it); before its brow, beyond the rim, to {@link #BROW} from the brow; beside its
+     * head, to {@link #CATCH} from its skin.
+     */
+    public static double toCatch(double[] b) {
+        double r = Math.hypot(b[1], b[2]);
+        if (r < MAW_RIM) {
+            return front(MAW_RIM) + PAST - b[0];
+        }
+        double front = front(r);
+        return b[0] < front ? front - b[0] - BROW : DepthBody.outside(b[0], b[1], b[2]) - CATCH;
+    }
+
+    /** How far back from the tip the head's blunt front lies at {@code r} from its axis: nearly flat round its axis. */
+    public static double front(double r) {
+        double a = Math.min(1, r / DepthBody.RADIUS);
+        return DepthBody.HEAD * (1 - Math.sqrt(1 - a * a));
     }
 }

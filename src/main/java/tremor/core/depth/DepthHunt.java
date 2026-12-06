@@ -162,7 +162,7 @@ public final class DepthHunt {
         double least = Double.MAX_VALUE;
         for (int k = 0; k <= 2; k++) {
             double[] b = p.body(sx, sy - 3.5 * k, sz);
-            double front = front(Math.hypot(b[1], b[2]));
+            double front = DepthChase.front(Math.hypot(b[1], b[2]));
             least = Math.min(least, Math.max(0, front - b[0]));
         }
         return least;
@@ -178,7 +178,7 @@ public final class DepthHunt {
      * 1 beyond it by {@link #REACH_EDGE}, or farther ahead than its maw opens at by as much, or beside its head.
      */
     static double keen(double[] b) {
-        double r = Math.hypot(b[1], b[2]), ahead = front(r) - b[0];
+        double r = Math.hypot(b[1], b[2]), ahead = DepthChase.front(r) - b[0];
         if (ahead < 0) {
             return 1;
         }
@@ -256,20 +256,17 @@ public final class DepthHunt {
     }
 
     /**
-     * How far the player at {@code (px, py, pz)} is from being caught (blocks): ahead of the head, from its blunt front
-     * less {@link DepthChase#CATCH}; beside it, from its skin. Never below nothing.
+     * How far the player at {@code (px, py, pz)} is from being caught (blocks; {@link DepthChase#toCatch}): within its
+     * maw, from a little past its teeth; before its brow, from the brow; beside it, from its skin. Never below nothing.
      */
     public double behind(double px, double py, double pz) {
-        double[] b = pose().body(px, py, pz);
-        double front = front(Math.hypot(b[1], b[2]));
-        double d = b[0] < front ? front - b[0] : DepthBody.outside(b[0], b[1], b[2]);
-        return Math.max(0, d - DepthChase.CATCH);
+        return Math.max(0, DepthChase.toCatch(pose().body(px, py, pz)));
     }
 
     /** Whether a point is within {@code margin} of its front or its skin: a shelter there is eaten. */
     public boolean touches(double px, double py, double pz, double margin) {
         double[] b = pose().body(px, py, pz);
-        double front = front(Math.hypot(b[1], b[2]));
+        double front = DepthChase.front(Math.hypot(b[1], b[2]));
         if (b[0] < front) {
             return front - b[0] < margin;
         }
@@ -284,12 +281,6 @@ public final class DepthHunt {
      */
     public static boolean underShelter(double px, double py, double pz, double sx, double sy, double sz) {
         return Math.hypot(px - sx, pz - sz) < 2.5 && py < sy + 1.5 && py > sy - 9;
-    }
-
-    /** How far back from the tip the head's blunt front lies at {@code r} from its axis. */
-    private static double front(double r) {
-        double a = Math.min(1, r / DepthBody.RADIUS);
-        return DepthBody.HEAD * (1 - Math.sqrt(1 - a * a));
     }
 
     public double x() {

@@ -41,7 +41,7 @@ class DepthChaseTest {
     }
 
     @Test
-    void aPoseIsTurnedButNeverRolledAndCatchesOnlyWithinThreeBlocksOfTheFront() {
+    void aPoseIsTurnedButNeverRolledAndCatchesOnlyALittlePastItsTeeth() {
         DepthChase.Pose p = DepthChase.pose(route, 20);
         double[][] axes = {p.f(), p.up(), p.side()};
         for (int a = 0; a < 3; a++) {
@@ -52,12 +52,21 @@ class DepthChaseTest {
         }
         assertEquals(0, p.side()[1], 1e-9);
         double[] f = p.f();
-        assertTrue(p.catches(p.x() + f[0] * 2.5, p.y() + f[1] * 2.5, p.z() + f[2] * 2.5));
-        assertFalse(p.catches(p.x() + f[0] * 4, p.y() + f[1] * 4, p.z() + f[2] * 4));
-        assertFalse(p.catches(p.x() + f[0] * 10, p.y() + f[1] * 10, p.z() + f[2] * 10));
-        // Off its axis, its blunt front is a little further back.
+        // Its teeth stand on its blunt front at its maw's rim, a block back from the tip: a swimmer on its axis may get
+        // two blocks past them and still swim out.
+        double teeth = DepthChase.front(DepthChase.MAW_RIM);
+        assertEquals(1, teeth, 0.05);
+        assertFalse(p.catches(p.x() + f[0] * 2.5, p.y() + f[1] * 2.5, p.z() + f[2] * 2.5), "before its teeth");
+        assertFalse(p.catches(p.x() - f[0] * (teeth + 1.9), p.y() - f[1] * (teeth + 1.9), p.z() - f[2] * (teeth + 1.9)),
+                "a little past them");
+        assertTrue(p.catches(p.x() - f[0] * (teeth + 2.1), p.y() - f[1] * (teeth + 2.1), p.z() - f[2] * (teeth + 2.1)),
+                "past them by more");
+        // Beyond the rim its brow, a little further back off its axis, takes a swimmer only right at it.
         double[] side = p.side();
-        assertTrue(p.catches(p.x() + side[0] * 30 + f[0], p.y() + side[1] * 30 + f[1], p.z() + side[2] * 30 + f[2]));
+        double brow = DepthChase.front(30);
+        assertFalse(p.catches(p.x() + side[0] * 30 + f[0], p.y() + side[1] * 30 + f[1], p.z() + side[2] * 30 + f[2]));
+        assertTrue(p.catches(p.x() + side[0] * 30 - f[0] * (brow - 0.9), p.y() + side[1] * 30 - f[1] * (brow - 0.9),
+                p.z() + side[2] * 30 - f[2] * (brow - 0.9)));
     }
 
     @Test

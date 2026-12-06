@@ -199,6 +199,8 @@ public final class Depth {
         tremor.core.depth.DepthHunt hunt;
         /** Game tick each shelter was eaten at, by its number; -1: not yet. */
         final long[] eaten = new long[DepthRoute.SHELTERS + 1];
+        /** Whether the player was a little past the creature's teeth last tick, not yet caught (a film's status). */
+        boolean pastTeeth;
         /** For the report: the least and the summed distance behind while the player swam, and over how many ticks. */
         double least = Double.MAX_VALUE, sumBehind;
         int swum, lastShelter;
@@ -1365,7 +1367,7 @@ public final class Depth {
      * The creature hunting the player, each tick: it steers at them at its one pace (by the world's difficulty,
      * {@link tremor.core.depth.DepthHunt#pace}), comes on while they breathe in a shelter but no farther than its mouth
      * for its share of the difficulty's grace ({@link tremor.core.depth.DepthHunt#lurks}), eats every shelter it
-     * touches, and catches whoever its head's front reaches.
+     * touches, and catches whoever gets a little past its teeth.
      */
     private static void hunt(Event e, ServerPlayer player, ServerLevel level) {
         long now = level.getGameTime();
@@ -1425,6 +1427,17 @@ public final class Depth {
                             Math.toDegrees(Math.asin(e.hunt.heading()[1]))));
         }
         sendHunt(e, player);
+        // Past the ring of its teeth and not yet caught: a film waits on this to swim out at the last moment.
+        double[] b = e.hunt.pose().body(c.x, c.y, c.z);
+        boolean past = Math.hypot(b[1], b[2]) < tremor.core.depth.DepthChase.MAW_RIM
+                && b[0] > tremor.core.depth.DepthChase.front(tremor.core.depth.DepthChase.MAW_RIM);
+        if (past && !e.pastTeeth && !e.hunt.pose().catches(c.x, c.y, c.z)) {
+            Tremor.LOGGER.info("depth: past its teeth {} s after it set off, {} blocks from being caught",
+                    String.format(java.util.Locale.ROOT, "%.1f", (now - e.chase) / 20.0),
+                    String.format(java.util.Locale.ROOT, "%.1f", tremor.core.depth.DepthChase.toCatch(b)));
+            status(player, "TEETH");
+        }
+        e.pastTeeth = past;
         if (e.hunt.pose().catches(c.x, c.y, c.z)) {
             Tremor.LOGGER.info("depth: caught {} s after the creature set off, {}", String.format(java.util.Locale.ROOT,
                     "%.1f", (now - e.chase) / 20.0), in > 0 ? "in shelter " + in : "between shelters" + passed(e));
