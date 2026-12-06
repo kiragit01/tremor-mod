@@ -1898,8 +1898,11 @@ public final class Depth {
             }
         }
         roomLights(e, level, bc);
-        // The wrong ways are oil-black from the start, the ink on their mouths, so the right way can be told.
-        for (DepthTunnels.Crossing c : e.tunnels().crossings()) {
+        // The dens of the oils that bar a crossing are oil-black from the start, the ink on their mouths. A fork no oil
+        // bars is plain rock: its black on a wall beside the way, shutting nothing, read as oil left there by mistake
+        // (the owner, 2026-12-06: «мазут который просто на стене рядом стоит не перекрывая путь, оно выглядит как баг,
+        // если это намерено, то наверное убирай»). A notch a cell deep needs no ink to be told from the way.
+        for (DepthTunnels.Crossing c : e.tunnels().barred(e.act)) {
             if (c.loop()) {
                 continue;
             }
@@ -3294,6 +3297,20 @@ public final class Depth {
             }
         }
         BlockState oil = tremor.block.TremorBlocks.OIL.get().defaultBlockState();
+        // Where an oil barring a crossing shuts the way (its plug and junction) it inks no rock: drawn back into its side
+        // way, it leaves no coat on the walls shutting nothing (the owner, 2026-12-06: oil on a wall beside the way
+        // «выглядит как баг»); while it is out its black hides them anyway. Its side way inks as ever, so does the pursuer.
+        java.util.Set<BlockPos> plugs = new java.util.HashSet<>();
+        if (e.oilHunt != null) {
+            java.util.List<Long> pursuer = e.oil == null ? java.util.List.of() : e.oil.body();
+            for (var bar : e.oilHunt.bars()) {
+                for (long c : bar.passage()) {
+                    if (!pursuer.contains(c)) {
+                        plugs.add(e.cell(c));
+                    }
+                }
+            }
+        }
         for (BlockPos pos : now) {
             if (e.body.contains(pos)) {
                 continue;
@@ -3307,6 +3324,9 @@ public final class Depth {
                 Tremor.LOGGER.info("depth: the oil comes through the rock at {} {} {}", pos.getX(), pos.getY(), pos.getZ());
             }
             e.built.add(pos);
+            if (plugs.contains(pos)) {
+                continue;
+            }
             // The rock beside it goes black patch by patch, each block after its own delay, never as a ring.
             for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
                 BlockPos b = pos.relative(d);
