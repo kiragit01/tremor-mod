@@ -198,6 +198,10 @@ public final class TremorClient {
         // Fired on the sound engine's thread.
         game.addListener(tremor.client.sound.WorldSilence::onSoundStarted);
         game.addListener(tremor.client.sound.WorldSilence::onStreamStarted);
+        // The Depth's first meeting: every sound slows and hushes with its run's time (after the silence, which it sets).
+        game.addListener(tremor.client.sound.StillSounds::onClientTick);
+        game.addListener(tremor.client.sound.StillSounds::onSoundStarted);
+        game.addListener(tremor.client.sound.StillSounds::onStreamStarted);
         game.addListener(tremor.client.sound.ResonanceDaze::onClientTick);
         game.addListener(tremor.client.sound.ResonanceDaze::onSoundStarted);
         game.addListener(tremor.client.sound.ResonanceDaze::onStreamStarted);

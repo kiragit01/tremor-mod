@@ -141,6 +141,8 @@ public final class SpotHints {
         public String key = "";
         /** Its ring lit only while {@link #open} (the moment to strike), else dark, with no segment blinking. */
         public boolean timed, open;
+        /** A key held, not struck: a small mouse with its left button pressed by the tool, the ring lit and steady ({@link HintDraw#held}). */
+        public boolean mouse;
 
         private long fed = Long.MIN_VALUE, metAt = Long.MIN_VALUE, nearAt = Long.MIN_VALUE, movedAt = Long.MIN_VALUE;
         private double was = -1, struckAt = -1e9, shown, focus, tx = 1, ty, ax, ay, far;
@@ -371,6 +373,11 @@ public final class SpotHints {
         for (Spot s : SPOTS.values()) {
             s.focus = clamp(s.focus + (s == focus ? dt : -dt) / FADE);
             double a = ease(s.shown) * ease(s.focus);
+            if (s.mouse && a > 0.01 && s.px != Integer.MIN_VALUE) {
+                HintDraw.held(g, s.px + s.dx, s.py + s.dy, s.px, s.py, s.tool, a);
+                drawn = true;
+                continue;
+            }
             if (a > 0.01 && s.px != Integer.MIN_VALUE) {
                 HintDraw.hint(g, s.px + s.dx, s.py + s.dy, s.px, s.py, s.icon, s.tool, s.items, Math.max(1, s.strikes),
                         s.timed ? s.open || s.done >= 1 ? 1 : 0 : Math.min(1, s.done), now,

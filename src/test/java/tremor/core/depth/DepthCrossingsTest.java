@@ -97,6 +97,37 @@ class DepthCrossingsTest {
     }
 
     @Test
+    void aBarredLoopStopsShortOfWhereItComesBackIntoTheWayAndThatMouthIsWalled() {
+        int loops = 0;
+        for (long seed = 1; seed <= 6; seed++) {
+            DepthTunnels t = DepthTunnels.of(seed);
+            for (DepthTunnels.Crossing c : t.crossings()) {
+                if (!c.loop()) {
+                    assertEquals(null, DepthBar.walled(c));
+                    continue;
+                }
+                loops++;
+                List<int[]> side = c.side();
+                int[] wall = DepthBar.walled(c);
+                assertTrue(java.util.Arrays.equals(side.get(side.size() - 1), wall));
+                boolean mouth = false;
+                for (int i = c.at() + 1; i <= c.at() + 8; i++) {
+                    int[] w = t.way().get(i);
+                    mouth |= Math.abs(wall[0] - w[0]) + Math.abs(wall[1] - w[1]) + Math.abs(wall[2] - w[2]) == 1;
+                }
+                assertTrue(mouth, "seed " + seed + ": the wall is the loop's mouth on the way, a few cells on");
+                List<Long> filled = new DepthBar(t, c).filled();
+                for (int i = 0; i < side.size(); i++) {
+                    int[] s = side.get(i);
+                    assertEquals(i < side.size() - DepthBar.LOOP_SHORT, filled.contains(DepthTunnels.key(s[0], s[1], s[2])),
+                            "seed " + seed + ": the loop's cell " + i + " of " + side.size());
+                }
+            }
+        }
+        assertTrue(loops >= 4, loops + " loops");
+    }
+
+    @Test
     void itComesOutAtThePlayerShutsTheWayAndTheLightMustStayOnTheCrossing() {
         DepthTunnels t = DepthTunnels.of(5);
         DepthTunnels.Crossing c = t.crossings().get(0);

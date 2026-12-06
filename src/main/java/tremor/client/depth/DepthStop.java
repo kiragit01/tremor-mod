@@ -5,17 +5,20 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import tremor.core.depth.DepthTunnels;
 
 /**
  * The first meeting with the oil, on this player's own client (the server stops their run's time: {@code
  * tremor.depth.Depth#firstMeeting}): what they see of it slows to a stop with the run, and they with it. They do not
- * move; the view turns a little only, braking softly toward the edge of a cone round where it looked as time began to
- * stop, which closes in as time slows (to {@value #CONE} degrees once it stands) and opens again as it comes back,
- * never on the view itself; the line that tells them to hold the lamp stays on screen meanwhile. Nothing here is the
- * server's: it never moves their body nor turns their view.
+ * move, and stay as they swam (the meeting's stretch is a tunnel one cell high, {@link DepthTunnels#MEET}: there is no
+ * room to stand up); the view turns a little only, braking softly toward the edge of a cone round the oil that shuts
+ * the way, so it can be looked at and lit, which closes in as time slows (to {@value #CONE} degrees once it stands, but
+ * never narrower than where the view looks: it is never pulled) and opens again as it comes back; the hints' ring at
+ * the oil says to hold the lamp meanwhile ({@link DepthHints}). Nothing here is the server's: it never moves their body
+ * nor turns their view.
  */
 public final class DepthStop {
-    /** How far the view turns from where it looked as time began to stop (degrees) once time stands, braking softly. */
+    /** How far the view turns from the oil (degrees) once time stands, braking softly. */
     static final double CONE = 14;
     /** How often the line is told again while time stands (ticks): the game's own line fades after three seconds. */
     private static final int PROMPT_EVERY = 40;
@@ -23,6 +26,7 @@ public final class DepthStop {
     private static final double PROMPT_FROM = 0.3;
 
     private static boolean held;
+    /** The cone's middle (toward the oil, else where the view looked as time began to stop), and the view a frame ago. */
     private static float centreYaw, centrePitch, lastYaw, lastPitch;
     /** Where the view looks off the cone's middle (degrees: yaw, pitch). */
     private static double offYaw, offPitch;
@@ -45,6 +49,20 @@ public final class DepthStop {
     /** The pace of what this player sees of their run: 1 as ever, 0 stopped. */
     public static double pace() {
         return 1 - stopped();
+    }
+
+    /**
+     * The middle of the first meeting's oil where it shuts the way (its plug's face, fully out: it is out long before
+     * the player comes, it wakes as they are in the lamp room), in the world; null if this run has no first meeting.
+     */
+    static Vec3 oil() {
+        DepthTunnels t = DepthClient.state().tunnels() >= 0 ? DepthClient.tunnels() : null;
+        if (t == null || t.meeting() == null) {
+            return null;
+        }
+        long face = new tremor.core.depth.DepthBar(t, t.meeting()).faceCell();
+        double[] w = DepthClient.tunnelPoint(DepthTunnels.a(face) + 0.5, DepthTunnels.b(face) + 0.5, DepthTunnels.k(face) + 0.5);
+        return new Vec3(w[0], w[1], w[2]);
     }
 
     /**
@@ -81,7 +99,15 @@ public final class DepthStop {
             held = true;
             centreYaw = lastYaw = p.getYRot();
             centrePitch = lastPitch = p.getXRot();
-            offYaw = offPitch = 0;
+            Vec3 oil = oil();
+            if (oil != null) {
+                // Round the oil: as wide as the view is off it (below), so it is not pulled there either.
+                Vec3 d = oil.subtract(p.getEyePosition());
+                centreYaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+                centrePitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z)));
+            }
+            offYaw = Mth.wrapDegrees(lastYaw - centreYaw);
+            offPitch = lastPitch - centrePitch;
         }
         double cone = Math.max(CONE / Math.max(1e-3, s), Math.hypot(offYaw, offPitch));
         double dYaw = Mth.wrapDegrees(p.getYRot() - lastYaw), dPitch = p.getXRot() - lastPitch;
@@ -132,7 +158,9 @@ public final class DepthStop {
 
     /**
      * This run's lost time counted as the server counts it, and while time stands and the lamp is not yet shone, the
-     * line that says to hold it kept on screen.
+     * line that says to hold it kept on screen, only for one who has turned the hints off: the hints show the ring at
+     * the oil in its place ({@link DepthHints}; the owner, 2026-12-06, on the line: «это тоже как-то дешево
+     * выглядит»), and nobody is left in stopped time without a word.
      */
     public static void onClientTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
@@ -145,7 +173,7 @@ public final class DepthStop {
             shone = false;
         }
         shone |= stopped() > 0 && DepthClient.oil().uv();
-        if (mc.player == null || mc.isPaused() || stopped() < PROMPT_FROM || shone) {
+        if (mc.player == null || mc.isPaused() || stopped() < PROMPT_FROM || shone || tremor.client.hint.SpotHints.on()) {
             promptTicks = 0;
             return;
         }
@@ -156,8 +184,8 @@ public final class DepthStop {
     }
 
     /**
-     * The one place the first meeting's prompt is shown: the line the game shows when the lamp is first taken, naming
-     * the player's own key for it ({@code tremor.depth.uv_hint}). The mod's hint look is to take it over here.
+     * The first meeting's line for one with the hints off: the line the game shows when the lamp is first taken, naming
+     * the player's own key for it ({@code tremor.depth.uv_hint}).
      */
     static void prompt(Minecraft mc) {
         mc.gui.setOverlayMessage(Component.translatable("tremor.depth.uv_hint", Component.keybind("key.attack")),

@@ -243,6 +243,9 @@ public final class Depth {
         final boolean direct;
         /** When the player asked to skip the first frame ({@link #onSkip}), the screen going black meanwhile; 0: not. */
         long skipAt;
+        /** A first trial's run: its player had never shone the ultraviolet as it began; its tunnels have the first
+         * meeting's stretch ({@link DepthTunnels#MEET}). */
+        final boolean first;
         /** The tunnels behind the hole (made when first wanted), the way into the hole, and the hole's mouth. */
         private DepthTunnels tunnels;
         /** The tunnels worked out off the server thread from the start (they hang on the seed alone; ~150 ms). */
@@ -341,7 +344,8 @@ public final class Depth {
             nextSeed = null;
             this.route = DepthRoute.of(seed, arriveX, ARRIVE_Y, arriveZ);
             long tunnelSeed = seed;
-            this.tunnelsAhead = java.util.concurrent.CompletableFuture.supplyAsync(() -> DepthTunnels.of(tunnelSeed));
+            boolean firstTrial = this.first = !usedUv(p);
+            this.tunnelsAhead = java.util.concurrent.CompletableFuture.supplyAsync(() -> DepthTunnels.of(tunnelSeed, firstTrial));
             this.routeX = arriveX;
             this.routeY = ARRIVE_Y;
             this.routeZ = arriveZ;
@@ -367,7 +371,7 @@ public final class Depth {
 
         DepthTunnels tunnels() {
             if (tunnels == null) {
-                tunnels = tunnelsAhead != null ? tunnelsAhead.join() : DepthTunnels.of(seed);
+                tunnels = tunnelsAhead != null ? tunnelsAhead.join() : DepthTunnels.of(seed, first);
             }
             return tunnels;
         }
@@ -1909,9 +1913,27 @@ public final class Depth {
             }
         }
         roomLights(e, level, bc);
-        // The wrong ways are oil-black from the start, the ink on their mouths, so the right way can be told.
-        for (DepthTunnels.Crossing c : e.tunnels().crossings()) {
-            if (c.loop()) {
+        // The dens of the oils that bar a crossing are oil-black from the start, the ink on their mouths. A fork no oil
+        // bars is plain rock: its black on a wall beside the way, shutting nothing, read as oil left there by mistake
+        // (the owner, 2026-12-06: «мазут который просто на стене рядом стоит не перекрывая путь, оно выглядит как баг,
+        // если это намерено, то наверное убирай»). A notch a cell deep needs no ink to be told from the way.
+        for (DepthTunnels.Crossing c : e.tunnels().barred(e.act)) {
+            int[] w = tremor.core.depth.DepthBar.walled(c);
+            if (w != null) {
+                // A barred loop: where it comes back into the way it is walled up with the rock beside it, its oil two
+                // cells short of the wall (DepthBar.LOOP_SHORT), so no black lies there beside the way.
+                BlockState rock = Blocks.DEEPSLATE.defaultBlockState();
+                for (int[] d : DepthTunnels.NEIGHBOURS) {
+                    BlockState beside = level.getBlockState(e.cell(w[0] + d[0], w[1] + d[1], w[2] + d[2]));
+                    if (e.tunnels().kind(w[0] + d[0], w[1] + d[1], w[2] + d[2]) == DepthTunnels.ROCK && beside.isSolid()
+                            && !beside.is(tremor.block.TremorBlocks.OIL_MASS.get())) {
+                        rock = beside;
+                        break;
+                    }
+                }
+                BlockPos pos = e.cell(w[0], w[1], w[2]);
+                place(level, pos, rock);
+                e.built.add(pos);
                 continue;
             }
             for (int n = 0; n < Math.min(2, c.side().size()); n++) {
@@ -3083,8 +3105,13 @@ public final class Depth {
 
     /** The first meeting: seconds for time to come to a stop, and to come back once the lamp is shone. */
     static final double STOP_IN = 1.0, STOP_OUT = 0.7;
-    /** How near the oil that shuts the way the player's eyes come (blocks) before time stops. */
-    static final double STOP_NEAR = 4.5;
+    /**
+     * How near the oil that shuts the way the player's eyes come (blocks) before time stops: they slow to a stand with it
+     * over some blocks more (half a second's swim), so a swimmer stands some 3.5 blocks off it, one crawling some 6, the
+     * oil in plain view in their lamp's light (from 4.5 a swimmer came to stand all but in it, in the dark: the lamp's
+     * light has no room there).
+     */
+    static final double STOP_NEAR = 7;
     /** The mark of a player who has shone the ultraviolet (their persistent data, over a death too). */
     private static final String UV_USED = "tremor_uv_used";
 
@@ -3109,8 +3136,9 @@ public final class Depth {
      * The first meeting (the owner, 2026-12-05: «время замораживается и игрок тоже, останавливается все, мазут типа
      * перекрыл проход и вот игрок уже неподалеку от мазута, визуально время замедляется как во всех экшен играх, и
      * показывает что надо зажать кнопку чтобы убрать мазут с пути»): the first time a player who has never shone the
-     * ultraviolet comes within {@value #STOP_NEAR} blocks of an oil that shuts their way, in sight of it, with the lamp,
-     * this run's time slows to a stop over {@value #STOP_IN} s, its oil and its creature with it (and what its client
+     * ultraviolet comes within {@value #STOP_NEAR} blocks of the oil that shuts their way at the first meeting's fork
+     * (a first trial's own stretch, the same for everyone: {@link DepthTunnels#MEET}; nowhere else), in sight of it,
+     * with the lamp, this run's time slows to a stop over {@value #STOP_IN} s, its oil and its creature with it (and what its client
      * draws, and the player, held by their own client: {@code DepthStop}), and stands until they shine the lamp; then it
      * comes back over {@value #STOP_OUT} s, the ultraviolet working on the oil at once at its full pace, and that oil
      * keeps out of the way until the player is through its crossing. Shone already as it begins, it comes back from
@@ -3119,14 +3147,16 @@ public final class Depth {
      */
     private static void firstMeeting(Event e, ServerPlayer player, ServerLevel level, int along, int pocket) {
         if (e.stopping == 0) {
-            if (along < 0 || pocket >= 0 || usedUv(player) || !hasLamp(player)) {
+            if (along < 0 || pocket >= 0 || usedUv(player) || !hasLamp(player) || e.tunnels().meeting() == null) {
                 return;
             }
             Vec3 eye = player.getEyePosition();
             for (int n = 0; n < e.oilHunt.bars().size(); n++) {
                 tremor.core.depth.DepthBar bar = e.oilHunt.bars().get(n);
                 long front = bar.frontCell();
-                if (bar.open() || along >= bar.crossing().at() || front == DepthOil.NONE) {
+                // Only at the first meeting's own stretch (a first trial's), never at a random place.
+                if (bar.crossing() != e.tunnels().meeting() || bar.open() || along >= bar.crossing().at()
+                        || front == DepthOil.NONE) {
                     continue;
                 }
                 Vec3 at = Vec3.atCenterOf(e.cell(front));
@@ -3685,7 +3715,7 @@ public final class Depth {
     private static void send(Event e, ServerPlayer player) {
         e.sentBody = null; // a word of the scene may clear the client's oil: the next tells all of it
         PacketDistributor.sendToPlayer(player, new TremorDepthPayload(e.phase == Phase.INSIDE ? e.start : TremorDepthPayload.NO_SCENE,
-                visibility, lookFlags, e.arriveX, ARRIVE_Y, e.arriveZ, e.play, e.seed, e.chase, e.inTunnels));
+                visibility, lookFlags, e.arriveX, ARRIVE_Y, e.arriveZ, e.play, e.seed, e.chase, e.inTunnels, e.first));
     }
 
     // ---- the end ----
