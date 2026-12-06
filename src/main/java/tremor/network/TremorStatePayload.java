@@ -23,11 +23,22 @@ import tremor.core.math.Vec3;
  * @param lurk      how far the bump has gone into lying in wait, 0..1 ({@link tremor.core.behavior.Ambush}): flat,
  *                  wide and breathing at 1
  * @param leap      the leap across open air the entity is in or comes to, or has just made; null if none
+ * @param stretch   how far its hill's near side is drawn out toward {@code prey} ({@code tremor.core.behavior.Growth
+ *                  #stretch}): 1 for not at all
+ * @param prey      the network id of the player it is drawn out toward, -1 for none
  */
 public record TremorStatePayload(int instance, boolean present, long gameTime, Vec3 position, Vec3 normal,
                                  Vec3 forward, Vec3 velocity, float amplitude, float phase, Stage stage,
-                                 int rippleAge, float lurk, Leap leap)
+                                 int rippleAge, float lurk, Leap leap, float stretch, int prey)
         implements CustomPacketPayload {
+
+    /** A state whose hill is drawn out toward nobody: every bump but a grown tremor's reaching for its prey. */
+    public TremorStatePayload(int instance, boolean present, long gameTime, Vec3 position, Vec3 normal, Vec3 forward,
+                              Vec3 velocity, float amplitude, float phase, Stage stage, int rippleAge, float lurk,
+                              Leap leap) {
+        this(instance, present, gameTime, position, normal, forward, velocity, amplitude, phase, stage, rippleAge, lurk,
+                leap, 1, -1);
+    }
 
     /**
      * A leap across a gap of open air: where the entity leaves the ground and where it lands, with the surface normals
@@ -108,6 +119,8 @@ public record TremorStatePayload(int instance, boolean present, long gameTime, V
             buf.writeDouble(leap.to().z());
             writeVec(buf, leap.toNormal());
         }
+        buf.writeFloat(stretch);
+        buf.writeVarInt(prey);
     }
 
     private static TremorStatePayload read(FriendlyByteBuf buf) {
@@ -133,8 +146,10 @@ public record TremorStatePayload(int instance, boolean present, long gameTime, V
             Vec3 to = new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble());
             leap = new Leap(from, fromNormal, to, readVec(buf));
         }
+        float stretch = buf.readFloat();
+        int prey = buf.readVarInt();
         return new TremorStatePayload(instance, true, gameTime, position, normal, forward, velocity, amplitude, phase,
-                stage, rippleAge, lurk, leap);
+                stage, rippleAge, lurk, leap, stretch, prey);
     }
 
     static void writeVec(FriendlyByteBuf buf, Vec3 v) {

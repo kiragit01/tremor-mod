@@ -1,0 +1,188 @@
+package tremor.core.behavior;
+
+/**
+ * How the main creature grows over a player's own played days (the owner, 2026-12-06: «делай рост главной твари»; the
+ * numbers of the note on its growth, the reach sooner by his word: «дальность хвата игрока чтоб чуть быстрее наверное
+ * повышалась»). The days are the game's own play-time statistic of the player (20 minutes a day, kept over a death),
+ * so a newcomer on an old server starts at level 0, which is the creature as it always was. A tremor takes the level
+ * of the player it hunts. Every number it changes is in the table below, one value per level (the owner: a full
+ * table, no vague words); a value of the config tuned by hand grows by the same ratio, and the difficulty's own
+ * factors still come on top. Plain Java.
+ * <p>
+ * Where the later parts of the growth would hook in (not built): merged from birth, at the natural spawn
+ * ({@code NaturalSpawner}, by the level of the player the roll was for); a faster hunt, in the stage speed of
+ * {@code TremorMind.motion}; traps, where it leaves its listeners ({@code Listeners.lost}); the pack, at the natural
+ * spawn too, with {@code Joining} told to keep them apart; a new level's advancement, where {@code GrowthLevels} reads a
+ * player's level; the respite after a won hollow, a lower level there for a while.
+ */
+public final class Growth {
+    /** The highest level. */
+    public static final int MAX = 4;
+    /** On the mod's calm difficulty it grows no further than this. */
+    public static final int CALM_MAX = 2;
+    /** A played day: 20 minutes of the game's play-time statistic (ticks). */
+    public static final long DAY_TICKS = 24000;
+    /** The played day each level begins on. */
+    static final int[] DAYS = {0, 4, 10, 20, 35};
+
+    // THE TABLE: one value per level 0..4, as at the default config (level 0 is the config's own). A value of the config
+    // tuned by hand is grown by the same ratio (row[level] / row[0]), the listeners by the same number more. The note
+    // notes/tremorgrowth-HANDOFF.md has this table in words: keep the two the same.
+    /** Its anger cools three times as fast after this long without a sound (s): {@code behavior.quietAfterSeconds}. */
+    static final double[] QUIET_SECONDS = {20, 30, 30, 40, 40};
+    /** Hunting, it finds nobody at the sound: it searches this far round it (blocks), {@code behavior.huntSearchRadius}... */
+    static final double[] SEARCH_RADIUS = {8, 10, 10, 10, 10};
+    /** ...for this long after the sound (s), {@code behavior.huntSearchSeconds}. */
+    static final double[] SEARCH_SECONDS = {20, 30, 30, 30, 30};
+    /** At the top of its anger it seeks a player this long before it calms down (s): {@code awakening.seekSeconds}. */
+    static final double[] SEEK_SECONDS = {35, 35, 35, 45, 45};
+    /** It calls one more after hunting this long (s): {@code summon.afterSeconds}. */
+    static final double[] CALL_SECONDS = {45, 45, 40, 35, 35};
+    /** The chance it lies in wait for a player coming unseen: {@code ambush.chance} (the difficulty's factor on top)... */
+    static final double[] AMBUSH_CHANCE = {0.35, 0.35, 0.40, 0.40, 0.45};
+    /** ...and how long after lying in wait it does not again (s): {@code ambush.cooldownSeconds}. */
+    static final double[] AMBUSH_SECONDS = {90, 90, 75, 75, 60};
+    /**
+     * Calm, it goes for a sound heard at least this loud: {@code behavior.dormantReactLoudness}. A sneaking or still
+     * player stays silent, wool and carpets still soak it up: a newcomer's ways out, never touched.
+     */
+    static final double[] CALM_EAR = {0.35, 0.35, 0.30, 0.30, 0.25};
+    /** The most listeners it leaves where it lost the player, and keeps: {@code listeners.count}... */
+    static final int[] LISTENERS = {3, 3, 4, 4, 5};
+    /** ...never more than the config allows at all. */
+    static final int LISTENERS_MOST = 8;
+    /**
+     * It catches a player this near (blocks): {@code awakening.catchDistance}; a merged one's as much farther as its
+     * hill is wider, as ever. Sooner than the note had it (3.5 on the first level), by his word: a quarter more on the
+     * first level already, where a player first feels it, then by half blocks to the note's 5, so that its hill drawn
+     * out toward the player ({@link #stretch}) is never longer than 5/3 of itself.
+     */
+    static final double[] REACH = {3, 3.75, 4.25, 4.75, 5};
+    /** With a merged one's own it reaches no farther than this many times the catch distance (6 of 3). */
+    static final double REACH_CAP = 2;
+    /**
+     * What a thrown thing (an item, a projectile) landing weighs for it when it heard one land within
+     * {@link #DECOY_SECONDS} before ({@code SECOND}), or two ({@code THIRD}, and every one after): the arrow trick
+     * stops working twice in a row.
+     */
+    static final double[] DECOY_SECOND = {1, 1, 0.5, 0.5, 0.5};
+    static final double[] DECOY_THIRD = {1, 1, 0.25, 0.25, 0.25};
+    public static final double DECOY_SECONDS = 30;
+    /**
+     * The hill drawn out toward its prey grows or goes back by this much of its stretch a second at most: the whole
+     * 2/3 of level 4 in a third of a second, so that it keeps up with a hill closing at its peak speed (7.5 blocks a
+     * second over the 5 blocks it is drawn out in) and never lags behind the catch.
+     */
+    static final double STRETCH_RATE = 2;
+
+    private Growth() {
+    }
+
+    /** The level of a player who has played {@code playTicks} (the game's statistic), held at {@link #CALM_MAX} on calm. */
+    public static int level(long playTicks, boolean calm) {
+        int level = 0;
+        while (level < MAX && playTicks >= DAYS[level + 1] * DAY_TICKS) {
+            level++;
+        }
+        return capped(level, calm);
+    }
+
+    /** {@code level} within 0..{@link #MAX}, and on the calm difficulty no higher than {@link #CALM_MAX}. */
+    public static int capped(int level, boolean calm) {
+        return Math.max(0, Math.min(calm ? CALM_MAX : MAX, level));
+    }
+
+    /** The played day {@code level} begins on. */
+    public static int day(int level) {
+        return DAYS[capped(level, false)];
+    }
+
+    /** Its stage behaviour at {@code level}: longer searching, slower cooling, a keener ear when calm. */
+    public static BehaviorParams behavior(BehaviorParams p, int level) {
+        int l = capped(level, false);
+        if (l == 0) {
+            return p;
+        }
+        return new BehaviorParams(p.alertAt(), p.huntAt(), p.awakenAt(), p.hysteresis(), p.decayPerSecond(),
+                p.quietAfterSeconds() * ratio(QUIET_SECONDS, l), p.quietDecayFactor(),
+                p.dormantReactLoudness() * ratio(CALM_EAR, l), p.alertFreezeSeconds(), p.alertLoseInterestSeconds(),
+                p.huntSearchRadius() * ratio(SEARCH_RADIUS, l), p.huntSearchSeconds() * ratio(SEARCH_SECONDS, l),
+                p.wanderPauseSeconds(), p.minWanderDistance(), p.seekSearchRadius(), p.wanderKeepAway());
+    }
+
+    /** How long it seeks at the top of its anger (seconds), from {@code awakening.seekSeconds}. */
+    public static int seekSeconds(int configured, int level) {
+        return (int) Math.round(configured * ratio(SEEK_SECONDS, level));
+    }
+
+    /** After how long of hunting it calls one more (seconds), from {@code summon.afterSeconds}. */
+    public static double callAfter(double configured, int level) {
+        return configured * ratio(CALL_SECONDS, level);
+    }
+
+    /** The chance to lie in wait, from {@code ambush.chance} (the difficulty's factor comes on top). */
+    public static double ambushChance(double configured, int level) {
+        return Math.min(1, configured * ratio(AMBUSH_CHANCE, level));
+    }
+
+    /** How long after lying in wait it does not again (seconds), from {@code ambush.cooldownSeconds}. */
+    public static int ambushPause(int configured, int level) {
+        return (int) Math.round(configured * ratio(AMBUSH_SECONDS, level));
+    }
+
+    /** The most listeners it leaves and keeps, from {@code listeners.count} (0, none at all, stays 0). */
+    public static int listeners(int configured, int level) {
+        return configured <= 0 ? configured
+                : Math.max(configured, Math.min(LISTENERS_MOST, configured + LISTENERS[capped(level, false)] - LISTENERS[0]));
+    }
+
+    /**
+     * How far its hill reaches a player at {@code level} (blocks): {@code catchDistance} times {@code massScale} (a
+     * merged one's wider hill) as ever, times the level's factor, but grown no farther than {@link #REACH_CAP} times
+     * the catch distance (a merged one already that far keeps its own).
+     */
+    public static double reach(double catchDistance, double massScale, int level) {
+        double own = catchDistance * massScale;
+        return Math.max(own, Math.min(own * ratio(REACH, level), catchDistance * REACH_CAP));
+    }
+
+    /**
+     * How far out its hill's near side is drawn toward its prey at {@code distance} (horizontally, blocks) so that it is
+     * never caught "from nowhere": 1 (not at all) from twice its {@code reach} on, the whole {@code reach / own} (its
+     * reach over that of its hill as drawn, {@code own}) from {@code reach} in, eased between. At the catch the hill's
+     * edge lies at the player's feet where a hill of level 0 has it at 3 blocks.
+     */
+    public static double stretch(double reach, double own, double distance) {
+        double full = reach / own;
+        if (!(full > 1) || !(distance < 2 * reach)) {
+            return 1;
+        }
+        double t = Math.max(0, Math.min(1, (2 * reach - distance) / reach));
+        return 1 + (full - 1) * t * t * (3 - 2 * t);
+    }
+
+    /** The stretch drawn after {@code dt} seconds on its way from {@code shown} to {@code target}: nothing jumps. */
+    public static double ease(double shown, double target, double dt) {
+        double step = STRETCH_RATE * dt;
+        return shown < target ? Math.min(target, shown + step) : Math.max(target, shown - step);
+    }
+
+    /**
+     * What a thrown thing landing weighs for it at {@code level} when it heard {@code before} of them land within
+     * {@link #DECOY_SECONDS}: whole for the first, {@link #DECOY_SECOND} for the second, {@link #DECOY_THIRD} on.
+     */
+    public static double decoyWeight(int level, int before) {
+        int l = capped(level, false);
+        return before <= 0 ? 1 : before == 1 ? DECOY_SECOND[l] : DECOY_THIRD[l];
+    }
+
+    /** {@code row[level] / row[0]}: what the level makes of a value of the config. */
+    static double ratio(double[] row, int level) {
+        return row[capped(level, false)] / row[0];
+    }
+
+    /** Whether a heard event is a thrown thing landing: an item's ({@code item_land}) or a projectile's. */
+    public static boolean decoy(String event) {
+        return "item_land".equals(event) || "projectile_land".equals(event);
+    }
+}

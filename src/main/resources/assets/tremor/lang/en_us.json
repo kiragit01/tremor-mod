@@ -88,6 +88,8 @@
   "tremor.marks.none": "You have no marks",
   "tremor.configuration.marks": "Marks",
   "tremor.configuration.marks.enabled": "Count marks",
+  "tremor.configuration.growth": "Growth",
+  "tremor.configuration.growth.enabled": "Grows with the played days",
   "item.tremor.seismograph": "Seismograph",
   "item.tremor.tremor_shard.desc": "Drops when you break a heart in the hollow. Thrown shards send the creature into a frenzy.",
   "item.tremor.seismograph.desc": "The needle points at a creature within 64 blocks, trembling the more the angrier it is. With none, it points to the nearest known lair; with no lair either, it turns slowly.",

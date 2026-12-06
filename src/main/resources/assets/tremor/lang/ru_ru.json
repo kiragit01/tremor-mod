@@ -88,6 +88,8 @@
   "tremor.marks.none": "У тебя нет меток",
   "tremor.configuration.marks": "Метки",
   "tremor.configuration.marks.enabled": "Считать метки",
+  "tremor.configuration.growth": "Рост",
+  "tremor.configuration.growth.enabled": "Растёт с наигранными днями",
   "item.tremor.seismograph": "Сейсмограф",
   "item.tremor.tremor_shard.desc": "Выпадает, когда разбиваешь сердце в изнанке. Брошенные осколки приводят тварь в бешенство.",
   "item.tremor.seismograph.desc": "Стрелка указывает на тварь в пределах 64 блоков и дрожит тем сильнее, чем та злее. Твари нет — указывает на ближайшее известное логово; нет и логова — медленно крутится.",

@@ -148,6 +148,21 @@ public final class BumpShape {
                                    double timeSeconds, double plane) {
         Vec3 c = frame.center(), n = frame.normal(), f = frame.forward();
         double dx = px - c.x(), dy = py - c.y(), dz = pz - c.z();
+        Vec3 toward = params.reach();
+        if (toward != null) {
+            // Drawn out toward its prey: a point on that side is looked up nearer the middle, as far as it lies that
+            // way over the stretch (1 + |reach|), within the plane; the other side and the field's grain as they are.
+            double rn = toward.x() * n.x() + toward.y() * n.y() + toward.z() * n.z();
+            double tx = toward.x() - rn * n.x(), ty = toward.y() - rn * n.y(), tz = toward.z() - rn * n.z();
+            double length = Math.sqrt(tx * tx + ty * ty + tz * tz);
+            double u = length > 1e-9 ? (dx * tx + dy * ty + dz * tz) / length : 0;
+            if (u > 0) {
+                double pull = u / (1 + length);
+                dx -= pull * tx;
+                dy -= pull * ty;
+                dz -= pull * tz;
+            }
+        }
         double a = dx * f.x() + dy * f.y() + dz * f.z();
         double along = dx * n.x() + dy * n.y() + dz * n.z();
         double rx = dx - a * f.x() - along * n.x();

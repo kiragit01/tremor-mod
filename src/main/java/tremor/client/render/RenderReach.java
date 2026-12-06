@@ -121,10 +121,12 @@ final class RenderReach {
         static Bound of(BumpParams params) {
             double amplitude = params.amplitude(), jitter = params.jitter(), depth = params.trailDepth();
             double main = amplitude >= 0 ? amplitude * (1 + jitter) : -amplitude * Math.max(0, jitter - (1 - depth));
+            // A hill drawn out toward its prey (BumpParams.reach) is that many times as long that way at most.
+            double k = params.stretch();
             return new Bound(main, 0,
-                    Math.max(params.sigmaFront(), Math.max(params.sigmaBack(), params.sigmaSide())),
+                    Math.max(params.sigmaFront(), Math.max(params.sigmaBack(), params.sigmaSide())) * k,
                     Math.max(params.trailSigma(), params.sigmaSide()), params.trailLag(),
-                    BumpShape.warpReach(params));
+                    BumpShape.warpReach(params) * k);
         }
 
         double at(double r) {

@@ -44,7 +44,8 @@ import java.util.UUID;
  *   <li><b>Start by itself</b> (SPEC 8 AWAKENING, 9 phase 1): in AWAKENING an entity seeks a player (it goes
  *   for the sounds it hears, faster than hunting, {@link tremor.core.behavior.Seeking}). Each tick after its move,
  *   while it seeks (not leaving, no Awakening running, not in the hollow), the Awakening starts once its bump has
- *   reached a player ({@link AwakeningRules#reaches}: within {@code awakening.catchDistance} horizontally and
+ *   reached a player ({@link AwakeningRules#reaches}: within {@code awakening.catchDistance}, a merged one's and a grown one's
+ *   farther ({@code TremorRuntime#reach}), horizontally and
  *   {@link AwakeningRules#REACH_HEIGHT} vertically of the feet) who can be taken: alive, in survival mode (not
  *   adventure: the level in the hollow cannot be won without breaking blocks) and in no event of the hollow. Of
  *   several, the one it heard last ({@link #vibration}) if reached, else the nearest
@@ -574,9 +575,9 @@ public final class AwakeningManager {
      */
     private static boolean awakenBy(ServerLevel level, TremorRuntime runtime, TremorEntity entity) {
         Vec3 bump = entity.crawler().position();
-        // Its hill's reach: a merged one's as much farther as its hill is wider.
-        double reach = TremorConfig.COMMON.awakening.catchDistance.get()
-                * tremor.core.behavior.Mass.lengthScale(entity.shownMass());
+        // Its hill's reach: a merged one's as much farther as its hill is wider, a grown one's farther (its hill drawn
+        // out toward the player meanwhile, so that it never catches from nowhere).
+        double reach = runtime.reach();
         List<AwakeningRules.Candidate> candidates = new ArrayList<>();
         for (ServerPlayer player : level.players()) {
             Vec3 feet = new Vec3(player.getX(), player.getY(), player.getZ());

@@ -28,6 +28,7 @@ import tremor.core.behavior.BrainWorld;
 import tremor.core.behavior.ContactZone;
 import tremor.core.behavior.Decision;
 import tremor.core.behavior.DespawnClock;
+import tremor.core.behavior.Growth;
 import tremor.core.behavior.KeepAway;
 import tremor.core.behavior.Mass;
 import tremor.core.behavior.Seeking;
@@ -186,6 +187,8 @@ final class TremorMind {
     /** The seeking of the AWAKENING stage; its clock is ticked only while no Awakening has taken the entity. */
     private final Seeking seeking = new Seeking();
 
+    /** The {@code behavior} config, and what its growth level ({@link #growth}) makes of it. */
+    private BehaviorParams config;
     private BehaviorParams params;
     private AngerMeter meter;
     private Brain brain;
@@ -242,7 +245,8 @@ final class TremorMind {
         this.entity = entity;
         this.perch = new Perch(runtime, entity, this);
         this.gnaw = new Gnaw(runtime, entity);
-        this.params = configParams();
+        this.config = configParams();
+        this.params = config; // level 0 until its first tick finds the players' (think)
         if (entity.stage() == Stage.AWAKENING && !entity.absorbed()) {
             // Loaded while seeking (a new entity is DORMANT): the seeking is not saved, it calms down at once.
             this.meter = new AngerMeter(params, Seeking.calmAnger(params), Stage.HUNTING);
@@ -296,6 +300,116 @@ final class TremorMind {
 
     /** {@link #quarry}. Not saved. */
     private UUID quarry;
+
+    // ---- growth ----
+
+    /** How often (ticks) its growth level is looked for again. */
+    private static final int GROWTH_CHECK_TICKS = 20;
+    /** Its growth level ({@link GrowthLevels#of(ServerLevel, UUID, Vec3)}), and when it was looked for. Not saved. */
+    private int growth;
+    private long growthAt = Long.MIN_VALUE / 2;
+    /** How far its hill is drawn out toward its prey ({@link Growth#stretch}; 1: not at all), and that prey's id. */
+    private double stretch = 1;
+    private int prey = -1;
+    /** Game times of the last thrown things it heard land ({@link Growth#decoyWeight}), the latest last. */
+    private final long[] decoys = {Long.MIN_VALUE / 2, Long.MIN_VALUE / 2};
+
+    /** Its growth level, looked for again once a second: that of the player it hunts, else of those near. */
+    int growth(long now) {
+        if (now - growthAt >= GROWTH_CHECK_TICKS || now < growthAt) {
+            growthAt = now;
+            int was = growth;
+            growth = GrowthLevels.of(level, quarry, entity.crawler().position());
+            if (growth != was) {
+                Tremor.LOGGER.info("Tremor #{} grows to level {} (was {})", entity.instance(), growth, was);
+            }
+        }
+        return growth;
+    }
+
+    /** Its growth level as last looked for. */
+    int growth() {
+        return growth;
+    }
+
+    /** How long it seeks at the top of its anger (seconds): {@code awakening.seekSeconds}, grown. */
+    private int seekSeconds() {
+        return Growth.seekSeconds(TremorConfig.COMMON.awakening.seekSeconds.get(), growth);
+    }
+
+    /** How far its hill reaches a player (blocks): {@code awakening.catchDistance}, its mass's and its growth's. */
+    double reach() {
+        return Growth.reach(TremorConfig.COMMON.awakening.catchDistance.get(), Mass.lengthScale(entity.shownMass()),
+                growth);
+    }
+
+    /** How far its hill is drawn out toward its prey, for the clients: 1 for not at all. */
+    double stretch() {
+        return stretch;
+    }
+
+    /** The network id of the player its hill is drawn out toward, -1 for none. */
+    int prey() {
+        return prey;
+    }
+
+    /**
+     * After the move, seeking at the top of its anger with a reach grown past its hill's: its hill's near side is drawn
+     * out toward the nearest player it could take and sees within twice its reach ({@link Growth#stretch}), so that it
+     * never catches from nowhere; eased both ways ({@link Growth#ease}), toward the last one while it goes back.
+     */
+    private void reachOut() {
+        double target = 1;
+        ServerPlayer toward = null;
+        if (meter.stage() == Stage.AWAKENING && growth > 0 && lurkAt == null && !entity.frenzy()
+                && !entity.absorbed() && !entity.leaving()) {
+            double own = TremorConfig.COMMON.awakening.catchDistance.get() * Mass.lengthScale(entity.shownMass());
+            double reach = reach();
+            if (reach > own) {
+                Vec3 bump = entity.crawler().position();
+                double best = 2 * reach;
+                for (ServerPlayer player : level.players()) {
+                    Vec3 feet = vec(player.position());
+                    double d = AwakeningRules.horizontalDistance(bump, feet);
+                    if (d < best && AwakeningRules.reaches(bump, feet, 2 * reach)
+                            && AwakeningManager.takeable(player) && runtime.sees(player)) {
+                        best = d;
+                        toward = player;
+                    }
+                }
+                if (toward != null) {
+                    target = Growth.stretch(reach, own, best);
+                }
+            }
+        }
+        if (toward != null) {
+            prey = toward.getId();
+        }
+        stretch = Growth.ease(stretch, target, TremorRuntime.TICK_SECONDS);
+        if (stretch <= 1) {
+            prey = -1;
+        }
+    }
+
+    /**
+     * What a thrown thing landing ({@link Growth#decoy}) heard at {@code now} weighs for it: less for each it heard
+     * within {@link Growth#DECOY_SECONDS} before, as its level says.
+     */
+    double decoyWeight(long now) {
+        int before = 0;
+        for (long at : decoys) {
+            if (now - at <= Growth.DECOY_SECONDS * 20) {
+                before++;
+            }
+        }
+        return Growth.decoyWeight(growth, before);
+    }
+
+    /** It heard a thrown thing land at {@code now}. */
+    void decoyHeard(long now) {
+        decoys[0] = decoys[1];
+        decoys[1] = now;
+    }
 
     /**
      * {@code /tremor spawn near}: it comes for {@code player}, sensing where they are every second (kept at least
@@ -438,14 +552,21 @@ final class TremorMind {
      * last tick; the body carries out the order.
      */
     void think(long now) {
-        BehaviorParams current = configParams();
+        BehaviorParams config = configParams();
+        BehaviorParams current = Growth.behavior(config, growth(now));
         if (!current.equals(params)) {
-            params = current; // config reload
+            boolean grown = config.equals(this.config); // only its level changed: the brain keeps what it heard
+            this.config = config; // else a config reload
+            params = current;
             Stage before = entity.stage();
             meter = new AngerMeter(params, meter.anger(), meter.stage());
             settle(before);
-            brain = newBrain();
-            orders.clear();
+            if (grown) {
+                brain.retune(params);
+            } else {
+                brain = newBrain();
+                orders.clear();
+            }
         }
         if (entity.leaving() || entity.absorbed()) {
             return; // its anger no longer matters, or it stays at the top
@@ -464,8 +585,7 @@ final class TremorMind {
         } else if (meter.stage() == Stage.AWAKENING) {
             seeking.stage(Stage.AWAKENING); // running since the entity got there (settle)
             // Gnawing its way to a player walled in, the seeking does not run out: once through, the Awakening.
-            if (!gnaw.holds() && seeking.tick(TremorRuntime.TICK_SECONDS,
-                    TremorConfig.COMMON.awakening.seekSeconds.get())) {
+            if (!gnaw.holds() && seeking.tick(TremorRuntime.TICK_SECONDS, seekSeconds())) {
                 calmDown();
             }
         } else if (!perch.guarding() && !gnaw.holds()) {
@@ -608,6 +728,7 @@ final class TremorMind {
         // Drawing in before its ring it lies low too (the user: a warning to see coming).
         lurkShare = Ambush.fade(lurkShare, lurkAt != null || ambushLook
                 || ringAt != NO_RING && level.getGameTime() < ringAt, TremorRuntime.TICK_SECONDS);
+        reachOut();
         if (entity.absorbed()) {
             return false; // the Awakening removes it
         }
@@ -822,10 +943,9 @@ final class TremorMind {
         if (!seeking.running()) {
             return "";
         }
-        TremorConfig.Awakening config = TremorConfig.COMMON.awakening;
         Vec3 sound = brain.lastHeard();
-        return String.format(Locale.ROOT, "; seeking a player (reach %.0f blocks), calms down in %.0f s; %s",
-                config.catchDistance.get(), Math.ceil(seeking.secondsLeft(config.seekSeconds.get())),
+        return String.format(Locale.ROOT, "; seeking a player (reach %.2f blocks), calms down in %.0f s; %s",
+                reach(), Math.ceil(seeking.secondsLeft(seekSeconds())),
                 sound == null ? "no sound heard yet" : String.format(Locale.ROOT, "the sound at (%.2f, %.2f, %.2f)",
                         sound.x(), sound.y(), sound.z()));
     }
@@ -847,7 +967,7 @@ final class TremorMind {
         meter.set(Seeking.calmAnger(params));
         Tremor.LOGGER.info(String.format(Locale.ROOT, "Tremor #%d in %s reached nobody within %d s in AWAKENING: it "
                         + "calms down to %s at anger %.0f", entity.instance(), level.dimension().location(),
-                TremorConfig.COMMON.awakening.seekSeconds.get(), meter.stage().name(), meter.anger()));
+                seekSeconds(), meter.stage().name(), meter.anger()));
     }
 
     // ---- anger ----
@@ -1114,7 +1234,7 @@ final class TremorMind {
      * The players a wander leg keeps away from (SPEC 5.6, 8; {@link KeepAway#of}): while the entity seeks
      * (AWAKENING), every player who can be taken ({@link AwakeningManager#takeable}; one who cannot, in creative mode
      * for one, takes none of that care away from the others), the leg ending {@code minDistance} from each and its way
-     * passing none of them within reach ({@code awakening.catchDistance} plus {@value #PASS_MARGIN} horizontally,
+     * passing none of them within reach ({@link #reach} plus {@value #PASS_MARGIN} horizontally,
      * {@link AwakeningRules#REACH_HEIGHT} plus {@value #PASS_MARGIN_HEIGHT} in height); in another stage (DORMANT,
      * ALERT, HUNTING) every player who is not a spectator, only its end {@code minDistance} away (nobody for 0).
      */
@@ -1128,7 +1248,7 @@ final class TremorMind {
             players.add(new KeepAway.Player(vec(player.position()), AwakeningManager.takeable(player),
                     player.isSpectator()));
         }
-        return KeepAway.of(stage, minDistance, players, TremorConfig.COMMON.awakening.catchDistance.get() + PASS_MARGIN,
+        return KeepAway.of(stage, minDistance, players, reach() + PASS_MARGIN,
                 AwakeningRules.REACH_HEIGHT + PASS_MARGIN_HEIGHT);
     }
 
@@ -1254,7 +1374,7 @@ final class TremorMind {
             return "not on a wall or a ceiling";
         }
         return String.format(Locale.ROOT, "may lie in wait for a player coming within %.0f blocks unseen (chance "
-                + "%.0f%%)", config.senseDistance.get(), Difficulty.current().ambushChance(config.chance.get()) * 100);
+                + "%.0f%%)", config.senseDistance.get(), Difficulty.current().ambushChance(Growth.ambushChance(config.chance.get(), growth)) * 100);
     }
 
     /**
@@ -1298,7 +1418,7 @@ final class TremorMind {
         if (!coming) {
             return;
         }
-        if (level.getRandom().nextDouble() >= Difficulty.current().ambushChance(config.chance.get())
+        if (level.getRandom().nextDouble() >= Difficulty.current().ambushChance(Growth.ambushChance(config.chance.get(), growth))
                 || !tremor.awakening.Quicksand.fits(level, skin, config.triggerRadius.get())
                 || !tremor.core.surface.Flatness.flat(runtime.liveView(), (int) Math.floor(skin.x()),
                 (int) Math.floor(skin.y() - 0.5), (int) Math.floor(skin.z()), config.triggerRadius.get(), AMBUSH_STEP, 0)) {
@@ -1397,7 +1517,7 @@ final class TremorMind {
         Tremor.LOGGER.info("Tremor #{} in {} stops lying in wait: {}", entity.instance(), level.dimension().location(),
                 why);
         lurkAt = null;
-        lurkAgain = now + TremorConfig.COMMON.ambush.cooldownSeconds.get() * 20L;
+        lurkAgain = now + Growth.ambushPause(TremorConfig.COMMON.ambush.cooldownSeconds.get(), growth) * 20L;
     }
 
     /**
@@ -1427,7 +1547,7 @@ final class TremorMind {
         }
         Vec3 at = lurkAt;
         lurkAt = null;
-        lurkAgain = now + TremorConfig.COMMON.ambush.cooldownSeconds.get() * 20L;
+        lurkAgain = now + Growth.ambushPause(TremorConfig.COMMON.ambush.cooldownSeconds.get(), growth) * 20L;
         ambushLook = true; // before it is taken: no roar
         ambushLook = AwakeningManager.ambush(level, runtime, at, radius, caught) > 0;
         return ambushLook;

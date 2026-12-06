@@ -108,7 +108,7 @@ public final class Brain {
         SEARCH
     }
 
-    private final BehaviorParams params;
+    private BehaviorParams params;
     private final SplittableRandom random;
 
     /**
@@ -165,6 +165,13 @@ public final class Brain {
         this.params = Objects.requireNonNull(params, "params");
         this.random = new SplittableRandom(seed);
         this.timer = drawPause();
+    }
+
+    /**
+     * The entity grew ({@link Growth}): the same brain goes on with new numbers, what it heard and where it goes kept.
+     */
+    public void retune(BehaviorParams params) {
+        this.params = Objects.requireNonNull(params, "params");
     }
 
     /**

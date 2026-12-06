@@ -494,6 +494,18 @@ public final class TremorRuntime {
         return entity == null ? "no tremor" : mind(entity).ambushState(level.getGameTime());
     }
 
+    /** Its growth level ({@link TremorMind#growth}); 0 without an entity. */
+    public int growth() {
+        TremorEntity entity = this.entity;
+        return entity == null ? 0 : mind(entity).growth();
+    }
+
+    /** How far its hill reaches a player ({@link TremorMind#reach}); 0 without an entity. */
+    public double reach() {
+        TremorEntity entity = this.entity;
+        return entity == null ? 0 : mind(entity).reach();
+    }
+
     /** The player the entity heard last ({@link TremorMind#quarry}), or null. */
     UUID quarry() {
         TremorEntity entity = this.entity;
@@ -586,11 +598,17 @@ public final class TremorRuntime {
         if (mind(entity).listening()) {
             perceived *= TremorConfig.COMMON.alertListenFactor.getAsDouble();
         }
+        long now = level.getGameTime();
+        boolean decoy = tremor.core.behavior.Growth.decoy(vibration.event());
+        double weight = decoy ? mind(entity).decoyWeight(now) : 1; // grown, a thrown thing fools it once
+        perceived *= weight;
         Stage stage = entity.stage();
         if (!(perceived >= params.threshold())) {
             return new Perception(listener, distance, perceived, false, 0, entity.anger(), stage, stage, null);
         }
-        long now = level.getGameTime();
+        if (decoy) {
+            mind(entity).decoyHeard(now);
+        }
         entity.setLastHeard(new TremorEntity.Heard(vibration.source(), now, perceived, vibration.event()));
         data.setDirty();
         float before = entity.anger();
@@ -605,6 +623,9 @@ public final class TremorRuntime {
                         ? TremorConfig.COMMON.netherAngerFactor.getAsDouble() : 1)
                         * TremorConfig.COMMON.depth(level, listener.y(), TremorConfig.COMMON.depthAngerFactor)
                         + vibration.angerBonus(), vibration.mob());
+        if (weight < 1) {
+            reaction += String.format(java.util.Locale.ROOT, " (thrown again: weighs x%.2f)", weight);
+        }
         return new Perception(listener, distance, perceived, true, entity.anger() - before, entity.anger(), stage,
                 entity.stage(), reaction);
     }
@@ -1478,7 +1499,7 @@ public final class TremorRuntime {
         return new TremorStatePayload(entity.instance(), true, level.getGameTime(), c.position(), c.normal(),
                 c.forward(), c.velocity(), (float) c.amplitude(), (float) TremorEntity.wrapPhase(c.phase()),
                 entity.stage(), mind(entity).rippleAge(level.getGameTime()), (float) mind(entity).lurkShare(),
-                leap(entity.crawler()));
+                leap(entity.crawler()), (float) mind(entity).stretch(), mind(entity).prey());
     }
 
     /**

@@ -153,6 +153,7 @@ public final class TremorConfig {
         public final Echo echo;
         public final Summon summon;
         public final Marks marks;
+        public final Growth growth;
         public final Voice voice;
         public final Trial trial;
         public final LairConfig lair;
@@ -522,6 +523,7 @@ public final class TremorConfig {
             echo = new Echo(b);
             summon = new Summon(b);
             marks = new Marks(b);
+            growth = new Growth(b);
             voice = new Voice(b);
             trial = new Trial(b);
             lair = new LairConfig(b);
@@ -1083,6 +1085,24 @@ public final class TremorConfig {
                     .translation(KEY + "marks").push("marks");
             enabled = b.comment("Whether marks are counted and make the hollow harder")
                     .translation(KEY + "marks.enabled").define("enabled", true);
+            b.pop();
+        }
+    }
+
+    /** The growth: a tremor grows with the played days of the player it hunts ({@link tremor.core.behavior.Growth}). */
+    public static final class Growth {
+        public final ModConfigSpec.BooleanValue enabled;
+
+        Growth(ModConfigSpec.Builder b) {
+            b.comment("The growth: the tremor grows with the days the player it hunts has played (the game's own",
+                            "play time, 20 minutes a day, kept over a death; with nobody hunted, the least grown of the",
+                            "players within 96 blocks), from the first hour as ever to the fifth level from day 35: it",
+                            "searches longer, cools slower, calls sooner, hears quieter steps when calm, is fooled by a",
+                            "thrown thing once only, leaves more listeners and catches from farther. On the calm",
+                            "difficulty it stops at the second level")
+                    .translation(KEY + "growth").push("growth");
+            enabled = b.comment("Whether the tremor grows. Off: it is as it always was, whoever it hunts")
+                    .translation(KEY + "growth.enabled").define("enabled", true);
             b.pop();
         }
     }
