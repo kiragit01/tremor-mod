@@ -81,6 +81,18 @@ class GrowthTest {
     }
 
     @Test
+    void itHuntsFasterButNeverPastTheCap() {
+        double[] speed = {4.8, 5.0, 5.2, 5.4, 5.6};
+        for (int l = 0; l <= Growth.MAX; l++) {
+            assertEquals(speed[l], 4.8 * Growth.hunt(1, l), 1e-9, "on the surface, Normal");
+        }
+        assertEquals(1.35, Growth.hunt(1.25, 4), 1e-9, "deep: 1.25 * 7/6 = 1.46, held at 1.35 (6.5 b/s)");
+        assertEquals(1.25 * 5.0 / 4.8, Growth.hunt(1.25, 1), 1e-9, "deep at level 1: 1.30, under the cap");
+        assertEquals(1.625, Growth.hunt(1.625, 4), 1e-9, "Nightmare deep is already faster: as ever, never less");
+        assertEquals(0.85 * 5.6 / 4.8, Growth.hunt(0.85, 4), 1e-9, "Calm, slower, grows by the same ratio");
+    }
+
+    @Test
     void aMergedOneReachesNoFartherThanTwiceTheCatchDistance() {
         double two = Mass.lengthScale(2), nine = Mass.lengthScale(9);
         assertEquals(3 * two * 1.25, Growth.reach(3, two, 1), 1e-9);

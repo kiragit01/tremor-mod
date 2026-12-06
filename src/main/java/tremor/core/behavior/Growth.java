@@ -69,6 +69,16 @@ public final class Growth {
     static final double[] DECOY_THIRD = {1, 1, 0.25, 0.25, 0.25};
     public static final double DECOY_SECONDS = 30;
     /**
+     * Hunting, it crawls this fast (blocks a second): {@code movement.speed} times the HUNTING stage's factor (the
+     * owner, on why it did not: «а чего не меняет?»). Its peak (AWAKENING, 7.5) and every other stage as ever.
+     */
+    static final double[] HUNT_SPEED = {4.8, 5.0, 5.2, 5.4, 5.6};
+    /**
+     * Grown, deep or in the Nether, on a harder difficulty, its hunt is no faster than this many times today's (6.5 of
+     * 4.8): a player sprinting with jumps (some 7.1) still gets away. Where those already make it faster, it stays so.
+     */
+    static final double HUNT_CAP = 1.35;
+    /**
      * The hill drawn out toward its prey grows or goes back by this much of its stretch a second at most: the whole
      * 2/3 of level 4 in a third of a second, so that it keeps up with a hill closing at its peak speed (7.5 blocks a
      * second over the 5 blocks it is drawn out in) and never lags behind the catch.
@@ -108,6 +118,15 @@ public final class Growth {
                 p.dormantReactLoudness() * ratio(CALM_EAR, l), p.alertFreezeSeconds(), p.alertLoseInterestSeconds(),
                 p.huntSearchRadius() * ratio(SEARCH_RADIUS, l), p.huntSearchSeconds() * ratio(SEARCH_SECONDS, l),
                 p.wanderPauseSeconds(), p.minWanderDistance(), p.seekSearchRadius(), p.wanderKeepAway());
+    }
+
+    /**
+     * The factor on its hunting speed of today's ({@code movement.speed} times the stage's) at {@code level}, given
+     * {@code today}: what the place (depth, the Nether) and the difficulty make of it already. The level's factor on
+     * top, but together no more than {@link #HUNT_CAP}; never less than {@code today}.
+     */
+    public static double hunt(double today, int level) {
+        return Math.max(today, Math.min(today * ratio(HUNT_SPEED, level), HUNT_CAP));
     }
 
     /** How long it seeks at the top of its anger (seconds), from {@code awakening.seekSeconds}. */

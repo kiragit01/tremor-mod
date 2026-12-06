@@ -690,11 +690,16 @@ final class TremorMind {
         }
         amplitude *= gnaw.swell(level.getGameTime()); // gnawing: swollen against the wall, breathing
         // Giving way, it hurries off whatever its stage.
-        double speed = base.maxSpeed() * TremorConfig.COMMON.speedFactor(yielding ? Stage.HUNTING : stage)
-                * (level.dimension() == net.minecraft.world.level.Level.NETHER
+        double place = (level.dimension() == net.minecraft.world.level.Level.NETHER
                 ? TremorConfig.COMMON.netherSpeedFactor.getAsDouble() : 1)
-                * TremorConfig.COMMON.depth(level, entity.crawler().position().y(),
-                TremorConfig.COMMON.depthSpeedFactor) * Mass.speedScale(entity.shownMass());
+                * TremorConfig.COMMON.depth(level, entity.crawler().position().y(), TremorConfig.COMMON.depthSpeedFactor);
+        if (stage == Stage.HUNTING && !yielding) {
+            // Grown, it hunts faster: the place's and the difficulty's factors with it, under one cap (Growth.hunt).
+            double today = place * Difficulty.current().speed();
+            place *= Growth.hunt(today, growth) / today;
+        }
+        double speed = base.maxSpeed() * TremorConfig.COMMON.speedFactor(yielding ? Stage.HUNTING : stage) * place
+                * Mass.speedScale(entity.shownMass());
         double acceleration = base.acceleration();
         if (entity.frenzy()) {
             amplitude *= TremorConfig.COMMON.frenzyAmplitudeFactor.getAsDouble();
