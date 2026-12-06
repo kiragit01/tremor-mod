@@ -87,6 +87,15 @@ public final class Growth {
      */
     static final double[] MOB_EAR = {1.0, 0.85, 0.7, 0.55, 0.4};
     /**
+     * Once it has caught a player, the zone closes this many times as soon as today (the owner: «пусть фаза
+     * пробуждения будет тоже уменьшаться сильно, типа тварь быстрее учиться хватать игрока»): of
+     * {@code awakening.buildupSeconds} as the difficulty makes it (7 s on Normal: 7, 6.3, 5.6, 4.9, 4.2 s), never under
+     * a second. The zone's radius, the drag at the feet and the swallow as ever.
+     */
+    static final double[] BUILDUP = {1, 0.9, 0.8, 0.7, 0.6};
+    /** The shortest build-up (ticks), as the difficulty has it. */
+    static final int BUILDUP_LEAST = 20;
+    /**
      * The hill drawn out toward its prey grows or goes back by this much of its stretch a second at most: the whole
      * 2/3 of level 4 in a third of a second, so that it keeps up with a hill closing at its peak speed (7.5 blocks a
      * second over the 5 blocks it is drawn out in) and never lags behind the catch.
@@ -135,6 +144,11 @@ public final class Growth {
      */
     public static double hunt(double today, int level) {
         return Math.max(today, Math.min(today * ratio(HUNT_SPEED, level), HUNT_CAP));
+    }
+
+    /** The build-up of an Awakening (ticks) at {@code level}, of {@code ticks} as the difficulty makes it today. */
+    public static int buildupTicks(int ticks, int level) {
+        return Math.max(Math.min(ticks, BUILDUP_LEAST), (int) Math.round(ticks * BUILDUP[capped(level, false)]));
     }
 
     /** How loud a mob's sound reaches it at {@code level}, of how loud it reaches it today ({@link #MOB_EAR}). */

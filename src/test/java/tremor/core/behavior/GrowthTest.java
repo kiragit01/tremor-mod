@@ -94,6 +94,17 @@ class GrowthTest {
     }
 
     @Test
+    void grownTheZoneClosesSoonerButNeverUnderASecond() {
+        int[] normal = {140, 126, 112, 98, 84}; // 7, 6.3, 5.6, 4.9, 4.2 s
+        for (int l = 0; l <= Growth.MAX; l++) {
+            assertEquals(normal[l], Growth.buildupTicks(140, l));
+        }
+        assertEquals(59, Growth.buildupTicks(98, 4), "Hard: 4.9 s * 0.6 = 2.9 s");
+        assertEquals(20, Growth.buildupTicks(25, 4), "never under a second");
+        assertEquals(10, Growth.buildupTicks(10, 4), "a shorter one set by hand stays as it is");
+    }
+
+    @Test
     void itHuntsFasterButNeverPastTheCap() {
         double[] speed = {4.8, 5.0, 5.2, 5.4, 5.6};
         for (int l = 0; l <= Growth.MAX; l++) {

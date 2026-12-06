@@ -755,8 +755,10 @@ public final class AwakeningManager {
      * AWAKENING, if it was not there yet, sounds: a roar). The start sounds at the centre: the pull.
      */
     private static Awakening start(ServerLevel level, ServerPlayer target, boolean natural, TremorRuntime entity) {
-        return start(level, target, natural,
-                Difficulty.current().buildupTicks(TremorConfig.COMMON.awakening.buildupSeconds.get()), entity);
+        // Grown, it closes sooner: the level of the tremor that caught the player, else the player's own.
+        int grown = entity != null && entity.entity() != null ? entity.growth() : tremor.entity.GrowthLevels.of(target);
+        return start(level, target, natural, tremor.core.behavior.Growth.buildupTicks(
+                Difficulty.current().buildupTicks(TremorConfig.COMMON.awakening.buildupSeconds.get()), grown), entity);
     }
 
     /**
