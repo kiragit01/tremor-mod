@@ -199,8 +199,6 @@ public final class Depth {
         tremor.core.depth.DepthHunt hunt;
         /** Game tick each shelter was eaten at, by its number; -1: not yet. */
         final long[] eaten = new long[DepthRoute.SHELTERS + 1];
-        /** The player's middle a tick ago and their velocity (blocks a second, eased over a few ticks). */
-        Vec3 lastCentre, velocity = Vec3.ZERO;
         /** For the report: the least and the summed distance behind while the player swam, and over how many ticks. */
         double least = Double.MAX_VALUE, sumBehind;
         int swum, lastShelter;
@@ -674,7 +672,8 @@ public final class Depth {
         }
         double seconds = DoubleArgumentType.getDouble(ctx, "seconds");
         startHunt(e, player, player.level().getGameTime() - Math.round(seconds * 20),
-                seconds * tremor.core.chase.ChasePace.of(tremor.config.Difficulty.current().gameLevel(player.level().getDifficulty().getId())).ceiling() * DepthRoute.SWIM);
+                seconds * tremor.core.depth.DepthHunt.pace(tremor.core.chase.ChasePace.of(tremor.config.Difficulty.current()
+                        .gameLevel(player.level().getDifficulty().getId()))) * DepthRoute.SWIM);
         return 1;
     }
 
@@ -1358,27 +1357,22 @@ public final class Depth {
         double bx = e.route.x(1) - e.route.x(2), bz = e.route.z(1) - e.route.z(2);
         e.hunt = tremor.core.depth.DepthHunt.behind(c.x, c.y, c.z, bx, bz, visibility, nearer);
         e.chase = since;
-        e.lastCentre = c;
         send(e, player);
         Tremor.LOGGER.info("depth: the creature sets off after the player");
     }
 
     /**
-     * The creature hunting the player, each tick: it steers at them at its pace ({@link tremor.core.chase.ChasePace},
-     * by the world's difficulty), holds off while they breathe in a shelter for its share of the difficulty's grace
-     * ({@link tremor.core.depth.DepthHunt#lurks}), eats every shelter it touches, and catches whoever its head's front
-     * reaches.
+     * The creature hunting the player, each tick: it steers at them at its one pace (by the world's difficulty,
+     * {@link tremor.core.depth.DepthHunt#pace}), comes on while they breathe in a shelter but no farther than its mouth
+     * for its share of the difficulty's grace ({@link tremor.core.depth.DepthHunt#lurks}), eats every shelter it
+     * touches, and catches whoever its head's front reaches.
      */
     private static void hunt(Event e, ServerPlayer player, ServerLevel level) {
         long now = level.getGameTime();
         Vec3 c = player.position().add(0, player.getBbHeight() / 2, 0);
-        if (e.lastCentre != null && c.distanceToSqr(e.lastCentre) < 25) {
-            e.velocity = e.velocity.lerp(c.subtract(e.lastCentre).scale(20), 0.25);
-        }
-        e.lastCentre = c;
         var tuning = tremor.core.chase.ChasePace.of(tremor.config.Difficulty.current().gameLevel(level.getDifficulty().getId()));
-        // The grace runs only while they breathe (their head in the pocket's air) and it is there to be seen holding
-        // off, not while it is still coming from afar.
+        // The grace runs only while they breathe (their head in the pocket's air) and it is near enough to be seen
+        // coming, not while it is still far off.
         boolean near = e.hunt.behind(c.x, c.y, c.z) <= 2 * tremor.core.chase.ChasePace.wanted(tuning, DepthRoute.SWIM)
                 && !player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER);
         int in = 0;
@@ -1400,14 +1394,10 @@ public final class Depth {
             }
         }
         boolean lurking = at > 0 && tremor.core.depth.DepthHunt.lurks(tuning, e.m.sheltered[at]);
-        double[] hold = null;
-        if (lurking) {
-            // Beside the throat's foot, on the side away from the way on.
-            double[] pocket = pocket(e, at);
-            hold = tremor.core.depth.DepthHunt.holdPoint(pocket[0], pocket[1] - 7, pocket[2], e.route.x(at) - e.route.x(at + 1),
-                    e.route.z(at) - e.route.z(at + 1), tuning, DepthRoute.SWIM);
-        }
-        e.hunt.step(0.05, tuning, DepthRoute.SWIM, c.x, c.y, c.z, e.velocity.x, e.velocity.y, e.velocity.z, hold);
+        // While the grace lasts it comes on only as far as the shelter's mouth, lining up along the way on.
+        double[] shelter = lurking ? pocket(e, at) : null;
+        e.hunt.step(0.05, tuning, DepthRoute.SWIM, c.x, c.y, c.z, lurking ? tremor.core.depth.DepthHunt.stop(shelter[0],
+                shelter[1], shelter[2], e.route.x(at + 1) - e.route.x(at), e.route.z(at + 1) - e.route.z(at)) : null);
         for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
             double[] pocket = pocket(e, i);
             if (e.eaten[i] < 0 && e.hunt.touches(pocket[0], pocket[1], pocket[2], 1.5)) {

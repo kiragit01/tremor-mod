@@ -13,8 +13,9 @@ import tremor.core.chase.ChasePace;
  * leg swum in zigzags, forty degrees to either side and then up and down, a second and a fifth each way), while a
  * {@link DepthHunt} hunts them. While it is within sight of them (its front within the visibility) it counts how fast
  * its heading turns (degrees a second, every tick), and how much of that while they are within its maw's reach; and
- * every stretch in which it all but stops (under a block a second) with them in sight, how long and where they were.
- * Prints the tables; the asserts hold what the hunt must keep to.
+ * every stretch in which it all but stops (under a block a second) with them in sight but for a shelter's wait (there
+ * it comes to rest at the mouth by the rules), how long and where they were. Prints the tables; the asserts hold what
+ * the hunt must keep to.
  */
 class DepthHuntFeelTest {
     private static final double DT = 0.05, VIS = 48;
@@ -117,9 +118,9 @@ class DepthHuntFeelTest {
                 }
             }
             boolean lurking = zone > 0 && !eaten[zone] && DepthHunt.lurks(tuning, sheltered[zone]);
-            double[] hold = lurking ? DepthHunt.holdPoint(Math.floor(r.x(zone)) + 1, Math.floor(r.y(zone)) - 6,
-                    Math.floor(r.z(zone)) + 1, r.x(zone) - r.x(zone + 1), r.z(zone) - r.z(zone + 1), tuning, DepthRoute.SWIM) : null;
-            hunt.step(DT, tuning, DepthRoute.SWIM, p[0], p[1], p[2], v[0], v[1], v[2], hold);
+            double[] stop = lurking ? DepthHunt.stop(Math.floor(r.x(zone)) + 1, Math.floor(r.y(zone)) + 1, Math.floor(r.z(zone)) + 1,
+                    r.x(zone + 1) - r.x(zone), r.z(zone + 1) - r.z(zone)) : null;
+            hunt.step(DT, tuning, DepthRoute.SWIM, p[0], p[1], p[2], stop);
             for (int i = 1; i <= n; i++) {
                 eaten[i] |= hunt.touches(Math.floor(r.x(i)) + 1, Math.floor(r.y(i)) + 1, Math.floor(r.z(i)) + 1, 1.5);
             }
@@ -142,7 +143,7 @@ class DepthHuntFeelTest {
                 }
             }
             before = f;
-            boolean still = seen && hunt.speed() < STILL;
+            boolean still = seen && hunt.speed() < STILL && !lurking;
             if (still) {
                 feel.stillSlowest = Math.min(feel.stillSlowest, hunt.speed());
             }
@@ -234,14 +235,15 @@ class DepthHuntFeelTest {
                 }
                 assertTrue(reachSum / Math.max(1, reachTicks) < 0.5, "turning within the maw's reach " + reachSum / Math.max(1, reachTicks));
                 assertTrue(most <= Math.toDegrees(DepthHunt.TURN) + 1e-3, "never faster than its rate: " + most);
-                // Holding off it never settles: under a block a second in sight only where it turns about, briefly.
-                assertTrue(longest < 2.5, "never stands long: " + longest);
+                // Never standing and staring: under a block a second only at a shelter's mouth while the grace lasts, and
+                // for a moment as it sets off again from there.
+                assertTrue(longest < 1, "never stands but at a shelter's mouth: " + longest);
                 double p95 = all.isEmpty() ? 0 : all.get((int) (all.size() * 0.95));
                 System.out.println(String.format(java.util.Locale.ROOT,
                         "feel %s %s: %d/%d reached; turning in sight %.2f deg/s mean, %.2f p95, %.2f most;"
-                                + " chasing within the maw's reach %.2f deg/s mean (%.0f%% of the time in sight), holding off"
+                                + " chasing within the maw's reach %.2f deg/s mean (%.0f%% of the time in sight), waiting at a shelter"
                                 + " %.2f; standing (< %.0f b/s in sight) %.1f times a run, %.1f s a run, longest %.1f s, slowest"
-                                + " %.2f b/s, the longest of each run began %s; holding off %.1f s a run at %.2f b/s on average;"
+                                + " %.2f b/s, the longest of each run began %s; waiting at a shelter %.1f s a run at %.2f b/s on average;"
                                 + " %.0f s a run",
                         names[d], weave ? "weaving" : "straight", reached, runs, turnSum / Math.max(1, turnTicks), p95, most,
                         reachSum / Math.max(1, reachTicks), 100 * reachTicks / Math.max(1, turnTicks),

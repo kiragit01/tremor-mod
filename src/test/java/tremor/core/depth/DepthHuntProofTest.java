@@ -103,9 +103,9 @@ class DepthHuntProofTest {
                 }
             }
             boolean lurking = zone > 0 && !eaten[zone] && DepthHunt.lurks(tuning, sheltered[zone]);
-            double[] hold = lurking ? DepthHunt.holdPoint(Math.floor(r.x(zone)) + 1, Math.floor(r.y(zone)) - 6,
-                    Math.floor(r.z(zone)) + 1, r.x(zone) - r.x(zone + 1), r.z(zone) - r.z(zone + 1), tuning, DepthRoute.SWIM) : null;
-            hunt.step(DT, tuning, DepthRoute.SWIM, p[0], p[1], p[2], v[0], v[1], v[2], hold);
+            double[] stop = lurking ? DepthHunt.stop(Math.floor(r.x(zone)) + 1, Math.floor(r.y(zone)) + 1, Math.floor(r.z(zone)) + 1,
+                    r.x(zone + 1) - r.x(zone), r.z(zone + 1) - r.z(zone)) : null;
+            hunt.step(DT, tuning, DepthRoute.SWIM, p[0], p[1], p[2], stop);
             for (int i = 1; i <= n; i++) {
                 double ox = Math.floor(r.x(i)) + 1, oy = Math.floor(r.y(i)) + 1, oz = Math.floor(r.z(i)) + 1;
                 eaten[i] |= hunt.touches(ox, oy, oz, 1.5);
