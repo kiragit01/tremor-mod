@@ -303,10 +303,9 @@ public final class Depth {
         boolean sealed;
         /** Game time the player's head came out in the cave, and they stood on its floor out of the pool; -1: not yet. */
         long out = -1, leftPool = -1, leftRoom = -1;
-        /** The wasteland's oil draining in over the tunnels ({@link #seep}): when the next crack and the next sound of
-         * the draining come, where the crack is now (a cell of the way) and since when, and how many there have been. */
-        long seepAt = -1, seepFrom = -1, drainAt = -1;
-        int[] seep;
+        /** The wasteland's oil draining in over the tunnels ({@link #seep}): when the next knock in the roof and the next
+         * sound of the draining come, and how many knocks there have been. */
+        long seepAt = -1, drainAt = -1;
         int seeps;
         /** The climb out ({@link #junction}): the step the player last stood on, how far the oil was last told to close
          * over the eyes and how far it has (as the client's fade goes), and the tick the move to the shore is due at. */
@@ -546,7 +545,7 @@ public final class Depth {
                         .then(Commands.literal("smooth").executes(ctx -> refillCommand(ctx, Slides.Look.SMOOTH)))
                         .then(Commands.literal("hunt").executes(ctx -> refillCommand(ctx, Slides.Look.HUNT))))
                 .then(Commands.literal("seep").executes(ctx -> {
-                    // A film's: the roof cracks ahead of the player now ({@link #seep}).
+                    // A film's: the roof knocks ahead of the player now ({@link #seep}).
                     Event e = of(ctx);
                     if (e == null || e.inTunnels < 0) {
                         ctx.getSource().sendFailure(Component.literal("Not in the tunnels"));
@@ -2825,7 +2824,7 @@ public final class Depth {
      * gone; out of the light it grows again. A vein's trail likewise. Rock already turned black gives way too, the same
      * look but far slower (the owner, 2026-12-06: «этот мазут на стенах сильно дольше он ведь типа застывший... при
      * обычном заплыве чтоб стены так и были в мазуте когда игрок просто основной убивающий мазут высжег»): only once the
-     * light has stayed on it {@link #SET_HOLD} seconds without a break (an oil is driven back in less), then over
+     * light has stayed on it {@link #SET_HOLD} seconds without a break, then over
      * {@link #SET_CLEAR} seconds more of light, holding where it got to while the light is off; told to the client as
      * {@link tremor.core.depth.DepthLook#BURNING} plus how far gone, rock again a tick after it starts; burnt off, it is
      * gone for good (an oil coming beside it again stains it anew).
@@ -2887,8 +2886,11 @@ public final class Depth {
 
     /** A stain's time once burnt off by the light: never. */
     private static final long BURNT = Long.MAX_VALUE / 4;
-    /** Set black gives way once the light has stayed on it this long (seconds), then clears over this long of light. */
-    static final double SET_HOLD = 3, SET_CLEAR = 5;
+    /**
+     * Set black gives way once the light has stayed on it this long (seconds), then clears over this long of light (the
+     * owner, 2026-12-06, on 3 s: «пусть за 1 секунду он начинает пропадать и просто более медленно сходить будет ещё»).
+     */
+    static final double SET_HOLD = 1, SET_CLEAR = 7.5;
 
     /**
      * The ultraviolet is on while the attack key is held with the lamp in hand and it has charge ({@link #onUvKey}).
@@ -3268,9 +3270,6 @@ public final class Depth {
                 e.seepAt++;
                 e.drainAt++;
             }
-            if (e.seep != null) {
-                e.seepFrom++;
-            }
         }
         if (player.getAirSupply() < e.stopAir) {
             player.setAirSupply(e.stopAir);
@@ -3278,14 +3277,14 @@ public final class Depth {
     }
 
     /**
-     * The wasteland's oil draining down over the tunnels (it is the oil that comes after the player): now and then the
-     * rock of the roof cracks a few cells ahead of them with a low knock; every so often the sound of a great mass of
+     * The wasteland's oil draining down over the tunnels (it is the oil that comes after the player): now and then a low
+     * knock in the roof a few cells ahead of them, no crack drawn on it (the owner, 2026-12-06, on the rock round the
+     * lamp room's hole showing cracks: «я не знаю нахера вот эффект ломанных блоков в туннелях добавлен, будто их надо
+     * доломать, убирай его»); every so often the sound of a great mass of
      * liquid draining away somewhere above. Ticks from first to last are {@link #SEEP_EVERY} and {@link #DRAIN_EVERY}, each with as much
      * again by chance.
      */
-    static final int SEEP_EVERY = 100, SEEP_TICKS = 60, DRAIN_EVERY = 260;
-    /** The roof's cracks are told to the client under these breaker ids, a few in turn, so the last ones stay. */
-    private static final int SEEP_BREAKER = -0x5EE900, SEEP_CRACKS = 4;
+    static final int SEEP_EVERY = 100, DRAIN_EVERY = 260;
 
     private static void seep(Event e, ServerPlayer player, ServerLevel level, Vec3 centre) {
         long now = level.getGameTime();
@@ -3303,8 +3302,6 @@ public final class Depth {
                 int[] c = way.get(Math.min(way.size() - 1, me + 2 + (called ? 0 : random.nextInt(4))));
                 if (e.tunnels().kind(c[0], c[1], c[2]) == DepthTunnels.WATER
                         && e.tunnels().kind(c[0], c[1] + 1, c[2]) == DepthTunnels.ROCK) {
-                    e.seep = c;
-                    e.seepFrom = now;
                     e.seeps++;
                     BlockPos roof = e.cell(c[0], c[1] + 1, c[2]);
                     Tremor.LOGGER.info("depth: the roof seeps at {} {} {}, cell {} of the way, the player at {}",
@@ -3314,15 +3311,6 @@ public final class Depth {
                     break;
                 }
             }
-        }
-        if (e.seep != null && now - e.seepFrom <= SEEP_TICKS) {
-            long age = now - e.seepFrom;
-            int[] c = e.seep;
-            if (age <= 12 && age % 3 == 0) { // the crack spreads, it does not appear
-                level.destroyBlockProgress(SEEP_BREAKER - e.seeps % SEEP_CRACKS, e.cell(c[0], c[1] + 1, c[2]),
-                        2 + (int) age / 3);
-            }
-            // No ink out of it any more (the owner, 2026-11-21: the black specks stood out and covered the screen).
         }
         if (now >= e.drainAt) {
             e.drainAt = now + DRAIN_EVERY + random.nextInt(DRAIN_EVERY);
