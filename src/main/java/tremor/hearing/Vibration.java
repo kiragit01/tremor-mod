@@ -20,7 +20,8 @@ import tremor.world.LevelVoxelView;
  *                   its way ({@link #foliage})
  * @param mob        a mob made it: listeners and crawlers let it be, the entity takes a share of its anger; a flag of
  *                   its own, since the note of a mob's landing or wading says more than "mob"
- * @param ringing    a player under the resonance effect made it (struck by a resonance arrow, they ring with every step)
+ * @param ringing    a creature under the resonance effect made it (struck by a resonance arrow, it rings with every
+ *                   step): a player ({@code mob} false) or a mob
  */
 public record Vibration(String event, Vec3 source, double loudness, double footing, float angerBonus, String note,
                         boolean rustling, boolean mob, boolean ringing) {

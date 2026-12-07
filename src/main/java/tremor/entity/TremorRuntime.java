@@ -602,10 +602,10 @@ public final class TremorRuntime {
         boolean decoy = tremor.core.behavior.Growth.decoy(vibration.event());
         double weight = decoy ? mind(entity).decoyWeight(now) : 1; // grown, a thrown thing fools it once
         perceived *= weight;
-        if (vibration.mob()) {
+        if (vibration.mob() && !vibration.ringing()) {
             perceived *= tremor.core.behavior.Growth.mobEar(mind(entity).growth()); // grown, it tells the player
         }
-        if (vibration.ringing()) {
+        if (vibration.ringing() && !vibration.mob()) {
             perceived *= tremor.core.behavior.Growth.ringingLoud(mind(entity).growth());
         }
         Stage stage = entity.stage();
@@ -634,9 +634,11 @@ public final class TremorRuntime {
         if (weight < 1) {
             reaction += String.format(java.util.Locale.ROOT, " (thrown again: weighs x%.2f)", weight);
         }
-        if (vibration.ringing() && tremor.core.behavior.Growth.ringingPeak(mind(entity).growth())
-                && mind(entity).ringingHeard(now)) {
-            reaction += " (a ringing player: to the top of its anger)";
+        int grown = mind(entity).growth();
+        if (vibration.ringing() && (vibration.mob() ? tremor.core.behavior.Growth.ringingMobPeak(grown)
+                : tremor.core.behavior.Growth.ringingPeak(grown)) && mind(entity).ringingHeard(now, vibration.source())) {
+            reaction += vibration.mob() ? " (a ringing mob: to the top of its anger, it goes to take it)"
+                    : " (a ringing player: to the top of its anger)";
         }
         return new Perception(listener, distance, perceived, true, entity.anger() - before, entity.anger(), stage,
                 entity.stage(), reaction);

@@ -412,19 +412,24 @@ final class TremorMind {
     }
 
     /**
-     * It heard a player ringing (under the resonance effect, {@link Growth#ringingPeak}): straight to the top of its
-     * anger, seeking them at its peak speed, as when dug into lying in wait (it gives that up). Not while its anger is
-     * held, it is taken, leaves or is in a frenzy, nor when it is at the top already. Whether it went.
+     * It heard a creature ringing at {@code at} (under the resonance effect: a player, {@link Growth#ringingPeak}, or
+     * a mob, {@link Growth#ringingMobPeak}): straight to the top of its anger, as when dug into lying in wait (it gives
+     * that up), and it goes there whatever it remembers, so a ringing mob is gone for and taken by its touch
+     * ({@link #devour}). Not while its anger is held, it is taken, leaves or is in a frenzy, nor when it is at the top
+     * already. Whether it went.
      */
-    boolean ringingHeard(long now) {
+    boolean ringingHeard(long now, Vec3 at) {
         if (angerHeld || entity.absorbed() || entity.leaving() || entity.frenzy() || meter.stage() == Stage.AWAKENING) {
             return false;
         }
         if (lurkAt != null) {
-            stopLurking(now, "it heard a player ringing");
+            stopLurking(now, "it heard a creature ringing");
         }
         setAnger(params.awakenAt());
-        Tremor.LOGGER.info("Tremor #{}: it heard a player ringing, to the top of its anger", entity.instance());
+        if (entity.aiEnabled()) {
+            knew(at);
+        }
+        Tremor.LOGGER.info("Tremor #{}: it heard a creature ringing, to the top of its anger", entity.instance());
         return true;
     }
 

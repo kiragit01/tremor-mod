@@ -103,6 +103,12 @@ public final class Growth {
     /** ...and once it hears one, its anger goes straight to the top (it seeks them at its peak speed). */
     static final boolean[] RINGING_PEAK = {true, true, true, true, true};
     /**
+     * A ringing mob too (the owner: «чтоб мобы под резонансом тоже её бесили как игрок под резонансом», «она идет их
+     * съедать типа так как он громко резонирует»): straight to the top, and it goes for the mob and takes it; as loud
+     * as today, {@link #MOB_EAR} not on it.
+     */
+    static final boolean[] RINGING_MOB_PEAK = {true, true, true, true, true};
+    /**
      * Once it has caught a player, the zone closes this many times as soon as today (the owner: «пусть фаза
      * пробуждения будет тоже уменьшаться сильно, типа тварь быстрее учиться хватать игрока»; then «может даже меньше
      * давал на самых последних фазах»): of {@code awakening.buildupSeconds} as the difficulty makes it (7 s on Normal:
@@ -182,6 +188,11 @@ public final class Growth {
     /** Whether hearing a ringing player sends its anger to the top at {@code level} ({@link #RINGING_PEAK}). */
     public static boolean ringingPeak(int level) {
         return RINGING_PEAK[capped(level, false)];
+    }
+
+    /** Whether hearing a ringing mob sends its anger to the top at {@code level} ({@link #RINGING_MOB_PEAK}). */
+    public static boolean ringingMobPeak(int level) {
+        return RINGING_MOB_PEAK[capped(level, false)];
     }
 
     /** How much a resonance arrow's ringing draws it at {@code level}, of today ({@link #RESONANCE_DRAW}). */

@@ -120,6 +120,7 @@ class GrowthTest {
         for (int l = 0; l <= Growth.MAX; l++) {
             assertTrue(Growth.ringingLoud(l) >= 1, "never quieter than today");
             assertTrue(Growth.ringingPeak(l));
+            assertTrue(Growth.ringingMobPeak(l), "a ringing mob too");
         }
     }
 
