@@ -95,11 +95,14 @@ class GrowthTest {
 
     @Test
     void grownTheZoneClosesSoonerButNeverUnderASecond() {
-        int[] normal = {140, 126, 112, 98, 84}; // 7, 6.3, 5.6, 4.9, 4.2 s
+        int[] normal = {140, 126, 112, 84, 56}; // 7, 6.3, 5.6, 4.2, 2.8 s
+        int[] calm = {238, 214, 190, 143, 95}; // 11.9, 10.7, 9.5, 7.15, 4.75 s: by the real level, not held at 2
         for (int l = 0; l <= Growth.MAX; l++) {
             assertEquals(normal[l], Growth.buildupTicks(140, l));
+            assertEquals(calm[l], Growth.buildupTicks(238, l));
         }
-        assertEquals(59, Growth.buildupTicks(98, 4), "Hard: 4.9 s * 0.6 = 2.9 s");
+        assertEquals(39, Growth.buildupTicks(98, 4), "Hard: 4.9 s * 0.4 = 1.95 s");
+        assertEquals(31, Growth.buildupTicks(77, 4), "Nightmare: 3.85 s * 0.4 = 1.55 s");
         assertEquals(20, Growth.buildupTicks(25, 4), "never under a second");
         assertEquals(10, Growth.buildupTicks(10, 4), "a shorter one set by hand stays as it is");
     }

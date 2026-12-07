@@ -46,6 +46,18 @@ public final class GrowthLevels {
         return set != null ? Growth.capped(set, calm) : Growth.level(played(player), calm);
     }
 
+    /**
+     * The level of {@code player} not held at {@link Growth#CALM_MAX} on the calm difficulty: for the Awakening's
+     * build-up, which grows shorter on calm too ({@link Growth#buildupTicks}); 0 with the growth off.
+     */
+    public static int real(ServerPlayer player) {
+        if (!on()) {
+            return 0;
+        }
+        Integer set = SET.get(player.getUUID());
+        return set != null ? Growth.capped(set, false) : Growth.level(played(player), false);
+    }
+
     /** The level a command set for {@code player}, or null: by the days played. */
     public static Integer set(ServerPlayer player) {
         return SET.get(player.getUUID());

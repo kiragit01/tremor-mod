@@ -103,11 +103,13 @@ public final class Growth {
     static final boolean[] RINGING_PEAK = {true, true, true, true, true};
     /**
      * Once it has caught a player, the zone closes this many times as soon as today (the owner: «пусть фаза
-     * пробуждения будет тоже уменьшаться сильно, типа тварь быстрее учиться хватать игрока»): of
-     * {@code awakening.buildupSeconds} as the difficulty makes it (7 s on Normal: 7, 6.3, 5.6, 4.9, 4.2 s), never under
-     * a second. The zone's radius, the drag at the feet and the swallow as ever.
+     * пробуждения будет тоже уменьшаться сильно, типа тварь быстрее учиться хватать игрока»; then «может даже меньше
+     * давал на самых последних фазах»): of {@code awakening.buildupSeconds} as the difficulty makes it (7 s on Normal:
+     * 7, 6.3, 5.6, 4.2, 2.8 s), never under a second. On the calm difficulty too by the player's own level, not held
+     * at {@link #CALM_MAX} (his word: «по поводу спокойной я бы тоже засасывал игрока на каких-то фазах»). The zone's
+     * radius, the drag at the feet and the swallow as ever.
      */
-    static final double[] BUILDUP = {1, 0.9, 0.8, 0.7, 0.6};
+    static final double[] BUILDUP = {1, 0.9, 0.8, 0.6, 0.4};
     /** The shortest build-up (ticks), as the difficulty has it. */
     static final int BUILDUP_LEAST = 20;
     /**
