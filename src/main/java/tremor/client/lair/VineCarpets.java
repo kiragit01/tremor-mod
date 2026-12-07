@@ -363,10 +363,11 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         int version;
         final int reach;
         /**
-         * The cells its strands asked of as they were worked out, each {@link LairShape#key} shifted by 1, whether open
-         * in the low bit: the same answers, the same strands.
+         * The cells its strands asked of as they were worked out ({@link LairShape#key} each), and their shapes then
+         * ({@link #shape}): the same answers, the same strands.
          */
         long[] asked = new long[0];
+        int[] answers = new int[0];
         final BlockState state;
         /** Which braids it was worked out with ({@link java.util.Arrays#deepHashCode} of them). */
         int braided;
@@ -398,9 +399,9 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
          */
         boolean lies(Level level) {
             BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
-            for (long a : asked) {
-                int[] c = LairShape.cell(a >> 1);
-                if (level.getBlockState(at.set(c[0], c[1], c[2])).isSolidRender(level, at) == ((a & 1) != 0)) {
+            for (int i = 0; i < asked.length; i++) {
+                int[] c = LairShape.cell(asked[i]);
+                if (shape(level, at.set(c[0], c[1], c[2])) != answers[i]) {
                     return false;
                 }
             }
@@ -447,6 +448,12 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         float[] holds;
         int holdsFor = -1;
 
+        /**
+         * On a low block's top ({@link VineTendrils.Face#raise}), how far its strands run down its side at each edge
+         * (-u, +u, -v, +v; blocks): to the floor beyond, or to its own block's top where nothing is beyond.
+         */
+        final float[] drop = new float[4];
+
         Face(VineTendrils.Face web, int light) {
             super(web);
             this.light = light;
@@ -461,11 +468,21 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         Look look = new Look(carpet.version(), state, reach);
         BlockPos at = carpet.getBlockPos();
         BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
-        it.unimi.dsi.fastutil.longs.LongOpenHashSet asked = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
-        tremor.core.path.PathMap.Cells open = (x, y, z) -> {
-            boolean o = !level.getBlockState(probe.set(x, y, z)).isSolidRender(level, probe);
-            asked.add(LairShape.key(x, y, z) << 1 | (o ? 1 : 0));
-            return o;
+        it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap asked = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
+        // The strands lie on the faces the blocks really have (the owner, 2026-12-07: «Можешь сделать чтоб лоза
+        // распространялась на ступеньки, полублоки, заборы, двери/люки?»), on a carpet's, a plate's, a slab's top.
+        tremor.core.path.PathMap.Cells open = new tremor.core.path.PathMap.Cells() {
+            @Override
+            public boolean open(int x, int y, int z) {
+                return (shape(x, y, z) & tremor.core.path.PathMap.FULL) != tremor.core.path.PathMap.FULL;
+            }
+
+            @Override
+            public int shape(int x, int y, int z) {
+                int s = VineCarpets.shape(level, probe.set(x, y, z));
+                asked.put(LairShape.key(x, y, z), s);
+                return s;
+            }
         };
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
         Braids braids = braids(level, carpet, reach);
@@ -473,14 +490,34 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         VineTendrils.Strands strands = VineTendrils.grow(open, at.getX(), at.getY(), at.getZ(), sides(state), reach,
                 braids.to());
         look.points = strands.points();
-        look.asked = asked.toLongArray();
+        look.asked = asked.keySet().toLongArray();
+        look.answers = new int[look.asked.length];
+        for (int i = 0; i < look.asked.length; i++) {
+            look.answers[i] = asked.get(look.asked[i]);
+        }
         for (VineTendrils.Face f : strands.faces()) {
             Face face = new Face(f, net.minecraft.client.renderer.LevelRenderer.getLightColor(level, cell.set(
                     f.x + WebTexels.DX[f.side], f.y + WebTexels.DY[f.side], f.z + WebTexels.DZ[f.side])));
+            for (int e = 0; e < 4 && f.raise > 0; e++) {
+                int[] axis = e < 2 ? SwallowBlots.AXIS_U[1] : SwallowBlots.AXIS_V[1];
+                int sign = e % 2 == 0 ? -1 : 1, ox = sign * axis[0], oz = sign * axis[2];
+                int over = shape(level, cell.set(f.x + ox, f.y + 1, f.z + oz));
+                boolean floor = (shape(level, cell.set(f.x + ox, f.y, f.z + oz)) >> 1 & 1) != 0;
+                int toward = ox > 0 ? 4 : ox < 0 ? 5 : oz > 0 ? 2 : 3;
+                // Not over the face of a block standing beside it (its strands are its own).
+                face.drop[e] = (over >> toward & 1) != 0 ? 0
+                        : f.raise - (floor ? (over >> tremor.core.path.PathMap.LOW) / 16f : 0);
+            }
             look.faces.add(face);
             look.far = Math.max(look.far, face.far);
         }
         return look;
+    }
+
+    /** The block's shape at {@code at} for the strands ({@code tremor.core.path.PathMap.Cells#shape}). */
+    static int shape(Level level, BlockPos at) {
+        BlockState state = level.getBlockState(at);
+        return state.isAir() ? 0 : tremor.client.hollow.HollowPaths.shape(state, level, at);
     }
 
     @Override
@@ -572,7 +609,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                 continue;
             }
             if (!kept) {
-                plane(pose.last(), fx, fy, fz, s, off);
+                plane(pose.last(), fx, fy, fz, s, off, face.web.raise);
                 int bright = colour(s, 1), dark = colour(s, RIM);
                 for (int i = 0; i < face.bright.length; i += 4) {
                     quad(out, face.bright, i, face.light, bright, flesh);
@@ -580,6 +617,8 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                 for (int i = 0; i < face.dark.length; i += 4) {
                     quad(out, face.dark, i, face.light, dark, flesh);
                 }
+                risers(out, pose.last(), face, face.bright, bright, flesh);
+                risers(out, pose.last(), face, face.dark, dark, flesh);
             }
             if (signal != null) {
                 beat(out, pose.last(), face, fx, fy, fz, signal, fill, now, front, off, kept,
@@ -620,7 +659,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                              net.minecraft.client.renderer.culling.Frustum frustum, float lift) {
         int s = face.web.side;
         float cx = tx + face.web.x - at.getX() + 0.5f + 0.5f * WebTexels.DX[s];
-        float cy = ty + face.web.y - at.getY() + 0.5f + 0.5f * WebTexels.DY[s];
+        float cy = ty + face.web.y - at.getY() + 0.5f + 0.5f * WebTexels.DY[s] + face.web.raise;
         float cz = tz + face.web.z - at.getZ() + 0.5f + 0.5f * WebTexels.DZ[s];
         if (cx * WebTexels.DX[s] + cy * WebTexels.DY[s] + cz * WebTexels.DZ[s] > 0.01f
                 || frustum != null && !frustum.isVisible(face.box)) {
@@ -648,13 +687,15 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             }
             int s = face.web.side;
             float tone = (float) (1 - 0.5 * Math.min(1, 2 * (now - face.diedAt) / VineFace.DIE));
-            plane(pose, face.web.x - at.getX(), face.web.y - at.getY(), face.web.z - at.getZ(), s, off);
+            plane(pose, face.web.x - at.getX(), face.web.y - at.getY(), face.web.z - at.getZ(), s, off, face.web.raise);
             for (int i = 0; i < bright.length; i += 4) {
                 quad(out, bright, i, face.light, colour(s, tone), flesh);
             }
             for (int i = 0; i < dark.length; i += 4) {
                 quad(out, dark, i, face.light, colour(s, RIM * tone), flesh);
             }
+            risers(out, pose, face, bright, colour(s, tone), flesh);
+            risers(out, pose, face, dark, colour(s, RIM * tone), flesh);
         }
     }
 
@@ -710,7 +751,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         if (last && !kept) {
             // Between the beats its strands smoulder, breathing slowly: the last stage, read off it anywhere along it.
             int colour = colour(side, smoulder(now, signal, fill));
-            plane(pose, fx, fy, fz, side, 1.5f * off);
+            plane(pose, fx, fy, fz, side, 1.5f * off, face.web.raise);
             for (int i = 0; i < face.bright.length; i += 4) {
                 quad(out, face.bright, i, LightTexture.FULL_BRIGHT, colour, looks[1]);
             }
@@ -746,7 +787,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             }
         }
         if (any != 0) {
-            plane(pose, fx, fy, fz, side, top);
+            plane(pose, fx, fy, fz, side, top, face.web.raise);
         }
         for (int look = 0; look < 3; look++) {
             if ((any & 1 << look) == 0) {
@@ -805,7 +846,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                 face.at = Long.MAX_VALUE;
             }
             int s = face.web.side, fx = face.web.x - at.getX(), fy = face.web.y - at.getY(), fz = face.web.z - at.getZ();
-            plane(still, fx, fy, fz, s, REST * LIFT * lift);
+            plane(still, fx, fy, fz, s, REST * LIFT * lift, face.web.raise);
             int bright = colour(s, 1), dark = colour(s, RIM);
             for (int i = 0; i < face.bright.length; i += 4) {
                 quad(buffer, face.bright, i, face.light, bright, flesh);
@@ -813,12 +854,14 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             for (int i = 0; i < face.dark.length; i += 4) {
                 quad(buffer, face.dark, i, face.light, dark, flesh);
             }
+            risers(buffer, still, face, face.bright, bright, flesh);
+            risers(buffer, still, face, face.dark, dark, flesh);
         }
         look.rest = upload(buffer.build(), look.rest);
         buffer = new BufferBuilder(building, VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
         for (Face face : look.faces) {
             int s = face.web.side, fx = face.web.x - at.getX(), fy = face.web.y - at.getY(), fz = face.web.z - at.getZ();
-            plane(still, fx, fy, fz, s, GLOW * LIFT * lift);
+            plane(still, fx, fy, fz, s, GLOW * LIFT * lift, face.web.raise);
             int bright = colour(s, 1);
             for (int i = 0; i < face.bright.length; i += 4) {
                 quad(buffer, face.bright, i, LightTexture.FULL_BRIGHT, bright, dim);
@@ -996,14 +1039,53 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     }
 
     /**
+     * The rectangles {@code r} of {@code face} (on a low block's top, {@link #plane} set for it) where they reach its
+     * edges, on down its side by {@link Face#drop} (the owner, 2026-12-07: «на ступеньки, полублоки»): no strand breaks
+     * off at a slab's or a carpet's edge to go on below. Both ways round, so seen from either side.
+     */
+    private void risers(VertexConsumer out, PoseStack.Pose pose, Face face, int[] r, int colour,
+                        TextureAtlasSprite sprite) {
+        if (face.web.raise == 0) {
+            return;
+        }
+        org.joml.Vector3f c = corner, a = axisU, b = axisV;
+        for (int e = 0; e < 4; e++) {
+            float drop = face.drop[e];
+            if (drop < 0.01f) {
+                continue;
+            }
+            int[] axis = e < 2 ? SwallowBlots.AXIS_U[1] : SwallowBlots.AXIS_V[1];
+            int sign = e % 2 == 0 ? -1 : 1;
+            pose.normal().transform(sign * axis[0], 0, sign * axis[2], side);
+            pose.pose().transformDirection(0, -drop, 0, down);
+            for (int i = 0; i < r.length; i += 4) {
+                if (e == 0 ? r[i] != 0 : e == 1 ? r[i + 2] != 16 : e == 2 ? r[i + 1] != 0 : r[i + 3] != 16) {
+                    continue;
+                }
+                float u0 = (e == 1 ? 16 : e == 0 ? 0 : r[i]) / 16f, u1 = (e == 1 ? 16 : e == 0 ? 0 : r[i + 2]) / 16f;
+                float v0 = (e == 3 ? 16 : e == 2 ? 0 : r[i + 1]) / 16f, v1 = (e == 3 ? 16 : e == 2 ? 0 : r[i + 3]) / 16f;
+                for (int k = 0; k < 8; k++) {
+                    int j = k < 4 ? k : 7 - k; // the second time the other way round
+                    float u = j == 1 || j == 2 ? u1 : u0, v = j == 1 || j == 2 ? v1 : v0, dn = j >= 2 ? 1 : 0;
+                    out.addVertex(c.x + a.x * u + b.x * v + down.x * dn, c.y + a.y * u + b.y * v + down.y * dn,
+                            c.z + a.z * u + b.z * v + down.z * dn, colour, sprite.getU(u), sprite.getV(v),
+                            OverlayTexture.NO_OVERLAY, face.light, side.x, side.y, side.z);
+                }
+            }
+        }
+    }
+
+    private final org.joml.Vector3f side = new org.joml.Vector3f(), down = new org.joml.Vector3f();
+
+    /**
      * The face of the block at {@code fx, fy, fz} (from the carpet's) looking along {@code side}, {@code off} off it, as
      * {@code pose} sets it: its corner, its two axes and its normal there, for {@link #quad} (once a face, not a vertex).
      */
-    private void plane(PoseStack.Pose pose, int fx, int fy, int fz, int side, float off) {
+    private void plane(PoseStack.Pose pose, int fx, int fy, int fz, int side, float off, float raise) {
         int[] o = SwallowBlots.ORIGIN[side], a = SwallowBlots.AXIS_U[side], b = SwallowBlots.AXIS_V[side];
         float nx = WebTexels.DX[side], ny = WebTexels.DY[side], nz = WebTexels.DZ[side];
         Matrix4f m = pose.pose();
-        m.transformPosition(fx + o[0] + nx * off, fy + o[1] + ny * off, fz + o[2] + nz * off, corner);
+        m.transformPosition(fx + o[0] + nx * off, fy + o[1] + ny * off + raise, fz + o[2] + nz * off, corner);
         m.transformDirection(a[0], a[1], a[2], axisU);
         m.transformDirection(b[0], b[1], b[2], axisV);
         pose.normal().transform(nx, ny, nz, n);

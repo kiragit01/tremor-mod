@@ -55,6 +55,8 @@ public final class VineTendrils {
         public final int[] texels;
         public final float[] arc, base, edge;
         public final byte[] root;
+        /** How far above the face its strands lie (blocks): on the top of a low block over a floor, else 0. */
+        public float raise;
 
         Face(int x, int y, int z, int side, int[] texels, float[] arc, float[] base, float[] edge, byte[] root) {
             this.x = x;
@@ -116,7 +118,11 @@ public final class VineTendrils {
             braid(open, ink, points, from, to[0], to[1], to[2], 2.5 * Math.sqrt(gx * gx + gy * gy + gz * gz) + 1, root,
                     x * 31L + y * 7919L + z * 15485863L + k);
         }
-        return new Strands(ink.faces(), points);
+        List<Face> faces = ink.faces();
+        for (Face f : faces) {
+            f.raise = f.side != 1 ? 0 : (open.shape(f.x, f.y + 1, f.z) >> PathMap.LOW) / 16f;
+        }
+        return new Strands(faces, points);
     }
 
     /** Where the strands of the carpet in {@code x, y, z} lying on {@code sides} come from: {x, y, z}, or null (none). */
@@ -194,6 +200,9 @@ public final class VineTendrils {
             w.steer(dx, dy, dz, BRAID_TURN * STEP);
             w.turn(0.8 * STEP * PerlinNoise.noise(s * 1.3 + phase, phase * 0.3, 9.1));
             w.move(open, STEP);
+            if (w.dead) {
+                return false;
+            }
         }
         double dx = tx - w.px, dy = ty - w.py, dz = tz - w.pz;
         if (dx * dx + dy * dy + dz * dz >= 0.1 * 0.1) {
@@ -270,6 +279,9 @@ public final class VineTendrils {
             }
             w.turn(WANDER * STEP * PerlinNoise.noise(s * 0.8 + phase, phase * 0.37, depth * 5.3));
             w.move(open, STEP);
+            if (w.dead) {
+                break; // no face of a block goes on there (the edge of a slab's top in the air, a stair's step)
+            }
         }
     }
 
@@ -277,6 +289,8 @@ public final class VineTendrils {
     static final class Walker {
         int bx, by, bz, side;
         double px, py, pz, hx, hy, hz;
+        /** Come to an edge with no face beyond it that a block really has: it goes no farther. */
+        boolean dead;
 
         /** At the middle of the face, moved by {@code ju, jv} (a share of the face, about), heading along its u axis. */
         static Walker source(int bx, int by, int bz, int side, double ju, double jv) {
@@ -356,7 +370,7 @@ public final class VineTendrils {
                 py -= ty * over;
                 pz -= tz * over;
                 double along = hx * tx + hy * ty + hz * tz;
-                if (!open.open(bx + nx + tx, by + ny + ty, bz + nz + tz)) {
+                if (face(open, bx + nx + tx, by + ny + ty, bz + nz + tz, side(-tx, -ty, -tz))) {
                     // A block stands beyond: up its face looking back at it.
                     bx += nx + tx;
                     by += ny + ty;
@@ -368,7 +382,7 @@ public final class VineTendrils {
                     hx += (nx - tx) * along;
                     hy += (ny - ty) * along;
                     hz += (nz - tz) * along;
-                } else if (!open.open(bx + tx, by + ty, bz + tz)) {
+                } else if (face(open, bx + tx, by + ty, bz + tz, side)) {
                     // The face beyond on the same level.
                     bx += tx;
                     by += ty;
@@ -376,7 +390,7 @@ public final class VineTendrils {
                     px += tx * over;
                     py += ty * over;
                     pz += tz * over;
-                } else {
+                } else if (face(open, bx, by, bz, side(tx, ty, tz))) {
                     // Nothing beyond: round the edge, down its block's side.
                     side = side(tx, ty, tz);
                     px -= nx * over;
@@ -385,6 +399,9 @@ public final class VineTendrils {
                     hx -= (nx + tx) * along;
                     hy -= (ny + ty) * along;
                     hz -= (nz + tz) * along;
+                } else {
+                    dead = true;
+                    return;
                 }
                 double h = Math.sqrt(hx * hx + hy * hy + hz * hz);
                 hx /= h;
@@ -406,6 +423,18 @@ public final class VineTendrils {
             double cross = nx * (hy * dz - hz * dy) + ny * (hz * dx - hx * dz) + nz * (hx * dy - hy * dx);
             double angle = Math.atan2(cross, hx * dx + hy * dy + hz * dz);
             turn(Math.max(-most, Math.min(most, angle)));
+        }
+
+        /**
+         * Whether the block at {@code x, y, z} has a face looking along {@code side} that strands can lie on: full on
+         * that side ({@link PathMap.Cells#shape}) and not under the block before it, but for a low one lying on it (a
+         * carpet, a plate, a slab: the strands lie on its top, {@link Face#raise}). For cells only open or not, a
+         * block's face before an open cell, as before.
+         */
+        static boolean face(PathMap.Cells cells, int x, int y, int z, int side) {
+            int front = cells.shape(x + WebTexels.DX[side], y + WebTexels.DY[side], z + WebTexels.DZ[side]);
+            return (cells.shape(x, y, z) >> side & 1) != 0
+                    && ((front >> (side ^ 1) & 1) == 0 || side == 1 && front >> PathMap.LOW != 0);
         }
 
         static int side(int dx, int dy, int dz) {

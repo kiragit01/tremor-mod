@@ -229,7 +229,8 @@ public final class HollowPaths {
     /**
      * The block's shape for {@link PathMap.Cells#shape}, by its outline: the sides it is full on (vanilla's face-full
      * test), and the height of a low block lying flat over the floor of its cell, all of it or all but a rim of a texel
-     * or two (a carpet, moss carpet, a snow layer, a pressure plate, a bottom slab). Kept by block state.
+     * or two (a carpet, moss carpet, a snow layer, a pressure plate, a bottom slab), or all of it up to some height with
+     * something on it (a stair's step). Kept by block state.
      */
     public static int shape(net.minecraft.world.level.block.state.BlockState block, net.minecraft.world.level.BlockGetter level,
                             BlockPos pos) {
@@ -247,13 +248,20 @@ public final class HollowPaths {
                 shape |= 1 << d.ordinal();
             }
         }
+        int low = 0;
         if (!outline.isEmpty() && outline.toAabbs().size() == 1) {
             net.minecraft.world.phys.AABB box = outline.bounds();
-            int low = (int) Math.round(box.maxY * 16);
-            if (box.minY == 0 && low > 0 && low < 16 && box.getXsize() >= 0.875 && box.getZsize() >= 0.875) {
-                shape |= low << PathMap.LOW;
+            int top = (int) Math.round(box.maxY * 16);
+            low = box.minY == 0 && top < 16 && box.getXsize() >= 0.875 && box.getZsize() >= 0.875 ? top : 0;
+        }
+        // Or the floor of the cell all covered up to some height, something on it (the step of a stair).
+        for (int h = 15; low == 0 && h > 0 && (shape & 3) == 1; h--) {
+            if (!net.minecraft.world.phys.shapes.Shapes.joinIsNotEmpty(net.minecraft.world.phys.shapes.Shapes.box(0, 0, 0,
+                    1, h / 16.0, 1), outline, net.minecraft.world.phys.shapes.BooleanOp.ONLY_FIRST)) {
+                low = h;
             }
         }
+        shape |= low << PathMap.LOW;
         SHAPES.put(block, shape);
         return shape;
     }
