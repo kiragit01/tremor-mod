@@ -21,6 +21,7 @@ public final class EventPool {
     public static final List<EventKind> POOL = List.of(
             EventKind.OVERGROWN,
             EventKind.SEAM,
+            EventKind.SEAM_ACROSS,
             EventKind.PLATE,
             EventKind.THROAT,
             EventKind.KNOT,
