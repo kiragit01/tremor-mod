@@ -547,13 +547,13 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     }
 
     /**
-     * Whether the strands on the block go with it as it moves: a door's panel, laid over both its sides at once and
+     * Whether the strands on the block go with it as it moves: a door's or a trapdoor's panel, laid over both its sides at once and
      * turned with it as it opens and shuts, nothing of them worked out anew (the owner, 2026-12-07: «на дверях и люках
      * получается лоза распространялась сразу с двух сторон и при открытии/закрытии везде была лоза и ничего не
      * пересоздавалось»).
      */
     static boolean moves(BlockState state) {
-        return state.is(net.minecraft.tags.BlockTags.DOORS);
+        return state.is(net.minecraft.tags.BlockTags.DOORS) || state.is(net.minecraft.tags.BlockTags.TRAPDOORS);
     }
 
     /** The cube of each block state laid onto its post ({@link #thin}): block coordinates 0..1 into the post's. */
