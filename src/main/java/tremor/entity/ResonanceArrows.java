@@ -44,7 +44,12 @@ public final class ResonanceArrows {
     public static final String TAG = "tremor_resonance";
     static final double SIGNAL_RADIUS = 4;
     static final double CREATURE_RADIUS = 2.2;
-    static final double LOUDNESS = 10;
+    /**
+     * How loud a miss rings through the ground (the owner, 2026-12-07: «Я думал сделать её громче», «можно чтоб от
+     * стрелы звук был 18 даже»): a door is 14, an explosion 20; was 10. How much it draws a grown tremor:
+     * {@code Growth.RESONANCE_DRAW}.
+     */
+    static final double LOUDNESS = 18;
     private static final DustParticleOptions LIGHT = new DustParticleOptions(new Vector3f(0.72f, 0.45f, 1.0f), 0.9f);
 
     private static final Map<ServerLevel, Set<AbstractArrow>> FLYING = new HashMap<>();
