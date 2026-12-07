@@ -405,6 +405,23 @@ final class TremorMind {
         return Growth.decoyWeight(growth, before);
     }
 
+    /**
+     * It heard a player ringing (under the resonance effect, {@link Growth#ringingPeak}): straight to the top of its
+     * anger, seeking them at its peak speed, as when dug into lying in wait (it gives that up). Not while its anger is
+     * held, it is taken, leaves or is in a frenzy, nor when it is at the top already. Whether it went.
+     */
+    boolean ringingHeard(long now) {
+        if (angerHeld || entity.absorbed() || entity.leaving() || entity.frenzy() || meter.stage() == Stage.AWAKENING) {
+            return false;
+        }
+        if (lurkAt != null) {
+            stopLurking(now, "it heard a player ringing");
+        }
+        setAnger(params.awakenAt());
+        Tremor.LOGGER.info("Tremor #{}: it heard a player ringing, to the top of its anger", entity.instance());
+        return true;
+    }
+
     /** It heard a thrown thing land at {@code now}. */
     void decoyHeard(long now) {
         decoys[0] = decoys[1];

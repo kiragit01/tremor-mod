@@ -94,6 +94,14 @@ public final class Growth {
      */
     static final double[] RESONANCE_DRAW = {1.0, 0.85, 0.7, 0.55, 0.4};
     /**
+     * A player ringing (under the resonance effect: struck by a resonance arrow) reaches it this many times as loud as
+     * today (the owner: «кто-то под эффектом резонанса ... она его тоже очень хорошо слышит и очень быстро идёт его
+     * убивать типа в последней стадии»)...
+     */
+    static final double[] RINGING_LOUD = {1, 1, 1, 1, 1};
+    /** ...and once it hears one, its anger goes straight to the top (it seeks them at its peak speed). */
+    static final boolean[] RINGING_PEAK = {true, true, true, true, true};
+    /**
      * Once it has caught a player, the zone closes this many times as soon as today (the owner: «пусть фаза
      * пробуждения будет тоже уменьшаться сильно, типа тварь быстрее учиться хватать игрока»): of
      * {@code awakening.buildupSeconds} as the difficulty makes it (7 s on Normal: 7, 6.3, 5.6, 4.9, 4.2 s), never under
@@ -156,6 +164,16 @@ public final class Growth {
     /** The build-up of an Awakening (ticks) at {@code level}, of {@code ticks} as the difficulty makes it today. */
     public static int buildupTicks(int ticks, int level) {
         return Math.max(Math.min(ticks, BUILDUP_LEAST), (int) Math.round(ticks * BUILDUP[capped(level, false)]));
+    }
+
+    /** How loud a ringing player reaches it at {@code level}, of today ({@link #RINGING_LOUD}). */
+    public static double ringingLoud(int level) {
+        return RINGING_LOUD[capped(level, false)];
+    }
+
+    /** Whether hearing a ringing player sends its anger to the top at {@code level} ({@link #RINGING_PEAK}). */
+    public static boolean ringingPeak(int level) {
+        return RINGING_PEAK[capped(level, false)];
     }
 
     /** How much a resonance arrow's ringing draws it at {@code level}, of today ({@link #RESONANCE_DRAW}). */

@@ -605,6 +605,9 @@ public final class TremorRuntime {
         if (vibration.mob()) {
             perceived *= tremor.core.behavior.Growth.mobEar(mind(entity).growth()); // grown, it tells the player
         }
+        if (vibration.ringing()) {
+            perceived *= tremor.core.behavior.Growth.ringingLoud(mind(entity).growth());
+        }
         Stage stage = entity.stage();
         if (!(perceived >= params.threshold())) {
             return new Perception(listener, distance, perceived, false, 0, entity.anger(), stage, stage, null);
@@ -630,6 +633,10 @@ public final class TremorRuntime {
                         : 1); // grown, a resonance arrow angers it as ever but draws it less
         if (weight < 1) {
             reaction += String.format(java.util.Locale.ROOT, " (thrown again: weighs x%.2f)", weight);
+        }
+        if (vibration.ringing() && tremor.core.behavior.Growth.ringingPeak(mind(entity).growth())
+                && mind(entity).ringingHeard(now)) {
+            reaction += " (a ringing player: to the top of its anger)";
         }
         return new Perception(listener, distance, perceived, true, entity.anger() - before, entity.anger(), stage,
                 entity.stage(), reaction);

@@ -113,6 +113,14 @@ class GrowthTest {
     }
 
     @Test
+    void aRingingPlayerIsHeardAsLoudAsEverAndSendsItToTheTop() {
+        for (int l = 0; l <= Growth.MAX; l++) {
+            assertTrue(Growth.ringingLoud(l) >= 1, "never quieter than today");
+            assertTrue(Growth.ringingPeak(l));
+        }
+    }
+
+    @Test
     void itHuntsFasterButNeverPastTheCap() {
         double[] speed = {4.8, 5.0, 5.2, 5.4, 5.6};
         for (int l = 0; l <= Growth.MAX; l++) {
