@@ -542,12 +542,18 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
      * fence, a wall (the owner, 2026-12-07: «распространялась на ... заборы»).
      */
     static boolean thin(BlockState state) {
-        return state.is(net.minecraft.tags.BlockTags.FENCES) || state.is(net.minecraft.tags.BlockTags.WALLS);
+        return state.is(net.minecraft.tags.BlockTags.FENCES) || state.is(net.minecraft.tags.BlockTags.WALLS)
+                || moves(state);
     }
 
-    /** Whether the strands on the block go with it as it moves (none yet: a fence's post stands still). */
+    /**
+     * Whether the strands on the block go with it as it moves: a door's panel, laid over both its sides at once and
+     * turned with it as it opens and shuts, nothing of them worked out anew (the owner, 2026-12-07: «на дверях и люках
+     * получается лоза распространялась сразу с двух сторон и при открытии/закрытии везде была лоза и ничего не
+     * пересоздавалось»).
+     */
     static boolean moves(BlockState state) {
-        return false;
+        return state.is(net.minecraft.tags.BlockTags.DOORS);
     }
 
     /** The cube of each block state laid onto its post ({@link #thin}): block coordinates 0..1 into the post's. */
@@ -562,9 +568,11 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         }
         Matrix4f map = PANELS.get(state);
         if (map == null) {
-            // The post alone, as it stands with nothing joined to it (its arms come and go with its neighbours).
-            net.minecraft.world.phys.shapes.VoxelShape shape = state.getBlock().defaultBlockState().getShape(level,
-                    face.pos);
+            // The post alone, as it stands with nothing joined to it (its arms come and go with its neighbours); a
+            // panel shut.
+            BlockState rest = moves(state) ? state.setValue(net.minecraft.world.level.block.state.properties
+                    .BlockStateProperties.OPEN, false) : state.getBlock().defaultBlockState();
+            net.minecraft.world.phys.shapes.VoxelShape shape = rest.getShape(level, face.pos);
             AABB post = shape.isEmpty() ? new AABB(0, 0, 0, 1, 1, 1) : shape.bounds();
             double most = -1;
             for (AABB box : shape.toAabbs()) {
@@ -575,6 +583,28 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             }
             map = new Matrix4f().translate((float) post.minX, (float) post.minY, (float) post.minZ)
                     .scale((float) post.getXsize(), (float) post.getYsize(), (float) post.getZsize());
+            AABB now = state.getShape(level, face.pos).bounds();
+            if (moves(state) && !now.equals(post)) {
+                // Open: the shut panel turned a quarter about its hinge, the long edge it shares with the open one.
+                AABB hinge = post.intersect(now);
+                org.joml.Vector3f axis = hinge.getYsize() > 0.9 ? new org.joml.Vector3f(0, 1, 0)
+                        : hinge.getXsize() > 0.9 ? new org.joml.Vector3f(1, 0, 0) : new org.joml.Vector3f(0, 0, 1);
+                Vec3 c = hinge.getCenter();
+                for (int sign = -1; sign <= 1; sign += 2) {
+                    Matrix4f turn = new Matrix4f().translate((float) c.x, (float) c.y, (float) c.z)
+                            .rotate(sign * Mth.HALF_PI, axis).translate((float) -c.x, (float) -c.y, (float) -c.z);
+                    org.joml.Vector3f a = turn.transformPosition((float) post.minX, (float) post.minY,
+                            (float) post.minZ, new org.joml.Vector3f());
+                    org.joml.Vector3f b = turn.transformPosition((float) post.maxX, (float) post.maxY,
+                            (float) post.maxZ, new org.joml.Vector3f());
+                    if (Math.abs(Math.min(a.x, b.x) - now.minX) + Math.abs(Math.max(a.x, b.x) - now.maxX)
+                            + Math.abs(Math.min(a.z, b.z) - now.minZ) + Math.abs(Math.max(a.z, b.z) - now.maxZ)
+                            + Math.abs(Math.min(a.y, b.y) - now.minY) + Math.abs(Math.max(a.y, b.y) - now.maxY) < 0.01) {
+                        map = turn.mul(map);
+                        break;
+                    }
+                }
+            }
             PANELS.put(state, map);
         }
         return map;
@@ -682,6 +712,14 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                 }
                 risers(out, pose.last(), face, face.bright, bright, flesh);
                 risers(out, pose.last(), face, face.dark, dark, flesh);
+                if (face.moves && back(pose.last(), fx, fy, fz, s, off, face)) {
+                    for (int i = 0; i < face.bright.length; i += 4) {
+                        quad(out, face.bright, i, face.light, bright, flesh);
+                    }
+                    for (int i = 0; i < face.dark.length; i += 4) {
+                        quad(out, face.dark, i, face.light, dark, flesh);
+                    }
+                }
             }
             if (signal != null) {
                 beat(out, pose.last(), face, fx, fy, fz, signal, fill, now, front, off, kept,
@@ -1145,6 +1183,35 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     }
 
     private final org.joml.Vector3f side = new org.joml.Vector3f(), down = new org.joml.Vector3f();
+
+    /**
+     * For a face of a door's cube lying on one side of its panel, {@link #plane} set for the panel's other side, the
+     * same strands through it (u turned round, so they face out): a door carries them on both sides at once; false
+     * for its edges.
+     */
+    private boolean back(PoseStack.Pose pose, int fx, int fy, int fz, int side, float off, Face face) {
+        Matrix4f map = panel(face);
+        if (map == null) {
+            return false;
+        }
+        int[] o = SwallowBlots.ORIGIN[side], a = SwallowBlots.AXIS_U[side], b = SwallowBlots.AXIS_V[side];
+        float nx = WebTexels.DX[side], ny = WebTexels.DY[side], nz = WebTexels.DZ[side];
+        if (map.transformDirection(nx, ny, nz, n).length() > 0.5f) {
+            return false; // an edge of the panel, not one of its sides
+        }
+        map.transformPosition(o[0] - nx + a[0], o[1] - ny + a[1], o[2] - nz + a[2], corner);
+        map.transformDirection(-a[0], -a[1], -a[2], axisU);
+        map.transformDirection(b[0], b[1], b[2], axisV);
+        n.normalize().negate();
+        corner.add(fx + n.x * off, fy + n.y * off, fz + n.z * off);
+        Matrix4f m = pose.pose();
+        m.transformPosition(corner);
+        m.transformDirection(axisU);
+        m.transformDirection(axisV);
+        pose.normal().transform(n);
+        over = off + 0.001f;
+        return true;
+    }
 
     /**
      * The face of the block at {@code fx, fy, fz} (from the carpet's) looking along {@code side}, {@code off} off it, as
