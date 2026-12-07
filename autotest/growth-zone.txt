@@ -1,0 +1,158 @@
+# The main creature's growth (proto/tremorgrowth): does a player sprinting with jumps straight out from the middle of
+# an Awakening's zone (radius 32) still get out, as the zone closes sooner with the level, on Normal and on Hard? At
+# each level the player is put in the middle, the Awakening starts (/tremor awaken, no tremor: the player's own level),
+# forward+sprint+jump is held, and where the player is when the build-up would end is asked (Pos): more than 32 blocks
+# from the start is out, by that much. The drag at the feet as ever.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=growth-zone.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 3830.5 240 4104.5
+wait 20
+waitchunks
+cmd fill 3795 226 4096 3965 245 4112 minecraft:air
+cmd fill 3800 226 4100 3960 229 4108 minecraft:dirt
+cmd fill 3800 230 4100 3960 230 4108 minecraft:grass_block
+cmd kill @e[type=item]
+cmd gamemode survival
+cmd tremor status on
+config difficulty NORMAL
+log --- zone normal level 0: build-up 140 ticks
+cmd effect clear @s
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd tremor growth @s set 0
+cmd tp @s 3810.5 231 4104.5 -90 0
+wait 30
+cmd tremor awaken
+press forward+sprint+jump
+wait 140
+cmd data get entity @s Pos
+release
+cmd tremor awaken stop
+wait 30
+log --- zone normal level 1: build-up 126 ticks
+cmd effect clear @s
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd tremor growth @s set 1
+cmd tp @s 3810.5 231 4104.5 -90 0
+wait 30
+cmd tremor awaken
+press forward+sprint+jump
+wait 126
+cmd data get entity @s Pos
+release
+cmd tremor awaken stop
+wait 30
+log --- zone normal level 2: build-up 112 ticks
+cmd effect clear @s
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd tremor growth @s set 2
+cmd tp @s 3810.5 231 4104.5 -90 0
+wait 30
+cmd tremor awaken
+press forward+sprint+jump
+wait 112
+cmd data get entity @s Pos
+release
+cmd tremor awaken stop
+wait 30
+log --- zone normal level 3: build-up 98 ticks
+cmd effect clear @s
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd tremor growth @s set 3
+cmd tp @s 3810.5 231 4104.5 -90 0
+wait 30
+cmd tremor awaken
+press forward+sprint+jump
+wait 98
+cmd data get entity @s Pos
+release
+cmd tremor awaken stop
+wait 30
+log --- zone normal level 4: build-up 84 ticks
+cmd effect clear @s
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd tremor growth @s set 4
+cmd tp @s 3810.5 231 4104.5 -90 0
+wait 30
+cmd tremor awaken
+press forward+sprint+jump
+wait 84
+cmd data get entity @s Pos
+release
+cmd tremor awaken stop
+wait 30
+config difficulty HARD
+log --- zone hard level 0: build-up 98 ticks
+cmd effect clear @s
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd tremor growth @s set 0
+cmd tp @s 3810.5 231 4104.5 -90 0
+wait 30
+cmd tremor awaken
+press forward+sprint+jump
+wait 98
+cmd data get entity @s Pos
+release
+cmd tremor awaken stop
+wait 30
+log --- zone hard level 1: build-up 88 ticks
+cmd effect clear @s
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd tremor growth @s set 1
+cmd tp @s 3810.5 231 4104.5 -90 0
+wait 30
+cmd tremor awaken
+press forward+sprint+jump
+wait 88
+cmd data get entity @s Pos
+release
+cmd tremor awaken stop
+wait 30
+log --- zone hard level 2: build-up 78 ticks
+cmd effect clear @s
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd tremor growth @s set 2
+cmd tp @s 3810.5 231 4104.5 -90 0
+wait 30
+cmd tremor awaken
+press forward+sprint+jump
+wait 78
+cmd data get entity @s Pos
+release
+cmd tremor awaken stop
+wait 30
+log --- zone hard level 3: build-up 69 ticks
+cmd effect clear @s
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd tremor growth @s set 3
+cmd tp @s 3810.5 231 4104.5 -90 0
+wait 30
+cmd tremor awaken
+press forward+sprint+jump
+wait 69
+cmd data get entity @s Pos
+release
+cmd tremor awaken stop
+wait 30
+log --- zone hard level 4: build-up 59 ticks
+cmd effect clear @s
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd tremor growth @s set 4
+cmd tp @s 3810.5 231 4104.5 -90 0
+wait 30
+cmd tremor awaken
+press forward+sprint+jump
+wait 59
+cmd data get entity @s Pos
+release
+cmd tremor awaken stop
+wait 30
+cmd tremor growth @s days
+cmd tremor status off
+quit
