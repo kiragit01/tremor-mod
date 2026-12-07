@@ -625,7 +625,9 @@ public final class TremorRuntime {
                         * (level.dimension() == net.minecraft.world.level.Level.NETHER
                         ? TremorConfig.COMMON.netherAngerFactor.getAsDouble() : 1)
                         * TremorConfig.COMMON.depth(level, listener.y(), TremorConfig.COMMON.depthAngerFactor)
-                        + vibration.angerBonus(), vibration.mob());
+                        + vibration.angerBonus(), vibration.mob(),
+                "resonance".equals(vibration.event()) ? tremor.core.behavior.Growth.resonanceDraw(mind(entity).growth())
+                        : 1); // grown, a resonance arrow angers it as ever but draws it less
         if (weight < 1) {
             reaction += String.format(java.util.Locale.ROOT, " (thrown again: weighs x%.2f)", weight);
         }

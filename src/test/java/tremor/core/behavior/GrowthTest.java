@@ -105,6 +105,14 @@ class GrowthTest {
     }
 
     @Test
+    void grownAResonanceArrowDrawsItLess() {
+        double[] draw = {1.0, 0.85, 0.7, 0.55, 0.4};
+        for (int l = 0; l <= Growth.MAX; l++) {
+            assertEquals(draw[l], Growth.resonanceDraw(l), 1e-9);
+        }
+    }
+
+    @Test
     void itHuntsFasterButNeverPastTheCap() {
         double[] speed = {4.8, 5.0, 5.2, 5.4, 5.6};
         for (int l = 0; l <= Growth.MAX; l++) {

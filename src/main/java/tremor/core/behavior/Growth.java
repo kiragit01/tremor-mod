@@ -87,6 +87,13 @@ public final class Growth {
      */
     static final double[] MOB_EAR = {1.0, 0.85, 0.7, 0.55, 0.4};
     /**
+     * A resonance arrow's ringing (its miss into the ground) draws it to itself this many times as much as today, while
+     * it angers it as much as ever (the owner: «пусть резонансные стрелы тварь тоже в начале очень хорошо слышит и
+     * агрится, а дальше слабее на них отвлекается, но агрится также типа сильно»): as a lure, how loud the brain takes
+     * it and how much it weighs against the sound it remembers.
+     */
+    static final double[] RESONANCE_DRAW = {1.0, 0.85, 0.7, 0.55, 0.4};
+    /**
      * Once it has caught a player, the zone closes this many times as soon as today (the owner: «пусть фаза
      * пробуждения будет тоже уменьшаться сильно, типа тварь быстрее учиться хватать игрока»): of
      * {@code awakening.buildupSeconds} as the difficulty makes it (7 s on Normal: 7, 6.3, 5.6, 4.9, 4.2 s), never under
@@ -149,6 +156,11 @@ public final class Growth {
     /** The build-up of an Awakening (ticks) at {@code level}, of {@code ticks} as the difficulty makes it today. */
     public static int buildupTicks(int ticks, int level) {
         return Math.max(Math.min(ticks, BUILDUP_LEAST), (int) Math.round(ticks * BUILDUP[capped(level, false)]));
+    }
+
+    /** How much a resonance arrow's ringing draws it at {@code level}, of today ({@link #RESONANCE_DRAW}). */
+    public static double resonanceDraw(int level) {
+        return RESONANCE_DRAW[capped(level, false)];
     }
 
     /** How loud a mob's sound reaches it at {@code level}, of how loud it reaches it today ({@link #MOB_EAR}). */

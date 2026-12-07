@@ -485,6 +485,15 @@ final class TremorMind {
      * series at once.
      */
     String heard(Vec3 source, double perceived, double anger, boolean mob) {
+        return heard(source, perceived, anger, mob, 1);
+    }
+
+    /**
+     * {@link #heard(Vec3, double, double, boolean)}, the sound drawing it to itself {@code draw} times as much as it
+     * angers it (a resonance arrow's ringing as it grows, {@link Growth#resonanceDraw}): the anger whole, what the
+     * brain makes of it (how loud, how weighty against what it remembers) times {@code draw}.
+     */
+    String heard(Vec3 source, double perceived, double anger, boolean mob, double draw) {
         if (entity.leaving()) {
             return "leaving";
         }
@@ -511,7 +520,8 @@ final class TremorMind {
         if (!entity.aiEnabled()) {
             return "ai off";
         }
-        brain.hear(source, perceived, anger);
+        perceived *= draw;
+        brain.hear(source, perceived, anger * draw);
         if (entity.targetKind() == TremorEntity.TargetKind.MANUAL) {
             return "goto under way";
         }
