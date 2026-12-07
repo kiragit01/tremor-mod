@@ -86,7 +86,7 @@ public final class Growth {
      * times as loud as today to draw it calm, while a player is some 1.4 times easier to hear. What a heard mob angers
      * it ({@code hearing.mobAngerFactor}) stays as it is, of a quieter sound.
      */
-    static final double[] MOB_EAR = {1.0, 0.85, 0.7, 0.55, 0.4};
+    static final double[] MOB_EAR = {1, 1, 1, 1, 1}; // undone 2026-12-07: «чтоб тварь не "слышала хуже мобов"», the swallow instead
     /**
      * A resonance arrow's ringing (its miss into the ground) draws it to itself this many times as much as today, while
      * it angers it as much as ever (the owner: «пусть резонансные стрелы тварь тоже в начале очень хорошо слышит и
