@@ -1,0 +1,63 @@
+# The hollow's web round bamboo and on carpets (the owner, 2026-12-06: «сетка эта не ложиться на настилы (это в
+# изнанке) и вот с бамбуком ведет себя косячно»). On a flat field before the hollow is made: a grove of bamboo south of
+# the player, red carpet and moss carpet east by a stone wall, snow layers (1 and 3) west. Stills from the eye: b1 the
+# bamboo close, b2 the floor round it, c1 the carpets and the wall, s1 the snow layers.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=hollowweb-bamboo.txt
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 40
+waitchunks
+cmd fill 266 186 -934 334 199 -866 minecraft:stone
+cmd fill 266 200 -934 334 200 -866 minecraft:grass_block
+cmd fill 266 201 -934 334 215 -866 minecraft:air
+log --- the bamboo grove, the carpets by a wall, the snow layers
+cmd fill 299 201 -895 299 205 -895 minecraft:bamboo[age=1,leaves=small]
+cmd fill 301 201 -894 301 206 -894 minecraft:bamboo[age=1,leaves=large]
+cmd fill 303 201 -896 303 204 -896 minecraft:bamboo[age=0,leaves=none]
+cmd fill 300 201 -892 300 205 -892 minecraft:bamboo[age=1,leaves=small]
+cmd fill 302 201 -891 302 206 -891 minecraft:bamboo[age=1,leaves=large]
+cmd fill 298 201 -890 298 204 -890 minecraft:bamboo[age=0,leaves=none]
+cmd fill 305 201 -898 308 201 -895 minecraft:red_carpet
+cmd fill 305 201 -894 308 201 -891 minecraft:moss_carpet
+cmd fill 309 201 -898 309 202 -891 minecraft:stone
+cmd fill 293 201 -898 296 201 -895 minecraft:snow[layers=1]
+cmd fill 293 201 -894 296 201 -892 minecraft:snow[layers=3]
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:night_vision infinite 0 true
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+hud off
+log --- into the hollow
+cmd tremor hollow enter hearts 1
+wait 160
+cmd tremor hollow status
+cmd gamemode spectator
+cmd tp @s ~ ~ ~1.5
+look 0 -5
+wait 60
+screenshot b1_bamboo
+look 0 35
+wait 20
+screenshot b2_bamboo_floor
+cmd tp @s ~2.5 ~ ~1.5
+look 270 40
+wait 60
+screenshot c1_carpets
+cmd tp @s ~-4.5 ~ ~1
+look 90 40
+wait 60
+screenshot s1_snow
+log --- done

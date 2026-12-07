@@ -347,7 +347,7 @@ public final class HollowWeb {
         for (VeinWeb.Face f : near) {
             int dir = f.dir, ax = f.ax(), ay = f.ay(), az = f.az();
             // The face's middle; it must face the camera, and lie within the fog.
-            double cx = f.bx + 0.5 + 0.5 * VeinWeb.DX[dir] - cam.x, cy = f.by + 0.5 + 0.5 * VeinWeb.DY[dir] - cam.y;
+            double cx = f.bx + 0.5 + 0.5 * VeinWeb.DX[dir] - cam.x, cy = f.by + 0.5 + 0.5 * VeinWeb.DY[dir] + f.raise - cam.y;
             double cz = f.bz + 0.5 + 0.5 * VeinWeb.DZ[dir] - cam.z;
             double sq = cx * cx + cy * cy + cz * cz;
             if (sq > far * far || cx * VeinWeb.DX[dir] + cy * VeinWeb.DY[dir] + cz * VeinWeb.DZ[dir] > 0.01) {
@@ -632,7 +632,7 @@ public final class HollowWeb {
                                DeformationRenderer.Copy copy, float[] uv, int light) {
         float[] proud = DeformationRenderer.proud(f.bx, f.by, f.bz, f.dir, copy);
         float grown = 1 + 2 * copy.grow();
-        double bx = f.bx - cam.x + copy.dx(), by = f.by - cam.y + copy.dy(), bz = f.bz - cam.z + copy.dz();
+        double bx = f.bx - cam.x + copy.dx(), by = f.by + f.raise - cam.y + copy.dy(), bz = f.bz - cam.z + copy.dz();
         for (int k = 0; k < count; k++) {
             int r = rects[k];
             int u0 = r & 15, v0 = r >> 4 & 15, u1 = (r >> 8 & 15) + 1, v1 = (r >> 12 & 15) + 1, s = r >> 16 & 3;
@@ -667,7 +667,7 @@ public final class HollowWeb {
         int dir = f.dir;
         int[] o = SwallowBlots.ORIGIN[dir], a = SwallowBlots.AXIS_U[dir], b = SwallowBlots.AXIS_V[dir];
         float nx = VeinWeb.DX[dir], ny = VeinWeb.DY[dir], nz = VeinWeb.DZ[dir];
-        float bx = (float) (f.bx - cam.x), by = (float) (f.by - cam.y), bz = (float) (f.bz - cam.z), grown = 1;
+        float bx = (float) (f.bx - cam.x), by = (float) (f.by + f.raise - cam.y), bz = (float) (f.bz - cam.z), grown = 1;
         if (copy != null) {
             bx += (float) copy.dx();
             by += (float) copy.dy();
