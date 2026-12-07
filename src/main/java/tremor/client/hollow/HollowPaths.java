@@ -177,10 +177,7 @@ public final class HollowPaths {
                             || block.is(tremor.block.TremorBlocks.HOLLOW_EAR.get());
                     reading[base + z * sx + x] = open;
                     if (!block.isAir()) {
-                        int shape = SHAPES.getInt(block);
-                        if (shape < 0) {
-                            SHAPES.put(block, shape = shape(block, level, pos));
-                        }
+                        int shape = shape(block, level, pos);
                         // An open cell's block covers no face (a cobweb): only a low one lifts the web (a snow layer).
                         readShapes[base + z * sx + x] = (short) (open ? shape & ~PathMap.FULL : shape);
                     }
@@ -231,23 +228,33 @@ public final class HollowPaths {
 
     /**
      * The block's shape for {@link PathMap.Cells#shape}, by its outline: the sides it is full on (vanilla's face-full
-     * test), and the height of a low block lying flat over the whole cell's floor (a carpet, moss carpet, a snow layer).
+     * test), and the height of a low block lying flat over the floor of its cell, all of it or all but a rim of a texel
+     * or two (a carpet, moss carpet, a snow layer, a pressure plate, a bottom slab). Kept by block state.
      */
-    static int shape(net.minecraft.world.level.block.state.BlockState block, ClientLevel level, BlockPos pos) {
+    public static int shape(net.minecraft.world.level.block.state.BlockState block, net.minecraft.world.level.BlockGetter level,
+                            BlockPos pos) {
+        if (block.isSolidRender(level, pos)) {
+            return PathMap.FULL; // most of them, at once (the game keeps it)
+        }
+        int shape = SHAPES.getInt(block);
+        if (shape >= 0) {
+            return shape;
+        }
         net.minecraft.world.phys.shapes.VoxelShape outline = block.getShape(level, pos);
-        int shape = 0;
+        shape = 0;
         for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
             if (net.minecraft.world.level.block.Block.isFaceFull(outline, d)) {
                 shape |= 1 << d.ordinal();
             }
         }
-        double top = outline.isEmpty() ? 1 : outline.max(net.minecraft.core.Direction.Axis.Y);
-        int low = (int) Math.round(top * 16);
-        if (low > 0 && low < 16 && !net.minecraft.world.phys.shapes.Shapes.joinIsNotEmpty(
-                net.minecraft.world.phys.shapes.Shapes.box(0, 0, 0, 1, top, 1), outline,
-                net.minecraft.world.phys.shapes.BooleanOp.NOT_SAME)) {
-            shape |= low << PathMap.LOW;
+        if (!outline.isEmpty() && outline.toAabbs().size() == 1) {
+            net.minecraft.world.phys.AABB box = outline.bounds();
+            int low = (int) Math.round(box.maxY * 16);
+            if (box.minY == 0 && low > 0 && low < 16 && box.getXsize() >= 0.875 && box.getZsize() >= 0.875) {
+                shape |= low << PathMap.LOW;
+            }
         }
+        SHAPES.put(block, shape);
         return shape;
     }
 
