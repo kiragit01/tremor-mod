@@ -129,6 +129,19 @@ public final class Quicksand {
      */
     boolean quiet;
 
+    /**
+     * A swallow's ({@code tremor.entity.TremorMind#swallow}): its mud does not hold a walker (they sink, but walk out at
+     * their own pace), and its targets may get out for {@link #escapeSeconds}.
+     */
+    boolean loose;
+    /** How long its targets may get out (s); NaN: {@code ambush.escapeSeconds}. */
+    double escapeSeconds = Double.NaN;
+
+    /** How long its targets may get out (s). */
+    double escapeSeconds() {
+        return Double.isNaN(escapeSeconds) ? TremorConfig.COMMON.ambush.escapeSeconds.get() : escapeSeconds;
+    }
+
     /** Whether the block at {@code pos} is mud of this quicksand. */
     boolean owns(BlockPos pos) {
         return cells.containsKey(pos.asLong());
@@ -447,7 +460,7 @@ public final class Quicksand {
             if (softness > cell.softness && level.getBlockEntity(pos) instanceof QuicksandBlockEntity entity) {
                 // The block entity, not the state: the clients draw it as it was, and the chunk is not rebuilt.
                 cell.softness = softness;
-                entity.set(cell.original, softness);
+                entity.set(cell.original, softness, loose);
             }
         }
     }

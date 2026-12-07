@@ -125,6 +125,23 @@ public final class Growth {
      * second over the 5 blocks it is drawn out in) and never lags behind the catch.
      */
     static final double STRETCH_RATE = 2;
+    /**
+     * The swallow (the owner, 2026-12-07: «с третьей или четвертой фазы открывается возможность поглотить под землю
+     * мобов в радиусе от неё»): the ground round it gives way this far (blocks), every mob in it goes under and a player
+     * in it sinks; 0: it cannot yet.
+     */
+    static final double[] SWALLOW_RADIUS = {0, 0, 0, 8, 12};
+    /**
+     * A player in it may walk out for this long (s); then the ground holds them and they are taken as by its ambush. A
+     * walker (4.3 blocks a second) from the middle is out of the mud in 2.0 s at radius 8 and 2.9 s at 12.
+     */
+    static final double[] SWALLOW_SECONDS = {0, 0, 0, 4, 4};
+    /** Not again for this long after (s). */
+    static final double[] SWALLOW_COOLDOWN = {0, 0, 0, 120, 120};
+    /** It swallows after taking this many mobs... */
+    static final int[] SWALLOW_MOBS = {0, 0, 0, 3, 3};
+    /** ...within this long (s); and at once on taking a mob while it is after a player. */
+    static final double[] SWALLOW_WINDOW = {0, 0, 0, 600, 600};
 
     private Growth() {
     }
@@ -274,6 +291,35 @@ public final class Growth {
     /** {@code row[level] / row[0]}: what the level makes of a value of the config. */
     static double ratio(double[] row, int level) {
         return row[capped(level, false)] / row[0];
+    }
+
+    /** How far round it the ground gives way when it swallows at {@code level} (blocks); 0: it cannot. */
+    public static double swallowRadius(int level) {
+        return SWALLOW_RADIUS[capped(level, false)];
+    }
+
+    /** How long a player in its swallow may walk out at {@code level} (s). */
+    public static double swallowSeconds(int level) {
+        return SWALLOW_SECONDS[capped(level, false)];
+    }
+
+    /** How long it does not swallow again after a swallow at {@code level} (ticks). */
+    public static long swallowCooldownTicks(int level) {
+        return Math.round(SWALLOW_COOLDOWN[capped(level, false)] * 20);
+    }
+
+    /** How far back the mobs it took count toward a swallow at {@code level} (ticks). */
+    public static long swallowWindowTicks(int level) {
+        return Math.round(SWALLOW_WINDOW[capped(level, false)] * 20);
+    }
+
+    /**
+     * Whether it swallows, having just taken a mob, at {@code level}: angry at a player ({@code angry}), or it has taken
+     * {@code eaten} mobs within {@link #SWALLOW_WINDOW}, this one too.
+     */
+    public static boolean swallows(int level, boolean angry, int eaten) {
+        int l = capped(level, false);
+        return SWALLOW_RADIUS[l] > 0 && (angry || eaten >= SWALLOW_MOBS[l]);
     }
 
     /** Whether a heard event is a thrown thing landing: an item's ({@code item_land}) or a projectile's. */

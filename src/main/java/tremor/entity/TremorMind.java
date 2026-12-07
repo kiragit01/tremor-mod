@@ -796,8 +796,9 @@ final class TremorMind {
             strike(now); // the ritual's multitude only takes, under the huge one
         }
         if (stage != Stage.DORMANT
-                && (TremorConfig.COMMON.devourMobs.get() || TremorConfig.COMMON.devourItems.get())) {
-            devour();
+                && (TremorConfig.COMMON.devourMobs.get() || TremorConfig.COMMON.devourItems.get())
+                && devour(now) && swallow(now, stage)) {
+            return false; // the swallow caught somebody: their Awakenings took it
         }
         if (entity.natural()) {
             TremorConfig.Common config = TremorConfig.COMMON;
@@ -1135,15 +1136,17 @@ final class TremorMind {
 
     /**
      * Takes every animal or monster the bump touches ({@link Devour}; {@link ContactZone} over the live world, the bump
-     * at least half up and not diving, as for a strike). Not while DORMANT: the lazy bump passes under them.
+     * at least half up and not diving, as for a strike). Not while DORMANT: the lazy bump passes under them. Returns
+     * whether it took a mob.
      */
-    private void devour() {
+    private boolean devour(long now) {
         Crawler crawler = entity.crawler();
         double amplitude = crawler.amplitude();
         double full = entity.params().get(Param.AMPLITUDE) * TremorConfig.COMMON.amplitudeFactor(meter.stage());
         if (crawler.diving() || amplitude < full / 2) {
-            return;
+            return false;
         }
+        boolean took = false;
         // The taller the bump, the wider it is: what it takes in grows with it (up to two and a half times).
         double radius = TremorConfig.COMMON.contactRadius.get() * Math.max(1, Math.min(2.5, amplitude / 2.0));
         Vec3 center = crawler.position();
@@ -1155,6 +1158,8 @@ final class TremorMind {
                 if (ContactZone.touches(runtime.liveView(), center, crawler.normal(), amplitude, vec(mob.position()),
                         mob.getBbHeight(), radius)) {
                     Devour.take(level, mob);
+                    eaten.addLast(now);
+                    took = true;
                 }
             }
         }
@@ -1167,6 +1172,70 @@ final class TremorMind {
                 }
             }
         }
+        return took;
+    }
+
+    // ---- the swallow ----
+
+    /** Game times of the mobs it took lately, the oldest first (toward a swallow, {@link Growth#swallows}). Not saved. */
+    private final java.util.ArrayDeque<Long> eaten = new java.util.ArrayDeque<>();
+    /** Game time it may swallow again. Not saved. */
+    private long swallowAgain = Long.MIN_VALUE / 2;
+
+    /**
+     * Having just taken a mob, grown enough ({@link Growth#swallowRadius}), it swallows round it (the owner, 2026-12-07)
+     * if it is after a player (hunting or at the top, a player heard) or has taken {@link Growth#swallows enough} mobs
+     * lately; not again for a while. Every mob within the radius goes under ({@link Devour}); each player in it who can
+     * be taken sinks in the ground there, the ambush's quicksand round it ({@link AwakeningManager#swallow}), and may
+     * walk out; the entity goes with them. Returns whether it caught a player (and went with them).
+     */
+    private boolean swallow(long now, Stage stage) {
+        double radius = Growth.swallowRadius(growth);
+        if (radius <= 0 || now < swallowAgain || entity.frenzy() || entity.leaving() || Ritual.holds(entity)) {
+            return false;
+        }
+        long window = Growth.swallowWindowTicks(growth);
+        while (!eaten.isEmpty() && now - eaten.peekFirst() > window) {
+            eaten.pollFirst();
+        }
+        boolean angry = (stage == Stage.HUNTING || stage == Stage.AWAKENING) && quarry != null
+                && level.getPlayerByUUID(quarry) != null;
+        if (!Growth.swallows(growth, angry, eaten.size())) {
+            return false;
+        }
+        swallowAgain = now + Growth.swallowCooldownTicks(growth);
+        Vec3 center = entity.crawler().position();
+        int mobs = 0;
+        if (TremorConfig.COMMON.devourMobs.get()) {
+            AABB box = new AABB(center.x() - radius, center.y() - Ambush.STEP_HEIGHT, center.z() - radius,
+                    center.x() + radius, center.y() + Ambush.STEP_HEIGHT, center.z() + radius);
+            for (Mob mob : level.getEntitiesOfClass(Mob.class, box, m -> Devour.takeable(level, m))) {
+                if (Ambush.steppedIn(center, vec(mob.position()), radius)) {
+                    Devour.take(level, mob);
+                    mobs++;
+                }
+            }
+        }
+        List<ServerPlayer> caught = new ArrayList<>();
+        for (ServerPlayer player : level.players()) {
+            if (AwakeningManager.takeable(player) && Ambush.steppedIn(center, vec(player.position()), radius)) {
+                caught.add(player);
+            }
+        }
+        boolean ground = !caught.isEmpty() && tremor.awakening.Quicksand.fits(level, center, radius);
+        Tremor.LOGGER.info(String.format(java.util.Locale.ROOT, "Tremor #%d swallows round it at %.1f %.1f %.1f, "
+                        + "level %d (%s, %d mobs eaten lately): %.0f blocks, %d more mobs, %d players%s",
+                entity.instance(), center.x(), center.y(), center.z(), growth, angry ? "after a player" : "full",
+                eaten.size(), radius, mobs, caught.size(),
+                caught.isEmpty() || ground ? "" : ", the ground here cannot give way"));
+        eaten.clear();
+        if (!ground) {
+            return false;
+        }
+        ambushLook = true; // before it is taken: no roar
+        ambushLook = AwakeningManager.swallow(level, runtime, center, radius, Growth.swallowSeconds(growth),
+                caught) > 0;
+        return ambushLook;
     }
 
     /**
@@ -1582,6 +1651,7 @@ final class TremorMind {
             for (Mob mob : level.getEntitiesOfClass(Mob.class, box, m -> Devour.takeable(level, m))) {
                 if (Ambush.steppedIn(lurkAt, vec(mob.position()), radius)) {
                     Devour.take(level, mob);
+                    eaten.addLast(now);
                 }
             }
         }

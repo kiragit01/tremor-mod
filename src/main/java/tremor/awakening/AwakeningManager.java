@@ -691,12 +691,30 @@ public final class AwakeningManager {
      */
     public static int ambush(ServerLevel level, TremorRuntime runtime, Vec3 center, double radius,
                              List<ServerPlayer> targets) {
+        return ambush(level, runtime, new Quicksand(level, center, radius), center, radius, targets);
+    }
+
+    /**
+     * A grown entity swallows round it ({@code tremor.entity.TremorMind#swallow}): as an ambush sprung at {@code center},
+     * {@code radius} wide, but its mud does not hold a walker ({@link Quicksand#loose}) and the {@code targets} may walk
+     * out of it for {@code escapeSeconds}; one still in it then is held and taken as by an ambush. Returns how many
+     * started.
+     */
+    public static int swallow(ServerLevel level, TremorRuntime runtime, Vec3 center, double radius,
+                              double escapeSeconds, List<ServerPlayer> targets) {
+        Quicksand quicksand = new Quicksand(level, center, radius);
+        quicksand.loose = true;
+        quicksand.escapeSeconds = escapeSeconds;
+        return ambush(level, runtime, quicksand, center, radius, targets);
+    }
+
+    private static int ambush(ServerLevel level, TremorRuntime runtime, Quicksand quicksand, Vec3 center,
+                              double radius, List<ServerPlayer> targets) {
         TremorEntity entity = runtime.entity();
         if (HollowDimension.is(level) || entity == null || entity.absorbed()) {
             return 0;
         }
         int started = 0;
-        Quicksand quicksand = new Quicksand(level, center, radius);
         for (ServerPlayer target : targets) {
             if (target.level() == level && takeable(target)) {
                 startAmbush(level, target, center, radius, entity.instance(), quicksand);
@@ -721,7 +739,10 @@ public final class AwakeningManager {
 
     private static void startAmbush(ServerLevel level, ServerPlayer target, Vec3 center, double radius,
                                     int entity, Quicksand quicksand) {
-        int ticks = (int) Math.max(1, Math.round(TremorConfig.COMMON.ambush.quicksandSeconds.get() * 20));
+        // A swallow lets them walk out for longer; the pull after is as long as an ambush's.
+        double seconds = TremorConfig.COMMON.ambush.quicksandSeconds.get() + quicksand.escapeSeconds()
+                - TremorConfig.COMMON.ambush.escapeSeconds.get();
+        int ticks = (int) Math.max(1, Math.round(seconds * 20));
         Awakening awakening = new Awakening(nextId++, level, target, center, radius, ticks, quicksand);
         awakening.entity = entity;
         state(level, true).awakenings.add(awakening);

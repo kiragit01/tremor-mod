@@ -81,6 +81,24 @@ class GrowthTest {
     }
 
     @Test
+    void itSwallowsFromLevelThreeAndAWalkerGetsOutASneakerDoesNot() {
+        double[] radius = {0, 0, 0, 8, 12};
+        for (int l = 0; l <= Growth.MAX; l++) {
+            assertEquals(radius[l], Growth.swallowRadius(l), 1e-9);
+            assertEquals(l >= 3, Growth.swallows(l, true, 1), "after a player, at level " + l);
+        }
+        assertTrue(!Growth.swallows(3, false, 2) && Growth.swallows(3, false, 3), "else after the third mob");
+        assertEquals(2400, Growth.swallowCooldownTicks(4));
+        assertEquals(12000, Growth.swallowWindowTicks(3));
+        for (int l = 3; l <= Growth.MAX; l++) {
+            double mud = Growth.swallowRadius(l) + 0.5; // the quicksand reaches half a block past the radius
+            double walker = Growth.swallowSeconds(l) - mud / 4.3, sneaker = Growth.swallowSeconds(l) - mud / 1.3;
+            assertTrue(walker > 1, "a walker from the middle has a second to spare at level " + l + ": " + walker);
+            assertTrue(sneaker < 0, "a sneaker from the middle does not get out at level " + l);
+        }
+    }
+
+    @Test
     void mobsAreHeardAsEverTheCalmEarOpensForAll() {
         double[] mob = {1, 1, 1, 1, 1}; // undone: she swallows the mobs round her instead
         BehaviorParams p = BehaviorParams.defaults();
