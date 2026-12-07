@@ -61,7 +61,7 @@ cmd data get entity @s Pos
 release
 cmd tremor awaken stop
 wait 30
-log --- zone normal level 3: build-up 98 ticks
+log --- zone normal level 3: build-up 84 ticks
 cmd effect clear @s
 cmd effect give @s minecraft:saturation infinite 0 true
 cmd tremor growth @s set 3
@@ -69,12 +69,12 @@ cmd tp @s 3810.5 231 4104.5 -90 0
 wait 30
 cmd tremor awaken
 press forward+sprint+jump
-wait 98
+wait 84
 cmd data get entity @s Pos
 release
 cmd tremor awaken stop
 wait 30
-log --- zone normal level 4: build-up 84 ticks
+log --- zone normal level 4: build-up 56 ticks
 cmd effect clear @s
 cmd effect give @s minecraft:saturation infinite 0 true
 cmd tremor growth @s set 4
@@ -82,7 +82,7 @@ cmd tp @s 3810.5 231 4104.5 -90 0
 wait 30
 cmd tremor awaken
 press forward+sprint+jump
-wait 84
+wait 56
 cmd data get entity @s Pos
 release
 cmd tremor awaken stop
@@ -127,7 +127,7 @@ cmd data get entity @s Pos
 release
 cmd tremor awaken stop
 wait 30
-log --- zone hard level 3: build-up 69 ticks
+log --- zone hard level 3: build-up 59 ticks
 cmd effect clear @s
 cmd effect give @s minecraft:saturation infinite 0 true
 cmd tremor growth @s set 3
@@ -135,12 +135,12 @@ cmd tp @s 3810.5 231 4104.5 -90 0
 wait 30
 cmd tremor awaken
 press forward+sprint+jump
-wait 69
+wait 59
 cmd data get entity @s Pos
 release
 cmd tremor awaken stop
 wait 30
-log --- zone hard level 4: build-up 59 ticks
+log --- zone hard level 4: build-up 39 ticks
 cmd effect clear @s
 cmd effect give @s minecraft:saturation infinite 0 true
 cmd tremor growth @s set 4
@@ -148,7 +148,7 @@ cmd tp @s 3810.5 231 4104.5 -90 0
 wait 30
 cmd tremor awaken
 press forward+sprint+jump
-wait 59
+wait 39
 cmd data get entity @s Pos
 release
 cmd tremor awaken stop
