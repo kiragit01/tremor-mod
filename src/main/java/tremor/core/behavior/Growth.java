@@ -69,15 +69,16 @@ public final class Growth {
     static final double[] DECOY_THIRD = {1, 1, 0.25, 0.25, 0.25};
     public static final double DECOY_SECONDS = 30;
     /**
-     * Hunting, it crawls this fast (blocks a second): {@code movement.speed} times the HUNTING stage's factor (the
-     * owner, on why it did not: «а чего не меняет?»). Its peak (AWAKENING, 7.5) and every other stage as ever.
+     * Hunting, it crawls this fast on the surface on Normal (blocks a second): {@code movement.speed} times the HUNTING
+     * stage's factor (the owner: at the top she catches one running away with jumps, so the player is pushed to sneak;
+     * early on as fast as a sprint-jumper or a little slower, later catching him). Level 4 just under a sprint-jumper
+     * (some 7.1 to 7.4). Depth, the Nether, the difficulty and a merged one's weight multiply it as ever...
      */
-    static final double[] HUNT_SPEED = {4.8, 5.0, 5.2, 5.4, 5.6};
-    /**
-     * Grown, deep or in the Nether, on a harder difficulty, its hunt is no faster than this many times today's (6.5 of
-     * 4.8): a player sprinting with jumps (some 7.1) still gets away. Where those already make it faster, it stays so.
-     */
-    static final double HUNT_CAP = 1.35;
+    static final double[] HUNT_SPEED = {4.8, 5.4, 6.0, 6.5, 7.0};
+    /** ...and at the peak of its anger (AWAKENING), always faster than a sprint-jumper («скорость последней фазы»). */
+    static final double[] PEAK_SPEED = {7.5, 7.7, 7.9, 8.2, 8.5};
+    /** Hunting, it is never faster than this share of its peak at the same level and place. */
+    static final double HUNT_OF_PEAK = 0.9;
     /**
      * It learns to tell the player from the mobs (the owner: «игрока она будет лучше слышать а мобов слабее сильно,
      * чтобы меньше отвлекаться»): what a mob makes (its steps, its falls) reaches it this many times as loud as it
@@ -155,12 +156,17 @@ public final class Growth {
     }
 
     /**
-     * The factor on its hunting speed of today's ({@code movement.speed} times the stage's) at {@code level}, given
-     * {@code today}: what the place (depth, the Nether) and the difficulty make of it already. The level's factor on
-     * top, but together no more than {@link #HUNT_CAP}; never less than {@code today}.
+     * The factor on its speed in {@code stage} at {@code level}, of today's: HUNTING by {@link #HUNT_SPEED}, but never
+     * past {@link #HUNT_OF_PEAK} of its peak there ({@code hunting} and {@code peak}: the two stages' speed factors as
+     * configured), nor slower than today; AWAKENING by {@link #PEAK_SPEED}; any other stage 1.
      */
-    public static double hunt(double today, int level) {
-        return Math.max(today, Math.min(today * ratio(HUNT_SPEED, level), HUNT_CAP));
+    public static double speed(Stage stage, int level, double hunting, double peak) {
+        return switch (stage) {
+            case HUNTING -> Math.max(1, Math.min(ratio(HUNT_SPEED, level),
+                    HUNT_OF_PEAK * peak * ratio(PEAK_SPEED, level) / hunting));
+            case AWAKENING -> ratio(PEAK_SPEED, level);
+            default -> 1;
+        };
     }
 
     /** The build-up of an Awakening (ticks) at {@code level}, of {@code ticks} as the difficulty makes it today. */

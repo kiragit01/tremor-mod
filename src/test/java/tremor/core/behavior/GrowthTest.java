@@ -124,15 +124,16 @@ class GrowthTest {
     }
 
     @Test
-    void itHuntsFasterButNeverPastTheCap() {
-        double[] speed = {4.8, 5.0, 5.2, 5.4, 5.6};
+    void itHuntsAndSeeksFasterButHuntsNeverPastNineTenthsOfItsPeak() {
+        double[] hunt = {4.8, 5.4, 6.0, 6.5, 7.0}, peak = {7.5, 7.7, 7.9, 8.2, 8.5};
         for (int l = 0; l <= Growth.MAX; l++) {
-            assertEquals(speed[l], 4.8 * Growth.hunt(1, l), 1e-9, "on the surface, Normal");
+            assertEquals(hunt[l], 4.8 * Growth.speed(Stage.HUNTING, l, 1.6, 2.5), 1e-9, "the default stages");
+            assertEquals(peak[l], 7.5 * Growth.speed(Stage.AWAKENING, l, 1.6, 2.5), 1e-9);
+            assertEquals(1, Growth.speed(Stage.ALERT, l, 1.6, 2.5));
         }
-        assertEquals(1.35, Growth.hunt(1.25, 4), 1e-9, "deep: 1.25 * 7/6 = 1.46, held at 1.35 (6.5 b/s)");
-        assertEquals(1.25 * 5.0 / 4.8, Growth.hunt(1.25, 1), 1e-9, "deep at level 1: 1.30, under the cap");
-        assertEquals(1.625, Growth.hunt(1.625, 4), 1e-9, "Nightmare deep is already faster: as ever, never less");
-        assertEquals(0.85 * 5.6 / 4.8, Growth.hunt(0.85, 4), 1e-9, "Calm, slower, grows by the same ratio");
+        // A hunting stage tuned by hand near the peak: held at 0.9 of the peak, never slower than today.
+        assertEquals(0.9 * 2.5 * 8.5 / 7.5 / 2.2, Growth.speed(Stage.HUNTING, 4, 2.2, 2.5), 1e-9);
+        assertEquals(1, Growth.speed(Stage.HUNTING, 4, 2.6, 2.5), 1e-9);
     }
 
     @Test

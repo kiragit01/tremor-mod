@@ -720,10 +720,10 @@ final class TremorMind {
         double place = (level.dimension() == net.minecraft.world.level.Level.NETHER
                 ? TremorConfig.COMMON.netherSpeedFactor.getAsDouble() : 1)
                 * TremorConfig.COMMON.depth(level, entity.crawler().position().y(), TremorConfig.COMMON.depthSpeedFactor);
-        if (stage == Stage.HUNTING && !yielding) {
-            // Grown, it hunts faster: the place's and the difficulty's factors with it, under one cap (Growth.hunt).
-            double today = place * Difficulty.current().speed();
-            place *= Growth.hunt(today, growth) / today;
+        if (!yielding && !entity.frenzy()) {
+            // Grown, it hunts and seeks faster (Growth.speed); the place and the difficulty multiply it as ever.
+            place *= Growth.speed(stage, growth, TremorConfig.COMMON.speedFactor(Stage.HUNTING),
+                    TremorConfig.COMMON.speedFactor(Stage.AWAKENING));
         }
         double speed = base.maxSpeed() * TremorConfig.COMMON.speedFactor(yielding ? Stage.HUNTING : stage) * place
                 * Mass.speedScale(entity.shownMass());
