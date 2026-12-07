@@ -1,0 +1,182 @@
+# The main creature's peak catches a player sprinting with jumps (the owner's rule from the start), proto/tremorgrowth:
+# on a flat plain, Normal, its anger held at the top, the player 10 blocks ahead runs with jumps; at levels 0, 2, 4.
+# Both positions every 2.5 s; the catch is "has reached" in the game's log after each "chase N" line. Last, level 4:
+# the player runs 2 s, then stands sneaking: where it stops (no overshooting, no circling).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=growth-peak.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd execute in minecraft:overworld run tp @s 3830.5 240 4104.5
+cmd gamemode spectator
+wait 20
+waitchunks
+cmd fill 3795 226 4096 4060 245 4112 minecraft:air
+cmd fill 3800 226 4100 4055 229 4108 minecraft:dirt
+cmd fill 3800 230 4100 4055 230 4108 minecraft:grass_block
+cmd gamemode survival
+cmd effect give @s minecraft:saturation infinite 0 true
+log --- chase level 0
+cmd tremor growth @s set 0
+cmd execute in minecraft:overworld run tp @s 3815.5 231 4104.5 -90 0
+cmd tremor spawn 3805 230 4104
+cmd tremor ai off
+cmd tremor stage awakening
+cmd tremor hold on
+wait 60
+cmd tp @s 3815.5 231 4104.5 -90 0
+cmd tremor ai on
+cmd say chase 0
+press forward+sprint+jump
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+release
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd effect clear @s minecraft:darkness
+wait 20
+log --- chase level 2
+cmd tremor growth @s set 2
+cmd execute in minecraft:overworld run tp @s 3815.5 231 4104.5 -90 0
+cmd tremor spawn 3805 230 4104
+cmd tremor ai off
+cmd tremor stage awakening
+cmd tremor hold on
+wait 60
+cmd tp @s 3815.5 231 4104.5 -90 0
+cmd tremor ai on
+cmd say chase 2
+press forward+sprint+jump
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+release
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd effect clear @s minecraft:darkness
+wait 20
+log --- chase level 4
+cmd tremor growth @s set 4
+cmd execute in minecraft:overworld run tp @s 3815.5 231 4104.5 -90 0
+cmd tremor spawn 3805 230 4104
+cmd tremor ai off
+cmd tremor stage awakening
+cmd tremor hold on
+wait 60
+cmd tp @s 3815.5 231 4104.5 -90 0
+cmd tremor ai on
+cmd say chase 4
+press forward+sprint+jump
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+wait 50
+cmd tremor info
+cmd data get entity @s Pos
+release
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd effect clear @s minecraft:darkness
+wait 20
+log --- sneak level 4
+cmd tremor growth @s set 4
+cmd execute in minecraft:overworld run tp @s 3815.5 231 4104.5 -90 0
+cmd tremor spawn 3800 230 4104
+cmd tremor ai off
+cmd tremor stage awakening
+cmd tremor hold on
+wait 60
+cmd tp @s 3815.5 231 4104.5 -90 0
+cmd tremor ai on
+cmd say sneak 4
+press forward+sprint+jump
+wait 30
+release
+press sneak
+wait 20
+cmd tremor info
+cmd data get entity @s Pos
+wait 20
+cmd tremor info
+cmd data get entity @s Pos
+wait 20
+cmd tremor info
+cmd data get entity @s Pos
+wait 20
+cmd tremor info
+cmd data get entity @s Pos
+wait 20
+cmd tremor info
+cmd data get entity @s Pos
+wait 20
+cmd tremor info
+cmd data get entity @s Pos
+release
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd tremor growth @s days
+quit

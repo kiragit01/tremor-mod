@@ -167,6 +167,12 @@ final class TremorMind {
      * (ticks): a chase, not an Awakening at once.
      */
     static final int CHASE_TICKS = 160;
+    /**
+     * At the peak of its anger (AWAKENING) it speeds up and brakes this many times as hard as {@code
+     * movement.acceleration} says (3 b/s²): from 8.5 b/s it stops within 4 blocks of the point it goes for instead of
+     * 12, so it does not slow down behind a player who keeps running ahead of it.
+     */
+    static final double PEAK_ACCELERATION = 3;
     /** Ticks between two looks for a player to lie in wait for ({@link #lookForPrey}). */
     static final int LOOK_TICKS = 10;
     /** After a chance not taken it looks again this long later (ticks). */
@@ -728,6 +734,12 @@ final class TremorMind {
         double speed = base.maxSpeed() * TremorConfig.COMMON.speedFactor(yielding ? Stage.HUNTING : stage) * place
                 * Mass.speedScale(entity.shownMass());
         double acceleration = base.acceleration();
+        if (stage == Stage.AWAKENING && !yielding) {
+            // At the peak it speeds up and brakes this many times as hard: braking at its usual rate it began to slow
+            // some 12 blocks before each point it heard (8.5 b/s), always nearer than that to a player running ahead,
+            // and never caught one sprinting with jumps (the owner's rule from the start: at the peak it does).
+            acceleration *= PEAK_ACCELERATION;
+        }
         if (entity.frenzy()) {
             amplitude *= TremorConfig.COMMON.frenzyAmplitudeFactor.getAsDouble();
             speed *= TremorConfig.COMMON.frenzySpeedFactor.getAsDouble();
