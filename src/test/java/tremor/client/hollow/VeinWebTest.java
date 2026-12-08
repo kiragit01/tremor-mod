@@ -124,6 +124,38 @@ class VeinWebTest {
     }
 
     @Test
+    void noWebOnABambooStalksSidesInTheAirAndOnACarpetsTopNotUnderIt() {
+        // The way of the test above; a bamboo stalk at x 3 (no side full), a carpet at x 6 (full only below, 1/16 high).
+        PathMap.Cells cells = new PathMap.Cells() {
+            @Override
+            public boolean open(int x, int y, int z) {
+                return y >= 1 && y <= 2 && z == 0 && x >= 0 && x < 10 && !(x == 3 && y <= 2 || x == 6 && y == 1);
+            }
+
+            @Override
+            public int shape(int x, int y, int z) {
+                return x == 3 && z == 0 && y >= 1 && y <= 2 ? 0 : x == 6 && y == 1 && z == 0 ? 1 | 1 << PathMap.LOW
+                        : open(x, y, z) ? 0 : PathMap.FULL;
+            }
+        };
+        int[] box = {-2, -1, -2, 14, 5, 5};
+        PathMap heart = PathMap.walk(cells, -2, -1, -2, 11, 3, 2, 9, 1, 0);
+        Set<Long> made = new HashSet<>();
+        for (long k : VeinWeb.change(cells, box, null, Set.of(), List.of(heart), Set.of(), 9, 1, 0).make()) {
+            made.add(k);
+        }
+        assertFalse(made.contains(VeinWeb.key(3, 1, 0, 5)) || made.contains(VeinWeb.key(3, 2, 0, 5)),
+                "none on the stalk's sides");
+        assertTrue(made.contains(VeinWeb.key(3, 0, 0, 1)) && made.contains(VeinWeb.key(3, 1, -1, 3)),
+                "the rock under and beside the stalk keeps it");
+        assertFalse(made.contains(VeinWeb.key(6, 1, 0, 1)), "none at a block's height over the carpet");
+        assertTrue(made.contains(VeinWeb.key(6, 0, 0, 1)), "the floor's own, lifted onto the carpet");
+        assertEquals(1 / 16f, VeinWeb.face(cells, VeinWeb.key(6, 0, 0, 1), List.of(heart)).raise);
+        assertEquals(0f, VeinWeb.face(cells, VeinWeb.key(5, 0, 0, 1), List.of(heart)).raise);
+        assertTrue(made.contains(VeinWeb.key(6, 1, -1, 3)), "the wall beside the carpet keeps it");
+    }
+
+    @Test
     void aBeatIsBrightestAtItsHeartAndDiesOutWhereTwoRegionsMeet() {
         assertEquals(1, VeinWeb.strength(0), 1e-9);
         assertTrue(VeinWeb.strength(12) < VeinWeb.strength(4) && VeinWeb.strength(60) > 0.35, "falls, still seen");

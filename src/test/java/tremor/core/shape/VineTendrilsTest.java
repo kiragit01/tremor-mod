@@ -115,4 +115,34 @@ class VineTendrilsTest {
             assertFalse(YARD.open(f.x, f.y, f.z), "on air: " + f.x + " " + f.y + " " + f.z);
         }
     }
+
+    @Test
+    void itsStrandsLieOnACarpetsTopNotUnderItAndNoneOnAFencesSidesInTheAir() {
+        // The floor at y 100 (rock below); white carpet over x 1..3 (full only below, 1/16 high); a fence post at x -2
+        // (not open, no side full); the vine on the floor at 0 100 0.
+        PathMap.Cells yard = new PathMap.Cells() {
+            @Override
+            public boolean open(int x, int y, int z) {
+                return y >= 100 && !(y == 100 && (x >= 1 && x <= 3 || x == -2) && Math.abs(z) <= 3);
+            }
+
+            @Override
+            public int shape(int x, int y, int z) {
+                return y == 100 && x >= 1 && x <= 3 && Math.abs(z) <= 3 ? 1 | 1 << PathMap.LOW
+                        : y == 100 && x == -2 && Math.abs(z) <= 3 ? 0 : open(x, y, z) ? 0 : PathMap.FULL;
+            }
+        };
+        VineTendrils.Strands strands = VineTendrils.grow(yard, 0, 100, 0, FLOOR, 4, java.util.List.of());
+        boolean onCarpet = false;
+        for (VineTendrils.Face f : strands.faces()) {
+            assertFalse(f.y == 100 && (f.x == -2 || f.x >= 1 && f.x <= 3), "on the fence or the carpet's sides: " + f.x);
+            if (f.y == 99 && f.side == 1 && f.x >= 1 && f.x <= 3 && Math.abs(f.z) <= 3) {
+                assertTrue(f.raise == 1 / 16f, "lifted onto the carpet");
+                onCarpet = true;
+            } else if (f.side == 1) {
+                assertTrue(f.raise == 0, "the bare floor not lifted");
+            }
+        }
+        assertTrue(onCarpet, "some strands over the carpet");
+    }
 }
