@@ -855,8 +855,8 @@ public final class NestHold {
      * within a head's turn of the body's front ({@link #NECK}, {@link #feet}, {@link #head}), softly: dragged, the bound
      * legs show at the screen's edge and the crosshair never reaches them or the strand; hung, it looks away from the
      * tentacles till they have turned it to them. The player's own turn and nod are set to it, so what they strike at is
-     * what they see. Hung head down, the view turns upside down with the body unless they turned that off (the mouse as
-     * always). Their options are not touched. The owner, 2026-12-04: «Синематик от первого лица а не сбоку. Чтоб зрение
+     * what they see. Hung head down, the view turns upside down with the body unless they turned that off, and the mouse
+     * is turned with it, so that down on the mouse is down on the screen ({@link NestDrag#mouse}). Their options are not touched. The owner, 2026-12-04: «Синематик от первого лица а не сбоку. Чтоб зрение
      * не мог вывернуть выше наших ограничений»; «когда чела берут щупальца, то получается он должен смотреть только в
      * сторону ОТ них ... Ну и пока его крутит щупальце опять же обзор должен быть соответствующе ограничен».
      */
@@ -876,9 +876,11 @@ public final class NestHold {
         Pose was = still(player, seenAt, body.yaw);
         Quaternionf frame = body.turn();
         Vector3f carried = was == null ? new Vector3f(seen) : new Vector3f(seen).rotate(was.turn().conjugate()).rotate(frame);
-        // The mouse since, as always: on the player's own turn and nod.
-        double yaw = Math.toDegrees(Math.atan2(-carried.x, carried.z)) + Mth.wrapDegrees(player.getYRot() - seenYaw);
-        double pitch = Mth.clamp(-Math.toDegrees(Math.asin(Mth.clamp(carried.y, -1, 1))) + player.getXRot() - seenPitch, -90, 90);
+        // The mouse since, on the player's own turn and nod, turned with the view as it is rolled.
+        double roll = tremor.config.TremorConfig.CLIENT.hangUpsideDown.get() ? NestDrag.roll(fromUp(body.tilt), 1) : 0;
+        double[] mouse = NestDrag.mouse(Mth.wrapDegrees(player.getYRot() - seenYaw), player.getXRot() - seenPitch, roll);
+        double yaw = Math.toDegrees(Math.atan2(-carried.x, carried.z)) + mouse[0];
+        double pitch = Mth.clamp(-Math.toDegrees(Math.asin(Mth.clamp(carried.y, -1, 1))) + mouse[1], -90, 90);
         // The bounds on the body as if it lay flat while dragged: over a step, its slope does not bring the crosshair
         // down onto the strand or the nest ahead of its feet.
         double flat = flat(body.tilt), up = Math.abs(flat);
@@ -902,7 +904,7 @@ public final class NestHold {
         seenAt = now;
         event.setYaw(vy);
         event.setPitch(vp);
-        event.setRoll(tremor.config.TremorConfig.CLIENT.hangUpsideDown.get() ? (float) NestDrag.roll(fromUp(body.tilt), 1) : 0);
+        event.setRoll((float) roll);
     }
 
     /**

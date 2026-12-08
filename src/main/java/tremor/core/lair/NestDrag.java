@@ -216,6 +216,17 @@ public final class NestDrag {
     }
 
     /**
+     * The mouse's turn and nod ({@code yaw}, {@code pitch}: degrees as the game gave them) turned with a view rolled
+     * {@code roll} degrees ({@link #roll}), so that the look goes across the screen the way the mouse goes: upside down,
+     * down on the mouse is still down on the screen, not up, and right is right. The owner, 2026-12-08: «управление по
+     * моему инвенртировано когда весишь верх ногами. типа мыфшку вниз опускаешь а взгляд вверх».
+     */
+    public static double[] mouse(double yaw, double pitch, double roll) {
+        double r = Math.toRadians(roll), c = Math.cos(r), s = Math.sin(r);
+        return new double[]{yaw * c - pitch * s, yaw * s + pitch * c};
+    }
+
+    /**
      * How far the tentacles have turned the body they hang about the upright (degrees, from the way's facing; half a turn:
      * its chest to them) {@code s} ticks after they began, just before it is up: half a turn one way or the other in one
      * easy twist, eased in and out over {@link #TWIST} ticks or a little more, carried a few degrees past by its weight and

@@ -140,6 +140,19 @@ class NestDragTest {
     }
 
     @Test
+    void upsideDownTheMouseStillMovesTheLookTheWayItGoesOnTheScreen() {
+        double[] same = NestDrag.mouse(3, -2, 0);
+        assertEquals(3, same[0], 1e-9, "upright: the mouse as always");
+        assertEquals(-2, same[1], 1e-9, "upright: the mouse as always");
+        double[] hung = NestDrag.mouse(3, -2, 180);
+        assertEquals(-3, hung[0], 1e-9, "upside down: right on the mouse is right on the screen");
+        assertEquals(2, hung[1], 1e-9, "upside down: down on the mouse is down on the screen");
+        double[] half = NestDrag.mouse(4, 0, 90);
+        assertEquals(0, half[0], 1e-9, "rolled a quarter: across on the mouse is a nod");
+        assertEquals(4, Math.hypot(half[0], half[1]), 1e-9, "turned, never faster or slower");
+    }
+
+    @Test
     void droppedTheFeetGoBackAsFarAsTheHeadSwingsOutSoItLandsWhereItHungClearOfTheNest() {
         assertEquals(0, NestDrag.back(0), 1e-9, "cut free: where they hung");
         assertEquals(NestDrag.DROP_BACK, NestDrag.back(NestDrag.DROP_FALL), 1e-9, "on the back");
