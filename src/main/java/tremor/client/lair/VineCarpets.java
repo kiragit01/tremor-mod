@@ -602,25 +602,32 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                 // In the cube: the point on its side at the hinge, or on the post's side nearest it, at its foot.
                 double[] q = {clamp((px - core.minX) / core.getXsize()), clamp((py - core.minY) / core.getYsize()),
                         clamp((pz - core.minZ) / core.getZsize())};
-                double[] h = new double[3];
                 long seed = LairShape.key(tx, ty, tz) * 31 + f.side;
-                int side;
+                int mains = 1 + (int) (2 * WebTexels.hash(tx, ty, tz, 501));
                 if (hinge >= 0) {
-                    q[hinge / 2] = hinge % 2;
-                    h[thinAxis] = (seed & 1) == 0 ? 1 : -1; // onto one of the panel's sides
-                    h[3 - thinAxis - hinge / 2] = 0.6 * (WebTexels.hash(tx, ty, tz, 500) - 0.5);
-                    side = hinge / 2 == 0 ? (hinge == 1 ? 5 : 4) : hinge / 2 == 1 ? hinge - 2 : (hinge == 5 ? 3 : 2);
+                    // On both of the panel's sides at once, from its hinge edge on across it.
+                    int k = hinge / 2, other = 3 - thinAxis - k;
+                    q[k] = hinge % 2 == 1 ? 0.97 : 0.03;
+                    for (int face = 0; face < 2; face++) {
+                        q[thinAxis] = face;
+                        double[] h = new double[3];
+                        h[k] = hinge % 2 == 1 ? -1 : 1;
+                        double r = WebTexels.hash(tx, ty, tz, 502 + face);
+                        h[other] = other == 1 ? 0.3 + 0.9 * r : 0.8 * (r - 0.5); // up a door, either way on a trapdoor
+                        int side = thinAxis == 0 ? 4 + face : thinAxis == 1 ? face : 2 + face;
+                        out.addAll(VineTendrils.climb(cells, tx, ty, tz, side, tx + q[0], ty + q[1], tz + q[2], h[0],
+                                h[1], h[2], mains, 1.4, f.arc[i] + 0.05f, f.root[i], seed + face));
+                    }
                 } else {
+                    // Up the post from its foot, round it.
                     boolean alongX = Math.abs(q[0] - 0.5) >= Math.abs(q[2] - 0.5);
                     int k = alongX ? 0 : 2, sign = q[k] > 0.5 ? 1 : 0;
                     q[k] = sign;
                     q[1] = 0.03;
-                    h[1] = 1; // up the post
-                    side = alongX ? (sign == 1 ? 5 : 4) : (sign == 1 ? 3 : 2);
+                    int side = alongX ? (sign == 1 ? 5 : 4) : (sign == 1 ? 3 : 2);
+                    out.addAll(VineTendrils.climb(cells, tx, ty, tz, side, tx + q[0], ty + q[1], tz + q[2], 0, 1, 0,
+                            mains + 1, 1.5, f.arc[i] + 0.05f, f.root[i], seed));
                 }
-                out.addAll(VineTendrils.climb(cells, tx, ty, tz, side, tx + q[0], ty + q[1], tz + q[2], h[0], h[1],
-                        h[2], 2 + (int) (2 * WebTexels.hash(tx, ty, tz, 501)), moves(block) ? 1.8 : 1.5,
-                        f.arc[i] + 0.05f, f.root[i], seed));
                 break;
             }
         }
