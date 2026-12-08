@@ -408,9 +408,8 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                 }
             }
             for (Face face : faces) {
-                VineTendrils.Face f = face.web;
-                if (net.minecraft.client.renderer.LevelRenderer.getLightColor(level, at.set(f.x + WebTexels.DX[f.side],
-                        f.y + WebTexels.DY[f.side], f.z + WebTexels.DZ[f.side])) != face.light) {
+                if (net.minecraft.client.renderer.LevelRenderer.getLightColor(level, lit(face.web, face.thin, at))
+                        != face.light) {
                     return false;
                 }
             }
@@ -499,16 +498,18 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         VineTendrils.Strands strands = VineTendrils.grow(open, at.getX(), at.getY(), at.getZ(), sides(state), reach,
                 braids.to());
         look.points = strands.points();
+        List<VineTendrils.Face> all = new ArrayList<>(strands.faces());
+        all.addAll(climbers(level, open, strands.faces()));
         look.asked = asked.keySet().toLongArray();
         look.answers = new int[look.asked.length];
         for (int i = 0; i < look.asked.length; i++) {
             look.answers[i] = asked.get(look.asked[i]);
         }
-        for (VineTendrils.Face f : strands.faces()) {
-            Face face = new Face(f, net.minecraft.client.renderer.LevelRenderer.getLightColor(level, cell.set(
-                    f.x + WebTexels.DX[f.side], f.y + WebTexels.DY[f.side], f.z + WebTexels.DZ[f.side])));
+        for (VineTendrils.Face f : all) {
             BlockState block = level.getBlockState(cell.set(f.x, f.y, f.z));
-            face.thin = thin(block);
+            boolean thin = thin(block);
+            Face face = new Face(f, net.minecraft.client.renderer.LevelRenderer.getLightColor(level, lit(f, thin, cell)));
+            face.thin = thin;
             face.moves = moves(block);
             look.moves |= face.moves;
             for (int e = 0; e < 4 && f.raise > 0; e++) {
@@ -519,7 +520,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                 int toward = ox > 0 ? 4 : ox < 0 ? 5 : oz > 0 ? 2 : 3;
                 // Not over the face of a block standing beside it (its strands are its own).
                 face.drop[e] = (over >> toward & 1) != 0 ? 0
-                        : f.raise - (floor ? (over >> tremor.core.path.PathMap.LOW) / 16f : 0);
+                        : f.raise - (floor ? (over >> tremor.core.path.PathMap.LOW & 15) / 16f : 0);
             }
             look.faces.add(face);
             look.far = Math.max(look.far, face.far);
@@ -528,13 +529,125 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     }
 
     /**
-     * The block's shape at {@code at} for the strands ({@code tremor.core.path.PathMap.Cells#shape}): a fence or a wall
-     * a whole cube, its strands drawn on its post ({@link #thin}).
+     * The block's shape at {@code at} for the strands ({@code tremor.core.path.PathMap.Cells#shape}): a fence, a wall, a
+     * door, a trapdoor air to them, but for the strands that climb onto it ({@link #climbers}).
      */
     static int shape(Level level, BlockPos at) {
         BlockState state = level.getBlockState(at);
-        return state.isAir() ? 0 : thin(state) ? tremor.core.path.PathMap.FULL
+        return state.isAir() ? 0 : thin(state) ? tremor.core.path.PathMap.THIN
                 : tremor.client.hollow.HollowPaths.shape(state, level, at);
+    }
+
+    /** Where a face's light is taken: in the cell before it; on a door's or a fence's cube, in that block's own cell. */
+    private static BlockPos lit(VineTendrils.Face f, boolean thin, BlockPos.MutableBlockPos cell) {
+        return thin ? cell.set(f.x, f.y, f.z)
+                : cell.set(f.x + WebTexels.DX[f.side], f.y + WebTexels.DY[f.side], f.z + WebTexels.DZ[f.side]);
+    }
+
+    /**
+     * The strands that climb onto the doors, trapdoors, fences and walls by the carpet's strands ({@link #thin}; to
+     * those they are air, so the floor and the walls under and behind them keep theirs: the owner, 2026-12-07, «на полу
+     * или стенах где люк/дверь/забор пустые пространства. это плохо выглядит»): where a strand on a face before such a
+     * block reaches a door's or a trapdoor's hinge, or a fence's or a wall's post, a few climb on from there over the
+     * block's cube ({@link VineTendrils#climb}), drawn on its panel or post as it stands, over its edges onto its other
+     * sides («плюс на боковых гранях тоже пусто»); anywhere else they pass by it («лоза может заходить только с петель,
+     * а вне них она проходить будто там пустое пространство»). Worked out from the panel shut, so opening and shutting
+     * it changes nothing of them.
+     */
+    private static List<VineTendrils.Face> climbers(Level level, tremor.core.path.PathMap.Cells cells,
+                                                    List<VineTendrils.Face> faces) {
+        List<VineTendrils.Face> out = new ArrayList<>();
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet climbed = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+        for (VineTendrils.Face f : faces) {
+            int tx = f.x + WebTexels.DX[f.side], ty = f.y + WebTexels.DY[f.side], tz = f.z + WebTexels.DZ[f.side];
+            BlockState block = level.getBlockState(cell.set(tx, ty, tz));
+            if (!thin(block) || climbed.contains(LairShape.key(tx, ty, tz))) {
+                continue;
+            }
+            // Where it is climbed onto (block coordinates): a panel's hinge, a post's foot and sides; and the box the
+            // block's cube is drawn on, shut.
+            AABB core = core(block, level, cell), zone;
+            int hinge = -1, thinAxis = core.getXsize() < 0.5 ? 0 : core.getYsize() < 0.5 ? 1 : 2;
+            if (moves(block)) {
+                AABB open = block.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN,
+                        true).getShape(level, cell).bounds();
+                if (!core.intersects(open)) {
+                    continue;
+                }
+                zone = core.intersect(open);
+                double[] size = {zone.getXsize(), zone.getYsize(), zone.getZsize()};
+                double[] mid = {zone.getCenter().x, zone.getCenter().y, zone.getCenter().z};
+                for (int k = 0; k < 3; k++) {
+                    if (k != thinAxis && size[k] < 0.9) {
+                        hinge = 2 * k + (mid[k] > 0.5 ? 1 : 0); // the cube's side at the hinge (x: 0, 1; y: 2, 3; z: 4, 5)
+                    }
+                }
+                if (hinge < 0) {
+                    continue;
+                }
+                zone = zone.inflate(2 / 16.0);
+            } else {
+                zone = new AABB(core.minX, 0, core.minZ, core.maxX, core.maxY, core.maxZ).inflate(1.5 / 16);
+            }
+            int[] o = SwallowBlots.ORIGIN[f.side], a = SwallowBlots.AXIS_U[f.side], b = SwallowBlots.AXIS_V[f.side];
+            for (int i = 0; i < f.texels.length; i++) {
+                double fu = (WebTexels.u(f.texels[i]) + 0.5) / 16, fv = (WebTexels.v(f.texels[i]) + 0.5) / 16;
+                double px = f.x + o[0] + a[0] * fu + b[0] * fv - tx, py = f.y + o[1] + a[1] * fu + b[1] * fv - ty;
+                double pz = f.z + o[2] + a[2] * fu + b[2] * fv - tz;
+                if (!zone.contains(px, py, pz)) {
+                    continue;
+                }
+                climbed.add(LairShape.key(tx, ty, tz));
+                // In the cube: the point on its side at the hinge, or on the post's side nearest it, at its foot.
+                double[] q = {clamp((px - core.minX) / core.getXsize()), clamp((py - core.minY) / core.getYsize()),
+                        clamp((pz - core.minZ) / core.getZsize())};
+                double[] h = new double[3];
+                long seed = LairShape.key(tx, ty, tz) * 31 + f.side;
+                int side;
+                if (hinge >= 0) {
+                    q[hinge / 2] = hinge % 2;
+                    h[thinAxis] = (seed & 1) == 0 ? 1 : -1; // onto one of the panel's sides
+                    h[3 - thinAxis - hinge / 2] = 0.6 * (WebTexels.hash(tx, ty, tz, 500) - 0.5);
+                    side = hinge / 2 == 0 ? (hinge == 1 ? 5 : 4) : hinge / 2 == 1 ? hinge - 2 : (hinge == 5 ? 3 : 2);
+                } else {
+                    boolean alongX = Math.abs(q[0] - 0.5) >= Math.abs(q[2] - 0.5);
+                    int k = alongX ? 0 : 2, sign = q[k] > 0.5 ? 1 : 0;
+                    q[k] = sign;
+                    q[1] = 0.03;
+                    h[1] = 1; // up the post
+                    side = alongX ? (sign == 1 ? 5 : 4) : (sign == 1 ? 3 : 2);
+                }
+                out.addAll(VineTendrils.climb(cells, tx, ty, tz, side, tx + q[0], ty + q[1], tz + q[2], h[0], h[1],
+                        h[2], 2 + (int) (2 * WebTexels.hash(tx, ty, tz, 501)), moves(block) ? 1.8 : 1.5,
+                        f.arc[i] + 0.05f, f.root[i], seed));
+                break;
+            }
+        }
+        return out;
+    }
+
+    private static double clamp(double x) {
+        return Math.max(0.03, Math.min(0.97, x));
+    }
+
+    /**
+     * The box a thin block's cube is drawn on (block coordinates): a fence's or a wall's post as it stands alone, a
+     * door's or a trapdoor's panel shut.
+     */
+    private static AABB core(BlockState state, Level level, BlockPos pos) {
+        BlockState rest = moves(state) ? state.setValue(net.minecraft.world.level.block.state.properties
+                .BlockStateProperties.OPEN, false) : state.getBlock().defaultBlockState();
+        net.minecraft.world.phys.shapes.VoxelShape shape = rest.getShape(level, pos);
+        AABB post = shape.isEmpty() ? new AABB(0, 0, 0, 1, 1, 1) : shape.bounds();
+        double most = -1;
+        for (AABB box : shape.toAabbs()) {
+            if (box.minX <= 0.5 && box.maxX >= 0.5 && box.minZ <= 0.5 && box.maxZ >= 0.5 && box.getYsize() > most) {
+                most = box.getYsize();
+                post = box;
+            }
+        }
+        return post;
     }
 
     /**
@@ -568,19 +681,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         }
         Matrix4f map = PANELS.get(state);
         if (map == null) {
-            // The post alone, as it stands with nothing joined to it (its arms come and go with its neighbours); a
-            // panel shut.
-            BlockState rest = moves(state) ? state.setValue(net.minecraft.world.level.block.state.properties
-                    .BlockStateProperties.OPEN, false) : state.getBlock().defaultBlockState();
-            net.minecraft.world.phys.shapes.VoxelShape shape = rest.getShape(level, face.pos);
-            AABB post = shape.isEmpty() ? new AABB(0, 0, 0, 1, 1, 1) : shape.bounds();
-            double most = -1;
-            for (AABB box : shape.toAabbs()) {
-                if (box.minX <= 0.5 && box.maxX >= 0.5 && box.minZ <= 0.5 && box.maxZ >= 0.5 && box.getYsize() > most) {
-                    most = box.getYsize();
-                    post = box;
-                }
-            }
+            AABB post = core(state, level, face.pos);
             map = new Matrix4f().translate((float) post.minX, (float) post.minY, (float) post.minZ)
                     .scale((float) post.getXsize(), (float) post.getYsize(), (float) post.getZsize());
             AABB now = state.getShape(level, face.pos).bounds();
@@ -712,14 +813,6 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                 }
                 risers(out, pose.last(), face, face.bright, bright, flesh);
                 risers(out, pose.last(), face, face.dark, dark, flesh);
-                if (face.moves && back(pose.last(), fx, fy, fz, s, off, face)) {
-                    for (int i = 0; i < face.bright.length; i += 4) {
-                        quad(out, face.bright, i, face.light, bright, flesh);
-                    }
-                    for (int i = 0; i < face.dark.length; i += 4) {
-                        quad(out, face.dark, i, face.light, dark, flesh);
-                    }
-                }
             }
             if (signal != null) {
                 beat(out, pose.last(), face, fx, fy, fz, signal, fill, now, front, off, kept,
@@ -1183,35 +1276,6 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     }
 
     private final org.joml.Vector3f side = new org.joml.Vector3f(), down = new org.joml.Vector3f();
-
-    /**
-     * For a face of a door's cube lying on one side of its panel, {@link #plane} set for the panel's other side, the
-     * same strands through it (u turned round, so they face out): a door carries them on both sides at once; false
-     * for its edges.
-     */
-    private boolean back(PoseStack.Pose pose, int fx, int fy, int fz, int side, float off, Face face) {
-        Matrix4f map = panel(face);
-        if (map == null) {
-            return false;
-        }
-        int[] o = SwallowBlots.ORIGIN[side], a = SwallowBlots.AXIS_U[side], b = SwallowBlots.AXIS_V[side];
-        float nx = WebTexels.DX[side], ny = WebTexels.DY[side], nz = WebTexels.DZ[side];
-        if (map.transformDirection(nx, ny, nz, n).length() > 0.5f) {
-            return false; // an edge of the panel, not one of its sides
-        }
-        map.transformPosition(o[0] - nx + a[0], o[1] - ny + a[1], o[2] - nz + a[2], corner);
-        map.transformDirection(-a[0], -a[1], -a[2], axisU);
-        map.transformDirection(b[0], b[1], b[2], axisV);
-        n.normalize().negate();
-        corner.add(fx + n.x * off, fy + n.y * off, fz + n.z * off);
-        Matrix4f m = pose.pose();
-        m.transformPosition(corner);
-        m.transformDirection(axisU);
-        m.transformDirection(axisV);
-        pose.normal().transform(n);
-        over = off + 0.001f;
-        return true;
-    }
 
     /**
      * The face of the block at {@code fx, fy, fz} (from the carpet's) looking along {@code side}, {@code off} off it, as

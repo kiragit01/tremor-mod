@@ -120,9 +120,60 @@ public final class VineTendrils {
         }
         List<Face> faces = ink.faces();
         for (Face f : faces) {
-            f.raise = f.side != 1 ? 0 : (open.shape(f.x, f.y + 1, f.z) >> PathMap.LOW) / 16f;
+            f.raise = f.side != 1 ? 0 : (open.shape(f.x, f.y + 1, f.z) >> PathMap.LOW & 15) / 16f;
         }
         return new Strands(faces, points);
+    }
+
+    /**
+     * Strands climbing onto a door's, a trapdoor's or a fence's block ({@link PathMap#THIN} in {@code cells}; to the
+     * carpet's own strands they are air) from where one of those reached its hinge or its post (the owner, 2026-12-07:
+     * «лоза может заходить только с петель, а вне них она проходить будто там пустое пространство»): {@code mains} of
+     * them from the point p on the face {@code side} of the block {@code bx, by, bz}, heading about along h, over that
+     * block's cube and the cubes of such blocks joined to it, round every edge (so over a panel's thin edges onto its
+     * other side), {@code length} blocks of the cube each at most. Laid in the cube; the carpets draw the cube onto the
+     * block as it stands. Their arcs go on from {@code arc}, root strand {@code root}.
+     */
+    public static List<Face> climb(PathMap.Cells cells, int bx, int by, int bz, int side, double px, double py,
+                                   double pz, double hx, double hy, double hz, int mains, double length, float arc,
+                                   int root, long seed) {
+        PathMap.Cells cubes = new PathMap.Cells() {
+            @Override
+            public boolean open(int x, int y, int z) {
+                return (cells.shape(x, y, z) & PathMap.THIN) == 0;
+            }
+        };
+        Ink ink = new Ink();
+        List<Point> points = new ArrayList<>();
+        java.util.Random random = new java.util.Random(seed);
+        for (int i = 0; i < mains; i++) {
+            Walker w = new Walker();
+            w.bx = bx;
+            w.by = by;
+            w.bz = bz;
+            w.side = side;
+            w.px = px;
+            w.py = py;
+            w.pz = pz;
+            double nx = WebTexels.DX[side], ny = WebTexels.DY[side], nz = WebTexels.DZ[side], in = hx * nx + hy * ny + hz * nz;
+            w.hx = hx - in * nx;
+            w.hy = hy - in * ny;
+            w.hz = hz - in * nz;
+            double h = Math.sqrt(w.hx * w.hx + w.hy * w.hy + w.hz * w.hz);
+            if (h < 1e-6) {
+                w.hx = SwallowBlots.AXIS_U[side][0];
+                w.hy = SwallowBlots.AXIS_U[side][1];
+                w.hz = SwallowBlots.AXIS_U[side][2];
+            } else {
+                w.hx /= h;
+                w.hy /= h;
+                w.hz /= h;
+            }
+            w.turn((random.nextDouble() - 0.5) * 2.2);
+            walk(cubes, ink, points, w, arc, length * (0.6 + 0.4 * random.nextDouble()), ROOT * 0.8, 0, root, -1, 0,
+                    1, random.nextLong());
+        }
+        return ink.faces();
     }
 
     /** Where the strands of the carpet in {@code x, y, z} lying on {@code sides} come from: {x, y, z}, or null (none). */
@@ -434,7 +485,7 @@ public final class VineTendrils {
         static boolean face(PathMap.Cells cells, int x, int y, int z, int side) {
             int front = cells.shape(x + WebTexels.DX[side], y + WebTexels.DY[side], z + WebTexels.DZ[side]);
             return (cells.shape(x, y, z) >> side & 1) != 0
-                    && ((front >> (side ^ 1) & 1) == 0 || side == 1 && front >> PathMap.LOW != 0);
+                    && ((front >> (side ^ 1) & 1) == 0 || side == 1 && (front >> PathMap.LOW & 15) != 0);
         }
 
         static int side(int dx, int dy, int dz) {
