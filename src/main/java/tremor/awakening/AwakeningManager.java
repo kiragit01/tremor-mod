@@ -705,7 +705,11 @@ public final class AwakeningManager {
         Quicksand quicksand = new Quicksand(level, center, radius);
         quicksand.loose = true;
         quicksand.escapeSeconds = escapeSeconds;
-        return ambush(level, runtime, quicksand, center, radius, targets);
+        int started = ambush(level, runtime, quicksand, center, radius, targets);
+        if (started > 0) {
+            quicksand.ring(level.getGameTime());
+        }
+        return started;
     }
 
     private static int ambush(ServerLevel level, TremorRuntime runtime, Quicksand quicksand, Vec3 center,

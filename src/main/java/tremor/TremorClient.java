@@ -137,6 +137,8 @@ public final class TremorClient {
         game.addListener(tremor.client.wasteland.BellyEndingClient::onLoggingOut);
         tremor.client.render.RenderStats.stage(game, "belly stain", tremor.client.wasteland.BellyStainPaint::onRenderLevelStage);
         game.addListener(tremor.client.wasteland.BellyStainPaint::onLoggingOut);
+        tremor.client.render.RenderStats.stage(game, "swallow ring", tremor.client.awakening.SwallowRingPaint::onRenderLevelStage);
+        game.addListener(tremor.client.awakening.SwallowRingPaint::onLoggingOut);
         tremor.client.render.RenderStats.stage(game, "hill stain", tremor.client.wasteland.HillReachPaint::onRenderLevelStage);
         tremor.client.lair.LairClient.register(game);
         game.addListener(tremor.client.wasteland.AbyssLight::onClientTick);

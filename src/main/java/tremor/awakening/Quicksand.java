@@ -137,6 +137,28 @@ public final class Quicksand {
     /** How long its targets may get out (s); NaN: {@code ambush.escapeSeconds}. */
     double escapeSeconds = Double.NaN;
 
+    /** A swallow's band of oil round its edge ({@link #ring}): its id (0: none), when it started, whether it draws back. */
+    private int ring;
+    private long ringStart;
+    private boolean ringBack;
+    private static int nextRing = 1;
+
+    /**
+     * A swallow's: the clients within 96 blocks are told of the band of its oil just inside the edge of the mud
+     * ({@code tremor.core.shape.SwallowRing}), running round from {@code now}; it draws back as the ground comes back.
+     */
+    void ring(long now) {
+        ring = nextRing++;
+        ringStart = now;
+        tellRing(-1);
+    }
+
+    private void tellRing(long recede) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersNear(level, null, center.x(), center.y(),
+                center.z(), 96, new tremor.network.TremorSwallowRingPayload(ring, center.x(), center.y(), center.z(),
+                        (float) startRadius, ringStart, recede));
+    }
+
     /** How long its targets may get out (s). */
     double escapeSeconds() {
         return Double.isNaN(escapeSeconds) ? TremorConfig.COMMON.ambush.escapeSeconds.get() : escapeSeconds;
@@ -369,6 +391,10 @@ public final class Quicksand {
     private void settle(boolean force) {
         if (victims.containsValue(Hold.PULLING)) {
             return;
+        }
+        if (ring != 0 && !ringBack) {
+            ringBack = true;
+            tellRing(level.getGameTime());
         }
         List<AABB> kept = new ArrayList<>();
         for (Awakening victim : victims.keySet()) {
