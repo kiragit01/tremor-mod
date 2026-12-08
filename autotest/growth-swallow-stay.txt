@@ -1,6 +1,6 @@
-# The swallow, a player who stays (proto/tremorgrowth, 2026-12-07): as growth-swallow.txt at level 3, but the player
-# stands still after it swallows: the ground holds them after 4 s and pulls them under as an ambush does (its log: the
-# quicksand holds, under the ground). Stopped before the hollow.
+# The swallow, a player who stays (proto/tremorgrowth, 2026-12-07): as growth-swallow.txt at level 3 (hunting, sent by
+# /tremor goto), but the player stands still after it swallows: the ground holds them after 4 s and pulls them under
+# as an ambush does (its log: the quicksand holds, under the ground). Stopped before the hollow.
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=growth-swallow-stay.txt
 waitchunks
 cmd gamerule commandModificationBlockLimit 2147483647
@@ -20,15 +20,18 @@ cmd kill @e[type=!player]
 cmd setblock 4150 222 4120 minecraft:repeating_command_block{Command:"execute if entity @e[type=minecraft:cow,tag=tremor_devoured] run say swallowed",auto:1b}
 cmd tremor growth @s set 3
 cmd gamemode survival
-cmd tp @s 4150.5 231 4148.5 0 30
+cmd tp @s 4150.5 231 4150.5 0 30
 cmd tremor spawn 4150 230 4162
 wait 60
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor hold on
 cmd summon minecraft:cow 4146.5 231 4156.5 {NoAI:1b}
 cmd summon minecraft:cow 4154.5 231 4156.5 {NoAI:1b}
-cmd summon minecraft:cow 4150.5 231 4154.5
+cmd summon minecraft:cow 4150.5 231 4154.5 {NoAI:1b}
 hold jump 10
 wait 20
-cmd summon minecraft:arrow 4150.5 233.6 4154.5 {Tags:["tremor_resonance"],Motion:[0.0,-1.5,0.0]}
+cmd tremor goto 4150 230 4154
 waitfor 300 swallowed
 wait 30
 screenshot stay-1s
