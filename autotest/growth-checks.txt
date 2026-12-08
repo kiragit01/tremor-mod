@@ -1,0 +1,164 @@
+# The main creature's growth (proto/tremorgrowth): what a level 0 and a grown tremor do.
+# A. A calm tremor in a sealed room, a player walking toward it in a tunnel through solid stone, from 19 blocks to 7:
+#    the hearing debug says at each step how far (d=), how loud it came and whether it "investigates" (goes for it) or
+#    "ignores it". Level 0 must go from ~11 blocks, level 4 from ~16. The anger is held: it stays calm the whole walk.
+# (B, the thrown things, is in growth-more.txt.)
+# C. Films for the GIF: a catch on a flat plain at level 0 (3 blocks) and level 4 (5), from the side, /tick rate 4, a
+#    frame a tick; red concrete 3 blocks from the player, yellow 5.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=growth-checks.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 4005.5 200 4000.5
+wait 40
+waitchunks
+cmd fill 3980 176 3985 4040 205 4015 minecraft:air
+cmd fill 3985 180 3990 4035 196 4010 minecraft:stone
+cmd fill 3988 190 4000 4015 191 4000 minecraft:air
+cmd fill 4020 190 3997 4026 192 4003 minecraft:air
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd gamemode survival
+cmd tremor debug hearing on
+
+# ---- A, level 0 ----
+log --- A level 0
+cmd tremor growth @s set 0
+cmd tp @s 4004.5 190 4000.5 -90 10
+cmd tremor spawn 4023 189 4000
+cmd tremor hold on
+wait 60
+cmd tremor info
+cmd tp @s 4004.5 190 4000.5 -90 10
+wait 10
+hold forward 10
+wait 15
+cmd tp @s 4006.5 190 4000.5 -90 10
+wait 10
+hold forward 10
+wait 15
+cmd tp @s 4008.5 190 4000.5 -90 10
+wait 10
+hold forward 10
+screenshot a0_15
+wait 15
+cmd tp @s 4010.5 190 4000.5 -90 10
+wait 10
+hold forward 10
+screenshot a0_13
+wait 15
+cmd tp @s 4012.5 190 4000.5 -90 10
+wait 10
+hold forward 10
+screenshot a0_11
+wait 15
+cmd tp @s 4014.5 190 4000.5 -90 10
+wait 10
+hold forward 10
+screenshot a0_09
+wait 15
+cmd tremor info
+cmd tremor despawn all
+
+# ---- A, level 4 ----
+log --- A level 4
+cmd tremor growth @s set 4
+cmd tp @s 4004.5 190 4000.5 -90 10
+cmd tremor spawn 4023 189 4000
+cmd tremor hold on
+wait 60
+cmd tremor info
+cmd tp @s 4004.5 190 4000.5 -90 10
+wait 10
+hold forward 10
+wait 15
+cmd tp @s 4006.5 190 4000.5 -90 10
+wait 10
+hold forward 10
+screenshot a4_17
+wait 15
+cmd tp @s 4008.5 190 4000.5 -90 10
+wait 10
+hold forward 10
+screenshot a4_15
+wait 15
+cmd tp @s 4010.5 190 4000.5 -90 10
+wait 10
+hold forward 10
+screenshot a4_13
+wait 15
+cmd tp @s 4012.5 190 4000.5 -90 10
+wait 10
+hold forward 10
+wait 15
+cmd tremor info
+cmd tremor despawn all
+
+cmd tremor debug hearing off
+
+# ---- C, the catch from the side ----
+cmd gamemode spectator
+cmd tp @s 3985.5 240 4050.5
+wait 20
+waitchunks
+cmd fill 3955 226 4035 4005 245 4065 minecraft:air
+cmd fill 3960 226 4040 4000 229 4060 minecraft:dirt
+cmd fill 3960 230 4040 4000 230 4060 minecraft:grass_block
+cmd setblock 3987 230 4050 minecraft:red_concrete
+cmd setblock 3985 230 4050 minecraft:yellow_concrete
+cmd kill @e[type=item]
+cmd gamemode survival
+cmd effect clear @s
+
+log --- C level 0
+cmd tremor growth @s set 0
+cmd tp @s 3990.5 231 4050.5 180 25
+hud off
+view back 9
+cmd tremor spawn 3977 230 4050
+cmd tremor ai off
+cmd tremor stage awakening
+cmd tremor hold on
+wait 60
+cmd tremor info
+cmd tp @s 3990.5 231 4050.5 180 25
+cmd tick rate 4
+cmd tremor goto 3990 230 4050
+every 1 c0_
+wait 75
+every 0 -
+cmd tick rate 20
+wait 5
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+wait 40
+
+log --- C level 4
+cmd tremor growth @s set 4
+cmd tp @s 3990.5 231 4050.5 180 25
+cmd tremor spawn 3977 230 4050
+cmd tremor ai off
+cmd tremor stage awakening
+cmd tremor hold on
+wait 60
+cmd tremor info
+cmd tp @s 3990.5 231 4050.5 180 25
+cmd tick rate 4
+cmd tremor goto 3990 230 4050
+every 1 c4_
+wait 75
+every 0 -
+cmd tick rate 20
+wait 5
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd tremor growth @s days
+view first
+hud on
+quit

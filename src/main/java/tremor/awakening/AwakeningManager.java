@@ -44,7 +44,8 @@ import java.util.UUID;
  *   <li><b>Start by itself</b> (SPEC 8 AWAKENING, 9 phase 1): in AWAKENING an entity seeks a player (it goes
  *   for the sounds it hears, faster than hunting, {@link tremor.core.behavior.Seeking}). Each tick after its move,
  *   while it seeks (not leaving, no Awakening running, not in the hollow), the Awakening starts once its bump has
- *   reached a player ({@link AwakeningRules#reaches}: within {@code awakening.catchDistance} horizontally and
+ *   reached a player ({@link AwakeningRules#reaches}: within {@code awakening.catchDistance}, a merged one's and a grown one's
+ *   farther ({@code TremorRuntime#reach}), horizontally and
  *   {@link AwakeningRules#REACH_HEIGHT} vertically of the feet) who can be taken: alive, in survival mode (not
  *   adventure: the level in the hollow cannot be won without breaking blocks) and in no event of the hollow. Of
  *   several, the one it heard last ({@link #vibration}) if reached, else the nearest
@@ -574,9 +575,9 @@ public final class AwakeningManager {
      */
     private static boolean awakenBy(ServerLevel level, TremorRuntime runtime, TremorEntity entity) {
         Vec3 bump = entity.crawler().position();
-        // Its hill's reach: a merged one's as much farther as its hill is wider.
-        double reach = TremorConfig.COMMON.awakening.catchDistance.get()
-                * tremor.core.behavior.Mass.lengthScale(entity.shownMass());
+        // Its hill's reach: a merged one's as much farther as its hill is wider, a grown one's farther (its hill drawn
+        // out toward the player meanwhile, so that it never catches from nowhere).
+        double reach = runtime.reach();
         List<AwakeningRules.Candidate> candidates = new ArrayList<>();
         for (ServerPlayer player : level.players()) {
             Vec3 feet = new Vec3(player.getX(), player.getY(), player.getZ());
@@ -690,12 +691,30 @@ public final class AwakeningManager {
      */
     public static int ambush(ServerLevel level, TremorRuntime runtime, Vec3 center, double radius,
                              List<ServerPlayer> targets) {
+        return ambush(level, runtime, new Quicksand(level, center, radius), center, radius, targets);
+    }
+
+    /**
+     * A grown entity swallows round it ({@code tremor.entity.TremorMind#swallow}): as an ambush sprung at {@code center},
+     * {@code radius} wide, but its mud does not hold a walker ({@link Quicksand#loose}) and the {@code targets} may walk
+     * out of it for {@code escapeSeconds}; one still in it then is held and taken as by an ambush. Returns how many
+     * started.
+     */
+    public static int swallow(ServerLevel level, TremorRuntime runtime, Vec3 center, double radius,
+                              double escapeSeconds, List<ServerPlayer> targets) {
+        Quicksand quicksand = new Quicksand(level, center, radius);
+        quicksand.loose = true;
+        quicksand.escapeSeconds = escapeSeconds;
+        return ambush(level, runtime, quicksand, center, radius, targets);
+    }
+
+    private static int ambush(ServerLevel level, TremorRuntime runtime, Quicksand quicksand, Vec3 center,
+                              double radius, List<ServerPlayer> targets) {
         TremorEntity entity = runtime.entity();
         if (HollowDimension.is(level) || entity == null || entity.absorbed()) {
             return 0;
         }
         int started = 0;
-        Quicksand quicksand = new Quicksand(level, center, radius);
         for (ServerPlayer target : targets) {
             if (target.level() == level && takeable(target)) {
                 startAmbush(level, target, center, radius, entity.instance(), quicksand);
@@ -720,7 +739,10 @@ public final class AwakeningManager {
 
     private static void startAmbush(ServerLevel level, ServerPlayer target, Vec3 center, double radius,
                                     int entity, Quicksand quicksand) {
-        int ticks = (int) Math.max(1, Math.round(TremorConfig.COMMON.ambush.quicksandSeconds.get() * 20));
+        // A swallow lets them walk out for longer; the pull after is as long as an ambush's.
+        double seconds = TremorConfig.COMMON.ambush.quicksandSeconds.get() + quicksand.escapeSeconds()
+                - TremorConfig.COMMON.ambush.escapeSeconds.get();
+        int ticks = (int) Math.max(1, Math.round(seconds * 20));
         Awakening awakening = new Awakening(nextId++, level, target, center, radius, ticks, quicksand);
         awakening.entity = entity;
         state(level, true).awakenings.add(awakening);
@@ -754,8 +776,10 @@ public final class AwakeningManager {
      * AWAKENING, if it was not there yet, sounds: a roar). The start sounds at the centre: the pull.
      */
     private static Awakening start(ServerLevel level, ServerPlayer target, boolean natural, TremorRuntime entity) {
-        return start(level, target, natural,
-                Difficulty.current().buildupTicks(TremorConfig.COMMON.awakening.buildupSeconds.get()), entity);
+        // Grown, it closes sooner: by the player's own level, on the calm difficulty too (GrowthLevels.real).
+        return start(level, target, natural, tremor.core.behavior.Growth.buildupTicks(
+                Difficulty.current().buildupTicks(TremorConfig.COMMON.awakening.buildupSeconds.get()),
+                tremor.entity.GrowthLevels.real(target)), entity);
     }
 
     /**

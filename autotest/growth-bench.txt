@@ -1,0 +1,44 @@
+# The frame cost of a grown tremor's hill drawn out toward the player (proto/tremorgrowth): a tremor at the top of its
+# anger stands 6 blocks from a player on a flat plain (out of its reach, 5 at level 4), its hill drawn out toward them
+# at level 4 (1.6 times on that side), not at level 0. Frames and server ticks benched at level 0, 4, 0. Run alone
+# (mc-client.sh exclusive). Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=growth-bench.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 3985.5 240 4050.5
+wait 40
+waitchunks
+cmd fill 3955 226 4035 4005 245 4065 minecraft:air
+cmd fill 3960 226 4040 4000 229 4060 minecraft:dirt
+cmd fill 3960 230 4040 4000 230 4060 minecraft:grass_block
+cmd gamemode survival
+cmd tremor growth @s set 0
+cmd tp @s 3990.5 231 4050.5 90 20
+cmd tremor spawn 3984 230 4050
+cmd tremor ai off
+cmd tremor stage awakening
+cmd tremor hold on
+wait 60
+waitchunks
+lookat tremor
+fps 260
+wait 40
+cmd tremor info
+bench level0 200
+cmd tremor growth @s set 4
+wait 60
+cmd tremor info
+screenshot bench4
+bench level4 200
+cmd tremor growth @s set 0
+wait 60
+cmd tremor info
+bench level0again 200
+cmd tremor despawn all
+cmd tremor growth @s days
+quit

@@ -36,7 +36,9 @@ public final class TremorNetwork {
     // body it hangs (nest)
     // 76 on proto/depthmeet: whether a Depth run is its player's first trial (TremorDepthPayload.first)
     // 77: proto/fixnests' 76 and proto/depthmeet's 76 together (the test build proto/alltest)
-    private static final String PROTOCOL = "77";
+    // 79 on proto/tremorgrowth: how far a grown tremor's hill is drawn out toward its prey, and who that is
+    // (TremorStatePayload.stretch, prey)
+    private static final String PROTOCOL = "79";
 
     private TremorNetwork() {
     }

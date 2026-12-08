@@ -136,6 +136,19 @@ public final class TremorCommands {
                                         .executes(ctx -> marks(ctx, net.minecraft.commands.arguments.EntityArgument
                                                 .getPlayer(ctx, "player"), com.mojang.brigadier.arguments
                                                 .IntegerArgumentType.getInteger(ctx, "count")))))))
+                .then(Commands.literal("growth")
+                        .executes(ctx -> growth(ctx, ctx.getSource().getPlayerOrException(), false, null))
+                        .then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
+                                .executes(ctx -> growth(ctx, net.minecraft.commands.arguments.EntityArgument
+                                        .getPlayer(ctx, "player"), false, null))
+                                .then(Commands.literal("days").executes(ctx -> growth(ctx, net.minecraft.commands
+                                        .arguments.EntityArgument.getPlayer(ctx, "player"), true, null)))
+                                .then(Commands.literal("set").then(Commands.argument("level",
+                                        com.mojang.brigadier.arguments.IntegerArgumentType.integer(0,
+                                                tremor.core.behavior.Growth.MAX))
+                                        .executes(ctx -> growth(ctx, net.minecraft.commands.arguments.EntityArgument
+                                                .getPlayer(ctx, "player"), true, com.mojang.brigadier.arguments
+                                                .IntegerArgumentType.getInteger(ctx, "level")))))))
                 .then(Commands.literal("listener")
                         .then(Commands.literal("spawn")
                                 .executes(ctx -> spawnListener(ctx, null))
@@ -735,6 +748,28 @@ public final class TremorCommands {
         return count;
     }
 
+    /**
+     * {@code /tremor growth [player] [set <level>|days]}: the growth level of a player ({@link tremor.core.behavior
+     * .Growth}): by the days they played, or set for a test until the server stops ({@code days} goes back to the
+     * days).
+     */
+    private static int growth(CommandContext<CommandSourceStack> ctx, ServerPlayer player, boolean change,
+                              Integer level) {
+        if (change) {
+            tremor.entity.GrowthLevels.set(player, level);
+        }
+        long played = tremor.entity.GrowthLevels.played(player);
+        Integer set = tremor.entity.GrowthLevels.set(player);
+        int now = tremor.entity.GrowthLevels.of(player);
+        String why = !tremor.entity.GrowthLevels.on() ? "growth is off (growth.enabled)"
+                : set != null ? "set by a command" + (set != now ? " to " + set + ", held at " + now
+                + " on the calm difficulty" : "")
+                : String.format(Locale.ROOT, "by %.1f played days", played / (double) tremor.core.behavior.Growth.DAY_TICKS);
+        answer(ctx.getSource(), () -> Component.literal(String.format(Locale.ROOT, "%s: growth level %d (%s)",
+                player.getGameProfile().getName(), now, why)));
+        return now;
+    }
+
     /** {@code /tremor listener clear}: removes every listener of the dimension. */
     private static int clearListeners(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack source = ctx.getSource();
@@ -901,6 +936,8 @@ public final class TremorCommands {
                 runtime.isPaused() ? " (paused: its chunk is not loaded)" : ""));
         text.append(String.format(Locale.ROOT, "\nAnger %.1f of %.0f; last heard: %s", entity.anger(),
                 TremorEntity.MAX_ANGER, heard(entity.lastHeard(), source.getLevel().getGameTime())));
+        text.append(String.format(Locale.ROOT, "\nGrowth level %d, reach %.2f blocks", runtime.growth(),
+                runtime.reach()));
         text.append("\nBehaviour: ").append(runtime.behavior()).append(entity.aiEnabled() ? "" : " (ai off)");
         if (entity.natural()) {
             DespawnClock clock = entity.despawnClock();

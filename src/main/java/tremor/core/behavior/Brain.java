@@ -108,7 +108,7 @@ public final class Brain {
         SEARCH
     }
 
-    private final BehaviorParams params;
+    private BehaviorParams params;
     private final SplittableRandom random;
 
     /**
@@ -123,7 +123,10 @@ public final class Brain {
     /**
      * Seeking (AWAKENING), a sound source heard moving is gone for ahead of it: the last {@value #TRAIL} heard sounds
      * of one source (each within {@value #SAME_PLACE} blocks and {@value #TRAIL_GAP} s of the one before) give its
-     * way, and the entity aims {@value #LEAD_SECONDS} s along it past the last one, at most {@value #MAX_LEAD} blocks
+     * way, and the entity aims along it past the last one by the time it needs to get there (its distance from that
+     * place over the source's speed), at most {@value #LEAD_SECONDS} s of the source's way and {@value #MAX_LEAD} blocks
+     * (the owner, 2026-12-07: «попытка предугадать следующую точку шума на основе прошлых ... если игрок умный и сам
+     * отбежал от своей траектории то отлично»: one who swerves off his line makes it run past)
      * (the owner's T1: at reach 3 it went from step to step, braking at each, and caught nobody who moved). Only what
      * it heard: places and times, never a single sound; with nothing heard for {@value #LEAD_HOLD} s it aims at the
      * last heard place again, so silence still ends the chase there.
@@ -131,7 +134,7 @@ public final class Brain {
     static final int TRAIL = 4;
     static final int LEAD_MIN = 3;
     static final double TRAIL_GAP = 1.0, MIN_SPAN = 0.2;
-    static final double LEAD_SECONDS = 1.5, MAX_LEAD = 6, LEAD_HOLD = 0.75;
+    static final double LEAD_SECONDS = 1.5, MAX_LEAD = 12, LEAD_HOLD = 0.75;
     private final Vec3[] trail = new Vec3[TRAIL];
     private final double[] trailAt = new double[TRAIL];
     private int trailSize;
@@ -165,6 +168,13 @@ public final class Brain {
         this.params = Objects.requireNonNull(params, "params");
         this.random = new SplittableRandom(seed);
         this.timer = drawPause();
+    }
+
+    /**
+     * The entity grew ({@link Growth}): the same brain goes on with new numbers, what it heard and where it goes kept.
+     */
+    public void retune(BehaviorParams params) {
+        this.params = Objects.requireNonNull(params, "params");
     }
 
     /**
@@ -385,7 +395,7 @@ public final class Brain {
         boolean seeking = stage == Stage.AWAKENING;
         if (heard) {
             mode = Mode.HUNT;
-            return go(aim(), "hunt");
+            return go(aim(position), "hunt");
         }
         switch (mode) {
             case INVESTIGATE, CREEP, FREEZE -> mode = Mode.HUNT;
@@ -399,7 +409,7 @@ public final class Brain {
             }
         }
         if (mode == Mode.HUNT) {
-            Vec3 aim = aim();
+            Vec3 aim = aim(position);
             if (!aim.equals(goal)) {
                 return go(aim, "hunt"); // the last heard place, also once the sounds ahead stopped
             }
@@ -460,7 +470,7 @@ public final class Brain {
      * Where a hunt goes: the last heard place, or while seeking a source heard moving, ahead of it along the line of
      * its last sounds ({@link #TRAIL}).
      */
-    Vec3 aim() {
+    Vec3 aim(Vec3 position) {
         if (stage != Stage.AWAKENING || trailSize < LEAD_MIN || secondsSinceHeard > LEAD_HOLD + EPS) {
             return lastHeard;
         }
@@ -469,7 +479,11 @@ public final class Brain {
         if (span < MIN_SPAN) {
             return lastHeard;
         }
-        double lx = (last.x() - first.x()) / span * LEAD_SECONDS, lz = (last.z() - first.z()) / span * LEAD_SECONDS;
+        double vx = (last.x() - first.x()) / span, vz = (last.z() - first.z()) / span, v = Math.hypot(vx, vz);
+        // As far ahead as the source will have gone by the time it gets to where it was heard.
+        double seconds = v < EPS ? 0 : Math.min(LEAD_SECONDS,
+                Math.hypot(lastHeard.x() - position.x(), lastHeard.z() - position.z()) / v);
+        double lx = vx * seconds, lz = vz * seconds;
         double length = Math.hypot(lx, lz);
         if (length > MAX_LEAD) {
             lx *= MAX_LEAD / length;

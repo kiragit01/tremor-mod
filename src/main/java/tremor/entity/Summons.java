@@ -155,11 +155,12 @@ public final class Summons {
                 Tremor.LOGGER.info(String.format(Locale.ROOT, "Summon: tremor #%d heard something: its clock runs on "
                         + "from %.1f s", entity.instance(), clock.seconds()));
             }
-            if (clock.tick(TremorRuntime.TICK_SECONDS, entity.stage(), took, entity.mass(), waiting, quiet, after)) {
-                call(level, runtime, after, now);
+            double grown = tremor.core.behavior.Growth.callAfter(after, runtime.growth()); // grown, it calls sooner
+            if (clock.tick(TremorRuntime.TICK_SECONDS, entity.stage(), took, entity.mass(), waiting, quiet, grown)) {
+                call(level, runtime, grown, now);
             } else if ((int) (clock.seconds() / 10) > (int) (before / 10)) {
                 Tremor.LOGGER.info(String.format(Locale.ROOT, "Summon: tremor #%d's clock at %.0f s of %.0f",
-                        entity.instance(), clock.seconds(), after));
+                        entity.instance(), clock.seconds(), grown));
             } else if (before >= 5 && clock.seconds() == 0) {
                 Tremor.LOGGER.info(String.format(Locale.ROOT, "Summon: tremor #%d's clock starts again after %.0f s "
                         + "(%s)", entity.instance(), before, took ? "it took someone" : entity.stage().ordinal()

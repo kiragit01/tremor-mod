@@ -1,0 +1,66 @@
+# The swallow (proto/tremorgrowth, 2026-12-07): a grown tremor after a player takes a mob and swallows round it. The
+# player (survival) jumps so that it hears them, then a resonance arrow rings a cow between them: it goes for the cow
+# and takes it, and swallows; two more cows (no AI) in the radius go under, the player in it sinks. A command block says
+# "swallowed" while a taken cow sinks (the moment it swallows). Level 3 (8 blocks): the player walks out. Level 4 (12):
+# the player sneaks away from 6 blocks off and is held. Its log has the rest (swallows, ambush escaped / holds).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=growth-swallow.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd execute in minecraft:overworld run tp @s 4150.5 240 4150.5
+cmd gamemode spectator
+wait 20
+waitchunks
+cmd fill 4095 226 4095 4205 245 4150 minecraft:air
+cmd fill 4095 226 4151 4205 245 4205 minecraft:air
+cmd fill 4100 226 4100 4200 230 4150 minecraft:grass_block
+cmd fill 4100 226 4151 4200 230 4200 minecraft:grass_block
+cmd kill @e[type=!player]
+cmd setblock 4150 222 4120 minecraft:repeating_command_block{Command:"execute if entity @e[type=minecraft:cow,tag=tremor_devoured] run say swallowed",auto:1b}
+log --- level 3: walks out
+cmd tremor growth @s set 3
+cmd gamemode survival
+cmd tp @s 4150.5 231 4148.5 180 30
+cmd tremor spawn 4150 230 4162
+wait 60
+cmd summon minecraft:cow 4146.5 231 4156.5 {NoAI:1b}
+cmd summon minecraft:cow 4154.5 231 4156.5 {NoAI:1b}
+cmd summon minecraft:cow 4150.5 231 4154.5
+hold jump 10
+wait 20
+cmd summon minecraft:arrow 4150.5 233.6 4154.5 {Tags:["tremor_resonance"],Motion:[0.0,-1.5,0.0]}
+waitfor 300 swallowed
+screenshot swallow-l3-start
+hold forward 60
+cmd tremor info
+wait 40
+cmd tremor info
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=minecraft:cow]
+wait 60
+log --- level 4: sneaks, is held
+cmd tremor growth @s set 4
+cmd tp @s 4150.5 231 4148.5 180 30
+cmd tremor spawn 4150 230 4162
+wait 60
+cmd summon minecraft:cow 4146.5 231 4156.5 {NoAI:1b}
+cmd summon minecraft:cow 4154.5 231 4156.5 {NoAI:1b}
+cmd summon minecraft:cow 4150.5 231 4154.5
+hold jump 10
+wait 20
+cmd summon minecraft:arrow 4150.5 233.6 4154.5 {Tags:["tremor_resonance"],Motion:[0.0,-1.5,0.0]}
+waitfor 300 swallowed
+hold forward+sneak 90
+screenshot swallow-l4-held
+wait 30
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd kill @e[type=minecraft:cow]
+cmd setblock 4150 222 4120 minecraft:air
+cmd gamemode creative
+quit

@@ -597,10 +597,10 @@ class BrainTest {
         brain.hear(s1, 0.3);
         assertGo(tick(AWAKENING, false), s1, "hunt"); // two: not yet
         brain.hear(s2, 0.3);
-        // Three over 0.5 s: 4 b/s for LEAD_SECONDS, capped at MAX_LEAD.
-        assertGo(tick(AWAKENING, false), s2.add(Brain.MAX_LEAD, 0, 0), "hunt");
+        // Three over 0.5 s: 4 b/s; 12 blocks off, it needs more than LEAD_SECONDS to get there: 6 blocks ahead.
+        assertGo(tick(AWAKENING, false), s2.add(4 * Brain.LEAD_SECONDS, 0, 0), "hunt");
         brain.hear(s3, 0.3);
-        assertGo(tick(AWAKENING, false), s3.add(Brain.MAX_LEAD, 0, 0), "hunt");
+        assertGo(tick(AWAKENING, false), s3.add(4 * Brain.LEAD_SECONDS, 0, 0), "hunt");
         // Silence: after LEAD_HOLD it goes for the last heard place itself, never on along the line.
         assertStays(3, AWAKENING, false, "hunt");
         assertGo(tick(AWAKENING, false), s3, "hunt");
@@ -627,7 +627,9 @@ class BrainTest {
                 tick(AWAKENING, false);
             }
         }
-        assertEquals(new Vec3(12 + Brain.LEAD_SECONDS * 2, 64, 0), brain.aim());
+        assertEquals(new Vec3(12 + Brain.LEAD_SECONDS * 2, 64, 0), brain.aim(HOME));
+        // Close behind it, it leads only by the time it needs to get there: 2 blocks off at 2 b/s, one second ahead.
+        assertEquals(new Vec3(14, 64, 0), brain.aim(new Vec3(10, 64, 0)));
     }
 
     @Test

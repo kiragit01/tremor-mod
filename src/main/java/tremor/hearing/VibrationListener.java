@@ -199,7 +199,7 @@ public final class VibrationListener {
             contact = Contact.ofEntity(view, cause, false);
         }
         emit(level, runtimes, new Vibration(name, contact.point(), loudness, contact.footing(), 0,
-                join(join(note, drop), contact.note()), contact.rustling(), "mob".equals(note)), cause);
+                join(join(note, drop), contact.note()), contact.rustling(), "mob".equals(note), ringing), cause);
     }
 
     /**
