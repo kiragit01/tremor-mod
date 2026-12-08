@@ -26,6 +26,7 @@ import tremor.awakening.AwakeningRules;
 import tremor.config.Difficulty;
 import tremor.config.TremorConfig;
 import tremor.core.VoxelView;
+import tremor.core.behavior.Growth;
 import tremor.core.behavior.Stage;
 import tremor.core.graph.SurfaceGraph;
 import tremor.core.math.Vec3;
@@ -326,8 +327,10 @@ final class Perch {
                     if (now >= nextCrown && Crown.under(player)) {
                         // Up on a tree: no ground to crawl or build on there; it shakes the trunk, the crown falls
                         // (the user).
-                        Crown.shake(level, player);
-                        nextCrown = now + Crown.SHAKE_TICKS + CROWN_RETRY_TICKS;
+                        // Grown, sooner and quicker (Growth#crownTicks).
+                        int grown = runtime.growth();
+                        Crown.shake(level, player, Growth.crownTicks(Crown.SHAKE_TICKS, grown));
+                        nextCrown = now + Growth.crownTicks(Crown.SHAKE_TICKS + CROWN_RETRY_TICKS, grown);
                     }
                 }
             }
@@ -381,7 +384,7 @@ final class Perch {
             }
         }
         drops = 0;
-        nextCrown = now + CROWN_RETRY_TICKS;
+        nextCrown = now + Growth.crownTicks(CROWN_RETRY_TICKS, runtime.growth());
         built = false;
         guardSince = now;
         nextDrop = now + SETTLE_TICKS;
@@ -671,6 +674,7 @@ final class Perch {
             last = null;
             build.resume();
             build.fury = GnawRules.speedup(entity.shownMass(), entity.frenzy()); // heavier since, faster
+            build.speed = Growth.buildSpeed(runtime.growth()); // grown, it rises faster (Growth#buildSpeed)
             build.frenzy = entity.frenzy();
             follow(build, perch, top);
             hidden = true;
@@ -683,6 +687,7 @@ final class Perch {
         build = new PerchBuild(level, x, z, foot, top, ours);
         // A merged one builds faster and wilder, a frenzy faster again, wildest and on diagonals (the owner).
         build.fury = GnawRules.speedup(entity.shownMass(), entity.frenzy());
+        build.speed = Growth.buildSpeed(runtime.growth()); // grown, it rises faster (Growth#buildSpeed)
         build.frenzy = entity.frenzy();
         hidden = true; // under the ground first, then the heap rises
         buildFrom = now + (entity.frenzy() ? RESINK_TICKS : SINK_TICKS);

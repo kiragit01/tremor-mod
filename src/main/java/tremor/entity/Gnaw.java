@@ -31,6 +31,7 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import tremor.Tremor;
 import tremor.awakening.AwakeningManager;
 import tremor.config.TremorConfig;
+import tremor.core.behavior.Growth;
 import tremor.core.behavior.Stage;
 import tremor.core.math.Vec3;
 import tremor.core.math.VoxelPos;
@@ -243,7 +244,9 @@ public final class Gnaw {
                 settling = true; // the brain waits from here: no search leg takes it off the wall
                 runtime.dropTarget(entity);
             }
-            boolean stuck = still >= (entity.frenzy() ? FRENZY_SETTLE_TICKS : SETTLE_TICKS);
+            // Grown, it starts sooner and every block gives sooner (Growth#gnawTicks).
+            boolean stuck = still >= Growth.gnawTicks(entity.frenzy() ? FRENZY_SETTLE_TICKS : SETTLE_TICKS,
+                    runtime.growth());
             Vec3 at = entity.crawler().position();
             if (Math.hypot(player.getX() - at.x(), player.getZ() - at.z()) > GnawRules.range(entity.frenzy())) {
                 if ((stuck || still >= 5 && runtime.bodyIdle(entity)) && !approaching) {
@@ -389,8 +392,8 @@ public final class Gnaw {
                 v -> runtime.liveView().isSolid(VoxelPos.x(v), VoxelPos.y(v), VoxelPos.z(v)) && eatable(pos(v)));
         for (int i = 0; i < cells.size(); i++) {
             BlockPos p = pos(cells.get(i));
-            long need = Math.max(1, Math.round(20 * GnawRules.blockSeconds(level.getBlockState(p)
-                    .getDestroySpeed(level, p), mass, frenzy, random.nextDouble())));
+            long need = Growth.gnawTicks(Math.max(1, Math.round(20 * GnawRules.blockSeconds(level.getBlockState(p)
+                    .getDestroySpeed(level, p), mass, frenzy, random.nextDouble()))), runtime.growth());
             long from = now + (i == 0 ? 0 : Math.round(random.nextDouble() * GnawRules.LATE * need));
             bite.add(new Bitten(p, BREAKER - entity.instance() * 16 - i, from, from + need));
         }

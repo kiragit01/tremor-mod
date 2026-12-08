@@ -81,6 +81,30 @@ class GrowthTest {
     }
 
     @Test
+    void theCrawlersAndItsOtherSkillsGrowByTheTable() {
+        double[] ear = {24, 27.6, 31.2, 36, 42}, hit = {6, 6, 7, 8, 9};
+        int[] first = {1, 1, 2, 2, 3}, most = {5, 5, 6, 6, 7}, smash = {1, 1, 1, 2, 2};
+        int[] crown = {80, 72, 64, 56, 48};
+        long[] gnaw = {40, 36, 32, 26, 20};
+        for (int l = 0; l <= Growth.MAX; l++) {
+            assertEquals(ear[l], Growth.crawlerRange(24, l), 1e-9);
+            assertEquals(hit[l], Growth.crawlerDamage(6, l), 1e-9);
+            assertEquals(first[l], Growth.crawlerDrop(l, 0), "the first drop at level " + l);
+            assertEquals(Math.min(most[l], first[l] + 2), Growth.crawlerDrop(l, 2), "one more each time");
+            assertEquals(most[l], Growth.crawlerDrop(l, 20), "at most");
+            assertEquals(smash[l], Growth.crawlerSmash(l));
+            assertEquals(crown[l], Growth.crownTicks(80, l));
+            assertEquals(gnaw[l], Growth.gnawTicks(40, l));
+        }
+        assertEquals(42, Growth.crawlerRangeMost(24), 1e-9);
+        assertEquals(1.75, Growth.buildSpeed(4), 1e-9);
+        assertEquals(1, Growth.buildSpeed(0), 1e-9);
+        for (int a = 0; a < 8; a++) {
+            assertEquals(Math.min(5, a + 1), Growth.crawlerDrop(0, a), "level 0 drops as today");
+        }
+    }
+
+    @Test
     void itSwallowsFromLevelThreeAndAWalkerGetsOutASneakerDoesNot() {
         double[] radius = {0, 0, 0, 8, 12};
         for (int l = 0; l <= Growth.MAX; l++) {
