@@ -26,6 +26,55 @@ public final class Membrane {
         return last != null && now - last < BLOW_TICKS;
     }
 
+    /** Whether a cell is free for the flesh to fill: nothing to collide with, no fluid. */
+    @FunctionalInterface
+    public interface Free {
+        boolean at(int x, int y, int z);
+    }
+
+    /** A way's section is looked for this far round its first cell (blocks): across either way, under it, over it. */
+    public static final int ASIDE = 3, BELOW = 1, ABOVE = 4;
+
+    /**
+     * The section of a tunnel at the cell {@code (x, y, z)} across a way whose side is {@code (sideX, sideZ)}: the
+     * free cells joined to it in that plane, each {@code {x, y, z}}; null if that cell is not free or the free cells
+     * run out of the window ({@link #ASIDE}, {@link #BELOW}, {@link #ABOVE}): the open, no tunnel to fill.
+     */
+    public static java.util.List<int[]> section(int x, int y, int z, int sideX, int sideZ, Free free) {
+        if (!free.at(x, y, z)) {
+            return null;
+        }
+        java.util.List<int[]> section = new java.util.ArrayList<>();
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        java.util.ArrayDeque<int[]> queue = new java.util.ArrayDeque<>();
+        section.add(new int[]{x, y, z});
+        seen.add(pack(x, y, z));
+        queue.add(section.get(0));
+        int[][] ways = {{sideX, 0, sideZ}, {-sideX, 0, -sideZ}, {0, 1, 0}, {0, -1, 0}};
+        while (!queue.isEmpty()) {
+            int[] at = queue.poll();
+            for (int[] d : ways) {
+                int nx = at[0] + d[0], ny = at[1] + d[1], nz = at[2] + d[2];
+                if (!free.at(nx, ny, nz) || seen.contains(pack(nx, ny, nz))) {
+                    continue;
+                }
+                int across = (nx - x) * sideX + (nz - z) * sideZ, up = ny - y;
+                if (Math.abs(across) > ASIDE || up < -BELOW || up > ABOVE) {
+                    return null;
+                }
+                int[] next = {nx, ny, nz};
+                seen.add(pack(nx, ny, nz));
+                section.add(next);
+                queue.add(next);
+            }
+        }
+        return section;
+    }
+
+    private static long pack(int x, int y, int z) {
+        return ((long) x & 0x3FFFFFF) << 38 | ((long) z & 0x3FFFFFF) << 12 | (long) y & 0xFFF;
+    }
+
     /** What a blow or a tick did. */
     public enum Did {
         NOTHING, DENT, CUT, WEAVE, TORN

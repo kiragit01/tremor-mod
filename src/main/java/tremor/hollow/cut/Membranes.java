@@ -1,6 +1,5 @@
 package tremor.hollow.cut;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -56,7 +55,7 @@ import tremor.sound.TremorSounds;
  */
 public final class Membranes {
     /** A membrane is laid this far ahead of the player (blocks); its section is looked for this far round that cell. */
-    private static final int AHEAD = 3, ASIDE = 3, BELOW = 1, ABOVE = 4;
+    private static final int AHEAD = 3;
     /** It is told to the players this near (blocks), anew every this many ticks; it is cut from this near. */
     private static final double TOLD = 64, REACH = 7;
     private static final int TELL_EVERY = 40;
@@ -122,9 +121,20 @@ public final class Membranes {
                 .then(Commands.literal("clear").executes(Membranes::clear));
     }
 
-    private static boolean free(ServerLevel level, BlockPos pos) {
+    /** Whether the flesh may fill the cell {@code pos}: nothing there to collide with, no fluid. */
+    public static boolean free(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         return state.getCollisionShape(level, pos).isEmpty() && state.getFluidState().isEmpty();
+    }
+
+    /**
+     * The tunnel's section a membrane laid at {@code start} across {@code through} would fill ({@link Membrane#section}),
+     * each cell {@code {x, y, z}}; null where it would be the open's sheet instead (that cell not free, or no tunnel).
+     */
+    public static List<int[]> section(ServerLevel level, BlockPos start, Direction through) {
+        Direction aside = through.getClockWise();
+        return Membrane.section(start.getX(), start.getY(), start.getZ(), aside.getStepX(), aside.getStepZ(),
+                (x, y, z) -> free(level, new BlockPos(x, y, z)));
     }
 
     private static int lay(CommandContext<CommandSourceStack> ctx, int look, Long asked) throws CommandSyntaxException {
@@ -226,32 +236,10 @@ public final class Membranes {
         }
         // The tunnel's section: the free cells joined to that one in its plane; running out of the window, the open.
         Set<BlockPos> section = new HashSet<>();
-        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
-        boolean open = !free(level, start);
-        if (!open) {
-            section.add(start);
-            queue.add(start);
-        }
-        while (!queue.isEmpty() && !open) {
-            BlockPos at = queue.poll();
-            for (Direction d : new Direction[] {aside, aside.getOpposite(), Direction.UP, Direction.DOWN}) {
-                BlockPos next = at.relative(d);
-                if (!free(level, next) || section.contains(next)) {
-                    continue;
-                }
-                int across = (next.getX() - start.getX()) * aside.getStepX()
-                        + (next.getZ() - start.getZ()) * aside.getStepZ();
-                int up = next.getY() - start.getY();
-                if (Math.abs(across) > ASIDE || up < -BELOW || up > ABOVE) {
-                    open = true;
-                    break;
-                }
-                section.add(next);
-                queue.add(next);
-            }
-        }
-        if (open) { // a sheet two wide and three high
-            section.clear();
+        List<int[]> cells = section(level, start, through);
+        if (cells != null) {
+            cells.forEach(c -> section.add(new BlockPos(c[0], c[1], c[2])));
+        } else { // a sheet two wide and three high
             for (int x = 0; x < 2; x++) {
                 for (int y = 0; y < 3; y++) {
                     BlockPos at = start.relative(aside, x).above(y);
