@@ -1257,9 +1257,10 @@ public final class NestHold {
             strokeTick = tick;
             mc.getConnection().send(new tremor.network.TremorNestStrikePayload(id(aim.known), aim.nest.cave, aim.nest.which, aim.tentacle,
                     (float) aim.at));
-            if (aim.tentacle == NestDrag.HEART) {
-                mc.player.resetAttackStrengthTicker(); // as a hit does: the next takes as much as the swing has come back
-            }
+            // As a hit does, and as the server counts every one of these (tremor.item.Blows#struck, the heart's own): the next
+            // takes as much as the swing has come back, and the sword shows it coming back (the owner, 2026-12-08: «при
+            // ударе щупалец не видно что меч перезарежается»).
+            mc.player.resetAttackStrengthTicker();
         }
     }
 

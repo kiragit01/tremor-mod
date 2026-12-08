@@ -77,6 +77,7 @@ public final class LairClient {
         tremor.client.render.RenderStats.stage(game, "lair knots", LairKnots::onRenderLevelStage);
         game.addListener(LairNests::onRenderLevelStage); // the caves' main nests
         game.addListener(LairNests::onPlayerTickPost); // their clumps keep the player off
+        game.addListener(LairNests::onRightClickBlock); // shears cutting a strand are not followed by the other hand
         // A main nest's strand takes a player as a film: their body drawn in it, moved along it, its camera, the strikes.
         game.addListener(NestHold::onRenderPlayerPre);
         game.addListener(NestHold::onRenderPlayerPost);

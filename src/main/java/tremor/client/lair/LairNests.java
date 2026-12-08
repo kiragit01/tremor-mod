@@ -293,9 +293,7 @@ public final class LairNests {
         }
         NestStrand.Way old = nest.way;
         Strand was = nest.strand;
-        double tip = nest.phase == MainNest.OUT && nest.legs.length >= MainNest.LEG
-                ? Math.max(0, nest.tip + nest.rate * MainNest.crept(nest.seed, nest.told, now, MainNest.feels(nest.legs[nest.legs.length - 1] / 100.0)))
-                : Math.max(0, nest.tip + nest.rate * Math.max(0, now - nest.told));
+        double tip = tipNow(nest, now);
         nest.way = way(known, nests, nest, nest.legs, true);
         nest.strand = nest.way == null || nest.way.size() < 2 ? null
                 : new Strand(nest.way.ink(tremor.core.math.SeedMix.of(nest.seed, 0x1C4)));
@@ -609,6 +607,42 @@ public final class LairNests {
         return n;
     }
 
+    /** Its strand's tip as this client has it now: where it was told, on as it goes since (blocks of way). */
+    private static double tipNow(Nest nest, double now) {
+        return nest.phase == MainNest.OUT && nest.legs.length >= MainNest.LEG
+                ? Math.max(0, nest.tip + nest.rate * MainNest.crept(nest.seed, nest.told, now,
+                MainNest.feels(nest.legs[nest.legs.length - 1] / 100.0)))
+                : Math.max(0, nest.tip + nest.rate * Math.max(0, now - nest.told));
+    }
+
+    /**
+     * Shears on a face a strand lies on cut it ({@code tremor.lair.MainNests#cut}, the server's): the click is theirs here
+     * as well, so that the other hand is not used after them as after shears that did nothing (a torch put down). The
+     * owner, 2026-12-08: «при срезки щупалец с пола также прожимается и слот в левой руке, типа факела на пол ставятся
+     * хотя я просто режу лозу». The server is told of the click as ever.
+     */
+    static void onRightClickBlock(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        if (!event.getLevel().isClientSide() || event.getFace() == null || event.getEntity().isSpectator()
+                || !event.getItemStack().is(net.neoforged.neoforge.common.Tags.Items.TOOLS_SHEAR)) {
+            return;
+        }
+        BlockPos pos = event.getPos();
+        double now = event.getLevel().getGameTime();
+        for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
+            Nest[] nests = NESTS.get(known);
+            for (int i = 0; nests != null && i < nests.length; i++) {
+                Nest nest = nests[i];
+                if (nest != null && nest.way != null && nest.strand != null && nest.phase != MainNest.REST
+                        && nest.phase != MainNest.HOLD && !Double.isNaN(nest.way.on(pos.getX() - known.x, pos.getY() - known.y,
+                        pos.getZ() - known.z, event.getFace().ordinal(), tipNow(nest, now)))) {
+                    event.setCanceled(true);
+                    event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+                    return;
+                }
+            }
+        }
+    }
+
     /**
      * The strand out of the nest as it is now (its tip where it was told, on as it goes since; under the feet of a player
      * it holds, flat on the face there), and its part cut off dying away. Quads.
@@ -618,10 +652,7 @@ public final class LairNests {
         int n = 0;
         if (nest.strand != null && nest.phase != MainNest.REST) {
             double tip = nest.phase == MainNest.HOLD && nest.drag != null ? NestHold.flatTip(nest, now) // its end lifted off
-                    : nest.phase == MainNest.OUT && nest.legs.length >= MainNest.LEG
-                    ? Math.max(0, nest.tip + nest.rate * MainNest.crept(nest.seed, nest.told, now,
-                    MainNest.feels(nest.legs[nest.legs.length - 1] / 100.0)))
-                    : Math.max(0, nest.tip + nest.rate * Math.max(0, now - nest.told));
+                    : tipNow(nest, now);
             n += texels(out, level, known, nest.strand, Double.NEGATIVE_INFINITY, tip, cam, sprite, pos);
         }
         if (nest.shed != null) { // laid anew over changed ground: its old part past where the ways part withers as a cut one
