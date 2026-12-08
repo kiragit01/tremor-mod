@@ -59,16 +59,11 @@ public final class MainNest {
 
     /**
      * A sneaking player's steps and landings make no sound to the mod's hearing; a nest hears them only this near its
-     * middle (blocks), calm, and out to this far at its full anger. The owner, 2026-12-05, on the lead's «a calm nest
-     * does not hear a sneaking player beyond a couple of blocks, an angry one hears as now; then nobody runs past, but
-     * one can go quietly round the edge»: «делай так».
+     * middle (blocks), however angry: up against its petals or a block or so off them. The owner, 2026-12-08 (an angry
+     * one heard them out to 7): «гнездо не будет хватать когда чел близко к гнезду просто так без звука, только если он
+     * решил прям упереться вплотную или условно расстояние в блок».
      */
-    public static final double SNEAK_CALM = 2, SNEAK_ANGRY = 7;
-
-    /** How near its middle a nest {@code anger} angry (0..1) hears a sneaking player's step (blocks). */
-    public static double sneakHeard(double anger) {
-        return SNEAK_CALM + (SNEAK_ANGRY - SNEAK_CALM) * Math.max(0, Math.min(1, anger));
-    }
+    public static final double SNEAK = 2.5;
     /** It is this long at most (blocks of way from the nest), and is sent on to so many sounds at most before it is back. */
     public static final double LONGEST = 20;
     public static final int LEGS = 12;

@@ -257,6 +257,7 @@ public final class WorldLairs {
 
     public static void register(IEventBus game) {
         game.addListener(WorldLairs::onServerTick);
+        game.addListener(WorldLairs::onFinalizeSpawn);
         // The whole tick, from the first thing in it to the last ({@code worldlair cost}): vanilla's own count of a
         // tick (tick query) ends before ServerTickEvent.Post, so it never sees the lairs.
         game.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, ServerTickEvent.Pre.class,
@@ -3499,6 +3500,28 @@ public final class WorldLairs {
             }
         }
         return false;
+    }
+
+    /**
+     * No mob of the game's own comes to be in a lair ({@link #inLair}) by the world's spawning, a spawner or a zombie's
+     * call for help: the owner, 2026-12-08: «в логове пусть мобы не будут спавниться, это вообще пиздец когда уже обычные
+     * мобы мешают». The mod's own creatures and what a player summons, breeds or hatches come as ever. Main thread only:
+     * the spawns of a chunk being generated are let be.
+     */
+    private static void onFinalizeSpawn(net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || event.getSpawnType() == null
+                || Tremor.MODID.equals(net.minecraft.world.entity.EntityType.getKey(event.getEntity().getType()).getNamespace())) {
+            return;
+        }
+        switch (event.getSpawnType()) {
+            case NATURAL, SPAWNER, TRIAL_SPAWNER, STRUCTURE, PATROL, REINFORCEMENT, JOCKEY -> {
+                if (inLair(level, event.getX(), event.getY(), event.getZ())) {
+                    event.setSpawnCancelled(true);
+                }
+            }
+            default -> {
+            }
+        }
     }
 
     /** How far round a raiding lair's box the other tremors yield (blocks across). */

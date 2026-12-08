@@ -71,6 +71,12 @@ public final class MainNests {
     /** Cut, it hears nothing for this long (ticks): the vine it gave falling by it sends it out no more. */
     static final int CUT_DEAF = 60;
     /**
+     * Having let one go, it hears nothing and takes them with no strand for this long (ticks), counted from when they
+     * are up; was {@link #CUT_DEAF}. The owner, 2026-12-08: «чуть больше давать промежуток времени после отпускания
+     * игрока».
+     */
+    static final int FREE_DEAF = 200;
+    /**
      * A nest's anger (0 calm .. 1): each sound it hears adds {@link #ANGER_SOUND} (twice as much for a sound twice as
      * loud as it hears, at most), a player getting free of it {@link #ANGER_FREE}, a strand of it cut
      * {@link #ANGER_CUT}; after {@link #QUIET} ticks without any it falls by {@link #CALMS} a tick (from full to calm in
@@ -146,6 +152,8 @@ public final class MainNests {
         double backRate = MainNest.BACK_SPEED;
         /** Kept on its nest's first alone: when it last heard a sound of each player (who it has noticed). */
         final java.util.Map<UUID, Long> noticed = new java.util.HashMap<>();
+        /** Kept on its nest's first alone: till when each player it let go of is not taken again ({@link #FREE_DEAF}). */
+        final java.util.Map<UUID, Long> spared = new java.util.HashMap<>();
         /** Kept on its nest's first alone: stunned by a resonance arrow till then, its last stun's start (Long.MIN_VALUE: none). */
         long stunUntil = Long.MIN_VALUE, stunAt = Long.MIN_VALUE;
         /** Kept on its nest's first alone: flinching till then, its tulip held open, the one it held just cut free ({@link #flinch}). */
@@ -1426,9 +1434,9 @@ public final class MainNests {
             }
             double heard = tremor.core.hearing.Hearing.perceived(view, source, ear, vibration.loudness(),
                     vibration.footing(), vibration.foliage(view), params);
-            double sneak = Double.NaN, reach = MainNest.sneakHeard(anger(first, now));
+            double sneak = Double.NaN, reach = MainNest.SNEAK;
             if (!(vibration.loudness() > 0) && vibration.note() != null && vibration.note().contains("sneaking")) {
-                // Silent to the hearing: heard only near its middle, the nearer the calmer it is (MainNest#sneakHeard).
+                // Silent to the hearing: heard only right by it (MainNest#SNEAK).
                 sneak = source.distance(new tremor.core.math.Vec3(ear.x(), lair.y + first.at[1], ear.z()));
                 if (sneak > reach) {
                     continue;
@@ -1552,7 +1560,8 @@ public final class MainNests {
             double up = player.getY() - y;
             if (!player.isSpectator() && !player.isCreative()
                     && Math.hypot(player.getX() - x, player.getZ() - z) < GRAB + GRAB_ANGRY * anger
-                    && up < GRAB_UP + GRAB_UP_ANGRY * anger && up > -GRAB_DOWN && !taken(live, player)) {
+                    && up < GRAB_UP + GRAB_UP_ANGRY * anger && up > -GRAB_DOWN && !taken(live, player)
+                    && now >= nest.first.spared.getOrDefault(player.getUUID(), Long.MIN_VALUE)) {
                 if (closing(live)) {
                     clings(level, lair, nest, player, now);
                 } else {
@@ -1768,7 +1777,8 @@ public final class MainNests {
             tremor.awakening.Root.grip(player, false);
             nest.held = null;
             nest.tip = 0;
-            nest.first.deafUntil = now + CUT_DEAF; // let them get up and away before it hears them again
+            nest.first.deafUntil = now + FREE_DEAF; // let them get up and away before it hears them again
+            nest.first.spared.put(player.getUUID(), now + FREE_DEAF); // nor takes them with a strand already out
             phase(level, lair, nest, MainNest.BACK, now);
             Tremor.LOGGER.info("Lair #{}: {} is free of cave {}'s main nest, {} ticks after they were hung", lair.id,
                     player.getGameProfile().getName(), nest.cave + 1, nest.freeAt - nest.holdAt - d.hang());
