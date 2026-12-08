@@ -9,17 +9,17 @@ package tremor.core.shape;
  */
 public final class SwallowRing {
     /**
-     * The band's outer rim lies this far inside the edge (blocks) and its inner rim this far; each is pushed out or in
-     * by a slow noise along the ring (over this many texels) up to half this much either way, and frayed inward by each
-     * texel's own chance up to this much.
+     * The band's outer rim lies this far inside the edge (blocks), pushed out or in by a slow noise along the ring (over
+     * this many texels) up to half this much either way; the band is this wide and up to this much wider by another
+     * slow noise, so it never breaks; each rim is frayed by each texel's own chance up to this much.
      */
-    static final double OUTER = 0.1, INNER = 1.0, WAVER = 0.5, WAVER_SCALE = 0.05, GRAIN = 0.15;
+    static final double OUTER = 0.15, WAVER = 0.8, WAVER_SCALE = 0.05, WIDTH = 0.6, WIDTH_MORE = 0.6, GRAIN = 0.25;
     /** It runs all round in this long (s) from where it starts, both ways; each texel up to this much later by chance. */
     static final double SWEEP = 0.8, JITTER = 0.1;
     /** The latest a texel comes (s): the drawing back has the whole span. */
     public static final double LAST = SWEEP + JITTER;
     /** The band reaches no farther out than the edge plus this, nor farther in than the edge less this (blocks). */
-    public static final double OUT_MOST = -OUTER + WAVER / 2, IN_MOST = INNER + WAVER / 2;
+    public static final double OUT_MOST = -OUTER + WAVER / 2, IN_MOST = OUTER + WAVER / 2 + WIDTH + WIDTH_MORE;
 
     private SwallowRing() {
     }
@@ -30,9 +30,9 @@ public final class SwallowRing {
      */
     public static double time(int tx, int tz, double cx, double cz, double edge) {
         double x = (tx + 0.5) / 16, z = (tz + 0.5) / 16, d = Math.hypot(x - cx, z - cz);
-        double out = edge - OUTER + WAVER * (SwallowStain.noise(tx * WAVER_SCALE, 0, tz * WAVER_SCALE, 41) - 0.5)
-                - GRAIN * SwallowStain.unit(tx, 0, tz, 42);
-        double in = edge - INNER + WAVER * (SwallowStain.noise(tx * WAVER_SCALE, 0, tz * WAVER_SCALE, 43) - 0.5)
+        double rim = edge - OUTER + WAVER * (SwallowStain.noise(tx * WAVER_SCALE, 0, tz * WAVER_SCALE, 41) - 0.5);
+        double out = rim - GRAIN * SwallowStain.unit(tx, 0, tz, 42);
+        double in = rim - WIDTH - WIDTH_MORE * SwallowStain.noise(tx * WAVER_SCALE, 0, tz * WAVER_SCALE, 43)
                 + GRAIN * SwallowStain.unit(tx, 0, tz, 44);
         if (d > out || d < in) {
             return Double.POSITIVE_INFINITY;

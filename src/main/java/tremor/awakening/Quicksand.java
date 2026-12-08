@@ -77,6 +77,8 @@ public final class Quicksand {
     static final double MARGIN = 0.5;
     /** ...and then spreads this much more by the end of the pull, once the player is held. */
     static final double SPREAD = 1.5;
+    /** A swallow's mud gives way this far (blocks) round its player, ahead of a walker by more than a tick or two. */
+    static final double PATCH = 2;
     /** A player has got out once on firm ground at least this far (blocks) from where they stepped in. */
     static final double MOVED = 0.4;
     /** Of the columns within the radius around where it lies in wait, at least this share must be able to turn. */
@@ -293,8 +295,17 @@ public final class Quicksand {
         int r = (int) Math.ceil(radius) + 1;
         int cx = Mth.floor(center.x());
         int cz = Mth.floor(center.z());
-        for (int z = cz - r; z <= cz + r; z++) {
-            for (int x = cx - r; x <= cx + r; x++) {
+        int x0 = cx - r, x1 = cx + r, z0 = cz - r, z1 = cz + r;
+        if (loose) {
+            // A swallow's only round its player, as deep as its pit there: the rest would look the same, and every
+            // block of mud is drawn anew each frame (the whole of one 12 blocks wide cost some 4 ms a frame).
+            x0 = Math.max(x0, Mth.floor(player.getX() - PATCH));
+            x1 = Math.min(x1, Mth.floor(player.getX() + PATCH));
+            z0 = Math.max(z0, Mth.floor(player.getZ() - PATCH));
+            z1 = Math.min(z1, Mth.floor(player.getZ() + PATCH));
+        }
+        for (int z = z0; z <= z1; z++) {
+            for (int x = x0; x <= x1; x++) {
                 double depth = depth(Math.hypot(x + 0.5 - center.x(), z + 0.5 - center.z()), radius, deepest);
                 if (held && body.minX < x + 1 && body.maxX > x && body.minZ < z + 1 && body.maxZ > z) {
                     depth = Math.min(MAX_DEPTH, EDGE_DEPTH + deepest);
