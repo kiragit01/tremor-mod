@@ -902,10 +902,10 @@ public final class TremorRuntime {
         long now = level.getGameTime();
         entity.tickMass(now); // a hill growing or shrinking goes on doing so, the shape sent with the next sync
         beginPass();
-        int depth = entity.params().maxDiveDepth();
+        int depth = diveDepth(entity);
         if (depth != graph.maxDiveDepth() || TremorConfig.COMMON.minGroundWidth.get() != graph.minWidth()
                 || TremorConfig.COMMON.cavesOnly(level) != graph.cavesOnly()) {
-            rebuildGraph(depth); // config reload
+            rebuildGraph(depth); // config reload, or its growth level changed how deep it dives
         }
         followTerrain();
 
@@ -1138,12 +1138,23 @@ public final class TremorRuntime {
         if (!shape.equals(sentShape)) {
             sendShape(entity);
         }
-        int depth = entity.params().maxDiveDepth();
+        int depth = diveDepth(entity);
         if (depth != graph.maxDiveDepth()) {
             rebuildGraph(depth);
         } else if (entity.params().diveCost() != diveCostBefore) {
             requestReplan();
         }
+    }
+
+    /**
+     * How deep it dives now (blocks): its {@code maxDiveDepth}, grown by its level ({@link
+     * tremor.core.behavior.Growth#diveDepth}: two at first, the config's four at level 3); as configured with the
+     * growth off. Deeper than that it eats its way to a sound ({@link Gnaw}).
+     */
+    private int diveDepth(TremorEntity entity) {
+        int depth = entity.params().maxDiveDepth();
+        return GrowthLevels.on() ? tremor.core.behavior.Growth.diveDepth(depth, mind(entity).growth(),
+                SurfaceGraph.MAX_DIVE_DEPTH) : depth;
     }
 
     /** New dive depth: a new graph over the same cache, and a new route through it. */

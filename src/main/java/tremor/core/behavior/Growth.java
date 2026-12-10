@@ -166,6 +166,16 @@ public final class Growth {
     static final double[] BUILD_SPEED = {1, 1.15, 1.3, 1.5, 1.75};
     /** ...and it gnaws through a wall in this much of the time: the wait before it starts, and every block. */
     static final double[] GNAW = {1, 0.9, 0.8, 0.65, 0.5};
+    /**
+     * It dives straight through this much rock at most (blocks; the owner, 2026-12-10: «с первого уровня тварь сможет
+     * нырять только на 2 блока вглубь, в остальных ситуациях если она слышит звук она до него копается если нет
+     * маршрута. ну и дальше от уровня её способность нырять тоже растет»): deeper, it eats its way ({@code Gnaw}). The
+     * one row whose level 0 is not today's ({@link #DIVE_TODAY}): his first level is the start, and nothing dives
+     * deeper earlier than later. With the growth off it dives as the config says.
+     */
+    static final int[] DIVE = {2, 2, 3, 4, 5};
+    /** {@code movement.maxDiveDepth} by default (blocks): what {@link #DIVE} is the share of. */
+    static final int DIVE_TODAY = 4;
 
     private Growth() {
     }
@@ -351,6 +361,14 @@ public final class Growth {
     /** The wait before it gnaws, or the time a block takes, {@code ticks} today, at {@code level}. */
     public static long gnawTicks(long ticks, int level) {
         return Math.max(1, Math.round(ticks * GNAW[capped(level, false)]));
+    }
+
+    /**
+     * How deep it dives at {@code level} (blocks), {@code depth} the config's ({@code movement.maxDiveDepth}): the
+     * table's share of it ({@link #DIVE}), at most {@code most} (what its graph can hold).
+     */
+    public static int diveDepth(int depth, int level, int most) {
+        return Math.min(most, (int) Math.round(depth * (double) DIVE[capped(level, false)] / DIVE_TODAY));
     }
 
     /** {@code row[level] / row[0]}: what the level makes of a value of the config. */

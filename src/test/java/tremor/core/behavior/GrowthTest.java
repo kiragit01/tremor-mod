@@ -105,6 +105,20 @@ class GrowthTest {
     }
 
     @Test
+    void itDivesTwoBlocksAtFirstTheConfigsFourAtLevelThreeAndATunedOneByTheSameShare() {
+        int[] dive = {2, 2, 3, 4, 5}, tuned = {4, 4, 6, 8, 10};
+        for (int l = 0; l <= Growth.MAX; l++) {
+            assertEquals(dive[l], Growth.diveDepth(4, l, 31), "the default config at level " + l);
+            assertEquals(tuned[l], Growth.diveDepth(8, l, 31), "a config of 8 at level " + l);
+            assertEquals(0, Growth.diveDepth(0, l, 31), "no dives configured: none grown either");
+        }
+        assertEquals(20, Growth.diveDepth(16, 4, 31), "the config's most, grown");
+        assertEquals(15, Growth.diveDepth(16, 4, 15), "never past what its graph holds");
+        assertEquals(2, Growth.diveDepth(4, -3, 31));
+        assertEquals(5, Growth.diveDepth(4, 9, 31));
+    }
+
+    @Test
     void itSwallowsFromLevelThreeAndAWalkerGetsOutASneakerDoesNot() {
         double[] radius = {0, 0, 0, 8, 12};
         for (int l = 0; l <= Growth.MAX; l++) {
