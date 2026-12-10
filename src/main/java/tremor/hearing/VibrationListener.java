@@ -350,7 +350,8 @@ public final class VibrationListener {
         }
         AwakeningManager.vibration(level, vibration, player);
         HollowLevels.vibration(level, vibration, player);
-        tremor.entity.StalactiteCrawlers.vibration(level, vibration);
+        tremor.entity.StalactiteCrawlers.vibration(level, vibration,
+                player instanceof net.minecraft.server.level.ServerPlayer p ? p : null);
         tremor.lair.WorldLairs.vibration(level, vibration,
                 player instanceof net.minecraft.server.level.ServerPlayer p ? p : null);
         tremor.entity.Listeners.vibration(level, vibration,

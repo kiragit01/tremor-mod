@@ -936,8 +936,8 @@ public final class TremorCommands {
                 runtime.isPaused() ? " (paused: its chunk is not loaded)" : ""));
         text.append(String.format(Locale.ROOT, "\nAnger %.1f of %.0f; last heard: %s", entity.anger(),
                 TremorEntity.MAX_ANGER, heard(entity.lastHeard(), source.getLevel().getGameTime())));
-        text.append(String.format(Locale.ROOT, "\nGrowth level %d, reach %.2f blocks", runtime.growth(),
-                runtime.reach()));
+        text.append(String.format(Locale.ROOT, "\nGrowth level %d, reach %.2f blocks, dives %d blocks deep",
+                runtime.growth(), runtime.reach(), runtime.graph().maxDiveDepth()));
         text.append("\nBehaviour: ").append(runtime.behavior()).append(entity.aiEnabled() ? "" : " (ai off)");
         if (entity.natural()) {
             DespawnClock clock = entity.despawnClock();

@@ -95,9 +95,34 @@ public final class AwakeningManager {
         final List<Awakening> awakenings = new ArrayList<>();
         /** The player whose vibration each entity heard last, by its instance. */
         final Map<Integer, UUID> lastHeard = new HashMap<>();
+        /** The swallows' circles still open. */
+        final List<Circle> circles = new ArrayList<>();
 
         LevelState(ServerLevel level) {
             this.level = level;
+        }
+    }
+
+    /**
+     * A swallow's circle while it is open: whoever steps into it is taken by it too, their own time from then
+     * ({@link #catchMore}); it closes once nobody in it has been pulled for a moment
+     * ({@link tremor.core.behavior.Growth#swallowOpen}).
+     */
+    private static final class Circle {
+        final Quicksand quicksand;
+        final Vec3 center;
+        final double radius;
+        /** Its entity's instance, and the growth level it swallowed at. */
+        final int entity, growth;
+        /** Game time nobody in it was pulled any more, or -1 while somebody is. */
+        long emptySince = -1;
+
+        Circle(Quicksand quicksand, Vec3 center, double radius, int entity, int growth) {
+            this.quicksand = quicksand;
+            this.center = center;
+            this.radius = radius;
+            this.entity = entity;
+            this.growth = growth;
         }
     }
 
@@ -695,16 +720,24 @@ public final class AwakeningManager {
     }
 
     /**
-     * A grown entity swallows round it ({@code tremor.entity.TremorMind#swallow}): as an ambush sprung at {@code center},
-     * {@code radius} wide, but its mud does not hold a walker ({@link Quicksand#loose}) and the {@code targets} may walk
-     * out of it for {@code escapeSeconds}; one still in it then is held and taken as by an ambush. Returns how many
-     * started.
+     * A grown entity swallows round it ({@code tremor.entity.TremorMind#swallow}) at its {@code growth} level: as an
+     * ambush sprung at {@code center}, {@code radius} wide, but its mud does not hold a walker ({@link Quicksand#loose})
+     * and the {@code targets} may walk out of it for {@code escapeSeconds}; one still in it then is held and taken as by
+     * an ambush. Its circle opens, its band round it, with nobody in it too: whoever steps in while it is open is taken
+     * as well ({@link #catchMore}). Returns how many it took now.
      */
     public static int swallow(ServerLevel level, TremorRuntime runtime, Vec3 center, double radius,
-                              double escapeSeconds, List<ServerPlayer> targets) {
+                              double escapeSeconds, int growth, List<ServerPlayer> targets) {
+        TremorEntity entity = runtime.entity();
+        if (HollowDimension.is(level) || entity == null || entity.absorbed()) {
+            return 0;
+        }
         Quicksand quicksand = new Quicksand(level, center, radius);
         quicksand.loose = true;
         quicksand.escapeSeconds = escapeSeconds;
+        quicksand.open = true;
+        quicksand.ring(level.getGameTime());
+        state(level, true).circles.add(new Circle(quicksand, center, radius, entity.instance(), growth));
         return ambush(level, runtime, quicksand, center, radius, targets);
     }
 
@@ -767,6 +800,47 @@ public final class AwakeningManager {
                     startAmbush(level, player, awakening.center, awakening.radius, awakening.entity,
                             awakening.quicksand);
                 }
+            }
+        }
+        catchInCircles(level);
+    }
+
+    /**
+     * A swallow's circle stays open while somebody in it is pulled, and a moment after nobody is (from the start, if
+     * nobody was in it): whoever steps in meanwhile is taken by it too, their own time from then, and its entity goes
+     * with them, lying low; then it closes, its band drawing back.
+     */
+    private static void catchInCircles(ServerLevel level) {
+        LevelState state = state(level, false);
+        if (state == null || state.circles.isEmpty()) {
+            return;
+        }
+        long now = level.getGameTime();
+        for (java.util.Iterator<Circle> it = state.circles.iterator(); it.hasNext(); ) {
+            Circle circle = it.next();
+            TremorRuntime runtime = TremorManager.byInstance(level, circle.entity);
+            boolean there = runtime != null && runtime.entity() != null && !runtime.entity().leaving();
+            boolean took = false;
+            for (ServerPlayer player : there ? level.players() : List.<ServerPlayer>of()) {
+                if (takeable(player) && Ambush.steppedIn(circle.center, new Vec3(player.getX(), player.getY(),
+                        player.getZ()), circle.radius)) {
+                    startAmbush(level, player, circle.center, circle.radius, circle.entity, circle.quicksand);
+                    runtime.absorbLow();
+                    took = true;
+                    Tremor.LOGGER.info("Tremor #{}'s swallow takes {}, who stepped into it",
+                            circle.entity, player.getGameProfile().getName());
+                }
+            }
+            if (took || circle.quicksand.pulls()) {
+                circle.emptySince = -1;
+            } else if (circle.emptySince < 0) {
+                circle.emptySince = now;
+            }
+            if (!there || !tremor.core.behavior.Growth.swallowOpen(circle.growth, circle.emptySince, now)) {
+                it.remove();
+                circle.quicksand.shut();
+                Tremor.LOGGER.info("Tremor #{}'s swallow closes: {}", circle.entity, there ? "nobody in it"
+                        : "it is gone");
             }
         }
     }

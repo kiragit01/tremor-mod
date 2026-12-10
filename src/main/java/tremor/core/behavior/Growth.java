@@ -142,6 +142,47 @@ public final class Growth {
     static final int[] SWALLOW_MOBS = {0, 0, 0, 3, 3};
     /** ...within this long (s); and at once on taking a mob while it is after a player. */
     static final double[] SWALLOW_WINDOW = {0, 0, 0, 600, 600};
+    /**
+     * Its circle stays open while somebody in it is pulled, and this long (s) after nobody is (or from the start, nobody
+     * in it): a player who steps in meanwhile is taken too, their own time from then (the owner, 2026-12-10: «учитывать
+     * всех игроков в круге даже если чел после случайно зашел, то там время для него сначала начинается ... а тварь
+     * если замечает что в кругу никого нет может быстрее его завершать»).
+     */
+    static final double[] SWALLOW_EMPTY = {0, 0, 0, 2, 2};
+    /**
+     * The stalactite crawlers grow by the level of the player they hear (the owner, 2026-12-07: «пусть сталактитники
+     * будут слышать дальше со временем и сразу кидать больше сталактитов, ну и может урон и пробивную способность тоже
+     * повышают»): they hear this much farther, {@code stalactites.hearingRange}...
+     */
+    static final double[] CRAWLER_EAR = {1, 1.15, 1.3, 1.5, 1.75};
+    /** ...drop this many stalactites the first time, one more every time after (as today)... */
+    static final int[] CRAWLER_FIRST = {1, 1, 2, 2, 3};
+    /** ...up to this many at once... */
+    static final int[] CRAWLER_MOST = {5, 5, 6, 6, 7};
+    /** ...strike this hard (hearts x2), {@code stalactites.damage}... */
+    static final double[] CRAWLER_DAMAGE = {6, 6, 7, 8, 9};
+    /** ...and one landing breaks this many blocks under it, and one more half the time. */
+    static final int[] CRAWLER_SMASH = {1, 1, 1, 2, 2};
+    /**
+     * The main creature grows quicker at its other skills (the owner: «с повышением фаз будет также быстрее стряхивать
+     * листву, быстрее строиться вверх, быстрее копаться до игрока»): the wait before it shakes a tree and the time the
+     * crown takes to fall, this much of today...
+     */
+    static final double[] CROWN = {1, 0.9, 0.8, 0.7, 0.6};
+    /** ...its pillar rises this many times as fast (blocks set off more often, sliding quicker)... */
+    static final double[] BUILD_SPEED = {1, 1.15, 1.3, 1.5, 1.75};
+    /** ...and it gnaws through a wall in this much of the time: the wait before it starts, and every block. */
+    static final double[] GNAW = {1, 0.9, 0.8, 0.65, 0.5};
+    /**
+     * It dives straight through this much rock at most (blocks; the owner, 2026-12-10: «с первого уровня тварь сможет
+     * нырять только на 2 блока вглубь, в остальных ситуациях если она слышит звук она до него копается если нет
+     * маршрута. ну и дальше от уровня её способность нырять тоже растет»): deeper, it eats its way ({@code Gnaw}). The
+     * one row whose level 0 is not today's ({@link #DIVE_TODAY}): his first level is the start, and nothing dives
+     * deeper earlier than later. With the growth off it dives as the config says.
+     */
+    static final int[] DIVE = {2, 2, 3, 4, 5};
+    /** {@code movement.maxDiveDepth} by default (blocks): what {@link #DIVE} is the share of. */
+    static final int DIVE_TODAY = 4;
 
     private Growth() {
     }
@@ -288,6 +329,55 @@ public final class Growth {
         return before <= 0 ? 1 : before == 1 ? DECOY_SECOND[l] : DECOY_THIRD[l];
     }
 
+    /** How far a stalactite crawler hears a player of {@code level} ({@link #CRAWLER_EAR}): {@code range} grown. */
+    public static double crawlerRange(double range, int level) {
+        return range * CRAWLER_EAR[capped(level, false)];
+    }
+
+    /** The farthest a crawler hears anyone (blocks), of {@code range}. */
+    public static double crawlerRangeMost(double range) {
+        return range * CRAWLER_EAR[MAX];
+    }
+
+    /** How many stalactites a crawler drops on its {@code attempt}-th try (from 0) after a player of {@code level}. */
+    public static int crawlerDrop(int level, int attempt) {
+        int l = capped(level, false);
+        return Math.min(CRAWLER_MOST[l], CRAWLER_FIRST[l] + Math.max(0, attempt));
+    }
+
+    /** How hard a crawler's stalactite strikes, dropped after a player of {@code level}: {@code damage} grown. */
+    public static double crawlerDamage(double damage, int level) {
+        return damage * ratio(CRAWLER_DAMAGE, level);
+    }
+
+    /** How many blocks under it a crawler's stalactite breaks at least, dropped after a player of {@code level}. */
+    public static int crawlerSmash(int level) {
+        return CRAWLER_SMASH[capped(level, false)];
+    }
+
+    /** The wait before it shakes a tree, or the time the crown takes to fall, {@code ticks} today, at {@code level}. */
+    public static int crownTicks(int ticks, int level) {
+        return (int) Math.max(1, Math.round(ticks * CROWN[capped(level, false)]));
+    }
+
+    /** How many times as fast its pillar rises at {@code level}. */
+    public static double buildSpeed(int level) {
+        return BUILD_SPEED[capped(level, false)];
+    }
+
+    /** The wait before it gnaws, or the time a block takes, {@code ticks} today, at {@code level}. */
+    public static long gnawTicks(long ticks, int level) {
+        return Math.max(1, Math.round(ticks * GNAW[capped(level, false)]));
+    }
+
+    /**
+     * How deep it dives at {@code level} (blocks), {@code depth} the config's ({@code movement.maxDiveDepth}): the
+     * table's share of it ({@link #DIVE}), at most {@code most} (what its graph can hold).
+     */
+    public static int diveDepth(int depth, int level, int most) {
+        return Math.min(most, (int) Math.round(depth * (double) DIVE[capped(level, false)] / DIVE_TODAY));
+    }
+
     /** {@code row[level] / row[0]}: what the level makes of a value of the config. */
     static double ratio(double[] row, int level) {
         return row[capped(level, false)] / row[0];
@@ -311,6 +401,14 @@ public final class Growth {
     /** How far back the mobs it took count toward a swallow at {@code level} (ticks). */
     public static long swallowWindowTicks(int level) {
         return Math.round(SWALLOW_WINDOW[capped(level, false)] * 20);
+    }
+
+    /**
+     * Whether a swallow's circle at {@code level} stays open at {@code now}, nobody in it pulled since {@code emptySince}
+     * (-1: somebody is): for {@link #SWALLOW_EMPTY} after.
+     */
+    public static boolean swallowOpen(int level, long emptySince, long now) {
+        return emptySince < 0 || now - emptySince < Math.round(SWALLOW_EMPTY[capped(level, false)] * 20);
     }
 
     /**

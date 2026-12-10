@@ -42,6 +42,11 @@ final class GnawRules {
     static final double RANGE = 6;
     /** ...and this far above or below it (as far as an Awakening reaches up)... */
     static final double HEIGHT = AwakeningRules.REACH_HEIGHT;
+    /**
+     * ...but below it as deep as this when it found no way to their sound (deeper than it dives: the owner, 2026-12-10,
+     * «если она слышит звук она до него копается если нет маршрута»)...
+     */
+    static final double DEPTH = SEEK;
     /** ...in a frenzy this far across and up: a player high over it has the ground under their feet eaten. */
     static final double FRENZY_RANGE = 12;
     static final double FRENZY_HEIGHT = 24;
@@ -120,6 +125,11 @@ final class GnawRules {
 
     static double height(boolean frenzy) {
         return frenzy ? FRENZY_HEIGHT : HEIGHT;
+    }
+
+    /** How far below its bump a prey may be (blocks): {@link #DEPTH} if it found no way to their sound ({@code cut}). */
+    static double depth(boolean cut) {
+        return cut ? DEPTH : HEIGHT;
     }
 
     /**

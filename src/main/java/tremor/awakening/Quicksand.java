@@ -77,6 +77,8 @@ public final class Quicksand {
     static final double MARGIN = 0.5;
     /** ...and then spreads this much more by the end of the pull, once the player is held. */
     static final double SPREAD = 1.5;
+    /** A swallow's mud gives way this far (blocks) round its player, ahead of a walker by more than a tick or two. */
+    static final double PATCH = 2;
     /** A player has got out once on firm ground at least this far (blocks) from where they stepped in. */
     static final double MOVED = 0.4;
     /** Of the columns within the radius around where it lies in wait, at least this share must be able to turn. */
@@ -137,9 +139,48 @@ public final class Quicksand {
     /** How long its targets may get out (s); NaN: {@code ambush.escapeSeconds}. */
     double escapeSeconds = Double.NaN;
 
+    /** A swallow's band of oil round its edge ({@link #ring}): its id (0: none), when it started, whether it draws back. */
+    private int ring;
+    private long ringStart;
+    private boolean ringBack;
+    private static int nextRing = 1;
+    /** A swallow's circle is open ({@code AwakeningManager}): its band stays until it {@link #shut}s. */
+    boolean open;
+
+    /**
+     * A swallow's: the clients within 96 blocks are told of the band of its oil just inside the edge of the mud
+     * ({@code tremor.core.shape.SwallowRing}), running round from {@code now}; it draws back as the ground comes back.
+     */
+    void ring(long now) {
+        ring = nextRing++;
+        ringStart = now;
+        tellRing(-1);
+    }
+
+    private void tellRing(long recede) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersNear(level, null, center.x(), center.y(),
+                center.z(), 96, new tremor.network.TremorSwallowRingPayload(ring, center.x(), center.y(), center.z(),
+                        (float) startRadius, ringStart, recede));
+    }
+
     /** How long its targets may get out (s). */
     double escapeSeconds() {
         return Double.isNaN(escapeSeconds) ? TremorConfig.COMMON.ambush.escapeSeconds.get() : escapeSeconds;
+    }
+
+    /** Whether somebody is still pulled in by it. */
+    boolean pulls() {
+        return victims.containsValue(Hold.PULLING);
+    }
+
+    /** A swallow's circle closes: its band draws back, and the ground comes back as nobody needs it any more. */
+    void shut() {
+        open = false;
+        if (ring != 0 && !ringBack) {
+            ringBack = true;
+            tellRing(level.getGameTime());
+        }
+        settle(false);
     }
 
     /** Whether the block at {@code pos} is mud of this quicksand. */
@@ -271,8 +312,17 @@ public final class Quicksand {
         int r = (int) Math.ceil(radius) + 1;
         int cx = Mth.floor(center.x());
         int cz = Mth.floor(center.z());
-        for (int z = cz - r; z <= cz + r; z++) {
-            for (int x = cx - r; x <= cx + r; x++) {
+        int x0 = cx - r, x1 = cx + r, z0 = cz - r, z1 = cz + r;
+        if (loose) {
+            // A swallow's only round its player, as deep as its pit there: the rest would look the same, and every
+            // block of mud is drawn anew each frame (the whole of one 12 blocks wide cost some 4 ms a frame).
+            x0 = Math.max(x0, Mth.floor(player.getX() - PATCH));
+            x1 = Math.min(x1, Mth.floor(player.getX() + PATCH));
+            z0 = Math.max(z0, Mth.floor(player.getZ() - PATCH));
+            z1 = Math.min(z1, Mth.floor(player.getZ() + PATCH));
+        }
+        for (int z = z0; z <= z1; z++) {
+            for (int x = x0; x <= x1; x++) {
                 double depth = depth(Math.hypot(x + 0.5 - center.x(), z + 0.5 - center.z()), radius, deepest);
                 if (held && body.minX < x + 1 && body.maxX > x && body.minZ < z + 1 && body.maxZ > z) {
                     depth = Math.min(MAX_DEPTH, EDGE_DEPTH + deepest);
@@ -369,6 +419,10 @@ public final class Quicksand {
     private void settle(boolean force) {
         if (victims.containsValue(Hold.PULLING)) {
             return;
+        }
+        if (ring != 0 && !ringBack && !open) {
+            ringBack = true;
+            tellRing(level.getGameTime());
         }
         List<AABB> kept = new ArrayList<>();
         for (Awakening victim : victims.keySet()) {

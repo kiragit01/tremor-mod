@@ -1,0 +1,104 @@
+# The swallow in play (proto/tremorgrowth, 2026-12-10): nothing steers the tremor (its AI on, its anger not held, no
+# goto): it is set hunting at 22 blocks and hears the player (survival) walk a few steps. A command block says
+# "devoured" while a taken mob sinks. Its log has "swallows round it" (or not), "has reached" (the peak took the
+# player first) and the ambush lines.
+# V1 level 3: six grazing animals (their AI on) between them; the player walks back out once a mob goes under.
+# V2 level 3: a cow (AI on) 12 blocks from the player rings (a resonance arrow): it goes for the cow at the top of
+#   its anger; two sheep (no AI) by the cow; the player is outside the radius of 8 (only the animals go under).
+# V3 level 4: as V2, the cow 10 blocks from the player: inside the radius of 12, the player walks back out.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=growth-swallow-play.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd execute in minecraft:overworld run tp @s 4150.5 240 4150.5
+cmd gamemode spectator
+wait 20
+waitchunks
+cmd fill 4095 226 4095 4205 245 4150 minecraft:air
+cmd fill 4095 226 4151 4205 245 4205 minecraft:air
+cmd fill 4100 226 4100 4200 230 4150 minecraft:grass_block
+cmd fill 4100 226 4151 4200 230 4200 minecraft:grass_block
+cmd kill @e[type=!player]
+cmd setblock 4150 222 4120 minecraft:repeating_command_block{Command:"execute if entity @e[tag=tremor_devoured,type=!minecraft:player] run say devoured",auto:1b}
+
+log --- V1 level 3: it hunts the player among six grazing animals
+cmd tremor growth @s set 3
+cmd gamemode survival
+cmd tp @s 4150.5 231 4144.5 0 25
+cmd summon minecraft:cow 4148.5 231 4150.5
+cmd summon minecraft:sheep 4153.5 231 4151.5
+cmd summon minecraft:cow 4150.5 231 4154.5
+cmd summon minecraft:sheep 4146.5 231 4156.5
+cmd summon minecraft:cow 4154.5 231 4157.5
+cmd summon minecraft:sheep 4150.5 231 4159.5
+cmd tremor spawn 4150 230 4167
+wait 20
+cmd tremor stage hunting
+hold forward 10
+hold back 10
+hold forward 10
+hold back 10
+cmd tremor info
+waitfor 300 devoured
+cmd tremor info
+hold back 60
+cmd tremor info
+wait 40
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd kill @e[type=!player]
+wait 60
+
+log --- V2 level 3: a cow 12 blocks from the player rings
+cmd tp @s 4150.5 231 4138.5 0 25
+cmd summon minecraft:cow 4150.5 231 4150.5
+cmd summon minecraft:sheep 4146.5 231 4153.5 {NoAI:1b}
+cmd summon minecraft:sheep 4154.5 231 4152.5 {NoAI:1b}
+cmd tremor spawn 4150 230 4167
+wait 20
+cmd tremor stage hunting
+hold forward 10
+hold back 10
+cmd tremor info
+cmd summon minecraft:arrow 4150.5 233.6 4150.5 {Tags:["tremor_resonance"],Motion:[0.0,-1.5,0.0]}
+waitfor 300 devoured
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd kill @e[type=!player]
+wait 60
+
+log --- V3 level 4: a cow 10 blocks from the player rings
+cmd tremor growth @s set 4
+cmd tp @s 4150.5 231 4140.5 0 25
+cmd summon minecraft:cow 4150.5 231 4150.5
+cmd summon minecraft:sheep 4146.5 231 4153.5 {NoAI:1b}
+cmd summon minecraft:sheep 4154.5 231 4152.5 {NoAI:1b}
+cmd tremor spawn 4150 230 4167
+wait 20
+cmd tremor stage hunting
+hold forward 10
+hold back 10
+cmd tremor info
+cmd summon minecraft:arrow 4150.5 233.6 4150.5 {Tags:["tremor_resonance"],Motion:[0.0,-1.5,0.0]}
+waitfor 300 devoured
+cmd tremor info
+hold back 60
+cmd tremor info
+wait 40
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd kill @e[type=!player]
+cmd setblock 4150 222 4120 minecraft:air
+cmd tremor growth @s days
+cmd gamemode creative
+quit

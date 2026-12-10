@@ -81,6 +81,44 @@ class GrowthTest {
     }
 
     @Test
+    void theCrawlersAndItsOtherSkillsGrowByTheTable() {
+        double[] ear = {24, 27.6, 31.2, 36, 42}, hit = {6, 6, 7, 8, 9};
+        int[] first = {1, 1, 2, 2, 3}, most = {5, 5, 6, 6, 7}, smash = {1, 1, 1, 2, 2};
+        int[] crown = {80, 72, 64, 56, 48};
+        long[] gnaw = {40, 36, 32, 26, 20};
+        for (int l = 0; l <= Growth.MAX; l++) {
+            assertEquals(ear[l], Growth.crawlerRange(24, l), 1e-9);
+            assertEquals(hit[l], Growth.crawlerDamage(6, l), 1e-9);
+            assertEquals(first[l], Growth.crawlerDrop(l, 0), "the first drop at level " + l);
+            assertEquals(Math.min(most[l], first[l] + 2), Growth.crawlerDrop(l, 2), "one more each time");
+            assertEquals(most[l], Growth.crawlerDrop(l, 20), "at most");
+            assertEquals(smash[l], Growth.crawlerSmash(l));
+            assertEquals(crown[l], Growth.crownTicks(80, l));
+            assertEquals(gnaw[l], Growth.gnawTicks(40, l));
+        }
+        assertEquals(42, Growth.crawlerRangeMost(24), 1e-9);
+        assertEquals(1.75, Growth.buildSpeed(4), 1e-9);
+        assertEquals(1, Growth.buildSpeed(0), 1e-9);
+        for (int a = 0; a < 8; a++) {
+            assertEquals(Math.min(5, a + 1), Growth.crawlerDrop(0, a), "level 0 drops as today");
+        }
+    }
+
+    @Test
+    void itDivesTwoBlocksAtFirstTheConfigsFourAtLevelThreeAndATunedOneByTheSameShare() {
+        int[] dive = {2, 2, 3, 4, 5}, tuned = {4, 4, 6, 8, 10};
+        for (int l = 0; l <= Growth.MAX; l++) {
+            assertEquals(dive[l], Growth.diveDepth(4, l, 31), "the default config at level " + l);
+            assertEquals(tuned[l], Growth.diveDepth(8, l, 31), "a config of 8 at level " + l);
+            assertEquals(0, Growth.diveDepth(0, l, 31), "no dives configured: none grown either");
+        }
+        assertEquals(20, Growth.diveDepth(16, 4, 31), "the config's most, grown");
+        assertEquals(15, Growth.diveDepth(16, 4, 15), "never past what its graph holds");
+        assertEquals(2, Growth.diveDepth(4, -3, 31));
+        assertEquals(5, Growth.diveDepth(4, 9, 31));
+    }
+
+    @Test
     void itSwallowsFromLevelThreeAndAWalkerGetsOutASneakerDoesNot() {
         double[] radius = {0, 0, 0, 8, 12};
         for (int l = 0; l <= Growth.MAX; l++) {
@@ -95,6 +133,20 @@ class GrowthTest {
             double walker = Growth.swallowSeconds(l) - mud / 4.3, sneaker = Growth.swallowSeconds(l) - mud / 1.3;
             assertTrue(walker > 1, "a walker from the middle has a second to spare at level " + l + ": " + walker);
             assertTrue(sneaker < 0, "a sneaker from the middle does not get out at level " + l);
+        }
+    }
+
+    @Test
+    void itsCircleStaysOpenWhileSomebodyIsPulledAndTwoSecondsAfterNobodyIs() {
+        for (int l = 3; l <= Growth.MAX; l++) {
+            assertTrue(Growth.swallowOpen(l, -1, 100_000), "somebody in it: open, however long");
+            assertTrue(Growth.swallowOpen(l, 1000, 1000), "nobody in it from now: open for a moment");
+            assertTrue(Growth.swallowOpen(l, 1000, 1039), "39 ticks on: open");
+            assertTrue(!Growth.swallowOpen(l, 1000, 1040), "2 s with nobody in it: it closes at level " + l);
+        }
+        for (int l = 3; l <= Growth.MAX; l++) {
+            assertTrue(Growth.SWALLOW_EMPTY[l] < Growth.SWALLOW_SECONDS[l],
+                    "empty, it closes sooner than one taken in it may walk out, at level " + l);
         }
     }
 

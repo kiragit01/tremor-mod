@@ -551,6 +551,18 @@ public final class TremorRuntime {
         data.setDirty();
     }
 
+    /**
+     * A player stepped into its swallow's circle while it is free ({@code AwakeningManager}): it goes with them as
+     * into its ambush, lying low, with no roar ({@link #absorb}).
+     */
+    public void absorbLow() {
+        TremorEntity entity = this.entity;
+        if (entity != null && !mind(entity).absorbed()) {
+            mind(entity).lieLow();
+            absorb();
+        }
+    }
+
     /** Whether an Awakening took the entity ({@link #absorb}); false if there is none. */
     public boolean absorbed() {
         TremorEntity entity = this.entity;
@@ -902,10 +914,10 @@ public final class TremorRuntime {
         long now = level.getGameTime();
         entity.tickMass(now); // a hill growing or shrinking goes on doing so, the shape sent with the next sync
         beginPass();
-        int depth = entity.params().maxDiveDepth();
+        int depth = diveDepth(entity);
         if (depth != graph.maxDiveDepth() || TremorConfig.COMMON.minGroundWidth.get() != graph.minWidth()
                 || TremorConfig.COMMON.cavesOnly(level) != graph.cavesOnly()) {
-            rebuildGraph(depth); // config reload
+            rebuildGraph(depth); // config reload, or its growth level changed how deep it dives
         }
         followTerrain();
 
@@ -1138,12 +1150,23 @@ public final class TremorRuntime {
         if (!shape.equals(sentShape)) {
             sendShape(entity);
         }
-        int depth = entity.params().maxDiveDepth();
+        int depth = diveDepth(entity);
         if (depth != graph.maxDiveDepth()) {
             rebuildGraph(depth);
         } else if (entity.params().diveCost() != diveCostBefore) {
             requestReplan();
         }
+    }
+
+    /**
+     * How deep it dives now (blocks): its {@code maxDiveDepth}, grown by its level ({@link
+     * tremor.core.behavior.Growth#diveDepth}: two at first, the config's four at level 3); as configured with the
+     * growth off. Deeper than that it eats its way to a sound ({@link Gnaw}).
+     */
+    private int diveDepth(TremorEntity entity) {
+        int depth = entity.params().maxDiveDepth();
+        return GrowthLevels.on() ? tremor.core.behavior.Growth.diveDepth(depth, mind(entity).growth(),
+                SurfaceGraph.MAX_DIVE_DEPTH) : depth;
     }
 
     /** New dive depth: a new graph over the same cache, and a new route through it. */

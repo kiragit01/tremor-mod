@@ -31,6 +31,7 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import tremor.Tremor;
 import tremor.awakening.AwakeningManager;
 import tremor.config.TremorConfig;
+import tremor.core.behavior.Growth;
 import tremor.core.behavior.Stage;
 import tremor.core.math.Vec3;
 import tremor.core.math.VoxelPos;
@@ -243,15 +244,20 @@ public final class Gnaw {
                 settling = true; // the brain waits from here: no search leg takes it off the wall
                 runtime.dropTarget(entity);
             }
-            boolean stuck = still >= (entity.frenzy() ? FRENZY_SETTLE_TICKS : SETTLE_TICKS);
+            // Grown, it starts sooner and every block gives sooner (Growth#gnawTicks).
+            boolean stuck = still >= Growth.gnawTicks(entity.frenzy() ? FRENZY_SETTLE_TICKS : SETTLE_TICKS,
+                    runtime.growth());
             Vec3 at = entity.crawler().position();
             if (Math.hypot(player.getX() - at.x(), player.getZ() - at.z()) > GnawRules.range(entity.frenzy())) {
                 if ((stuck || still >= 5 && runtime.bodyIdle(entity)) && !approaching) {
-                    // Too far to gnaw from: first up to the wall, beside the block in the way on its side.
+                    // Too far to gnaw from: first up to the wall, beside the block in the way on its side; deep under
+                    // it (no way to their sound), over them: it digs down from there.
                     still = 0;
                     Vec3 c = VoxelPos.center(block);
                     double dx = at.x() - c.x(), dz = at.z() - c.z(), d = Math.max(1e-6, Math.hypot(dx, dz));
-                    approachTo = new Vec3(c.x() + dx / d * 1.2, c.y(), c.z() + dz / d * 1.2);
+                    approachTo = player.getY() - at.y() < -GnawRules.HEIGHT
+                            ? new Vec3(player.getX(), at.y(), player.getZ())
+                            : new Vec3(c.x() + dx / d * 1.2, c.y(), c.z() + dz / d * 1.2);
                     approachUntil = now + APPROACH_TICKS;
                     nextApproach = now;
                 }
@@ -336,8 +342,10 @@ public final class Gnaw {
         }
         Vec3 at = crawler.position();
         double up = player.getY() - at.y();
+        // No way to their sound (deeper than it dives), it digs down to them.
         return Math.hypot(player.getX() - at.x(), player.getZ() - at.z()) <= Math.max(GnawRules.SEEK,
-                GnawRules.range(frenzy)) && up <= GnawRules.height(frenzy) && up >= -GnawRules.HEIGHT ? player : null;
+                GnawRules.range(frenzy)) && up <= GnawRules.height(frenzy)
+                && up >= -GnawRules.depth(gnawing || runtime.soundCut()) ? player : null;
     }
 
     /** Where it aims at the player: their body's middle; for one higher up than a strike reaches, under their feet. */
@@ -389,8 +397,8 @@ public final class Gnaw {
                 v -> runtime.liveView().isSolid(VoxelPos.x(v), VoxelPos.y(v), VoxelPos.z(v)) && eatable(pos(v)));
         for (int i = 0; i < cells.size(); i++) {
             BlockPos p = pos(cells.get(i));
-            long need = Math.max(1, Math.round(20 * GnawRules.blockSeconds(level.getBlockState(p)
-                    .getDestroySpeed(level, p), mass, frenzy, random.nextDouble())));
+            long need = Growth.gnawTicks(Math.max(1, Math.round(20 * GnawRules.blockSeconds(level.getBlockState(p)
+                    .getDestroySpeed(level, p), mass, frenzy, random.nextDouble()))), runtime.growth());
             long from = now + (i == 0 ? 0 : Math.round(random.nextDouble() * GnawRules.LATE * need));
             bite.add(new Bitten(p, BREAKER - entity.instance() * 16 - i, from, from + need));
         }

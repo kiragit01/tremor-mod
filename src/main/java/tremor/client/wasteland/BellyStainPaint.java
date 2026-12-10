@@ -457,7 +457,7 @@ public final class BellyStainPaint {
      * below: the top of a block that has a shape (a layer, the oil's bed, a full block) with none over it, or NaN. The
      * nearest, not the highest: in a tunnel the floor the stain spreads on, not the ground over its roof.
      */
-    private static double surface(ClientLevel level, int x, int y, int z, double near, BlockPos.MutableBlockPos pos) {
+    public static double surface(ClientLevel level, int x, int y, int z, double near, BlockPos.MutableBlockPos pos) {
         double best = Double.NaN;
         boolean open = Double.isNaN(top(level, x, y + UP + 1, z, pos));
         for (int at = y + UP; at >= y - DOWN; at--) {

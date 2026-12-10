@@ -939,6 +939,11 @@ final class TremorMind {
         return entity.absorbed();
     }
 
+    /** About to be taken by its quicksand (a swallow's circle stepped into): the look of lying in wait, no roar. */
+    void lieLow() {
+        ambushLook = true;
+    }
+
     /**
      * Whether the entity listens hard: ALERT and frozen toward a sound it heard ({@link Brain#frozen}), its ring of
      * ripples running out. Vibrations meanwhile reach it {@code behavior.alertListenFactor} times louder: whoever
@@ -1187,7 +1192,8 @@ final class TremorMind {
      * if it is after a player (hunting or at the top, a player heard) or has taken {@link Growth#swallows enough} mobs
      * lately; not again for a while. Every mob within the radius goes under ({@link Devour}); each player in it who can
      * be taken sinks in the ground there, the ambush's quicksand round it ({@link AwakeningManager#swallow}), and may
-     * walk out; the entity goes with them. Returns whether it caught a player (and went with them).
+     * walk out; the entity goes with them. Its circle stays open a moment with nobody in it too (the owner, 2026-12-10):
+     * whoever steps in then is taken as well. Returns whether it caught a player (and went with them).
      */
     private boolean swallow(long now, Stage stage) {
         double radius = Growth.swallowRadius(growth);
@@ -1222,19 +1228,19 @@ final class TremorMind {
                 caught.add(player);
             }
         }
-        boolean ground = !caught.isEmpty() && tremor.awakening.Quicksand.fits(level, center, radius);
+        // Its circle opens with nobody in it too: whoever steps in while it is open is taken as well.
+        boolean ground = tremor.awakening.Quicksand.fits(level, center, radius);
         Tremor.LOGGER.info(String.format(java.util.Locale.ROOT, "Tremor #%d swallows round it at %.1f %.1f %.1f, "
                         + "level %d (%s, %d mobs eaten lately): %.0f blocks, %d more mobs, %d players%s",
                 entity.instance(), center.x(), center.y(), center.z(), growth, angry ? "after a player" : "full",
-                eaten.size(), radius, mobs, caught.size(),
-                caught.isEmpty() || ground ? "" : ", the ground here cannot give way"));
+                eaten.size(), radius, mobs, caught.size(), ground ? "" : ", the ground here cannot give way"));
         eaten.clear();
         if (!ground) {
             return false;
         }
         ambushLook = true; // before it is taken: no roar
         ambushLook = AwakeningManager.swallow(level, runtime, center, radius, Growth.swallowSeconds(growth),
-                caught) > 0;
+                growth, caught) > 0;
         return ambushLook;
     }
 
