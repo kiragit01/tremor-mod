@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.random.RandomGenerator;
+
 import org.junit.jupiter.api.Test;
 import tremor.core.math.Vec3;
 import tremor.core.shape.BumpFrame;
@@ -249,6 +251,51 @@ class GrowthTest {
         assertEquals(1.5, s, 1e-9);
         assertEquals(5 / 3.0, Growth.ease(1.6, 5 / 3.0, 0.05), 1e-9);
         assertEquals(1.5, Growth.ease(5 / 3.0, 1, 1 / 12.0), 1e-9, "back as gently");
+    }
+
+    @Test
+    void aMobsSoundDrawsItOffAPlayersAsEverAtFirstAndTwoAndAHalfTimesHarderAtTheTop() {
+        assertEquals(1, Growth.mobPick(0), 1e-12, "level 0: as now");
+        assertEquals(1 / 1.25, Growth.mobPick(1), 1e-12);
+        assertEquals(0.4, Growth.mobPick(4), 1e-12);
+        for (int level = 1; level <= Growth.MAX; level++) {
+            assertTrue(Growth.mobPick(level) < Growth.mobPick(level - 1), "the player first the more as it grows");
+        }
+        assertEquals(0.4, Growth.mobPick(9), 1e-12);
+        assertEquals(1, Growth.mobPick(-1), 1e-12);
+    }
+
+    @Test
+    void grownItStaysOnAPlayersSoundAMobsWouldDrawItOffAndAloneWithMobsGoesForThemAsLoudAsEver() {
+        BrainWorld world = new BrainWorld() {
+            @Override
+            public Vec3 wanderTarget(Vec3 from, double minDistanceToPlayer, RandomGenerator random) {
+                return null;
+            }
+
+            @Override
+            public Vec3 searchTarget(Vec3 center, double radius, RandomGenerator random) {
+                return null;
+            }
+        };
+        Vec3 at = new Vec3(0, 64, 0), player = new Vec3(0, 64, 20), mob = new Vec3(20, 64, 0);
+        for (int level : new int[] {0, 4}) {
+            Brain brain = new Brain(BehaviorParams.defaults(), 1);
+            brain.hear(player, 1, 10); // a player's steps, angering it by 10
+            brain.tick(0.05, Stage.HUNTING, at, true, world);
+            for (int tick = 0; tick < 40; tick++) {
+                brain.tick(0.05, Stage.HUNTING, at, false, world);
+            }
+            // 2 s on that weighs some 7; a mob's angering it by 8, weighed as its level says (TremorMind#heard).
+            brain.hear(mob, 2, 8 * Growth.mobPick(level));
+            brain.tick(0.05, Stage.HUNTING, at, false, world);
+            assertEquals(level == 0 ? mob : player, brain.lastHeard(), "level " + level);
+        }
+        Brain alone = new Brain(BehaviorParams.defaults(), 1);
+        alone.hear(mob, 2, 8 * Growth.mobPick(4));
+        alone.tick(0.05, Stage.HUNTING, at, true, world);
+        assertEquals(mob, alone.lastHeard(), "nobody else heard: at the top too it goes for the mob");
+        assertEquals(2, alone.lastHeardLoudness(), 1e-12, "heard as loud as ever");
     }
 
     @Test

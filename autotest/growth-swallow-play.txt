@@ -52,6 +52,7 @@ cmd tremor awaken stop
 cmd tremor despawn all
 cmd kill @e[type=!player]
 wait 60
+cmd tremor awaken stop
 
 log --- V2 level 3: a cow 12 blocks from the player rings
 cmd tp @s 4150.5 231 4138.5 0 25
@@ -75,6 +76,7 @@ cmd tremor awaken stop
 cmd tremor despawn all
 cmd kill @e[type=!player]
 wait 60
+cmd tremor awaken stop
 
 log --- V3 level 4: a cow 10 blocks from the player rings
 cmd tremor growth @s set 4

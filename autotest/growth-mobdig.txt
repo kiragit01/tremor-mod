@@ -1,0 +1,83 @@
+# Digging to loud mobs (proto/tremorgrowth, 2026-12-10; the owner: «"Прокапывается она только к игроку" норм думаю,
+# либо если она на пике или охоте и долго не слышит игрока а мобы сильно шумят то может пойти»). Three pigs in a
+# sealed room (7 by 7, 3 high) under 4 blocks of ground; level 1 (it dives 2: no way in). The tremor hunts on the
+# surface 10 blocks off, its anger held there (a hunt that lasts); the player walks a few steps 12 blocks from it (heard),
+# then stands still on a glass platform out of its reach (not heard again): "quiet now" in the chat is the last
+# step. Expected: it hears the pigs, finds no way to them, and starts to gnaw no sooner than 30 s after "quiet now"
+# (its log: "gnaws its way to a mob"), gets through and eats them: "devoured" in the chat while one sinks, and no pig
+# left at the end ("Test failed"). Frames g_ every second (the hill's copies tinted).
+# No summon here (a call after 45 s of hunting brought a second one in and merged it: another matter).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=growth-mobdig.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd execute in minecraft:overworld run tp @s 4150.5 240 4150.5
+cmd gamemode spectator
+wait 20
+waitchunks
+cmd fill 4095 226 4095 4205 245 4150 minecraft:air
+cmd fill 4095 226 4151 4205 245 4205 minecraft:air
+cmd fill 4100 226 4100 4200 230 4150 minecraft:grass_block
+cmd fill 4100 226 4151 4200 230 4200 minecraft:grass_block
+cmd fill 4130 214 4130 4170 225 4170 minecraft:stone
+cmd fill 4147 224 4147 4153 226 4153 minecraft:air
+cmd fill 4149 238 4161 4151 238 4163 minecraft:glass
+cmd kill @e[type=!player]
+cmd summon minecraft:pig 4148.5 224 4148.5 {Tags:["dig"]}
+cmd summon minecraft:pig 4152.5 224 4151.5 {Tags:["dig"]}
+cmd summon minecraft:pig 4150.5 224 4152.5 {Tags:["dig"]}
+cmd setblock 4150 222 4120 minecraft:repeating_command_block{Command:"execute if entity @e[tag=tremor_devoured,tag=dig] run say devoured",auto:1b}
+cmd effect give @s minecraft:night_vision infinite 0 true
+config summon.enabled false
+hud off
+tint on
+
+log --- level 1, the pigs in the sealed room; the player heard once, then quiet
+cmd tremor growth @s set 1
+cmd gamemode survival
+cmd tp @s 4150.5 231 4172.5 0 0
+cmd tremor spawn 4150 230 4160
+wait 40
+cmd tremor stage hunting
+cmd tremor hold on
+cmd tremor info
+hold forward 10
+cmd tp @s 4150.5 239 4162.5 180 55
+cmd say quiet now
+cmd execute if entity @e[type=minecraft:pig,tag=dig]
+every 20 g_
+wait 300
+cmd tremor info
+wait 300
+cmd tremor info
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
+wait 300
+cmd tremor info
+wait 300
+cmd tremor info
+wait 300
+cmd tremor info
+cmd execute if entity @e[type=minecraft:pig,tag=dig]
+every 0 -
+cmd setblock 4150 222 4120 minecraft:air
+cmd tremor hold off
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd tremor growth @s days
+cmd gamerule doMobSpawning true
+cmd effect clear @s
+tint off
+cmd gamemode creative
+hud on
+quit
