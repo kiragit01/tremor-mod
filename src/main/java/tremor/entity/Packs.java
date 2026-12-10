@@ -440,6 +440,7 @@ public final class Packs {
         }
         TremorRuntime hunter = TremorManager.byInstance(level, rest.instance());
         if (hunter != null && nearest != null) {
+            hunter.stop(); // not aside first, as a calm one divides: straight off toward the others (what it took sinks)
             hunter.huntAt(new Vec3(nearest.x(), nearest.y(), nearest.z()), (UUID) nearest.player(), 0);
         }
         say(level, String.format(Locale.ROOT, "Pack: tremor #%d (mass %d) takes %s: it spends %d on %s (%d other "
