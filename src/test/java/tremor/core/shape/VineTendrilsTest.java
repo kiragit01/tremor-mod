@@ -77,7 +77,31 @@ class VineTendrilsTest {
         double nearWidth = near / (double) nearRoots.size() / 8, farWidth = far / (double) farRoots.size() / 8;
         assertTrue(nearWidth < 3, "thin: " + nearWidth + " texels across by the source");
         assertTrue(far > 0 && nearWidth > 1.1 * farWidth, "thinning out: " + nearWidth + " by the source, " + farWidth + " out");
-        assertTrue(own < 0.35 * 256, "no mass on its own face: " + own + " texels of 256");
+        // Its middle filled with thin strands meeting (the owner, 2026-12-10: «да»), not bare, and not a mass: round
+        // the middle, gaps between them (2026-12-01: «не было такое очень плотное в цетре»).
+        double[] source = VineTendrils.source(3, 100, 0, FLOOR);
+        boolean[] inked = new boolean[256];
+        for (VineTendrils.Face f : strands.faces()) {
+            if (f.x == 3 && f.y == 99 && f.z == 0 && f.side == 1) {
+                for (int t : f.texels) {
+                    inked[16 * WebTexels.v(t) + WebTexels.u(t)] = true;
+                }
+            }
+        }
+        int middle = 0, ring = 0, ringInked = 0;
+        for (int i = 0; i < 256; i++) {
+            // On a floor's face u runs along z, v along x.
+            double du = i % 16 + 0.5 - 16 * source[2], dv = i / 16 + 0.5 - 16 * (source[0] - 3);
+            double d = Math.sqrt(du * du + dv * dv);
+            middle += d <= 1.5 && inked[i] ? 1 : 0;
+            if (d >= 3 && d <= 6) {
+                ring++;
+                ringInked += inked[i] ? 1 : 0;
+            }
+        }
+        assertTrue(middle > 0, "its middle filled, not a bare patch");
+        assertTrue(ringInked < 0.9 * ring, "no mass round its middle: " + ringInked + " of " + ring + " texels");
+        assertTrue(own < 0.7 * 256, "no mass on its own face: " + own + " texels of 256");
     }
 
     @Test
@@ -144,5 +168,60 @@ class VineTendrilsTest {
             }
         }
         assertTrue(onCarpet, "some strands over the carpet");
+    }
+
+    /** Fence posts at 0 100 0 and 1 100 0, a door's two halves at 5 100 0 and 5 101 0: air to the carpet's strands. */
+    private static final PathMap.Cells THINS = new PathMap.Cells() {
+        @Override
+        public boolean open(int x, int y, int z) {
+            return y >= 100;
+        }
+
+        @Override
+        public int shape(int x, int y, int z) {
+            boolean post = y == 100 && z == 0 && (x == 0 || x == 1), door = x == 5 && z == 0 && (y == 100 || y == 101);
+            return post || door ? PathMap.THIN : open(x, y, z) ? 0 : PathMap.FULL;
+        }
+    };
+
+    @Test
+    void aStrandOnAPostGoesRoundItsEdgesAsBigAsItsPixelsNotOnToTheNextPost() {
+        double[] post = {6 / 16.0, 0, 6 / 16.0, 10 / 16.0, 1, 10 / 16.0};
+        // From the post's north side by its east edge, heading east: round onto its east side, the side facing the next.
+        java.util.List<VineTendrils.Face> faces = VineTendrils.climb(THINS, 0, 100, 0, 2, 9.5 / 16, 100.5, 6 / 16.0, 1,
+                0, 0, 1, 1.5, 0, 0, 7, post);
+        boolean east = false;
+        for (VineTendrils.Face f : faces) {
+            assertTrue(f.x == 0 && f.y == 100 && f.z == 0, "on its own post only: " + f.x + " " + f.y + " " + f.z);
+            assertTrue(Math.abs(f.inset - 6 / 16f) < 1e-6 || f.side < 2, "on the post's own side: " + f.inset);
+            for (int t : f.texels) {
+                int across = f.side < 2 ? WebTexels.v(t) : WebTexels.u(t);
+                assertTrue(across >= 6 && across <= 9, "within the post's four pixels: " + across + " on " + f.side);
+            }
+            east |= f.side == 5;
+        }
+        assertTrue(east, "round its edge onto its side");
+    }
+
+    @Test
+    void aStrandOnADoorGoesUpBothItsHalvesAndOverItsThinEdgeOntoItsBack() {
+        double[] panel = {0, 0, 13 / 16.0, 1, 1, 1};
+        java.util.List<VineTendrils.Face> up = VineTendrils.climb(THINS, 5, 100, 0, 3, 5.5, 100.8, 1, 0, 1, 0, 1, 1.5,
+                0, 0, 3, panel);
+        assertTrue(up.stream().anyMatch(f -> f.y == 101 && f.side == 3), "on up its upper half");
+        java.util.List<VineTendrils.Face> over = VineTendrils.climb(THINS, 5, 100, 0, 3, 5.9, 100.5, 1, 1, 0, 0, 1,
+                1.5, 0, 0, 5, panel);
+        boolean edge = false, back = false;
+        for (VineTendrils.Face f : over) {
+            assertTrue(f.x == 5, "on the door only: " + f.x);
+            if (f.side == 5) {
+                edge = true;
+                for (int t : f.texels) {
+                    assertTrue(WebTexels.u(t) < 3, "within the edge's three pixels: " + WebTexels.u(t));
+                }
+            }
+            back |= f.side == 2 && Math.abs(f.inset - 13 / 16f) < 1e-6;
+        }
+        assertTrue(edge && back, "over its thin edge (" + edge + ") onto its back (" + back + ")");
     }
 }

@@ -26,8 +26,11 @@ public final class PathMap {
         }
     }
 
-    /** {@link Cells#shape}: full every way, and where the low block's height starts. */
-    public static final int FULL = 63, LOW = 6;
+    /**
+     * {@link Cells#shape}: full every way, and where the low block's height starts (4 bits); a block a vine's strands go
+     * by as through air but climb onto at its hinge or its post ({@code VineTendrils#climb}: a door, a fence).
+     */
+    public static final int FULL = 63, LOW = 6, THIN = 1 << 10;
 
     private static final int STEP = 5;
     private static final int SLANT = 7;
