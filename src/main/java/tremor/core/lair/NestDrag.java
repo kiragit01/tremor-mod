@@ -31,10 +31,9 @@ public final class NestDrag {
     /**
      * So many tentacles hold the feet; the strand hauling them is struck as one more ({@link #hits} of this); a stroke at
      * the heart in the tulip's open cup is told as this one ({@code tremor.core.lair.NestHeart}), at one of its snakes as
-     * this one and on ({@link NestSnake}); a hold on one of its tulip's roots as {@link #ROOT}, the root in the strand's
-     * place ({@link NestRoots}).
+     * this one and on ({@link NestSnake}); a blow on its shut cup's petals as {@link #PETAL} (heard right at it).
      */
-    public static final int TENTACLES = 3, HAUL = 3, HEART = 4, SNAKE = 5, ROOT = 8;
+    public static final int TENTACLES = 3, HAUL = 3, HEART = 4, SNAKE = 5, PETAL = 8;
     /**
      * The hauling strand lifts off the floor this far ahead of the legs (blocks of its way) and its lifted end up to the
      * coil counts as this much of it: where a stroke {@code at} blocks from the legs along it falls on its way ({@link #cutArc}).

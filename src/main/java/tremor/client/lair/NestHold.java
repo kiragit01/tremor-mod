@@ -48,7 +48,6 @@ import tremor.block.TremorBlocks;
 import tremor.core.lair.MainNest;
 import tremor.core.lair.NestDrag;
 import tremor.core.lair.NestHaul;
-import tremor.core.lair.NestRoots;
 
 /**
  * A main nest's strand takes a player as a film ({@link NestDrag}; the owner, 2026-12-03: «как игрока хватает лоза и
@@ -665,7 +664,6 @@ public final class NestHold {
     static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         attackDown = mc.options.keyAttack.isDown();
-        holdRoot(mc);
         if (bodyLook != null && mc.player != null && mc.level != null) { // probe body-: aimed anew in the body as it moves
             Pose body = pose(mc.player, mc.level.getGameTime(), 1, false);
             turn = body == null ? null : bodyAim(mc.player, body);
@@ -1120,6 +1118,9 @@ public final class NestHold {
         return false;
     }
 
+    /** A stroke at a main nest's heart counts within this far of its middle (blocks): the heart's own size. */
+    static final double HEART_BALL = 0.2;
+
     private static Aim aim(Minecraft mc) {
         Vec3[] sight = sight(mc);
         Vec3 eye = sight[0], look = sight[1];
@@ -1131,19 +1132,26 @@ public final class NestHold {
                 continue;
             }
             for (LairNests.Nest nest : nests) {
-                if (nest != null && nest.which == 0 && nest.died == Long.MIN_VALUE && nest.tulip != null
-                        && (nest.tulip.shown() > 0.6 || nest.tulip.ajar() && nest.tulip.throughGap(look.x, look.z)
-                        || nest.tulip.exhaling())) {
-                    // The heart in an open tulip's cup, by anyone but the one it hangs (they strike only its tentacles), or
-                    // through the gap of one ajar, or between its petals parted by its out-breath.
-                    double t = along(eye, look, known.x + nest.at[0] + 0.5, known.y + nest.at[1] + nest.tulip.heartUp(),
-                            known.z + nest.at[2] + 0.5, 0.42);
-                    if (t >= 0 && t <= reach && (heart == null || t < heart.distance) && !hung(known, nest, now) && (nest.tulip.shown() > 0.6
+                if (nest != null && nest.which == 0 && nest.died == Long.MIN_VALUE && nest.tulip != null && !hung(known, nest, now)) {
+                    // Its heart, by anyone but the one it hangs (they strike only its tentacles), as far as a blow at a mob
+                    // reaches: in the open cup as before; shut, at the bottom of the cup, only where a line from the eye
+                    // to it is clear (down the mouth its calm out-breath opens, from right over the rim).
+                    boolean cup = nest.tulip.shown() > 0.6;
+                    double near = mc.player.entityInteractionRange(), mx = known.x + nest.at[0] + 0.5, my = known.y + nest.at[1],
+                            mz = known.z + nest.at[2] + 0.5;
+                    double t = along(eye, look, mx, my + nest.tulip.heartUp(), mz, HEART_BALL);
+                    if (t >= 0 && t <= near && (heart == null || t < heart.distance) && (cup
                             || nest.tulip.clear(eye.x, eye.y, eye.z, eye.x + look.x * t, eye.y + look.y * t, eye.z + look.z * t))) {
                         heart = new Aim(known, nest, NestDrag.HEART, t, 0);
                     }
-                    // Its snakes, by anyone but the one it hangs (they strike only the tentacles holding them).
-                    double[] snake = hung(known, nest, now) ? null : NestSnakes.aim(mc.level, known, nest, eye, look, reach, now);
+                    // A blow on its shut cup's petals: heard right at it.
+                    double on = cup ? 2 : nest.tulip.hit(eye.x, eye.y, eye.z, eye.x + look.x * near, eye.y + look.y * near,
+                            eye.z + look.z * near);
+                    if (on <= 1 && (best == null || on * near < best.distance)) {
+                        best = new Aim(known, nest, NestDrag.PETAL, on * near, 0);
+                    }
+                    // Its snakes, in the open cup.
+                    double[] snake = cup ? NestSnakes.aim(mc.level, known, nest, eye, look, reach, now) : null;
                     if (snake != null && (best == null || snake[1] < best.distance)) {
                         best = new Aim(known, nest, NestDrag.SNAKE + (int) snake[0], snake[1], snake[2]); // at: its head
                     }
@@ -1235,14 +1243,6 @@ public final class NestHold {
         if (mc.player == null || mc.level == null || WorldLairClient.KNOWN.isEmpty()) {
             return;
         }
-        if (event.isUseItem()) { // use held on a loose root works at it (holdRoot): nothing behind it is used, nothing set down
-            RootAim root = rootHand(mc.player) ? rootNow(mc) : null;
-            if (root != null && !blocked(mc, root.distance - 0.15) || rootHeld != null) { // a hold on a root, done or not: nothing set down
-                event.setCanceled(true);
-                event.setSwingHand(false);
-            }
-            return;
-        }
         if (!event.isAttack()) {
             return;
         }
@@ -1269,120 +1269,6 @@ public final class NestHold {
     private static int id(WorldLairClient.Known known) {
         return WorldLairClient.KNOWN.entrySet().stream().filter(en -> en.getValue() == known).mapToInt(Map.Entry::getKey)
                 .findFirst().orElse(0);
-    }
-
-    // ---- the roots ----
-
-    /** A loose root of a living nest's tulip the crosshair rests on: its lair, its nest's first strand, which root, how far. */
-    private record RootAim(WorldLairClient.Known known, LairNests.Nest first, int root, double distance) {
-    }
-
-    /** When the local player's hold on a root began (game time; Long.MIN_VALUE: none); whether it jerked out of their hand since. */
-    private static long rootSince = Long.MIN_VALUE;
-    private static boolean rootLost;
-    /** The root the local player's hold began on (null: none). */
-    private static RootAim rootHeld;
-
-    /** Whether {@code p}'s main hand may work at a root: empty, to pull it, or holding the lair's vine, to tie it ({@link NestRoots}). */
-    private static boolean rootHand(LocalPlayer p) {
-        return p.getMainHandItem().isEmpty() || p.getMainHandItem().is(TremorBlocks.LAIR_VINE_ITEM.get());
-    }
-
-    /** The loose root in the rock the crosshair rests on, the nearest within the hand's reach (its lumps out of the floor), or null. */
-    private static RootAim rootAim(Minecraft mc) {
-        Vec3[] sight = sight(mc);
-        double reach = mc.player.blockInteractionRange(), now = mc.level.getGameTime();
-        RootAim best = null;
-        for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
-            LairNests.Nest[] nests = LairNests.cached(known);
-            if (nests == null || known.level != mc.level) {
-                continue;
-            }
-            for (LairNests.Nest first : nests) {
-                if (first == null || first.which != 0 || !first.loose || first.died != Long.MIN_VALUE || first.tulip == null) {
-                    continue;
-                }
-                for (int i = 0; i < first.tulip.roots.size() / NestRoots.LUMPS; i++) {
-                    for (int k = 0; first.rootState[i] == NestRoots.IN && k < NestRoots.LUMPS; k++) {
-                        double[] l = NestTulip.rootLump(first, i, k, now);
-                        if (l[1] + l[3] / 2 < 0.02) {
-                            continue; // under the floor: nothing to take hold of
-                        }
-                        double t = along(sight[0], sight[1], known.x + first.at[0] + 0.5 + l[0], known.y + first.at[1] + l[1],
-                                known.z + first.at[2] + 0.5 + l[2], Math.max(0.2, l[3] * 0.7));
-                        if (t >= 0 && t <= reach && (best == null || t < best.distance) && !behind(sight, t, known, first)) {
-                            best = new RootAim(known, first, i, t);
-                        }
-                    }
-                }
-            }
-        }
-        return best;
-    }
-
-    /**
-     * The root worked at now: the one the hold began on, while use stays held, its nest loose and alive and it in the rock,
-     * the player within {@link NestRoots#REACH} of it (as the server counts it), wherever the crosshair has gone as its
-     * lumps come out toward them; else the one the crosshair rests on.
-     */
-    private static RootAim rootNow(Minecraft mc) {
-        RootAim h = rootHeld;
-        if (h == null) {
-            return rootAim(mc);
-        }
-        if (h.known.level == mc.level && h.first.loose && h.first.died == Long.MIN_VALUE && h.first.rootState[h.root] == NestRoots.IN) {
-            tremor.core.lair.TulipShape.Lump l = h.first.tulip.roots.get(h.root * NestRoots.LUMPS + NestRoots.LUMPS / 2);
-            double dx = h.known.x + h.first.at[0] + 0.5 + l.x() - mc.player.getX(), dz = h.known.z + h.first.at[2] + 0.5 + l.z() - mc.player.getZ();
-            double dy = h.known.y + h.first.at[1] + Math.max(0, l.y()) - mc.player.getY();
-            if (dx * dx + dy * dy + dz * dz <= NestRoots.REACH * NestRoots.REACH) {
-                return h;
-            }
-        }
-        return null; // its hold over (pulled out, tied, drawn back, out of reach): nothing more till use is let go of
-    }
-
-    /**
-     * Whether the tulip of {@code first} stands between the eye and what lies {@code t} along the sight: the sight passes
-     * nearer its middle than its petals reach, below its top, before it gets there (a root on its far side is not to be
-     * had through it: go round).
-     */
-    private static boolean behind(Vec3[] sight, double t, WorldLairClient.Known known, LairNests.Nest first) {
-        double mx = known.x + first.at[0] + 0.5, mz = known.z + first.at[2] + 0.5, sx = sight[1].x * t, sz = sight[1].z * t;
-        double len = sx * sx + sz * sz, s = len < 1e-9 ? 0 : Math.max(0, Math.min(1, ((mx - sight[0].x) * sx + (mz - sight[0].z) * sz) / len));
-        double cx = sight[0].x + sx * s - mx, cz = sight[0].z + sz * s - mz, cy = sight[0].y + sight[1].y * t * s - known.y - first.at[1];
-        return s < 0.98 && Math.hypot(cx, cz) < first.tulip.reach() - 0.1 && cy < 1.7;
-    }
-
-    /**
-     * Each tick, use held with the hand that may work at a root and the crosshair on a loose one: the server told of the
-     * hold every other tick ({@code tremor.lair.MainNests#root}). A root that jerks back out of the hand is let go of: use
-     * must be let go of before it takes hold again.
-     */
-    private static void holdRoot(Minecraft mc) {
-        LocalPlayer p = mc.player;
-        if (p == null || mc.level == null || mc.screen != null || !mc.options.keyUse.isDown() || p.isSpectator() || !rootHand(p)) {
-            rootSince = Long.MIN_VALUE;
-            rootHeld = null;
-            rootLost = false;
-            return;
-        }
-        RootAim aim = rootLost || WorldLairClient.KNOWN.isEmpty() ? null : rootNow(mc);
-        if (aim == null || blocked(mc, aim.distance - 0.15)) {
-            return; // nothing in hand, or its hold over: use still kept from the block or the air behind till it is let go of
-        }
-        long now = mc.level.getGameTime();
-        if (rootHeld == null) {
-            rootSince = now; // taken hold of
-            rootHeld = aim;
-        }
-        if (aim.first.rootJerk[aim.root] >= rootSince) {
-            rootLost = true; // it jerked out of the hand
-            return;
-        }
-        if ((now - rootSince) % 2 == 0 && mc.getConnection() != null) {
-            mc.getConnection().send(new tremor.network.TremorNestStrikePayload(id(aim.known), aim.first.cave, aim.root,
-                    NestDrag.ROOT, 0));
-        }
     }
 
     // ---- drawing ----
@@ -2304,7 +2190,7 @@ public final class NestHold {
                 for (int c = 0; nests != null && c < nests.length; c += MainNest.STRANDS) {
                     if (nests[c] != null) {
                         double[] h = {known.x + nests[c].at[0] + 0.5, known.y + nests[c].at[1]
-                                + (nests[c].tulip == null ? tremor.core.lair.NestHeart.UP : nests[c].tulip.heartUp()),
+                                + tremor.core.lair.TulipShape.HEART_UP,
                                 known.z + nests[c].at[2] + 0.5};
                         if (best == null || p.distanceToSqr(h[0], h[1], h[2]) < p.distanceToSqr(best[0], best[1], best[2])) {
                             best = h;
@@ -2357,84 +2243,6 @@ public final class NestHold {
                 }
             }
             return out.toString();
-        }
-        if (what.equals("gap-scan")) { // how far round from where each strand out leaves the nearest ajar tulip a line from an eye to its heart passes between its petals as drawn
-            for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
-                LairNests.Nest[] nests = LairNests.cached(known);
-                for (int c = 0; nests != null && c < nests.length; c += MainNest.STRANDS) {
-                    LairNests.Nest first = nests[c];
-                    if (first == null || first.tulip == null || !first.tulip.ajar() || first.tulip.boxed == 0) {
-                        continue;
-                    }
-                    double mx = known.x + first.at[0] + 0.5, my = known.y + first.at[1], mz = known.z + first.at[2] + 0.5;
-                    StringBuilder out = new StringBuilder("probe: the stroke line to the heart clear between the petals (degrees round from each gap's middle)");
-                    for (double g : first.tulip.gaps) {
-                        out.append(String.format(java.util.Locale.ROOT, "; the gap at %.0f:", Math.toDegrees(g)));
-                        for (double far : new double[]{2.0, 3.0}) {
-                            for (double eyeUp : new double[]{1.62, 1.27}) {
-                                int lo = 1, hi = -1;
-                                for (int d = -90; d <= 90; d++) {
-                                    double b = g + Math.toRadians(d);
-                                    if (first.tulip.clear(mx + far * Math.cos(b), my + eyeUp, mz + far * Math.sin(b), mx,
-                                            my + first.tulip.heartUp(), mz)) {
-                                        lo = Math.min(lo, d);
-                                        hi = Math.max(hi, d);
-                                    }
-                                }
-                                out.append(String.format(java.util.Locale.ROOT, " %.0f blocks off, eye %.2f up: %s;", far, eyeUp,
-                                        hi < lo ? "nowhere" : lo + " to " + hi));
-                            }
-                        }
-                    }
-                    return out.toString();
-                }
-            }
-            return "probe: no ajar tulip drawn";
-        }
-        if (what.startsWith("gap-")) { // stands by the nearest ajar tulip so many degrees round from its first gap's middle, 2.3 blocks out, facing its heart
-            double deg = Double.parseDouble(what.substring(4));
-            for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
-                LairNests.Nest[] nests = LairNests.cached(known);
-                for (int c = 0; nests != null && c < nests.length; c += MainNest.STRANDS) {
-                    LairNests.Nest first = nests[c];
-                    if (first == null || first.tulip == null || first.tulip.gaps.length == 0) {
-                        continue;
-                    }
-                    double b = first.tulip.gaps[0] + Math.toRadians(deg), mx = known.x + first.at[0] + 0.5, mz = known.z + first.at[2] + 0.5;
-                    double y = known.y + first.at[1], x = mx + 2.3 * Math.cos(b), z = mz + 2.3 * Math.sin(b);
-                    mc.player.connection.sendCommand(String.format(java.util.Locale.ROOT, "tp @s %.2f %.2f %.2f facing %.2f %.2f %.2f",
-                            x, y, z, mx, y + first.tulip.heartUp(), mz));
-                    return String.format(java.util.Locale.ROOT, "probe: stood %.0f degrees round from the gap at %.0f, at %.2f %.2f %.2f",
-                            deg, Math.toDegrees(first.tulip.gaps[0]), x, y, z);
-                }
-            }
-            return "probe: no tulip with a gap";
-        }
-        if (what.startsWith("aim-root-")) { // the look turned to root n of the nearest main nest (its middle lump as drawn), kept on it
-            int n = Integer.parseInt(what.substring(9));
-            double[] best = null;
-            double now = mc.level.getGameTime();
-            for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
-                LairNests.Nest[] nests = LairNests.cached(known);
-                for (int c = 0; nests != null && c < nests.length; c += MainNest.STRANDS) {
-                    if (nests[c] != null && nests[c].tulip != null && n < nests[c].tulip.roots.size() / NestRoots.LUMPS) {
-                        double[] l = NestTulip.rootLump(nests[c], n, 2, now);
-                        double[] at = {known.x + nests[c].at[0] + 0.5 + l[0], known.y + nests[c].at[1] + Math.max(0.05, l[1]),
-                                known.z + nests[c].at[2] + 0.5 + l[2]};
-                        if (best == null || p.distanceToSqr(at[0], at[1], at[2]) < p.distanceToSqr(best[0], best[1], best[2])) {
-                            best = at;
-                        }
-                    }
-                }
-            }
-            if (best == null) {
-                return "probe: no root known";
-            }
-            turn = angles(sight(mc)[0], best);
-            heartLook = best; // kept on that point from the eye as it moves
-            turnLeft = 4;
-            turnHold = 16;
-            return String.format(java.util.Locale.ROOT, "probe: the look turned to root %d at %.1f %.1f %.1f", n, best[0], best[1], best[2]);
         }
         if (what.equals("aim-player")) { // the look turned to the nearest other player's own body (where they are hit)
             Entity best = null;

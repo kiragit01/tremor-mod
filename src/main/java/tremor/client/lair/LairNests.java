@@ -87,32 +87,16 @@ public final class LairNests {
         long died = Long.MIN_VALUE;
         int death;
         /**
-         * Its breath as last told (its first strand's alone, {@link tremor.core.lair.NestRoots#breath}): where it stood
-         * when its nest was last angered, then, and how angry; when a horn or a bell last flared its tulip open.
+         * Its breath as last told (its first strand's alone, {@link tremor.core.lair.NestBreath#breath}): where it stood
+         * when its nest was last angered, then, and how angry.
          */
         double breathFrom, anger;
-        long angerAt, flared = Long.MIN_VALUE;
+        long angerAt;
 
         /** Where its nest's breath is at {@code now} (its first strand's). */
         double breath(double now) {
-            return tremor.core.lair.NestRoots.breath(breathFrom, angerAt, anger, now);
+            return tremor.core.lair.NestBreath.breath(breathFrom, angerAt, anger, now);
         }
-        /**
-         * Its tulip's roots as last told ({@link tremor.core.lair.NestRoots}; its first strand's alone): whether they stand
-         * loose, each root's state and when that last changed.
-         */
-        boolean loose;
-        final int[] rootState = new int[tremor.core.lair.NestRoots.MOST];
-        final long[] rootAt = new long[tremor.core.lair.NestRoots.MOST], rootJerk = new long[tremor.core.lair.NestRoots.MOST];
-        /**
-         * Each root as last told: how far drawn out of the floor (lumps), the way it is drawn out toward, how far the vine is
-         * wound round it; when this client saw its tie torn (Long.MIN_VALUE: not); when its last root was tied (the tulip
-         * dying from then; Long.MIN_VALUE: not).
-         */
-        final float[] rootPull = new float[tremor.core.lair.NestRoots.MOST], rootYaw = new float[tremor.core.lair.NestRoots.MOST],
-                rootTie = new float[tremor.core.lair.NestRoots.MOST];
-        final long[] rootTorn = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
-        long strangled = Long.MIN_VALUE;
         int snakeHits;
         final long[] snakeAt = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE}, snakeDodge = {Long.MIN_VALUE, Long.MIN_VALUE,
                 Long.MIN_VALUE}, snakeToFor = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE}, snakeTorn = {Long.MIN_VALUE,
@@ -165,7 +149,7 @@ public final class LairNests {
             this.cave = cave;
             this.which = which;
             seed = MainNest.seed(lairSeed, cave, which);
-            breathFrom = tremor.core.lair.NestRoots.start(seed);
+            breathFrom = tremor.core.lair.NestBreath.start(seed);
             if (first != null) { // its nest's, kept with the first strand
                 at = first.at;
                 curls = first.curls;
@@ -233,7 +217,7 @@ public final class LairNests {
 
     /** The dev switch: {@code off} or {@code on}; {@code held-off} or {@code held-on}. */
     public static String dev(String what) {
-        if (what.startsWith("breath-") || what.startsWith("death-")) {
+        if (what.startsWith("breath-") || what.startsWith("glow-")) {
             return NestTulip.dev(what);
         }
         if (what.equals("held-off") || what.equals("held-on")) {
@@ -442,22 +426,7 @@ public final class LairNests {
         first.breathFrom = p.breath();
         first.angerAt = p.angerAt();
         first.anger = p.anger();
-        first.flared = p.flared();
-        first.loose = p.loose();
-        for (int r = 0; r < first.rootState.length; r++) {
-            if (first.rootState[r] == tremor.core.lair.NestRoots.TIED && p.rootState()[r] == tremor.core.lair.NestRoots.IN
-                    && first.died == Long.MIN_VALUE) {
-                first.rootTorn[r] = level.getGameTime(); // its tie torn: the vine dies back as broken vine does
-            }
-        }
-        System.arraycopy(p.rootState(), 0, first.rootState, 0, first.rootState.length);
-        System.arraycopy(p.rootTie(), 0, first.rootTie, 0, first.rootTie.length);
-        first.strangled = p.strangled();
         first.flinchUntil = p.flinch();
-        System.arraycopy(p.rootAt(), 0, first.rootAt, 0, first.rootAt.length);
-        System.arraycopy(p.rootPull(), 0, first.rootPull, 0, first.rootPull.length);
-        System.arraycopy(p.rootYaw(), 0, first.rootYaw, 0, first.rootYaw.length);
-        System.arraycopy(p.rootJerk(), 0, first.rootJerk, 0, first.rootJerk.length);
         first.snakeHits = p.snakeHits();
         System.arraycopy(p.snakeAt(), 0, first.snakeAt, 0, first.snakeAt.length);
         System.arraycopy(p.snakeAim(), 0, first.snakeAim, 0, first.snakeAim.length);
@@ -587,12 +556,10 @@ public final class LairNests {
             logMost = Math.max(logMost, spent);
             logQuads += quads;
             if (++logFrames == 300) {
-                Tremor.LOGGER.info("Lair nests: {} ms a frame on average, {} ms at most, {} quads a frame; the tulips' roots {} ms of it",
+                Tremor.LOGGER.info("Lair nests: {} ms a frame on average, {} ms at most, {} quads a frame",
                         String.format(java.util.Locale.ROOT, "%.3f", logNanos / 300e6),
-                        String.format(java.util.Locale.ROOT, "%.3f", logMost / 1e6), logQuads / 300,
-                        String.format(java.util.Locale.ROOT, "%.3f", NestTulip.rootNanos / 300e6));
+                        String.format(java.util.Locale.ROOT, "%.3f", logMost / 1e6), logQuads / 300);
                 logNanos = logMost = logQuads = logFrames = 0;
-                NestTulip.rootNanos = 0;
             }
         }
     }
