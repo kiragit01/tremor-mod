@@ -560,75 +560,84 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         it.unimi.dsi.fastutil.longs.LongOpenHashSet climbed = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
         for (VineTendrils.Face f : faces) {
-            int tx = f.x + WebTexels.DX[f.side], ty = f.y + WebTexels.DY[f.side], tz = f.z + WebTexels.DZ[f.side];
-            BlockState block = level.getBlockState(cell.set(tx, ty, tz));
-            if (!thin(block) || climbed.contains(LairShape.key(tx, ty, tz))) {
-                continue;
-            }
-            // Where it is climbed onto (block coordinates): a panel's hinge, a post's foot and sides; and the box the
-            // block's cube is drawn on, shut.
-            AABB core = core(block, level, cell), zone;
-            int hinge = -1, thinAxis = core.getXsize() < 0.5 ? 0 : core.getYsize() < 0.5 ? 1 : 2;
-            if (moves(block)) {
-                AABB open = block.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN,
-                        true).getShape(level, cell).bounds();
-                if (!core.intersects(open)) {
+            int[] fa = SwallowBlots.AXIS_U[f.side], fb = SwallowBlots.AXIS_V[f.side];
+            // The block before the face (c 0), those beside the face's own block across its edges (1-4: a trapdoor in
+            // the floor beside the floor's face, a door beside the wall's) and those beside the block before it (5-8).
+            for (int c = 0; c < 9; c++) {
+                int[] by = (c - 1) % 4 < 2 ? fa : fb;
+                int across = c == 0 ? 0 : (c - 1) % 2 == 0 ? 1 : -1, front = c == 0 || c > 4 ? 1 : 0;
+                int tx = f.x + WebTexels.DX[f.side] * front + across * by[0];
+                int ty = f.y + WebTexels.DY[f.side] * front + across * by[1];
+                int tz = f.z + WebTexels.DZ[f.side] * front + across * by[2];
+                BlockState block = level.getBlockState(cell.set(tx, ty, tz));
+                if (!thin(block) || climbed.contains(LairShape.key(tx, ty, tz))) {
                     continue;
                 }
-                zone = core.intersect(open);
-                double[] size = {zone.getXsize(), zone.getYsize(), zone.getZsize()};
-                double[] mid = {zone.getCenter().x, zone.getCenter().y, zone.getCenter().z};
-                for (int k = 0; k < 3; k++) {
-                    if (k != thinAxis && size[k] < 0.9) {
-                        hinge = 2 * k + (mid[k] > 0.5 ? 1 : 0); // the cube's side at the hinge (x: 0, 1; y: 2, 3; z: 4, 5)
+                // Where it is climbed onto (block coordinates): a panel's hinge, a post's foot and sides; and the box the
+                // block's cube is drawn on, shut.
+                AABB core = core(block, level, cell), zone;
+                int hinge = -1, thinAxis = core.getXsize() < 0.5 ? 0 : core.getYsize() < 0.5 ? 1 : 2;
+                if (moves(block)) {
+                    AABB open = block.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN,
+                            true).getShape(level, cell).bounds();
+                    if (!core.intersects(open)) {
+                        continue;
                     }
-                }
-                if (hinge < 0) {
-                    continue;
-                }
-                zone = zone.inflate(2 / 16.0);
-            } else {
-                zone = new AABB(core.minX, 0, core.minZ, core.maxX, core.maxY, core.maxZ).inflate(1.5 / 16);
-            }
-            int[] o = SwallowBlots.ORIGIN[f.side], a = SwallowBlots.AXIS_U[f.side], b = SwallowBlots.AXIS_V[f.side];
-            for (int i = 0; i < f.texels.length; i++) {
-                double fu = (WebTexels.u(f.texels[i]) + 0.5) / 16, fv = (WebTexels.v(f.texels[i]) + 0.5) / 16;
-                double px = f.x + o[0] + a[0] * fu + b[0] * fv - tx, py = f.y + o[1] + a[1] * fu + b[1] * fv - ty;
-                double pz = f.z + o[2] + a[2] * fu + b[2] * fv - tz;
-                if (!zone.contains(px, py, pz)) {
-                    continue;
-                }
-                climbed.add(LairShape.key(tx, ty, tz));
-                // In the cube: the point on its side at the hinge, or on the post's side nearest it, at its foot.
-                double[] q = {clamp((px - core.minX) / core.getXsize()), clamp((py - core.minY) / core.getYsize()),
-                        clamp((pz - core.minZ) / core.getZsize())};
-                long seed = LairShape.key(tx, ty, tz) * 31 + f.side;
-                int mains = 1 + (int) (2 * WebTexels.hash(tx, ty, tz, 501));
-                if (hinge >= 0) {
-                    // On both of the panel's sides at once, from its hinge edge on across it.
-                    int k = hinge / 2, other = 3 - thinAxis - k;
-                    q[k] = hinge % 2 == 1 ? 0.97 : 0.03;
-                    for (int face = 0; face < 2; face++) {
-                        q[thinAxis] = face;
-                        double[] h = new double[3];
-                        h[k] = hinge % 2 == 1 ? -1 : 1;
-                        double r = WebTexels.hash(tx, ty, tz, 502 + face);
-                        h[other] = other == 1 ? 0.3 + 0.9 * r : 0.8 * (r - 0.5); // up a door, either way on a trapdoor
-                        int side = thinAxis == 0 ? 4 + face : thinAxis == 1 ? face : 2 + face;
-                        out.addAll(VineTendrils.climb(cells, tx, ty, tz, side, tx + q[0], ty + q[1], tz + q[2], h[0],
-                                h[1], h[2], mains, 1.4, f.arc[i] + 0.05f, f.root[i], seed + face));
+                    zone = core.intersect(open);
+                    double[] size = {zone.getXsize(), zone.getYsize(), zone.getZsize()};
+                    double[] mid = {zone.getCenter().x, zone.getCenter().y, zone.getCenter().z};
+                    for (int k = 0; k < 3; k++) {
+                        if (k != thinAxis && size[k] < 0.9) {
+                            hinge = 2 * k + (mid[k] > 0.5 ? 1 : 0); // the cube's side at the hinge (x: 0, 1; y: 2, 3; z: 4, 5)
+                        }
                     }
+                    if (hinge < 0) {
+                        continue;
+                    }
+                    zone = zone.inflate(2 / 16.0);
                 } else {
-                    // Up the post from its foot, round it.
-                    boolean alongX = Math.abs(q[0] - 0.5) >= Math.abs(q[2] - 0.5);
-                    int k = alongX ? 0 : 2, sign = q[k] > 0.5 ? 1 : 0;
-                    q[k] = sign;
-                    q[1] = 0.03;
-                    int side = alongX ? (sign == 1 ? 5 : 4) : (sign == 1 ? 3 : 2);
-                    out.addAll(VineTendrils.climb(cells, tx, ty, tz, side, tx + q[0], ty + q[1], tz + q[2], 0, 1, 0,
-                            mains + 1, 1.5, f.arc[i] + 0.05f, f.root[i], seed));
+                    zone = new AABB(core.minX, 0, core.minZ, core.maxX, core.maxY, core.maxZ).inflate(1.5 / 16);
                 }
-                break;
+                int[] o = SwallowBlots.ORIGIN[f.side], a = SwallowBlots.AXIS_U[f.side], b = SwallowBlots.AXIS_V[f.side];
+                for (int i = 0; i < f.texels.length; i++) {
+                    double fu = (WebTexels.u(f.texels[i]) + 0.5) / 16, fv = (WebTexels.v(f.texels[i]) + 0.5) / 16;
+                    double px = f.x + o[0] + a[0] * fu + b[0] * fv - tx, py = f.y + o[1] + a[1] * fu + b[1] * fv - ty;
+                    double pz = f.z + o[2] + a[2] * fu + b[2] * fv - tz;
+                    if (!zone.contains(px, py, pz)) {
+                        continue;
+                    }
+                    climbed.add(LairShape.key(tx, ty, tz));
+                    // In the cube: the point on its side at the hinge, or on the post's side nearest it, at its foot.
+                    double[] q = {clamp((px - core.minX) / core.getXsize()), clamp((py - core.minY) / core.getYsize()),
+                            clamp((pz - core.minZ) / core.getZsize())};
+                    long seed = LairShape.key(tx, ty, tz) * 31 + f.side;
+                    int mains = 1 + (int) (2 * WebTexels.hash(tx, ty, tz, 501));
+                    if (hinge >= 0) {
+                        // On both of the panel's sides at once, from its hinge edge on across it.
+                        int k = hinge / 2, other = 3 - thinAxis - k;
+                        q[k] = hinge % 2 == 1 ? 0.97 : 0.03;
+                        for (int face = 0; face < 2; face++) {
+                            q[thinAxis] = face;
+                            double[] h = new double[3];
+                            h[k] = hinge % 2 == 1 ? -1 : 1;
+                            double r = WebTexels.hash(tx, ty, tz, 502 + face);
+                            h[other] = other == 1 ? 0.3 + 0.9 * r : 0.8 * (r - 0.5); // up a door, either way on a trapdoor
+                            int side = thinAxis == 0 ? 4 + face : thinAxis == 1 ? face : 2 + face;
+                            out.addAll(VineTendrils.climb(cells, tx, ty, tz, side, tx + q[0], ty + q[1], tz + q[2], h[0],
+                                    h[1], h[2], mains, 1.4, f.arc[i] + 0.05f, f.root[i], seed + face));
+                        }
+                    } else {
+                        // Up the post from its foot, round it.
+                        boolean alongX = Math.abs(q[0] - 0.5) >= Math.abs(q[2] - 0.5);
+                        int k = alongX ? 0 : 2, sign = q[k] > 0.5 ? 1 : 0;
+                        q[k] = sign;
+                        q[1] = 0.03;
+                        int side = alongX ? (sign == 1 ? 5 : 4) : (sign == 1 ? 3 : 2);
+                        out.addAll(VineTendrils.climb(cells, tx, ty, tz, side, tx + q[0], ty + q[1], tz + q[2], 0, 1, 0,
+                                mains + 1, 1.5, f.arc[i] + 0.05f, f.root[i], seed));
+                    }
+                    break;
+                }
             }
         }
         return out;
