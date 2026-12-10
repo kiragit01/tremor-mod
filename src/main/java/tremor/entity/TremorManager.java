@@ -228,6 +228,7 @@ public final class TremorManager {
             }
             Joining.forget(level); // joins are not saved
             Summons.forget(level); // nor are calls
+            Packs.forget(level);
             Police.forget(level);
             Sleuths.clear(level); // nor are the sleuths
         }
@@ -237,11 +238,13 @@ public final class TremorManager {
     public static void onLevelTick(LevelTickEvent.Post event) {
         if (event.getLevel() instanceof ServerLevel level && level.tickRateManager().runsNormally()) {
             WorldTerrain.tick(level); // before its users
+            tremor.debug.Runners.tick(level); // a test's noise of players, heard as the players' this tick
             for (TremorRuntime runtime : runtimes(level)) {
                 runtime.tick();
             }
             Joining.tick(level);
             Summons.tick(level);
+            Packs.tick(level);
             Police.tick(level);
             Sleuths.tick(level);
             if (level.getGameTime() % CROWD_INTERVAL == 0) {
@@ -363,8 +366,10 @@ public final class TremorManager {
     public static void onServerStopping(ServerStoppingEvent event) {
         RUNTIMES.values().forEach(runtimes -> runtimes.forEach(TremorRuntime::markDirty));
         RUNTIMES.clear();
+        tremor.debug.Runners.clearAll();
         Joining.clear();
         Summons.clear();
+        Packs.clear();
         Police.clear();
         Sleuths.clearAll();
         WorldTerrain.clearAll();

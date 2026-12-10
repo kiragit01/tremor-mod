@@ -222,6 +222,8 @@ public final class TremorCommands {
                                 ritualMass(ctx, com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx,
                                         "mass"))))))
                 .then(tremor.entity.Police.command())
+                .then(tremor.entity.Packs.command())
+                .then(tremor.debug.Runners.command())
                 .then(tremor.entity.Sleuths.command())
                 .then(tremor.awakening.Carry.command())
                 .then(Commands.literal("mass")

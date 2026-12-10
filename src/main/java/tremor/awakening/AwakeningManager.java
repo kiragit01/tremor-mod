@@ -747,17 +747,18 @@ public final class AwakeningManager {
         if (HollowDimension.is(level) || entity == null || entity.absorbed()) {
             return 0;
         }
-        int started = 0;
+        List<ServerPlayer> started = new ArrayList<>();
         for (ServerPlayer target : targets) {
             if (target.level() == level && takeable(target)) {
                 startAmbush(level, target, center, radius, entity.instance(), quicksand);
-                started++;
+                started.add(target);
             }
         }
-        if (started > 0) {
+        if (!started.isEmpty()) {
+            tremor.entity.Packs.spend(runtime, started); // with others about, the rest of it hunts on
             runtime.absorb();
         }
-        return started;
+        return started.size();
     }
 
     /** Whether an ambush that took the entity {@code instance} still pulls its target in. */
@@ -880,6 +881,9 @@ public final class AwakeningManager {
         state(level, true).awakenings.add(awakening);
         if (entity != null && entity.entity() != null) {
             awakening.entity = entity.entity().instance();
+            if (natural) {
+                tremor.entity.Packs.spend(entity, List.of(target)); // with others about, the rest of it hunts on
+            }
             entity.absorb();
         }
         awakening.begin();

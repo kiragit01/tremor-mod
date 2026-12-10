@@ -512,6 +512,12 @@ public final class TremorRuntime {
         return entity == null ? null : mind(entity).quarry();
     }
 
+    /** Where the sound its brain last went for was ({@link TremorMind#aim}), or null. */
+    Vec3 aim() {
+        TremorEntity entity = this.entity;
+        return entity == null ? null : mind(entity).aim();
+    }
+
     /** The entity leaves, sinking into the ground, as by its despawn clock ({@code why}: peaceful difficulty). */
     public void leave(String why) {
         TremorEntity entity = this.entity;
@@ -1408,6 +1414,11 @@ public final class TremorRuntime {
      * stays as it was.
      */
     void huntAt(Vec3 at, net.minecraft.world.entity.player.Player player, double bonus) {
+        huntAt(at, player == null ? null : player.getUUID(), bonus);
+    }
+
+    /** {@link #huntAt(Vec3, net.minecraft.world.entity.player.Player, double)} for a player known by id ({@link Packs}). */
+    void huntAt(Vec3 at, UUID player, double bonus) {
         TremorEntity entity = this.entity;
         if (entity == null || error != null || paused || entity.leaving() || entity.absorbed()) {
             return;
@@ -1417,7 +1428,7 @@ public final class TremorRuntime {
         }
         mind(entity).knew(at);
         if (player != null) {
-            heardPlayer(player, at);
+            mind(entity).heardPlayer(player, at, level.getGameTime());
         }
     }
 
