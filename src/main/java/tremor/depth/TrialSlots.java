@@ -13,8 +13,11 @@ import tremor.hollow.SlotLayout;
  */
 public final class TrialSlots {
     public static final int SPACING_CHUNKS = 256;
-    /** Rings of the spiral used: 49 slots. */
-    public static final int RINGS = 3;
+    /**
+     * Rings of the spiral used: 121 slots (49 before; the owner, 2026-12-10: «я вообще рассчитывал что нет никаких
+     * ограничений ни по испытанию, ни по изнанке»). The farthest lies 20480 blocks out, its pool some 22300.
+     */
+    public static final int RINGS = 5;
     public static final int MAX_SLOTS = (2 * RINGS + 1) * (2 * RINGS + 1);
     /**
      * How far a run's places reach from its slot's middle (blocks). The wasteland's chase: the calm's wandering (30 s),
