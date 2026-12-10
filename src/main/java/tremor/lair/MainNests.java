@@ -1483,7 +1483,10 @@ public final class MainNests {
         if (cause instanceof net.minecraft.world.entity.projectile.Projectile shot) {
             cause = shot.getOwner();
         }
-        ServerPlayer player = cause instanceof ServerPlayer p && !p.isSpectator() ? p : null;
+        // Rung by redstone or a mob, the small ones still come at whoever is near: no bell clock stuns it for nothing.
+        ServerPlayer player = cause instanceof ServerPlayer p && !p.isSpectator() ? p
+                : level.getNearestPlayer(at.x, at.y, at.z, 16, net.minecraft.world.entity.EntitySelector.NO_SPECTATORS)
+                        instanceof ServerPlayer p ? p : null;
         long now = level.getGameTime();
         for (WorldLairs.Live live : WorldLairs.lives(level)) {
             Lair lair = live.nests == null || live.phase != WorldLairs.Phase.ASLEEP ? null : WorldLairs.lair(level, live.id);
@@ -1502,7 +1505,7 @@ public final class MainNests {
      * null: nobody): unless it was stunned within {@link tremor.core.lair.NestHeart#STUN_AGAIN}, its tulip flares open for
      * {@link tremor.core.lair.NestHeart#FLARE} ticks ({@link #open}: its heart struck by ordinary blows), deaf meanwhile and
      * its snakes not striking; its strands out go limp and draw back; it is angered as by a stroke; and the whole cave
-     * wakes ({@link #wake}), each sleeper of it letting a small one out at whoever sounded it.
+     * wakes ({@link #wake}), each sleeper of it letting a small one out at whoever sounded it (or is nearest).
      */
     private static void convulse(ServerLevel level, Lair lair, WorldLairs.Live live, int c, ServerPlayer player, String what,
                                  long now) {

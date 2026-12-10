@@ -1,8 +1,10 @@
 # Step 2 of briefs/nestkill.md, «На выдохе». The nest of cave 1 of the lair of nestdrag-film.txt (558 73 564), calm.
 # k_: the player (survival) sneaks in from the east to 2.6 blocks of its middle (outside the 2.5 within which a
 # sneaking step is heard), waits for its out-breath and strikes its heart with an iron sword without stepping in: it
-# dies at once (own eyes). f_: a failed one, from a still camera: sneaking 2.6 blocks off, the player steps in on the
-# in-breath (heard), its strand comes and takes them. h_: a bare-hand stroke on the out-breath (sneaking, creative):
+# dies at once (own eyes). f_: a failed one, from a still camera: sneaking, 1.7 blocks from its middle, standing still
+# through its out-breath (silent), then off sideways on its in-breath till its step is heard (a step is the game's own,
+# one every 1.7 blocks walked) and stopping there: its strand comes and takes them. h_: a bare-hand stroke on the
+# out-breath (sneaking, creative):
 # nothing. g_: at full anger, a sneaking stroke with the sword on its shorter out-breath (creative, own eyes): dead.
 # Killed or let go, it is put back between (nest 1 back 0, nest 1 anger 0). Resistance, night vision.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nestkill-kill.txt -Ptremor_autotest_timeout=1800
@@ -76,9 +78,9 @@ release
 cmd tremor worldlair nest 1 back 0
 cmd kill @e[type=tremor:mini_tremor]
 wait 60
-log --- f_: a step in on the in-breath, heard: its strand comes (survival, a still camera)
+log --- f_: standing still by it through its out-breath (silent), then sneaking off on its in-breath: the step heard, its strand comes and takes them (survival, a still camera)
 cmd gamemode creative
-cmd tp @s 561.1 73 564.5 facing 558.5 73.9 564.5
+cmd tp @s 560.2 73 564.5 facing 558.5 73.9 564.5
 lookat 558.5 73.95 564.5
 wait 20
 cmd gamemode survival
@@ -87,14 +89,16 @@ cmd kill @e[type=tremor:mini_tremor]
 cmd tremor worldlair nest 1 anger 0
 wait 70
 press sneak
-probe nestgrab-cam-at-562.6,75.2,568.8,558.8,73.4,564.5
-wait 6
+probe nestgrab-cam-at-564.2,77.8,567.4,559.4,73.0,563.6
+waitfor 300 worldlair: NEST 1 BREATHES OUT
 every 2 f_
-waitfor 300 worldlair: NEST 1 BREATHES IN
-wait 3
-hold forward+sneak 26
+waitfor 100 worldlair: NEST 1 BREATHES IN
+wait 4
+press right+sneak
+waitfor 60 worldlair: NEST OUT
+release
 press sneak
-wait 130
+wait 140
 every 0 -
 release
 probe nestgrab-cam-off
