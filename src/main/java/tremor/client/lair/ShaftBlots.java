@@ -213,8 +213,8 @@ public final class ShaftBlots {
         RenderSystem.enablePolygonOffset();
         RenderSystem.polygonOffset(0f, -2f); // over the rock it lies on, as the lairs' blots
         for (int pass = 0; pass < 2; pass++) {
-            RenderType type = pass == 0 ? RenderType.solid() : LairType.DARKENING;
-            VertexConsumer out = buffers.getBuffer(type);
+            RenderType type = pass == 0 ? RenderType.solid() : LairType.darkening();
+            VertexConsumer out = LairType.into(buffers, type);
             for (Face face : faces) {
                 if (!face.shown) {
                     continue;

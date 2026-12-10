@@ -272,7 +272,8 @@ public final class LairPaint {
             buffers.endBatch(layer); // each layer has a buffer of its own there
         }
         // What only darkens the ground, over everything solid drawn so far (the hills' copies among it).
-        VertexConsumer out = buffers.getBuffer(LairType.DARKENING);
+        RenderType dark = LairType.darkening();
+        VertexConsumer out = LairType.into(buffers, dark);
         for (int i = 0; i < later; i++) {
             Face f = laterFace[i];
             Direction d = Direction.from3DDataValue(laterAt[6 * i + 3] & 7);
@@ -282,7 +283,7 @@ public final class LairPaint {
             }
             laterFace[i] = null;
         }
-        buffers.endBatch(LairType.DARKENING);
+        buffers.endBatch(dark);
         view.popMatrix();
         RenderSystem.applyModelViewMatrix();
     }

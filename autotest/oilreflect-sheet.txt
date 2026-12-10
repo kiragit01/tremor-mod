@@ -1,0 +1,261 @@
+# proto/oilreflect, the before/after sheet (one run a pack profile, and one plain): the oil stains under the owner's
+# shader pack, which drew their soaked and damp texels as its water (2026-12-08: a small dark disc on the oil, in the
+# world, cut by the oil's texels; on higher settings every stain a mirror).
+# A) a grown home lair on a flat bed: from above, low across it, straight down on its damp ground (open sky, noon);
+# B) a thick roof laid high over it, unseen lamps lighting it: straight down on the damp ground a frame every 8 ticks
+#    for 12 s (the pack's shaft light did not come up under this roof), then from above, low across it;
+# C) a world lair's heart cave (seed 21, the owner's place): the walls, the floor, the grip;
+# D) out under the sky for 12 s, then back in over the cave's oiled floor, a frame every 2 ticks for 6 s;
+# E) the owner's disc: the pack's water program, drawing the stain before its time, kept a texel only where the pack's
+#    clouds buffer of the frame before said so, which holds the pack's light-shaft factor (high in a cave) in a small
+#    round spot straight away from the sun and nothing elsewhere: so looking that way, a small dark disc of opaque oil.
+#    E1 at noon looking straight down, E2 in the afternoon looking east 40 degrees down, the camera stepped across the
+#    cave's oiled floor a block a frame.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_shaders=true -Ptremor_autotest_script=oilreflect-sheet.txt -Ptremor_autotest_timeout=2400
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+config spawn.baseChance 0
+config ambush.enabled false
+cmd execute in minecraft:overworld run tp @s 700.5 110 700.5
+wait 60
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd fill 650 90 650 750 99 750 minecraft:stone
+cmd fill 650 100 650 750 100 750 minecraft:grass_block
+cmd fill 650 101 650 750 125 750 minecraft:air
+cmd gamemode creative
+cmd tp @s 700.5 101 700.5 0 0
+wait 10
+cmd tremor lair make 11
+wait 40
+cmd tremor lair grow
+wait 40
+cmd tremor lair grow
+wait 200
+cmd tremor despawn all
+cmd gamerule sendCommandFeedback false
+cmd gamemode spectator
+hud off
+log --- A: open sky
+cmd tp @s 708.5 106 708.5 facing 700.5 100 700.5
+wait 40
+screenshot a_high
+cmd tp @s 713.5 101.6 700.5 facing 700.5 100 700.5
+wait 20
+screenshot a_low
+cmd tp @s 709.5 102.2 700.5 0 90
+wait 40
+screenshot a_down
+log --- B: a roof laid high over it, unseen lamps lighting it as torches would, the camera still over the damp ground
+cmd setblock 706 104 700 minecraft:light[level=15]
+cmd setblock 712 104 703 minecraft:light[level=15]
+cmd setblock 712 104 697 minecraft:light[level=15]
+cmd setblock 700 104 706 minecraft:light[level=15]
+cmd setblock 700 104 694 minecraft:light[level=15]
+cmd setblock 694 104 700 minecraft:light[level=15]
+cmd setblock 718 104 700 minecraft:light[level=15]
+cmd setblock 706 104 710 minecraft:light[level=15]
+cmd setblock 706 104 690 minecraft:light[level=15]
+cmd fill 650 112 650 750 120 750 minecraft:stone
+every 8 b_
+wait 240
+every 0 b_
+cmd tp @s 708.5 106 708.5 facing 700.5 100 700.5
+wait 40
+screenshot b_high
+cmd tp @s 713.5 101.6 700.5 facing 700.5 100 700.5
+wait 20
+screenshot b_low
+log --- C: a world lair's heart cave
+cmd gamerule sendCommandFeedback true
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 640 99 730 minecraft:dirt
+cmd fill 470 100 470 640 100 730 minecraft:grass_block
+cmd fill 470 101 470 640 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+cmd tremor worldlair go
+wait 60
+look 200 -10
+wait 60
+screenshot c_walls
+cmd tp @s 648.5 52 635.5 facing 651.5 54.6 632.5
+wait 30
+screenshot c_grip
+look 120 30
+wait 20
+screenshot c_down
+look 300 40
+wait 20
+screenshot c_down2
+look 30 0
+wait 20
+screenshot c_round
+log --- D: back in from under the sky, the camera over the cave's oiled floor while the pack's shaft light comes up
+cmd tp @s 600.5 115 600.5 0 -5
+wait 240
+cmd tp @s 648.5 52 635.5 120 45
+every 2 d_
+wait 120
+every 0 d_
+log --- E: the point straight away from the sun over the cave's oiled floor (E1 noon straight down, E2 afternoon east 40 down)
+cmd tp @s 646.5 52 630.5 270 90
+wait 300
+cmd tp @s 638.5 52 630.5 270 90
+wait 4
+screenshot e1_00
+cmd tp @s 639.5 52 630.5 270 90
+wait 4
+screenshot e1_01
+cmd tp @s 640.5 52 630.5 270 90
+wait 4
+screenshot e1_02
+cmd tp @s 641.5 52 630.5 270 90
+wait 4
+screenshot e1_03
+cmd tp @s 642.5 52 630.5 270 90
+wait 4
+screenshot e1_04
+cmd tp @s 643.5 52 630.5 270 90
+wait 4
+screenshot e1_05
+cmd tp @s 644.5 52 630.5 270 90
+wait 4
+screenshot e1_06
+cmd tp @s 645.5 52 630.5 270 90
+wait 4
+screenshot e1_07
+cmd tp @s 646.5 52 630.5 270 90
+wait 4
+screenshot e1_08
+cmd tp @s 647.5 52 630.5 270 90
+wait 4
+screenshot e1_09
+cmd tp @s 648.5 52 630.5 270 90
+wait 4
+screenshot e1_10
+cmd tp @s 649.5 52 630.5 270 90
+wait 4
+screenshot e1_11
+cmd tp @s 650.5 52 630.5 270 90
+wait 4
+screenshot e1_12
+cmd tp @s 651.5 52 630.5 270 90
+wait 4
+screenshot e1_13
+cmd tp @s 652.5 52 630.5 270 90
+wait 4
+screenshot e1_14
+cmd tp @s 653.5 52 630.5 270 90
+wait 4
+screenshot e1_15
+cmd tp @s 654.5 52 630.5 270 90
+wait 4
+screenshot e1_16
+cmd tp @s 655.5 52 630.5 270 90
+wait 4
+screenshot e1_17
+cmd tp @s 656.5 52 630.5 270 90
+wait 4
+screenshot e1_18
+cmd tp @s 657.5 52 630.5 270 90
+wait 4
+screenshot e1_19
+cmd tp @s 658.5 52 630.5 270 90
+wait 4
+screenshot e1_20
+cmd tp @s 659.5 52 630.5 270 90
+wait 4
+screenshot e1_21
+cmd tp @s 660.5 52 630.5 270 90
+wait 4
+screenshot e1_22
+cmd time set 10133
+wait 40
+cmd tp @s 646.5 52 620.5 270 40
+wait 4
+screenshot e2_00
+cmd tp @s 646.5 52 621.5 270 40
+wait 4
+screenshot e2_01
+cmd tp @s 646.5 52 622.5 270 40
+wait 4
+screenshot e2_02
+cmd tp @s 646.5 52 623.5 270 40
+wait 4
+screenshot e2_03
+cmd tp @s 646.5 52 624.5 270 40
+wait 4
+screenshot e2_04
+cmd tp @s 646.5 52 625.5 270 40
+wait 4
+screenshot e2_05
+cmd tp @s 646.5 52 626.5 270 40
+wait 4
+screenshot e2_06
+cmd tp @s 646.5 52 627.5 270 40
+wait 4
+screenshot e2_07
+cmd tp @s 646.5 52 628.5 270 40
+wait 4
+screenshot e2_08
+cmd tp @s 646.5 52 629.5 270 40
+wait 4
+screenshot e2_09
+cmd tp @s 646.5 52 630.5 270 40
+wait 4
+screenshot e2_10
+cmd tp @s 646.5 52 631.5 270 40
+wait 4
+screenshot e2_11
+cmd tp @s 646.5 52 632.5 270 40
+wait 4
+screenshot e2_12
+cmd tp @s 646.5 52 633.5 270 40
+wait 4
+screenshot e2_13
+cmd tp @s 646.5 52 634.5 270 40
+wait 4
+screenshot e2_14
+cmd tp @s 646.5 52 635.5 270 40
+wait 4
+screenshot e2_15
+cmd tp @s 646.5 52 636.5 270 40
+wait 4
+screenshot e2_16
+cmd tp @s 646.5 52 637.5 270 40
+wait 4
+screenshot e2_17
+cmd tp @s 646.5 52 638.5 270 40
+wait 4
+screenshot e2_18
+cmd tp @s 646.5 52 639.5 270 40
+wait 4
+screenshot e2_19
+cmd tp @s 646.5 52 640.5 270 40
+wait 4
+screenshot e2_20
+cmd tp @s 646.5 52 641.5 270 40
+wait 4
+screenshot e2_21
+cmd time set noon

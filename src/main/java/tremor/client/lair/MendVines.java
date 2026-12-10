@@ -468,13 +468,14 @@ final class MendVines {
         RenderSystem.polygonOffset(0f, -6f);
         buffers.endBatch(RenderType.solid());
         // The oil's soaked and damp tones round the holes, darkening what is under them (LairBlots' pass).
-        VertexConsumer dark = buffers.getBuffer(LairType.DARKENING);
+        RenderType darkening = LairType.darkening();
+        VertexConsumer dark = LairType.into(buffers, darkening);
         for (Mend m : MENDS) {
             if (m.level == level && Float.isNaN(m.drain) && cam.distanceToSqr(Vec3.atCenterOf(m.pos)) <= FAR * FAR) {
                 oiled(dark, m, cam, false);
             }
         }
-        buffers.endBatch(LairType.DARKENING);
+        buffers.endBatch(darkening);
         RenderSystem.polygonOffset(0f, 0f);
         RenderSystem.disablePolygonOffset();
         view.popMatrix();
