@@ -32,14 +32,16 @@ final class LairType extends RenderType {
 
     /**
      * The darkening under a shader pack. There the game's translucent shader is the pack's program for water and glass,
-     * made to run after the solid world is lit; this is drawn before that, with the solid blocks it lies on, and the pack
-     * did not draw it as a darkening (Complementary: a texel of it thrown away where its clouds' depth of the frame
-     * before said so, the rest opaque, and on its higher settings taken for a mirror: the owner's small dark disc on the
-     * oil, 2026-12-08). So under a pack it is drawn as the cracks on a block being broken are, through the pack's program
-     * for marks on blocks, which writes the colour alone: what is under it, lit already, is taken down by the strength,
-     * carried in the colour ({@link #into}); no depth, nothing the pack would read as the block's own. Pulled toward the
-     * camera as the cracks are: Complementary shifts the solid blocks by a part of a pixel each frame (to smooth their
-     * edges), the marks not.
+     * made to run after the solid world is lit; this is drawn before that, with the solid blocks it lies on, and the
+     * pack did not draw it as a darkening. Complementary keeps a texel of its water only where its clouds' depth says
+     * so, read here from the frame before: on its middle settings that is nought but in a small round spot straight
+     * away from the sun, where its light shafts leave their strength, so the wet rings were gone but for a small dark
+     * disc there (the owner's, 2026-12-08); on its lowest settings every texel kept, opaque; on its highest kept,
+     * opaque and a mirror. So under a pack it is drawn as the cracks on a block being broken are, through the pack's
+     * program for marks on blocks, which writes the colour alone: what is under it, lit already, is taken down by the
+     * strength, carried in the colour ({@link #into}); no depth, nothing the pack would read as the block's own. Pulled
+     * toward the camera as the cracks are: Complementary shifts the solid blocks by a part of a pixel each frame (to
+     * smooth their edges), the marks not.
      */
     static final RenderType DARKENING_PACK = create("tremor_lair_darkening_pack", DefaultVertexFormat.BLOCK,
             VertexFormat.Mode.QUADS, 786432, false, false, CompositeState.builder()
