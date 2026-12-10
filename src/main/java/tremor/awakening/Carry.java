@@ -307,10 +307,6 @@ public final class Carry {
             source.sendFailure(Component.literal("You cannot be taken now: survival mode, no Awakening, not carried"));
             return 0;
         }
-        if (AwakeningManager.runs(level)) {
-            source.sendFailure(Component.literal("An Awakening runs here already"));
-            return 0;
-        }
         TremorRuntime police = null;
         double best = Double.POSITIVE_INFINITY;
         for (TremorRuntime runtime : TremorManager.runtimes(level)) {
@@ -492,8 +488,8 @@ public final class Carry {
             hold.to(0, SINK_TICKS, now);
         }
         Tremor.LOGGER.info(String.format(Locale.ROOT, "Carry: tremor #%d %s %s (%.1f blocks off)", parent,
-                taken ? "runs over and swallows" : "cannot swallow now (an Awakening runs here), it lets go of", name,
-                off));
+                taken ? "runs over and swallows" : "cannot swallow (an Awakening has them already), it lets go of",
+                name, off));
         if (!taken) {
             undarken(player);
         }
@@ -502,7 +498,7 @@ public final class Carry {
     /**
      * Where a huge tremor swallows the player it ran over, and the swallow itself: a real Awakening with it, its
      * build-up skipped, whose swallow leads into the trial ({@link AwakeningManager#intoTrial}). False if none can start
-     * (one runs in the level already).
+     * (another has them already: a command's).
      */
     private static boolean swallowInto(ServerLevel level, ServerPlayer player, TremorRuntime big) {
         return AwakeningManager.carried(level, player, big) != null;
