@@ -57,6 +57,11 @@ public final class VineTendrils {
         public final byte[] root;
         /** How far above the face its strands lie (blocks): on the top of a low block over a floor, else 0. */
         public float raise;
+        /**
+         * How far inside the face its strands lie (blocks): on the face of a door's panel or a fence's post
+         * ({@link #climb}).
+         */
+        public float inset;
 
         Face(int x, int y, int z, int side, int[] texels, float[] arc, float[] base, float[] edge, byte[] root) {
             this.x = x;
@@ -130,17 +135,21 @@ public final class VineTendrils {
      * carpet's own strands they are air) from where one of those reached its hinge or its post (the owner, 2026-12-07:
      * «лоза может заходить только с петель, а вне них она проходить будто там пустое пространство»): {@code mains} of
      * them from the point p on the face {@code side} of the block {@code bx, by, bz}, heading about along h, over that
-     * block's cube and the cubes of such blocks joined to it, round every edge (so over a panel's thin edges onto its
-     * other side), {@code length} blocks of the cube each at most. Laid in the cube; the carpets draw the cube onto the
-     * block as it stands. Their arcs go on from {@code arc}, root strand {@code root}.
+     * block's {@code box} (its panel shut or its post, {x0, y0, z0, x1, y1, z1} within the block) and the boxes of such
+     * blocks above and below it (a door's other half, a fence two high), round every edge, so over a panel's thin edges
+     * onto its other side and round a post («плюс на боковых гранях тоже пусто»), {@code length} blocks each at most;
+     * inked on the block's own grid, as big as its own pixels. Their arcs go on from {@code arc}, root strand
+     * {@code root}.
      */
     public static List<Face> climb(PathMap.Cells cells, int bx, int by, int bz, int side, double px, double py,
                                    double pz, double hx, double hy, double hz, int mains, double length, float arc,
-                                   int root, long seed) {
+                                   int root, long seed, double[] box) {
+        // Only its own column is solid: the next post of a fence or the other door of a pair stands apart, so a strand
+        // goes round this one's edge, not on to it.
         PathMap.Cells cubes = new PathMap.Cells() {
             @Override
             public boolean open(int x, int y, int z) {
-                return (cells.shape(x, y, z) & PathMap.THIN) == 0;
+                return x != bx || z != bz || (cells.shape(x, y, z) & PathMap.THIN) == 0;
             }
         };
         Ink ink = new Ink();
@@ -148,6 +157,7 @@ public final class VineTendrils {
         java.util.Random random = new java.util.Random(seed);
         for (int i = 0; i < mains; i++) {
             Walker w = new Walker();
+            w.box = box;
             w.bx = bx;
             w.by = by;
             w.bz = bz;
@@ -173,7 +183,12 @@ public final class VineTendrils {
             walk(cubes, ink, points, w, arc, length * (0.6 + 0.4 * random.nextDouble()), ROOT * 0.8, 0, root, -1, 0,
                     1, random.nextLong());
         }
-        return ink.faces();
+        List<Face> faces = ink.faces();
+        for (Face f : faces) {
+            int k = WebTexels.DX[f.side] != 0 ? 0 : WebTexels.DY[f.side] != 0 ? 1 : 2;
+            f.inset = (float) (f.side % 2 == 1 ? 1 - box[k + 3] : box[k]); // up, south, east look along +
+        }
+        return faces;
     }
 
     /** Where the strands of the carpet in {@code x, y, z} lying on {@code sides} come from: {x, y, z}, or null (none). */
@@ -342,6 +357,20 @@ public final class VineTendrils {
         double px, py, pz, hx, hy, hz;
         /** Come to an edge with no face beyond it that a block really has: it goes no farther. */
         boolean dead;
+        /** The box within each block it walks on ({@link #climb}: {x0, y0, z0, x1, y1, z1}); null, the whole cube. */
+        double[] box;
+
+        /** Where along the face's axis {@code a} (a {@link SwallowBlots} axis) its box starts, from the face's origin... */
+        double lo(int[] a) {
+            int k = a[0] != 0 ? 0 : a[1] != 0 ? 1 : 2;
+            return box == null ? 0 : a[k] > 0 ? box[k] : 1 - box[k + 3];
+        }
+
+        /** ...and where it ends. */
+        double hi(int[] a) {
+            int k = a[0] != 0 ? 0 : a[1] != 0 ? 1 : 2;
+            return box == null ? 1 : a[k] > 0 ? box[k + 3] : 1 - box[k];
+        }
 
         /** At the middle of the face, moved by {@code ju, jv} (a share of the face, about), heading along its u axis. */
         static Walker source(int bx, int by, int bz, int side, double ju, double jv) {
@@ -363,6 +392,7 @@ public final class VineTendrils {
 
         Walker copy() {
             Walker w = new Walker();
+            w.box = box;
             w.bx = bx;
             w.by = by;
             w.bz = bz;
@@ -389,7 +419,7 @@ public final class VineTendrils {
         /**
          * On by {@code step} over the faces as they lie: past an edge of its face onto the face beyond on the same level,
          * up the block standing there (the wall it meets), or round the edge down its block's side when nothing is
-         * beyond; never into a block.
+         * beyond; never into a block. On a {@link #box}, its edges within the block are always gone round.
          */
         void move(PathMap.Cells open, double step) {
             px += hx * step;
@@ -399,20 +429,24 @@ public final class VineTendrils {
                 int[] o = SwallowBlots.ORIGIN[side], a = SwallowBlots.AXIS_U[side], b = SwallowBlots.AXIS_V[side];
                 double rx = px - bx - o[0], ry = py - by - o[1], rz = pz - bz - o[2];
                 double fu = rx * a[0] + ry * a[1] + rz * a[2], fv = rx * b[0] + ry * b[1] + rz * b[2];
+                double u0 = lo(a), u1 = hi(a), v0 = lo(b), v1 = hi(b);
                 int tx, ty, tz;
                 double over;
-                if (fu >= 1 || fu < 0) {
-                    int sign = fu >= 1 ? 1 : -1;
+                boolean edge; // the face's edge there is its block's
+                if (fu >= u1 || fu < u0) {
+                    int sign = fu >= u1 ? 1 : -1;
                     tx = sign * a[0];
                     ty = sign * a[1];
                     tz = sign * a[2];
-                    over = fu >= 1 ? fu - 1 : -fu;
-                } else if (fv >= 1 || fv < 0) {
-                    int sign = fv >= 1 ? 1 : -1;
+                    over = fu >= u1 ? fu - u1 : u0 - fu;
+                    edge = fu >= u1 ? u1 >= 1 : u0 <= 0;
+                } else if (fv >= v1 || fv < v0) {
+                    int sign = fv >= v1 ? 1 : -1;
                     tx = sign * b[0];
                     ty = sign * b[1];
                     tz = sign * b[2];
-                    over = fv >= 1 ? fv - 1 : -fv;
+                    over = fv >= v1 ? fv - v1 : v0 - fv;
+                    edge = fv >= v1 ? v1 >= 1 : v0 <= 0;
                 } else {
                     return;
                 }
@@ -421,7 +455,7 @@ public final class VineTendrils {
                 py -= ty * over;
                 pz -= tz * over;
                 double along = hx * tx + hy * ty + hz * tz;
-                if (face(open, bx + nx + tx, by + ny + ty, bz + nz + tz, side(-tx, -ty, -tz))) {
+                if (edge && face(open, bx + nx + tx, by + ny + ty, bz + nz + tz, side(-tx, -ty, -tz))) {
                     // A block stands beyond: up its face looking back at it.
                     bx += nx + tx;
                     by += ny + ty;
@@ -433,7 +467,7 @@ public final class VineTendrils {
                     hx += (nx - tx) * along;
                     hy += (ny - ty) * along;
                     hz += (nz - tz) * along;
-                } else if (face(open, bx + tx, by + ty, bz + tz, side)) {
+                } else if (edge && face(open, bx + tx, by + ty, bz + tz, side)) {
                     // The face beyond on the same level.
                     bx += tx;
                     by += ty;
@@ -540,8 +574,11 @@ public final class VineTendrils {
             double cu = 16 * (rx * a[0] + ry * a[1] + rz * a[2]), cv = 16 * (rx * b[0] + ry * b[1] + rz * b[2]);
             double hu = w.hx * a[0] + w.hy * a[1] + w.hz * a[2], hv = w.hx * b[0] + w.hy * b[1] + w.hz * b[2];
             double reach = radius + RAG / 2;
-            int u0 = Math.max(0, (int) Math.floor(cu - reach)), u1 = Math.min(15, (int) Math.floor(cu + reach));
-            int v0 = Math.max(0, (int) Math.floor(cv - reach)), v1 = Math.min(15, (int) Math.floor(cv + reach));
+            // Within its face, or the face of its box.
+            int u0 = Math.max((int) Math.round(16 * w.lo(a)), (int) Math.floor(cu - reach));
+            int u1 = Math.min((int) Math.round(16 * w.hi(a)) - 1, (int) Math.floor(cu + reach));
+            int v0 = Math.max((int) Math.round(16 * w.lo(b)), (int) Math.floor(cv - reach));
+            int v1 = Math.min((int) Math.round(16 * w.hi(b)) - 1, (int) Math.floor(cv + reach));
             if (u0 > u1 || v0 > v1) {
                 return;
             }

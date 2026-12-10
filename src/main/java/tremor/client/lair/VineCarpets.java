@@ -455,8 +455,8 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
          */
         final float[] drop = new float[4];
         /**
-         * Its block; whether it is drawn on that block's post ({@link #thin}), and whether it goes with the block as it
-         * moves ({@link #moves}: drawn each frame as the block stands).
+         * Its block; whether it lies on that block's panel or post ({@link #thin}), and whether it goes with the block as
+         * it moves ({@link #moves}: drawn each frame as the block stands).
          */
         final BlockPos pos;
         boolean thin, moves;
@@ -548,11 +548,11 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
      * The strands that climb onto the doors, trapdoors, fences and walls by the carpet's strands ({@link #thin}; to
      * those they are air, so the floor and the walls under and behind them keep theirs: the owner, 2026-12-07, «на полу
      * или стенах где люк/дверь/забор пустые пространства. это плохо выглядит»): where a strand on a face before such a
-     * block reaches a door's or a trapdoor's hinge, or a fence's or a wall's post, a few climb on from there over the
-     * block's cube ({@link VineTendrils#climb}), drawn on its panel or post as it stands, over its edges onto its other
+     * block reaches a door's or a trapdoor's hinge, or a fence's or a wall's post, a few climb on from there over its
+     * panel or post ({@link VineTendrils#climb}, {@link #core}), as big as its own pixels, over its edges onto its other
      * sides («плюс на боковых гранях тоже пусто»); anywhere else they pass by it («лоза может заходить только с петель,
-     * а вне них она проходить будто там пустое пространство»). Worked out from the panel shut, so opening and shutting
-     * it changes nothing of them.
+     * а вне них она проходить будто там пустое пространство»). Worked out on the panel shut and drawn on it as it
+     * stands, so opening and shutting it changes nothing of them.
      */
     private static List<VineTendrils.Face> climbers(Level level, tremor.core.path.PathMap.Cells cells,
                                                     List<VineTendrils.Face> faces) {
@@ -573,8 +573,8 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                 if (!thin(block) || climbed.contains(LairShape.key(tx, ty, tz))) {
                     continue;
                 }
-                // Where it is climbed onto (block coordinates): a panel's hinge, a post's foot and sides; and the box the
-                // block's cube is drawn on, shut.
+                // Where it is climbed onto (block coordinates): a panel's hinge, a post's foot and sides; and the box its
+                // strands lie on, the panel shut or the post.
                 AABB core = core(block, level, cell), zone;
                 int hinge = -1, thinAxis = core.getXsize() < 0.5 ? 0 : core.getYsize() < 0.5 ? 1 : 2;
                 if (moves(block)) {
@@ -607,34 +607,42 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                         continue;
                     }
                     climbed.add(LairShape.key(tx, ty, tz));
-                    // In the cube: the point on its side at the hinge, or on the post's side nearest it, at its foot.
-                    double[] q = {clamp((px - core.minX) / core.getXsize()), clamp((py - core.minY) / core.getYsize()),
-                            clamp((pz - core.minZ) / core.getZsize())};
+                    // On the block's panel or post (block coordinates): the point on its side at the hinge, or on the
+                    // post's side nearest it, at its foot; the strand's own place along the rest, within the box.
+                    double[] lo = {core.minX, core.minY, core.minZ}, hi = {core.maxX, core.maxY, core.maxZ};
+                    double[] box = {lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]}, p = {px, py, pz}, q = new double[3];
+                    for (int j = 0; j < 3; j++) {
+                        double rim = 0.03 * (hi[j] - lo[j]);
+                        q[j] = Math.max(lo[j] + rim, Math.min(hi[j] - rim, p[j]));
+                    }
                     long seed = LairShape.key(tx, ty, tz) * 31 + f.side;
                     int mains = 1 + (int) (2 * WebTexels.hash(tx, ty, tz, 501));
                     if (hinge >= 0) {
                         // On both of the panel's sides at once, from its hinge edge on across it.
                         int k = hinge / 2, other = 3 - thinAxis - k;
-                        q[k] = hinge % 2 == 1 ? 0.97 : 0.03;
+                        double rim = 0.03 * (hi[k] - lo[k]);
+                        q[k] = hinge % 2 == 1 ? hi[k] - rim : lo[k] + rim;
                         for (int face = 0; face < 2; face++) {
-                            q[thinAxis] = face;
+                            q[thinAxis] = face == 0 ? lo[thinAxis] : hi[thinAxis];
                             double[] h = new double[3];
                             h[k] = hinge % 2 == 1 ? -1 : 1;
                             double r = WebTexels.hash(tx, ty, tz, 502 + face);
                             h[other] = other == 1 ? 0.3 + 0.9 * r : 0.8 * (r - 0.5); // up a door, either way on a trapdoor
                             int side = thinAxis == 0 ? 4 + face : thinAxis == 1 ? face : 2 + face;
                             out.addAll(VineTendrils.climb(cells, tx, ty, tz, side, tx + q[0], ty + q[1], tz + q[2], h[0],
-                                    h[1], h[2], mains, 1.4, f.arc[i] + 0.05f, f.root[i], seed + face));
+                                    h[1], h[2], mains, 1.4, f.arc[i] + 0.05f, f.root[i], seed + face, box));
                         }
                     } else {
                         // Up the post from its foot, round it.
-                        boolean alongX = Math.abs(q[0] - 0.5) >= Math.abs(q[2] - 0.5);
-                        int k = alongX ? 0 : 2, sign = q[k] > 0.5 ? 1 : 0;
-                        q[k] = sign;
-                        q[1] = 0.03;
-                        int side = alongX ? (sign == 1 ? 5 : 4) : (sign == 1 ? 3 : 2);
+                        double cx = (lo[0] + hi[0]) / 2, cz = (lo[2] + hi[2]) / 2;
+                        boolean alongX = Math.abs(p[0] - cx) / (hi[0] - lo[0]) >= Math.abs(p[2] - cz) / (hi[2] - lo[2]);
+                        int k = alongX ? 0 : 2;
+                        boolean far = p[k] > (k == 0 ? cx : cz);
+                        q[k] = far ? hi[k] : lo[k];
+                        q[1] = lo[1] + 0.03;
+                        int side = alongX ? (far ? 5 : 4) : (far ? 3 : 2);
                         out.addAll(VineTendrils.climb(cells, tx, ty, tz, side, tx + q[0], ty + q[1], tz + q[2], 0, 1, 0,
-                                mains + 1, 1.5, f.arc[i] + 0.05f, f.root[i], seed));
+                                mains + 1, 1.5, f.arc[i] + 0.05f, f.root[i], seed, box));
                     }
                     break;
                 }
@@ -643,13 +651,9 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         return out;
     }
 
-    private static double clamp(double x) {
-        return Math.max(0.03, Math.min(0.97, x));
-    }
-
     /**
-     * The box a thin block's cube is drawn on (block coordinates): a fence's or a wall's post as it stands alone, a
-     * door's or a trapdoor's panel shut.
+     * The box the strands climbing onto a thin block lie on (block coordinates): a fence's or a wall's post as it
+     * stands alone, a door's or a trapdoor's panel shut.
      */
     private static AABB core(BlockState state, Level level, BlockPos pos) {
         BlockState rest = moves(state) ? state.setValue(net.minecraft.world.level.block.state.properties
@@ -667,8 +671,8 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     }
 
     /**
-     * Whether the strands go over the block as over a whole cube, drawn on its post as it stands ({@link #panel}): a
-     * fence, a wall (the owner, 2026-12-07: «распространялась на ... заборы»).
+     * Whether the carpet's strands pass the block as air and climb onto it only at its hinge or its post
+     * ({@link #climbers}): a fence, a wall (the owner, 2026-12-07: «распространялась на ... заборы»), a door, a trapdoor.
      */
     static boolean thin(BlockState state) {
         return state.is(net.minecraft.tags.BlockTags.FENCES) || state.is(net.minecraft.tags.BlockTags.WALLS)
@@ -685,23 +689,25 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         return state.is(net.minecraft.tags.BlockTags.DOORS) || state.is(net.minecraft.tags.BlockTags.TRAPDOORS);
     }
 
-    /** The cube of each block state laid onto its post ({@link #thin}): block coordinates 0..1 into the post's. */
+    /**
+     * Of each state of a door or a trapdoor, how its panel shut is laid onto it as it stands ({@link #moves}): turned
+     * a quarter about its hinge when open, else as it is (block coordinates).
+     */
     private static final Map<BlockState, Matrix4f> PANELS = new IdentityHashMap<>();
 
-    /** {@link #PANELS} for the block of {@code face} as it is now; null if it is no longer such a block. */
+    /** {@link #PANELS} for the block of {@code face} as it is now; null if it is not a door or a trapdoor. */
     private static Matrix4f panel(Face face) {
         Level level = Minecraft.getInstance().level;
         BlockState state = level == null ? null : level.getBlockState(face.pos);
-        if (state == null || !thin(state)) {
+        if (state == null || !moves(state)) {
             return null;
         }
         Matrix4f map = PANELS.get(state);
         if (map == null) {
             AABB post = core(state, level, face.pos);
-            map = new Matrix4f().translate((float) post.minX, (float) post.minY, (float) post.minZ)
-                    .scale((float) post.getXsize(), (float) post.getYsize(), (float) post.getZsize());
+            map = new Matrix4f();
             AABB now = state.getShape(level, face.pos).bounds();
-            if (moves(state) && !now.equals(post)) {
+            if (!now.equals(post)) {
                 // Open: the shut panel turned a quarter about its hinge, the long edge it shares with the open one.
                 AABB hinge = post.intersect(now);
                 org.joml.Vector3f axis = hinge.getYsize() > 0.9 ? new org.joml.Vector3f(0, 1, 0)
@@ -717,7 +723,7 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                     if (Math.abs(Math.min(a.x, b.x) - now.minX) + Math.abs(Math.max(a.x, b.x) - now.maxX)
                             + Math.abs(Math.min(a.z, b.z) - now.minZ) + Math.abs(Math.max(a.z, b.z) - now.maxZ)
                             + Math.abs(Math.min(a.y, b.y) - now.minY) + Math.abs(Math.max(a.y, b.y) - now.maxY) < 0.01) {
-                        map = turn.mul(map);
+                        map = turn;
                         break;
                     }
                 }
@@ -1302,9 +1308,10 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         float nx = WebTexels.DX[side], ny = WebTexels.DY[side], nz = WebTexels.DZ[side];
         Matrix4f m = pose.pose();
         Matrix4f map = face.thin ? panel(face) : null;
+        float in = face.web.inset; // on a panel's or a post's own face, within its block
         if (map != null) {
-            // On a fence's post: the strands laid over its block's cube, the cube laid onto the post as it stands.
-            map.transformPosition(o[0], o[1], o[2], corner);
+            // On a door's or a trapdoor's panel: laid on it shut, turned with it as it stands.
+            map.transformPosition(o[0] - nx * in, o[1] - ny * in, o[2] - nz * in, corner);
             map.transformDirection(a[0], a[1], a[2], axisU);
             map.transformDirection(b[0], b[1], b[2], axisV);
             map.transformDirection(nx, ny, nz, n).normalize();
@@ -1316,8 +1323,8 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             over = off + 0.001f;
             return;
         }
-        m.transformPosition(fx + o[0] + nx * off, fy + o[1] + ny * off + face.web.raise, fz + o[2] + nz * off,
-                corner);
+        m.transformPosition(fx + o[0] + nx * (off - in), fy + o[1] + ny * (off - in) + face.web.raise,
+                fz + o[2] + nz * (off - in), corner);
         m.transformDirection(a[0], a[1], a[2], axisU);
         m.transformDirection(b[0], b[1], b[2], axisV);
         pose.normal().transform(nx, ny, nz, n);
