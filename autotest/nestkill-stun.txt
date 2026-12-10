@@ -1,0 +1,104 @@
+# Step 1.3 of briefs/nestkill.md: the stun. The nest of cave 1 of the lair of nestdrag-film.txt (558 73 564), calm; a
+# stone 10 blocks of way off (565 74 561) sends a strand out, the tulip ajar. The player (creative) 3.5 blocks
+# south-east of its middle blows a goat horn: it convulses, its strand goes limp and draws back, its tulip flares open
+# for 3 s (its snakes lying limp in the cup), the cave wakes (its sleepers let small ones out at the player); the
+# player steps in and strikes its heart twice with an iron sword, ordinary blows. From a still camera south-west of it
+# (s_), then from the player's own eyes 12 s later (survival) with a bell set south-west of it and rung (r_).
+# Resistance (the small ones bite for nothing), night vision; set in place while in creative (no fall to land from).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nestkill-stun.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud off
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd clear @s
+cmd give @s minecraft:goat_horn[minecraft:instrument="minecraft:ponder_goat_horn"]
+cmd give @s minecraft:iron_sword
+view first
+cmd tp @s 561.0 73 567.0 facing 558.5 73.9 564.5
+lookat 558.5 73.95 564.5
+wait 40
+cmd tremor despawn all
+cmd kill @e[type=tremor:mini_tremor]
+cmd tremor worldlair nest 1 anger 0
+wait 60
+log --- a stone 10 blocks of way off: a strand out, the tulip ajar
+cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 200 worldlair: NEST OUT
+wait 30
+probe nestgrab-cam-at-554.5,75.6,569.5,558.8,73.4,564.8
+waitfor 200 worldlair: NEST 1 BREATHES IN
+wait 4
+every 2 s_
+wait 14
+log --- the horn, 3.5 blocks from its middle (creative: the small ones come up at the player but bite for nothing)
+hold use 3
+wait 8
+log --- in with an iron sword: two ordinary blows at its heart while it is flared open
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+lookat 558.5 73.9 564.5
+hold forward 8
+probe nestgrab-aim-heart
+wait 4
+hold attack 2
+wait 14
+probe nestgrab-aim-heart
+wait 4
+hold attack 2
+wait 70
+every 0 -
+probe nestgrab-cam-off
+cmd kill @e[type=tremor:mini_tremor]
+log --- a bell set 3 blocks south-west of it and rung 12 s after the stun, from the player's own eyes
+cmd setblock 556 73 566 minecraft:bell[attachment=floor,facing=north]
+cmd gamemode creative
+cmd tp @s 556.5 73 568.6 facing 556.5 73.5 566.5
+wait 20
+cmd gamemode survival
+wait 100
+cmd kill @e[type=tremor:mini_tremor]
+lookat 556.5 73.6 566.5
+wait 6
+every 2 r_
+wait 6
+hold use 2
+wait 12
+lookat 558.5 73.9 564.5
+wait 80
+every 0 -
+cmd kill @e[type=tremor:mini_tremor]
+quit

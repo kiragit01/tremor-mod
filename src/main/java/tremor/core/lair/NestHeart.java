@@ -45,6 +45,35 @@ public final class NestHeart {
      */
     public static final int STUN = 30, STUN_AGAIN = 200;
     public static final double ARROW = 0.4;
+
+    /** Whether a nest last stunned at {@code stunAt} (Long.MIN_VALUE: never) can be stunned again at {@code now}: {@link #STUN_AGAIN} on. */
+    public static boolean stuns(long stunAt, long now) {
+        return stunAt == Long.MIN_VALUE || now - stunAt >= STUN_AGAIN;
+    }
+
+    /**
+     * A goat horn blown or a bell rung within {@link #LOUD} blocks of its middle stuns it louder than an arrow: it
+     * convulses, its strands out go limp and draw back, its tulip flares open for {@link #FLARE} ticks (3 s) with its
+     * heart struck by ordinary blows ({@link #damage}), and the whole cave wakes; not again within {@link #STUN_AGAIN}
+     * of its last stun (an arrow's too). The lead to the owner, taken: «Очень громкий звук вплотную: рог, колокол ...
+     * Гнездо сводит судорогой, тюльпан распахивается на 3 секунды, бьёшь сердце обычным уроном. Плата: просыпается вся
+     * пещера. Не чаще раза в 10 секунд, чтобы его нельзя было держать оглушённым.»
+     */
+    public static final int FLARE = 60;
+    public static final double LOUD = 5;
+
+    /**
+     * Whether a stroke at its heart kills it at once, whatever its life: on the out-breath ({@code breath} from a half,
+     * {@link NestRoots#breath}), by a {@code sneaking} player with something in hand ({@code armed}: the lead's choice,
+     * a bare hand does not), at a nest holding nobody and not flared open by a horn or a bell ({@code holds}). The lead
+     * to the owner, taken: «Подкрался, дождался выдоха, шаг и удар: гнездо мертво». Any other stroke does what it did.
+     */
+    public static boolean kills(double breath, boolean sneaking, boolean armed, boolean holds) {
+        return breath >= 0.5 && sneaking && armed && !holds;
+    }
+
+    /** How a nest died: its heart struck to nothing, by its roots (pulled out or tied), by a stroke on its out-breath. */
+    public static final int STRUCK = 0, ROOTED = 1, THRUST = 2;
     /**
      * The gap of the ajar tulip: its petals part over each strand out, so a stroke (or an arrow) reaches its heart only
      * coming in within this much (radians, some 29 degrees) of where a strand leaves it; a stroke counts on its clients

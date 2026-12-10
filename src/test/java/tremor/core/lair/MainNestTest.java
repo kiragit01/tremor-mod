@@ -19,6 +19,22 @@ class MainNestTest {
     }
 
     @Test
+    void aSneakingStepUpCloseIsHeardOnTheInBreathAloneAndNoneFartherThanTwoAndAHalfBlocks() {
+        assertTrue(MainNest.heard(1.5, 0.2), "up close, the petals clenched: heard");
+        assertTrue(MainNest.heard(MainNest.SNEAK, 0.49), "at the edge, the in-breath's last moment");
+        assertTrue(!MainNest.heard(1.5, 0.5), "the out-breath begun: not heard");
+        assertTrue(!MainNest.heard(1.2, 0.8), "up against it on the out-breath: not heard");
+        assertTrue(!MainNest.heard(2.6, 0.2), "beyond 2.5 blocks never, whatever the breath");
+    }
+
+    @Test
+    void itsAngerHoldsAFiveSecondQuietThenFallsToCalmInSomeHalfAMinute() {
+        assertEquals(0.8, MainNest.anger(0.8, 1000, 1000 + MainNest.QUIET), 1e-12, "held through the quiet");
+        assertEquals(0.8 - 100 * MainNest.CALMS, MainNest.anger(0.8, 1000, 1000 + MainNest.QUIET + 100), 1e-12);
+        assertEquals(0, MainNest.anger(1, 0, MainNest.QUIET + 1 / MainNest.CALMS + 1), 1e-12, "calm from full in some 33 s more");
+    }
+
+    @Test
     void aCutStrandGrowsBackAVineALengthAMinuteAndReachesNoFartherTillThen() {
         assertEquals(MainNest.LONGEST, MainNest.grown(-1, 0, 0), 1e-9, "never cut");
         assertEquals(2, MainNest.grown(2, 100, 100), 1e-9, "just cut 2 blocks out");

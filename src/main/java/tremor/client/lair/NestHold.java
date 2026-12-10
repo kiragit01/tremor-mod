@@ -1132,9 +1132,10 @@ public final class NestHold {
             }
             for (LairNests.Nest nest : nests) {
                 if (nest != null && nest.which == 0 && nest.died == Long.MIN_VALUE && nest.tulip != null
-                        && (nest.tulip.shown() > 0.6 || nest.tulip.ajar() && nest.tulip.throughGap(look.x, look.z))) {
+                        && (nest.tulip.shown() > 0.6 || nest.tulip.ajar() && nest.tulip.throughGap(look.x, look.z)
+                        || nest.tulip.exhaling())) {
                     // The heart in an open tulip's cup, by anyone but the one it hangs (they strike only its tentacles), or
-                    // through the gap of one ajar.
+                    // through the gap of one ajar, or between its petals parted by its out-breath.
                     double t = along(eye, look, known.x + nest.at[0] + 0.5, known.y + nest.at[1] + nest.tulip.heartUp(),
                             known.z + nest.at[2] + 0.5, 0.42);
                     if (t >= 0 && t <= reach && (heart == null || t < heart.distance) && !hung(known, nest, now) && (nest.tulip.shown() > 0.6
@@ -2319,6 +2320,40 @@ public final class NestHold {
             turnLeft = 4;
             turnHold = 16;
             return String.format(java.util.Locale.ROOT, "probe: the look turned to the heart at %.1f %.1f %.1f", best[0], best[1], best[2]);
+        }
+        if (what.equals("breath-scan")) { // from how much of the way round the nearest living tulip a line from an eye to its heart passes between its petals as drawn now
+            LairNests.Nest near = null;
+            double[] mid = null;
+            for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
+                LairNests.Nest[] nests = LairNests.cached(known);
+                for (int c = 0; nests != null && c < nests.length; c += MainNest.STRANDS) {
+                    LairNests.Nest first = nests[c];
+                    double[] m = first == null ? null : new double[]{known.x + first.at[0] + 0.5, known.y + first.at[1], known.z + first.at[2] + 0.5};
+                    if (m != null && first.tulip != null && first.died == Long.MIN_VALUE && first.tulip.boxed > 0
+                            && (mid == null || p.distanceToSqr(m[0], m[1], m[2]) < p.distanceToSqr(mid[0], mid[1], mid[2]))) {
+                        near = first;
+                        mid = m;
+                    }
+                }
+            }
+            if (near == null) {
+                return "probe: no living tulip drawn";
+            }
+            NestTulip.State st = near.tulip;
+            StringBuilder out = new StringBuilder(String.format(java.util.Locale.ROOT, "probe: its heart seen between its petals"
+                    + " (breath %.2f, parted %.2f, clenched %.2f, heart %.2f up), degrees round of 360:", st.breath, st.part, st.clench, st.heartUp()));
+            for (double far : new double[]{2.0, 2.5, 3.0}) {
+                for (double eyeUp : new double[]{1.62, 1.27}) {
+                    int seen = 0;
+                    for (int d = 0; d < 360; d++) {
+                        double b = Math.toRadians(d);
+                        seen += st.clear(mid[0] + far * Math.cos(b), mid[1] + eyeUp, mid[2] + far * Math.sin(b), mid[0],
+                                mid[1] + st.heartUp(), mid[2]) ? 1 : 0;
+                    }
+                    out.append(String.format(java.util.Locale.ROOT, " %.1f blocks off, eye %.2f up: %d;", far, eyeUp, seen));
+                }
+            }
+            return out.toString();
         }
         if (what.equals("gap-scan")) { // how far round from where each strand out leaves the nearest ajar tulip a line from an eye to its heart passes between its petals as drawn
             for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {

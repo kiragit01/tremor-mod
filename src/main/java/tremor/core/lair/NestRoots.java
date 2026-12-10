@@ -17,8 +17,12 @@ public final class NestRoots {
     public static final int IN = 0, OUT = 1, TIED = 2;
     /** They loosen only while their nest's anger is under this (Fable's rule: up to some seven small sounds running). */
     public static final double CALM = 0.3;
-    /** The tulip breathes once in this many ticks (4.8 s), its in-breath the first half ({@link #breath}). */
-    public static final double BREATH = 96;
+    /**
+     * The tulip breathes once in this many ticks (4.8 s) calm, its in-breath the first half ({@link #breath}); at its
+     * nest's full anger {@link #QUICKER} times as fast again (some 2.8 s, the out-breath 1.4 s), between as angry as it
+     * is. The lead to the owner, taken: «Злое гнездо дышит чаще, момент короче».
+     */
+    public static final double BREATH = 96, QUICKER = 0.7;
     /**
      * Held use with an empty hand on a loose root while it is slack (the out-breath) draws its {@link #LUMPS} lumps out of
      * the floor one by one toward the player, the whole of it over this many ticks of pulling (two out-breaths, each let go
@@ -53,18 +57,28 @@ public final class NestRoots {
         return new double[]{l.x(), l.y(), l.z()};
     }
 
-    /** How far the tulip seeded {@code seed} is into its in-breath at {@code now} (ticks: it drinks), or -1 on the out-breath. */
-    public static double drinking(long seed, double now) {
-        double b = breath(seed, now);
+    /** How far a tulip at breath {@code b} ({@link #breath}) is into its in-breath (ticks of a calm one: it drinks), or -1 on the out-breath. */
+    public static double drinking(double b) {
         return b < 0.5 ? b * BREATH : -1;
     }
 
+    /** Where the breath of the tulip seeded {@code seed} stands at game time 0, its nest never angered: its own. */
+    public static double start(long seed) {
+        return (seed & 1023) / 1023.0 + 0.25;
+    }
+
     /**
-     * Where the breath of the tulip seeded {@code seed} is at game time {@code now} (0..1): its in-breath from 0 to a
-     * half (it swells, its petals drawn up), its out-breath from there (they sink), as its petals breathe on the clients.
+     * Where the breath of a tulip is at game time {@code now} (0..1: its in-breath from 0 to a half, its petals clenched
+     * and listening; its out-breath from there, its petals parted), {@code from} at game time {@code at}, when its nest
+     * was angered to {@code anger}: from then on it breathes the faster the angrier ({@link #QUICKER}), its anger falling
+     * as {@link MainNest#anger} has it, so that the server and every client have the same breath from those three
+     * numbers, and it goes on smoothly when its nest is angered anew (from where it stood then).
      */
-    public static double breath(long seed, double now) {
-        double b = now / BREATH + (seed & 1023) / 1023.0 + 0.25;
+    public static double breath(double from, long at, double anger, double now) {
+        double t = now - at, held = Math.min(t, MainNest.QUIET);
+        double falls = Math.max(0, Math.min(t - MainNest.QUIET, anger / MainNest.CALMS));
+        double angry = anger * (held + falls) - MainNest.CALMS * falls * falls / 2; // its anger summed over the time since
+        double b = from + (t + QUICKER * angry) / BREATH;
         return b - Math.floor(b);
     }
 }
