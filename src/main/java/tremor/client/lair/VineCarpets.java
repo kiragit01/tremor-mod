@@ -530,15 +530,18 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
 
     /**
      * The block's shape at {@code at} for the strands ({@code tremor.core.path.PathMap.Cells#shape}): a fence, a wall, a
-     * door, a trapdoor air to them, but for the strands that climb onto it ({@link #climbers}).
+     * door, a trapdoor air to them, but for the strands that climb onto it ({@link #climbers}). A vine set down is air
+     * to them too: the game gives it a carpet's layer on each face it lies on, but nothing of it is there to see, so
+     * its strands lie on the floor in its own cell and on the wall behind it, not a carpet's height off them (the
+     * owner, 2026-12-08: «можно ли сделать также чтоб текстура рисовалась ровно на полу там где настил»).
      */
     static int shape(Level level, BlockPos at) {
         BlockState state = level.getBlockState(at);
-        return state.isAir() ? 0 : thin(state) ? tremor.core.path.PathMap.THIN
-                : tremor.client.hollow.HollowPaths.shape(state, level, at);
+        return state.isAir() || state.getBlock() instanceof tremor.block.VineCarpetBlock ? 0
+                : thin(state) ? tremor.core.path.PathMap.THIN : tremor.client.hollow.HollowPaths.shape(state, level, at);
     }
 
-    /** Where a face's light is taken: in the cell before it; on a door's or a fence's cube, in that block's own cell. */
+    /** Where a face's light is taken: in the cell before it; on a door's panel or a fence's post, in that block's own cell. */
     private static BlockPos lit(VineTendrils.Face f, boolean thin, BlockPos.MutableBlockPos cell) {
         return thin ? cell.set(f.x, f.y, f.z)
                 : cell.set(f.x + WebTexels.DX[f.side], f.y + WebTexels.DY[f.side], f.z + WebTexels.DZ[f.side]);
