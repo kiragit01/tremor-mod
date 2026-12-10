@@ -757,9 +757,9 @@ public final class MainNests {
         WorldLairs.status(level, "worldlair: NEST FLINCHES");
     }
 
-    /** Where the heart of the nest of {@code first} is (world): at the bottom of its cup. */
-    private static double[] heartAt(Lair lair, Nest first) {
-        return new double[]{lair.x + first.at[0] + 0.5, lair.y + first.at[1] + tremor.core.lair.TulipShape.HEART_UP,
+    /** Where the heart of the nest of {@code first} is (world): at the bottom of its cup, risen in it {@code open}. */
+    private static double[] heartAt(Lair lair, Nest first, boolean open) {
+        return new double[]{lair.x + first.at[0] + 0.5, lair.y + first.at[1] + tremor.core.lair.TulipShape.heartUp(open ? 1 : 0),
                 lair.z + first.at[2] + 0.5};
     }
 
@@ -775,8 +775,8 @@ public final class MainNests {
     private static void heart(ServerLevel level, Lair lair, WorldLairs.Live live, int cave, ServerPlayer player, long now) {
         Nest first = live.nests[cave * MainNest.STRANDS];
         int c = cave * MainNest.STRANDS;
-        double[] h = heartAt(lair, first);
         boolean open = open(live.nests, c, now);
+        double[] h = heartAt(lair, first, open);
         // Shut, as far as a blow at a mob (a little more for the time the stroke takes to come); its open cup as before.
         double reach = open ? STRIKE_REACH : player.entityInteractionRange() + 0.5;
         if (!first.alive || player.isSpectator() || !player.isAlive()
@@ -1047,7 +1047,7 @@ public final class MainNests {
             }
         }
         tellHeart(level, lair, first, first.heartTold, now);
-        double[] h = heartAt(lair, first);
+        double[] h = heartAt(lair, first, open(nests, c, now));
         level.playSound(null, h[0], h[1], h[2], tremor.sound.TremorSounds.SIGH.get(), SoundSource.HOSTILE, 0.9F, 1.4F);
         Tremor.LOGGER.info("Lair #{}: cave {}'s main nest stunned {} ticks: {}", lair.id, first.cave + 1,
                 tremor.core.lair.NestHeart.STUN, why);

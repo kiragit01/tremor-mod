@@ -23,6 +23,18 @@ public final class TulipShape {
      */
     public static final double HEART_UP = 0.17;
 
+    /**
+     * Open as a cup (holding someone, or flinching), its heart comes up this high, where it stood before the cup: that
+     * fight takes many strokes, it is no stealth kill. The owner, 2026-12-10: «ну пусть при дыхании оно будет вот ниже но
+     * типа с одного удара сноситься, а когда типа держит оно может чуть выше вылезти но это и не стелс убийство».
+     */
+    public static final double HEART_OPEN_UP = 1.0;
+
+    /** How high its heart's middle stands with its cup {@code shown} open (0 shut .. 1 a cup, eased): up as it opens, down as it shuts. */
+    public static double heartUp(double shown) {
+        return HEART_UP + (HEART_OPEN_UP - HEART_UP) * Math.max(0, Math.min(1, shown));
+    }
+
     /** A lump of its heart: its middle from the nest's (x, up from the floor, z), size, turn, look. */
     public record Lump(double x, double y, double z, double size, float yaw, float tilt, float spin, int look, double u) {
     }

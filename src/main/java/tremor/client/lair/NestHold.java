@@ -1120,6 +1120,8 @@ public final class NestHold {
 
     /** A stroke at a main nest's heart counts within this far of its middle (blocks): the heart's own size. */
     static final double HEART_BALL = 0.2;
+    /** In its open cup, risen, as before the cup: a fight of many strokes, no stealth kill. */
+    static final double HEART_BALL_OPEN = 0.42;
 
     private static Aim aim(Minecraft mc) {
         Vec3[] sight = sight(mc);
@@ -1139,7 +1141,7 @@ public final class NestHold {
                     boolean cup = nest.tulip.shown() > 0.6;
                     double near = mc.player.entityInteractionRange(), mx = known.x + nest.at[0] + 0.5, my = known.y + nest.at[1],
                             mz = known.z + nest.at[2] + 0.5;
-                    double t = along(eye, look, mx, my + nest.tulip.heartUp(), mz, HEART_BALL);
+                    double t = along(eye, look, mx, my + nest.tulip.heartUp(), mz, cup ? HEART_BALL_OPEN : HEART_BALL);
                     if (t >= 0 && t <= (cup ? reach : near) && (heart == null || t < heart.distance) && (cup
                             || nest.tulip.clear(eye.x, eye.y, eye.z, eye.x + look.x * t, eye.y + look.y * t, eye.z + look.z * t))) {
                         heart = new Aim(known, nest, NestDrag.HEART, t, 0);
@@ -2189,8 +2191,8 @@ public final class NestHold {
                 LairNests.Nest[] nests = LairNests.cached(known);
                 for (int c = 0; nests != null && c < nests.length; c += MainNest.STRANDS) {
                     if (nests[c] != null) {
-                        double[] h = {known.x + nests[c].at[0] + 0.5, known.y + nests[c].at[1]
-                                + tremor.core.lair.TulipShape.HEART_UP,
+                        double[] h = {known.x + nests[c].at[0] + 0.5, known.y + nests[c].at[1] + (nests[c].tulip == null
+                                ? tremor.core.lair.TulipShape.HEART_UP : nests[c].tulip.heartUp()),
                                 known.z + nests[c].at[2] + 0.5};
                         if (best == null || p.distanceToSqr(h[0], h[1], h[2]) < p.distanceToSqr(best[0], best[1], best[2])) {
                             best = h;
