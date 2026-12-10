@@ -494,11 +494,13 @@ final class NestTulip {
         }
         rootNanos += System.nanoTime() - rootsBegan;
         // All its roots tied: it pales and droops till it dies (then falls as any killed one, from there).
-        double choked = first.strangled == Long.MIN_VALUE ? first.died != Long.MIN_VALUE && st.choked ? 1 - tremor.core.lair.NestHeart.back(first.died, now) : 0
+        // Killed on its out-breath (the second look): it pales and droops as it dies, over its own while.
+        boolean paling = died >= 0 && deathLook == 1;
+        double choked = paling ? NestHold.smooth(died / PALES) * (1 - tremor.core.lair.NestHeart.back(first.died, now))
+                : first.strangled == Long.MIN_VALUE ? first.died != Long.MIN_VALUE && st.choked ? 1 - tremor.core.lair.NestHeart.back(first.died, now) : 0
                 : NestHold.smooth((now - first.strangled) / NestRoots.STRANGLE);
-        if (first.strangled != Long.MIN_VALUE || died >= 0 && deathLook == 1) {
-            st.choked = true; // killed on its out-breath (the second look): pale and drooping as it dies
-            choked = Math.max(choked, died >= 0 && deathLook == 1 ? NestHold.smooth(died / PALES) * (1 - tremor.core.lair.NestHeart.back(first.died, now)) : 0);
+        if (first.strangled != Long.MIN_VALUE) {
+            st.choked = true;
         } else if (first.died == Long.MIN_VALUE) {
             st.choked = false;
         }
@@ -512,7 +514,7 @@ final class NestTulip {
             double lifted = Math.min(1, open + (0.45 * st.lift[i] + width * part) * (1 - open)); // parted over a strand out, by its out-breath
             double o = NestHold.smooth((lifted - p.delay()) / p.span()), tight = (clench * (1 - open) + 1.4 * snap) * (1 - dead);
             double quiver = 0.025 * Math.sin(now * 0.9 + 1.7 * i) * Math.sin(Math.PI * Math.min(1, open / 0.5)) * alive;
-            double shake = shudder * Math.sin(now * 3.1 + 1.7 * i) + 0.1 * flare * Math.sin(now * 2.6 + 1.9 * i) * Math.sin(now * 0.83 + i);
+            double shake = shudder * Math.sin(now * 3.1 + 1.7 * i) + 0.16 * flare * Math.sin(now * 2.6 + 1.9 * i) * Math.sin(now * 0.83 + i);
             double phi = lerp(lerp(p.shut()[0], p.open()[0], o), p.dead()[0], dead) - CLENCH * tight + quiver + shake
                     + DROOP * st.droop[i] + STRANGLE_DROOP * choked;
             double curl = lerp(lerp(p.shut()[1], p.open()[1], o), p.dead()[1], dead) - CURL * tight;

@@ -580,9 +580,11 @@ public final class MainNests {
             if (first.breathTold != first.angerAt) { // angered: its breath goes on faster from where it stood
                 told = true;
             }
-            if (open != (first.opened != Long.MIN_VALUE)) { // its snakes rise out of the cup as it opens, whole again
-                first.opened = open ? now : Long.MIN_VALUE;
-                if (open) {
+            // Flared open by a horn or a bell, its snakes stay limp in the cup (any already up stay so, not striking).
+            boolean cup = open && (first.opened != Long.MIN_VALUE || !flaring(first, now));
+            if (cup != (first.opened != Long.MIN_VALUE)) { // its snakes rise out of the cup as it opens, whole again
+                first.opened = cup ? now : Long.MIN_VALUE;
+                if (cup) {
                     first.snakeHits = 0;
                     for (int i = 0; i < tremor.core.lair.NestSnake.SNAKES; i++) {
                         first.snakeAt[i] = Long.MIN_VALUE;
@@ -593,7 +595,7 @@ public final class MainNests {
                 }
                 told = true;
             }
-            if (open && now >= first.stunUntil && !flaring(first, now) && snakes(level, lair, nests, c, first, now)) {
+            if (cup && now >= first.stunUntil && !flaring(first, now) && snakes(level, lair, nests, c, first, now)) {
                 told = true; // flinching or flared open by a horn or a bell, they do not strike
             }
             if (told) {

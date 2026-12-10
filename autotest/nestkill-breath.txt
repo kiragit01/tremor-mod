@@ -3,7 +3,7 @@
 # out-breath's fullest (0.75: parted) for three widths of the parting (probe nest-breath-w: 0.55, 0.7, 0.85 of the way
 # to open), from the player's eyes 3 blocks off standing (w*_in, w*_out) and sneaking (w*_out_sneak), and 6 blocks off
 # (w*_far_*); with each, how much of the way round its heart is seen between its petals (probe nestgrab-breath-scan,
-# in the log). Then as it goes at 0.7: two breaths calm (b_), in the cave's own dark (d_), and at full anger (a_).
+# in the log). Then as it goes at 0.85: two breaths calm (b_), in the cave's own dark (d_), and at full anger (a_).
 # The player in creative (neither heard nor taken), night vision but for d_.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nestkill-breath.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
@@ -131,8 +131,8 @@ screenshot w85_far_out
 cmd tp @s 561.5 73 564.5 facing 558.5 73.9 564.5
 lookat 558.5 73.95 564.5
 wait 4
-log --- as it goes at 0.7, calm: two breaths
-probe nest-breath-0.7
+log --- as it goes at 0.85, calm: two breaths
+probe nest-breath-0.85
 probe nest-breath-live
 wait 4
 every 2 b_
