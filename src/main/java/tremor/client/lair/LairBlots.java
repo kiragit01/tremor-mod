@@ -264,6 +264,8 @@ public final class LairBlots {
     public static boolean hidden;
     private static ByteBufferBuilder building;
     private static TextureAtlasSprite builtWith;
+    /** Whether the cells were built for a shader pack: their strengths in their colours ({@link LairType#into}). */
+    private static boolean builtPack;
     private static long logNanos, logMost, logQuads, logFrames;
 
     private LairBlots() {
@@ -385,9 +387,11 @@ public final class LairBlots {
         long began = System.nanoTime();
         double now = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
         TextureAtlasSprite oil = mc.getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS).getSprite(OIL);
-        if (oil != builtWith) { // the atlas made anew: every cell built again in its pixels
+        boolean pack = tremor.client.render.ShaderPack.active();
+        if (oil != builtWith || pack != builtPack) { // the atlas made anew, a pack turned on or off: every cell built again
             LAIRS.values().forEach(LairBlots::close);
             builtWith = oil;
+            builtPack = pack;
         }
         for (Direction d : Direction.values()) {
             shade[d.ordinal()] = mc.level.getShade(d, true);
@@ -575,7 +579,7 @@ public final class LairBlots {
         RenderSystem.enablePolygonOffset();
         RenderSystem.polygonOffset(0f, -2f); // over the rock it lies on; the web's -4 over it
         for (int pass = 0; pass < 2; pass++) {
-            RenderType state = pass == 0 ? RenderType.solid() : LairType.DARKENING;
+            RenderType state = pass == 0 ? RenderType.solid() : LairType.darkening();
             state.setupRenderState();
             ShaderInstance shader = RenderSystem.getShader();
             Matrix4f lair = new Matrix4f();
@@ -590,14 +594,14 @@ public final class LairBlots {
                 lair.set(view).translate((float) (at.x - cam.x), (float) (at.y - cam.y), (float) (at.z - cam.z));
                 cell.gpu.bind();
                 if (black != null && !black.isEmpty()) {
-                    RenderSystem.setShaderColor(1, 1, 1, pass == 0 ? 1 : cell.black);
+                    showing(state, pass == 0 ? 1 : cell.black);
                     shader.setDefaultUniforms(VertexFormat.Mode.QUADS, lair, RenderSystem.getProjectionMatrix(),
                             Minecraft.getInstance().getWindow());
                     shader.apply();
                     quads += runs(black, type);
                 }
                 if (wet != null && !wet.isEmpty()) {
-                    RenderSystem.setShaderColor(1, 1, 1, cell.wet);
+                    showing(state, cell.wet);
                     shader.setDefaultUniforms(VertexFormat.Mode.QUADS, lair, RenderSystem.getProjectionMatrix(),
                             Minecraft.getInstance().getWindow());
                     shader.apply();
@@ -619,6 +623,15 @@ public final class LairBlots {
         }
         KEPT.clear();
         return quads;
+    }
+
+    /** How much of what is drawn as {@code state} shows: in the alpha, or in the colour {@link LairType#DARKENING_PACK} takes. */
+    private static void showing(RenderType state, float shown) {
+        if (state == LairType.DARKENING_PACK) {
+            RenderSystem.setShaderColor(shown, shown, shown, 1);
+        } else {
+            RenderSystem.setShaderColor(1, 1, 1, shown);
+        }
     }
 
     /** Draws the runs of quads {from, to} of the buffer bound; how many. */
@@ -917,7 +930,7 @@ public final class LairBlots {
         }
         float black = fade(far, FAR), wet = fade(far, NEAR);
         for (int pass = 0; pass < 2; pass++) {
-            VertexConsumer out = buffers.getBuffer(pass == 0 ? RenderType.solid() : LairType.DARKENING);
+            VertexConsumer out = LairType.into(buffers, pass == 0 ? RenderType.solid() : LairType.darkening());
             for (Face face : faces) {
                 for (int t = 0, at = 0; t < 3; t++) {
                     float strength = t == 0 ? black : STRENGTH[t] * wet;
@@ -969,8 +982,8 @@ public final class LairBlots {
         RenderSystem.enablePolygonOffset();
         RenderSystem.polygonOffset(0f, -4f);
         for (int pass = 0; pass < 2; pass++) {
-            RenderType type = pass == 0 ? RenderType.solid() : LairType.DARKENING;
-            VertexConsumer out = buffers.getBuffer(type);
+            RenderType type = pass == 0 ? RenderType.solid() : LairType.darkening();
+            VertexConsumer out = LairType.into(buffers, type);
             for (int f = 0, n = RIDING.size() + LAID.size(); f < n; f++) {
                 Face face = f < RIDING.size() ? RIDING.get(f) : LAID.get(f - RIDING.size());
                 Cell cell = f < RIDING.size() ? face.cell : null;
@@ -1030,6 +1043,8 @@ public final class LairBlots {
             building = new ByteBufferBuilder(1 << 18);
         }
         BufferBuilder buffer = new BufferBuilder(building, VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
+        // Under a pack the strengths go in the colours, the black's too: its runs fading in are drawn as darkening.
+        VertexConsumer into = builtPack ? new LairType.Shade(buffer) : buffer;
         List<Face> faces = nearest.faces;
         int n = faces.size(), quads = 0;
         for (Face face : faces) {
@@ -1041,7 +1056,7 @@ public final class LairBlots {
                 nearest.starts[t][i] = quads;
                 int at = 4 * (t == 0 ? 0 : t == 1 ? face.count[0] : face.count[0] + face.count[1]);
                 for (int r = 0; face.shown && r < face.count[t]; r++, at += 4) {
-                    quad(buffer, face, face.x, face.y, face.z, at, LIFT, STRENGTH[t], t == 0, oil, null);
+                    quad(into, face, face.x, face.y, face.z, at, LIFT, STRENGTH[t], t == 0, oil, null);
                     quads++;
                 }
             }
