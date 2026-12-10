@@ -1,0 +1,166 @@
+# Catches (proto/catches, 2026-12-10), Alice: any number of players taken at once, each into a hollow of their own (the
+# owner: «я вообще рассчитывал что нет никаких ограничений ни по испытанию, ни по изнанке»). Two real players on a dev
+# server: tools/neo-server.sh run-mp/catch-srv 25591 (its config/tremor-common.toml: spawn.baseChance 0, ambush.enabled
+# false, awakening.lethal false, hollow.level graceSeconds 120, standStillSeconds 60, sinkSeconds 120, breathSeconds 0:
+# nobody is pulled in while the two wait for each other), then
+# tools/neo-mp.sh catches-mp-alice.txt catches-mp-bob.txt 127.0.0.1:25591 (see catches-mp-bob.txt).
+# A. Near each other, 20 blocks apart (the zones, 32 blocks, overlap): her tremor reaches her, his reaches him 5 s
+#    later; he sees her hill rise while his own zone breathes; both in hollows of their own at once; she wins (out of
+#    her hill), he loses (his crater opens 20 blocks from her swallow point).
+# B. Far apart, 120 blocks: both reached at once, both in their hollows; /tremor awaken stop @a brings both out.
+# C. The pack: a tremor of mass 2 takes her with him jumping 15 blocks off (it spends 1, a hollow of one heart); the
+#    rest goes for him and takes him while she is in her hollow.
+# The tremors of A and B wait with their brains off (ai off: one at the peak left alone wanders, and a command meant for
+# it went to the nearest other). Each chat mark is said only once the other side waits for it. Frames a_####, aw_####,
+# ac_####; the server's tick times by /neoforge tps at each step; the Awakenings by /tremor info.
+waitchunks
+waitfor 6000 MARK b-joined
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule sendCommandFeedback true
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop @a
+cmd effect clear @s
+cmd clear @s
+cmd gamemode creative
+cmd forceload add 990 990 1130 1090
+cmd tp @s 1060.5 100 1040.5 90 30
+wait 100
+waitchunks
+cmd fill 990 60 990 1130 69 1090 minecraft:stone
+cmd fill 990 70 990 1130 70 1090 minecraft:grass_block
+cmd fill 990 71 990 1130 130 1090 minecraft:air
+cmd kill @e[type=!player]
+cmd tremor pack watch on
+wait 40
+cmd say MARK a-arena
+wait 60
+cmd say MARK a-arena
+
+log --- A. near each other: 20 blocks apart, the zones overlap
+cmd tp @s 1030.5 71 1040.5 -90 15
+cmd gamemode survival
+waitfor 2400 MARK b-placed
+cmd tremor spawn 1030 70 1054
+wait 20
+cmd tremor ai off
+cmd tremor stage awakening
+cmd tremor hold on
+wait 20
+cmd say MARK a-ready
+waitfor 2400 MARK b-ready
+cmd neoforge tps
+hud off
+every 5 a_
+cmd tremor goto 1030 70 1040
+cmd say MARK a-sent
+wait 160
+cmd neoforge tps
+cmd execute in minecraft:overworld run tremor info
+wait 240
+every 0 -
+hud on
+screenshot a10_her_hollow
+cmd tremor hollow status
+waitfor 2400 MARK b-in
+wait 40
+cmd neoforge tps
+cmd execute in minecraft:overworld run tremor info
+screenshot a11_both_in
+
+log --- A. she wins: out of her hill at her swallow point
+hud off
+every 5 aw_
+cmd tremor hollow outcome victory
+cmd say MARK a-won
+wait 260
+every 0 -
+screenshot a12_out_of_her_hill
+cmd execute in minecraft:overworld run tremor info
+waitfor 2400 MARK b-lost
+log --- A. his crater opens on his swallow point, 20 blocks from hers
+lookat 1050.5 66 1040.5
+every 5 ac_
+wait 300
+every 0 -
+screenshot a13_his_crater
+cmd execute in minecraft:overworld run tremor info
+hud on
+waitfor 2400 MARK b-bottom
+wait 20
+cmd say MARK a-saw
+waitfor 2400 MARK b-done
+
+log --- B. far apart: 120 blocks, both reached at once
+cmd gamemode creative
+cmd effect clear @s
+cmd tp @s 1000.5 71 1075.5 -90 15
+waitfor 2400 MARK b-placed2
+cmd gamemode survival
+cmd tremor spawn 1000 70 1062
+wait 20
+cmd tremor ai off
+cmd tremor stage awakening
+cmd tremor hold on
+wait 20
+cmd say MARK a-ready2
+waitfor 2400 MARK b-ready2
+wait 20
+cmd say MARK go2
+cmd tremor goto 1000 70 1075
+wait 160
+cmd neoforge tps
+cmd execute in minecraft:overworld run tremor info
+wait 260
+screenshot a20_her_hollow_far
+waitfor 2400 MARK b-in2
+wait 40
+cmd neoforge tps
+cmd execute in minecraft:overworld run tremor info
+log --- B. /tremor awaken stop @a: both come out
+cmd tremor awaken stop @a
+wait 140
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+screenshot a21_out_far
+cmd execute in minecraft:overworld run tremor info
+cmd say MARK a-out2
+waitfor 2400 MARK b-out2
+
+log --- C. the pack: a tremor of mass 2 takes her with him about; the rest takes him while she is in her hollow
+cmd gamemode creative
+cmd tp @s 1095.5 71 1005.5 0 15
+waitfor 2400 MARK b-placed3
+cmd gamemode survival
+cmd tremor spawn 1095 70 1018
+wait 20
+cmd tremor mass 2
+cmd tremor stage awakening
+cmd tremor hold on
+wait 20
+cmd tremor goto 1095 70 1005
+cmd say MARK go3
+waitfor 600 Pack: .*(spends|takes)
+cmd say MARK a-taken3
+wait 400
+cmd tremor hollow status
+cmd execute in minecraft:overworld run tremor pack
+cmd execute in minecraft:overworld run tremor info
+waitfor 2400 MARK b-in3
+wait 40
+cmd execute in minecraft:overworld run tremor info
+cmd tremor hollow status
+screenshot a30_her_hollow_pack
+cmd tremor awaken stop @a
+wait 140
+cmd data get entity @s Dimension
+cmd say MARK a-done
+wait 60
+cmd say MARK a-done
+wait 40
+quit

@@ -1,0 +1,131 @@
+# Catches (proto/catches, 2026-12-10), Bob (see catches-mp-alice.txt for how to run them).
+# A. 20 blocks east of Alice, his tremor sent 5 s after hers: he faces her; while his own zone breathes her hill rises
+#    and takes her (frames b_####); then his own; in his hollow while she is in hers; he loses: his crater.
+# B. 120 blocks from her, both reached at once; brought out by her /tremor awaken stop @a.
+# C. He jumps 15 blocks from her while a tremor of mass 2 takes her; the rest comes for him (frames c_####), set at the
+#    peak, and takes him into a hollow of his own while she is in hers.
+waitchunks
+cmd say MARK b-joined
+wait 100
+cmd say MARK b-joined
+waitfor 9000 MARK a-arena
+wait 40
+cmd gamemode creative
+cmd effect clear @s
+cmd clear @s
+
+log --- A. 20 blocks from her, facing her
+cmd tp @s 1050.5 71 1040.5 90 10
+wait 40
+waitchunks
+cmd gamemode survival
+cmd say MARK b-placed
+waitfor 2400 MARK a-ready
+cmd tremor spawn 1050 70 1054
+wait 20
+cmd tremor ai off
+cmd tremor stage awakening
+cmd tremor hold on
+wait 20
+cmd say MARK b-ready
+waitfor 2400 MARK a-sent
+hud off
+lookat 1030.5 71.6 1040.5
+every 5 b_
+wait 100
+cmd tremor goto 1050 70 1040
+wait 160
+cmd neoforge tps
+wait 240
+every 0 -
+hud on
+screenshot b10_his_hollow
+cmd tremor hollow status
+cmd say MARK b-in
+waitfor 2400 MARK a-won
+log --- A. he loses: his crater opens on his swallow point
+wait 300
+cmd tremor hollow outcome defeat
+cmd say MARK b-lost
+wait 400
+cmd effect clear @s
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd data get entity @s Health
+screenshot b11_on_the_bottom
+cmd say MARK b-bottom
+waitfor 2400 MARK a-saw
+cmd gamemode spectator
+cmd tp @s 1068.5 92 1052.5 facing 1040.5 66 1036.5
+wait 40
+hud off
+screenshot b12_the_two_places
+hud on
+cmd say MARK b-done
+
+log --- B. 120 blocks from her (healed: the defeat left him at 1 health and hungry)
+cmd gamemode creative
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 20 true
+cmd tp @s 1120.5 71 1075.5 90 15
+wait 40
+waitchunks
+cmd say MARK b-placed2
+waitfor 2400 MARK a-ready2
+cmd gamemode survival
+cmd tremor spawn 1120 70 1062
+wait 20
+cmd tremor ai off
+cmd tremor stage awakening
+cmd tremor hold on
+wait 20
+cmd say MARK b-ready2
+waitfor 2400 MARK go2
+cmd tremor goto 1120 70 1075
+wait 460
+screenshot b20_his_hollow_far
+cmd tremor hollow status
+cmd say MARK b-in2
+waitfor 2400 MARK a-out2
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+screenshot b21_out_far
+wait 20
+cmd say MARK b-out2
+
+log --- C. he jumps 15 blocks from her while her tremor of mass 2 takes her (resistance: the rest hunting him strikes)
+cmd gamemode creative
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 20 true
+cmd effect give @s minecraft:resistance 120 4 true
+cmd tp @s 1110.5 71 1015.5 90 15
+wait 40
+waitchunks
+cmd say MARK b-placed3
+waitfor 2400 MARK go3
+cmd gamemode survival
+hud off
+lookat 1095.5 71 1008.5
+every 5 c_
+press jump
+waitfor 600 MARK a-taken3
+wait 120
+release
+cmd tremor info
+cmd tremor stage awakening
+cmd tremor hold on
+cmd tremor goto 1110 70 1015
+press jump
+wait 440
+release
+every 0 -
+hud on
+cmd execute in minecraft:overworld run tremor info
+cmd tremor hollow status
+screenshot b30_his_hollow_pack
+cmd say MARK b-in3
+waitfor 2400 MARK a-done
+wait 40
+quit
