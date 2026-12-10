@@ -10,10 +10,19 @@ import java.util.Random;
  * ({@link NestRoots}), the same lumps the clients draw. Plain Java.
  */
 public final class TulipShape {
-    /** A petal: a chain of blocks from its foot round at {@code a}, out {@code r0}, up {@code y0}; its {phi, curl} shut, open, dead. */
-    public record Petal(double a, double r0, double y0, double[] sizes, double[] shut, double[] open, double[] dead,
-                        double delay, double span, double twist, double lag, float[] jitter, int[] tone) {
+    /**
+     * A petal: a chain of blocks from its foot round at {@code a}, out {@code r0}, up {@code y0}; its {phi, curl} shut (a
+     * bud, its tip curled in over the heart), its mouth (the tip peeled back on the out-breath), open (holding someone), dead.
+     */
+    public record Petal(double a, double r0, double y0, double[] sizes, double[] shut, double[] mouth, double[] open,
+                        double[] dead, double delay, double span, double twist, double lag, float[] jitter, int[] tone) {
     }
+
+    /**
+     * Its heart lies at the bottom of its cup, its middle this high over the floor (blocks): from the side its petals hide
+     * it, seen only from right over the rim, looking down into the mouth its out-breath opens (briefs/nestcup.md).
+     */
+    public static final double HEART_UP = 0.17;
 
     /** A lump standing on its own (a root's, the heart's): its middle from the nest's (x, up from the floor, z), size, turn, look. */
     public record Lump(double x, double y, double z, double size, float yaw, float tilt, float spin, int look, double u) {
@@ -27,13 +36,15 @@ public final class TulipShape {
         Random r = new Random(seed * 131 + 1);
         petals = new ArrayList<>();
         double turn = r.nextDouble() * 2 * Math.PI;
-        int n = 5 + (r.nextDouble() < 0.4 ? 1 : 0);
+        // A slim cup of seven or eight petals close round its heart, three blocks each: the eye of a player standing
+        // against it comes near enough its middle to look down into the mouth, from a step back it sees only the walls.
+        int n = 7 + (r.nextDouble() < 0.4 ? 1 : 0);
         for (int i = 0; i < n; i++) {
             double a = turn + 2 * Math.PI * (i + 0.3 * (r.nextDouble() - 0.5)) / n;
-            int blocks = r.nextDouble() < 0.25 ? 3 : 4;
-            double[] sizes = scaled(new double[]{0.84, 0.72, 0.58, 0.46}, blocks, 0.9 + 0.2 * r.nextDouble());
-            petals.add(petal(r, a, 0.57 + 0.07 * r.nextDouble(), 0.3, sizes,
-                    new double[]{0.36 + 0.1 * r.nextDouble(), -0.8 - 0.15 * r.nextDouble()},
+            double[] sizes = scaled(new double[]{0.42, 0.38, 0.34}, 3, 0.9 + 0.2 * r.nextDouble());
+            petals.add(petal(r, a, 0.33 + 0.04 * r.nextDouble(), 0.18, sizes,
+                    new double[]{0.1 + 0.08 * r.nextDouble(), -2.0 - 0.12 * r.nextDouble()},
+                    new double[]{0.25 + 0.06 * r.nextDouble(), 1.2 + 0.08 * r.nextDouble()},
                     new double[]{0.98 + 0.14 * r.nextDouble(), 0.05 + 0.08 * r.nextDouble()},
                     new double[]{1.5, 0.05}, 0.15 * r.nextDouble(), 0.85, 0.3, i));
         }
@@ -51,18 +62,15 @@ public final class TulipShape {
                         (r.nextFloat() - 0.5F) * 0.8F, r.nextFloat() * 6.28F, look, u));
             }
         }
-        // Its heart in the middle, seen once it opens: a lit lump of flesh with two dull ones against it, on a stalk of
-        // two more from the floor (as it stands open: shut, all of it sunk lower into the bud).
-        double up = NestHeart.UP;
-        core = List.of(new Lump(0, up, 0, 0.62, r.nextFloat() * 6.28F, r.nextFloat() * 0.6F, r.nextFloat() * 6.28F, 2, 0),
-                new Lump(0.25, up - 0.24, -0.17, 0.42, r.nextFloat() * 6.28F, r.nextFloat() * 0.6F, r.nextFloat() * 6.28F, 0, 0.2),
-                new Lump(-0.21, up - 0.27, 0.23, 0.38, r.nextFloat() * 6.28F, r.nextFloat() * 0.6F, r.nextFloat() * 6.28F, 3, 0.4),
-                new Lump(0.03, up - 0.55, -0.02, 0.36, r.nextFloat() * 6.28F, r.nextFloat() * 0.4F, r.nextFloat() * 6.28F, 0, 0.6),
-                new Lump(-0.02, up - 0.85, 0.03, 0.44, r.nextFloat() * 6.28F, r.nextFloat() * 0.4F, r.nextFloat() * 6.28F, 3, 0.8));
+        // Its heart at the bottom of the cup: a lit lump of flesh with two dull ones against it.
+        double up = HEART_UP;
+        core = List.of(new Lump(0, up, 0, 0.34, r.nextFloat() * 6.28F, r.nextFloat() * 0.6F, r.nextFloat() * 6.28F, 2, 0),
+                new Lump(0.13, up - 0.06, -0.09, 0.24, r.nextFloat() * 6.28F, r.nextFloat() * 0.6F, r.nextFloat() * 6.28F, 0, 0.2),
+                new Lump(-0.11, up - 0.07, 0.12, 0.22, r.nextFloat() * 6.28F, r.nextFloat() * 0.6F, r.nextFloat() * 6.28F, 3, 0.4));
     }
 
-    private static Petal petal(Random r, double a, double r0, double y0, double[] sizes, double[] shut, double[] open,
-                               double[] dead, double delay, double span, double twist, double lag) {
+    private static Petal petal(Random r, double a, double r0, double y0, double[] sizes, double[] shut, double[] mouth,
+                               double[] open, double[] dead, double delay, double span, double twist, double lag) {
         float[] jitter = new float[sizes.length * 3];
         int[] tone = new int[sizes.length];
         for (int k = 0; k < sizes.length; k++) {
@@ -72,7 +80,7 @@ public final class TulipShape {
             double u = k / (double) Math.max(1, sizes.length - 1);
             tone[k] = r.nextDouble() < 0.2 + 0.35 * u ? 3 : r.nextDouble() < 0.3 ? 1 : 0; // darker to the tip
         }
-        return new Petal(a, r0, y0, sizes, shut, open, dead, delay, span, twist * (r.nextDouble() - 0.5) * 2, lag, jitter, tone);
+        return new Petal(a, r0, y0, sizes, shut, mouth, open, dead, delay, span, twist * (r.nextDouble() - 0.5) * 2, lag, jitter, tone);
     }
 
     private static double[] scaled(double[] s, int n, double k) {

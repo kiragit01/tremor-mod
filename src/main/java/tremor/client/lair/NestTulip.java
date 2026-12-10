@@ -45,11 +45,15 @@ final class NestTulip {
      */
     private static final double CLENCH = 0.14, CURL = 0.25, SINK = 0.06, LAG = 0.006, HEARD = 16;
     /**
-     * How far its petals part on the out-breath, a share of the way to open (probe nest-breath-w): at 0.85 its heart is
-     * seen from all round three blocks off at a standing player's eyes (at 0.7 from two thirds of the way round, at 0.55
-     * a third), from two thirds round at a sneaking player's.
+     * How far its petals' tips peel back on the out-breath, a share of the way to its mouth (probe nest-breath-w): the
+     * mouth its heart is seen through, looking down from right over the rim.
      */
-    static double width = 0.85;
+    static double width = 0.8;
+    /**
+     * Angered, its mouth opens less: by the share of its anger to this (smoothed), none at all from it up; it opens wide
+     * again as it calms. Eased over {@link #CALMS} ticks.
+     */
+    static final double NARROW = 0.06, CALMS = 10;
     /** For stills: every tulip's breath held at this point (probe nest-breath-at-b; NaN: as it goes). */
     static double breathHeld = Double.NaN;
     /**
@@ -177,6 +181,8 @@ final class NestTulip {
          * stand parted and clenched by it (0..1).
          */
         double breath = Double.NaN, hold, part, clench;
+        /** How wide its mouth may open by its anger now (1 calm .. 0 angry), eased. */
+        double calm = 1;
         /** Whether its breath turned since it was last eased: 1 to the in-breath, 2 to the out-breath, 0 not. */
         int turned;
 
@@ -225,6 +231,8 @@ final class NestTulip {
                     ? 1 - NestHold.smooth((now - first.died) / SNAP) : 1);
             part = parted(breath) * hold;
             clench = clenched(breath) * hold;
+            double wide = 1 - NestHold.smooth(MainNest.anger(first.anger, first.angerAt, now) / NARROW);
+            calm += Math.max(-dt / CALMS, Math.min(dt / CALMS, wide - calm));
             turned = Double.isNaN(was) || !steady || first.died != Long.MIN_VALUE || flaring(first, now) ? 0
                     : breath < was - 0.5 ? 1 : was < 0.5 && breath >= 0.5 ? 2 : 0;
             rise += Math.max(-dt / SINKS, Math.min(dt / RISES, (loose ? 1 : 0) - rise));
@@ -258,12 +266,16 @@ final class NestTulip {
         /** Dead and fallen: it keeps the player off only round its middle. */
         boolean fallen;
 
-        /** How far out its petals reach from its middle now (blocks across): it keeps the player off as far. */
+        /**
+         * How far out its petals reach from its middle now (blocks across): it keeps the player off as far, a little inside
+         * its shut cup's petals (soft flesh: the body against it presses into them), so a player's eye comes near
+         * enough over the rim to look down into its mouth.
+         */
         double reach() {
             if (fallen) {
-                return 0.95;
+                return REACH;
             }
-            return 0.95 + (tremor.core.lair.NestDrag.CUP - 0.95) * shown();
+            return REACH + (tremor.core.lair.NestDrag.CUP - REACH) * shown();
         }
 
         /** How far open it stands now, eased (0 shut .. 1 a cup). */
@@ -355,10 +367,7 @@ final class NestTulip {
          * between its parted petals ajar ({@code NestHeart#AJAR_RISE}), on its stalk at the open cup's rim.
          */
         double heartUp() {
-            double rise = fallen || Double.isNaN(open) ? shown()
-                    : Math.max(Math.max(shown(), part), tremor.core.lair.NestHeart.AJAR_RISE * NestHold.smooth(open / AJAR));
-            return tremor.core.lair.NestHeart.UP_SHUT + (tremor.core.lair.NestHeart.UP - tremor.core.lair.NestHeart.UP_SHUT) * rise
-                    - SINK * clench * (1 - shown());
+            return TulipShape.HEART_UP;
         }
 
         /** Whether its petals stand parted by its out-breath now, its heart risen between them (struck where a line to it is clear). */
@@ -375,8 +384,11 @@ final class NestTulip {
         if (st != null && st.fallen) {
             return new double[]{1.0, 0.7}; // dead: its petals lie flat round its sunk heart
         }
-        return new double[]{st == null ? 0.95 : st.reach(), 2.0 - 0.85 * o};
+        return new double[]{st == null ? REACH : st.reach(), 1.05};
     }
+
+    /** How far out its shut cup keeps a player off from its middle (blocks; their half width more). */
+    static final double REACH = 0.56;
 
     /** Whether a horn or a bell holds the tulip of {@code first} flared open at {@code now}. */
     static boolean flaring(LairNests.Nest first, double now) {
@@ -457,7 +469,7 @@ final class NestTulip {
         double beating = died < 0 ? (dead < 0.5 ? 1 : 0) : deathLook == 0 ? 1 - NestHold.smooth(died / SHUDDER) : 1 - NestHold.smooth(died / (PALES + 20));
         int glow = net.minecraft.client.renderer.LightTexture.pack(Math.max(net.minecraft.client.renderer.LightTexture.block(light),
                 (int) Math.round(11 * beating)), net.minecraft.client.renderer.LightTexture.sky(light));
-        double sunk = tremor.core.lair.NestHeart.UP - st.heartUp() + 0.25 * snap; // risen as it stands ajar and opens
+        double sunk = TulipShape.HEART_UP - st.heartUp() + 0.06 * snap; // shrunk down a little on the blow that kills it
         for (int i = 0; i < st.core.size(); i++) {
             Lump l = st.core.get(i);
             BlockState state = l.look() == 2 && dead > 0.5 ? states[3] : l.look() == 2 && share < 0.4 ? states[1] : states[l.look()];
@@ -472,7 +484,7 @@ final class NestTulip {
         // Its roots: loose, risen out of the rock (the deepest lumps the most), drinking on the in-breath, slack on the out;
         // pulled, drawn out along the floor, drying; tied, the vine round one.
         long rootsBegan = System.nanoTime();
-        for (int i = 0; i < st.over.length; i++) {
+        for (int i = 0; i < 0 * st.over.length; i++) { // shortcut: roots not drawn (briefs/nestcup.md: they go entirely), removed in step 2
             for (int k = 0; k < NestRoots.LUMPS; k++) {
                 Lump l = st.roots.get(i * NestRoots.LUMPS + k);
                 double[] r = rootLump(first, i, k, now);
@@ -511,13 +523,14 @@ final class NestTulip {
         for (int i = 0; i < st.petals.size(); i++) {
             Petal p = st.petals.get(i);
             double b = st.breath - LAG * i, part = parted(b - Math.floor(b)) * st.hold, clench = clenched(b - Math.floor(b)) * st.hold;
-            double lifted = Math.min(1, open + (0.45 * st.lift[i] + width * part) * (1 - open)); // parted over a strand out, by its out-breath
+            double lifted = Math.min(1, open + 0.45 * st.lift[i] * (1 - open)); // parted over a strand out
             double o = NestHold.smooth((lifted - p.delay()) / p.span()), tight = (clench * (1 - open) + 1.4 * snap) * (1 - dead);
+            double mouth = width * part * st.calm * (1 - open); // its tips peeled back on the out-breath, less angered
             double quiver = 0.025 * Math.sin(now * 0.9 + 1.7 * i) * Math.sin(Math.PI * Math.min(1, open / 0.5)) * alive;
             double shake = shudder * Math.sin(now * 3.1 + 1.7 * i) + 0.16 * flare * Math.sin(now * 2.6 + 1.9 * i) * Math.sin(now * 0.83 + i);
-            double phi = lerp(lerp(p.shut()[0], p.open()[0], o), p.dead()[0], dead) - CLENCH * tight + quiver + shake
-                    + DROOP * st.droop[i] + STRANGLE_DROOP * choked;
-            double curl = lerp(lerp(p.shut()[1], p.open()[1], o), p.dead()[1], dead) - CURL * tight;
+            double phi = lerp(lerp(lerp(p.shut()[0], p.mouth()[0], mouth), p.open()[0], o), p.dead()[0], dead) - CLENCH * tight
+                    + quiver + shake + DROOP * st.droop[i] + STRANGLE_DROOP * choked;
+            double curl = lerp(lerp(lerp(p.shut()[1], p.mouth()[1], mouth), p.open()[1], o), p.dead()[1], dead) - CURL * tight;
             double a = p.a() + st.aside[i], rad = p.r0(), y = p.y0() - 0.12 * dead, ca = Math.cos(a), sa = Math.sin(a);
             double grow = (1 + 0.03 * clench + 0.04 * flare * Math.sin(now * 1.9 + i)) * (1 - 0.22 * dead);
             double[] s = p.sizes();

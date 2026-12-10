@@ -1,0 +1,202 @@
+# Step 1 of briefs/nestcup.md: the cup, its heart at the bottom. The nest of cave 1 of the lair of nestdrag-film.txt
+# (558 73 564), calm, from a still camera (probe nestgrab-cam-at) at a standing (1.62) or a sneaking (1.27) eye:
+# 3 blocks off (f3s, f3k), 1.5 off (d15s, d15k), at the rim looking down (rims, rimk: as near as its cup lets a body
+# come), and from above to one side (top), its breath held on the in-breath (0.25) or at the out-breath fullest
+# (0.73), for three widths of its mouth (probe nest-breath-w: 0.7, 0.8, 1.0); with each, how much of the way round
+# its heart is seen (probe nestgrab-breath-scan, in the log). Then at 0.8 in the cave's own dark from 6 blocks (dark_*),
+# and angered (anger_*: its mouth stays narrow). The player in creative, out of sight behind the camera.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nestcup-stills.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud off
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd clear @s
+view first
+cmd tp @s 566.5 73 564.5 facing 558.5 73.9 564.5
+lookat 558.5 73.95 564.5
+wait 60
+cmd tremor despawn all
+cmd tremor worldlair nest 1 anger 0
+wait 40
+log --- width 0.7
+probe nest-breath-0.7
+probe nest-breath-at-0.25
+wait 8
+probe nestgrab-breath-scan
+probe nestgrab-cam-at-561.5,74.62,564.5,558.5,73.3,564.5
+wait 4
+screenshot w07_in_f3s
+probe nestgrab-cam-at-559.38,74.62,564.5,558.5,73.17,564.5
+wait 4
+screenshot w07_in_rims
+probe nestgrab-cam-at-561.0,75.3,567.0,558.5,73.4,564.5
+wait 4
+screenshot w07_in_top
+probe nest-breath-at-0.73
+wait 8
+probe nestgrab-breath-scan
+probe nestgrab-cam-at-561.5,74.62,564.5,558.5,73.3,564.5
+wait 4
+screenshot w07_out_f3s
+probe nestgrab-cam-at-561.5,74.27,564.5,558.5,73.3,564.5
+wait 4
+screenshot w07_out_f3k
+probe nestgrab-cam-at-560.0,74.62,564.5,558.5,73.3,564.5
+wait 4
+screenshot w07_out_d15s
+probe nestgrab-cam-at-560.0,74.27,564.5,558.5,73.3,564.5
+wait 4
+screenshot w07_out_d15k
+probe nestgrab-cam-at-559.38,74.62,564.5,558.5,73.17,564.5
+wait 4
+screenshot w07_out_rims
+probe nestgrab-cam-at-559.38,74.27,564.5,558.5,73.17,564.5
+wait 4
+screenshot w07_out_rimk
+probe nestgrab-cam-at-561.0,75.3,567.0,558.5,73.4,564.5
+wait 4
+screenshot w07_out_top
+log --- width 0.8
+probe nest-breath-0.8
+probe nest-breath-at-0.25
+wait 8
+probe nestgrab-breath-scan
+probe nestgrab-cam-at-561.5,74.62,564.5,558.5,73.3,564.5
+wait 4
+screenshot w08_in_f3s
+probe nestgrab-cam-at-559.38,74.62,564.5,558.5,73.17,564.5
+wait 4
+screenshot w08_in_rims
+probe nestgrab-cam-at-561.0,75.3,567.0,558.5,73.4,564.5
+wait 4
+screenshot w08_in_top
+probe nest-breath-at-0.73
+wait 8
+probe nestgrab-breath-scan
+probe nestgrab-cam-at-561.5,74.62,564.5,558.5,73.3,564.5
+wait 4
+screenshot w08_out_f3s
+probe nestgrab-cam-at-561.5,74.27,564.5,558.5,73.3,564.5
+wait 4
+screenshot w08_out_f3k
+probe nestgrab-cam-at-560.0,74.62,564.5,558.5,73.3,564.5
+wait 4
+screenshot w08_out_d15s
+probe nestgrab-cam-at-560.0,74.27,564.5,558.5,73.3,564.5
+wait 4
+screenshot w08_out_d15k
+probe nestgrab-cam-at-559.38,74.62,564.5,558.5,73.17,564.5
+wait 4
+screenshot w08_out_rims
+probe nestgrab-cam-at-559.38,74.27,564.5,558.5,73.17,564.5
+wait 4
+screenshot w08_out_rimk
+probe nestgrab-cam-at-561.0,75.3,567.0,558.5,73.4,564.5
+wait 4
+screenshot w08_out_top
+log --- width 1.0
+probe nest-breath-1.0
+probe nest-breath-at-0.25
+wait 8
+probe nestgrab-breath-scan
+probe nestgrab-cam-at-561.5,74.62,564.5,558.5,73.3,564.5
+wait 4
+screenshot w10_in_f3s
+probe nestgrab-cam-at-559.38,74.62,564.5,558.5,73.17,564.5
+wait 4
+screenshot w10_in_rims
+probe nestgrab-cam-at-561.0,75.3,567.0,558.5,73.4,564.5
+wait 4
+screenshot w10_in_top
+probe nest-breath-at-0.73
+wait 8
+probe nestgrab-breath-scan
+probe nestgrab-cam-at-561.5,74.62,564.5,558.5,73.3,564.5
+wait 4
+screenshot w10_out_f3s
+probe nestgrab-cam-at-561.5,74.27,564.5,558.5,73.3,564.5
+wait 4
+screenshot w10_out_f3k
+probe nestgrab-cam-at-560.0,74.62,564.5,558.5,73.3,564.5
+wait 4
+screenshot w10_out_d15s
+probe nestgrab-cam-at-560.0,74.27,564.5,558.5,73.3,564.5
+wait 4
+screenshot w10_out_d15k
+probe nestgrab-cam-at-559.38,74.62,564.5,558.5,73.17,564.5
+wait 4
+screenshot w10_out_rims
+probe nestgrab-cam-at-559.38,74.27,564.5,558.5,73.17,564.5
+wait 4
+screenshot w10_out_rimk
+probe nestgrab-cam-at-561.0,75.3,567.0,558.5,73.4,564.5
+wait 4
+screenshot w10_out_top
+log --- width 0.8 in the cave's own dark from 6 blocks
+probe nest-breath-0.8
+cmd effect clear @s minecraft:night_vision
+probe nest-breath-at-0.25
+wait 8
+probe nestgrab-cam-at-564.5,74.62,564.5,558.5,73.4,564.5
+wait 4
+screenshot dark_in
+probe nest-breath-at-0.73
+wait 8
+probe nestgrab-cam-at-564.5,74.62,564.5,558.5,73.4,564.5
+wait 4
+screenshot dark_out
+probe nestgrab-cam-at-559.38,74.62,564.5,558.5,73.17,564.5
+wait 4
+screenshot dark_out_rims
+cmd effect give @s minecraft:night_vision infinite 0 true
+log --- angered: its mouth stays narrow
+cmd tremor worldlair nest 1 anger 100
+probe nest-breath-at-0.73
+wait 30
+probe nestgrab-breath-scan
+probe nestgrab-cam-at-559.38,74.62,564.5,558.5,73.17,564.5
+wait 4
+screenshot anger_rims
+probe nestgrab-cam-at-561.0,75.3,567.0,558.5,73.4,564.5
+wait 4
+screenshot anger_top
+cmd tremor worldlair nest 1 anger 0
+probe nestgrab-cam-off
+probe nest-breath-live
+wait 20
+quit

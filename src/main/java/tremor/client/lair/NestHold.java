@@ -2340,17 +2340,20 @@ public final class NestHold {
                 return "probe: no living tulip drawn";
             }
             NestTulip.State st = near.tulip;
+            // Its middle or its top seen from an eye so far off all round (the rim: as near as its cup lets a body come).
+            double rim = Minecraft.getInstance().player.getBbWidth() / 2 + st.reach() + 0.02;
             StringBuilder out = new StringBuilder(String.format(java.util.Locale.ROOT, "probe: its heart seen between its petals"
-                    + " (breath %.2f, parted %.2f, clenched %.2f, heart %.2f up), degrees round of 360:", st.breath, st.part, st.clench, st.heartUp()));
-            for (double far : new double[]{2.0, 2.5, 3.0}) {
+                    + " (breath %.2f, parted %.2f, clenched %.2f, calm %.2f, heart %.2f up, the rim %.2f off), degrees round of 360:",
+                    st.breath, st.part, st.clench, st.calm, st.heartUp(), rim));
+            for (double far : new double[]{3.0, 1.5, rim}) {
                 for (double eyeUp : new double[]{1.62, 1.27}) {
                     int seen = 0;
                     for (int d = 0; d < 360; d++) {
-                        double b = Math.toRadians(d);
-                        seen += st.clear(mid[0] + far * Math.cos(b), mid[1] + eyeUp, mid[2] + far * Math.sin(b), mid[0],
-                                mid[1] + st.heartUp(), mid[2]) ? 1 : 0;
+                        double b = Math.toRadians(d), ex = mid[0] + far * Math.cos(b), ez = mid[2] + far * Math.sin(b);
+                        seen += st.clear(ex, mid[1] + eyeUp, ez, mid[0], mid[1] + st.heartUp(), mid[2])
+                                || st.clear(ex, mid[1] + eyeUp, ez, mid[0], mid[1] + st.heartUp() + 0.11, mid[2]) ? 1 : 0;
                     }
-                    out.append(String.format(java.util.Locale.ROOT, " %.1f blocks off, eye %.2f up: %d;", far, eyeUp, seen));
+                    out.append(String.format(java.util.Locale.ROOT, " %.2f blocks off, eye %.2f up: %d;", far, eyeUp, seen));
                 }
             }
             return out.toString();
