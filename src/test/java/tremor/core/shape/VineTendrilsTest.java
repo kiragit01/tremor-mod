@@ -77,7 +77,31 @@ class VineTendrilsTest {
         double nearWidth = near / (double) nearRoots.size() / 8, farWidth = far / (double) farRoots.size() / 8;
         assertTrue(nearWidth < 3, "thin: " + nearWidth + " texels across by the source");
         assertTrue(far > 0 && nearWidth > 1.1 * farWidth, "thinning out: " + nearWidth + " by the source, " + farWidth + " out");
-        assertTrue(own < 0.35 * 256, "no mass on its own face: " + own + " texels of 256");
+        // Its middle filled with thin strands meeting (the owner, 2026-12-10: «да»), not bare, and not a mass: round
+        // the middle, gaps between them (2026-12-01: «не было такое очень плотное в цетре»).
+        double[] source = VineTendrils.source(3, 100, 0, FLOOR);
+        boolean[] inked = new boolean[256];
+        for (VineTendrils.Face f : strands.faces()) {
+            if (f.x == 3 && f.y == 99 && f.z == 0 && f.side == 1) {
+                for (int t : f.texels) {
+                    inked[16 * WebTexels.v(t) + WebTexels.u(t)] = true;
+                }
+            }
+        }
+        int middle = 0, ring = 0, ringInked = 0;
+        for (int i = 0; i < 256; i++) {
+            // On a floor's face u runs along z, v along x.
+            double du = i % 16 + 0.5 - 16 * source[2], dv = i / 16 + 0.5 - 16 * (source[0] - 3);
+            double d = Math.sqrt(du * du + dv * dv);
+            middle += d <= 1.5 && inked[i] ? 1 : 0;
+            if (d >= 3 && d <= 6) {
+                ring++;
+                ringInked += inked[i] ? 1 : 0;
+            }
+        }
+        assertTrue(middle > 0, "its middle filled, not a bare patch");
+        assertTrue(ringInked < 0.9 * ring, "no mass round its middle: " + ringInked + " of " + ring + " texels");
+        assertTrue(own < 0.7 * 256, "no mass on its own face: " + own + " texels of 256");
     }
 
     @Test

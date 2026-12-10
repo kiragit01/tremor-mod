@@ -34,6 +34,8 @@ public final class VineTendrils {
     private static final double RAG = 0.7;
     /** How much a strand turns as it wanders (radians a block, at most about). */
     private static final double WANDER = 3.5;
+    /** A strand from the source swells from a hair to its width over this much of its way past its bare start (blocks). */
+    private static final double SWELL = 0.2;
     /** The signal's points along the strands, one every this much of way (blocks). */
     public static final double EVERY = 0.5;
     /** Carpets braid with each other this near at most (blocks between their sources, straight; and no farther than their reach). */
@@ -108,10 +110,12 @@ public final class VineTendrils {
                 double length = reach <= 0 ? 0.3 + 0.14 * r : reach * (0.8 + 0.2 * r);
                 Walker w = at.copy();
                 w.turn(turn + i * 2 * Math.PI / mains + (q - 0.5) * 2.5 / mains);
-                // Each starts its own way out from the middle: no knot of them all there.
-                double bare = reach <= 0 ? 0.05 : 0.1 + 0.4 * WebTexels.hash(x, y, z, 400 + 16 * d + i);
-                walk(open, ink, points, w, 0, length, ROOT * (0.85 + 0.3 * q), bare, root, -1, 0, reach <= 0 ? 0 : 1,
-                        x * 7919L + y * 31L + z * 104729L + root * 15485863L);
+                // Each starts its own way a hair out from the middle and a hair thin there, swelling as it goes: the
+                // middle filled with thin strands meeting, no bare patch ringed by blunt ends (the owner, 2026-12-10,
+                // «да» to filling it so) and no knot (2026-12-01: «не было такое очень плотное в цетре»).
+                double bare = reach <= 0 ? 0.05 : 0.02 + 0.06 * WebTexels.hash(x, y, z, 400 + 16 * d + i);
+                walk(open, ink, points, w, 0, length, ROOT * (0.85 + 0.3 * q), bare, reach <= 0 ? 0 : SWELL, root, -1,
+                        0, reach <= 0 ? 0 : 1, x * 7919L + y * 31L + z * 104729L + root * 15485863L);
             }
         }
         for (int k = 0; k < braids.size() && sides.length > 0 && root < 127; k++, root++) {
@@ -180,8 +184,8 @@ public final class VineTendrils {
                 w.hz /= h;
             }
             w.turn((random.nextDouble() - 0.5) * 2.2);
-            walk(cubes, ink, points, w, arc, length * (0.6 + 0.4 * random.nextDouble()), ROOT * 0.8, 0, root, -1, 0,
-                    1, random.nextLong());
+            walk(cubes, ink, points, w, arc, length * (0.6 + 0.4 * random.nextDouble()), ROOT * 0.8, 0, 0, root, -1,
+                    0, 1, random.nextLong());
         }
         List<Face> faces = ink.faces();
         for (Face f : faces) {
@@ -299,13 +303,15 @@ public final class VineTendrils {
 
     /**
      * One strand from {@code w} (its heading set), from {@code arc} on, {@code length} blocks, {@code width} texels
-     * across at its start thinning to {@link #TIP}, nothing drawn of its first {@code bare} blocks; {@code base} its
-     * branch's base (-1: it is the root strand itself).
+     * across at its start thinning to {@link #TIP}, nothing drawn of its first {@code bare} blocks and swelling from
+     * {@link #TIP} to its width over the next {@code swell} (0: none); {@code base} its branch's base (-1: it is the
+     * root strand itself).
      * {@code depth} 0 a strand from the source, 1 a branch, 2 a twig; it puts off branches ({@code branches} at most)
      * and twigs.
      */
     private static void walk(PathMap.Cells open, Ink ink, List<Point> points, Walker w, double arc, double length,
-                             double width, double bare, int root, double base, int depth, int branches, long seed) {
+                             double width, double bare, double swell, int root, double base, int depth, int branches,
+                             long seed) {
         java.util.Random random = new java.util.Random(seed);
         double[] forks = new double[branches];
         for (int i = 0; i < branches; i++) {
@@ -317,7 +323,8 @@ public final class VineTendrils {
         double phase = random.nextDouble() * 100, nextPoint = EVERY;
         int nf = 0;
         for (double s = 0; s < length; s += STEP) {
-            double share = s / length, across = TIP + (width - TIP) * Math.pow(1 - share, 0.9);
+            double share = s / length, across = TIP + (width - TIP) * Math.pow(1 - share, 0.9)
+                    * (swell > 0 ? Math.min(1, Math.max(0, s - bare) / swell) : 1);
             double tone = 0.4 + 0.6 * Math.min(1, (across - TIP) / (ROOT - TIP));
             double on = arc + s;
             if (s >= bare) {
@@ -332,14 +339,14 @@ public final class VineTendrils {
                 Walker b = w.copy();
                 b.turn((random.nextBoolean() ? 1 : -1) * (0.45 + 0.6 * random.nextDouble()));
                 walk(open, ink, points, b, on, (length - s) * (0.4 + 0.4 * random.nextDouble()) + 0.15,
-                        Math.max(TIP, 0.8 * across), 0, root, base < 0 ? on : base, 1, 0, random.nextLong());
+                        Math.max(TIP, 0.8 * across), 0, 0, root, base < 0 ? on : base, 1, 0, random.nextLong());
             }
             if (s >= twig && s >= bare) {
                 twig += 0.35 + 0.6 * random.nextDouble();
                 if (random.nextDouble() < 0.3 && length - s > 0.2) {
                     Walker t = w.copy();
                     t.turn((random.nextBoolean() ? 1 : -1) * (0.7 + 0.7 * random.nextDouble()));
-                    walk(open, ink, points, t, on, 0.1 + 0.15 * random.nextDouble(), TIP, 0, root,
+                    walk(open, ink, points, t, on, 0.1 + 0.15 * random.nextDouble(), TIP, 0, 0, root,
                             base < 0 ? on : base, 2, 0, random.nextLong());
                 }
             }
