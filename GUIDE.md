@@ -304,6 +304,8 @@ The black vine grown over the rock round a lair is the creature's flesh too, but
 
 A strand that reaches you takes you by the legs, drags you to its nest and hangs you head down by three tentacles. Cut them: how many strikes a tentacle takes depends on how hard you hit, as with a mob: one full swing of an iron sword, shears or an axe cuts one, a wooden sword two, a bare hand six, and a swing that hasn't come back counts for less. Hung, you strike only those tentacles, never the nest's heart. Once the last one is cut you drop, and as you get up the nest flinches for a second and a half, its tulip still open: strike its heart then (it flinches so at most once in 10 seconds). While it holds someone, every blow at its heart by anyone else squeezes the one held for half a heart, the tentacles tightening: kill it fast at their cost, or cut them free first. The strand dragging someone to its nest can be cut on the way by anyone else: three full swings of an iron sword, two of a diamond or netherite one or an axe, four of a wooden one, one of shears, seven of a bare hand.
 
+The tulip is a slim cup with its heart at the bottom, and it breathes: on the in-breath its petals clench into a bud and it hears even a sneaking step right by it; on the out-breath their tips part into a mouth and it hears no sneaking step at all. Come up sneaking on the out-breaths, freeze on the in-breaths, stand up at its rim and look down: when the mouth opens under you, strike the heart with anything in hand (a bare hand won't do) and the nest dies at once. You strike only what you see, and only as far as you'd reach a mob. An angered nest barely opens its mouth, none at all if it heard you walk: wait till it calms. A blow on its petals it hears right by it.
+
 Set it on any face, like glow lichen. Once set, it grows out from its middle in thin long strands, as in the lair: along the floor, up walls, over edges and down sides, never through a block. Two lying close braid together. You walk through it and it breaks at once; shears give the vine back, a hand doesn't. Water doesn't wash it away. Broken, it doesn't vanish at once but dies back over a second and a half, from the tips to the middle. Put or take away a block in its way, and only the strands that touched it grow anew.
 
 Lay it by a trap node (its strands within a block and a half of the node), and the node's beats run along it: the fuller the node, the more often and the brighter. A beat passes on to the next vine too if their strands come that close, so you can carry a node's pulse wherever you like. An empty node sends nothing; by a full one the vine smoulders dull red between beats too, so you see from afar that it's time. It gives no redstone signal: it's only for the eyes.
@@ -332,8 +334,6 @@ Besides the geophone, the thumper and the node (above), these are the blocks you
 - A Pulse Not Yours: get a resonant helmet.
 - The Horde Answers: call the ritual.
 - Hush, They Sleep: walk into a living lair.
-- Pulled Up by the Roots: kill a nest quietly, pulling every root of its tulip out by hand while they hang slack (it lets them loose only while it stands ajar, calm and holding nobody, and they drink on its in-breath).
-- Tied with Its Own Vine: kill a nest quietly, tying every root of its tulip with its own vine, a vine a root (it lets them loose only while it stands ajar, calm and holding nobody).
 - The Lair Wakes: be in a lair when its raid begins.
 - The Grip Loosens: be in the raid when a tentacle tears away.
 - Don't Look Back: take a lair's node.

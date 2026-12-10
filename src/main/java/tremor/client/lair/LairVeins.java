@@ -1110,6 +1110,20 @@ public final class LairVeins {
         cube(out, pose, model, state, light, 1, 1, 1);
     }
 
+    /** The same, each face lit as {@code lights} has it (by {@link Direction#get3DDataValue}; the last, the faces of none). */
+    static void cube(VertexConsumer out, PoseStack.Pose pose, BakedModel model, BlockState state, int[] lights, float r, float g,
+                     float b) {
+        RandomSource random = RandomSource.create(42);
+        for (int f = 0; f <= 6; f++) {
+            Direction d = f < 6 ? Direction.from3DDataValue(f) : null;
+            float tone = d == null ? 1 : shade[f];
+            random.setSeed(42);
+            for (var quad : model.getQuads(state, d, random, ModelData.EMPTY, RenderType.solid())) {
+                out.putBulkData(pose, quad, tone * r, tone * g, tone * b, 1, lights[f], OverlayTexture.NO_OVERLAY);
+            }
+        }
+    }
+
     /** The same, its colour times {@code r, g, b}. */
     static void cube(VertexConsumer out, PoseStack.Pose pose, BakedModel model, BlockState state, int light, float r, float g,
                      float b) {

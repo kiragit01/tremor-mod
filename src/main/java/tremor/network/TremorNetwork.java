@@ -39,8 +39,9 @@ public final class TremorNetwork {
     // 79 on proto/tremorgrowth: how far a grown tremor's hill is drawn out toward its prey, and who that is
     // (TremorStatePayload.stretch, prey)
     // 80 on proto/nestkill: a nest's breath, how it died, when a horn or a bell flared it open (nest_heart)
+    // 81 on proto/nestkill: the nest's heart at the bottom of its cup; its roots, the horn's flare gone (nest_heart)
 
-    private static final String PROTOCOL = "80";
+    private static final String PROTOCOL = "81";
 
     private TremorNetwork() {
     }

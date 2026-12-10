@@ -26,7 +26,7 @@ import tremor.sound.TremorSounds;
  * first, and turns into it, {@link #MEND_TICKS} later), and nothing is dropped. Heard as a block broken all
  * the same. Asleep, in its raid, on its way out and while it closes; a spent lair is dug as any ground is (its stone
  * claws crumble instead: {@link WorldLairs#crumble}). So does the floor under each cave's main nest (its top block within
- * {@link tremor.core.lair.MainNest#UNDER} of its middle: its tulip, roots and strands lie on it; the owner, 2026-12-06).
+ * {@link tremor.core.lair.MainNest#UNDER} of its middle: its tulip and strands lie on it; the owner, 2026-12-06).
  * The rest of the passages, the other caves and the mouth break as ever, and so does what a player brought into the
  * cave, anything holding things, and the lair's heart.
  */

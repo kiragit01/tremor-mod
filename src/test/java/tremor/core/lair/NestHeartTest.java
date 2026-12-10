@@ -40,35 +40,41 @@ class NestHeartTest {
     }
 
     @Test
-    void aQuietStrokeThroughTheAjarTulipTakesThreeTimesAsMuchThenItsStrandsHurryBack() {
-        double quiet = NestHeart.damage(6, 1, false) * NestHeart.QUIET;
-        assertEquals(18, quiet, 1e-9, "an iron sword, sneaking and unnoticed");
-        assertEquals(4, Math.ceil((NestHeart.LIFE - quiet) / NestHeart.damage(6, 1, false)), 1e-9, "then 4 full strokes");
-        assertTrue(NestHeart.ajarUp() > NestHeart.UP_SHUT && NestHeart.ajarUp() < NestHeart.UP, "risen into the gap");
-        assertEquals(50, 10 / MainNest.HURRY, 1e-9, "a strand 10 blocks out hurries back in 2.5 s");
-        assertEquals(400, 10 / MainNest.BACK_SPEED, 1e-9, "calm, it draws back in 20 s");
-        assertTrue(NestHeart.GAP < Math.PI / 2, "the gap is the parted petals' side only");
+    void aStrokeDownItsMouthOnACalmOutBreathWithSomethingInHandKillsItAtOnce() {
+        assertTrue(NestHeart.kills(0.5, 0, true, false), "the out-breath's first moment");
+        assertTrue(NestHeart.kills(0.99, 0, true, false), "its last");
+        assertTrue(!NestHeart.kills(0.49, 0, true, false), "the in-breath: its mouth shut");
+        assertTrue(!NestHeart.kills(0.0, 0, true, false), "the in-breath's first moment");
+        assertTrue(!NestHeart.kills(0.75, NestHeart.NARROW, true, false), "angered so far its mouth stays shut");
+        assertTrue(!NestHeart.kills(0.75, 0, false, false), "a bare hand: no");
+        assertTrue(!NestHeart.kills(0.75, 0, true, true), "holding someone: no");
     }
 
     @Test
-    void aSneakingStrokeWithSomethingInHandOnTheOutBreathKillsItAtOnceAnyOtherDoesWhatItDid() {
-        assertTrue(NestHeart.kills(0.5, true, true, false), "the out-breath's first moment");
-        assertTrue(NestHeart.kills(0.99, true, true, false), "its last");
-        assertTrue(!NestHeart.kills(0.49, true, true, false), "the in-breath: no");
-        assertTrue(!NestHeart.kills(0.0, true, true, false), "the in-breath's first moment: no");
-        assertTrue(!NestHeart.kills(0.75, false, true, false), "not sneaking: no");
-        assertTrue(!NestHeart.kills(0.75, true, false, false), "a bare hand: no (the lead's default)");
-        assertTrue(!NestHeart.kills(0.75, true, true, true), "holding someone, or flared open by a horn or a bell: no");
+    void angeredItsMouthOpensLessOneHeardStepCostsABreathOrTwoAWalkInTheWaitTillItIsCalm() {
+        assertEquals(1, NestHeart.calm(0), 1e-9, "calm: wide");
+        assertEquals(0, NestHeart.calm(NestHeart.NARROW), 1e-9, "shut from there up");
+        assertEquals(0, NestHeart.calm(1), 1e-9);
+        assertTrue(NestHeart.calm(0.03) > 0.4 && NestHeart.calm(0.03) < 0.6, "smoothly between");
+        // Wide enough to see down (four fifths of it) only once its anger has fallen so far.
+        double wide = 0.2 * NestHeart.NARROW * 1.45;
+        assertTrue(NestHeart.calm(wide) >= 0.79, "four fifths open at " + wide);
+        // One heard sneaking step (0.04): its anger holds 5 s, then falls: wide again some 6 s on, a breath or two.
+        int step = untilWide(0.04, wide);
+        assertTrue(step > 1.0 * NestBreath.BREATH && step < 2.0 * NestBreath.BREATH, "a breath or two: " + step);
+        // A walk in, four steps heard twice as loud (0.32): some 15 s.
+        int walk = untilWide(0.32, wide);
+        assertTrue(walk > 250 && walk < 350, "till it is calm: " + walk);
     }
 
-    @Test
-    void aHornOrABellStunsItNoOftenerThanOnceInTenSecondsWithTheArrowAndTheFlinch() {
-        assertTrue(NestHeart.stuns(Long.MIN_VALUE, 1000), "never stunned");
-        assertTrue(!NestHeart.stuns(1000, 1000 + NestHeart.FLARE), "flared open still: no");
-        assertTrue(!NestHeart.stuns(1000, 1000 + NestHeart.STUN_AGAIN - 1), "within 10 s of the last: no");
-        assertTrue(NestHeart.stuns(1000, 1000 + NestHeart.STUN_AGAIN), "10 s on");
-        assertEquals(60, NestHeart.FLARE, "flared open 3 s");
-        assertTrue(NestHeart.FLARE < NestHeart.STUN_AGAIN, "never held open: 3 s of every 10 at most");
+    /** Ticks from being angered to {@code anger} till its anger is down to {@code wide}. */
+    private static int untilWide(double anger, double wide) {
+        for (int t = 0; t < 2000; t++) {
+            if (MainNest.anger(anger, 0, t) <= wide) {
+                return t;
+            }
+        }
+        return -1;
     }
 
     @Test

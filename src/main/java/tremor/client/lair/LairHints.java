@@ -227,7 +227,7 @@ final class LairHints {
             return;
         }
         SpotHints.Spot s = SpotHints.spot(SpotHints.Thing.TULIP, nest, 0);
-        aimed(s, known.x + nest.at[0] + 0.5, known.y + nest.at[1] + tremor.core.lair.NestHeart.UP, known.z + nest.at[2] + 0.5, 0.42);
+        aimed(s, known.x + nest.at[0] + 0.5, known.y + nest.at[1] + tremor.core.lair.TulipShape.HEART_UP, known.z + nest.at[2] + 0.5, 0.42);
         ItemStack blade = SpotHints.carried(t -> t.is(ItemTags.SWORDS) || t.is(ItemTags.AXES));
         s.tool = blade.isEmpty() ? IRON_SWORD : blade;
         double[] hit = {1}; // a hand's own, and the blade's

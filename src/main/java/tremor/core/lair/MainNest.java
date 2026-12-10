@@ -67,7 +67,7 @@ public final class MainNest {
 
     /**
      * Whether a sneaking player's step {@code sneak} blocks from a nest's middle is heard at its breath {@code breath}
-     * ({@link NestRoots#breath}): only within {@link #SNEAK}, and only on the in-breath, its petals clenched and
+     * ({@link NestBreath#breath}): only within {@link #SNEAK}, and only on the in-breath, its petals clenched and
      * listening; on the out-breath it hears no sneaking step up against it. The owner took the lead's «На выдохе
      * лепестки расходятся, видно сердце, и вплотную оно тебя не слышит» (2026-12-10: «ну окей давай на выдохе и оглушить»).
      */
@@ -103,14 +103,14 @@ public final class MainNest {
         return new int[]{c.x, y == Integer.MIN_VALUE ? c.y : y, c.z};
     }
 
-    /** The floor this far across from a main nest's middle column (blocks: its petals open and its roots reach so far) is under it. */
+    /** The floor this far across from a main nest's middle column (blocks: its petals open so far) is under it. */
     public static final int UNDER = 2;
 
     /**
      * Whether the cell is of the floor under a main nest, which the world's side mends as the heart's cave's own
      * ({@code tremor.lair.LairMend}; the owner, 2026-12-06: «под гнездом нельзя ломать блоки, там тоже должно быть
      * восстановление»): not of the lair's air, the lair's air right over it, within {@link #UNDER} across of a nest's
-     * middle column and a step of the level it sits on (one block deep: the floor its tulip, roots and strands lie on).
+     * middle column and a step of the level it sits on (one block deep: the floor its tulip and strands lie on).
      */
     public static boolean under(LairShape shape, int x, int y, int z) {
         if (shape.air(x, y, z) || !shape.air(x, y + 1, z)) {
