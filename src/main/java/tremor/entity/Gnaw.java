@@ -250,11 +250,14 @@ public final class Gnaw {
             Vec3 at = entity.crawler().position();
             if (Math.hypot(player.getX() - at.x(), player.getZ() - at.z()) > GnawRules.range(entity.frenzy())) {
                 if ((stuck || still >= 5 && runtime.bodyIdle(entity)) && !approaching) {
-                    // Too far to gnaw from: first up to the wall, beside the block in the way on its side.
+                    // Too far to gnaw from: first up to the wall, beside the block in the way on its side; deep under
+                    // it (no way to their sound), over them: it digs down from there.
                     still = 0;
                     Vec3 c = VoxelPos.center(block);
                     double dx = at.x() - c.x(), dz = at.z() - c.z(), d = Math.max(1e-6, Math.hypot(dx, dz));
-                    approachTo = new Vec3(c.x() + dx / d * 1.2, c.y(), c.z() + dz / d * 1.2);
+                    approachTo = player.getY() - at.y() < -GnawRules.HEIGHT
+                            ? new Vec3(player.getX(), at.y(), player.getZ())
+                            : new Vec3(c.x() + dx / d * 1.2, c.y(), c.z() + dz / d * 1.2);
                     approachUntil = now + APPROACH_TICKS;
                     nextApproach = now;
                 }
@@ -339,8 +342,10 @@ public final class Gnaw {
         }
         Vec3 at = crawler.position();
         double up = player.getY() - at.y();
+        // No way to their sound (deeper than it dives), it digs down to them.
         return Math.hypot(player.getX() - at.x(), player.getZ() - at.z()) <= Math.max(GnawRules.SEEK,
-                GnawRules.range(frenzy)) && up <= GnawRules.height(frenzy) && up >= -GnawRules.HEIGHT ? player : null;
+                GnawRules.range(frenzy)) && up <= GnawRules.height(frenzy)
+                && up >= -GnawRules.depth(gnawing || runtime.soundCut()) ? player : null;
     }
 
     /** Where it aims at the player: their body's middle; for one higher up than a strike reaches, under their feet. */

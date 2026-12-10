@@ -32,6 +32,13 @@ class GnawRulesTest {
     }
 
     @Test
+    void itDigsDownToAPlayerItFoundNoWayToAsDeepAsItSeeksAcross() {
+        assertEquals(GnawRules.HEIGHT, GnawRules.depth(false), EPS, "a way found: as far down as an Awakening reaches");
+        assertEquals(GnawRules.SEEK, GnawRules.depth(true), EPS, "no way to their sound: 16 blocks down");
+        assertTrue(GnawRules.depth(true) >= 6, "a level-1 one digs to a player six blocks under it");
+    }
+
+    @Test
     void harderBlocksHoldLongerButNoneForEver() {
         double dirt = GnawRules.blockSeconds(0.5, 1, false, 0.5);
         double stone = GnawRules.blockSeconds(1.5, 1, false, 0.5);
