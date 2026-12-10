@@ -37,8 +37,10 @@ import java.util.List;
  *     deep, instead of snapping flat. An emerging hill settles by itself.</li>
  * </ul>
  * The breathing keeps its rhythm across the phases: its clock runs from the start of the first phase this client saw
- * of the event (the build-up, unless it came near or joined later). Everything runs on the level's game time, like
- * the server's phases. Render thread only.
+ * of the event (the build-up, unless it came near or joined later). Several players taken near each other: the
+ * ground is that of the Awakening the effects follow ({@link ClientAwakening#state}), and the hills of the others
+ * rise, settle back once their players are taken, and let victors out with it ({@link #others}), each player's own
+ * hill on everyone's screen. Everything runs on the level's game time, like the server's phases. Render thread only.
  */
 public final class AwakeningGround {
     /** The shape of the ground, the same as the server's ({@code tremor.awakening.Awakening}). */
@@ -160,7 +162,35 @@ public final class AwakeningGround {
             }
         }
         return new AwakeningField(PARAMS, state.center(), state.radius(), breath * release,
-                PARAMS.breathEnd() * release, state.focus(), hill * release, 0, rings, AwakeningGround::swell);
+                PARAMS.breathEnd() * release, state.focus(), hill * release, 0, rings, AwakeningGround::swell,
+                others(state.id(), gameTime));
+    }
+
+    /**
+     * The hills of the other Awakenings this client knows, all but {@code main} (the one whose ground is drawn), as
+     * everybody near sees them: one rising under its player ({@link AwakeningShape#hillPeak}), settling back once the
+     * player is taken ({@link AwakeningShape#release} from the hollow's start, as the followed one's does), a victor's
+     * rising and settling ({@link AwakeningShape#emergeRise}, {@link AwakeningShape#emergeSettle}, as {@link ClientEmerge}
+     * runs it for a player who is not the victor). None of an ambush's quicksand (real mud), nor of a build-up (only
+     * the followed zone breathes).
+     */
+    private static List<AwakeningField.Hill> others(int main, double gameTime) {
+        List<AwakeningField.Hill> hills = new ArrayList<>(2);
+        for (TremorAwakeningPayload s : ClientAwakening.all()) {
+            double t = phaseProgress(s, gameTime);
+            double peak = s.id() == main ? 0 : switch (s.phase()) {
+                case SWALLOWING -> s.ambush() ? 0 : AwakeningShape.hillPeak(PARAMS, t);
+                case HOLLOW -> s.ambush() ? 0 : PARAMS.hillHeight()
+                        * AwakeningShape.release(PARAMS, (gameTime - s.phaseStart()) / TICKS_PER_SECOND);
+                case EMERGING -> AwakeningShape.emergeRise(PARAMS, t);
+                case SETTLING -> gameTime < s.phaseStart() ? PARAMS.hillHeight() : AwakeningShape.emergeSettle(PARAMS, t);
+                default -> 0;
+            };
+            if (peak > 0) {
+                hills.add(new AwakeningField.Hill(s.focus(), peak));
+            }
+        }
+        return hills;
     }
 
     /**
@@ -206,7 +236,8 @@ public final class AwakeningGround {
         List<AwakeningField.Ring> rings = Ripple.active(burst, age)
                 ? List.of(new AwakeningField.Ring(state.focus(), age, burst))
                 : List.of();
-        return new AwakeningField(PARAMS, state.focus(), 0, 0, 0, state.focus(), hill, speed, rings);
+        return new AwakeningField(PARAMS, state.focus(), 0, 0, 0, state.focus(), hill, speed, rings,
+                AwakeningShape::swell, others(state.id(), gameTime));
     }
 
     /**

@@ -216,6 +216,34 @@ class AwakeningFieldTest {
     }
 
     @Test
+    void anotherPlayersHillRisesAtItsOwnFocusAsThisOneWould() {
+        // Two players taken near each other: the hill under the other one is drawn with this zone's ground.
+        Vec3 other = new Vec3(92.5, 64, -46.5);
+        double peak = 2.2;
+        AwakeningField both = new AwakeningField(P, CENTER, RADIUS, 0.3, P.breathEnd(), FOCUS, 1.5, 0, List.of(),
+                AwakeningShape::swell, List.of(new AwakeningField.Hill(other, peak)));
+        AwakeningField own = field(0.3, 1.5, List.of());
+        AwakeningField alone = new AwakeningField(P, CENTER, RADIUS, 0, 0, other, peak, List.of());
+        Random random = new Random(46);
+        for (int i = 0; i < 4000; i++) {
+            double x = CENTER.x() + random.nextGaussian() * 10, y = CENTER.y() - 2 + random.nextDouble() * 6;
+            double z = CENTER.z() + random.nextGaussian() * 10;
+            assertEquals(own.at(x, y, z) + alone.at(x, y, z), both.at(x, y, z), 1e-12);
+            assertEquals(own.hill(x, y, z) + alone.hill(x, y, z), both.hill(x, y, z), 1e-12);
+            assertTrue(Math.abs(both.at(x, y, z)) <= both.maxHeight());
+        }
+        assertEquals(own.maxHeight() + alone.maxHeight(), both.maxHeight(), 1e-12);
+        // Its own hill and dust stay this one's: the swell centre is still the focus, and none of an other's peak 0.
+        assertEquals(FOCUS, both.swellCenter());
+        AwakeningField flat = new AwakeningField(P, CENTER, RADIUS, 0, 0, FOCUS, 0, 0, List.of(), AwakeningShape::swell,
+                List.of(new AwakeningField.Hill(other, 0)));
+        assertEquals(0, flat.maxHeight());
+        assertEquals(0, flat.at(other.x(), other.y(), other.z()));
+        assertThrows(IllegalArgumentException.class, () -> new AwakeningField.Hill(other, -1));
+        assertThrows(NullPointerException.class, () -> new AwakeningField.Hill(null, 1));
+    }
+
+    @Test
     void reachCoversTheRingsOfStepsAtTheEdge() {
         AwakeningField f = field(0.3, 0, List.of());
         assertEquals(RADIUS + Ripple.maxRadius(P.stepRipple()), f.reach(), 1e-12);
