@@ -183,6 +183,13 @@ public final class Growth {
     static final int[] DIVE = {2, 2, 3, 4, 5};
     /** {@code movement.maxDiveDepth} by default (blocks): what {@link #DIVE} is the share of. */
     static final int DIVE_TODAY = 4;
+    /**
+     * Choosing where to go, a mob's sound has to weigh this many times what it did to draw it off a player's (the
+     * owner, 2026-12-10: «с уровнями она игрока чуть лучше отличала от мобов, типа звук игрока более приоритетен чем
+     * от мобов», and «слух прокачивается так что слышит лучше и отличает звуки лучше»): heard as loud and angering as
+     * much as ever ({@link #MOB_EAR} stays 1), only weighed less against what the brain remembers; a ringing mob's not.
+     */
+    static final double[] PLAYER_FIRST = {1, 1.25, 1.5, 2, 2.5};
 
     private Growth() {
     }
@@ -368,6 +375,11 @@ public final class Growth {
     /** The wait before it gnaws, or the time a block takes, {@code ticks} today, at {@code level}. */
     public static long gnawTicks(long ticks, int level) {
         return Math.max(1, Math.round(ticks * GNAW[capped(level, false)]));
+    }
+
+    /** How much a mob's sound (not a ringing one) weighs in its choice at {@code level}: {@link #PLAYER_FIRST}'s share. */
+    public static double mobPick(int level) {
+        return 1 / PLAYER_FIRST[capped(level, false)];
     }
 
     /**

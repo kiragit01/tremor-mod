@@ -513,15 +513,16 @@ final class TremorMind {
      * series at once.
      */
     String heard(Vec3 source, double perceived, double anger, boolean mob) {
-        return heard(source, perceived, anger, mob, 1);
+        return heard(source, perceived, anger, mob, 1, false);
     }
 
     /**
      * {@link #heard(Vec3, double, double, boolean)}, the sound drawing it to itself {@code draw} times as much as it
      * angers it (a resonance arrow's ringing as it grows, {@link Growth#resonanceDraw}): the anger whole, what the
-     * brain makes of it (how loud, how weighty against what it remembers) times {@code draw}.
+     * brain makes of it (how loud, how weighty against what it remembers) times {@code draw}; {@code ringing}: a creature
+     * ringing made it (a mob's is no less weighty for that, {@link Growth#mobPick}: the resonance arrow's own rule).
      */
-    String heard(Vec3 source, double perceived, double anger, boolean mob, double draw) {
+    String heard(Vec3 source, double perceived, double anger, boolean mob, double draw, boolean ringing) {
         if (entity.leaving()) {
             return "leaving";
         }
@@ -549,7 +550,8 @@ final class TremorMind {
             return "ai off";
         }
         perceived *= draw;
-        brain.hear(source, perceived, anger * draw);
+        // Grown, it picks a player's sound over a mob's the more: heard as loud and angering as ever (Growth#mobPick).
+        brain.hear(source, perceived, anger * draw * (mob && !ringing ? Growth.mobPick(growth) : 1));
         if (entity.targetKind() == TremorEntity.TargetKind.MANUAL) {
             return "goto under way";
         }
