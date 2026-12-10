@@ -143,6 +143,13 @@ public final class Growth {
     /** ...within this long (s); and at once on taking a mob while it is after a player. */
     static final double[] SWALLOW_WINDOW = {0, 0, 0, 600, 600};
     /**
+     * Its circle stays open while somebody in it is pulled, and this long (s) after nobody is (or from the start, nobody
+     * in it): a player who steps in meanwhile is taken too, their own time from then (the owner, 2026-12-10: «учитывать
+     * всех игроков в круге даже если чел после случайно зашел, то там время для него сначала начинается ... а тварь
+     * если замечает что в кругу никого нет может быстрее его завершать»).
+     */
+    static final double[] SWALLOW_EMPTY = {0, 0, 0, 2, 2};
+    /**
      * The stalactite crawlers grow by the level of the player they hear (the owner, 2026-12-07: «пусть сталактитники
      * будут слышать дальше со временем и сразу кидать больше сталактитов, ну и может урон и пробивную способность тоже
      * повышают»): they hear this much farther, {@code stalactites.hearingRange}...
@@ -394,6 +401,14 @@ public final class Growth {
     /** How far back the mobs it took count toward a swallow at {@code level} (ticks). */
     public static long swallowWindowTicks(int level) {
         return Math.round(SWALLOW_WINDOW[capped(level, false)] * 20);
+    }
+
+    /**
+     * Whether a swallow's circle at {@code level} stays open at {@code now}, nobody in it pulled since {@code emptySince}
+     * (-1: somebody is): for {@link #SWALLOW_EMPTY} after.
+     */
+    public static boolean swallowOpen(int level, long emptySince, long now) {
+        return emptySince < 0 || now - emptySince < Math.round(SWALLOW_EMPTY[capped(level, false)] * 20);
     }
 
     /**

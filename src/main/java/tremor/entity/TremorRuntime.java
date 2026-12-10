@@ -551,6 +551,18 @@ public final class TremorRuntime {
         data.setDirty();
     }
 
+    /**
+     * A player stepped into its swallow's circle while it is free ({@code AwakeningManager}): it goes with them as
+     * into its ambush, lying low, with no roar ({@link #absorb}).
+     */
+    public void absorbLow() {
+        TremorEntity entity = this.entity;
+        if (entity != null && !mind(entity).absorbed()) {
+            mind(entity).lieLow();
+            absorb();
+        }
+    }
+
     /** Whether an Awakening took the entity ({@link #absorb}); false if there is none. */
     public boolean absorbed() {
         TremorEntity entity = this.entity;

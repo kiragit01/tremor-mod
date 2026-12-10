@@ -144,6 +144,8 @@ public final class Quicksand {
     private long ringStart;
     private boolean ringBack;
     private static int nextRing = 1;
+    /** A swallow's circle is open ({@code AwakeningManager}): its band stays until it {@link #shut}s. */
+    boolean open;
 
     /**
      * A swallow's: the clients within 96 blocks are told of the band of its oil just inside the edge of the mud
@@ -164,6 +166,21 @@ public final class Quicksand {
     /** How long its targets may get out (s). */
     double escapeSeconds() {
         return Double.isNaN(escapeSeconds) ? TremorConfig.COMMON.ambush.escapeSeconds.get() : escapeSeconds;
+    }
+
+    /** Whether somebody is still pulled in by it. */
+    boolean pulls() {
+        return victims.containsValue(Hold.PULLING);
+    }
+
+    /** A swallow's circle closes: its band draws back, and the ground comes back as nobody needs it any more. */
+    void shut() {
+        open = false;
+        if (ring != 0 && !ringBack) {
+            ringBack = true;
+            tellRing(level.getGameTime());
+        }
+        settle(false);
     }
 
     /** Whether the block at {@code pos} is mud of this quicksand. */
@@ -403,7 +420,7 @@ public final class Quicksand {
         if (victims.containsValue(Hold.PULLING)) {
             return;
         }
-        if (ring != 0 && !ringBack) {
+        if (ring != 0 && !ringBack && !open) {
             ringBack = true;
             tellRing(level.getGameTime());
         }

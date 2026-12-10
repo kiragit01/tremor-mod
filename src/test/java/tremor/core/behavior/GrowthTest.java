@@ -137,6 +137,20 @@ class GrowthTest {
     }
 
     @Test
+    void itsCircleStaysOpenWhileSomebodyIsPulledAndTwoSecondsAfterNobodyIs() {
+        for (int l = 3; l <= Growth.MAX; l++) {
+            assertTrue(Growth.swallowOpen(l, -1, 100_000), "somebody in it: open, however long");
+            assertTrue(Growth.swallowOpen(l, 1000, 1000), "nobody in it from now: open for a moment");
+            assertTrue(Growth.swallowOpen(l, 1000, 1039), "39 ticks on: open");
+            assertTrue(!Growth.swallowOpen(l, 1000, 1040), "2 s with nobody in it: it closes at level " + l);
+        }
+        for (int l = 3; l <= Growth.MAX; l++) {
+            assertTrue(Growth.SWALLOW_EMPTY[l] < Growth.SWALLOW_SECONDS[l],
+                    "empty, it closes sooner than one taken in it may walk out, at level " + l);
+        }
+    }
+
+    @Test
     void mobsAreHeardAsEverTheCalmEarOpensForAll() {
         double[] mob = {1, 1, 1, 1, 1}; // undone: she swallows the mobs round her instead
         BehaviorParams p = BehaviorParams.defaults();
