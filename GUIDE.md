@@ -269,7 +269,7 @@ The black reaches about 28 blocks at its longest tongues: the oil itself in the 
 
 The deep middle of its pool is the way back: a player whose feet sink 2 blocks under its surface is taken into the trial. Walk into the middle and stop; walking along its shallow edge or sprinting across doesn't take you. Only a win of a run that started there, or coming home from a won run onto its stain, ends the lair: its oil is put back, its stain draws back, its creatures scatter, the place is cleaned. The crater stays as the land now is.
 
-A world holds at most 3 such lairs at once (`lair.maxLairs`). Past that, by default a death leaves no new lair; `lair.pastLimit` can make the oldest one end instead. If you don't want them at all, there's `lair.enabled`.
+A world holds at most 100 such lairs at once (`lair.lairsAtOnce`). Past that, by default a death leaves no new lair; `lair.pastLimit` can make the oldest one end instead. If you don't want them at all, there's `lair.enabled`.
 
 ## Shards and what they make
 

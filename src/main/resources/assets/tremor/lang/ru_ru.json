@@ -400,7 +400,7 @@
   "tremor.configuration.lair.riseSeconds": "Ещё одна поднимается каждые (с)",
   "tremor.configuration.lair.drawDistance": "Притягивает тварей с (блоки)",
   "tremor.configuration.lair.bigMass": "Масса его большой твари",
-  "tremor.configuration.lair.maxLairs": "Логов в мире не больше",
+  "tremor.configuration.lair.lairsAtOnce": "Логов в мире одновременно",
   "tremor.configuration.lair.pastLimit": "Смерть сверх этого",
   "tremor.configuration.lair.cleansedDistance": "Победа очищает место на (блоки)",
   "tremor.configuration.lair.cleansedMinutes": "...на (мин)",

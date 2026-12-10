@@ -61,6 +61,9 @@ class LairRulesTest {
         assertEquals(LairRules.Fate.LAIR_FOR_OLDEST, LairRules.death(true, 3, 3, LairRules.Past.REPLACE_OLDEST));
         assertEquals(LairRules.Fate.GONE, LairRules.death(false, 0, 3, LairRules.Past.REPLACE_OLDEST));
         assertEquals(LairRules.Fate.GONE, LairRules.death(true, 0, 0, LairRules.Past.REPLACE_OLDEST));
+        // The default since 2026-12-11: a hundred at once, the 101st death leaves none.
+        assertEquals(LairRules.Fate.LAIR, LairRules.death(true, 99, 100, LairRules.Past.NO_NEW));
+        assertEquals(LairRules.Fate.GONE, LairRules.death(true, 100, 100, LairRules.Past.NO_NEW));
     }
 
     @Test

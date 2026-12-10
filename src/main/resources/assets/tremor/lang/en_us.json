@@ -400,7 +400,7 @@
   "tremor.configuration.lair.riseSeconds": "One more rises every (s)",
   "tremor.configuration.lair.drawDistance": "Draws tremors from (blocks)",
   "tremor.configuration.lair.bigMass": "Mass of its big tremor",
-  "tremor.configuration.lair.maxLairs": "Lairs in a world at most",
+  "tremor.configuration.lair.lairsAtOnce": "Lairs in a world at once",
   "tremor.configuration.lair.pastLimit": "A death past that",
   "tremor.configuration.lair.cleansedDistance": "A win cleanses within (blocks)",
   "tremor.configuration.lair.cleansedMinutes": "...for (min)",
