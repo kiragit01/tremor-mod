@@ -337,6 +337,9 @@ public final class VibrationListener {
         Player player = playerBehind(cause);
         boolean taken = player != null && AwakeningManager.taken(player);
         for (TremorRuntime runtime : runtimes) {
+            if (player != null && !taken && tremor.entity.Packs.ignores(runtime, player, vibration)) {
+                continue; // another of its pack is after that player: it looks for its own
+            }
             Perception perception = taken ? null : runtime.hear(vibration);
             TremorEntity entity = runtime.entity();
             if (perception != null && entity != null) {
@@ -345,6 +348,7 @@ public final class VibrationListener {
                 AwakeningManager.heard(level, entity, player, perception);
                 if (player != null && perception.heard()) {
                     runtime.heardPlayer(player, vibration.source());
+                    tremor.entity.Packs.heard(runtime, player, vibration);
                 }
             }
         }

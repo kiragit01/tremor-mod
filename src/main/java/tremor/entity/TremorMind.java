@@ -309,6 +309,11 @@ final class TremorMind {
         return quarry;
     }
 
+    /** Where the sound its brain last went for was ({@link Brain#lastHeard}), or null: what a pack takes it to be after. */
+    Vec3 aim() {
+        return brain.lastHeard();
+    }
+
     /** {@link #quarry}. Not saved. */
     private UUID quarry;
 

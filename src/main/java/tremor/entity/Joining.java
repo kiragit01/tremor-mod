@@ -137,6 +137,14 @@ public final class Joining {
      * apart. Returns the new tremor, or null if there was no room for one.
      */
     public static TremorEntity divide(TremorRuntime parent) {
+        return divide(parent, Mass.halves(parent.entity().mass())[0], parent.entity().anger());
+    }
+
+    /**
+     * {@link #divide(TremorRuntime)}, the old one keeping {@code keep} of its mass (1 to its mass less 1), the new one
+     * of the rest at {@code anger} (a catch spending part of a pack, {@link Packs#spend}: the rest hunts on).
+     */
+    static TremorEntity divide(TremorRuntime parent, int keep, double anger) {
         ServerLevel level = parent.level();
         long now = level.getGameTime();
         TremorEntity p = parent.entity();
@@ -151,8 +159,8 @@ public final class Joining {
                 c.params().set(param, p.params().get(param));
             }
         }
-        child.setAnger(p.anger());
-        if (c.stage() != p.stage()) {
+        child.setAnger(anger);
+        if (anger == p.anger() && c.stage() != p.stage()) {
             child.forceStage(p.stage()); // the anger alone may fall short of a stage held since it was reached
         }
         child.setAi(p.aiEnabled());
@@ -160,7 +168,7 @@ public final class Joining {
         int brood = p.brood() != 0 ? p.brood() : p.instance();
         p.setBrood(brood);
         c.setBrood(brood);
-        int[] halves = Mass.halves(p.mass());
+        int[] halves = {keep, p.mass() - keep};
         Tremor.LOGGER.info("Tremor #{} of mass {} divides: it keeps {}, tremor #{} of mass {} grows out of it",
                 p.instance(), p.mass(), halves[0], c.instance(), halves[1]);
         double side = p.shape().sigmaSide();
@@ -266,7 +274,10 @@ public final class Joining {
         return entity != null && !entity.leaving() && !entity.absorbed() && !runtime.absorbed();
     }
 
-    /** Pairs of free tremors that join by themselves ({@link Mass#joinsByItself}) start going to each other. */
+    /**
+     * Pairs of free tremors that join by themselves ({@link Mass#joinsByItself}) start going to each other; not two of
+     * a pack each after a player of its own ({@link Packs#apart}).
+     */
     private static void look(ServerLevel level, long now) {
         List<TremorRuntime> free = new ArrayList<>();
         for (TremorRuntime runtime : TremorManager.runtimes(level)) {
@@ -279,7 +290,7 @@ public final class Joining {
                 TremorRuntime a = free.get(i), b = free.get(j);
                 TremorEntity x = a.entity(), y = b.entity();
                 if (x != null && y != null && free(a) && free(b) && Mass.joinsByItself(x.stage(), a.quarry(), x.mass(),
-                        y.stage(), b.quarry(), y.mass(), horizontal(x, y))) {
+                        y.stage(), b.quarry(), y.mass(), horizontal(x, y)) && !Packs.apart(a, b)) {
                     start(level, new Join(a, b, null, now), "both after the same player");
                 }
             }
