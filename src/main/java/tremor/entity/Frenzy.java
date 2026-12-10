@@ -151,11 +151,10 @@ public final class Frenzy {
         }
         TremorRuntime runtime = TremorManager.nearest(level, player.getX(), player.getY(), player.getZ());
         TremorEntity entity = runtime == null ? null : runtime.entity();
-        boolean near = entity != null && TremorManager.horizontal(entity, player.getX(), player.getZ())
-                <= TremorManager.REGION;
-        if (near && entity.absorbed()) {
-            return false; // an Awakening has this part of the world already
-        }
+        boolean near = entity != null && !entity.absorbed()
+                && TremorManager.horizontal(entity, player.getX(), player.getZ()) <= TremorManager.REGION;
+        // One another player's Awakening has taken is theirs: a new one rises for this player (none at the cap), as
+        // any number of players are taken at once.
         if (entity == null || entity.leaving() || !near) {
             // One leaving near is replaced by the risen one; else a new one only below the cap (it counts, and it
             // leaves by itself as a natural one does), and at the cap the nearest comes from however far.

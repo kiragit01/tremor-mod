@@ -75,7 +75,8 @@ import java.util.function.Supplier;
  *   {@code ai toggle}; {@code ambush [stop]}: the nearest tremor lies in wait where it is (see
  *   {@link tremor.core.behavior.Ambush}), or no longer.</li>
  *   <li>{@code hollow <enter|leave|status>} and {@code restore}: the hollow, see {@link HollowCommands}.</li>
- *   <li>{@code awaken [player]} and {@code awaken stop}: the Awakening, see {@link AwakeningCommands}.</li>
+ *   <li>{@code awaken [player]}, {@code awaken stop [targets]} and {@code awaken swallow [targets]}: the Awakenings,
+ *   see {@link AwakeningCommands}.</li>
  *   <li>{@code hollow outcome <victory|edge|defeat>}: ends the level inside the hollow for the player, see
  *   {@link AwakeningCommands}.</li>
  *   <li>{@code crater [pos]}: digs a crater there without an event, see {@link AwakeningCommands}.</li>
