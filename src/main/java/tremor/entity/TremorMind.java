@@ -299,6 +299,11 @@ final class TremorMind {
         gnaw.heard(player, at, now);
     }
 
+    /** A mob made a sound the entity heard at {@code at}, {@code perceived} loud: a loud one it may dig to. */
+    void heardMob(Vec3 at, double perceived, long now) {
+        gnaw.heardMob(at, perceived, now);
+    }
+
     /** The player it heard last, the one it is after when it hunts (two after the same may join, Joining); or null. */
     UUID quarry() {
         return quarry;

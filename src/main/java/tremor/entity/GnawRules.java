@@ -50,6 +50,16 @@ final class GnawRules {
     /** ...in a frenzy this far across and up: a player high over it has the ground under their feet eaten. */
     static final double FRENZY_RANGE = 12;
     static final double FRENZY_HEIGHT = 24;
+    /**
+     * A mob is a prey too once it has heard no player for this long (ticks), and the mob was loud within the last
+     * {@link #MOB_RECENT_TICKS} (the owner, 2026-12-10: «если она на пике или охоте и долго не слышит игрока а мобы
+     * сильно шумят то может пойти»): heard at least {@link #LOUD_MOB}, twice the faintest it hears (its steps within
+     * some 10 blocks of it through the ground, 6 under 4 blocks with a room's air between; a mob landing hard much
+     * farther). Gnawing or going in for it, it goes on however quiet the mob keeps.
+     */
+    static final int NO_PLAYER_TICKS = 600;
+    static final double LOUD_MOB = 0.1;
+    static final int MOB_RECENT_TICKS = 200;
     /** Blocks in a bite: one tremor 2 or 3, a heavier one 3 to 5, one in a frenzy 4 to 7. */
     static final int BITE = 2, HEAVY_BITE = 3, FRENZY_BITE = 4;
     static final int BITE_MORE = 1, HEAVY_BITE_MORE = 2, FRENZY_BITE_MORE = 3;
@@ -130,6 +140,19 @@ final class GnawRules {
     /** How far below its bump a prey may be (blocks): {@link #DEPTH} if it found no way to their sound ({@code cut}). */
     static double depth(boolean cut) {
         return cut ? DEPTH : HEIGHT;
+    }
+
+    /** Whether a mob's sound heard {@code perceived} loud is loud enough to dig to ({@link #LOUD_MOB}). */
+    static boolean loudMob(double perceived) {
+        return perceived >= LOUD_MOB;
+    }
+
+    /**
+     * Whether a loud mob is its prey: no player heard for {@code sincePlayer} ticks, the mob loud {@code sinceMob} ticks
+     * ago, {@code at} whether it gnaws or goes in for it already ({@link #NO_PLAYER_TICKS}).
+     */
+    static boolean digsToMob(long sincePlayer, long sinceMob, boolean at) {
+        return sincePlayer >= NO_PLAYER_TICKS && (at || sinceMob <= MOB_RECENT_TICKS);
     }
 
     /**

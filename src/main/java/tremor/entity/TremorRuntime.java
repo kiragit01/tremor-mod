@@ -643,6 +643,9 @@ public final class TremorRuntime {
                         + vibration.angerBonus(), vibration.mob(),
                 "resonance".equals(vibration.event()) ? tremor.core.behavior.Growth.resonanceDraw(mind(entity).growth())
                         : 1, vibration.ringing()); // grown, a resonance arrow angers it as ever but draws it less
+        if (vibration.mob()) {
+            mind(entity).heardMob(vibration.source(), perceived, now); // its own steps, as loud as heard (Gnaw)
+        }
         if (weight < 1) {
             reaction += String.format(java.util.Locale.ROOT, " (thrown again: weighs x%.2f)", weight);
         }
