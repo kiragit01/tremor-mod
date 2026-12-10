@@ -307,7 +307,7 @@
   "tremor.configuration.hollow.budgetMillis": "Время сервера за тик (мс)",
   "tremor.configuration.hollow.fadeTicks": "Затемнение (тики)",
   "tremor.configuration.hollow.settleTicks": "Темнота после переноса (тики)",
-  "tremor.configuration.hollow.maxEvents": "Событий одновременно",
+  "tremor.configuration.hollow.maxHollows": "Изнанок одновременно",
   "tremor.configuration.hollow.trap": "Капкан среди событий",
   "tremor.configuration.hollow.heartsByMass": "Сердец по числу слитых тварей",
   "tremor.configuration.hollow.heartBonusSeconds": "Время за каждое сердце (секунды)",

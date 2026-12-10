@@ -307,7 +307,7 @@
   "tremor.configuration.hollow.budgetMillis": "Server time per tick (ms)",
   "tremor.configuration.hollow.fadeTicks": "Fade to black (ticks)",
   "tremor.configuration.hollow.settleTicks": "Dark after arriving (ticks)",
-  "tremor.configuration.hollow.maxEvents": "Events at the same time",
+  "tremor.configuration.hollow.maxHollows": "Hollows at the same time",
   "tremor.configuration.hollow.trap": "The trap among the events",
   "tremor.configuration.hollow.heartsByMass": "Hearts by the merged tremors",
   "tremor.configuration.hollow.heartBonusSeconds": "Time for each heart (seconds)",

@@ -783,8 +783,12 @@ public final class TremorConfig {
             settleTicks = b.comment("After a move the screen stays black until the client has had the terrain around",
                             "the player for this many ticks")
                     .translation(KEY + "hollow.settleTicks").defineInRange("settleTicks", 10, 0, 200);
-            maxEvents = b.comment("Events in the hollow at the same time (one player each)")
-                    .translation(KEY + "hollow.maxEvents").defineInRange("maxEvents", 8, 1, 64);
+            // Named maxEvents (8, 1 to 64) before: a file an older build wrote keeps a line of that name, which the
+            // game drops as unknown, so the 8 written there does not hold here (the owner, 2026-12-10: no limit
+            // wanted, «ставь да, 50+ а может и сотку»).
+            maxEvents = b.comment("Hollows at the same time (one player each); at most as many as there are slots")
+                    .translation(KEY + "hollow.maxHollows")
+                    .defineInRange("maxHollows", 100, 1, tremor.hollow.SlotLayout.MAX_SLOTS);
             trap = b.comment("The trap may come up among a hollow's events: a mouth lying in the floor of a way that",
                             "bites one who steps on it and shuts for good on a thing thrown onto it")
                     .translation(KEY + "hollow.trap").define("trap", true);

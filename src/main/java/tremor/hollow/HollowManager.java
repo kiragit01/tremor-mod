@@ -195,7 +195,7 @@ public final class HollowManager {
         }
         TremorConfig.Hollow config = TremorConfig.COMMON.hollow;
         if (s.data.activeCount() >= config.maxEvents.get()) {
-            throw new Refusal("Already " + s.data.activeCount() + " hollow events (hollow.maxEvents)");
+            throw new Refusal("Already " + s.data.activeCount() + " hollow events (hollow.maxHollows)");
         }
         BlockPos at = origin.blockPos();
         ServerLevel level = player.serverLevel();
