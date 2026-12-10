@@ -64,6 +64,25 @@ public final class MainNest {
      * решил прям упереться вплотную или условно расстояние в блок».
      */
     public static final double SNEAK = 2.5;
+
+    /**
+     * Whether a sneaking player's step {@code sneak} blocks from a nest's middle is heard at its breath {@code breath}
+     * ({@link NestRoots#breath}): only within {@link #SNEAK}, and only on the in-breath, its petals clenched and
+     * listening; on the out-breath it hears no sneaking step up against it. The owner took the lead's «На выдохе
+     * лепестки расходятся, видно сердце, и вплотную оно тебя не слышит» (2026-12-10: «ну окей давай на выдохе и оглушить»).
+     */
+    public static boolean heard(double sneak, double breath) {
+        return sneak <= SNEAK && breath < 0.5;
+    }
+
+    /** Its anger falls once it has been angered by nothing this long (ticks), by this much a tick (full to calm in some 33 s more). */
+    public static final int QUIET = 100;
+    public static final double CALMS = 0.0015;
+
+    /** How angry a nest angered to {@code anger} (0..1) at game time {@code at} is at {@code now}, fallen back since. */
+    public static double anger(double anger, long at, double now) {
+        return Math.max(0, anger - CALMS * Math.max(0, now - at - QUIET));
+    }
     /** It is this long at most (blocks of way from the nest), and is sent on to so many sounds at most before it is back. */
     public static final double LONGEST = 20;
     public static final int LEGS = 12;

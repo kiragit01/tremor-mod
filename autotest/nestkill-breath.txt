@@ -1,0 +1,154 @@
+# Step 1.1 of briefs/nestkill.md: the breath as the one tell. The nest of cave 1 of the lair of nestdrag-film.txt
+# (558 73 564), shut, calm. Its breath held (probe nest-breath-at-b) on the in-breath (0.2: clenched) and at the
+# out-breath's fullest (0.75: parted) for three widths of the parting (probe nest-breath-w: 0.55, 0.7, 0.85 of the way
+# to open), from the player's eyes 3 blocks off standing (w*_in, w*_out) and sneaking (w*_out_sneak), and 6 blocks off
+# (w*_far_*); with each, how much of the way round its heart is seen between its petals (probe nestgrab-breath-scan,
+# in the log). Then as it goes at 0.7: two breaths calm (b_), in the cave's own dark (d_), and at full anger (a_).
+# The player in creative (neither heard nor taken), night vision but for d_.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nestkill-breath.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud off
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd clear @s
+view first
+cmd tp @s 561.5 73 564.5 facing 558.5 73.9 564.5
+lookat 558.5 73.95 564.5
+wait 60
+cmd tremor despawn all
+cmd tremor worldlair nest 1 anger 0
+wait 40
+log --- width 0.55
+probe nest-breath-0.55
+probe nest-breath-at-0.2
+wait 8
+screenshot w55_in
+probe nest-breath-at-0.75
+wait 8
+screenshot w55_out
+probe nestgrab-breath-scan
+press sneak
+wait 6
+lookat 558.5 73.95 564.5
+wait 4
+screenshot w55_out_sneak
+release
+cmd tp @s 564.5 73 564.5 facing 558.5 73.9 564.5
+lookat 558.5 73.95 564.5
+probe nest-breath-at-0.2
+wait 8
+screenshot w55_far_in
+probe nest-breath-at-0.75
+wait 8
+screenshot w55_far_out
+cmd tp @s 561.5 73 564.5 facing 558.5 73.9 564.5
+lookat 558.5 73.95 564.5
+wait 4
+log --- width 0.7
+probe nest-breath-0.7
+probe nest-breath-at-0.2
+wait 8
+screenshot w70_in
+probe nest-breath-at-0.75
+wait 8
+screenshot w70_out
+probe nestgrab-breath-scan
+press sneak
+wait 6
+lookat 558.5 73.95 564.5
+wait 4
+screenshot w70_out_sneak
+release
+cmd tp @s 564.5 73 564.5 facing 558.5 73.9 564.5
+lookat 558.5 73.95 564.5
+probe nest-breath-at-0.2
+wait 8
+screenshot w70_far_in
+probe nest-breath-at-0.75
+wait 8
+screenshot w70_far_out
+cmd tp @s 561.5 73 564.5 facing 558.5 73.9 564.5
+lookat 558.5 73.95 564.5
+wait 4
+log --- width 0.85
+probe nest-breath-0.85
+probe nest-breath-at-0.2
+wait 8
+screenshot w85_in
+probe nest-breath-at-0.75
+wait 8
+screenshot w85_out
+probe nestgrab-breath-scan
+press sneak
+wait 6
+lookat 558.5 73.95 564.5
+wait 4
+screenshot w85_out_sneak
+release
+cmd tp @s 564.5 73 564.5 facing 558.5 73.9 564.5
+lookat 558.5 73.95 564.5
+probe nest-breath-at-0.2
+wait 8
+screenshot w85_far_in
+probe nest-breath-at-0.75
+wait 8
+screenshot w85_far_out
+cmd tp @s 561.5 73 564.5 facing 558.5 73.9 564.5
+lookat 558.5 73.95 564.5
+wait 4
+log --- as it goes at 0.7, calm: two breaths
+probe nest-breath-0.7
+probe nest-breath-live
+wait 4
+every 2 b_
+wait 200
+every 0 -
+log --- the cave's own dark
+cmd effect clear @s minecraft:night_vision
+wait 10
+every 2 d_
+wait 200
+every 0 -
+cmd effect give @s minecraft:night_vision infinite 0 true
+log --- full anger: quicker
+cmd tremor worldlair nest 1 anger 100
+wait 4
+every 2 a_
+wait 130
+every 0 -
+quit

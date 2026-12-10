@@ -51,6 +51,27 @@ class NestHeartTest {
     }
 
     @Test
+    void aSneakingStrokeWithSomethingInHandOnTheOutBreathKillsItAtOnceAnyOtherDoesWhatItDid() {
+        assertTrue(NestHeart.kills(0.5, true, true, false), "the out-breath's first moment");
+        assertTrue(NestHeart.kills(0.99, true, true, false), "its last");
+        assertTrue(!NestHeart.kills(0.49, true, true, false), "the in-breath: no");
+        assertTrue(!NestHeart.kills(0.0, true, true, false), "the in-breath's first moment: no");
+        assertTrue(!NestHeart.kills(0.75, false, true, false), "not sneaking: no");
+        assertTrue(!NestHeart.kills(0.75, true, false, false), "a bare hand: no (the lead's default)");
+        assertTrue(!NestHeart.kills(0.75, true, true, true), "holding someone, or flared open by a horn or a bell: no");
+    }
+
+    @Test
+    void aHornOrABellStunsItNoOftenerThanOnceInTenSecondsWithTheArrowAndTheFlinch() {
+        assertTrue(NestHeart.stuns(Long.MIN_VALUE, 1000), "never stunned");
+        assertTrue(!NestHeart.stuns(1000, 1000 + NestHeart.FLARE), "flared open still: no");
+        assertTrue(!NestHeart.stuns(1000, 1000 + NestHeart.STUN_AGAIN - 1), "within 10 s of the last: no");
+        assertTrue(NestHeart.stuns(1000, 1000 + NestHeart.STUN_AGAIN), "10 s on");
+        assertEquals(60, NestHeart.FLARE, "flared open 3 s");
+        assertTrue(NestHeart.FLARE < NestHeart.STUN_AGAIN, "never held open: 3 s of every 10 at most");
+    }
+
+    @Test
     void itsWoundsAreTheGamesCracksDeeperTheLessLifeItHas() {
         assertEquals(-1, NestHeart.cracks(40, 40), "whole");
         assertEquals(0, NestHeart.cracks(39, 40));

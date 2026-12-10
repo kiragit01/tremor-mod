@@ -83,8 +83,20 @@ public final class LairNests {
          * was eased last, when it last saw each struck, for which opening it tore each cut one.
          */
         long opened = Long.MIN_VALUE, shutAt = Long.MIN_VALUE;
-        /** When its nest died as last told (its first strand's alone; Long.MIN_VALUE: it lives; 0: long ago). */
+        /** When its nest died as last told (its first strand's alone; Long.MIN_VALUE: it lives; 0: long ago), and how. */
         long died = Long.MIN_VALUE;
+        int death;
+        /**
+         * Its breath as last told (its first strand's alone, {@link tremor.core.lair.NestRoots#breath}): where it stood
+         * when its nest was last angered, then, and how angry; when a horn or a bell last flared its tulip open.
+         */
+        double breathFrom, anger;
+        long angerAt, flared = Long.MIN_VALUE;
+
+        /** Where its nest's breath is at {@code now} (its first strand's). */
+        double breath(double now) {
+            return tremor.core.lair.NestRoots.breath(breathFrom, angerAt, anger, now);
+        }
         /**
          * Its tulip's roots as last told ({@link tremor.core.lair.NestRoots}; its first strand's alone): whether they stand
          * loose, each root's state and when that last changed.
@@ -153,6 +165,7 @@ public final class LairNests {
             this.cave = cave;
             this.which = which;
             seed = MainNest.seed(lairSeed, cave, which);
+            breathFrom = tremor.core.lair.NestRoots.start(seed);
             if (first != null) { // its nest's, kept with the first strand
                 at = first.at;
                 curls = first.curls;
@@ -220,6 +233,9 @@ public final class LairNests {
 
     /** The dev switch: {@code off} or {@code on}; {@code held-off} or {@code held-on}. */
     public static String dev(String what) {
+        if (what.startsWith("breath-") || what.startsWith("death-")) {
+            return NestTulip.dev(what);
+        }
         if (what.equals("held-off") || what.equals("held-on")) {
             held = what.equals("held-on");
             return "probe: the strands' texels " + (held ? "left out where nothing holds them" : "drawn where they were laid");
@@ -422,6 +438,11 @@ public final class LairNests {
         }
         first.opened = p.opened();
         first.died = p.died();
+        first.death = p.death();
+        first.breathFrom = p.breath();
+        first.angerAt = p.angerAt();
+        first.anger = p.anger();
+        first.flared = p.flared();
         first.loose = p.loose();
         for (int r = 0; r < first.rootState.length; r++) {
             if (first.rootState[r] == tremor.core.lair.NestRoots.TIED && p.rootState()[r] == tremor.core.lair.NestRoots.IN
@@ -532,7 +553,7 @@ public final class LairNests {
                     continue; // far, or its cave filled (a closing)
                 }
                 if (nest.which == 0) {
-                    NestTulip.ease(all, nest, now);
+                    NestTulip.ease(all, nest, now, mx, my, mz);
                 }
                 if (nest.which == 0 && event.getFrustum().isVisible(new AABB(mx - 4, my - 1, mz - 4, mx + 4, my + 3, mz + 4))) {
                     int light = LevelRenderer.getLightColor(level, pos);
