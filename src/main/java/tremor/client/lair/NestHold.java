@@ -1133,14 +1133,14 @@ public final class NestHold {
             }
             for (LairNests.Nest nest : nests) {
                 if (nest != null && nest.which == 0 && nest.died == Long.MIN_VALUE && nest.tulip != null && !hung(known, nest, now)) {
-                    // Its heart, by anyone but the one it hangs (they strike only its tentacles), as far as a blow at a mob
-                    // reaches: in the open cup as before; shut, at the bottom of the cup, only where a line from the eye
-                    // to it is clear (down the mouth its calm out-breath opens, from right over the rim).
+                    // Its heart, by anyone but the one it hangs (they strike only its tentacles): in the open cup as far as
+                    // before; shut, at the bottom of the cup, as far as a blow at a mob reaches and only where a line from
+                    // the eye to it is clear (down the mouth its calm out-breath opens, from right over the rim).
                     boolean cup = nest.tulip.shown() > 0.6;
                     double near = mc.player.entityInteractionRange(), mx = known.x + nest.at[0] + 0.5, my = known.y + nest.at[1],
                             mz = known.z + nest.at[2] + 0.5;
                     double t = along(eye, look, mx, my + nest.tulip.heartUp(), mz, HEART_BALL);
-                    if (t >= 0 && t <= near && (heart == null || t < heart.distance) && (cup
+                    if (t >= 0 && t <= (cup ? reach : near) && (heart == null || t < heart.distance) && (cup
                             || nest.tulip.clear(eye.x, eye.y, eye.z, eye.x + look.x * t, eye.y + look.y * t, eye.z + look.z * t))) {
                         heart = new Aim(known, nest, NestDrag.HEART, t, 0);
                     }

@@ -765,8 +765,8 @@ public final class MainNests {
 
     /**
      * {@code player} strikes the heart of the main nest of {@code cave} (anyone but one its tentacles hang, who strikes only
-     * them: point 8 of briefs/fixes-nests.md), as far as a blow at a mob reaches (the same everywhere: from the rim, not
-     * from afar), their last stroke {@link NestDrag#GAP} ago. Shut, its heart lies at the bottom of the cup: a stroke
+     * them: point 8 of briefs/fixes-nests.md), their last stroke {@link NestDrag#GAP} ago. Shut, its heart lies at the
+     * bottom of the cup, struck as far as a blow at a mob reaches (from the rim, not from afar): a stroke
      * down the mouth its calm out-breath opens kills it at once ({@link tremor.core.lair.NestHeart#kills}; its clients
      * tell it only along a clear line from the eye), none other reaches it. In its open cup (holding someone, or
      * flinching) it takes the weapon's own attack as far as their swing has come back, half as much again critical
@@ -777,7 +777,8 @@ public final class MainNests {
         int c = cave * MainNest.STRANDS;
         double[] h = heartAt(lair, first);
         boolean open = open(live.nests, c, now);
-        double reach = player.entityInteractionRange() + 0.5; // a little more for the time the stroke takes to come
+        // Shut, as far as a blow at a mob (a little more for the time the stroke takes to come); its open cup as before.
+        double reach = open ? STRIKE_REACH : player.entityInteractionRange() + 0.5;
         if (!first.alive || player.isSpectator() || !player.isAlive()
                 || player.getEyePosition().distanceToSqr(h[0], h[1], h[2]) > reach * reach
                 || now < first.struckAt.getOrDefault(player.getUUID(), Long.MIN_VALUE) + NestDrag.GAP
