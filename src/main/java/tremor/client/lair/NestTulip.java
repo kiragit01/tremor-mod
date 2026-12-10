@@ -268,9 +268,9 @@ final class NestTulip {
             return new double[]{(c * x1 - n * z2) / s, y2 / s, (n * x1 + c * z2) / s};
         }
 
-        /** How high its heart's middle stands over the floor (blocks): at the bottom of its cup. */
+        /** How high its heart's middle stands over the floor (blocks): at the bottom of its cup, risen as it opens. */
         double heartUp() {
-            return TulipShape.HEART_UP;
+            return TulipShape.heartUp(shown());
         }
     }
 
@@ -320,6 +320,9 @@ final class NestTulip {
         }
     }
 
+    /** How much of its heart's rise in the open cup each of its lumps takes: the lit one all, the dull ones under it less. */
+    private static final double[] RISE = {1, 0.65, 0.3};
+
     /** The tulip of {@code first} at (mx, my, mz) as it stands now ({@link #ease} first), its heart's wounds into {@code cut}. Quads. */
     static int draw(VertexConsumer out, VertexConsumer cut, PoseStack pose, Minecraft mc, LairNests.Nest first, double mx,
                     double my, double mz, double now, int light, Vec3 cam) {
@@ -347,11 +350,12 @@ final class NestTulip {
         int glowing = net.minecraft.client.renderer.LightTexture.pack(Math.max(net.minecraft.client.renderer.LightTexture.block(light),
                 (int) Math.round(11 * beating)), net.minecraft.client.renderer.LightTexture.sky(light));
         double sunk = 0.06 * snap; // shrunk down a little on the blow that kills it
+        double rise = (st.heartUp() - TulipShape.HEART_UP) * alive; // up in the open cup, the dull lumps under it less, a ragged stalk
         for (int i = 0; i < st.core.size(); i++) {
             Lump l = st.core.get(i);
             BlockState state = l.look() == 2 && dead > 0.5 ? states[3] : l.look() == 2 && share < 0.4 ? states[1] : states[l.look()];
             double jolt = 0.05 * flinch * Math.sin(now * 2.3 + 1.9 * i), size = l.size() * (1 + 0.07 * beat - 0.1 * flinch) * (1 - 0.35 * dead);
-            double y = my + l.y() - sunk + 0.5 * jolt; // dead, it sinks with the fallen cup
+            double y = my + l.y() + rise * RISE[Math.min(i, RISE.length - 1)] - sunk + 0.5 * jolt; // dead, it sinks with the fallen cup
             n += cube(out, pose, blocks, state, mx + l.x() + jolt, y, mz + l.z() - jolt, size, l.yaw(), l.tilt(), l.spin(),
                     l.look() == 2 ? glowing : light, cam, tr, tg, tb);
             if (cracks >= 0) {

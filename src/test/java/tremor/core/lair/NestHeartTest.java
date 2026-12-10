@@ -7,6 +7,18 @@ import org.junit.jupiter.api.Test;
 
 class NestHeartTest {
     @Test
+    void itsHeartLiesLowInTheShutCupAndComesUpSmoothlyAsTheCupOpens() {
+        assertEquals(TulipShape.HEART_UP, TulipShape.heartUp(0), 1e-9, "shut: at the bottom, the stealth kill's");
+        assertEquals(TulipShape.HEART_OPEN_UP, TulipShape.heartUp(1), 1e-9, "a cup: as high as before the cup");
+        assertEquals(TulipShape.HEART_UP, TulipShape.heartUp(-0.5), 1e-9);
+        assertEquals(TulipShape.HEART_OPEN_UP, TulipShape.heartUp(1.5), 1e-9);
+        for (double k = 0; k < 1; k += 0.01) { // no jump anywhere on the way
+            double step = TulipShape.heartUp(k + 0.01) - TulipShape.heartUp(k);
+            assertTrue(step > 0 && step < 0.01, "at " + k);
+        }
+    }
+
+    @Test
     void aStrikeTakesTheWeaponsAttackAsFarAsTheSwingHasComeBackHalfAgainCritical() {
         assertEquals(1, NestHeart.damage(1, 1, false), 1e-9, "a bare hand");
         assertEquals(6, NestHeart.damage(6, 1, false), 1e-9, "an iron sword, the swing back");
