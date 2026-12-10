@@ -367,7 +367,7 @@ To turn the whole mod off (for example on a server, or in a modpack until the ri
 
 ## With other players
 
-Install it on the server and for every player. Each part of the world where players are can have its own creature. Everyone nearby sees the mound, the ripples and the Awakening, but the hollow is per player: only the one taken gets in. It can take several of you at once, each into their own. The trial too: everyone taken runs their own, at the same time. A lair can be raided together: the ticks go for all of you, everyone's blows count, and the node goes home with whoever carried it out.
+Install it on the server and for every player. Each part of the world where players are can have its own creature. Everyone nearby sees the mound, the ripples and the Awakening, but the hollow is per player: only the one taken gets in. It can take several of you at once, each into their own. The trial too: everyone taken runs their own, at the same time. Several of you can call the ritual at once, even side by side: a shard counts for whoever threw it, and each of you gets their own horde. A lair can be raided together: the ticks go for all of you, everyone's blows count, and the node goes home with whoever carried it out.
 
 ## Settings for your PC
 

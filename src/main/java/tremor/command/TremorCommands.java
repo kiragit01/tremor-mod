@@ -212,11 +212,11 @@ public final class TremorCommands {
                                 net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3()).executes(ctx -> ritual(
                                 ctx, net.minecraft.commands.arguments.coordinates.Vec3Argument.getVec3(ctx, "pos")))))
                         .then(Commands.literal("stop").executes(ctx -> {
-                            boolean stopped = tremor.entity.Ritual.stop(ctx.getSource().getLevel(),
+                            int stopped = tremor.entity.Ritual.stop(ctx.getSource().getLevel(),
                                     "stopped by a command");
-                            answer(ctx.getSource(), () -> Component.literal(stopped ? "The ritual is over"
-                                    : "No ritual here"));
-                            return stopped ? 1 : 0;
+                            answer(ctx.getSource(), () -> Component.literal(stopped == 0 ? "No ritual here"
+                                    : stopped == 1 ? "The ritual is over" : stopped + " rituals are over"));
+                            return stopped;
                         }))
                         .then(Commands.literal("mass").then(Commands.argument("mass",
                                 com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 64)).executes(ctx ->
@@ -379,7 +379,7 @@ public final class TremorCommands {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         if (!tremor.entity.Ritual.start(player, focus, shards)) {
             ctx.getSource().sendFailure(Component.literal(tremor.depth.TrialRules.busy(player)
-                    ? "The trial cannot take you now" : "A ritual runs here already"));
+                    ? "The trial cannot take you now" : "Your ritual runs already"));
             return 0;
         }
         answer(ctx.getSource(), () -> Component.literal("The ground falls still"));
@@ -390,7 +390,7 @@ public final class TremorCommands {
     private static int frenzy(CommandContext<CommandSourceStack> ctx, int shards) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         if (!tremor.entity.Frenzy.begin(player.serverLevel(), player, shards)) {
-            ctx.getSource().sendFailure(Component.literal("No frenzy: one runs here already, or no tremor can come"));
+            ctx.getSource().sendFailure(Component.literal("No frenzy: yours runs already, or no tremor can come"));
             return 0;
         }
         answer(ctx.getSource(), () -> Component.literal("A frenzy over " + shards + " shard(s)"));

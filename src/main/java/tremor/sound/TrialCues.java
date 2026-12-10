@@ -18,13 +18,11 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.Tremor;
@@ -57,8 +55,11 @@ public final class TrialCues {
     /** A barring oil that has not moved out for this long wells out anew (ticks). */
     private static final int WELL_TICKS = 20;
 
-    /** By level: the tick the ground last took a shard there, and how many it has taken in this giving. */
-    private static final Map<ResourceKey<Level>, long[]> SHARDS = new HashMap<>();
+    /**
+     * By giving (its thrower, or the level for shards a death dropped): the tick the ground last took one of its shards,
+     * and how many it has taken in it. Two players giving at once near each other each hear their own.
+     */
+    private static final Map<Object, long[]> SHARDS = new HashMap<>();
     /** By barring oil: its front a tick ago, and for how many ticks it has not moved out. */
     private static final Map<DepthBar, double[]> BARS = new WeakHashMap<>();
 
@@ -86,12 +87,13 @@ public final class TrialCues {
     // ---- the ritual (only the shard is hooked: the ritual is being built anew, the rest wait for it)
 
     /**
-     * The ground took {@code count} shards at once: its answer from below, deeper and nearer the more it has been
-     * given in this giving (the crack of the taking itself is the mod's own, played with it).
+     * The ground took {@code count} shards {@code giver} gave at once (null: a death dropped them): its answer from
+     * below, deeper and nearer the more they have given in this giving (the crack of the taking itself is the mod's
+     * own, played with it).
      */
-    public static void shardTaken(ServerLevel level, double x, double y, double z, int count) {
+    public static void shardTaken(ServerLevel level, java.util.UUID giver, double x, double y, double z, int count) {
         long now = level.getGameTime();
-        long[] given = SHARDS.computeIfAbsent(level.dimension(), k -> new long[2]);
+        long[] given = SHARDS.computeIfAbsent(giver != null ? giver : level.dimension(), k -> new long[2]);
         given[1] = now - given[0] <= SHARD_TICKS ? given[1] + count : count;
         given[0] = now;
         float k = Math.min(1, (given[1] - 1) / 7f);

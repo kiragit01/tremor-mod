@@ -1,0 +1,127 @@
+# Rituals and frenzies in parallel (proto/catches, 2026-12-11), Bob (see rituals-mp-alice.txt for how to run them).
+# A. He throws 8 shards into the spot she throws hers into, from 4 blocks east of her; then stands 28 blocks east of
+#    her looking west-north-west (her place on the left edge, the field north of her ahead): both held, both multitudes
+#    closing, her huge one coming from the north over her, his own from ahead over him (frames b_####, every 4 ticks).
+# B. 260 blocks east of her, 8 shards at the same moment as hers (frames g_####).
+# Each answer to a mark of hers waits a second first: said in the tick hers came, it reached her before she waited.
+# C. 12 blocks east of her, his shard a second after hers; looking north-west, where she is and the tremor comes from
+#    (frames d_####).
+waitchunks
+cmd say MARK b-joined
+wait 100
+cmd say MARK b-joined
+waitfor 9000 MARK a-arena
+wait 40
+cmd gamemode creative
+cmd effect clear @s
+cmd clear @s
+
+log --- A. near: 8 shards into her spot, from 4 blocks east of her
+cmd tp @s 2002.5 71 2000.5 90 40
+wait 40
+waitchunks
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd item replace entity @s weapon.mainhand with tremor:tremor_shard 8
+cmd say MARK b-placed
+wait 100
+cmd say MARK b-placed
+waitfor 2400 MARK a-ready
+wait 20
+cmd say MARK b-ready
+waitfor 2400 MARK go
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+wait 6
+log --- A. now 28 blocks east of her, looking west-north-west
+cmd tp @s 2014.5 71 2000.5 112 6
+hud off
+every 4 b_
+waitfor 600 ritual: STILL
+waitfor 600 ritual: RISING
+waitfor 1200 ritual: TAKING
+waitfor 1200 wasteland: CALM
+wait 40
+every 0 -
+hud on
+screenshot b10_his_wasteland
+cmd tremor wasteland status
+wait 300
+cmd tremor wasteland status
+cmd tremor wasteland leave
+wait 40
+waitfor 4800 MARK a-out
+
+log --- B. far: 260 blocks east of her, 8 shards at the same moment as hers
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tp @s 2250.5 71 2000.5 180 40
+cmd item replace entity @s weapon.mainhand with tremor:tremor_shard 8
+wait 40
+waitchunks
+cmd say MARK b-placed2
+wait 100
+cmd say MARK b-placed2
+waitfor 2400 MARK a-ready2
+wait 20
+cmd say MARK b-ready2
+waitfor 2400 MARK go2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+every 20 g_
+waitfor 600 ritual: STILL
+waitfor 600 ritual: RISING
+waitfor 1200 ritual: TAKING
+waitfor 1200 wasteland: CALM
+wait 40
+every 0 -
+screenshot b20_his_wasteland_far
+cmd tremor wasteland status
+wait 300
+cmd tremor wasteland status
+cmd tremor wasteland leave
+wait 40
+waitfor 4800 MARK a-out2
+
+log --- C. two frenzies: 12 blocks east of her, his shard a second after hers
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tp @s 2006.5 71 2000.5 180 40
+cmd item replace entity @s weapon.mainhand with tremor:tremor_shard 1
+wait 40
+waitchunks
+cmd say MARK b-placed3
+wait 100
+cmd say MARK b-placed3
+waitfor 2400 MARK a-ready3
+wait 20
+cmd say MARK b-ready3
+waitfor 2400 MARK go3
+wait 20
+hold drop 2
+cmd tp @s 2006.5 71 2000.5 135 10
+hud off
+every 5 d_
+wait 600
+every 0 -
+hud on
+screenshot b30_his_hollow
+cmd execute in minecraft:overworld run tremor info
+cmd tremor hollow status
+waitfor 2400 MARK a-done
+wait 40
+quit
