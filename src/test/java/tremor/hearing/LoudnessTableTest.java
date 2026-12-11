@@ -14,17 +14,22 @@ class LoudnessTableTest {
     @Test
     void defaultsMatchTheSpecTable() {
         Map<String, Double> table = LoudnessTable.parse(LoudnessTable.DEFAULTS);
-        assertEquals(Map.of("minecraft:step", 3.0, "minecraft:hit_ground", 8.0, "minecraft:block_destroy", 9.0,
-                "minecraft:block_place", 6.0, "minecraft:projectile_land", 10.0, "minecraft:explode", 20.0,
-                "minecraft:block_open", 14.0, "minecraft:block_close", 14.0), table);
+        assertEquals(Map.ofEntries(Map.entry("minecraft:step", 3.0), Map.entry("minecraft:hit_ground", 8.0),
+                Map.entry("minecraft:block_destroy", 9.0), Map.entry("minecraft:block_place", 6.0),
+                Map.entry("minecraft:projectile_land", 10.0), Map.entry("minecraft:explode", 20.0),
+                Map.entry("minecraft:block_open", 14.0), Map.entry("minecraft:block_close", 14.0),
+                Map.entry("minecraft:instrument_play", 16.0), Map.entry("tremor:bell", 16.0),
+                Map.entry("minecraft:note_block_play", 6.0), Map.entry("minecraft:jukebox_play", 12.0)), table);
         LoudnessTable.DEFAULTS.forEach(entry -> assertTrue(LoudnessTable.isValid(entry), entry));
     }
 
     @Test
     void onlyTheOldDefaultsUntouchedAreOutdated() {
-        assertTrue(LoudnessTable.outdated(new java.util.ArrayList<>(LoudnessTable.OLD_DEFAULTS)));
+        for (List<String> old : LoudnessTable.OLD_DEFAULTS) {
+            assertTrue(LoudnessTable.outdated(new java.util.ArrayList<>(old)), old.toString());
+        }
         assertFalse(LoudnessTable.outdated(LoudnessTable.DEFAULTS));
-        List<String> changed = new java.util.ArrayList<>(LoudnessTable.OLD_DEFAULTS);
+        List<String> changed = new java.util.ArrayList<>(LoudnessTable.OLD_DEFAULTS.get(1));
         changed.set(0, "minecraft:step=2");
         assertFalse(LoudnessTable.outdated(changed));
         assertFalse(LoudnessTable.outdated(List.of()));

@@ -67,7 +67,11 @@ import java.util.Locale;
  *   Horses (also donkeys, mules, llamas, camels) fire no fall event at all ({@code AbstractHorse.causeFallDamage}
  *   hurts the riders directly), so their {@code hit_ground} after a drop longer than their safe fall distance is the
  *   fall;</li>
- *   <li>a heard explosion adds {@code explosionAngerBonus} anger on top.</li>
+ *   <li>a heard explosion adds {@code explosionAngerBonus} anger on top;</li>
+ *   <li>a goat horn blown ({@code instrument_play}) goes into the ground under whoever blows it; a bell rung
+ *   ({@link LoudnessTable#BELL}: vanilla posts only a {@code block_change} at it), a note block's note and each second
+ *   of a jukebox's disc ({@code jukebox_play}) go into their own block, whoever sounds them; a disc played to its end
+ *   lets a tremor that came to it break the jukebox ({@link tremor.entity.Jukeboxes}).</li>
  * </ul>
  * Footing ({@link Contact}): steps, landings and falls go into the ground under the source entity (a fall: under the
  * vehicle it rides; on leaves, {@code #tremor:rustling}, they rustle, louder than on stone, and the leaves they
@@ -82,6 +86,8 @@ public final class VibrationListener {
     private static final double RANGE_MARGIN = 3;
     /** The game event of a step ({@link #walkingStepLoudness}). */
     private static final ResourceLocation STEP = ResourceLocation.withDefaultNamespace("step");
+    /** A bell rung ({@link LoudnessTable#BELL}). */
+    private static final ResourceLocation BELL = ResourceLocation.parse(LoudnessTable.BELL);
 
     private static List<? extends String> parsedFrom;
     private static Object2DoubleOpenHashMap<ResourceLocation> loudness = new Object2DoubleOpenHashMap<>();
@@ -109,6 +115,15 @@ public final class VibrationListener {
         }
         GameEvent type = event.getVanillaEvent().value();
         net.minecraft.world.phys.Vec3 pos = event.getEventPosition();
+        if (type == GameEvent.JUKEBOX_STOP_PLAY.value()) {
+            tremor.entity.Jukeboxes.stopped(level, net.minecraft.core.BlockPos.containing(pos), runtimes);
+            return;
+        }
+        // A bell rung: the game says only that its block changed (as for a cake bitten or a candle lit).
+        boolean bell = type == GameEvent.BLOCK_CHANGE.value() && level.getBlockState(
+                net.minecraft.core.BlockPos.containing(pos)).getBlock() instanceof net.minecraft.world.level.block.BellBlock;
+        // Sounded in its block whoever sounds it (a note block played by hand, a bell rung by hand), not under them.
+        boolean sounding = bell || type == GameEvent.NOTE_BLOCK_PLAY.value() || type == GameEvent.JUKEBOX_PLAY.value();
         boolean step = type == GameEvent.STEP.value();
         boolean landing = type == GameEvent.HIT_GROUND.value();
         if (cause instanceof ItemEntity item) {
@@ -133,7 +148,7 @@ public final class VibrationListener {
             }
             drop = String.format(Locale.ROOT, "%.1f blocks", cause.fallDistance);
         }
-        ResourceLocation id = key(event.getVanillaEvent());
+        ResourceLocation id = bell ? BELL : key(event.getVanillaEvent());
         double base = id == null ? 0 : table().getDouble(id);
         if (!(base > 0) || !wanted(level, runtimes, pos)) {
             return;
@@ -193,7 +208,7 @@ public final class VibrationListener {
         Contact contact;
         if (cause != null && (step || landing)) {
             contact = Contact.ofEntity(view, cause, landing);
-        } else if (context.affectedState() != null || cause == null) {
+        } else if (context.affectedState() != null || cause == null || sounding) {
             contact = Contact.ofBlock(view, pos, context.affectedState());
         } else {
             contact = Contact.ofEntity(view, cause, false);

@@ -15,7 +15,14 @@ public final class LoudnessTable {
     /** Highest loudness an entry may give. */
     public static final double MAX = 1000;
 
-    /** Doors, trapdoors and fence gates ({@code block_open}, {@code block_close}) louder than an arrow (the user). */
+    /**
+     * Doors, trapdoors and fence gates ({@code block_open}, {@code block_close}) louder than an arrow (the user). The
+     * horn, the bell, the note block and the jukebox (the owner, 2026-12-10: «Рог, колокол, нотный блок, проигрыватель.
+     * Она их слышит. Колокол в деревне приводит её в деревню. Проигрыватель работает как приманка, пока играет
+     * пластинка»): a goat horn blown goes into the ground under whoever blows it, a bell rung ({@code tremor:bell}: the
+     * game says only that a block changed) into its block, a note block's note and each second of a disc playing
+     * ({@code jukebox_play}) into theirs (wooden: they get into the ground worse).
+     */
     public static final List<String> DEFAULTS = List.of(
             "minecraft:step=3",
             "minecraft:hit_ground=8",
@@ -24,16 +31,36 @@ public final class LoudnessTable {
             "minecraft:projectile_land=10",
             "minecraft:explode=20",
             "minecraft:block_open=14",
-            "minecraft:block_close=14");
+            "minecraft:block_close=14",
+            "minecraft:instrument_play=16",
+            "tremor:bell=16",
+            "minecraft:note_block_play=6",
+            "minecraft:jukebox_play=12");
 
-    /** The defaults up to 1.2.3. */
-    static final List<String> OLD_DEFAULTS = List.of(
-            "minecraft:step=3",
-            "minecraft:hit_ground=8",
-            "minecraft:block_destroy=6",
-            "minecraft:block_place=4",
-            "minecraft:projectile_land=10",
-            "minecraft:explode=20");
+    /** The bell's row ({@link #DEFAULTS}): not a game event of its own. */
+    public static final String BELL = "tremor:bell";
+
+    /**
+     * The defaults of older versions: up to 1.2.3, and up to 2.1 (before the horn, the bell, the note block and the
+     * jukebox). A config that still holds one of them untouched gets {@link #DEFAULTS}.
+     */
+    static final List<List<String>> OLD_DEFAULTS = List.of(
+            List.of(
+                    "minecraft:step=3",
+                    "minecraft:hit_ground=8",
+                    "minecraft:block_destroy=6",
+                    "minecraft:block_place=4",
+                    "minecraft:projectile_land=10",
+                    "minecraft:explode=20"),
+            List.of(
+                    "minecraft:step=3",
+                    "minecraft:hit_ground=8",
+                    "minecraft:block_destroy=9",
+                    "minecraft:block_place=6",
+                    "minecraft:projectile_land=10",
+                    "minecraft:explode=20",
+                    "minecraft:block_open=14",
+                    "minecraft:block_close=14"));
 
     /** Same character sets as a {@code ResourceLocation}. */
     private static final Pattern ENTRY =
@@ -44,7 +71,7 @@ public final class LoudnessTable {
 
     /** Whether {@code entries} are the defaults of an older version, never changed: they become {@link #DEFAULTS}. */
     public static boolean outdated(List<?> entries) {
-        return OLD_DEFAULTS.equals(entries);
+        return OLD_DEFAULTS.contains(entries);
     }
 
     /** Config validator: a string entry with a valid id and a loudness in [0, {@value #MAX}]. */
