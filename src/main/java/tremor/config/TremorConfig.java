@@ -715,9 +715,13 @@ public final class TremorConfig {
             distanceBetween = b.comment("None appears by itself within this distance (blocks) of another one, and a",
                             "command spawn this near another replaces it; 0 = off: several may be about together")
                     .translation(KEY + "spawn.distanceBetween").defineInRange("distanceBetween", 0, 0, 100000);
+            // Named maxEntities (4, 1 to 64) before: a config file an older build wrote keeps a line of that name, which
+            // the game drops as unknown, so the 4 written there does not hold here (NeoForge clamps a value out of range
+            // to the range's end rather than to the default). The owner, 2026-12-12: «а зачем нам такое ограничение?
+            // почему мы тоже не сделаем там 200+ и пофиг».
             maxEntities = b.comment("At most this many entities appear by themselves in a dimension at once (1: one",
-                            "for the whole dimension, as before 1.1.0)")
-                    .translation(KEY + "spawn.maxEntities").defineInRange("maxEntities", 4, 1, 64);
+                            "for the whole dimension, as before 1.1.0); the difficulty adds to it or takes from it")
+                    .translation(KEY + "spawn.tremorsAtOnce").defineInRange("tremorsAtOnce", 200, 1, 1000);
             // was crowdDistance until 2.0: files of 1.4 hold 100 under that key, it is dropped on load and all get 0
             giveWayDistance = b.comment("Two entities that come this near each other (blocks, horizontally) do not stay",
                             "so: the calmer one gives way, turning away, calming down and sinking into the ground;",

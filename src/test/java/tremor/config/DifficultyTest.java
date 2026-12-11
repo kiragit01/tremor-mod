@@ -44,6 +44,11 @@ class DifficultyTest {
         assertTrue(Difficulty.HARD.lethal(false), "hard kills whatever the setting says");
         assertTrue(Difficulty.NIGHTMARE.lethal(false) && Difficulty.NIGHTMARE.takesEverything());
         assertEquals(1, Difficulty.CALM.maxTremors(1), "at least one tremor");
+        // The default since 2026-12-12, 200: the levels keep their offsets on top of it.
+        assertEquals(198, Difficulty.CALM.maxTremors(200));
+        assertEquals(200, Difficulty.NORMAL.maxTremors(200));
+        assertEquals(201, Difficulty.HARD.maxTremors(200));
+        assertEquals(202, Difficulty.NIGHTMARE.maxTremors(200));
         assertEquals(20, Difficulty.NIGHTMARE.buildupTicks(1), "at least a second of build-up");
         assertEquals(1, Difficulty.NIGHTMARE.ambushChance(0.8), 1e-12, "a chance stays a chance");
         assertEquals(0, Difficulty.HARD.hollowSeconds(0), 1e-12, "no limit stays no limit");

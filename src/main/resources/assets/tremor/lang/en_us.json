@@ -293,7 +293,7 @@
   "tremor.configuration.spawn.attempts": "Candidate points per spawn",
   "tremor.configuration.spawn.cooldownSeconds": "Cooldown after leaving (s)",
   "tremor.configuration.spawn.distanceBetween": "Spacing between entities (blocks)",
-  "tremor.configuration.spawn.maxEntities": "Entities per dimension at most",
+  "tremor.configuration.spawn.tremorsAtOnce": "Entities per dimension at once",
   "tremor.configuration.spawn.giveWayDistance": "One gives way nearer than (blocks)",
   "tremor.configuration.spawn.graceSeconds": "Grace after entering (s)",
   "tremor.configuration.spawn.protectionRadius": "Protection around spawn and beds",

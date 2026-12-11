@@ -35,7 +35,7 @@ import java.util.UUID;
  * #SWALLOW_TICKS}; the clients draw the mound over the shard the server marks with no gravity,
  * {@code tremor.client.ShardMounds}); it is gone for good. And the entity of that part of the world (the nearest within
  * {@link TremorManager#REGION}; or one that rises some {@value #SPAWN_DISTANCE} blocks away if there is none and the
- * dimension has fewer than {@code spawn.maxEntities}, else the nearest from however far; none if an Awakening has
+ * dimension has fewer than {@code spawn.tremorsAtOnce}, else the nearest from however far; none if an Awakening has
  * taken the one near) roars and rushes to the player who dropped it, much faster and taller than when HUNTING
  * ({@code items.frenzySpeedFactor}, {@code frenzyAmplitudeFactor}, {@link TremorEntity#frenzy}), its brain idle,
  * following them; reaching them starts an Awakening
