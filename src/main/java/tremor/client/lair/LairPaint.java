@@ -41,6 +41,8 @@ import org.joml.Matrix4fStack;
 import org.joml.Vector3f;
 import tremor.Tremor;
 import tremor.block.TremorBlocks;
+import tremor.client.render.DeformationRenderer;
+import tremor.client.render.OilRide;
 import tremor.core.lair.LairRules;
 import tremor.core.lair.LairStain;
 import tremor.core.shape.SwallowBlots;
@@ -63,8 +65,8 @@ import tremor.network.TremorLairPayload;
  * and under a roof stays under it), looked at again every few frames and every other frame while the crater is dug.
  * What of each face never changes (its texels' needs) is worked out once, off the render thread; a face well inside
  * a zone is one quad, only those on an edge are cut texel by texel, again as the stain moves. A tremor's hill carries
- * the darkening on its copies, block by block: the deformation renderer asks {@link #dim} for each column it draws
- * (every kind of copy it has, which faces painted over them never covered). Plants standing on it are drawn again over
+ * the stain on its copies texel for texel, with ragged runs down the sides they bare ({@link OilRide}: the copies used
+ * to be darkened whole, block by block, and the stain's edge was cut square on them). Plants standing on it are drawn again over
  * themselves, darkened with it (as the belly's stain does). No small boxes of oil heave out of it any more (the
  * owner, 2026-11-26: random black cubes nobody can tell, out of place). Render thread, but for the needs.
  */
@@ -194,7 +196,7 @@ public final class LairPaint {
 
     private static final int[] FULL = {0, 0, 16, 16};
     private static final int[] rowsAll = new int[16], rowsSoak = new int[16], rowsBlack = new int[16],
-            rects = new int[4 * 256];
+            rects = new int[4 * 256], RUN_ROWS = new int[16];
     private static final float[] shade = new float[6];
     private static int frame;
     /**
@@ -363,10 +365,9 @@ public final class LairPaint {
     }
 
     /**
-     * How much of its colour a hill's copy of the voxel (x, y, z) keeps (0..255; 255: all of it), asked by the
-     * deformation renderer for each column it draws: on a lair the ground is dark, and so is what a tremor lifts
-     * of it. By the voxel's middle, the three tones going over into each other within a block (a copy is one tone
-     * all over: under a moving hill the ragged edge is not missed, and a stain that breathes does not flick it).
+     * How much of its colour a heap's display standing for the voxel (x, y, z) keeps (0..255; 255: all of it): on a
+     * lair the ground is dark, and so is what rises of it. By the voxel's middle, the three tones going over into each
+     * other within a block (a display is one tone all over).
      */
     public static int dim(int x, int y, int z) {
         if (LairClient.LAIRS.isEmpty()) {
@@ -620,9 +621,27 @@ public final class LairPaint {
         }
         int f = d.ordinal();
         int light = light(face, level, x, y, z, d, pos);
-        double ox = x - cam.x, oy = y - cam.y - (d == Direction.UP ? 1 - height : 0), oz = z - cam.z;
-        float off = LIFT * Math.max(1f, (float) Math.sqrt(ox * ox + oy * oy + oz * oz) / LIFT_DISTANCE);
+        float drop = d == Direction.UP ? 1 - height : 0;
+        double ox = x - cam.x, oy = y - cam.y, oz = z - cam.z;
+        float off = LIFT * Math.max(1f, (float) Math.sqrt(ox * ox + (oy - drop) * (oy - drop) + oz * oz) / LIFT_DISTANCE);
         int[] r = face.rects[tone];
+        // Where a hill lifts its block, on the copy (OilRide), with the runs down the sides it bares.
+        DeformationRenderer.Copy copy = OilRide.copy(x, y, z);
+        if (copy != null) {
+            if (drop < 1e-6) {
+                java.util.Arrays.fill(RUN_ROWS, 0);
+                OilRide.rows(r, 0, face.n[tone], RUN_ROWS, 0);
+                for (int row = 0; row < 16; row++) {
+                    RUN_ROWS[row] = row < v0 || row >= v1 ? 0 : RUN_ROWS[row];
+                }
+                OilRide.runs(out, m, RUN_ROWS, 0, x, y, z, f, copy, ox, oy, oz, off, Math.round(255 * STRENGTH[tone]),
+                        sprite, light);
+            }
+            ox += copy.dx();
+            oy += copy.dy();
+            oz += copy.dz();
+        }
+        float grown = OilRide.grown(copy);
         // The black a hair over its own edges inside the face too: where it meets a run of the wet tones (drawn by
         // another shader) or another of its own runs ending part way along its side, their edges parted by a hair
         // and the bare block showed in single pixels along them.
@@ -632,7 +651,8 @@ public final class LairPaint {
             if (r1 > r0) {
                 // Past the corner by twice the lift: two runs that only met there, each on its own plane, left
                 // pixels of the bare block's edge between them (a thin bright line along a ledge).
-                quad(out, m, f, ox, oy, oz, r[4 * n] == 0 && (round & U_LOW) != 0 ? -2 * off : r[4 * n] / 16f - hair,
+                quad(out, m, f, ox, oy, oz, drop, grown,
+                        r[4 * n] == 0 && (round & U_LOW) != 0 ? -2 * off : r[4 * n] / 16f - hair,
                         r0 == 0 && (round & V_LOW) != 0 ? -2 * off : r0 / 16f - hair,
                         r[4 * n + 2] == 16 && (round & U_HIGH) != 0 ? 1 + 2 * off : r[4 * n + 2] / 16f + hair,
                         r1 == 16 && (round & V_HIGH) != 0 ? 1 + 2 * off : r1 / 16f + hair, 0, light, STRENGTH[tone],
@@ -652,7 +672,8 @@ public final class LairPaint {
     }
 
     /**
-     * A rectangle on face {@code f} of the voxel at (ox, oy, oz) from the camera, from (u0, v0) to (u1, v1) along the
+     * A rectangle on face {@code f} of the voxel at (ox, oy, oz) from the camera (a top {@code drop} below the block's
+     * top; grown about the block's middle by {@code grown}, as a copy it rides is), from (u0, v0) to (u1, v1) along the
      * face's axes (blocks), lifted off the face along its normal ({@link #LIFT}, more far off); the oil's texture taken
      * where it lies on the face, {@code slide} down its v (a box's side higher than the block), covering what is under
      * it by {@code strength} (1: the oil itself, opaque). The voxel's place is kept in doubles down to each vertex,
@@ -660,8 +681,9 @@ public final class LairPaint {
      * must come out with the very same edge, or pixels of the bare ground show between them (a thin dotted line across
      * level ground; past 16 blocks, faces lifted each by its own distance parted along every edge of the blocks).
      */
-    private static void quad(VertexConsumer out, Matrix4f m, int f, double ox, double oy, double oz, float u0, float v0,
-                             float u1, float v1, float slide, int light, float strength, TextureAtlasSprite sprite) {
+    private static void quad(VertexConsumer out, Matrix4f m, int f, double ox, double oy, double oz, float drop,
+                             float grown, float u0, float v0, float u1, float v1, float slide, int light, float strength,
+                             TextureAtlasSprite sprite) {
         int[] o = SwallowBlots.ORIGIN[f], a = SwallowBlots.AXIS_U[f], b = SwallowBlots.AXIS_V[f];
         Direction d = Direction.from3DDataValue(f);
         float nx = d.getStepX(), ny = d.getStepY(), nz = d.getStepZ();
@@ -670,8 +692,13 @@ public final class LairPaint {
         for (int j = 0; j < 4; j++) {
             // Counter-clockwise seen from outside, as the belly's stain.
             float ca = j == 1 || j == 2 ? u1 : u0, cb = j >= 2 ? v1 : v0;
-            double px = ox + o[0] + a[0] * ca + b[0] * cb, py = oy + o[1] + a[1] * ca + b[1] * cb;
-            double pz = oz + o[2] + a[2] * ca + b[2] * cb;
+            double lx = o[0] + a[0] * ca + b[0] * cb, ly = o[1] + a[1] * ca + b[1] * cb - drop, lz = o[2] + a[2] * ca + b[2] * cb;
+            if (grown != 1) { // on a copy: grown about the block's middle as its mesh is (on the block, left exact)
+                lx = 0.5 + (lx - 0.5) * grown;
+                ly = 0.5 + (ly - 0.5) * grown;
+                lz = 0.5 + (lz - 0.5) * grown;
+            }
+            double px = ox + lx, py = oy + ly, pz = oz + lz;
             float off = LIFT * Math.max(1f, (float) Math.sqrt(px * px + py * py + pz * pz) / LIFT_DISTANCE);
             // The texture never off its sprite, however far past the face's edge a run is drawn out, nor on its
             // very edge: there a pixel now and then took the sprite beside it in the atlas, and a run drawn out past

@@ -2908,7 +2908,6 @@ public final class DeformationRenderer {
             if (consumer == null) {
                 consumer = out.getBuffer(layer);
             }
-            VertexList.dim = tremor.client.lair.LairPaint.dim(col.x, col.y, col.z); // a lair's ground is dark, its hills too
             float bx = (float) (col.x - camX);
             float by = (float) (col.y - camY);
             float bz = (float) (col.z - camZ);
@@ -3035,7 +3034,6 @@ public final class DeformationRenderer {
                 frameCopies++;
             }
         }
-        VertexList.dim = 255;
         if (consumer == null) {
             return;
         }

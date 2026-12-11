@@ -26,6 +26,7 @@ import org.joml.Matrix4fStack;
 import tremor.Tremor;
 import tremor.client.hollow.VeinWeb;
 import tremor.client.render.DeformationRenderer;
+import tremor.client.render.OilRide;
 import tremor.core.depth.ShaftOil;
 import tremor.core.lair.LairOil;
 import tremor.core.lair.LairRules;
@@ -73,6 +74,7 @@ public final class ShaftBlots {
     private static CompletableFuture<List<ShaftOil.Face>> working;
     private static long told;
     private static final float[] shade = new float[6];
+    private static final int[] RUN_ROWS = new int[16];
 
     private ShaftBlots() {
     }
@@ -221,10 +223,18 @@ public final class ShaftBlots {
                 }
                 double ox = face.oil.x() - cam.x, oy = face.oil.y() - cam.y, oz = face.oil.z() - cam.z;
                 float off = LIFT * Math.max(1f, (float) Math.sqrt(ox * ox + oy * oy + oz * oz) / LIFT_DISTANCE);
+                // On the copy of its block where the ground is lifted, with the runs down the sides it bares.
+                DeformationRenderer.Copy copy = OilRide.copy(face.oil.x(), face.oil.y(), face.oil.z());
                 for (int t = 0, at = 0; t < 3; t++) {
+                    if ((pass == 0) == (t == 0) && copy != null && face.count[t] > 0) {
+                        Arrays.fill(RUN_ROWS, 0);
+                        OilRide.rows(face.rects, at, face.count[t], RUN_ROWS, 0);
+                        OilRide.runs(out, null, RUN_ROWS, 0, face.oil.x(), face.oil.y(), face.oil.z(), face.oil.side(),
+                                copy, ox, oy, oz, off, Math.round(255 * STRENGTH[t]), oil, face.light);
+                    }
                     for (int r = 0; r < face.count[t]; r++, at += 4) {
                         if ((pass == 0) == (t == 0)) {
-                            quad(out, face, ox, oy, oz, at, off, STRENGTH[t], t == 0, oil);
+                            quad(out, face, ox, oy, oz, at, off, STRENGTH[t], t == 0, oil, copy);
                         }
                     }
                 }
@@ -241,10 +251,11 @@ public final class ShaftBlots {
      * The texels {@code rects[i]..rects[i + 3]} of {@code face} on its block at (ox, oy, oz) from the camera, {@code off}
      * off the face, in the oil's texture where they lie, covering the rock by {@code strength}: past an outer edge of the
      * block by twice the lift and the black a hair over its other edges, as the lairs' blots ({@link LairBlots}), so no
-     * line of the bare block shows along an edge.
+     * line of the bare block shows along an edge; on the {@code copy} of its block if the ground is lifted (null: on the
+     * block), moved and grown as the copy is.
      */
     private static void quad(VertexConsumer out, Face face, double ox, double oy, double oz, int i, float off,
-                             float strength, boolean black, TextureAtlasSprite sprite) {
+                             float strength, boolean black, TextureAtlasSprite sprite, DeformationRenderer.Copy copy) {
         int side = face.oil.side(), round = face.oil.round();
         int[] r = face.rects, o = SwallowBlots.ORIGIN[side], a = SwallowBlots.AXIS_U[side], b = SwallowBlots.AXIS_V[side];
         float nx = VeinWeb.DX[side], ny = VeinWeb.DY[side], nz = VeinWeb.DZ[side];
@@ -255,11 +266,21 @@ public final class ShaftBlots {
         float u1 = r[i + 2] == 16 && (round & 2) != 0 ? 1 + 2 * off : r[i + 2] / 16f + hair;
         float v0 = r[i + 1] == 0 && (round & 4) != 0 ? -2 * off : r[i + 1] / 16f - hair;
         float v1 = r[i + 3] == 16 && (round & 8) != 0 ? 1 + 2 * off : r[i + 3] / 16f + hair;
+        float grown = OilRide.grown(copy);
+        if (copy != null) {
+            ox += copy.dx();
+            oy += copy.dy();
+            oz += copy.dz();
+        }
         for (int j = 0; j < 4; j++) {
             float u = j == 1 || j == 2 ? u1 : u0, v = j >= 2 ? v1 : v0;
-            out.addVertex((float) (ox + o[0] + a[0] * u + b[0] * v + nx * off),
-                    (float) (oy + o[1] + a[1] * u + b[1] * v + ny * off),
-                    (float) (oz + o[2] + a[2] * u + b[2] * v + nz * off), colour,
+            float lx = o[0] + a[0] * u + b[0] * v, ly = o[1] + a[1] * u + b[1] * v, lz = o[2] + a[2] * u + b[2] * v;
+            if (copy != null) {
+                lx = 0.5f + (lx - 0.5f) * grown;
+                ly = 0.5f + (ly - 0.5f) * grown;
+                lz = 0.5f + (lz - 0.5f) * grown;
+            }
+            out.addVertex((float) (ox + lx + nx * off), (float) (oy + ly + ny * off), (float) (oz + lz + nz * off), colour,
                     sprite.getU(Mth.clamp(u, INSET, 1 - INSET)), sprite.getV(1 - Mth.clamp(v, INSET, 1 - INSET)),
                     OverlayTexture.NO_OVERLAY, face.light, nx, ny, nz);
         }

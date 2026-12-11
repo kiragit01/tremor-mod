@@ -53,7 +53,7 @@ class StainRunTest {
                         assertTrue(lengths[t] >= 1 && lengths[t] <= StainRun.MOST);
                         seen.add(lengths[t]);
                     }
-                    StainRun.edge(all, 0, f, e, x, 64, 2 / 16.0, lengths);
+                    StainRun.edge(all, 0, f, e, x, 64, 5, 2 / 16.0, lengths);
                     for (int t = 0; t < 16; t++) {
                         assertTrue(lengths[t] >= 1 && lengths[t] <= 2, "two texels bared");
                     }

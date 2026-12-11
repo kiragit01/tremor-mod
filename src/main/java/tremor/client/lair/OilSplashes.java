@@ -6,6 +6,7 @@ import java.util.Map;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -29,6 +30,8 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import org.joml.Vector3f;
 import tremor.Tremor;
+import tremor.client.render.DeformationRenderer;
+import tremor.client.render.OilRide;
 import tremor.core.lair.OilSplash;
 import tremor.core.math.SeedMix;
 import tremor.core.shape.SwallowBlots;
@@ -40,7 +43,8 @@ import tremor.network.TremorSplashPayload;
  * camera's floor: the surface, or a cave's), as the mouth's stain draws them ({@link LairPaint}). Each splash's texels
  * are worked out once and kept; its floor is looked for again every few frames. A splash keeps to its own floor and a
  * step up or down (never up a wall nor down a drop), and leaves out the columns broken clean there. They thin out
- * texel by texel over the last blocks of their reach from the camera, so nothing pops. Render thread.
+ * texel by texel over the last blocks of their reach from the camera, so nothing pops. Where a hill lifts a block they
+ * lie on, they lie on its copy, with ragged runs down the sides it bares ({@link OilRide}). Render thread.
  */
 public final class OilSplashes {
     private static final ResourceLocation OIL = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/oil_still");
@@ -61,6 +65,8 @@ public final class OilSplashes {
         }
     };
     private static final Long2IntOpenHashMap GROUND = new Long2IntOpenHashMap();
+    /** This frame's texels on blocks a copy lifts (each block's top face's rows), for the runs down its sides. */
+    private static final Long2ObjectOpenHashMap<int[]> RIDING = new Long2ObjectOpenHashMap<>();
     private static int frame, groundFrame;
     /** The splashes and quads drawn last frame, and the time spent (for the frame cost, logged now and then). */
     public static int quads, splashes;
@@ -121,6 +127,7 @@ public final class OilSplashes {
         Matrix4f m = event.getModelViewMatrix();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int q = 0, n = 0;
+        RIDING.clear();
         for (int i = 0; i + 2 < lairs.length; i += 3) {
             double hx = lairs[i] + 0.5, hz = lairs[i + 1] + 0.5;
             if (Math.hypot(hx - cam.x, hz - cam.z) > OilSplash.REACH + FAR + OilSplash.SPAN) {
@@ -143,7 +150,20 @@ public final class OilSplashes {
                 q += emit(out, m, mc.level, texels, Math.min(1, (FAR - near) / FADE), floor, cam, sprite, pos);
             }
         }
+        for (Long2ObjectMap.Entry<int[]> e : RIDING.long2ObjectEntrySet()) {
+            long at = e.getLongKey();
+            int bx = BlockPos.getX(at), y = BlockPos.getY(at), bz = BlockPos.getZ(at);
+            double ox = bx - cam.x, oy = y - cam.y, oz = bz - cam.z;
+            float off = LIFT * Math.max(1f, (float) Math.sqrt(ox * ox + oy * oy + oz * oz) / LIFT_DISTANCE);
+            q += OilRide.runs(out, m, e.getValue(), 0, bx, y, bz, Direction.UP.ordinal(), OilRide.copy(bx, y, bz), ox, oy,
+                    oz, off, 255, sprite, LevelRenderer.getLightColor(mc.level, pos.set(bx, y + 1, bz)));
+        }
+        // The copies' own depth bias (as the belly's stain): on a copy far off, the lift alone lost to it.
+        RenderSystem.enablePolygonOffset();
+        RenderSystem.polygonOffset(0f, -4f);
         buffers.endBatch(RenderType.solid());
+        RenderSystem.polygonOffset(0f, 0f);
+        RenderSystem.disablePolygonOffset();
         view.popMatrix();
         RenderSystem.applyModelViewMatrix();
         quads = q;
@@ -188,8 +208,13 @@ public final class OilSplashes {
             }
             pos.set(bx, y + 1, bz);
             int light = LevelRenderer.getLightColor(level, pos);
+            DeformationRenderer.Copy copy = OilRide.copy(bx, y, bz);
+            if (copy != null) { // kept for the runs down its sides (row along x, bits along z, as the top's grid)
+                RIDING.computeIfAbsent(BlockPos.asLong(bx, y, bz), k -> new int[16])[Math.floorMod(tx, 16)]
+                        |= (2 << Math.floorMod(end, 16)) - (1 << Math.floorMod(tz, 16));
+            }
             quad(out, m, bx - cam.x, y - cam.y, bz - cam.z, Math.floorMod(tz, 16) / 16f, Math.floorMod(tx, 16) / 16f,
-                    (Math.floorMod(end, 16) + 1) / 16f, (Math.floorMod(tx, 16) + 1) / 16f, light, sprite);
+                    (Math.floorMod(end, 16) + 1) / 16f, (Math.floorMod(tx, 16) + 1) / 16f, light, sprite, copy);
             q++;
         }
         return q;
@@ -222,15 +247,29 @@ public final class OilSplashes {
         return found;
     }
 
-    /** One rectangle on a top face (as {@link LairPaint}'s quad for the face UP: u along z, v along x), the oil opaque. */
+    /**
+     * One rectangle on a top face (as {@link LairPaint}'s quad for the face UP: u along z, v along x), the oil opaque; on
+     * the block's {@code copy} if a hill lifts it, moved and grown as the copy is.
+     */
     private static void quad(VertexConsumer out, Matrix4f m, double ox, double oy, double oz, float u0, float v0,
-                             float u1, float v1, int light, TextureAtlasSprite sprite) {
+                             float u1, float v1, int light, TextureAtlasSprite sprite, DeformationRenderer.Copy copy) {
         int f = Direction.UP.ordinal();
         int[] o = SwallowBlots.ORIGIN[f], a = SwallowBlots.AXIS_U[f], b = SwallowBlots.AXIS_V[f];
+        float grown = OilRide.grown(copy);
+        if (copy != null) {
+            ox += copy.dx();
+            oy += copy.dy();
+            oz += copy.dz();
+        }
         for (int j = 0; j < 4; j++) {
             float ca = j == 1 || j == 2 ? u1 : u0, cb = j >= 2 ? v1 : v0;
-            double px = ox + o[0] + a[0] * ca + b[0] * cb, py = oy + o[1] + a[1] * ca + b[1] * cb;
-            double pz = oz + o[2] + a[2] * ca + b[2] * cb;
+            double lx = o[0] + a[0] * ca + b[0] * cb, ly = o[1] + a[1] * ca + b[1] * cb, lz = o[2] + a[2] * ca + b[2] * cb;
+            if (copy != null) {
+                lx = 0.5 + (lx - 0.5) * grown;
+                ly = 0.5 + (ly - 0.5) * grown;
+                lz = 0.5 + (lz - 0.5) * grown;
+            }
+            double px = ox + lx, py = oy + ly, pz = oz + lz;
             float off = LIFT * Math.max(1f, (float) Math.sqrt(px * px + py * py + pz * pz) / LIFT_DISTANCE);
             out.addVertex(m, (float) px, (float) (py + off), (float) pz).setColor(0xFFFFFFFF)
                     .setUv(sprite.getU(Mth.clamp(ca, INSET, 1 - INSET)), sprite.getV(1 - Mth.clamp(cb, INSET, 1 - INSET)))
