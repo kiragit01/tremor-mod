@@ -1,0 +1,67 @@
+# proto/oilcopies: the frame cost of the oil riding the copies (OilRide). A pool grown twice into a lair (its stain
+# 15.8 blocks, black in the middle, soaked and damp round it), a hunting tremor held in its black, the camera 20 blocks
+# over it looking down, the frame rate unlimited; 20 s with the oil left on the still ground (probe ride-off: nothing
+# of the rule runs) and 20 s with it riding, twice each, in turn. BENCH lines: off1 on1 off2 on2.
+# Run alone (mc-client.sh exclusive): bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=oilcopies-bench.txt
+cmd tremor status on
+render 10
+waitchunks
+cmd gamerule sendCommandFeedback true
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd weather clear
+config ambush.enabled false
+config spawn.baseChance 0
+cmd tremor despawn all
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 300.5 210 -899.5 0 10
+wait 100
+waitchunks
+cmd fill 256 186 -944 344 199 -856 minecraft:stone
+cmd fill 256 200 -944 344 200 -856 minecraft:grass_block
+cmd fill 256 201 -944 344 215 -856 minecraft:air
+cmd kill @e[type=!player,distance=..150]
+hud off
+cmd tp @s 300.5 201 -910.5
+cmd tremor lair make 11
+wait 60
+cmd tremor lair grow
+wait 60
+cmd tremor lair grow
+wait 300
+cmd tremor despawn all
+cmd tremor spawn 304 201 -910
+cmd tremor ai off
+cmd tremor anger 100
+cmd tremor stage hunting
+cmd tp @s 300.5 221 -918.5 facing 302.5 200 -910.5
+wait 80
+fps 260
+screenshot bench_view
+probe ride-off
+cmd tremor anger 100
+cmd tremor stage hunting
+wait 20
+bench off1 400
+probe ride-on
+cmd tremor anger 100
+cmd tremor stage hunting
+wait 20
+bench on1 400
+probe ride-off
+cmd tremor anger 100
+cmd tremor stage hunting
+wait 20
+bench off2 400
+probe ride-on
+cmd tremor anger 100
+cmd tremor stage hunting
+wait 20
+bench on2 400
+screenshot bench_view_end
+cmd tremor despawn all
+cmd tremor lair clear
+quit
