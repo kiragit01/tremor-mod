@@ -639,6 +639,20 @@ public final class LairPaint {
                         sprite, light);
             }
         }
+        // On a copy drawn out past every edge: each copy stands at its own height, all its edges are corners.
+        rects(out, m, face, tone, f, ox, oy, oz, drop, copy, v0, v1, copy == null ? round : ROUND, off, light, sprite);
+        if (copy != null) { // and on the copies filling a ledge's corner, or they stand out of the stain bare
+            for (DeformationRenderer.Copy seam : DeformationRenderer.seams(x, y, z)) {
+                rects(out, m, face, tone, f, ox, oy, oz, drop, seam, v0, v1, ROUND, off, light, sprite);
+            }
+        }
+    }
+
+    /** The rectangles of one tone of a face on its block, or on its {@code copy}. */
+    private static void rects(VertexConsumer out, Matrix4f m, Face face, int tone, int f, double ox, double oy, double oz,
+                              float drop, DeformationRenderer.Copy copy, int v0, int v1, int round, float off, int light,
+                              TextureAtlasSprite sprite) {
+        int[] r = face.rects[tone];
         // The black a hair over its own edges inside the face too: where it meets a run of the wet tones (drawn by
         // another shader) or another of its own runs ending part way along its side, their edges parted by a hair
         // and the bare block showed in single pixels along them.
