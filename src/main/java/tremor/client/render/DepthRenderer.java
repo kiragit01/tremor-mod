@@ -1487,14 +1487,48 @@ public final class DepthRenderer {
                 fz = camZ + x * f[2] + y * up[2] + z * side[2] - 0.5;
         int bx = (int) Math.floor(fx), by = (int) Math.floor(fy), bz = (int) Math.floor(fz);
         double tx = fx - bx, ty = fy - by, tz = fz - bz, sum = 0;
+        // Most corners' eight blocks lie in one section of the light box: that section is found and asked whether it
+        // holds any light once, not eight times (rawLight for each block, a quarter of the creature's time where the
+        // lantern falls on it); the same blocks' light, summed in the same order.
+        int s = asBefore || (bx & 15) == 15 || (by & 15) == 15 || (bz & 15) == 15 ? -1 : boxed(bx, by, bz);
+        boolean none = s >= 0 && darkSection(bx >> 4, by >> 4, bz >> 4);
+        byte[] bytes = s < 0 || none ? null : sectionLight(s);
         for (int c = 0; c < 8; c++) {
             int ax = c & 1, ay = c >> 1 & 1, az = c >> 2 & 1;
             double weight = (ax == 1 ? tx : 1 - tx) * (ay == 1 ? ty : 1 - ty) * (az == 1 ? tz : 1 - tz);
             if (weight > 0) {
-                sum += weight * blockLight(bx + ax, by + ay, bz + az);
+                int light = s < 0 ? blockLight(bx + ax, by + ay, bz + az)
+                        : Math.max(none ? 0 : lightIn(bytes, bx + ax, by + ay, bz + az), filmLight);
+                sum += weight * light;
             }
         }
         return sum;
+    }
+
+    /** {@link #rawLight}'s block light bytes of box section {@code s} for this frame (unknown blocks -1). */
+    private static byte[] sectionLight(int s) {
+        byte[] bytes = blockLit[s];
+        if (bytes == null) {
+            bytes = blockLit[s] = new byte[16 * 16 * 16];
+            blockAt[s] = lightFrame - 1;
+        }
+        if (blockAt[s] != lightFrame) {
+            java.util.Arrays.fill(bytes, (byte) -1);
+            blockAt[s] = lightFrame;
+        }
+        return bytes;
+    }
+
+    /** {@link #rawLight}'s block light at block {@code (x, y, z)}, whose section's bytes are {@code bytes}. */
+    private static int lightIn(byte[] bytes, int x, int y, int z) {
+        int i = (y & 15) << 8 | (z & 15) << 4 | x & 15;
+        int v = bytes[i];
+        if (v < 0) {
+            pos.set(x, y, z);
+            v = level.getBrightness(LightLayer.BLOCK, pos);
+            bytes[i] = (byte) v;
+        }
+        return v;
     }
 
     /** The funnel's walls going black with depth, past what the light reaches (a shade factor for {@code dent} in). */
