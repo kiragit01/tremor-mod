@@ -912,6 +912,11 @@ final class TremorMind {
         return ripple.age(now);
     }
 
+    /** Whether its ripple is drawing in or running (its state keeps time with its sounds then: {@code slowMay}). */
+    boolean rippling(long now) {
+        return ripple.running(now);
+    }
+
     /**
      * Debug ({@code /tremor anger}): sets the anger and the stage it implies; a stage change is marked as usual. At the
      * top (AWAKENING) the seeking starts afresh.
