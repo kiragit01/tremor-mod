@@ -206,6 +206,44 @@ class ZoneScanTest {
         assertEquals(once, steps.points());
     }
 
+    /**
+     * A scan that follows the player takes the last scan's points for the ground it had (ZoneColumns): on rough ground
+     * with pillars, a ridge one block thick, a sealed cave and a pit, moved by the follow distance, the very points in
+     * the very order of a scan without it, most of them taken.
+     */
+    @Test
+    void reusingTheLastScanGivesTheSamePoints() {
+        ArrayVoxelGrid g = new ArrayVoxelGrid(-70, -12, -70, 70, 12, 70, true);
+        java.util.Random random = new java.util.Random(7);
+        for (int x = -70; x <= 70; x++) {
+            for (int z = -70; z <= 70; z++) {
+                int top = (int) Math.floor(1.5 * Math.sin(x * 0.21) + 1.2 * Math.cos(z * 0.17) + random.nextDouble());
+                g.fill(x, -12, z, x, top, z, true);
+            }
+        }
+        g.fill(5, 1, -30, 6, 6, 30, true); // a wall
+        g.fill(-20, 1, 10, -20, 3, 40, true); // a ridge one block thick
+        g.fill(30, 1, 30, 30, 5, 30, true); // a pillar
+        g.fill(-40, -8, -40, -30, -6, -30, false); // a cave sealed in the rock
+        g.fill(10, -6, -10, 14, 5, -6, false); // a pit
+        Vec3 first = new Vec3(0.5, 3, 0.5), moved = new Vec3(17.3, 3, -16.9); // 24 blocks on
+        java.util.Map<Long, SurfacePoint> last = new java.util.HashMap<>();
+        for (SurfacePoint p : scan(g, first, 45, 5, 5)) {
+            last.put(VoxelPos.pack(p.x(), p.y(), p.z()), p);
+        }
+        int[] taken = {0};
+        ZoneScan reusing = new ZoneScan(g, moved, 45, 5, 5).reusing(key -> {
+            SurfacePoint p = last.get(key);
+            taken[0] += p == null ? 0 : 1;
+            return p;
+        });
+        assertTrue(reusing.advance(Integer.MAX_VALUE));
+        List<SurfacePoint> fresh = scan(g, moved, 45, 5, 5);
+        assertEquals(fresh, reusing.points());
+        assertTrue(taken[0] > fresh.size() / 2, "taken " + taken[0] + " of " + fresh.size());
+        assertThrows(IllegalStateException.class, () -> new ZoneScan(g, moved, 45, 5, 5, Vec3.UNIT_Y).reusing(key -> null));
+    }
+
     @Test
     void boxIsTheCylinder() {
         ZoneScan scan = new ZoneScan(ArrayVoxelGrid.flatFloor(0), new Vec3(10.25, 64.7, -3.5), 5, 3, 7);
