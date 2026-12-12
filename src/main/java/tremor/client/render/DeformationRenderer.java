@@ -310,6 +310,8 @@ public final class DeformationRenderer {
 
     private static ClientLevel boundLevel;
     private static boolean modelsChanged;
+    /** An east face's shading when the copies were baked; NaN before the first frame. */
+    private static float bakedShade = Float.NaN;
     private static long nextValidateTick;
     private static long nextLightTick;
     /** Where the next {@link #validate} of a large drawn set starts. */
@@ -1018,6 +1020,13 @@ public final class DeformationRenderer {
         drawn.clear();
         if (level == null) {
             return false;
+        }
+        // Shaders turned on or off (Iris's packs take the faces' shading away): the copies baked before keep the old
+        // shading, flat or doubled (the owner, 2026-12-12: «твари у меня стали без каких либо теней»), so all re-bake.
+        float shade = level.getShade(Direction.EAST, true);
+        if (shade != bakedShade) {
+            bakedShade = shade;
+            invalidate();
         }
         if (modelsChanged) {
             modelsChanged = false;
