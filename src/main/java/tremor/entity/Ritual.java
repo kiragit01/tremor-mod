@@ -357,7 +357,7 @@ public final class Ritual {
             return;
         }
         state.members.removeIf(m -> m.entity() == null || m.entity().leaving() || m.entity().absorbed()
-                || !TremorManager.runtimes(level).contains(m));
+                || !TremorManager.runs(level, m));
         flow(state, now);
         switch (state.phase) {
             case HELD -> {

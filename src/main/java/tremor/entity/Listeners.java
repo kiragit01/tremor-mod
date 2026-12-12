@@ -481,7 +481,7 @@ public final class Listeners {
 
     private static boolean ownerGone(TremorRuntime owner) {
         TremorEntity entity = owner.entity();
-        return entity == null || entity.absorbed() || !TremorManager.runtimes(owner.level()).contains(owner);
+        return entity == null || entity.absorbed() || !TremorManager.runs(owner.level(), owner);
     }
 
     /** {@code l} goes: it sinks back into the ground ({@link #SINK_RATE}) with a last puff of dust and an exhale. */
