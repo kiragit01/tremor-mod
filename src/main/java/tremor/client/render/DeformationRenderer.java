@@ -320,6 +320,8 @@ public final class DeformationRenderer {
 
     // per-frame state, prepared in the first pass and reused by the translucent passes of the same frame
     private static boolean frameReady;
+    /** The layers any column drawn this frame has something in ({@link Column#layers}). */
+    private static int frameLayers;
     /** Number of the frame, for {@link Column#stamp}. */
     private static int frameStamp;
     /** Copies grow by their {@link Column#grow} out to this far from the camera, and in proportion beyond (blocks). */
@@ -1207,8 +1209,10 @@ public final class DeformationRenderer {
         }
         part = lap("trim", part);
         LevelVoxelView seams = source.begin(level);
+        frameLayers = 0;
         for (int i = 0, n = drawn.size(); i < n; i++) {
             Column col = drawn.get(i);
+            frameLayers |= col.layers;
             // The wall stands on a flat plain, its stacks covering each other's sides: no seams (they drew its own
             // ground over the body whatever the look, and cost a good part of the frame).
             col.cross = frameWarp || col.fill || frameWall && col.inZone && !col.inBump ? null : seam(seams, col, ground);
@@ -2897,10 +2901,17 @@ public final class DeformationRenderer {
     }
 
     private static void draw(RenderType layer) {
+        int bit = Column.layerBit(layer);
+        if (bit != 0 && (frameLayers & bit) == 0) {
+            return; // no column drawn has anything in this layer (most frames: translucent, tripwire)
+        }
         MultiBufferSource.BufferSource out = buffers();
         VertexConsumer consumer = null;
         for (int i = 0, n = drawn.size(); i < n; i++) {
             Column col = drawn.get(i);
+            if (bit != 0 && (col.layers & bit) == 0) {
+                continue; // nothing in this layer: as below, without looking into its maps
+            }
             VertexList mesh = col.meshes.get(layer);
             VertexList deco = col.decoMeshes.get(layer);
             if (mesh == null && deco == null) {
@@ -3409,6 +3420,9 @@ public final class DeformationRenderer {
         return (h >>> 11) * 0x1.0p-53;
     }
 
+    /** {@link Direction#values()} once: it makes a new array at every call, and {@link #hidden} runs for every copy. */
+    private static final Direction[] DIRECTIONS = Direction.values();
+
     /**
      * The faces of copy {@code k} of the stack of {@code col} (at {@code off} along its axis) that cannot show, as
      * {@link Direction} ordinal bits (the user: draw no phantom hidden by other phantoms); none unless its block is a
@@ -3425,7 +3439,7 @@ public final class DeformationRenderer {
         if (k > 0) {
             hidden |= 1 << a.ordinal();
         }
-        for (Direction d : Direction.values()) {
+        for (Direction d : DIRECTIONS) {
             if (d.getAxis() == a.getAxis()) {
                 continue;
             }
@@ -3488,6 +3502,7 @@ public final class DeformationRenderer {
         col.baked = true;
         col.meshes.clear();
         col.decoMeshes.clear();
+        col.layers = 0;
         BlockPos pos = col.pos, decoPos = col.decoPos, source = col.source;
         BlockState state = view.stateAt(source.getX(), source.getY(), source.getZ());
         BlockState deco = view.stateAt(decoPos.getX(), decoPos.getY(), decoPos.getZ());
@@ -3519,6 +3534,7 @@ public final class DeformationRenderer {
                 && view.isOpen(decoPos.getX(), decoPos.getY(), decoPos.getZ())) {
             bakeInto(dispatcher, level, deco, decoPos, light, col.decoMeshes);
         }
+        col.layersBaked();
         probe.set(null, 0, 0);
     }
 
