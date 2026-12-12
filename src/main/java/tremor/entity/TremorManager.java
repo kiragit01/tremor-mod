@@ -56,6 +56,16 @@ public final class TremorManager {
                 : List.copyOf(runtimes);
     }
 
+    /**
+     * Whether {@code runtime} is one of the level's ({@code runtimes(level).contains(runtime)} without the copy: it is
+     * asked every tick for each listener, ritual member and sleuth, of up to 200 runtimes).
+     */
+    public static boolean runs(ServerLevel level, TremorRuntime runtime) {
+        List<TremorRuntime> runtimes = RUNTIMES.get(level.dimension());
+        return runtimes != null && !runtimes.isEmpty() && runtimes.get(0).level() == level
+                && runtimes.contains(runtime);
+    }
+
     /** The runtime whose entity is nearest to {@code x, y, z}, or null if the level has no entity. */
     public static TremorRuntime nearest(ServerLevel level, double x, double y, double z) {
         TremorRuntime nearest = null;
@@ -373,5 +383,6 @@ public final class TremorManager {
         Police.clear();
         Sleuths.clearAll();
         WorldTerrain.clearAll();
+        GrowthLevels.clear();
     }
 }

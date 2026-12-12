@@ -289,8 +289,10 @@ public final class Joining {
             for (int j = i + 1; j < free.size(); j++) {
                 TremorRuntime a = free.get(i), b = free.get(j);
                 TremorEntity x = a.entity(), y = b.entity();
-                if (x != null && y != null && free(a) && free(b) && Mass.joinsByItself(x.stage(), a.quarry(), x.mass(),
-                        y.stage(), b.quarry(), y.mass(), horizontal(x, y)) && !Packs.apart(a, b)) {
+                // The pair's own rule first, then whether both are still free (one may have begun a join in this loop):
+                // asked of every pair the other way round, 200 calm tremors made 40 000 such asks a second, one tick.
+                if (x != null && y != null && Mass.joinsByItself(x.stage(), a.quarry(), x.mass(), y.stage(), b.quarry(),
+                        y.mass(), horizontal(x, y)) && free(a) && free(b) && !Packs.apart(a, b)) {
                     start(level, new Join(a, b, null, now), "both after the same player");
                 }
             }

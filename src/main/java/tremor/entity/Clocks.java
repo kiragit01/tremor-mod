@@ -23,8 +23,9 @@ import tremor.core.math.Vec3;
  * {@value Clock#WORKED_NEAR} blocks of it; one that a player or a villager works (by hand the sound comes with them; by
  * a button, a lever or a plate they stand near) is spared for {@value Clock#WORKED_TICKS} ticks after. A tremor whose
  * peak runs out having reached nobody breaks the nearest block within {@value Clock#CAME} blocks of it that sounded by
- * itself during the peak: it cracks and gives way as a jukebox does ({@link Jukeboxes#crack}). A jukebox is left to its
- * own rule (it breaks when its disc is over). Per level in memory; server thread only.
+ * itself during the peak and that it may break ({@link Gnaw#breaks}): it cracks and gives way as a jukebox does
+ * ({@link Jukeboxes#crack}). A jukebox is left to its own rule (it breaks when its disc is over). Per level in memory;
+ * server thread only.
  */
 public final class Clocks {
     private static final long NEVER = Long.MIN_VALUE;
@@ -95,7 +96,7 @@ public final class Clocks {
             Heard h = e.getValue();
             double d = Math.sqrt(pos.distToCenterSqr(at.x(), at.y(), at.z()));
             if (d < best && Clock.breaks(d, since(now, h.sounded), since(now, h.worked), peakTicks)
-                    && level.isLoaded(pos) && level.getBlockState(pos).is(h.block)) {
+                    && level.isLoaded(pos) && level.getBlockState(pos).is(h.block) && Gnaw.breaks(level, pos)) {
                 best = d;
                 nearest = pos;
             }
