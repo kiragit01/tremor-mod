@@ -62,7 +62,7 @@ hold forward 10
 hold back+sneak 50
 cmd gamemode creative
 look 180 28
-wait 600
+wait 1000
 every 0 -
 cmd tremor info
 wait 200
