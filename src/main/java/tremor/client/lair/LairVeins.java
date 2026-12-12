@@ -447,7 +447,7 @@ public final class LairVeins {
         // The latest beat whose light has come as far as the face's nearest texel, and how far it has run on since. Each
         // of its texels' latest beat lies between that one and the farthest texel's (the same beat but while a beat's
         // front crosses the face): looked for there only, not through all the beats kept for every texel.
-        int nearBeat = known.beatAt(now - face.least * ticksPerBlock), farBeat = known.beatAt(now - face.most * ticksPerBlock);
+        int nearBeat = known.beatAt(now - face.least * ticksPerBlock);
         double sinceNear = known.since(now - face.least * ticksPerBlock, nearBeat);
         boolean beat = sinceNear * SPEED / 20 <= TAIL + (face.most - face.least);
         double toFace = outFrom - face.out, since = now - toFace * ticksPerBlock;
@@ -519,6 +519,7 @@ public final class LairVeins {
         if (!beat && !outBeat) {
             return n; // no beat's light on it
         }
+        int farBeat = known.beatAt(now - face.most * ticksPerBlock, -1, nearBeat); // an earlier time's: not a later one
         // The texels the light is passing, each over its texel at rest (a little farther off the face), in rectangles
         // of one look: the lit texture, the dim one, the flesh's own at the dark texels' tone. A stir's texels after
         // its own, each lit as its own texel nearest it.
