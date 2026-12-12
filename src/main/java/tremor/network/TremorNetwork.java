@@ -40,8 +40,9 @@ public final class TremorNetwork {
     // (TremorStatePayload.stretch, prey)
     // 80 on proto/nestkill: a nest's breath, how it died, when a horn or a bell flared it open (nest_heart)
     // 81 on proto/nestkill: the nest's heart at the bottom of its cup; its roots, the horn's flare gone (nest_heart)
+    // 83 on proto/rare: the mimic's sound played back from under the ground, muffled (mimic)
 
-    private static final String PROTOCOL = "81";
+    private static final String PROTOCOL = "83";
 
     private TremorNetwork() {
     }
@@ -107,6 +108,8 @@ public final class TremorNetwork {
         });
         registrar.playToClient(TremorCuePayload.TYPE, TremorCuePayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.sound.TrialSounds.accept(payload));
+        registrar.playToClient(TremorMimicPayload.TYPE, TremorMimicPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.sound.MimicSounds.accept(payload));
         registrar.playToClient(TremorDebugPayload.TYPE, TremorDebugPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.DebugProbeHud.accept(payload));
         registrar.playToServer(TremorUvPayload.TYPE, TremorUvPayload.STREAM_CODEC,

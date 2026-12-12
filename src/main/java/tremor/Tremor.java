@@ -120,6 +120,8 @@ public final class Tremor {
         game.addListener(EventPriority.LOWEST, tremor.entity.Traps::onItemExpire); // after any that gives it more time
         game.addListener(tremor.entity.Traps::onServerStopped);
         game.addListener(tremor.entity.Jukeboxes::onLevelTick);
+        game.addListener(net.neoforged.neoforge.event.PlayLevelSoundEvent.AtPosition.class, tremor.entity.Mimic::onSound);
+        game.addListener(net.neoforged.neoforge.event.PlayLevelSoundEvent.AtEntity.class, tremor.entity.Mimic::onSound);
         game.addListener(tremor.entity.Herds::onLevelTick);
         game.addListener(tremor.entity.Jukeboxes::onServerStopped);
         tremor.lair.WorldLairs.register(game);

@@ -57,6 +57,7 @@ public final class TremorEntity {
     private boolean aiEnabled = true;
     /** In a frenzy over a dropped shard ({@link Frenzy}): not saved, the brain idle, much faster and taller. */
     private boolean frenzy;
+    private tremor.core.behavior.Trait trait;
     private boolean leaving;
     private boolean absorbed;
     private final DespawnClock despawnClock;
@@ -187,6 +188,16 @@ public final class TremorEntity {
 
     public void setFrenzy(boolean frenzy) {
         this.frenzy = frenzy;
+    }
+
+    /** Its trait, by its number ({@link tremor.core.behavior.Trait#of}), or the one {@code /tremor trait} gave it. */
+    public tremor.core.behavior.Trait trait() {
+        return trait != null ? trait : tremor.core.behavior.Trait.of(instance);
+    }
+
+    /** {@code /tremor trait}, for tests: the trait it has until it is unloaded (null: its own again); not saved. */
+    public void setTrait(tremor.core.behavior.Trait trait) {
+        this.trait = trait;
     }
 
     /**

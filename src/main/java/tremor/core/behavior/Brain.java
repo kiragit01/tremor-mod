@@ -288,6 +288,11 @@ public final class Brain {
         return mode == Mode.FREEZE;
     }
 
+    /** Whether it searches about the last sound it heard while it hunts (HUNTING or AWAKENING). */
+    public boolean searching() {
+        return mode == Mode.SEARCH;
+    }
+
     /**
      * Whether a search around the last heard sound ran out with nothing found since this was asked last (the entity
      * lost the one it hunted: it leaves listeners there, {@code tremor.entity.Listeners}); asking resets it.

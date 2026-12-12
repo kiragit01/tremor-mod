@@ -292,8 +292,12 @@ final class TremorMind {
     private double heldMobPerceived, heldMobAnger;
     private static final long NO_RING = Long.MIN_VALUE;
 
+    /** When it last heard a player ({@link #heardPlayer}): the mimic plays back only once it has not for a while. */
+    private long heardPlayerAt = Long.MIN_VALUE / 2;
+
     /** {@code player} made a sound at {@code at} that the entity heard. */
     void heardPlayer(UUID player, Vec3 at, long now) {
+        heardPlayerAt = now;
         quarry = player;
         perch.heard(player, at, now);
         gnaw.heard(player, at, now);
@@ -679,6 +683,9 @@ final class TremorMind {
         boolean idle = !manual && !orders.waiting() && runtime.bodyIdle(entity);
         Decision decision = brain.tick(TremorRuntime.TICK_SECONDS, meter.stage(), entity.crawler().position(), idle,
                 world);
+        if (entity.trait() == tremor.core.behavior.Trait.MIMIC) {
+            Mimic.tick(level, entity, brain.searching(), now - heardPlayerAt, level.random);
+        }
         if (brain.takeGivenUp()) {
             if (entity.parent() != 0) {
                 Police.searchedOut(runtime); // a police that found nothing goes back to its huge one
