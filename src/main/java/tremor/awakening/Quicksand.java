@@ -144,6 +144,8 @@ public final class Quicksand {
     private long ringStart;
     private boolean ringBack;
     private static int nextRing = 1;
+    /** The players told of the band: told of its drawing back wherever they are by then (else it stays drawn there). */
+    private final Set<java.util.UUID> ringTold = new HashSet<>();
     /** A swallow's circle is open ({@code AwakeningManager}): its band stays until it {@link #shut}s. */
     boolean open;
 
@@ -158,9 +160,15 @@ public final class Quicksand {
     }
 
     private void tellRing(long recede) {
-        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersNear(level, null, center.x(), center.y(),
-                center.z(), 96, new tremor.network.TremorSwallowRingPayload(ring, center.x(), center.y(), center.z(),
-                        (float) startRadius, ringStart, recede));
+        tremor.network.TremorSwallowRingPayload payload = new tremor.network.TremorSwallowRingPayload(ring, center.x(),
+                center.y(), center.z(), (float) startRadius, ringStart, recede);
+        for (ServerPlayer player : level.players()) {
+            if (ringTold.contains(player.getUUID())
+                    || player.distanceToSqr(center.x(), center.y(), center.z()) < 96 * 96) {
+                ringTold.add(player.getUUID());
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, payload);
+            }
+        }
     }
 
     /** How long its targets may get out (s). */
