@@ -1031,7 +1031,8 @@ public final class DeformationRenderer {
         long part = System.nanoTime();
         bumps(level, partialTick, tick);
         GroundField ground = ground(level, (double) tick + partialTick, partialTick, tick);
-        part = lap("ground", part);
+        // Not "ground": that names this renderer's whole stage (RenderStats#stage), which would count this twice.
+        part = lap("collect", part);
         frameSwallowing = AwakeningGround.swallowing(ground);
         frameWall = ground instanceof tremor.core.shape.FrontField;
         frameFront = frameWall ? (tremor.core.shape.FrontField) ground : null;
