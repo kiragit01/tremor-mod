@@ -130,6 +130,11 @@ class GrowthTest {
         assertTrue(!Growth.swallows(3, false, 2) && Growth.swallows(3, false, 3), "else after the third mob");
         assertEquals(2400, Growth.swallowCooldownTicks(4));
         assertEquals(12000, Growth.swallowWindowTicks(3));
+        // A tremor forgets the mobs it took past the top level's window as it takes them (TremorMind.ate): no level
+        // may count further back, or a swallow there would miss mobs already forgotten.
+        for (int l = 0; l <= Growth.MAX; l++) {
+            assertTrue(Growth.swallowWindowTicks(l) <= Growth.swallowWindowTicks(Growth.MAX), "window at level " + l);
+        }
         for (int l = 3; l <= Growth.MAX; l++) {
             double mud = Growth.swallowRadius(l) + 0.5; // the quicksand reaches half a block past the radius
             double walker = Growth.swallowSeconds(l) - mud / 4.3, sneaker = Growth.swallowSeconds(l) - mud / 1.3;
