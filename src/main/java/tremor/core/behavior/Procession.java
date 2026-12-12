@@ -23,7 +23,7 @@ public final class Procession {
     public static final double ROUTE_LEAST = 64;
     /** Dusk: these ticks of the day (sunset is 12000, night 13000). */
     public static final int DUSK_FROM = 12000, DUSK_TO = 12700;
-    /** Not two within this many days; after that, at each dusk this likely (about once in four or five days). */
+    /** Not two within this many days; after that, at each dusk this likely (about once in three or four days). */
     public static final int DAYS_APART = 2;
     public static final double CHANCE = 0.4;
     /** A hill this near the lair's mouth (blocks, across) goes under. */
