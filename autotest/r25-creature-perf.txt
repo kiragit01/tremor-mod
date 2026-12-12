@@ -10,6 +10,8 @@
 # I. the 200 calm tremors again, with 60 animals wandering among them (their steps heard by all).
 # J. 64 tremors hunting, held at it, among the same animals (they run from them, their steps heard).
 # H. a ritual's multitude rising and closing in, seen from above (the player a spectator).
+# Each window also counts the tremors' states this client gets (probe states: a second's worth, KB/s; the calm
+# ones' slow states since 2026-12-12).
 waitchunks
 cmd gamerule commandModificationBlockLimit 2147483647
 cmd gamerule doMobSpawning false
@@ -48,7 +50,9 @@ cmd effect give @s minecraft:resistance 99999 4 true
 cmd effect give @s minecraft:saturation 99999 0 true
 cmd effect give @s minecraft:regeneration 99999 2 true
 wait 40
+probe states-count
 bench empty 100
+probe states
 log --- A. a tremor hunting the player across the field
 cmd tp @s 1050.5 201.0 1100.5 -90 10
 cmd gamemode survival
@@ -59,7 +63,9 @@ wait 10
 hold jump 20
 view front
 press forward+sprint
+probe states-count
 bench A-hunt 200
+probe states
 release
 cmd gamerule sendCommandFeedback true
 cmd tremor info
@@ -88,7 +94,9 @@ cmd execute positioned 1110 201 1110 run tremor stage hunting
 cmd tremor spawn 1140 200 1110 add
 cmd execute positioned 1140 201 1110 run tremor stage hunting
 wait 100
+probe states-count
 bench B-eight 200
+probe states
 cmd gamerule sendCommandFeedback true
 cmd execute positioned 1080 201 1060 run tremor info
 cmd gamerule sendCommandFeedback false
@@ -106,7 +114,9 @@ cmd execute positioned 1108 201 1080 run tremor hold on
 cmd tp @s 1100.5 202.5 1090.5 180 6
 wait 60
 cmd execute positioned 1100 201 1080 run tremor merge
+probe states-count
 bench C-merge 200
+probe states
 cmd gamerule sendCommandFeedback true
 cmd execute positioned 1100 201 1080 run tremor info
 cmd gamerule sendCommandFeedback false
@@ -126,7 +136,9 @@ hold jump 30
 view back
 wait 100
 press jump
+probe states-count
 bench D-gnaw 200
+probe states
 release
 cmd gamerule sendCommandFeedback true
 cmd execute positioned 1131 201 1092 run tremor info
@@ -147,7 +159,9 @@ cmd tremor spawn 1100 200 1176 add
 wait 20
 cmd setblock 1101 201 1140 minecraft:redstone_block
 wait 100
+probe states-count
 bench E-thumper 200
+probe states
 cmd gamerule sendCommandFeedback true
 cmd execute positioned 1100 201 1140 run tremor info
 cmd gamerule sendCommandFeedback false
@@ -287,7 +301,9 @@ cmd execute positioned 1130 201 1170 run tremor stage hunting
 cmd execute positioned 1150 201 1170 run tremor stage hunting
 cmd execute positioned 1170 201 1170 run tremor stage hunting
 wait 100
+probe states-count
 bench F-hunt64 200
+probe states
 cmd gamerule sendCommandFeedback true
 cmd execute positioned 1090 201 1090 run tremor info
 cmd gamerule sendCommandFeedback false
@@ -497,7 +513,9 @@ cmd tremor spawn 1060 200 1160 add
 cmd tremor spawn 1070 200 1160 add
 cmd tremor spawn 1080 200 1160 add
 wait 200
+probe states-count
 bench G-calm200 200
+probe states
 cmd gamerule sendCommandFeedback true
 cmd execute positioned 1090 201 1090 run tremor info
 cmd gamerule sendCommandFeedback false
@@ -765,7 +783,9 @@ cmd summon minecraft:sheep 1126.5 201 1142.5
 cmd summon minecraft:pig 1139.5 201 1142.5
 cmd summon minecraft:chicken 1152.5 201 1142.5
 wait 100
+probe states-count
 bench I-animals200 200
+probe states
 cmd gamerule sendCommandFeedback true
 cmd execute positioned 1090 201 1090 run tremor info
 cmd gamerule sendCommandFeedback false
@@ -967,7 +987,9 @@ cmd execute positioned 1150 201 1170 run tremor hold on
 cmd execute positioned 1170 201 1170 run tremor stage hunting
 cmd execute positioned 1170 201 1170 run tremor hold on
 wait 100
+probe states-count
 bench J-herd64 200
+probe states
 cmd gamerule sendCommandFeedback true
 cmd execute positioned 1090 201 1090 run tremor info
 cmd gamerule sendCommandFeedback false
@@ -982,7 +1004,9 @@ wait 40
 cmd tremor ritual at 1100.5 201.0 1100.5
 waitfor 400 ritual: RISING
 wait 30
+probe states-count
 bench H-ritual 60
+probe states
 cmd gamerule sendCommandFeedback true
 cmd tremor info
 cmd gamerule sendCommandFeedback false
