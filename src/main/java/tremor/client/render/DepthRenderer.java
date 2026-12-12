@@ -1406,21 +1406,16 @@ public final class DepthRenderer {
      * blocks wide, the plain sight and a little over: under a shader pack's own fog the creature is drawn to twice the
      * sight, and the light of its far half went through a map, a sixth of its whole time there (the owner, 2026-12-04,
      * on the hide costing seven times more under Iris: «ого, можешь разобраться да»). Beyond the box the light is
-     * looked up as it always was. The blocks' light is read straight from each section's light data, found once a
-     * frame ({@link #darkSection}): the very numbers the game's light engine reads there, which it was asked for again
-     * for every block every frame, a seventh to a quarter of the render thread with the creature's eye open (flight
-     * recordings, the 2.5.0 reviews).
+     * looked up as it always was.
      */
     private static final int SECTIONS = 16;
-    private static final byte[][] skyLit = new byte[SECTIONS * SECTIONS * SECTIONS][];
-    /** The frame each section's sky bytes were last emptied in, and in which its block light was last found. */
-    private static final int[] skyAt = new int[SECTIONS * SECTIONS * SECTIONS], darkAt = new int[SECTIONS * SECTIONS * SECTIONS];
+    private static final byte[][] blockLit = new byte[SECTIONS * SECTIONS * SECTIONS][],
+            skyLit = new byte[SECTIONS * SECTIONS * SECTIONS][];
+    /** The frame each section's bytes were last emptied in, and in which its darkness was last asked ({@link #dark}). */
+    private static final int[] blockAt = new int[SECTIONS * SECTIONS * SECTIONS],
+            skyAt = new int[SECTIONS * SECTIONS * SECTIONS], darkAt = new int[SECTIONS * SECTIONS * SECTIONS];
     private static final boolean[] darkSection = new boolean[SECTIONS * SECTIONS * SECTIONS];
-    /** Each section's block light data this frame ({@link #darkSection}); null where it holds none. */
-    private static final net.minecraft.world.level.chunk.DataLayer[] blockData =
-            new net.minecraft.world.level.chunk.DataLayer[SECTIONS * SECTIONS * SECTIONS];
     private static int lightFrame, boxX, boxY, boxZ, filmLight;
-    private static ClientLevel lightLevel;
     /**
      * The creature drawn as before its frame-time passes ({@link DepthFilm#whole}), this frame: its light looked up block
      * by block, its angles worked out anew and its dark copies lit corner by corner, as before this one too.
@@ -1430,10 +1425,6 @@ public final class DepthRenderer {
     /** Sets the light box round the camera for this frame: what it holds from the last frame is stale. */
     private static void boxLight() {
         lightFrame++;
-        if (lightLevel != level) {
-            java.util.Arrays.fill(blockData, null); // none of the last level's light kept
-            lightLevel = level;
-        }
         boxX = ((int) Math.floor(camX) >> 4) - SECTIONS / 2;
         boxY = ((int) Math.floor(camY) >> 4) - SECTIONS / 2;
         boxZ = ((int) Math.floor(camZ) >> 4) - SECTIONS / 2;
@@ -1456,18 +1447,19 @@ public final class DepthRenderer {
             pos.set(x, y, z);
             return level.getBrightness(layer, pos);
         }
-        if (!sky) {
-            // A section with no block light: nothing to look up block by block; else its light data, read straight.
-            return darkSection(x >> 4, y >> 4, z >> 4) ? 0 : blockData[s].get(x & 15, y & 15, z & 15);
+        if (!sky && darkSection(x >> 4, y >> 4, z >> 4)) {
+            return 0; // a section with no block light: nothing to look up block by block
         }
-        byte[] bytes = skyLit[s];
+        byte[][] lit = sky ? skyLit : blockLit;
+        int[] at = sky ? skyAt : blockAt;
+        byte[] bytes = lit[s];
         if (bytes == null) {
-            bytes = skyLit[s] = new byte[16 * 16 * 16];
-            skyAt[s] = lightFrame - 1;
+            bytes = lit[s] = new byte[16 * 16 * 16];
+            at[s] = lightFrame - 1;
         }
-        if (skyAt[s] != lightFrame) {
+        if (at[s] != lightFrame) {
             java.util.Arrays.fill(bytes, (byte) -1);
-            skyAt[s] = lightFrame;
+            at[s] = lightFrame;
         }
         int i = (y & 15) << 8 | (z & 15) << 4 | x & 15;
         int v = bytes[i];
@@ -1495,7 +1487,6 @@ public final class DepthRenderer {
         if (s >= 0) {
             darkAt[s] = lightFrame;
             darkSection[s] = dark;
-            blockData[s] = dark ? null : data;
         }
         return dark;
     }
