@@ -38,7 +38,11 @@ cmd tremor spawn 4126 230 4162
 wait 20
 cmd tremor stage hunting
 every 10 a_
-waitfor 400 scouts where Bob was
+# The pack thinks every 10 ticks: its call may come in the very tick of the command, before a waitfor could see it
+# (2026-12-12, one run in a few). So the pack is asked after 1.5 s too: its scout, the one going for Bob.
+wait 30
+cmd tremor pack
+waitfor 400 scouts where Bob was|#\d+ \(mass 1, \w+, after Bob\)
 wait 200
 cmd tremor pack
 wait 200
