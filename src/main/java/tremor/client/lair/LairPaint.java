@@ -62,7 +62,9 @@ import tremor.network.TremorLairPayload;
  * and a tremor's hill among them, darkened.
  * <p>
  * The ground is followed out from the middle column by column (so the stain runs down into a crater and up out of it,
- * and under a roof stays under it), looked at again every few frames and every other frame while the crater is dug.
+ * and under a roof stays under it), looked at again only when something of it changes ({@link #changed}: a block, a
+ * chunk come or gone), when the stain grows past what was looked at or draws well back inside it, and every other frame
+ * while the crater is dug.
  * What of each face never changes (its texels' needs) is worked out once, off the render thread; a face well inside
  * a zone is one quad, only those on an edge are cut texel by texel, again as the stain moves. A tremor's hill carries
  * the stain on its copies texel for texel, with ragged runs down the sides they bare ({@link OilRide}: the copies used
@@ -84,8 +86,12 @@ public final class LairPaint {
     private static final double MORE = 6.5;
     /** The ground is followed up to this many blocks up a step and this many down, and a side face this far down. */
     private static final int UP = 12, DOWN = 14, SIDE_DOWN = 14, CENTRE_DOWN = 48;
-    /** The ground is looked at again every this many frames. */
-    private static final int SCAN_EVERY = 12;
+    /**
+     * While its crater is dug the ground is looked at again every this many frames; otherwise only once something in it
+     * has changed (the owner, 2026-12-12: «а нельзя ли просчитывать только при поломке блока в зоне?»), or the stain
+     * has drawn back this many blocks inside what was looked at.
+     */
+    private static final int DIG_EVERY = 2, SHRUNK = 2;
     /**
      * A face an edge crosses is cut again when the stain has moved a texel, or after this long (seconds: the rim's
      * drift is slow); such faces are spread over this many turns, so that they do not all come due in one frame.
@@ -185,6 +191,8 @@ public final class LairPaint {
         final ConcurrentLinkedQueue<Ready> ready = new ConcurrentLinkedQueue<>();
         int scanned = -1000;
         double scannedReach;
+        /** Something in the box its last look covered changed since (a block, a chunk come or gone, {@link #changed}). */
+        boolean changed;
         /** The lowest and the highest y anything its last look found may be painted at, a block past them. */
         int y0, y1;
         /** The radius it was drawn at in the frame before (0: not drawn), and voxels' needs asked by {@link #dim}. */
@@ -206,8 +214,6 @@ public final class LairPaint {
     private static final org.joml.FrustumIntersection VIEW = new org.joml.FrustumIntersection();
     private static final Matrix4f CLIP = new Matrix4f();
     private static final float SLACK = 0.25f;
-    /** A stain wholly out of the view has its ground looked at again this often (frames) all the same. */
-    private static final int OUT_OF_VIEW = 120;
     private static int frame;
     /**
      * This frame's stains, and whether any two of them overlap; if so, the faces painted so far this frame (each is
@@ -313,8 +319,13 @@ public final class LairPaint {
             k.faces.put(r.key, new Face(r.face, Math.floorMod(r.key * 31 >> 7, TURNS)));
         }
         boolean digging = (seen.p.flags() & TremorLairPayload.DIGGING) != 0;
-        if (frame - k.scanned >= (digging ? 2 : SCAN_EVERY) || radius + MORE > k.scannedReach) {
+        if (k.half < 0 || k.changed || digging && frame - k.scanned >= DIG_EVERY || radius + MORE > k.scannedReach
+                || radius + MORE + 1.5 < k.scannedReach - SHRUNK) {
+            long start = tremor.client.render.RenderStats.traceParts == null ? 0 : System.nanoTime();
             scan(level, seen, radius + MORE + 1.5);
+            if (start != 0) {
+                tremor.client.render.RenderStats.part("lair stain scan", System.nanoTime() - start); // a frame trace's
+            }
         }
         if (k.faces.size() > 16000) {
             k.faces.clear(); // the ground has changed many times over (a crater dug): what is still there is asked again
@@ -714,13 +725,11 @@ public final class LairPaint {
      * columns, from its lowest side face to the most a thing standing on its highest ground is painted) in the view. One
      * wholly out of it is neither drawn nor its ground looked at again (most of what a grown lair cost a frame behind
      * the player, or over the rock of a cave under it): not while it has not been looked at, its stain grows past what
-     * was looked at, its crater is being dug, nor for longer than {@link #OUT_OF_VIEW} frames (what was built on its
-     * ground meanwhile is found then, as it would have been).
+     * was looked at, its crater is being dug, nor once something of its ground has changed (its box may be another now).
      */
     private static boolean within(LairClient.Seen seen, double radius, Vec3 cam) {
         Kept k = seen.kept;
-        if (k.half < 0 || radius + MORE > k.scannedReach || (seen.p.flags() & TremorLairPayload.DIGGING) != 0
-                || frame - k.scanned >= OUT_OF_VIEW) {
+        if (k.half < 0 || k.changed || radius + MORE > k.scannedReach || (seen.p.flags() & TremorLairPayload.DIGGING) != 0) {
             return true;
         }
         // Two blocks wider: a hill's copy of a block of it stands a little out of its place (OilRide).
@@ -779,6 +788,45 @@ public final class LairPaint {
         }
     }
 
+    // ---- what changes the ground ----
+
+    /**
+     * A section of blocks is being built again to be drawn (a block in it changed, its light, or it came with its chunk):
+     * the stains whose ground it may hold look at their ground again. The client's only word of every change it sees,
+     * the server's and the player's own guesses alike: the game's builder and Sodium's both ask for this, and a block's
+     * notice to its neighbours is never given on the client (its {@code blockUpdated} does nothing there). A section out
+     * of the view is built once it comes into it, and only then is its stain's ground looked at again: drawn only in
+     * the view, the stain is never seen on what it has not looked at. Asked from another thread (a builder of some
+     * other mod), it is passed over.
+     */
+    static void onSectionBuilt(net.neoforged.neoforge.client.event.AddSectionGeometryEvent event) {
+        BlockPos o = event.getSectionOrigin();
+        if (Minecraft.getInstance().isSameThread()) {
+            changed(event.getLevel(), o.getX() - 1, o.getY() - 1, o.getZ() - 1, o.getX() + 16, o.getY() + 16, o.getZ() + 16);
+        }
+    }
+
+    /** A chunk came to the client or went: the stains over it look at their ground again (a gone one's bare). */
+    static void onChunk(net.neoforged.neoforge.event.level.ChunkEvent event) {
+        if (event.getLevel() instanceof ClientLevel level) {
+            net.minecraft.world.level.ChunkPos c = event.getChunk().getPos();
+            changed(level, c.getMinBlockX(), Integer.MIN_VALUE / 2, c.getMinBlockZ(), c.getMaxBlockX(), Integer.MAX_VALUE / 2,
+                    c.getMaxBlockZ());
+        }
+    }
+
+    /** Something in the box (x0, y0, z0)..(x1, y1, z1) of {@code level} changed: each stain whose ground's box it meets. */
+    private static void changed(net.minecraft.world.level.LevelAccessor level, int x0, int y0, int z0, int x1, int y1, int z1) {
+        for (LairClient.Seen seen : LairClient.LAIRS.values()) {
+            Kept k = seen.kept;
+            // The box within() looks for in the view: two blocks wider for a hill's copies, the heights its look found.
+            if (seen.level == level && k.half >= 0 && x1 >= k.cx - k.half - 2 && x0 <= k.cx + k.half + 3
+                    && z1 >= k.cz - k.half - 2 && z0 <= k.cz + k.half + 3 && y1 >= k.y0 && y0 <= k.y1) {
+                k.changed = true;
+            }
+        }
+    }
+
     // ---- the ground ----
 
     /**
@@ -788,6 +836,7 @@ public final class LairPaint {
      */
     private static void scan(ClientLevel level, LairClient.Seen seen, double reach) {
         Kept k = seen.kept;
+        k.changed = false;
         k.scanned = frame;
         k.scannedReach = reach;
         int half = (int) Math.ceil(reach) + 1, span = 2 * half + 1;
@@ -838,9 +887,10 @@ public final class LairPaint {
             lowest = Math.min(lowest, k.ground[n]);
             highest = Math.max(highest, k.ground[n]);
         }
-        // Side faces lie down to SIDE_DOWN under their ground, tops and walls up to UP over it (a display rising there too).
-        k.y0 = lowest - SIDE_DOWN - 1;
-        k.y1 = highest + UP + 2;
+        // Side faces lie down to SIDE_DOWN under their ground, tops and walls up to UP over it (a display rising there too);
+        // none found (its chunk not come yet): every height, so that a change anywhere over it has it looked at again.
+        k.y0 = k.count == 0 ? Integer.MIN_VALUE / 2 : lowest - SIDE_DOWN - 1;
+        k.y1 = k.count == 0 ? Integer.MAX_VALUE / 2 : highest + UP + 2;
         for (int n = 0; n < k.count; n++) {
             int i = k.at[n], x = k.cx - half + i / span, z = k.cz - half + i % span, g = k.ground[n];
             k.edges[n] = 0;

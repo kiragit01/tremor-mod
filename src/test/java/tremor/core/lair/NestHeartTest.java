@@ -7,6 +7,31 @@ import org.junit.jupiter.api.Test;
 
 class NestHeartTest {
     @Test
+    void itsClientsReckonItsHealingFromTheLastWordUpToItsWholeLifeNow() {
+        assertEquals(0.5, NestHeart.share(20, 0.1, 0, 40), 1e-9);
+        assertEquals(0.75, NestHeart.share(20, 0.1, 100, 40), 1e-9, "healed 10 since");
+        assertEquals(1, NestHeart.share(20, 0.1, 1000, 40), 1e-9, "no more than whole");
+        assertEquals(1, NestHeart.share(48, 0, 50, 45), 1e-9, "its whole life shrunk under it as its anger fell");
+        assertEquals(0.5, NestHeart.share(20, 0.1, -5, 40), 1e-9, "told ahead of the client's own time: as told");
+        // Its anger falling from the full after a fight (MainNest.CALMS a tick), healing from a quarter: a word now and
+        // then keeps its clients within a quarter of a percent of the server's own (MainNests.HEART_DRIFT).
+        double life = 10, lifeTold = life, healsTold = NestHeart.heals(1);
+        long toldAt = 0;
+        int told = 1;
+        for (long t = 1; t < 700; t++) {
+            double anger = Math.max(0, 1 - MainNest.CALMS * t), most = NestHeart.most(anger), heals = NestHeart.heals(anger);
+            life = Math.min(most, life + heals);
+            if (Math.abs(NestHeart.share(lifeTold, healsTold, t - toldAt, most) - life / most) > 0.0025) {
+                lifeTold = life;
+                healsTold = heals;
+                toldAt = t;
+                told++;
+            }
+        }
+        assertTrue(told < 30, "told " + told + " times in 700 ticks, not 700");
+    }
+
+    @Test
     void itsHeartLiesLowInTheShutCupAndComesUpSmoothlyAsTheCupOpens() {
         assertEquals(TulipShape.HEART_UP, TulipShape.heartUp(0), 1e-9, "shut: at the bottom, the stealth kill's");
         assertEquals(TulipShape.HEART_OPEN_UP, TulipShape.heartUp(1), 1e-9, "a cup: as high as before the cup");

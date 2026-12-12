@@ -137,6 +137,9 @@ public final class MainNests {
         double heart = Double.NaN;
         long heartStruck = Long.MIN_VALUE;
         float heartTold = Float.NaN;
+        /** Kept on its nest's first alone: its heart's life as last told, and when ({@link #drifted}). */
+        double lifeTold;
+        long heartToldAt;
         /**
          * Kept on its nest's first alone: its tulip's snakes ({@link tremor.core.lair.NestSnake}): when it opened (its
          * snakes rise from then; Long.MIN_VALUE: shut), each snake's strikes taken, when its strike began, at whom, where
@@ -486,7 +489,9 @@ public final class MainNests {
             boolean open = open(nests, c, now);
             double heals = open || ajar(nests, c) || first.heart >= most ? 0 : tremor.core.lair.NestHeart.heals(anger);
             first.heart = Math.min(most, first.heart + heals);
-            boolean told = (float) heals != first.heartTold;
+            // Told when it starts or stops healing, or once its clients' reckoning from the last word is off its own by
+            // more than can be seen: its healing slows as its anger falls (told every tick of that half minute after a fight).
+            boolean told = Float.isNaN(first.heartTold) || (heals == 0) != (first.heartTold == 0) || drifted(first, most, now);
             double was = breath(first, now - 1), is = breath(first, now);
             if (was < 0.5 && is >= 0.5 || is < was) { // for the scripts' timing: the turns of its breath
                 WorldLairs.status(level, "worldlair: NEST " + (first.cave + 1) + (is < was ? " BREATHES IN" : " BREATHES OUT"));
@@ -857,6 +862,11 @@ public final class MainNests {
         level.playSound(null, mx, my + 0.6, mz, tremor.sound.TremorSounds.THUMP.get(), SoundSource.HOSTILE, 0.6F, 1.1F);
         Tremor.LOGGER.info("Lair #{}: {} strikes the petals of cave {}'s main nest", lair.id, player.getGameProfile().getName(), cave + 1);
         WorldLairs.status(level, "worldlair: NEST PETAL STRUCK");
+        if (live.phase != WorldLairs.Phase.ASLEEP && !closing(live)) {
+            // Its strands stir only while its lair sleeps or closes, as it hears only then ({@link #tick}): one sent in a
+            // raid lay still on every client through it and leapt to where the server had it once the closing began.
+            return;
+        }
         send(level, lair, live, nests, c, new tremor.core.math.Vec3(player.getX(), player.getY(), player.getZ()), 2, now,
                 "a blow on its petals");
     }
@@ -961,11 +971,26 @@ public final class MainNests {
         return true;
     }
 
+    /** How far (a share of its whole life) its clients' reckoning of a healing heart may be off before they are told again. */
+    private static final double HEART_DRIFT = 0.0025;
+
+    /**
+     * Whether the life its clients reckon {@code first}'s heart has now (healing as last told since then, up to its whole
+     * life {@code most}, which they work out from its anger as it falls, {@link tremor.core.lair.NestHeart#share}) is off
+     * its own by more than {@link #HEART_DRIFT}.
+     */
+    private static boolean drifted(Nest first, double most, long now) {
+        double theirs = tremor.core.lair.NestHeart.share(first.lifeTold, first.heartTold, now - first.heartToldAt, most);
+        return Math.abs(theirs - first.heart / Math.max(1, most)) > HEART_DRIFT;
+    }
+
     /** What the clients near {@code lair} are told of the heart of {@code first}'s nest now, healing {@code heals} a tick. */
     private static void tellHeart(ServerLevel level, Lair lair, Nest first, double heals, long now) {
         first.heartTold = (float) heals;
         first.breathTold = first.angerAt;
         double most = tremor.core.lair.NestHeart.most(anger(first, now));
+        first.lifeTold = Double.isNaN(first.heart) ? most : first.heart;
+        first.heartToldAt = now;
         tremor.network.TremorNestHeartPayload told = new tremor.network.TremorNestHeartPayload(-1_000_000 - lair.id,
                 first.cave, (float) (Double.isNaN(first.heart) ? most : first.heart), (float) most, (float) heals, now,
                 first.heartStruck, first.opened, first.snakeHits, first.snakeAt.clone(), first.snakeAim.clone(),
@@ -1225,7 +1250,7 @@ public final class MainNests {
         double x = lair.x + p[0], y = lair.y + p[1], z = lair.z + p[2], anger = anger(nest, now);
         for (ServerPlayer player : level.players()) {
             double up = player.getY() - y;
-            if (!player.isSpectator() && !player.isCreative()
+            if (!player.isSpectator() && !player.isCreative() && player.isAlive()
                     && Math.hypot(player.getX() - x, player.getZ() - z) < GRAB + GRAB_ANGRY * anger
                     && up < GRAB_UP + GRAB_UP_ANGRY * anger && up > -GRAB_DOWN && !taken(live, player)
                     && now >= nest.first.spared.getOrDefault(player.getUUID(), Long.MIN_VALUE)) {
@@ -1610,14 +1635,17 @@ public final class MainNests {
             }
         }
         Lair lair = live == null || live.nests == null ? null : WorldLairs.lair(level, live.id);
+        // The client's cave checked against how many there are, not by its first strand's index (a cave told past
+        // MAX_VALUE / STRANDS made that negative: the handler threw and the sender was cut off).
+        boolean known = lair != null && cave >= 0 && cave < live.nests.length / MainNest.STRANDS;
         if (k == NestDrag.PETAL) { // a blow on its shut cup's petals
-            if (lair != null && cave >= 0 && cave * MainNest.STRANDS < live.nests.length && live.nests[cave * MainNest.STRANDS] != null) {
+            if (known && live.nests[cave * MainNest.STRANDS] != null) {
                 petal(level, lair, live, cave, player, now);
             }
             return;
         }
         if (k == NestDrag.HEART || k >= NestDrag.SNAKE && k < NestDrag.SNAKE + tremor.core.lair.NestSnake.SNAKES) {
-            if (lair != null && cave >= 0 && cave * MainNest.STRANDS < live.nests.length && live.nests[cave * MainNest.STRANDS] != null) {
+            if (known && live.nests[cave * MainNest.STRANDS] != null) {
                 if (k == NestDrag.HEART) {
                     heart(level, lair, live, cave, player, now);
                 } else {
@@ -1626,9 +1654,7 @@ public final class MainNests {
             }
             return;
         }
-        int i = cave * MainNest.STRANDS + strand;
-        Nest nest = lair == null || cave < 0 || strand < 0 || strand >= MainNest.STRANDS || i >= live.nests.length ? null
-                : live.nests[i];
+        Nest nest = !known || strand < 0 || strand >= MainNest.STRANDS ? null : live.nests[cave * MainNest.STRANDS + strand];
         if (nest != null && k == NestDrag.HAUL) {
             haul(level, lair, nest, player, at, now);
             return;

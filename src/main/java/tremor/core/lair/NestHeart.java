@@ -77,6 +77,15 @@ public final class NestHeart {
         return LIFE * (1 + LIFE_ANGRY * clamp(anger));
     }
 
+    /**
+     * The share of its whole life a heart has {@code since} ticks after it was told {@code life}, healing {@code heals} a
+     * tick, its whole life {@code most} now (worked out from its anger as that falls): as its clients draw it, and as its
+     * server reckons they do.
+     */
+    public static double share(double life, double heals, double since, double most) {
+        return Math.max(0, Math.min(most, life + heals * Math.max(0, since))) / Math.max(1, most);
+    }
+
     /** How much it heals a tick while shut at {@code anger}: from nothing to full in {@link #HEAL} ticks calm. */
     public static double heals(double anger) {
         return most(anger) / HEAL * (1 + HEAL_ANGRY * clamp(anger));

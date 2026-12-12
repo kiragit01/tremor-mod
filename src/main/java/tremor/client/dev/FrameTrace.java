@@ -39,6 +39,7 @@ final class FrameTrace {
                 all.addAll(RenderStats.STAGES);
                 all.add("collect"); // the ground's own lap: its bumps' collections and its zone's scan
                 all.add("lair tentacles");
+                all.add("lair stain scan");
                 all.add("vine carpets beat");
                 all.add("oil cells");
                 all.add("oil ink");

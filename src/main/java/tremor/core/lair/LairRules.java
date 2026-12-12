@@ -183,6 +183,18 @@ public final class LairRules {
         return distance <= Math.max(POOL_RADIUS, radius);
     }
 
+    /** How far past a living pool's or lair's grown stain its ground still is (its spatters lie a few blocks out). */
+    public static final double GROUND_MORE = 7;
+
+    /**
+     * Whether one taken {@code distance} blocks from the middle of a living pool or lair whose stain grows to
+     * {@code grown} blocks is taken through it rather than into a pool of their own: they are on its ground, grown, its
+     * spatters and all (the owner, 2026-12-12: a new pool never lies on a living lair's ground, so lairs do not crowd).
+     */
+    public static boolean onGround(double distance, double grown) {
+        return distance <= Math.max(POOL_RADIUS, grown) + GROUND_MORE;
+    }
+
     /**
      * Whether the run a pool waits for is over, {@code ticks} after its taking: its player is gone from the server, or
      * is no longer in the trial's places. (Every end that is not told as a win is a death.)

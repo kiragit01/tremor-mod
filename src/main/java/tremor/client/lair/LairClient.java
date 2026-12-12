@@ -71,6 +71,9 @@ public final class LairClient {
         game.addListener(LairClient::onPlayerTickPre);
         game.addListener(LairClient::onMovementInput);
         tremor.client.render.RenderStats.stage(game, "lair stain", LairPaint::onRenderLevelStage);
+        game.addListener(LairPaint::onSectionBuilt); // what changes a stain's ground: it is looked at again
+        game.addListener(net.neoforged.neoforge.event.level.ChunkEvent.Load.class, LairPaint::onChunk);
+        game.addListener(net.neoforged.neoforge.event.level.ChunkEvent.Unload.class, LairPaint::onChunk);
         game.addListener(OilSplashes::onRenderLevelStage); // the oil splashes drawn out toward a living lair
         game.addListener(OilSplashes::onLoggingOut);
         game.addListener(WorldLairClient::onClientTick);
@@ -114,6 +117,9 @@ public final class LairClient {
                 Seen old = LAIRS.get(p.id());
                 if (old != null && old.level == level && old.p.seed() == p.seed() && old.p.x() == p.x()
                         && old.p.z() == p.z()) {
+                    if (old.p.y() != p.y()) {
+                        old.kept.changed = true; // its middle's ground looked for from another height
+                    }
                     old.p = p; // the same one: what its painter has worked out of it stays
                 } else if (level != null) {
                     LAIRS.put(p.id(), new Seen(p, level));
