@@ -1250,7 +1250,7 @@ public final class MainNests {
         double x = lair.x + p[0], y = lair.y + p[1], z = lair.z + p[2], anger = anger(nest, now);
         for (ServerPlayer player : level.players()) {
             double up = player.getY() - y;
-            if (!player.isSpectator() && !player.isCreative()
+            if (!player.isSpectator() && !player.isCreative() && player.isAlive()
                     && Math.hypot(player.getX() - x, player.getZ() - z) < GRAB + GRAB_ANGRY * anger
                     && up < GRAB_UP + GRAB_UP_ANGRY * anger && up > -GRAB_DOWN && !taken(live, player)
                     && now >= nest.first.spared.getOrDefault(player.getUUID(), Long.MIN_VALUE)) {
@@ -1635,14 +1635,17 @@ public final class MainNests {
             }
         }
         Lair lair = live == null || live.nests == null ? null : WorldLairs.lair(level, live.id);
+        // The client's cave checked against how many there are, not by its first strand's index (a cave told past
+        // MAX_VALUE / STRANDS made that negative: the handler threw and the sender was cut off).
+        boolean known = lair != null && cave >= 0 && cave < live.nests.length / MainNest.STRANDS;
         if (k == NestDrag.PETAL) { // a blow on its shut cup's petals
-            if (lair != null && cave >= 0 && cave * MainNest.STRANDS < live.nests.length && live.nests[cave * MainNest.STRANDS] != null) {
+            if (known && live.nests[cave * MainNest.STRANDS] != null) {
                 petal(level, lair, live, cave, player, now);
             }
             return;
         }
         if (k == NestDrag.HEART || k >= NestDrag.SNAKE && k < NestDrag.SNAKE + tremor.core.lair.NestSnake.SNAKES) {
-            if (lair != null && cave >= 0 && cave * MainNest.STRANDS < live.nests.length && live.nests[cave * MainNest.STRANDS] != null) {
+            if (known && live.nests[cave * MainNest.STRANDS] != null) {
                 if (k == NestDrag.HEART) {
                     heart(level, lair, live, cave, player, now);
                 } else {
@@ -1651,9 +1654,7 @@ public final class MainNests {
             }
             return;
         }
-        int i = cave * MainNest.STRANDS + strand;
-        Nest nest = lair == null || cave < 0 || strand < 0 || strand >= MainNest.STRANDS || i >= live.nests.length ? null
-                : live.nests[i];
+        Nest nest = !known || strand < 0 || strand >= MainNest.STRANDS ? null : live.nests[cave * MainNest.STRANDS + strand];
         if (nest != null && k == NestDrag.HAUL) {
             haul(level, lair, nest, player, at, now);
             return;
