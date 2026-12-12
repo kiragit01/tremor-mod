@@ -310,8 +310,6 @@ public final class DeformationRenderer {
 
     private static ClientLevel boundLevel;
     private static boolean modelsChanged;
-    /** An east face's shading when the copies were baked; NaN before the first frame. */
-    private static float bakedShade = Float.NaN;
     private static long nextValidateTick;
     private static long nextLightTick;
     /** Where the next {@link #validate} of a large drawn set starts. */
@@ -940,6 +938,12 @@ public final class DeformationRenderer {
         chaosPool = null; // baked anew when next asked for, by the Depth's creature too (which may ask first)
     }
 
+    /** A probe: the copies under a shader pack drawn as creatures ({@link CopyType}) or as the ground was. */
+    public static String copiesUnderPack(boolean creatures) {
+        CopyType.asCreatures = creatures;
+        return "probe: the copies under a pack drawn as " + (creatures ? "creatures" : "the ground");
+    }
+
     /** Drops everything that references the old level. */
     public static void reset() {
         groundShownAt = Long.MIN_VALUE / 2; // a new level's ground is not shown yet
@@ -1020,13 +1024,6 @@ public final class DeformationRenderer {
         drawn.clear();
         if (level == null) {
             return false;
-        }
-        // Shaders turned on or off (Iris's packs take the faces' shading away): the copies baked before keep the old
-        // shading, flat or doubled (the owner, 2026-12-12: «твари у меня стали без каких либо теней»), so all re-bake.
-        float shade = level.getShade(Direction.EAST, true);
-        if (shade != bakedShade) {
-            bakedShade = shade;
-            invalidate();
         }
         if (modelsChanged) {
             modelsChanged = false;
@@ -2933,6 +2930,7 @@ public final class DeformationRenderer {
             return; // no column drawn has anything in this layer (most frames: translucent, tripwire)
         }
         MultiBufferSource.BufferSource out = buffers();
+        RenderType as = CopyType.of(layer);
         VertexConsumer consumer = null;
         for (int i = 0, n = drawn.size(); i < n; i++) {
             Column col = drawn.get(i);
@@ -2945,7 +2943,7 @@ public final class DeformationRenderer {
                 continue;
             }
             if (consumer == null) {
-                consumer = out.getBuffer(layer);
+                consumer = out.getBuffer(as);
             }
             float bx = (float) (col.x - camX);
             float by = (float) (col.y - camY);
@@ -3079,7 +3077,7 @@ public final class DeformationRenderer {
         RenderSystem.enablePolygonOffset();
         RenderSystem.polygonOffset(POLYGON_OFFSET_FACTOR, POLYGON_OFFSET_UNITS);
         long start = System.nanoTime();
-        out.endBatch(layer);
+        out.endBatch(as);
         RenderStats.recordUpload(System.nanoTime() - start);
         RenderSystem.polygonOffset(0f, 0f);
         RenderSystem.disablePolygonOffset();
