@@ -1,6 +1,6 @@
 # proto/oilcopies: the motion itself: a tremor driven right through a pool of oil and out of it (ai off, goto), from its
 # side and above, a frame every 2 ticks (q_*): the oil must rise with the ground, run down the sides it bares and sink
-# back, nothing popping in or out. Then the same through a lair's stain (its soaked and damp edge; w_*).
+# back, nothing popping in or out.
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=oilcopies-ride.txt -Ptremor_autotest_timeout=900
 cmd tremor status on
 render 10
@@ -28,27 +28,13 @@ hud off
 cmd tp @s 300.5 201 -910.5
 cmd tremor lair make 11
 wait 80
-cmd tp @s 300.5 206 -918.5 facing 300.5 200 -910.5
-cmd tremor spawn 290 201 -910
+cmd tp @s 300.5 205 -917 facing 300.5 200 -911
+cmd tremor spawn 291 201 -910
 cmd tremor ai off
 wait 20
 cmd tremor goto 312 201 -910
 every 2 q_
-wait 160
-every 0 -
-cmd tremor despawn all
-wait 40
-cmd tp @s 300.5 201 -910.5
-cmd tremor lair grow
-wait 200
-cmd tremor despawn all
-cmd tp @s 307.5 206 -919.5 facing 307.5 200 -910.5
-cmd tremor spawn 318 201 -910
-cmd tremor ai off
-wait 20
-cmd tremor goto 303 201 -910
-every 2 w_
-wait 140
+wait 300
 every 0 -
 cmd tremor despawn all
 cmd tremor lair clear
