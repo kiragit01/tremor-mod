@@ -310,6 +310,8 @@ public final class DeformationRenderer {
 
     private static ClientLevel boundLevel;
     private static boolean modelsChanged;
+    /** An east face's shading the copies were baked with; NaN before the first frame. */
+    private static float bakedShade = Float.NaN;
     private static long nextValidateTick;
     private static long nextLightTick;
     /** Where the next {@link #validate} of a large drawn set starts. */
@@ -1024,6 +1026,14 @@ public final class DeformationRenderer {
         drawn.clear();
         if (level == null) {
             return false;
+        }
+        // Shaders switched on or off (Iris's packs take the faces' shading away): the copies keep the shading they were
+        // baked with, flat or doubled, and so does every hill that comes again where one stood (the copies are kept by
+        // place). The owner, 2026-12-12: «твари у меня стали без каких либо теней»; so all bake again.
+        float shade = level.getShade(Direction.EAST, true);
+        if (shade != bakedShade) {
+            bakedShade = shade;
+            invalidate();
         }
         if (modelsChanged) {
             modelsChanged = false;
