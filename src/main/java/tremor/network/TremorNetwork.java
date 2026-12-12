@@ -41,8 +41,9 @@ public final class TremorNetwork {
     // 80 on proto/nestkill: a nest's breath, how it died, when a horn or a bell flared it open (nest_heart)
     // 81 on proto/nestkill: the nest's heart at the bottom of its cup; its roots, the horn's flare gone (nest_heart)
     // 83 on proto/rare: the mimic's sound played back from under the ground, muffled (mimic)
+    // 84 on proto/r25-creature: how far apart a tremor's states come, a calm one's slowly (TremorStatePayload.next)
 
-    private static final String PROTOCOL = "83";
+    private static final String PROTOCOL = "84";
 
     private TremorNetwork() {
     }
