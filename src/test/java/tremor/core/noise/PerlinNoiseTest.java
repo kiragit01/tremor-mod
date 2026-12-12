@@ -90,6 +90,70 @@ class PerlinNoiseTest {
         assertTrue(Math.abs(mean) < 0.05, "mean " + mean);
     }
 
+    /**
+     * The noise with the gradients as tables gives exactly what Perlin's reference with its branches on the hash gives
+     * (kept here as it was), all over and on the lattice's planes: every hill, wave and stain built on it stays put.
+     */
+    @Test
+    void sameAsTheReferenceGradients() {
+        Random random = new Random(2026);
+        for (int i = 0; i < 2_000_000; i++) {
+            double x = random.nextDouble() * 1200 - 600, y = random.nextDouble() * 400 - 80, z = random.nextDouble() * 1200 - 600;
+            if (i % 4 == 1) {
+                x = Math.rint(x); // on a lattice plane: a coordinate's part in the cell is 0
+            } else if (i % 4 == 2) {
+                y = Math.rint(y * 16) / 16; // a block's texel, as the shapes look it up
+            }
+            assertEquals(reference(x, y, z), PerlinNoise.noise(x, y, z), 0.0, "at " + x + "," + y + "," + z);
+        }
+    }
+
+    /** PerlinNoise's own permutation table (read, not copied: only the gradients are under test). */
+    private static final int[] P = permutation();
+
+    private static int[] permutation() {
+        try {
+            java.lang.reflect.Field f = PerlinNoise.class.getDeclaredField("P");
+            f.setAccessible(true);
+            return ((int[]) f.get(null)).clone();
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** Perlin's improved noise as PerlinNoise had it before, gradients by branches on the hash. */
+    private static double reference(double x, double y, double z) {
+        double fx = Math.floor(x), fy = Math.floor(y), fz = Math.floor(z);
+        int xi = (int) (long) fx & 255, yi = (int) (long) fy & 255, zi = (int) (long) fz & 255;
+        x -= fx;
+        y -= fy;
+        z -= fz;
+        double u = fade(x), v = fade(y), w = fade(z);
+        int a = P[xi] + yi, aa = P[a] + zi, ab = P[a + 1] + zi;
+        int b = P[xi + 1] + yi, ba = P[b] + zi, bb = P[b + 1] + zi;
+        double raw = lerp(w,
+                lerp(v, lerp(u, grad(P[aa], x, y, z), grad(P[ba], x - 1, y, z)),
+                        lerp(u, grad(P[ab], x, y - 1, z), grad(P[bb], x - 1, y - 1, z))),
+                lerp(v, lerp(u, grad(P[aa + 1], x, y, z - 1), grad(P[ba + 1], x - 1, y, z - 1)),
+                        lerp(u, grad(P[ab + 1], x, y - 1, z - 1), grad(P[bb + 1], x - 1, y - 1, z - 1))));
+        return Math.max(-1.0, Math.min(1.0, raw * (1.0 / 1.0363539)));
+    }
+
+    private static double fade(double t) {
+        return t * t * t * (t * (t * 6 - 15) + 10);
+    }
+
+    private static double lerp(double t, double a, double b) {
+        return a + t * (b - a);
+    }
+
+    private static double grad(int hash, double x, double y, double z) {
+        int h = hash & 15;
+        double u = h < 8 ? x : y;
+        double v = h < 4 ? y : (h == 12 || h == 14 ? x : z);
+        return ((h & 1) == 0 ? u : -u) + ((h & 2) == 0 ? v : -v);
+    }
+
     @Test
     void periodicWith256() {
         assertEquals(PerlinNoise.noise(1.3, 2.7, -4.1), PerlinNoise.noise(1.3 + 256, 2.7 - 256, -4.1 + 512), 1e-9);

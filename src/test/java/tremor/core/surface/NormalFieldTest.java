@@ -76,6 +76,47 @@ class NormalFieldTest {
         assertEquals(Surface.isSurface(g, 0, -1, 0), field.isSurface(0, -1, 0));
     }
 
+    /** The cache keeps what it was given until it is full, then starts over; never more than MOST at once. */
+    @Test
+    void cacheHoldsUpToMostThenStartsOver() {
+        NormalField.Cache<Vec3> cache = new NormalField.Cache<>();
+        Random random = new Random(3);
+        long[] keys = new long[3 * NormalField.MOST];
+        Vec3[] values = new Vec3[keys.length];
+        for (int i = 0; i < keys.length; i++) {
+            // Voxels of one region and far apart, negative too: many share slots in the table.
+            keys[i] = i % 2 == 0 ? NormalField.pack(i % 64 - 32, i / 4096 - 8, i / 64 % 64 - 32)
+                    : NormalField.pack(random.nextInt(60_000_000) - 30_000_000, random.nextInt(384) - 64,
+                    random.nextInt(60_000_000) - 30_000_000);
+            values[i] = new Vec3(i, 0, 0);
+        }
+        int since = 0; // keys put since the cache last started over
+        for (int i = 0; i < keys.length; i++) {
+            if (cache.get(keys[i]) != null) {
+                continue; // a repeat of a key held: not put again (as NormalField never does)
+            }
+            if (cache.size() == NormalField.MOST) {
+                since = i;
+            }
+            cache.put(keys[i], values[i]);
+            assertSame(values[i], cache.get(keys[i]));
+            // Everything put since it last started over is still there (through the table's growth too).
+            for (int j = i % 997 == 0 ? since : Math.max(since, i - 50); j < i; j++) {
+                assertNotEquals(null, cache.get(keys[j]), "lost " + j + " at " + i);
+            }
+            assertEquals(true, cache.size() <= NormalField.MOST);
+            assertEquals(true, cache.capacity() <= 2 * NormalField.MOST && 2 * cache.size() <= cache.capacity());
+        }
+        cache.clear();
+        assertEquals(null, cache.get(keys[0]));
+        // A small pass keeps a small table.
+        NormalField.Cache<Vec3> small = new NormalField.Cache<>();
+        for (int i = 0; i < 100; i++) {
+            small.put(NormalField.pack(i, 0, 0), Vec3.ZERO);
+        }
+        assertEquals(256, small.capacity());
+    }
+
     @Test
     void packedKeysDoNotCollideForNearbyOrNegativeCoordinates() {
         long[] keys = {
