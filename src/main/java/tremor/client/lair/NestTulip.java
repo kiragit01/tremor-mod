@@ -53,9 +53,9 @@ final class NestTulip {
      * On the out-breath the faces of its petals turned to its heart take the heart's red light, up to this much (a block's
      * light level) as its mouth opens wide, the more the more they face it: over the near petals' tips one sees the far
      * ones' inner faces lit in the cave's dark, coming and going with the breath (the lead's offer, the owner: «Да,
-     * покажи»). Off till he says yes (probe nest-glow-on|off).
+     * покажи»). On in the test build so he can judge it in game (his «в игре потом гляну»); probe nest-glow-on|off.
      */
-    static boolean glow;
+    static boolean glow = true;
     private static final double GLOW = 9;
     /** For stills: every tulip's breath held at this point (probe nest-breath-at-b; NaN: as it goes). */
     static double breathHeld = Double.NaN;
