@@ -608,6 +608,11 @@ public final class DepthRenderer {
         // lantern is fixed to the wall outside). Drawn there against the camera's place as it was in the open water,
         // the rope and a lantern hung in the lamp room by the swimmer wherever they went (the owner).
         if (r == null || t < DepthMotion.END || !DepthClient.routeShown() || DepthClient.state().tunnels() >= 0) {
+            if (r == null && firstFor != null) { // the run over: its first shelter's blocks let go
+                firstFor = null;
+                firstAt.clear();
+                firstMeshes.clear();
+            }
             return;
         }
         double show = smooth((t - DepthMotion.END) / ROUTE_FADE);
@@ -818,10 +823,88 @@ public final class DepthRenderer {
         for (int[] c : firstCluster) {
             lantern(ox + c[0] + 0.5, oy + c[1] - c[3] + 1 - fall, oz + c[2] + 0.5, buffers);
         }
-        int[] rope = firstRope;
         VertexConsumer out = buffers.getBuffer(RenderType.cutout());
-        var dispatcher = Minecraft.getInstance().getBlockRenderer();
         com.mojang.blaze3d.vertex.PoseStack pose = new com.mojang.blaze3d.vertex.PoseStack();
+        if (asBefore) { // as before its frame-time pass (DepthFilm.whole): made out of the world anew, straight into the frame
+            firstFor = null;
+            bakeFirst(ox, oy, oz, firstRope, out, pose);
+            return;
+        }
+        if (firstStale(r, ox, oy, oz, fall)) {
+            bakeFirst(ox, oy, oz, firstRope, null, null);
+        }
+        for (int b = 0; b < firstAt.size(); b++) {
+            BlockPos at = firstAt.get(b);
+            pose.pushPose();
+            // A hair larger round its middle, so it lies over the world's own copy instead of fighting it.
+            pose.translate(at.getX() + 0.5 - camX, at.getY() + 0.5 - camY, at.getZ() + 0.5 - camZ);
+            pose.scale(1.004f, 1.004f, 1.004f);
+            pose.translate(-0.5, -0.5, -0.5);
+            firstMeshes.get(b).emit(out, pose.last().pose());
+            pose.popPose();
+        }
+    }
+
+    /**
+     * The first shelter's blocks as last made out of the world ({@link #bakeFirst}): where each lies, and its vertices
+     * as the game's tesselator gave them at the world's light, its own place unmoved; drawn again every frame through
+     * the same sums the tesselator does them by, so the very same vertices. What they rest on: the route and level,
+     * the game tick, and the light data of every section round them. Looking 19³ of the world's blocks over and
+     * tesselating the shell at the world's light every frame was a sixth of the chase's frame (the 2.5.0 review).
+     */
+    private static final List<BlockPos> firstAt = new ArrayList<>();
+    private static final List<VertexList> firstMeshes = new ArrayList<>();
+    private static DepthRoute firstFor;
+    private static ClientLevel firstLevel;
+    private static long firstSeed, firstTick = Long.MIN_VALUE;
+    private static final List<Object> firstLight = new ArrayList<>(), lightNow = new ArrayList<>();
+
+    /**
+     * Whether the first shelter must be made out of the world again: another route or level; a new game tick (a block
+     * of it may have changed: the server's changes come with its ticks, none is drawn more than a tick late); while it
+     * is being eaten, every frame; and whenever the light round it changed (the game makes a section's light data anew
+     * whenever its light changes, so it is told by the data being another), every frame it does.
+     */
+    private static boolean firstStale(DepthRoute r, int ox, int oy, int oz, double fall) {
+        lightNow.clear();
+        var engine = level.getLightEngine();
+        for (int sx = ox - FIRST_REACH - 1 >> 4; sx <= ox + FIRST_REACH + 1 >> 4; sx++) {
+            for (int sy = oy - FIRST_REACH - 1 >> 4; sy <= oy + FIRST_REACH + 1 >> 4; sy++) {
+                for (int sz = oz - FIRST_REACH - 1 >> 4; sz <= oz + FIRST_REACH + 1 >> 4; sz++) {
+                    net.minecraft.core.SectionPos s = net.minecraft.core.SectionPos.of(sx, sy, sz);
+                    lightNow.add(engine.getLayerListener(LightLayer.BLOCK).getDataLayerData(s));
+                    lightNow.add(engine.getLayerListener(LightLayer.SKY).getDataLayerData(s));
+                }
+            }
+        }
+        boolean lit = lightNow.size() == firstLight.size();
+        for (int i = 0; lit && i < lightNow.size(); i++) {
+            lit = lightNow.get(i) == firstLight.get(i);
+        }
+        long seed = DepthClient.state().seed(), tick = level.getGameTime();
+        if (lit && fall <= 0 && firstFor == r && firstLevel == level && firstSeed == seed && firstTick == tick) {
+            return false;
+        }
+        firstFor = r;
+        firstLevel = level;
+        firstSeed = seed;
+        firstTick = tick;
+        firstLight.clear();
+        firstLight.addAll(lightNow);
+        return true;
+    }
+
+    /**
+     * Makes the first shelter out of the world as it is: every block round its origin with a model (but the long chain
+     * below the shell), each tesselated at its place with the world round it, its vertices kept unmoved; or, given
+     * {@code out}, each drawn straight into it at its place from the camera, a hair larger, as it was every frame.
+     */
+    private static void bakeFirst(int ox, int oy, int oz, int[] rope, VertexConsumer out,
+                                  com.mojang.blaze3d.vertex.PoseStack pose) {
+        firstAt.clear();
+        firstMeshes.clear();
+        var dispatcher = Minecraft.getInstance().getBlockRenderer();
+        com.mojang.blaze3d.vertex.PoseStack still = new com.mojang.blaze3d.vertex.PoseStack();
         for (int x = -FIRST_REACH; x <= FIRST_REACH; x++) {
             for (int z = -FIRST_REACH; z <= FIRST_REACH; z++) {
                 for (int y = -FIRST_REACH; y <= FIRST_REACH; y++) {
@@ -833,13 +916,19 @@ public final class DepthRenderer {
                     if (state.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) {
                         continue;
                     }
-                    pose.pushPose();
-                    // A hair larger round its middle, so it lies over the world's own copy instead of fighting it.
-                    pose.translate(pos.getX() + 0.5 - camX, pos.getY() + 0.5 - camY, pos.getZ() + 0.5 - camZ);
-                    pose.scale(1.004f, 1.004f, 1.004f);
-                    pose.translate(-0.5, -0.5, -0.5);
-                    dispatcher.renderBatched(state, pos, level, pose, out, true, FIRST_RANDOM);
-                    pose.popPose();
+                    if (out != null) {
+                        pose.pushPose();
+                        pose.translate(pos.getX() + 0.5 - camX, pos.getY() + 0.5 - camY, pos.getZ() + 0.5 - camZ);
+                        pose.scale(1.004f, 1.004f, 1.004f);
+                        pose.translate(-0.5, -0.5, -0.5);
+                        dispatcher.renderBatched(state, pos, level, pose, out, true, FIRST_RANDOM);
+                        pose.popPose();
+                        continue;
+                    }
+                    VertexList mesh = new VertexList();
+                    dispatcher.renderBatched(state, pos, level, still, mesh, true, FIRST_RANDOM);
+                    firstAt.add(pos.immutable());
+                    firstMeshes.add(mesh);
                 }
             }
         }
