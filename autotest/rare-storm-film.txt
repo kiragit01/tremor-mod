@@ -1,0 +1,100 @@
+# Rare situations, 1 (briefs/rare.md): the film, with the game's sound laid under (recorded and lined up as
+# rare-sounds-film.txt says). The field of that film, the player's eyes (creative, standing).
+# r1_, r2_: the same hunting hill (its look held, its ai off) passes 10 blocks before the player in clear weather and
+# in a thunderstorm: its rustle is quieter in the rain. s_: a calm hill 30 blocks off in the storm; lightning strikes
+# before the player, the hill goes there.
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set 10000
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doWeatherCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 4330.5 250 4150.5
+wait 20
+waitchunks
+cmd fill 4280 226 4090 4390 255 4145 minecraft:air
+cmd fill 4280 226 4146 4390 255 4200 minecraft:air
+cmd fill 4280 214 4090 4390 225 4145 minecraft:stone
+cmd fill 4280 226 4090 4390 230 4145 minecraft:grass_block
+cmd fill 4280 214 4146 4390 225 4200 minecraft:stone
+cmd fill 4280 226 4146 4390 230 4200 minecraft:grass_block
+cmd kill @e[type=!player]
+config summon.enabled false
+config spawn.enabled false
+hud off
+cmd place template minecraft:village/plains/town_centers/plains_meeting_point_1 4325 230 4140
+cmd place template minecraft:village/plains/houses/plains_small_house_1 4308 230 4138
+cmd place template minecraft:village/plains/houses/plains_small_house_3 4310 230 4122
+cmd place template minecraft:village/plains/houses/plains_small_house_2 4343 230 4134 180
+cmd fill 4300 229 4110 4360 245 4160 minecraft:air replace minecraft:jigsaw
+cmd place feature minecraft:oak 4318 231 4108
+cmd place feature minecraft:oak 4340 231 4104
+cmd place feature minecraft:oak 4352 231 4118
+cmd place feature minecraft:patch_grass 4328 231 4125
+cmd place feature minecraft:patch_grass 4330 231 4112
+cmd place feature minecraft:patch_grass 4350 231 4180
+cmd place feature minecraft:patch_grass 4345 231 4168
+cmd kill @e[type=!player]
+sounds on
+
+
+cmd gamerule doFireTick false
+cmd gamemode survival
+cmd gamemode creative
+cmd tp @s 4366.5 231 4176.5 180 12
+
+log --- r1
+cmd tremor spawn 4346 230 4166
+wait 30
+cmd tremor stage hunting
+cmd tremor hold on
+cmd tremor ai off
+wait 20
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 2
+wait 20
+every 1 r1_
+cmd tremor goto 4386 230 4166
+wait 170
+every 0 -
+cmd tremor hold off
+cmd tremor despawn all
+cmd weather thunder
+wait 160
+
+log --- r2
+cmd tremor spawn 4346 230 4166
+wait 30
+cmd tremor stage hunting
+cmd tremor hold on
+cmd tremor ai off
+wait 20
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 2
+wait 20
+every 1 r2_
+cmd tremor goto 4386 230 4166
+wait 170
+every 0 -
+cmd tremor hold off
+cmd tremor despawn all
+
+log --- s: lightning
+cmd tremor spawn 4342 230 4152
+wait 60
+cmd tremor anger 0
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 2
+wait 20
+every 1 s_
+wait 20
+cmd summon minecraft:lightning_bolt 4364.5 231 4160.5
+wait 330
+every 0 -
+cmd tremor info
+cmd tremor despawn all
+cmd weather clear
+sounds off
