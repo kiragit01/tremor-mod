@@ -1,0 +1,198 @@
+# The 2.5.0 review, render (briefs/review25.md): what the mod's main scenes in the overworld cost a frame, before and
+# after the review's changes. Each scene is benched (FPS, frame-time percentiles, the integrated server's whole ticks)
+# and, with -Ptremor_autotest_frames=true, every frame is traced with each of the mod's renderers' own time
+# (tremor-autotest/frames-*.csv, a section a scene by the "trace:" logs). No shots inside the windows. Run alone
+# (mc-client.sh exclusive), on a world made anew every run so every run sees the same ground:
+#   bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=r25-render-world.txt -Ptremor_autotest_timeout=1500
+#     -Ptremor_autotest_frames=true -Ptremor_autotest_world=r25 -Ptremor_autotest_fresh=true
+# Scenes: an empty flat field (the base); a hill crawling across the view 15 blocks off; four hills of a pack held
+# hunting (masses 1, 1, 2, 4, seen from above as pack-bench.txt); an Awakening's zone breathing and its hill
+# swallowing (review-core-perf.txt's A); a hollow at its plug and at its heart (perf-scenes-world.txt's); a world lair
+# (seed 21) at its heart and in its first cave by the nest.
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamemode spectator
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor worldlair clear
+cmd kill @e[type=!player]
+config marks.enabled false
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+config spawn.tremorsAtOnce 64
+config spawn.distanceBetween 0
+config spawn.giveWayDistance 0
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+config client:render.quality HIGH
+render 12
+hud off
+fps 260
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:saturation 99999 0 true
+log --- the flat field
+cmd tp @s 1100.5 270.0 1060.5 0 55
+wait 40
+waitchunks
+cmd forceload add 1020 1020 1180 1180
+wait 60
+waitchunks
+cmd fill 1020 190 1020 1180 199 1180 minecraft:stone
+cmd fill 1020 200 1020 1180 200 1180 minecraft:grass_block
+cmd fill 1020 201 1020 1180 240 1180 minecraft:air
+cmd fill 1020 241 1020 1180 280 1180 minecraft:air
+cmd kill @e[type=minecraft:item]
+cmd gamemode creative
+cmd tp @s 1100.5 201.0 1100.5 180 12
+wait 60
+waitchunks
+log --- trace: empty field
+bench empty 100
+log --- trace: end
+log --- a hill crawling across the view
+cmd tremor spawn 1072 200 1085 add
+cmd execute positioned 1072 201 1085 run tremor ai off
+cmd execute positioned 1072 201 1085 run tremor stage hunting
+cmd execute positioned 1072 201 1085 run tremor hold on
+wait 40
+cmd execute positioned 1072 201 1085 run tremor goto 1135 200 1085
+wait 20
+log --- trace: hill crawling
+bench hill 200
+log --- trace: end
+cmd tremor despawn all
+wait 60
+log --- four hills of a pack
+cmd tremor spawn 1072 200 1100 add
+cmd tremor spawn 1128 200 1100 add
+cmd tremor spawn 1100 200 1082 add
+cmd tremor spawn 1100 200 1118 add
+wait 40
+cmd execute positioned 1100 201 1082 run tremor mass 2
+cmd execute positioned 1100 201 1118 run tremor mass 4
+cmd execute positioned 1072 201 1100 run tremor ai off
+cmd execute positioned 1072 201 1100 run tremor stage hunting
+cmd execute positioned 1072 201 1100 run tremor hold on
+cmd execute positioned 1128 201 1100 run tremor ai off
+cmd execute positioned 1128 201 1100 run tremor stage hunting
+cmd execute positioned 1128 201 1100 run tremor hold on
+cmd execute positioned 1100 201 1082 run tremor ai off
+cmd execute positioned 1100 201 1082 run tremor stage hunting
+cmd execute positioned 1100 201 1082 run tremor hold on
+cmd execute positioned 1100 201 1118 run tremor ai off
+cmd execute positioned 1100 201 1118 run tremor stage hunting
+cmd execute positioned 1100 201 1118 run tremor hold on
+cmd gamemode spectator
+cmd tp @s 1100.5 232 1135.5 180 55
+wait 60
+log --- trace: pack of four
+bench pack 200
+log --- trace: end
+cmd tremor despawn all
+cmd forceload remove 1020 1020 1180 1180
+wait 40
+log --- an Awakening on a flat field
+cmd tp @s 860.5 215.0 270.5 0 25
+wait 40
+waitchunks
+cmd fill 830 188 270 890 193 330 minecraft:stone
+cmd fill 830 194 270 890 199 330 minecraft:dirt
+cmd fill 830 200 270 890 200 330 minecraft:grass_block
+cmd fill 830 201 270 890 289 330 minecraft:air
+cmd kill @e[type=minecraft:item]
+wait 40
+config awakening.buildupSeconds 25
+cmd tp @s 860.5 201.0 300.5 0 30
+cmd gamemode survival
+cmd tremor spawn 860 200 318
+wait 20
+cmd tremor awaken
+wait 100
+view back
+log --- trace: awakening breathing
+bench awakening-zone 200
+log --- trace: end
+wait 205
+log --- trace: awakening swallow
+bench awakening-swallow 80
+log --- trace: end
+wait 100
+waitchunks
+cmd tremor hollow leave
+wait 100
+cmd tremor awaken stop
+cmd tremor despawn all
+view first
+config awakening.buildupSeconds 20
+log --- a hollow with its parts
+cmd gamemode creative
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd tremor belly clear
+cmd tremor hollow events force overgrown plate throat
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events go 1 answer 3
+cmd tremor hollow events face 1 answer
+wait 50
+log --- trace: hollow plug
+bench hollow-plug 160
+log --- trace: end
+cmd tremor hollow tonode
+wait 50
+log --- trace: hollow heart
+bench hollow-heart 160
+log --- trace: end
+cmd tremor hollow leave
+wait 80
+log --- a world lair
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd tp @s 647.5 52 636.5 facing 651.5 54 632.5
+wait 100
+log --- trace: lair heart
+bench lair-heart 200
+log --- trace: end
+cmd tp @s 561.5 73 564.5 facing 558.5 73.9 564.5
+wait 100
+log --- trace: lair nest
+bench lair-nest 200
+log --- trace: end
+screenshot lair_nest
+cmd tp @s 647.5 52 636.5 facing 651.5 54 632.5
+wait 20
+screenshot lair_heart
+cmd forceload remove all
+wait 20
+quit
