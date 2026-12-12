@@ -322,10 +322,10 @@ public final class MainNests {
         Lair lair = WorldLairs.lair(level, live.id);
         long now = level.getGameTime();
         for (Nest nest : live.nests) {
-            if (nest != null && nest.phase == MainNest.HOLD && level.getPlayerByUUID(nest.held) instanceof ServerPlayer p) {
+            if (nest != null && nest.phase == MainNest.HOLD && anywhere(level, nest) instanceof ServerPlayer p) {
                 tremor.awakening.Root.grip(p, false);
             }
-            if (nest != null && nest.phase == MainNest.CLING && level.getPlayerByUUID(nest.held) instanceof ServerPlayer p) {
+            if (nest != null && nest.phase == MainNest.CLING && anywhere(level, nest) instanceof ServerPlayer p) {
                 slowed(p, false);
             }
             if (nest != null && nest.phase != MainNest.REST && lair != null) {
@@ -388,10 +388,10 @@ public final class MainNests {
         nests[c].deafUntil = now + CUT_DEAF;
         for (int k = 0; k < MainNest.STRANDS; k++) {
             Nest nest = nests[c + k];
-            if (nest.phase == MainNest.HOLD && level.getPlayerByUUID(nest.held) instanceof ServerPlayer p) {
+            if (nest.phase == MainNest.HOLD && anywhere(level, nest) instanceof ServerPlayer p) {
                 tremor.awakening.Root.grip(p, false);
             }
-            if (nest.phase == MainNest.CLING && level.getPlayerByUUID(nest.held) instanceof ServerPlayer p) {
+            if (nest.phase == MainNest.CLING && anywhere(level, nest) instanceof ServerPlayer p) {
                 slowed(p, false);
             }
             boolean resting = nest.phase == MainNest.REST;
@@ -1344,6 +1344,9 @@ public final class MainNests {
 
     /** {@code nest} lets go of the one it clung to ({@code player}, null: gone): their pace theirs, the strand drawn back. */
     private static void unclings(ServerLevel level, Lair lair, Nest nest, ServerPlayer player, long now, String status) {
+        if (player == null) {
+            player = anywhere(level, nest);
+        }
         if (player != null) {
             slowed(player, false);
         }
@@ -1515,6 +1518,9 @@ public final class MainNests {
 
     /** {@code nest} lets go of whoever it held (null: gone): it draws back from where it lies. */
     private static void letGo(ServerLevel level, Lair lair, Nest nest, ServerPlayer player, long now) {
+        if (player == null) {
+            player = anywhere(level, nest);
+        }
         if (player != null) {
             tremor.awakening.Root.grip(player, false);
         }
@@ -1527,6 +1533,14 @@ public final class MainNests {
             nest.tip = 0;
         }
         phase(level, lair, nest, MainNest.BACK, now);
+    }
+
+    /**
+     * Whoever {@code nest} holds, wherever they are (null: no one, or gone from the game): one gone to another level, a
+     * strand's catch taken into the trial by the closing, is let go there too, or kept its cut pace or its grip there.
+     */
+    private static ServerPlayer anywhere(ServerLevel level, Nest nest) {
+        return nest.held == null ? null : level.getServer().getPlayerList().getPlayer(nest.held);
     }
 
     // ---- the strikes ----
