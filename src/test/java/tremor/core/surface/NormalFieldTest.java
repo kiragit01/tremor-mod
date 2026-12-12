@@ -100,15 +100,21 @@ class NormalFieldTest {
             }
             cache.put(keys[i], values[i]);
             assertSame(values[i], cache.get(keys[i]));
-            for (int j = Math.max(since, i - 50); j < i; j++) {
-                if (keys[j] != keys[i]) {
-                    assertNotEquals(null, cache.get(keys[j]), "lost " + j + " at " + i);
-                }
+            // Everything put since it last started over is still there (through the table's growth too).
+            for (int j = i % 997 == 0 ? since : Math.max(since, i - 50); j < i; j++) {
+                assertNotEquals(null, cache.get(keys[j]), "lost " + j + " at " + i);
             }
             assertEquals(true, cache.size() <= NormalField.MOST);
+            assertEquals(true, cache.capacity() <= 2 * NormalField.MOST && 2 * cache.size() <= cache.capacity());
         }
         cache.clear();
         assertEquals(null, cache.get(keys[0]));
+        // A small pass keeps a small table.
+        NormalField.Cache<Vec3> small = new NormalField.Cache<>();
+        for (int i = 0; i < 100; i++) {
+            small.put(NormalField.pack(i, 0, 0), Vec3.ZERO);
+        }
+        assertEquals(256, small.capacity());
     }
 
     @Test

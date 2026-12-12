@@ -97,15 +97,17 @@ public final class NormalField {
      * the wasteland, whose zone is scanned anew as the player runs (a flight recording, the 2.5.0 review).
      */
     static final class Cache<V> {
-        private static final int BITS = 16; // twice MOST: the table is never more than half full
-        private static final int MASK = (1 << BITS) - 1;
-        private final long[] keys = new long[1 << BITS];
-        private final Object[] values = new Object[1 << BITS];
+        /** The table's size as a power of two: small at first (a hill's collection is a few hundred voxels), doubled
+         * while it is half full, up to twice {@link #MOST}. */
+        private int bits = 8;
+        private long[] keys = new long[1 << bits];
+        private Object[] values = new Object[1 << bits];
         private int size;
 
         @SuppressWarnings("unchecked")
         V get(long key) {
-            for (int i = slot(key); ; i = i + 1 & MASK) {
+            int mask = values.length - 1;
+            for (int i = slot(key, bits); ; i = i + 1 & mask) {
                 Object v = values[i];
                 if (v == null) {
                     return null;
@@ -120,13 +122,10 @@ public final class NormalField {
         void put(long key, V value) {
             if (size >= MOST) {
                 clear();
+            } else if (2 * size >= values.length) {
+                grow();
             }
-            int i = slot(key);
-            while (values[i] != null) {
-                i = i + 1 & MASK;
-            }
-            keys[i] = key;
-            values[i] = value;
+            place(key, value);
             size++;
         }
 
@@ -141,8 +140,36 @@ public final class NormalField {
             return size;
         }
 
-        private static int slot(long key) {
-            return (int) ((key * 0x9E3779B97F4A7C15L) >>> (64 - BITS));
+        /** The table's length (for the test). */
+        int capacity() {
+            return values.length;
+        }
+
+        private void grow() {
+            long[] oldKeys = keys;
+            Object[] oldValues = values;
+            bits++;
+            keys = new long[1 << bits];
+            values = new Object[1 << bits];
+            for (int j = 0; j < oldValues.length; j++) {
+                if (oldValues[j] != null) {
+                    place(oldKeys[j], oldValues[j]);
+                }
+            }
+        }
+
+        private void place(long key, Object value) {
+            int mask = values.length - 1;
+            int i = slot(key, bits);
+            while (values[i] != null) {
+                i = i + 1 & mask;
+            }
+            keys[i] = key;
+            values[i] = value;
+        }
+
+        private static int slot(long key, int bits) {
+            return (int) ((key * 0x9E3779B97F4A7C15L) >>> (64 - bits));
         }
     }
 }
