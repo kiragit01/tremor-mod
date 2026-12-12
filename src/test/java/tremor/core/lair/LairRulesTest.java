@@ -86,6 +86,15 @@ class LairRulesTest {
     }
 
     @Test
+    void oneTakenOnALivingLairsGroundGrownIsTakenThroughIt() {
+        double grown = LairRules.radius(4, 4, 28);
+        assertTrue(LairRules.onGround(grown + LairRules.GROUND_MORE, grown), "out to its grown stain's spatters");
+        assertFalse(LairRules.onGround(grown + LairRules.GROUND_MORE + 0.5, grown), "a pool of their own past them");
+        assertTrue(LairRules.onGround(30, grown), "a pool's ground is the lair it grows into, not its stain now");
+        assertTrue(LairRules.onGround(LairRules.POOL_RADIUS + LairRules.GROUND_MORE, 2), "a stain set smaller than a pool's");
+    }
+
+    @Test
     void aPoolIsAllBlackAndALairsBlackIsItsHeart() {
         assertEquals(2, LairRules.black(2), 1e-9, "a pool spreading is black to its edge");
         assertEquals(LairRules.POOL_RADIUS, LairRules.black(LairRules.POOL_RADIUS), 1e-9);
