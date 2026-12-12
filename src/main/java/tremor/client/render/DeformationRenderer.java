@@ -735,8 +735,8 @@ public final class DeformationRenderer {
      * A web's strip down a side ({@link #skirt}) reaches this far down it at most (blocks: two texels): its threads over
      * the edge and no farther. Down a side standing far out (a tick's hill out of a wall of the hollow's web) the edge's
      * texels drawn all the way down streaked the whole side (the owner, 2026-12-01: «баг наслоения иногда вот боковых
-     * граней когда выдвигаются ... там баг был из-за лозы на стене»). The oil's stains go all the way down: a black
-     * side, as the stain it comes from (cut short, the hill's sides showed bare rock in lines round every block).
+     * граней когда выдвигаются ... там баг был из-за лозы на стене»). The oil runs down them in ragged runs of
+     * its own ({@link OilRide}).
      */
     public static final float SKIRT_MOST = 2 / 16f;
 

@@ -66,10 +66,10 @@ import tremor.core.shape.SwallowBlots;
  * then, a few a frame: its block gone or covered (the lair closing), its light changed, or oiled stone (a lair made
  * before, or with the dev switch off, {@code tremor.lair.WorldLairs#blots}: such a lair keeps its stone and is not
  * painted at all, which is told by the rock its stone would be). Where the ground breathes or a hill heaves it, a face
- * of its block is drawn on the copy, with ragged runs down the sides the copy bares ({@link OilRide}). The oil follows the world as it changes: the faces of its closing's blocks
- * that show keep their oil once it is over ({@link #closed}), and a block of its rock this player breaks out leaves a
- * hole the oil lies on into, the rim round it laid again with it open ({@link #opened}). Render thread but for the
- * working out.
+ * of its block is drawn on the copy, with ragged runs down the sides the copy bares ({@link OilRide}). The oil follows
+ * the world as it changes: the faces of its closing's blocks that show keep their oil once it is over
+ * ({@link #closed}), and a block of its rock this player breaks out leaves a hole the oil lies on into, the rim round it
+ * laid again with it open ({@link #opened}). Render thread but for the working out.
  */
 public final class LairBlots {
     private static final ResourceLocation OIL = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/oil_still");
