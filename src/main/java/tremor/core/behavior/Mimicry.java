@@ -14,6 +14,11 @@ public final class Mimicry {
     public static final int KEPT = 16;
     /** Played back this much lower than it was heard. */
     public static final float LOWER = 0.75f;
+    /**
+     * It stops this long (ticks) before it plays one back, its rustle dying down (else the rustle of its searching
+     * drowns the sound: seen in game), and stands still this long in all (ticks) unless it hears a player first.
+     */
+    public static final int HUSH = 20, STILL = 60;
 
     private Mimicry() {
     }

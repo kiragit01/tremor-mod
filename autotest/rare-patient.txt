@@ -37,6 +37,8 @@ cmd tremor despawn all
 cmd kill @e[type=!player]
 cmd tick rate 20
 cmd tp @s 4150.5 231 4135.5 180 30
+cmd gamemode survival
+cmd gamemode creative
 cmd tremor spawn 4150 230 4120
 wait 40
 cmd tremor trait patient
@@ -77,6 +79,8 @@ cmd tremor despawn all
 cmd kill @e[type=!player]
 cmd tick rate 20
 cmd tp @s 4150.5 231 4135.5 180 30
+cmd gamemode survival
+cmd gamemode creative
 cmd tremor spawn 4150 230 4120
 wait 40
 cmd tremor trait patient
@@ -105,6 +109,8 @@ cmd tremor despawn all
 cmd kill @e[type=!player]
 cmd tick rate 20
 cmd tp @s 4150.5 231 4135.5 180 30
+cmd gamemode survival
+cmd gamemode creative
 cmd tremor spawn 4150 230 4120
 wait 40
 cmd tremor trait patient

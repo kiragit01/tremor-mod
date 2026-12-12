@@ -308,6 +308,7 @@ final class TremorMind {
     /** {@code player} made a sound at {@code at} that the entity heard. */
     void heardPlayer(UUID player, Vec3 at, long now) {
         heardPlayerAt = now;
+        Mimic.heardPlayer(entity);
         quarry = player;
         perch.heard(player, at, now);
         gnaw.heard(player, at, now);
@@ -701,13 +702,14 @@ final class TremorMind {
                 return;
             }
         }
+        if (entity.trait() == tremor.core.behavior.Trait.MIMIC
+                && Mimic.tick(level, runtime, entity, brain.searching(), now - heardPlayerAt, level.random)) {
+            return; // the mimic stands still to play a sound back: the brain waits
+        }
         boolean manual = entity.targetKind() == TremorEntity.TargetKind.MANUAL;
         boolean idle = !manual && !orders.waiting() && runtime.bodyIdle(entity);
         Decision decision = brain.tick(TremorRuntime.TICK_SECONDS, meter.stage(), entity.crawler().position(), idle,
                 world);
-        if (entity.trait() == tremor.core.behavior.Trait.MIMIC) {
-            Mimic.tick(level, entity, brain.searching(), now - heardPlayerAt, level.random);
-        }
         if (brain.takeGivenUp()) {
             if (entity.parent() != 0) {
                 Police.searchedOut(runtime); // a police that found nothing goes back to its huge one
