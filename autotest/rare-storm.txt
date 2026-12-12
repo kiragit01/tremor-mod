@@ -31,6 +31,7 @@ cmd kill @e[type=!player]
 config summon.enabled false
 config spawn.enabled false
 hud off
+cmd gamemode creative
 cmd weather thunder
 cmd tremor debug hearing on
 

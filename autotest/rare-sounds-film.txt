@@ -4,7 +4,7 @@
 # b_ (from behind the player, survival: a player flying makes no sound in the ground): the bell rung by hand, the calm
 # hill 27 blocks off comes to it.
 # h_ (from behind the player): a goat horn blown, the calm hill 18 blocks off comes to the player.
-# j1_, j2_ (a still camera): a disc put into a jukebox 12 blocks from a calm hill, it comes; the last 6 s of the disc,
+# j1_, j2_ (the player's eyes, creative, standing 8 blocks off: with none but a spectator near a calm tremor sleeps): a disc put into a jukebox 12 blocks from a calm hill, it comes; the last 6 s of the disc,
 # then the jukebox cracks and breaks.
 # Record: TREMOR_AUTOTEST_SOUND=1 ALSOFT_DRIVERS=wave ALSOFT_CONF=<ini with drivers = wave, file = <wav>>
 # bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=rare-sounds-film.txt --no-configuration-cache
@@ -94,12 +94,13 @@ cmd clear @s
 cmd tremor despawn all
 
 log --- j: the jukebox
-cmd gamemode spectator
+cmd gamemode survival
+cmd gamemode creative
 cmd setblock 4345 231 4172 minecraft:jukebox
 cmd tremor spawn 4345 230 4160
 wait 60
 cmd tremor anger 0
-cmd tp @s 4350.5 233 4178 facing 4345.2 230.6 4169.5
+cmd tp @s 4352 231 4177.5 facing 4345.2 231 4169.5
 wait 30
 screenshot probe_j
 cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 2

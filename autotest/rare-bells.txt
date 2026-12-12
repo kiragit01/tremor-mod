@@ -1,5 +1,6 @@
 # Rare situations, 3 (briefs/rare.md): the bells of vanilla's own village squares (the four town centres of a plains
 # village, placed by /place template in a flat field) each rung by redstone with a calm tremor 40 blocks from it.
+# The player flies near in creative (not heard; with only a spectator near a calm tremor sleeps and goes nowhere).
 # Expected: each heard well over the threshold and gone to (OVERLAY: "tremor:bell ... HEARD ... investigates").
 # And a jukebox on wool 10 blocks from a calm tremor: hardly heard (wool is soft to it).
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=rare-bells.txt
@@ -29,6 +30,8 @@ config summon.enabled false
 config spawn.enabled false
 hud off
 cmd tremor debug hearing on
+cmd gamemode creative
+cmd tp @s 4175.5 245 4135.5 135 35
 
 log --- plains_fountain_01
 cmd fill 4140 229 4145 4160 245 4175 minecraft:air
@@ -42,9 +45,6 @@ cmd execute if block 4149 232 4152 minecraft:bell
 cmd setblock 4150 232 4152 minecraft:redstone_block
 wait 60
 cmd tremor info
-cmd tp @s 4162.5 240 4138.5 facing 4150 231 4156
-wait 10
-screenshot plains_fountain_01
 
 log --- plains_meeting_point_1
 cmd fill 4140 229 4145 4160 245 4175 minecraft:air
@@ -58,9 +58,6 @@ cmd execute if block 4148 232 4157 minecraft:bell
 cmd setblock 4149 232 4157 minecraft:redstone_block
 wait 60
 cmd tremor info
-cmd tp @s 4162.5 240 4138.5 facing 4150 231 4156
-wait 10
-screenshot plains_meeting_point_1
 
 log --- plains_meeting_point_2
 cmd fill 4140 229 4145 4160 245 4175 minecraft:air
@@ -74,9 +71,6 @@ cmd execute if block 4150 232 4160 minecraft:bell
 cmd setblock 4151 232 4160 minecraft:redstone_block
 wait 60
 cmd tremor info
-cmd tp @s 4162.5 240 4138.5 facing 4150 231 4156
-wait 10
-screenshot plains_meeting_point_2
 
 log --- plains_meeting_point_3
 cmd fill 4140 229 4145 4160 245 4175 minecraft:air
@@ -98,9 +92,6 @@ cmd execute if block 4150 233 4159 minecraft:bell
 cmd setblock 4151 233 4159 minecraft:redstone_block
 wait 60
 cmd tremor info
-cmd tp @s 4162.5 240 4138.5 facing 4150 231 4156
-wait 10
-screenshot plains_meeting_point_3
 
 log --- a jukebox on wool, 10 blocks from a calm tremor
 cmd fill 4140 229 4145 4160 245 4175 minecraft:air
