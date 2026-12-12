@@ -43,7 +43,9 @@ cmd tremor spawn 4150 230 4120
 wait 40
 cmd tremor trait patient
 cmd tremor anger 70
+cmd gamemode survival
 hold forward 10
+cmd gamemode creative
 cmd tick rate 60
 every 40 a_
 wait 133
@@ -85,7 +87,9 @@ cmd tremor spawn 4150 230 4120
 wait 40
 cmd tremor trait patient
 cmd tremor anger 70
+cmd gamemode survival
 hold forward 10
+cmd gamemode creative
 cmd tick rate 60
 every 20 b_
 wait 133
@@ -115,7 +119,9 @@ cmd tremor spawn 4150 230 4120
 wait 40
 cmd tremor trait patient
 cmd tremor anger 70
+cmd gamemode survival
 hold forward 10
+cmd gamemode creative
 cmd tick rate 60
 every 40 c_
 wait 133

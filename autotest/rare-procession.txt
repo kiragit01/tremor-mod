@@ -1,17 +1,19 @@
 # Rare situations, 6 (briefs/rare.md): the procession, the check and the mock. A flat field 240 blocks across at
-# dusk (time 12300), a lair made with its mouth at 4150 231 4060, the player at 4150 4150 (90 blocks south of it).
-# a (from above, every second): /tremor procession: three to five calm hills rise 64 to 96 blocks from the player
-#   and go in a chain to the mouth, passing the player 24 to 48 blocks off; at the mouth each goes under (the
-#   log: "leaves: its procession came to the lair"); none left at the end.
+# dusk (time 12500), a lair made with its mouth at 4150 231 4060, the player at 4150 4150 (90 blocks south of it).
+# a (from above: the player, creative, on a barrier 55 blocks up west of the way, every 2 s): /tremor procession
+#   4215 4175: three to five calm hills rise there and go in a chain to the mouth; at the mouth each goes under
+#   (the log: "leaves: its procession came to the lair"); none left at the end.
 # e (the player's eye, every second): /tremor procession 4215 4175: the chain rises to the south-east and passes.
-# w: one in their way: the player (creative: heard, never taken) walks to and fro 6 blocks from the mouth as the
-#   chain comes; a hill hears and leaves the chain for the player (the log: "leaves its procession").
+# w: /tremor procession 4215 4175; one in their way: the player walks to and fro across the chain's way 15 blocks
+#   before the mouth (on foot in survival, else creative: heard, never taken) as the chain comes; a hill hears and
+#   leaves the chain for the player (the log: "leaves its procession"). Where a chain rises by itself (no place
+#   given) was seen in run 20261212-145034.
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=rare-procession.txt
 cmd gamerule sendCommandFeedback true
 cmd difficulty normal
 waitchunks
 cmd gamerule commandModificationBlockLimit 2147483647
-cmd time set 12300
+cmd time set 12500
 cmd gamerule doDaylightCycle false
 cmd gamerule doMobSpawning false
 cmd gamerule doWeatherCycle false
@@ -45,12 +47,19 @@ wait 200
 log --- a: a procession, from above
 cmd gamemode survival
 cmd gamemode creative
-cmd tp @s 4150.5 231 4150.5 180 0
+cmd setblock 4110 285 4117 minecraft:barrier
+cmd tp @s 4110.5 286 4117.5 -90 40
 wait 20
-cmd tremor procession
-cmd gamemode spectator
-cmd tp @s 4150.5 330 4110.5 180 90
-every 20 a_
+cmd tremor procession 4215 4175
+every 40 a_
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
 wait 200
 cmd tremor info
 wait 200
@@ -73,6 +82,7 @@ wait 200
 cmd tremor info
 every 0 -
 cmd tremor despawn all
+cmd setblock 4110 285 4117 minecraft:air
 
 log --- e: a procession from the player's eye
 cmd gamemode survival
@@ -99,6 +109,12 @@ wait 200
 cmd tremor info
 wait 200
 cmd tremor info
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
 every 0 -
 cmd tremor despawn all
 
@@ -107,58 +123,160 @@ cmd gamemode survival
 cmd gamemode creative
 cmd tp @s 4150.5 231 4150.5 180 0
 wait 20
-cmd tremor procession
-cmd tp @s 4150.5 231 4067.5 180 20
+cmd tremor procession 4215 4175
+cmd tp @s 4158.5 231 4075.5 -90 10
 cmd gamemode survival
 cmd gamemode creative
 every 20 w_
+cmd gamemode survival
 hold forward 20
 hold back 20
+cmd gamemode creative
 wait 60
+cmd gamemode survival
 hold forward 20
 hold back 20
+cmd gamemode creative
 wait 60
+cmd gamemode survival
 hold forward 20
 hold back 20
+cmd gamemode creative
 wait 60
+cmd gamemode survival
 hold forward 20
 hold back 20
+cmd gamemode creative
 wait 60
+cmd gamemode survival
 hold forward 20
 hold back 20
+cmd gamemode creative
 wait 60
+cmd gamemode survival
 hold forward 20
 hold back 20
+cmd gamemode creative
 wait 60
+cmd gamemode survival
 hold forward 20
 hold back 20
+cmd gamemode creative
 wait 60
+cmd gamemode survival
 hold forward 20
 hold back 20
+cmd gamemode creative
 wait 60
+cmd gamemode survival
 hold forward 20
 hold back 20
+cmd gamemode creative
 wait 60
+cmd gamemode survival
 hold forward 20
 hold back 20
+cmd gamemode creative
 wait 60
+cmd gamemode survival
 hold forward 20
 hold back 20
+cmd gamemode creative
 wait 60
+cmd gamemode survival
 hold forward 20
 hold back 20
+cmd gamemode creative
 wait 60
+cmd gamemode survival
 hold forward 20
 hold back 20
+cmd gamemode creative
 wait 60
+cmd gamemode survival
 hold forward 20
 hold back 20
+cmd gamemode creative
 wait 60
+cmd gamemode survival
 hold forward 20
 hold back 20
+cmd gamemode creative
 wait 60
+cmd gamemode survival
 hold forward 20
 hold back 20
+cmd gamemode creative
+wait 60
+cmd gamemode survival
+hold forward 20
+hold back 20
+cmd gamemode creative
+wait 60
+cmd gamemode survival
+hold forward 20
+hold back 20
+cmd gamemode creative
+wait 60
+cmd gamemode survival
+hold forward 20
+hold back 20
+cmd gamemode creative
+wait 60
+cmd gamemode survival
+hold forward 20
+hold back 20
+cmd gamemode creative
+wait 60
+cmd gamemode survival
+hold forward 20
+hold back 20
+cmd gamemode creative
+wait 60
+cmd gamemode survival
+hold forward 20
+hold back 20
+cmd gamemode creative
+wait 60
+cmd gamemode survival
+hold forward 20
+hold back 20
+cmd gamemode creative
+wait 60
+cmd gamemode survival
+hold forward 20
+hold back 20
+cmd gamemode creative
+wait 60
+cmd gamemode survival
+hold forward 20
+hold back 20
+cmd gamemode creative
+wait 60
+cmd gamemode survival
+hold forward 20
+hold back 20
+cmd gamemode creative
+wait 60
+cmd gamemode survival
+hold forward 20
+hold back 20
+cmd gamemode creative
+wait 60
+cmd gamemode survival
+hold forward 20
+hold back 20
+cmd gamemode creative
+wait 60
+cmd gamemode survival
+hold forward 20
+hold back 20
+cmd gamemode creative
+wait 60
+cmd gamemode survival
+hold forward 20
+hold back 20
+cmd gamemode creative
 wait 60
 cmd tremor info
 every 0 -

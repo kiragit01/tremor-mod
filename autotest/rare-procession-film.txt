@@ -1,5 +1,5 @@
 # Rare situations, 6: the procession, the film, with the game's sound laid under (recorded and lined up as
-# rare-sounds-film.txt says). The field of rare-procession.txt at dusk (time 12300), a lair's mouth 90 blocks
+# rare-sounds-film.txt says). The field of rare-procession.txt at dusk (time 12500), a lair's mouth 90 blocks
 # north of the player. p_ (the player's eye, creative, standing, every second tick: 10 frames a second of the
 # real time), looking east-north-east: /tremor procession 4215 4175: the chain rises 70 blocks off to the south-east
 # and crosses the field before the player, some 44 blocks off at the nearest, to the lair.
@@ -7,7 +7,7 @@ cmd gamerule sendCommandFeedback true
 cmd difficulty normal
 waitchunks
 cmd gamerule commandModificationBlockLimit 2147483647
-cmd time set 12300
+cmd time set 12500
 cmd gamerule doDaylightCycle false
 cmd gamerule doMobSpawning false
 cmd gamerule doWeatherCycle false
@@ -49,7 +49,7 @@ cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 2
 wait 20
 every 2 p_
 cmd tremor procession 4215 4175
-wait 1800
+wait 2400
 every 0 -
 cmd tremor info
 cmd tremor despawn all

@@ -6,7 +6,7 @@ cmd gamerule sendCommandFeedback true
 cmd difficulty normal
 waitchunks
 cmd gamerule commandModificationBlockLimit 2147483647
-cmd time set 12300
+cmd time set 12500
 cmd gamerule doDaylightCycle false
 cmd gamerule doMobSpawning false
 cmd gamerule doWeatherCycle false

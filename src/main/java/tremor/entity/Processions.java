@@ -157,7 +157,7 @@ public final class Processions {
                             + "mouth is at %d %d %d (%.0f blocks), passing %s %.0f blocks off", risen, places.get(0).getX(),
                     places.get(0).getZ(), mouth.getX(), mouth.getY(), mouth.getZ(), back,
                     player.getName().getString(), Procession.passes(px, pz, sx, sz, mx, mz));
-            Tremor.LOGGER.info("At dusk {}", what);
+            Tremor.LOGGER.info("In {}, {}", level.dimension().location(), what);
             return what;
         }
         return null;
