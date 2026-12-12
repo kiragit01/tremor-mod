@@ -236,7 +236,7 @@ final class LairHints {
                 hit[0] += modifier.amount();
             }
         });
-        s.strikes = (int) Math.ceil(nest.heartMost / hit[0]);
+        s.strikes = (int) Math.ceil(nest.heartMost(now) / hit[0]);
         s.done = 1 - nest.heartShare(now);
     }
 

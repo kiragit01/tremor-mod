@@ -137,6 +137,9 @@ public final class MainNests {
         double heart = Double.NaN;
         long heartStruck = Long.MIN_VALUE;
         float heartTold = Float.NaN;
+        /** Kept on its nest's first alone: its heart's life as last told, and when ({@link #drifted}). */
+        double lifeTold;
+        long heartToldAt;
         /**
          * Kept on its nest's first alone: its tulip's snakes ({@link tremor.core.lair.NestSnake}): when it opened (its
          * snakes rise from then; Long.MIN_VALUE: shut), each snake's strikes taken, when its strike began, at whom, where
@@ -486,7 +489,9 @@ public final class MainNests {
             boolean open = open(nests, c, now);
             double heals = open || ajar(nests, c) || first.heart >= most ? 0 : tremor.core.lair.NestHeart.heals(anger);
             first.heart = Math.min(most, first.heart + heals);
-            boolean told = (float) heals != first.heartTold;
+            // Told when it starts or stops healing, or once its clients' reckoning from the last word is off its own by
+            // more than can be seen: its healing slows as its anger falls (told every tick of that half minute after a fight).
+            boolean told = Float.isNaN(first.heartTold) || (heals == 0) != (first.heartTold == 0) || drifted(first, most, now);
             double was = breath(first, now - 1), is = breath(first, now);
             if (was < 0.5 && is >= 0.5 || is < was) { // for the scripts' timing: the turns of its breath
                 WorldLairs.status(level, "worldlair: NEST " + (first.cave + 1) + (is < was ? " BREATHES IN" : " BREATHES OUT"));
@@ -961,11 +966,26 @@ public final class MainNests {
         return true;
     }
 
+    /** How far (a share of its whole life) its clients' reckoning of a healing heart may be off before they are told again. */
+    private static final double HEART_DRIFT = 0.0025;
+
+    /**
+     * Whether the life its clients reckon {@code first}'s heart has now (healing as last told since then, up to its whole
+     * life {@code most}, which they work out from its anger as it falls, {@link tremor.core.lair.NestHeart#share}) is off
+     * its own by more than {@link #HEART_DRIFT}.
+     */
+    private static boolean drifted(Nest first, double most, long now) {
+        double theirs = tremor.core.lair.NestHeart.share(first.lifeTold, first.heartTold, now - first.heartToldAt, most);
+        return Math.abs(theirs - first.heart / Math.max(1, most)) > HEART_DRIFT;
+    }
+
     /** What the clients near {@code lair} are told of the heart of {@code first}'s nest now, healing {@code heals} a tick. */
     private static void tellHeart(ServerLevel level, Lair lair, Nest first, double heals, long now) {
         first.heartTold = (float) heals;
         first.breathTold = first.angerAt;
         double most = tremor.core.lair.NestHeart.most(anger(first, now));
+        first.lifeTold = Double.isNaN(first.heart) ? most : first.heart;
+        first.heartToldAt = now;
         tremor.network.TremorNestHeartPayload told = new tremor.network.TremorNestHeartPayload(-1_000_000 - lair.id,
                 first.cave, (float) (Double.isNaN(first.heart) ? most : first.heart), (float) most, (float) heals, now,
                 first.heartStruck, first.opened, first.snakeHits, first.snakeAt.clone(), first.snakeAim.clone(),

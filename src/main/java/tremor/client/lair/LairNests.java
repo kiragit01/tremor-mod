@@ -74,7 +74,7 @@ public final class LairNests {
         /** Its nest's tulip as this client has it (its first strand's alone). */
         NestTulip.State tulip;
         /** Its nest's heart as last told (its first strand's alone): its life of its whole at {@code heartAt}, healing so much a tick from then; when it was last struck. */
-        double heart = Double.NaN, heartMost = tremor.core.lair.NestHeart.LIFE, heartHeals;
+        double heart = Double.NaN, heartHeals;
         long heartAt, heartStruck = Long.MIN_VALUE;
         /**
          * Its tulip's snakes as last told ({@link NestSnakes}; its first strand's alone): when it opened (Long.MIN_VALUE:
@@ -108,7 +108,12 @@ public final class LairNests {
 
         /** How much of its whole life its heart has now (1: whole). */
         double heartShare(double now) {
-            return Double.isNaN(heart) ? 1 : Math.max(0, Math.min(heartMost, heart + heartHeals * Math.max(0, now - heartAt))) / heartMost;
+            return Double.isNaN(heart) ? 1 : tremor.core.lair.NestHeart.share(heart, heartHeals, now - heartAt, heartMost(now));
+        }
+
+        /** Its heart's whole life now, from its anger as that falls (told only now and then while it heals). */
+        double heartMost(double now) {
+            return Math.max(1, tremor.core.lair.NestHeart.most(MainNest.anger(anger, angerAt, now)));
         }
         /** The part cut off it last, dying from {@code cut} out to {@code cutEnd} from {@code cutAt}. */
         Strand dying;
@@ -415,7 +420,6 @@ public final class LairNests {
             return;
         }
         first.heart = p.life();
-        first.heartMost = Math.max(1, p.most());
         first.heartHeals = p.heals();
         first.heartAt = p.at();
         first.heartStruck = p.struck();
