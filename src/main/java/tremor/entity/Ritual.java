@@ -857,6 +857,26 @@ public final class Ritual {
         tremor.command.ScriptStatus.bar(player, text);
     }
 
+    /**
+     * The server stops, before the level is saved (a quit in single player): every ritual ends as when its player is
+     * gone, its multitude going down, and every giving still waiting lets go of what it holds. Nothing of a ritual
+     * outlives the server, but what it held was saved held: each of the multitude with its brain off and at the
+     * ritual's rush, and stood where the save found it for good once the world was opened again (ritual-relog-*.txt).
+     */
+    public static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
+        for (Waiting waiting : WAITING.values()) {
+            for (TremorRuntime held : waiting.held()) {
+                if (held.entity() != null) {
+                    held.setAi(true);
+                }
+            }
+        }
+        WAITING.clear();
+        for (State state : List.copyOf(RITUALS.values())) {
+            end(state.level, state, "the server stops", true);
+        }
+    }
+
     public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
         RITUALS.clear();
         WAITING.clear();

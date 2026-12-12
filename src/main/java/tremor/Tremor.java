@@ -101,6 +101,8 @@ public final class Tremor {
         game.addListener(tremor.entity.Frenzy::onServerStopped);
         game.addListener(tremor.entity.Ritual::onLevelTick);
         game.addListener(tremor.entity.Ritual::onServerStopped);
+        // Highest priority: the multitude is let go before the Awakenings' mud goes back and TremorManager drops its runtimes.
+        game.addListener(EventPriority.HIGHEST, ServerStoppingEvent.class, tremor.entity.Ritual::onServerStopping);
         game.addListener(tremor.entity.StalactiteCrawlers::onLevelTick);
         game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, tremor.entity.StalactiteCrawlers::onBlockBreak); // a cancel wins
         game.addListener(tremor.entity.StalactiteCrawlers::onServerStopped);
