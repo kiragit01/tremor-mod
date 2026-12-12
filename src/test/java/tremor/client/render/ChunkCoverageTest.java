@@ -1,5 +1,6 @@
 package tremor.client.render;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -89,5 +90,24 @@ class ChunkCoverageTest {
         load(1, 1);
         ChunkCoverage after = cover(0, 0, 31, 31);
         assertTrue(after.gainedSince(before), "as many chunks, but terrain the scan never saw arrived");
+    }
+
+    @Test
+    void theArrivedChunksAreListedAlsoAtNegativeCoordinates() {
+        load(0, 0);
+        load(-2, 1);
+        ChunkCoverage before = cover(-40, -40, 40, 40);
+        load(-2, -3);
+        load(2, 2);
+        load(1, 0);
+        unload(0, 0);
+        load(9, 9); // outside the box
+        long[] gained = cover(-40, -40, 40, 40).gained(before, false);
+        java.util.Arrays.sort(gained);
+        long[] want = {key(-2, -3), key(1, 0), key(2, 2)};
+        java.util.Arrays.sort(want);
+        assertArrayEquals(want, gained);
+        assertEquals(1, cover(-40, -40, 40, 40).gained(before, true).length, "one is enough to know some arrived");
+        assertEquals(4, cover(-40, -40, 40, 40).gained(null, false).length, "over nothing known, every loaded one");
     }
 }

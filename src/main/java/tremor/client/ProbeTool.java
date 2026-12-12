@@ -334,6 +334,10 @@ public final class ProbeTool {
             case "copies-pack-ground", "copies-pack-creatures" -> { // the copies under a pack drawn as the ground was
                 return tremor.client.render.DeformationRenderer.copiesUnderPack(what.endsWith("creatures"));
             }
+            case "strips-on", "strips-off", "strips-check-on", "strips-check-off", "strips-rescan", "strips-status",
+                 "strips-log-on", "strips-log-off" -> {
+                return tremor.client.render.DeformationRenderer.strips(what.substring("strips-".length()));
+            }
             case "peaceful-on", "peaceful-off" -> { // the peaceful rule, off in autotests (TremorSwitch.keptOnPeaceful)
                 tremor.TremorSwitch.keptOnPeaceful = what.endsWith("off");
                 return "probe: the peaceful rule " + (what.endsWith("on") ? "on" : "off");
