@@ -1,7 +1,7 @@
 # Rare situations, 2 (briefs/rare.md): animals sense it first. The field of rare-sounds.txt (grass 5 deep on stone).
-# a_ (from above, every second): 60 animals (20 cows, 15 sheep, 15 pigs, 10 chickens) about the middle; a tremor 45
-# blocks south of them is made to hunt by the player's steps, then the player goes quiet (spectator, high up). For two
-# minutes: do they run from it, does it go after them, for how long (/tremor info every 10 s, how many of each are
+# a_ (from above, every second): 60 animals (20 cows, 15 sheep, 15 pigs, 10 chickens) about the middle; a tremor 20
+# blocks north of the nearest is made to hunt by the player's steps, then the player goes quiet (flying high up in
+# creative). For two minutes: do they run from it, does it go after them, for how long (/tremor info every 10 s, how many of each are
 # left at the end). The server's cost: the "Herds:" lines of the log (every 30 s).
 # b_ (from above): a herd of 15 cows in a row between a hunting tremor (25 blocks south of them) and the player (30
 # blocks north of them, walking to and fro: heard): the cows run from it, north, toward the player; what it does.
@@ -94,15 +94,16 @@ cmd summon minecraft:chicken 4156.3 231 4143.9 {Tags:["herd"]}
 cmd summon minecraft:chicken 4164.4 231 4170.1 {Tags:["herd"]}
 cmd summon minecraft:chicken 4163.5 231 4170.7 {Tags:["herd"]}
 wait 100
-cmd tremor spawn 4150 230 4115
+cmd tremor spawn 4150 230 4122
 wait 60
 cmd gamemode survival
 cmd effect give @s minecraft:resistance infinite 255 true
-cmd tp @s 4150.5 231 4105.5 0 0
+cmd tp @s 4150.5 231 4112.5 0 0
 cmd tremor anger 70
 hold forward 10
 cmd gamemode spectator
-cmd tp @s 4150.5 290 4140.5 0 90
+cmd gamemode creative
+cmd tp @s 4150.5 280 4150.5 0 90
 cmd tremor info
 every 20 a_
 wait 200

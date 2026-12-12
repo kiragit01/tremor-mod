@@ -1,9 +1,9 @@
 # Rare situations, 1 (briefs/rare.md): the thunderstorm. The field of rare-sounds.txt (grass 5 deep on stone), a
 # thunderstorm, fire off. The hearing debug view on (OVERLAY lines), /tremor info for where it is.
 # s_ (from above): a calm tremor; lightning strikes 50 blocks from it: heard (lightning_strike), it goes there.
-# d_ (from above): a tremor hunting (held), the player walking 12 blocks from it (survival, resistance): heard; then
-# lightning 30 blocks off, the player walks on at once for a second: no step of it heard (no OVERLAY "step" lines
-# between "strike" and "walk again"); 2 s after the strike the player walks again: heard.
+# d: a tremor hunting (held, its ai off: it stands), the player running 12 blocks from it (survival, resistance): heard;
+# then lightning 33 blocks off, the player runs at once: no step of it heard (no OVERLAY "step" lines between "strike"
+# and "walk again"); 4 s after the strike the player runs again: heard.
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=rare-storm.txt
 cmd gamerule sendCommandFeedback true
 cmd difficulty normal
@@ -48,30 +48,31 @@ cmd tremor info
 every 0 -
 cmd tremor despawn all
 
-log --- d: a hunting tremor 12 blocks from the player; lightning 30 blocks off drowns the player's steps for 2 s
-cmd tremor spawn 4150 230 4140
-wait 60
-cmd tremor stage hunting
-cmd tremor hold on
-cmd tremor goto 4150 230 4140
+log --- d: a hunting tremor some 12 blocks from the player; lightning drowns the player's steps for 2 s
 cmd gamemode survival
 cmd effect give @s minecraft:resistance infinite 255 true
 cmd tp @s 4140.5 231 4152.5 -90 0
-wait 20
+wait 40
+cmd tremor spawn 4150 230 4140
+wait 40
+cmd tremor stage hunting
+cmd tremor hold on
+cmd tremor ai off
 log walk (heard)
-hold forward 12
+hold forward+sprint 14
 wait 30
 cmd tp @s 4140.5 231 4152.5 -90 0
-wait 20
+wait 60
 log strike
-cmd summon minecraft:lightning_bolt 4170.5 231 4125.5
-wait 2
+cmd summon minecraft:lightning_bolt 4170.5 231 4165.5
+wait 4
 log walk at once (drowned)
-hold forward 20
+hold forward+sprint 14
 wait 60
 cmd tp @s 4140.5 231 4152.5 -90 0
+wait 20
 log walk again (heard)
-hold forward 12
+hold forward+sprint 14
 wait 20
 cmd gamemode spectator
 cmd tremor hold off
