@@ -40,7 +40,8 @@ wait 50
 cmd tremor anger 0
 cmd execute if block 4149 232 4152 minecraft:bell
 cmd setblock 4150 232 4152 minecraft:redstone_block
-wait 20
+wait 60
+cmd tremor info
 cmd tp @s 4162.5 240 4138.5 facing 4150 231 4156
 wait 10
 screenshot plains_fountain_01
@@ -55,7 +56,8 @@ wait 50
 cmd tremor anger 0
 cmd execute if block 4148 232 4157 minecraft:bell
 cmd setblock 4149 232 4157 minecraft:redstone_block
-wait 20
+wait 60
+cmd tremor info
 cmd tp @s 4162.5 240 4138.5 facing 4150 231 4156
 wait 10
 screenshot plains_meeting_point_1
@@ -70,7 +72,8 @@ wait 50
 cmd tremor anger 0
 cmd execute if block 4150 232 4160 minecraft:bell
 cmd setblock 4151 232 4160 minecraft:redstone_block
-wait 20
+wait 60
+cmd tremor info
 cmd tp @s 4162.5 240 4138.5 facing 4150 231 4156
 wait 10
 screenshot plains_meeting_point_2
@@ -85,14 +88,16 @@ wait 50
 cmd tremor anger 0
 cmd execute if block 4150 233 4151 minecraft:bell
 cmd setblock 4151 233 4151 minecraft:redstone_block
-wait 20
+wait 60
+cmd tremor info
 cmd tremor despawn all
 cmd tremor spawn 4150 230 4119
 wait 50
 cmd tremor anger 0
 cmd execute if block 4150 233 4159 minecraft:bell
 cmd setblock 4151 233 4159 minecraft:redstone_block
-wait 20
+wait 60
+cmd tremor info
 cmd tp @s 4162.5 240 4138.5 facing 4150 231 4156
 wait 10
 screenshot plains_meeting_point_3

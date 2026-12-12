@@ -1,5 +1,7 @@
 package tremor.entity;
 
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -33,11 +35,16 @@ import tremor.core.behavior.Stage;
  */
 public final class Herds {
     /** How often (ticks) the animals near the tremors are looked at. */
-    static final int EVERY = 10;
+    static final int EVERY = 5;
     /** Their pace running (of their own walking pace, as vanilla's panic: a cow 2, a pig or a sheep 1.25). */
     static final double SPEED = 1.6;
     /** How far (blocks) and how high a way away they look for. */
     private static final int AWAY = 16, AWAY_HIGH = 7;
+    /**
+     * At most this many are sent on their way in one look, the nearest first: each finds a path, and forty at once held
+     * the server up for 45 ms; so the herd starts raggedly, from its near side on.
+     */
+    private static final int TURNS = 6;
     /** The server's cost is logged this often (ticks) while any animal is near a tremor that hunts. */
     private static final int LOG_TICKS = 600;
 
@@ -55,7 +62,7 @@ public final class Herds {
         }
         long start = System.nanoTime();
         long now = level.getGameTime();
-        int near = 0;
+        int near = 0, turned = 0;
         Int2LongOpenHashMap ran = null;
         for (TremorRuntime runtime : TremorManager.runtimes(level)) {
             TremorEntity entity = runtime.entity();
@@ -69,17 +76,24 @@ public final class Herds {
             if (ran == null) {
                 ran = RAN.computeIfAbsent(level, l -> new Int2LongOpenHashMap());
             }
-            for (Animal animal : level.getEntitiesOfClass(Animal.class, box, Herds::free)) {
-                near++;
-                double distance = animal.position().distanceTo(at);
+            List<Animal> animals = level.getEntitiesOfClass(Animal.class, box, Herds::free);
+            animals.sort(Comparator.comparingDouble(a -> a.distanceToSqr(at)));
+            near += animals.size();
+            for (Animal animal : animals) {
+                if (turned >= TURNS) {
+                    break; // the rest at the next look: the nearest first, not all in one tick
+                }
                 long since = ran.containsKey(animal.getId()) ? now - ran.get(animal.getId()) : Long.MAX_VALUE;
-                if (Herd.flees(distance, since)) {
+                if (Herd.flees(Math.sqrt(animal.distanceToSqr(at)), since)) {
                     ran.put(animal.getId(), now);
                     runs++;
-                    run(animal, at);
-                } else if (Herd.running(since) && !away(animal, at)) {
-                    run(animal, at); // its own mind turned it (grazing, strolling): away again
+                } else if (!Herd.running(since) || (now / EVERY + animal.getId()) % 4 != 0 || away(animal, at)) {
+                    // Settled, or on its way. Else its own mind turned it (grazing, strolling) or it stands in a pen:
+                    // away again, each once in four looks, so that those in a pen do not hold up the rest.
+                    continue;
                 }
+                turned++;
+                run(animal, at);
             }
             for (Bat bat : level.getEntitiesOfClass(Bat.class, box, Bat::isResting)) {
                 if (bat.position().distanceTo(at) <= Herd.SENSE) {

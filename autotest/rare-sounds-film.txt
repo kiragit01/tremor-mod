@@ -1,9 +1,10 @@
 # Rare situations, 3 (briefs/rare.md): the film, with the game's sound laid under. A village square (vanilla's
 # template) with three houses on a flat field, late afternoon. A frame every tick at the real rate; a note-block pling
 # 1 s before each take lines the recording up with the report (sounds on: its SOUND line).
-# b_ (the player's eyes, creative): the bell rung by hand, the calm hill 28 blocks off comes to it.
-# h_ (from behind the player): a goat horn blown, the calm hill 24 blocks off comes to the player.
-# j1_, j2_ (a still camera): a disc put into a jukebox 14 blocks from a calm hill, it comes; the last 6 s of the disc,
+# b_ (from behind the player, survival: a player flying makes no sound in the ground): the bell rung by hand, the calm
+# hill 27 blocks off comes to it.
+# h_ (from behind the player): a goat horn blown, the calm hill 18 blocks off comes to the player.
+# j1_, j2_ (a still camera): a disc put into a jukebox 12 blocks from a calm hill, it comes; the last 6 s of the disc,
 # then the jukebox cracks and breaks.
 # Record: TREMOR_AUTOTEST_SOUND=1 ALSOFT_DRIVERS=wave ALSOFT_CONF=<ini with drivers = wave, file = <wav>>
 # bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=rare-sounds-film.txt --no-configuration-cache
@@ -42,21 +43,21 @@ cmd place feature minecraft:oak 4340 231 4104
 cmd place feature minecraft:oak 4352 231 4118
 cmd place feature minecraft:patch_grass 4328 231 4125
 cmd place feature minecraft:patch_grass 4330 231 4112
-cmd place feature minecraft:patch_grass 4336 231 4176
 cmd place feature minecraft:patch_grass 4350 231 4180
 cmd place feature minecraft:patch_grass 4345 231 4168
 cmd kill @e[type=!player]
 sounds on
-cmd gamerule sendCommandFeedback false
 
 log --- b: the bell rung by hand
-cmd tremor spawn 4328 230 4119
+cmd tremor spawn 4321 230 4121
 wait 60
 cmd tremor anger 0
-cmd gamemode creative
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 255 true
 cmd tp @s 4328.5 231 4150.5 180 10
 wait 20
 lookat 4328.5 232.4 4147.7
+view back 9
 wait 10
 screenshot probe_b
 cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 2
@@ -65,10 +66,8 @@ every 1 b_
 wait 20
 hold use 2
 wait 10
-look 180 8
-wait 60
-hold use 2
-wait 290
+look 180 24
+wait 330
 every 0 -
 cmd tremor info
 cmd tremor despawn all
@@ -78,8 +77,8 @@ cmd tremor spawn 4336 230 4156
 wait 60
 cmd tremor anger 0
 cmd item replace entity @s weapon.mainhand with minecraft:goat_horn[minecraft:instrument="minecraft:ponder_goat_horn"]
-cmd tp @s 4336.5 231 4180.5 180 12
-view back 6
+cmd tp @s 4336.5 231 4174.5 180 20
+view back 7
 wait 20
 screenshot probe_h
 cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 2
@@ -97,10 +96,10 @@ cmd tremor despawn all
 log --- j: the jukebox
 cmd gamemode spectator
 cmd setblock 4345 231 4172 minecraft:jukebox
-cmd tremor spawn 4345 230 4158
+cmd tremor spawn 4345 230 4160
 wait 60
 cmd tremor anger 0
-cmd tp @s 4353.5 233.2 4178.5 facing 4345.5 231 4168.5
+cmd tp @s 4350.5 233 4178 facing 4345.2 230.6 4169.5
 wait 30
 screenshot probe_j
 cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 2

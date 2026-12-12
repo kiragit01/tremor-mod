@@ -132,8 +132,8 @@ record Contact(Vec3 point, double footing, String note, boolean rustling) {
     /**
      * A bell, a note block or a jukebox sounded at {@code pos}: into what it stands on, or the ground under a bell
      * hung, the first block with a collision shape at most {@value #SOUNDING_DEPTH} below it, with that block's
-     * conductivity (a jukebox on wool is hardly heard); else its own voxel. It enters up to 2 blocks deeper where those
-     * are solid too: a village's bell stands on the rim of its well, a block over the ground, and the way from there
+     * conductivity (a jukebox on wool is hardly heard); else its own voxel. A block that stands out of the ground hands
+     * it on to the one under it, at most 2 down: a village's bell stands on the rim of its well, and the way from there
      * ran through the air (a bell 40 blocks off came to 0.04, under the threshold).
      */
     static Contact ofSounding(LevelVoxelView view, net.minecraft.world.phys.Vec3 pos) {
@@ -146,10 +146,20 @@ record Contact(Vec3 point, double footing, String note, boolean rustling) {
             under = voxel;
         }
         BlockPos at = under;
-        for (int i = 0; i < 2 && at != voxel && solid(view, at.below()); i++) {
+        for (int i = 0; i < 2 && at != voxel && proud(view, at) && solid(view, at.below()); i++) {
             at = at.below();
         }
         return new Contact(center(at), view.conductivity(under.getX(), under.getY(), under.getZ()), null);
+    }
+
+    /** Whether the block at {@code pos} stands out of the ground: open on a side. */
+    private static boolean proud(LevelVoxelView view, BlockPos pos) {
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            if (!solid(view, pos.relative(side))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean solid(LevelVoxelView view, BlockPos pos) {
