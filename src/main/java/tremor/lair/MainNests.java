@@ -862,6 +862,11 @@ public final class MainNests {
         level.playSound(null, mx, my + 0.6, mz, tremor.sound.TremorSounds.THUMP.get(), SoundSource.HOSTILE, 0.6F, 1.1F);
         Tremor.LOGGER.info("Lair #{}: {} strikes the petals of cave {}'s main nest", lair.id, player.getGameProfile().getName(), cave + 1);
         WorldLairs.status(level, "worldlair: NEST PETAL STRUCK");
+        if (live.phase != WorldLairs.Phase.ASLEEP && !closing(live)) {
+            // Its strands stir only while its lair sleeps or closes, as it hears only then ({@link #tick}): one sent in a
+            // raid lay still on every client through it and leapt to where the server had it once the closing began.
+            return;
+        }
         send(level, lair, live, nests, c, new tremor.core.math.Vec3(player.getX(), player.getY(), player.getZ()), 2, now,
                 "a blow on its petals");
     }
