@@ -27,12 +27,12 @@ public final class OilRide {
     /** The oil's texture is taken this far inside its sprite's edges (a sixteenth of a texel). */
     private static final float INSET = 1 / 256f;
     /**
-     * A point {@code d} blocks off is drawn {@code d / PULL} of the way nearer to the camera: four steps of the depth
-     * buffer (24 bits, the game's near plane), the bias the copies are drawn with ({@link DeformationRenderer}). On the
-     * line to the eye it stays on the same pixel. Without it the oil's own lift lost to the copy it lies on: gone from
-     * it a few blocks off, or fighting it in stripes.
+     * A point {@code d} blocks off is drawn {@code d / PULL} of the way nearer to the camera: twelve steps of the depth
+     * buffer (24 bits, the game's near plane), well over the bias the copies are drawn with ({@link DeformationRenderer}:
+     * four units, how many steps a unit is being the video card's own affair; at four steps the oil on a copy some 12
+     * blocks off was lost). On the line to the eye it stays on the same pixel.
      */
-    private static final double PULL = 209715;
+    private static final double PULL = 69905;
     private static final int[] LENGTHS = new int[16];
     private static final float[] AT = new float[24], UV = new float[16];
 
