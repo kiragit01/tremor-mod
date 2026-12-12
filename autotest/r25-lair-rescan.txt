@@ -67,12 +67,13 @@ cmd summon minecraft:tnt 697.5 101 676.5 {fuse:1}
 wait 6
 screenshot r4_blown
 cmd kill @e[type=item]
-log --- the player's own break (creative: at once, the client's own guess before the server's word)
-cmd gamemode creative
+log --- the player's own break (by hand: the client's own guess the moment it breaks, before the server's word)
+cmd gamemode survival
 cmd tp @s 690.5 101 672.5 facing 690.5 99.4 675.5
 wait 10
-hold attack 1
-wait 3
+hold attack 30
+cmd kill @e[type=item]
+wait 2
 screenshot r5_own
 log --- a hill's copies over it
 cmd gamemode spectator
