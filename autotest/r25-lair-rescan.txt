@@ -87,8 +87,14 @@ screenshot r6_hill
 cmd tremor despawn all
 wait 60
 screenshot r7_hill_gone
-log --- nothing changing: no looks again (the game log counts them)
+log --- nothing changing: no looks again (the frame trace counts them)
 wait 100
+log --- away past the view (the client lets its chunks go, its painter keeps it: 290 < 316 blocks) and back
+cmd tp @s 690.5 108 400.5
+wait 100
+cmd tp @s 690.5 108 662.5 facing 690.5 99 678.5
+wait 60
+screenshot r8_back
 cmd tremor lair clear
 cmd forceload remove all
 wait 20
