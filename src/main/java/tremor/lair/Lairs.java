@@ -415,7 +415,18 @@ public final class Lairs {
 
     // ---- the tick ----
 
+    /** This part of the server's ticks since last asked ({@code /tremor worldlair cost}): their sum and the longest (ns). */
+    static long costSum, costMost;
+
     private static void onServerTick(ServerTickEvent.Post event) {
+        long began = System.nanoTime();
+        tickAll(event);
+        long took = System.nanoTime() - began;
+        costSum += took;
+        costMost = Math.max(costMost, took);
+    }
+
+    private static void tickAll(ServerTickEvent.Post event) {
         COLUMNS.removeIf(Lairs::step);
         if (COLUMNS.isEmpty()) {
             CAVING.clear();
