@@ -12,8 +12,11 @@ public final class Herd {
     public static final double SENSE = 48;
     /** It runs this long (ticks: 5 s)... */
     public static final int FLEE_TICKS = 100;
-    /** ...and runs again only this long (ticks: 15 s) after it began to run, if it is still near. */
-    public static final int AGAIN_TICKS = 300;
+    /**
+     * ...and runs again only this long (ticks: 30 s) after it began to run, if it is still near: a warning to the
+     * player, not a feast on his farm (the owner, 2026-12-12, «Да, как советуешь»: 15 s made a hunt take 22 of 60).
+     */
+    public static final int AGAIN_TICKS = 600;
 
     private Herd() {
     }
