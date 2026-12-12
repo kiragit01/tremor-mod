@@ -85,8 +85,6 @@ public final class MainNests {
      * the tulip).
      */
     static final double ANGER_SOUND = 0.04, ANGER_FREE = 0.3, ANGER_CUT = 0.35, ANGER_HEART = 0.1;
-    /** A quiet stroke at its heart ({@link tremor.core.lair.NestHeart#QUIET}) angers it this much more. */
-    static final double ANGER_QUIET = 0.5;
 
     /** One strand of a nest as the server has it. */
     static final class Nest {
@@ -156,8 +154,6 @@ public final class MainNests {
         final java.util.Map<UUID, Long> provoked = new java.util.HashMap<>();
         /** The strand out now creeps at this pace (blocks a tick) and feels its way this much: as angry as it was sent. */
         double rate = MainNest.OUT_SPEED, feels = 1;
-        /** It draws back at this pace (blocks a tick): hurried once its heart is struck while it is out. */
-        double backRate = MainNest.BACK_SPEED;
         /** Kept on its nest's first alone: till when each player it let go of is not taken again ({@link #FREE_DEAF}). */
         final java.util.Map<UUID, Long> spared = new java.util.HashMap<>();
         /** Kept on its nest's first alone: stunned till then (its flinch), its last stun's start (Long.MIN_VALUE: none). */
@@ -255,11 +251,10 @@ public final class MainNests {
                     reaches(level, lair, live, nest, now);
                 }
                 case MainNest.BACK -> {
-                    nest.tip = Math.max(0, nest.tip - nest.backRate);
+                    nest.tip = Math.max(0, nest.tip - MainNest.BACK_SPEED);
                     if (nest.tip <= 0) {
                         nest.legs.clear();
                         nest.way = null;
-                        nest.backRate = MainNest.BACK_SPEED;
                         phase(level, lair, nest, MainNest.REST, now);
                     }
                 }
@@ -322,10 +317,10 @@ public final class MainNests {
         Lair lair = WorldLairs.lair(level, live.id);
         long now = level.getGameTime();
         for (Nest nest : live.nests) {
-            if (nest != null && nest.phase == MainNest.HOLD && level.getPlayerByUUID(nest.held) instanceof ServerPlayer p) {
+            if (nest != null && nest.phase == MainNest.HOLD && anywhere(level, nest) instanceof ServerPlayer p) {
                 tremor.awakening.Root.grip(p, false);
             }
-            if (nest != null && nest.phase == MainNest.CLING && level.getPlayerByUUID(nest.held) instanceof ServerPlayer p) {
+            if (nest != null && nest.phase == MainNest.CLING && anywhere(level, nest) instanceof ServerPlayer p) {
                 slowed(p, false);
             }
             if (nest != null && nest.phase != MainNest.REST && lair != null) {
@@ -388,10 +383,10 @@ public final class MainNests {
         nests[c].deafUntil = now + CUT_DEAF;
         for (int k = 0; k < MainNest.STRANDS; k++) {
             Nest nest = nests[c + k];
-            if (nest.phase == MainNest.HOLD && level.getPlayerByUUID(nest.held) instanceof ServerPlayer p) {
+            if (nest.phase == MainNest.HOLD && anywhere(level, nest) instanceof ServerPlayer p) {
                 tremor.awakening.Root.grip(p, false);
             }
-            if (nest.phase == MainNest.CLING && level.getPlayerByUUID(nest.held) instanceof ServerPlayer p) {
+            if (nest.phase == MainNest.CLING && anywhere(level, nest) instanceof ServerPlayer p) {
                 slowed(p, false);
             }
             boolean resting = nest.phase == MainNest.REST;
@@ -743,7 +738,7 @@ public final class MainNests {
 
     /**
      * The last tentacle holding someone cut, the nest flinches as they are back on their feet (cut free they drop and
-     * stand up, {@link NestDrag#DROP}, and could strike nothing before): stunned as by a resonance arrow ({@link #stun}),
+     * stand up, {@link NestDrag#DROP}, and could strike nothing before): stunned ({@link #stun}),
      * its tulip held open meanwhile so they can strike its heart once or twice; not again within
      * {@link tremor.core.lair.NestHeart#STUN_AGAIN} of its last stun, so it cannot be chained (point 8 of briefs/fixes-nests.md).
      */
@@ -1344,6 +1339,9 @@ public final class MainNests {
 
     /** {@code nest} lets go of the one it clung to ({@code player}, null: gone): their pace theirs, the strand drawn back. */
     private static void unclings(ServerLevel level, Lair lair, Nest nest, ServerPlayer player, long now, String status) {
+        if (player == null) {
+            player = anywhere(level, nest);
+        }
         if (player != null) {
             slowed(player, false);
         }
@@ -1480,8 +1478,8 @@ public final class MainNests {
     }
 
     /**
-     * {@code nest}'s cave wakes ({@code why}: one hung too long with company in the lair, a horn or a bell by it): each of
-     * its sleepers stirs and lets a small one out at {@code player} (null: nobody, they only stir).
+     * {@code nest}'s cave wakes ({@code why}: one hung too long with company in the lair): each of its sleepers stirs and
+     * lets a small one out at {@code player} (null: nobody, they only stir).
      */
     private static void wake(ServerLevel level, Lair lair, WorldLairs.Live live, Nest nest, ServerPlayer player, String why,
                              long now) {
@@ -1515,6 +1513,9 @@ public final class MainNests {
 
     /** {@code nest} lets go of whoever it held (null: gone): it draws back from where it lies. */
     private static void letGo(ServerLevel level, Lair lair, Nest nest, ServerPlayer player, long now) {
+        if (player == null) {
+            player = anywhere(level, nest);
+        }
         if (player != null) {
             tremor.awakening.Root.grip(player, false);
         }
@@ -1527,6 +1528,14 @@ public final class MainNests {
             nest.tip = 0;
         }
         phase(level, lair, nest, MainNest.BACK, now);
+    }
+
+    /**
+     * Whoever {@code nest} holds, wherever they are (null: no one, or gone from the game): one gone to another level, a
+     * strand's catch taken into the trial by the closing, is let go there too, or kept its cut pace or its grip there.
+     */
+    private static ServerPlayer anywhere(ServerLevel level, Nest nest) {
+        return nest.held == null ? null : level.getServer().getPlayerList().getPlayer(nest.held);
     }
 
     // ---- the strikes ----
@@ -1797,7 +1806,7 @@ public final class MainNests {
     /** What the clients near {@code lair} are told of {@code nest}'s strand now. */
     static void tell(ServerLevel level, Lair lair, Nest nest, long now) {
         float rate = now < nest.first.stunUntil ? 0 : nest.phase == MainNest.OUT ? (float) nest.rate
-                : nest.phase == MainNest.BACK ? (float) -nest.backRate : 0;
+                : nest.phase == MainNest.BACK ? (float) -MainNest.BACK_SPEED : 0;
         int held = (nest.phase == MainNest.HOLD || nest.phase == MainNest.CLING)
                 && level.getPlayerByUUID(nest.held) instanceof ServerPlayer p ? p.getId() : -1;
         TremorNestPayload told = new TremorNestPayload(-1_000_000 - lair.id, nest.cave, nest.which, nest.phase, (float) nest.tip,

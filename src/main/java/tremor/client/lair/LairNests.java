@@ -199,6 +199,14 @@ public final class LairNests {
     }
 
     private static final Map<WorldLairClient.Known, Nest[]> NESTS = new WeakHashMap<>();
+
+    /**
+     * Leaving a world: its nests let go. Their ways hold that level (its ground), and a weak key is only let go once the
+     * map is touched again: until a lair was met in the next world, the one left stayed in memory.
+     */
+    static void forget() {
+        NESTS.clear();
+    }
     private static final int[] ROWS = new int[16];
     private static final float[] shade = new float[6];
     private static long logNanos, logMost, logFrames, logQuads;
@@ -720,9 +728,11 @@ public final class LairNests {
                 ROWS[WebTexels.v(t)] |= 1 << WebTexels.u(t);
             }
         }
-        int[] rects = new int[4 * 256];
-        return java.util.Arrays.copyOf(rects, 4 * SwallowBlots.rects(ROWS, 0, rects));
+        return java.util.Arrays.copyOf(PART, 4 * SwallowBlots.rects(ROWS, 0, PART));
     }
+
+    /** {@link #part}'s room for a face's rectangles (render thread): a new 4 KB one for each face drawn in part, each frame. */
+    private static final int[] PART = new int[4 * 256];
 
     /** A face's bright texels (or its dark ones) as rectangles {u0, v0, u1, v1, ...}. */
     static int[] rects(VineTendrils.Face face, boolean bright) {

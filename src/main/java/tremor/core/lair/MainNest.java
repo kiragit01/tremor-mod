@@ -44,8 +44,6 @@ public final class MainNest {
      * быстро».
      */
     public static final double OUT_SPEED = 0.15, OUT_ANGRY = 0.4, BACK_SPEED = 0.025;
-    /** Its heart struck while it stands ajar, its strands out hurry back this fast (blocks a tick: 4 a second). */
-    public static final double HURRY = 0.2;
 
     /** How fast the strand of a nest {@code anger} angry (0..1) creeps out (blocks a tick). */
     public static double outSpeed(double anger) {

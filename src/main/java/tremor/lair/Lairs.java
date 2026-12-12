@@ -415,7 +415,18 @@ public final class Lairs {
 
     // ---- the tick ----
 
+    /** This part of the server's ticks since last asked ({@code /tremor worldlair cost}): their sum and the longest (ns). */
+    static long costSum, costMost;
+
     private static void onServerTick(ServerTickEvent.Post event) {
+        long began = System.nanoTime();
+        tickAll(event);
+        long took = System.nanoTime() - began;
+        costSum += took;
+        costMost = Math.max(costMost, took);
+    }
+
+    private static void tickAll(ServerTickEvent.Post event) {
         COLUMNS.removeIf(Lairs::step);
         if (COLUMNS.isEmpty()) {
             CAVING.clear();
@@ -1068,7 +1079,7 @@ public final class Lairs {
      * things or kept ({@link #kept}) that stood beside or under it before it came it never touches: it gives way to it.
      */
     private static void mend(ServerLevel level, LairData data, Lair lair) {
-        if (lair.want.isEmpty() || lair.digging) {
+        if (lair.want.isEmpty() || lair.digging || !loaded(level, lair)) {
             return;
         }
         if (crust(level, lair, false)) {
@@ -1092,6 +1103,30 @@ public final class Lairs {
             BlockState want = lair.want.get(due.get(i).asLong());
             mend(level, lair, due.get(i), want, answer(level, due.get(i), want));
         }
+    }
+
+    /**
+     * Whether any chunk its pool keeps places in (or beside them: {@link #crust} looks there) is loaded. None: nothing
+     * there can have changed, and {@link #mend} would look at every place only to find it not loaded. Every lair of the
+     * world is mended so, every few ticks, however far off (some 70 µs each, most of what one far off cost a tick).
+     */
+    private static boolean loaded(ServerLevel level, Lair lair) {
+        int x0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
+        for (long key : lair.want.keySet()) {
+            int x = BlockPos.getX(key), z = BlockPos.getZ(key);
+            x0 = Math.min(x0, x);
+            z0 = Math.min(z0, z);
+            x1 = Math.max(x1, x);
+            z1 = Math.max(z1, z);
+        }
+        for (int cx = (x0 - 1) >> 4; cx <= (x1 + 1) >> 4; cx++) {
+            for (int cz = (z0 - 1) >> 4; cz <= (z1 + 1) >> 4; cz++) {
+                if (level.hasChunk(cx, cz)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static LairRules.Answer answer(ServerLevel level, BlockPos pos, BlockState want) {

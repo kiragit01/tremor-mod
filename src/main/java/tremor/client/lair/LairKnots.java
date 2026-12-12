@@ -246,8 +246,17 @@ public final class LairKnots {
 
     static void onRenderLevelStage(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || WorldLairClient.KNOWN.isEmpty()
-                || mc.level == null) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
+            return;
+        }
+        if (WorldLairClient.KNOWN.isEmpty() || mc.level == null) {
+            if (scannedLevel != null) { // no lair known any more: the sleepers and the level they were found in let go
+                scannedLevel = null;
+                SLEEPERS.clear();
+                MINIS.clear();
+                PLACED.clear();
+                BORN.clear();
+            }
             return;
         }
         ClientLevel level = mc.level;

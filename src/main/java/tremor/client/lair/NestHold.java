@@ -2465,5 +2465,7 @@ public final class NestHold {
         PUSHED.clear();
         GRABBED.clear();
         ROPES.clear();
+        UNCLUNG.clear(); // its nests hold the level left (their ways' ground): kept, that level stayed in memory
+        COILS.clear();
     }
 }
