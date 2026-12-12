@@ -2,9 +2,11 @@ package tremor.core.deform;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.LongFunction;
 
 import tremor.core.VoxelView;
 import tremor.core.math.Vec3;
+import tremor.core.math.VoxelPos;
 import tremor.core.surface.NormalField;
 
 /**
@@ -54,6 +56,9 @@ public final class ZoneScan {
     private int head, size;
     private boolean started, done;
     private final List<SurfacePoint> points = new ArrayList<>();
+    /** An earlier scan's points by packed voxel ({@link #reusing}), or null; how many of them were taken. */
+    private LongFunction<SurfacePoint> last;
+    private int taken;
 
     /**
      * @param center centre of the zone
@@ -104,6 +109,26 @@ public final class ZoneScan {
             throw new IllegalArgumentException("zone too big to scan: " + sizeX + " x " + sizeY + " x " + sizeZ);
         }
         seen = new long[(int) (((long) sizeX * sizeY * sizeZ + 63) >>> 6)];
+    }
+
+    /**
+     * Takes the point an earlier scan of the same view reported for a voxel ({@code last}: by its packed position, null
+     * for none) instead of working out its normal again: a point hangs on the view round its voxel alone, never on the
+     * cylinder, so while the view reads as it did then, the points and their order are the ones a scan without it gives.
+     * The cylinder that follows the player floods its new place whole and works out only the ground it newly takes in.
+     * Before the first {@link #advance}; not with {@code prefer} (its points hang on the centre).
+     */
+    public ZoneScan reusing(LongFunction<SurfacePoint> last) {
+        if (started || prefer != null) {
+            throw new IllegalStateException("reuse is for a plain scan before it starts");
+        }
+        this.last = last;
+        return this;
+    }
+
+    /** How many of the points so far were taken from the earlier scan ({@link #reusing}). */
+    public int taken() {
+        return taken;
     }
 
     public int minX() {
@@ -192,8 +217,12 @@ public final class ZoneScan {
             return;
         }
         mark(i);
+        SurfacePoint again;
         if (view.isOpen(x, y, z)) {
             enqueue(x, y, z);
+        } else if (last != null && (again = last.apply(VoxelPos.pack(x, y, z))) != null) {
+            points.add(again);
+            taken++;
         } else if (normals.isSurface(x, y, z)) {
             Vec3 normal = normals.smooth(x, y, z);
             boolean none = normal.isNearZero() || SurfaceCollector.pushNormal(view, x, y, z, normal) == null;

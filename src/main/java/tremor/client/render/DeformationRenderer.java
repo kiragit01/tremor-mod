@@ -946,6 +946,28 @@ public final class DeformationRenderer {
         return "probe: the copies under a pack drawn as " + (creatures ? "creatures" : "the ground");
     }
 
+    /**
+     * A probe: the wasteland's ground scanned by strips as the player runs or from scratch at every move ({@code on},
+     * {@code off}); each strip checked against a scan from scratch ({@code check-on}, {@code check-off}); or the ground
+     * scanned from scratch now ({@code rescan}: the frames before and after it must be the same).
+     */
+    public static String strips(String how) {
+        switch (how) {
+            case "on", "off" -> ZoneColumns.strips = how.equals("on");
+            case "check-on", "check-off" -> ZoneColumns.checkStrips = how.equals("check-on");
+            case "log-on", "log-off" -> ZoneColumns.logScans = how.equals("log-on");
+            case "rescan" -> zone.rescanNow(Minecraft.getInstance().level == null ? 0
+                    : Minecraft.getInstance().level.getGameTime());
+            case "status" -> {
+                return "probe: the ground drawn now came from " + zone.drawnFrom();
+            }
+            default -> {
+                return "probe: strips on|off|check-on|check-off|log-on|log-off|rescan|status, not " + how;
+            }
+        }
+        return "probe: the wasteland's scan strips " + how;
+    }
+
     /** Drops everything that references the old level. */
     public static void reset() {
         groundShownAt = Long.MIN_VALUE / 2; // a new level's ground is not shown yet
@@ -1770,6 +1792,11 @@ public final class DeformationRenderer {
             return null;
         }
         source.begin(level);
+        // The wasteland's way out is laid out and settles from the wave's start, its pool's bed turns to oil under one
+        // sinking: the ground there is no scan's to keep (ZoneColumns#unsettled).
+        var wave = tremor.client.wasteland.WastelandGround.state();
+        zone.unsettled(ground instanceof tremor.core.shape.FrontField && wave.waveStart() >= 0 ? wave.holeX() : Double.NaN,
+                wave.holeZ(), tremor.wasteland.WastelandScene.AREA);
         boolean ready = zone.update(ground, tick, camX, camY, camZ);
         groundShownAt = ready ? tick : groundShownAt;
         return ready ? ground : null;
@@ -2861,7 +2888,7 @@ public final class DeformationRenderer {
             }
             zoneSwellStale = true;
             if (col.inZone) {
-                zone.requestRescan();
+                zone.requestRescan(col.x, col.y, col.z);
             }
         }
     }

@@ -114,6 +114,21 @@ final class VertexList implements VertexConsumer {
     }
 
     /**
+     * Emits every vertex, recorded with the game's tesselator unmoved, moved by {@code pose} as the tesselator moves a
+     * block's by a pose whose normals it leaves as they are (translations, a scale alike on every axis): the same
+     * sums, so the very vertices it gives. Untinted (not a copy).
+     */
+    void emit(VertexConsumer out, org.joml.Matrix4f pose) {
+        float[] d = data;
+        org.joml.Vector3f at = new org.joml.Vector3f();
+        for (int i = 0, o = 0; i < size; i++, o += STRIDE) {
+            pose.transformPosition(d[o], d[o + 1], d[o + 2], at);
+            out.addVertex(at.x(), at.y(), at.z(), Float.floatToRawIntBits(d[o + 8]), d[o + 3], d[o + 4],
+                    OverlayTexture.NO_OVERLAY, Float.floatToRawIntBits(d[o + 9]), d[o + 5], d[o + 6], d[o + 7]);
+        }
+    }
+
+    /**
      * {@link #emit}, the copy grown by {@code grow} on every side about its middle: two copies (or a copy and the block
      * it is laid over) whose faces would lie in one plane, each grown by a little of its own, show the same one in
      * front frame after frame instead of flickering between them (the user).
