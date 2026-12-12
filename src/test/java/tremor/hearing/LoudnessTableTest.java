@@ -19,7 +19,8 @@ class LoudnessTableTest {
                 Map.entry("minecraft:projectile_land", 10.0), Map.entry("minecraft:explode", 20.0),
                 Map.entry("minecraft:block_open", 14.0), Map.entry("minecraft:block_close", 14.0),
                 Map.entry("minecraft:instrument_play", 16.0), Map.entry("tremor:bell", 16.0),
-                Map.entry("minecraft:note_block_play", 6.0), Map.entry("minecraft:jukebox_play", 12.0)), table);
+                Map.entry("minecraft:note_block_play", 6.0), Map.entry("minecraft:jukebox_play", 12.0),
+                Map.entry("minecraft:lightning_strike", 40.0)), table);
         LoudnessTable.DEFAULTS.forEach(entry -> assertTrue(LoudnessTable.isValid(entry), entry));
     }
 

@@ -1,0 +1,130 @@
+# Rare situations, 3 (briefs/rare.md): the horn, the bell, the note block and the jukebox are heard. A flat field of
+# grass 5 deep on stone; each case a calm tremor (anger 0) and the thing sounded away from it; the hearing debug
+# view on (OVERLAY lines: what it heard, how loud, what it does), /tremor info for where it is. The player looks on
+# from above in spectator (not heard) but to blow the horn. Frames from above every second (b_, h_, n_, j_).
+# Expected: b_ a bell rung by redstone 40 blocks off: heard (tremor:bell), it investigates and comes to the bell;
+# h_ a goat horn blown 40 blocks off: heard under the player, it comes; n_ a note block 30 blocks off: heard, too
+# faint for a calm one (ignores it), the same note 5 blocks off: it investigates; j_ a jukebox 10 blocks off plays
+# disc 11 (71 s): it comes and stays; when the disc ends it cracks the jukebox 1.5 s and breaks it ("came to the
+# jukebox" in the log), the jukebox and the disc drop (it may swallow them where they fall, as any item it touches).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=rare-sounds.txt
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doWeatherCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd execute in minecraft:overworld run tp @s 4150.5 262 4150.5
+cmd gamemode spectator
+wait 20
+waitchunks
+cmd fill 4095 226 4095 4205 255 4150 minecraft:air
+cmd fill 4095 226 4151 4205 255 4205 minecraft:air
+cmd fill 4100 214 4100 4200 225 4150 minecraft:stone
+cmd fill 4100 214 4151 4200 225 4200 minecraft:stone
+cmd fill 4100 226 4100 4200 230 4150 minecraft:grass_block
+cmd fill 4100 226 4151 4200 230 4200 minecraft:grass_block
+cmd kill @e[type=!player]
+config summon.enabled false
+config spawn.enabled false
+hud off
+cmd tremor debug hearing on
+
+log --- b: a bell 40 blocks from a calm tremor, rung by redstone three times
+cmd setblock 4150 231 4150 minecraft:bell[attachment=floor,facing=north]
+cmd tremor spawn 4150 230 4110
+wait 60
+cmd tremor anger 0
+cmd tp @s 4150.5 262 4132.5 0 90
+cmd tremor info
+every 20 b_
+cmd setblock 4151 231 4150 minecraft:redstone_block
+wait 2
+cmd setblock 4151 231 4150 minecraft:air
+wait 100
+cmd tremor info
+cmd setblock 4151 231 4150 minecraft:redstone_block
+wait 2
+cmd setblock 4151 231 4150 minecraft:air
+wait 100
+cmd setblock 4151 231 4150 minecraft:redstone_block
+wait 2
+cmd setblock 4151 231 4150 minecraft:air
+wait 200
+cmd tremor info
+every 0 -
+cmd tremor despawn all
+cmd setblock 4150 231 4150 minecraft:air
+
+log --- h: a goat horn blown 40 blocks from a calm tremor
+cmd tremor spawn 4150 230 4110
+wait 60
+cmd tremor anger 0
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd tp @s 4150.5 231 4150.5 180 0
+cmd item replace entity @s weapon.mainhand with minecraft:goat_horn[minecraft:instrument="minecraft:ponder_goat_horn"]
+wait 20
+cmd tremor info
+hold use 3
+wait 5
+cmd gamemode spectator
+cmd tp @s 4150.5 262 4132.5 0 90
+every 20 h_
+wait 300
+cmd tremor info
+every 0 -
+cmd tremor despawn all
+cmd clear @s
+
+log --- n: a note block 30 blocks from a calm tremor, then 5 blocks
+cmd setblock 4150 231 4150 minecraft:note_block
+cmd tremor spawn 4150 230 4120
+wait 60
+cmd tremor anger 0
+cmd tremor info
+every 20 n_
+cmd setblock 4151 231 4150 minecraft:redstone_block
+wait 2
+cmd setblock 4151 231 4150 minecraft:air
+wait 60
+cmd tremor info
+cmd tremor despawn all
+cmd tremor spawn 4150 230 4145
+wait 60
+cmd tremor anger 0
+cmd setblock 4151 231 4150 minecraft:redstone_block
+wait 2
+cmd setblock 4151 231 4150 minecraft:air
+wait 100
+cmd tremor info
+every 0 -
+cmd tremor despawn all
+cmd setblock 4150 231 4150 minecraft:air
+
+log --- j: a jukebox 10 blocks from a calm tremor plays disc 11 (71 s) to its end
+cmd setblock 4150 231 4150 minecraft:jukebox
+cmd tremor spawn 4150 230 4140
+wait 60
+cmd tremor anger 0
+cmd tremor info
+cmd item replace block 4150 231 4150 container.0 with minecraft:music_disc_11
+every 20 j_
+wait 200
+cmd tremor info
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+wait 160
+cmd tremor info
+cmd execute if block 4150 231 4150 minecraft:jukebox
+cmd execute if entity @e[type=minecraft:item,distance=..40]
+every 0 -
+cmd tremor despawn all
+cmd tremor debug hearing off

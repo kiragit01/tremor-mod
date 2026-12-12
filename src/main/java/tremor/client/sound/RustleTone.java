@@ -25,7 +25,22 @@ final class RustleTone {
      */
     static final double HEARING_MARGIN = 4.0;
 
+    /**
+     * Under rain the player hears the rustle less (the owner, 2026-12-10: «Под дождём её гул слышно хуже»): rain where
+     * the player stands, under the open sky, takes this share of its volume away, a thunderstorm this much more.
+     */
+    static final double RAIN_HIDES = 0.4, THUNDER_HIDES = 0.15;
+
     private RustleTone() {
+    }
+
+    /**
+     * Volume factor of the weather: {@code 1 - RAIN_HIDES · rain - THUNDER_HIDES · thunder} where it rains on the
+     * listener ({@code rainedOn}: under the open sky, in a biome where it rains), else 1; {@code rain} and
+     * {@code thunder} are the level's rain and thunder in [0, 1], which swell and ebb as the weather comes and goes.
+     */
+    static double weather(double rain, double thunder, boolean rainedOn) {
+        return rainedOn ? 1 - RAIN_HIDES * share(rain) - THUNDER_HIDES * share(thunder) : 1;
     }
 
     /** Volume factor of the stage: a lazy wanderer is quiet, an alerted one creeps, a hunter is loud. */

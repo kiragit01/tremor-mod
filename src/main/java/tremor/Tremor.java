@@ -120,6 +120,7 @@ public final class Tremor {
         game.addListener(EventPriority.LOWEST, tremor.entity.Traps::onItemExpire); // after any that gives it more time
         game.addListener(tremor.entity.Traps::onServerStopped);
         game.addListener(tremor.entity.Jukeboxes::onLevelTick);
+        game.addListener(tremor.entity.Herds::onLevelTick);
         game.addListener(tremor.entity.Jukeboxes::onServerStopped);
         tremor.lair.WorldLairs.register(game);
         tremor.lair.LairGen.registerGame(game);

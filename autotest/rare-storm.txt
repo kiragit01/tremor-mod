@@ -1,0 +1,79 @@
+# Rare situations, 1 (briefs/rare.md): the thunderstorm. The field of rare-sounds.txt (grass 5 deep on stone), a
+# thunderstorm, fire off. The hearing debug view on (OVERLAY lines), /tremor info for where it is.
+# s_ (from above): a calm tremor; lightning strikes 50 blocks from it: heard (lightning_strike), it goes there.
+# d_ (from above): a tremor hunting (held), the player walking 12 blocks from it (survival, resistance): heard; then
+# lightning 30 blocks off, the player walks on at once for a second: no step of it heard (no OVERLAY "step" lines
+# between "strike" and "walk again"); 2 s after the strike the player walks again: heard.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=rare-storm.txt
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doWeatherCycle false
+cmd gamerule doFireTick false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd execute in minecraft:overworld run tp @s 4150.5 262 4150.5
+cmd gamemode spectator
+wait 20
+waitchunks
+cmd fill 4095 226 4095 4205 255 4150 minecraft:air
+cmd fill 4095 226 4151 4205 255 4205 minecraft:air
+cmd fill 4100 214 4100 4200 225 4150 minecraft:stone
+cmd fill 4100 214 4151 4200 225 4200 minecraft:stone
+cmd fill 4100 226 4100 4200 230 4150 minecraft:grass_block
+cmd fill 4100 226 4151 4200 230 4200 minecraft:grass_block
+cmd kill @e[type=!player]
+config summon.enabled false
+config spawn.enabled false
+hud off
+cmd weather thunder
+cmd tremor debug hearing on
+
+log --- s: lightning 50 blocks from a calm tremor
+cmd tremor spawn 4150 230 4110
+wait 60
+cmd tremor anger 0
+cmd tp @s 4150.5 262 4135.5 0 90
+cmd tremor info
+every 20 s_
+cmd summon minecraft:lightning_bolt 4150.5 231 4160.5
+wait 300
+cmd tremor info
+every 0 -
+cmd tremor despawn all
+
+log --- d: a hunting tremor 12 blocks from the player; lightning 30 blocks off drowns the player's steps for 2 s
+cmd tremor spawn 4150 230 4140
+wait 60
+cmd tremor stage hunting
+cmd tremor hold on
+cmd tremor goto 4150 230 4140
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd tp @s 4140.5 231 4152.5 -90 0
+wait 20
+log walk (heard)
+hold forward 12
+wait 30
+cmd tp @s 4140.5 231 4152.5 -90 0
+wait 20
+log strike
+cmd summon minecraft:lightning_bolt 4170.5 231 4125.5
+wait 2
+log walk at once (drowned)
+hold forward 20
+wait 60
+cmd tp @s 4140.5 231 4152.5 -90 0
+log walk again (heard)
+hold forward 12
+wait 20
+cmd gamemode spectator
+cmd tremor hold off
+cmd tremor despawn all
+cmd tremor debug hearing off
+cmd weather clear

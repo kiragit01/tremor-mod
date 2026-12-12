@@ -20,8 +20,9 @@ public final class LoudnessTable {
      * horn, the bell, the note block and the jukebox (the owner, 2026-12-10: «Рог, колокол, нотный блок, проигрыватель.
      * Она их слышит. Колокол в деревне приводит её в деревню. Проигрыватель работает как приманка, пока играет
      * пластинка»): a goat horn blown goes into the ground under whoever blows it, a bell rung ({@code tremor:bell}: the
-     * game says only that a block changed) into its block, a note block's note and each second of a disc playing
-     * ({@code jukebox_play}) into theirs (wooden: they get into the ground worse).
+     * game says only that a block changed), a note block's note and each second of a disc playing
+     * ({@code jukebox_play}) into what they stand on. A lightning strike, the loudest sound
+     * in the world (twice an explosion), into the ground it strikes ({@link Thunder}).
      */
     public static final List<String> DEFAULTS = List.of(
             "minecraft:step=3",
@@ -35,7 +36,8 @@ public final class LoudnessTable {
             "minecraft:instrument_play=16",
             "tremor:bell=16",
             "minecraft:note_block_play=6",
-            "minecraft:jukebox_play=12");
+            "minecraft:jukebox_play=12",
+            "minecraft:lightning_strike=40");
 
     /** The bell's row ({@link #DEFAULTS}): not a game event of its own. */
     public static final String BELL = "tremor:bell";

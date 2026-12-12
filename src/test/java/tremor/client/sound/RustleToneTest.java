@@ -11,6 +11,15 @@ import tremor.core.shape.BumpShape;
 
 class RustleToneTest {
     @Test
+    void rainOnTheListenerHidesTheRustle() {
+        assertEquals(1, RustleTone.weather(1, 1, false), 1e-9); // under a roof, or snow
+        assertEquals(1, RustleTone.weather(0, 0, true), 1e-9); // clear
+        assertEquals(1 - RustleTone.RAIN_HIDES, RustleTone.weather(1, 0, true), 1e-9);
+        assertEquals(1 - RustleTone.RAIN_HIDES - RustleTone.THUNDER_HIDES, RustleTone.weather(1, 1, true), 1e-9);
+        assertEquals(1 - RustleTone.RAIN_HIDES / 2, RustleTone.weather(0.5, 0, true), 1e-9); // the rain coming
+    }
+
+    @Test
     void stageSetsLoudnessAndTone() {
         assertEquals(0.5, RustleTone.stageVolume(Stage.DORMANT));
         assertEquals(0.35, RustleTone.stageVolume(Stage.ALERT));

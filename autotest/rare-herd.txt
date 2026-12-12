@@ -1,0 +1,192 @@
+# Rare situations, 2 (briefs/rare.md): animals sense it first. The field of rare-sounds.txt (grass 5 deep on stone).
+# a_ (from above, every second): 60 animals (20 cows, 15 sheep, 15 pigs, 10 chickens) about the middle; a tremor 45
+# blocks south of them is made to hunt by the player's steps, then the player goes quiet (spectator, high up). For two
+# minutes: do they run from it, does it go after them, for how long (/tremor info every 10 s, how many of each are
+# left at the end). The server's cost: the "Herds:" lines of the log (every 30 s).
+# b_ (from above): a herd of 15 cows in a row between a hunting tremor (25 blocks south of them) and the player (30
+# blocks north of them, walking to and fro: heard): the cows run from it, north, toward the player; what it does.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=rare-herd.txt
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doWeatherCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd execute in minecraft:overworld run tp @s 4150.5 262 4150.5
+cmd gamemode spectator
+wait 20
+waitchunks
+cmd fill 4075 226 4075 4225 255 4150 minecraft:air
+cmd fill 4075 226 4151 4225 255 4225 minecraft:air
+cmd fill 4080 214 4080 4220 225 4150 minecraft:stone
+cmd fill 4080 214 4151 4220 225 4220 minecraft:stone
+cmd fill 4080 226 4080 4220 230 4150 minecraft:grass_block
+cmd fill 4080 226 4151 4220 230 4220 minecraft:grass_block
+cmd kill @e[type=!player]
+config summon.enabled false
+config spawn.enabled false
+hud off
+
+log --- a: 60 animals, a tremor hunting 45 blocks south of them, the player quiet
+cmd summon minecraft:cow 4143.7 231 4147.4 {Tags:["herd"]}
+cmd summon minecraft:cow 4155.4 231 4144.6 {Tags:["herd"]}
+cmd summon minecraft:cow 4151.3 231 4155.2 {Tags:["herd"]}
+cmd summon minecraft:cow 4134.1 231 4160.3 {Tags:["herd"]}
+cmd summon minecraft:cow 4133.3 231 4157.6 {Tags:["herd"]}
+cmd summon minecraft:cow 4134.5 231 4145.3 {Tags:["herd"]}
+cmd summon minecraft:cow 4147.3 231 4171.8 {Tags:["herd"]}
+cmd summon minecraft:cow 4136.5 231 4150.0 {Tags:["herd"]}
+cmd summon minecraft:cow 4154.6 231 4176.1 {Tags:["herd"]}
+cmd summon minecraft:cow 4152.8 231 4156.3 {Tags:["herd"]}
+cmd summon minecraft:cow 4167.1 231 4143.7 {Tags:["herd"]}
+cmd summon minecraft:cow 4162.9 231 4152.4 {Tags:["herd"]}
+cmd summon minecraft:cow 4137.2 231 4146.2 {Tags:["herd"]}
+cmd summon minecraft:cow 4143.1 231 4171.4 {Tags:["herd"]}
+cmd summon minecraft:cow 4138.5 231 4162.9 {Tags:["herd"]}
+cmd summon minecraft:cow 4155.0 231 4155.4 {Tags:["herd"]}
+cmd summon minecraft:cow 4151.7 231 4144.3 {Tags:["herd"]}
+cmd summon minecraft:cow 4134.1 231 4149.4 {Tags:["herd"]}
+cmd summon minecraft:cow 4156.5 231 4157.4 {Tags:["herd"]}
+cmd summon minecraft:cow 4143.3 231 4163.1 {Tags:["herd"]}
+cmd summon minecraft:sheep 4148.3 231 4152.8 {Tags:["herd"]}
+cmd summon minecraft:sheep 4160.6 231 4167.2 {Tags:["herd"]}
+cmd summon minecraft:sheep 4140.8 231 4162.7 {Tags:["herd"]}
+cmd summon minecraft:sheep 4150.9 231 4173.5 {Tags:["herd"]}
+cmd summon minecraft:sheep 4158.3 231 4152.4 {Tags:["herd"]}
+cmd summon minecraft:sheep 4167.3 231 4146.3 {Tags:["herd"]}
+cmd summon minecraft:sheep 4147.1 231 4169.3 {Tags:["herd"]}
+cmd summon minecraft:sheep 4137.5 231 4159.6 {Tags:["herd"]}
+cmd summon minecraft:sheep 4133.4 231 4166.1 {Tags:["herd"]}
+cmd summon minecraft:sheep 4159.5 231 4162.6 {Tags:["herd"]}
+cmd summon minecraft:sheep 4163.5 231 4153.3 {Tags:["herd"]}
+cmd summon minecraft:sheep 4157.0 231 4163.4 {Tags:["herd"]}
+cmd summon minecraft:sheep 4152.9 231 4158.4 {Tags:["herd"]}
+cmd summon minecraft:sheep 4162.2 231 4176.0 {Tags:["herd"]}
+cmd summon minecraft:sheep 4149.1 231 4165.9 {Tags:["herd"]}
+cmd summon minecraft:pig 4134.2 231 4167.3 {Tags:["herd"]}
+cmd summon minecraft:pig 4155.3 231 4177.8 {Tags:["herd"]}
+cmd summon minecraft:pig 4161.6 231 4152.2 {Tags:["herd"]}
+cmd summon minecraft:pig 4145.9 231 4166.1 {Tags:["herd"]}
+cmd summon minecraft:pig 4132.8 231 4158.6 {Tags:["herd"]}
+cmd summon minecraft:pig 4138.0 231 4146.2 {Tags:["herd"]}
+cmd summon minecraft:pig 4134.1 231 4169.7 {Tags:["herd"]}
+cmd summon minecraft:pig 4136.7 231 4150.9 {Tags:["herd"]}
+cmd summon minecraft:pig 4146.1 231 4173.4 {Tags:["herd"]}
+cmd summon minecraft:pig 4134.9 231 4158.2 {Tags:["herd"]}
+cmd summon minecraft:pig 4151.8 231 4173.8 {Tags:["herd"]}
+cmd summon minecraft:pig 4161.5 231 4173.1 {Tags:["herd"]}
+cmd summon minecraft:pig 4142.0 231 4157.0 {Tags:["herd"]}
+cmd summon minecraft:pig 4144.9 231 4173.8 {Tags:["herd"]}
+cmd summon minecraft:pig 4166.5 231 4147.4 {Tags:["herd"]}
+cmd summon minecraft:chicken 4138.3 231 4150.4 {Tags:["herd"]}
+cmd summon minecraft:chicken 4140.4 231 4159.5 {Tags:["herd"]}
+cmd summon minecraft:chicken 4153.2 231 4151.5 {Tags:["herd"]}
+cmd summon minecraft:chicken 4132.1 231 4157.1 {Tags:["herd"]}
+cmd summon minecraft:chicken 4145.3 231 4162.4 {Tags:["herd"]}
+cmd summon minecraft:chicken 4166.3 231 4166.9 {Tags:["herd"]}
+cmd summon minecraft:chicken 4150.6 231 4164.2 {Tags:["herd"]}
+cmd summon minecraft:chicken 4156.3 231 4143.9 {Tags:["herd"]}
+cmd summon minecraft:chicken 4164.4 231 4170.1 {Tags:["herd"]}
+cmd summon minecraft:chicken 4163.5 231 4170.7 {Tags:["herd"]}
+wait 100
+cmd tremor spawn 4150 230 4115
+wait 60
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd tp @s 4150.5 231 4105.5 0 0
+cmd tremor anger 70
+hold forward 10
+cmd gamemode spectator
+cmd tp @s 4150.5 290 4140.5 0 90
+cmd tremor info
+every 20 a_
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
+every 0 -
+cmd execute if entity @e[type=minecraft:cow,tag=herd]
+cmd execute if entity @e[type=minecraft:sheep,tag=herd]
+cmd execute if entity @e[type=minecraft:pig,tag=herd]
+cmd execute if entity @e[type=minecraft:chicken,tag=herd]
+cmd tremor despawn all
+cmd kill @e[type=!player]
+
+log --- b: 15 cows in a row between a hunting tremor and the player walking to and fro
+cmd summon minecraft:cow 4143.5 231 4140.5 {Tags:["herd"]}
+cmd summon minecraft:cow 4144.5 231 4140.5 {Tags:["herd"]}
+cmd summon minecraft:cow 4145.5 231 4140.5 {Tags:["herd"]}
+cmd summon minecraft:cow 4146.5 231 4140.5 {Tags:["herd"]}
+cmd summon minecraft:cow 4147.5 231 4140.5 {Tags:["herd"]}
+cmd summon minecraft:cow 4148.5 231 4140.5 {Tags:["herd"]}
+cmd summon minecraft:cow 4149.5 231 4140.5 {Tags:["herd"]}
+cmd summon minecraft:cow 4150.5 231 4140.5 {Tags:["herd"]}
+cmd summon minecraft:cow 4151.5 231 4140.5 {Tags:["herd"]}
+cmd summon minecraft:cow 4152.5 231 4140.5 {Tags:["herd"]}
+cmd summon minecraft:cow 4153.5 231 4140.5 {Tags:["herd"]}
+cmd summon minecraft:cow 4154.5 231 4140.5 {Tags:["herd"]}
+cmd summon minecraft:cow 4155.5 231 4140.5 {Tags:["herd"]}
+cmd summon minecraft:cow 4156.5 231 4140.5 {Tags:["herd"]}
+cmd summon minecraft:cow 4157.5 231 4140.5 {Tags:["herd"]}
+wait 60
+cmd tremor spawn 4150 230 4115
+wait 60
+cmd tremor anger 70
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd tp @s 4150.5 231 4170.5 0 0
+every 20 b_
+hold forward 20
+hold back 20
+cmd tremor info
+hold forward 20
+hold back 20
+cmd tremor info
+hold forward 20
+hold back 20
+cmd tremor info
+hold forward 20
+hold back 20
+cmd tremor info
+hold forward 20
+hold back 20
+cmd tremor info
+hold forward 20
+hold back 20
+cmd tremor info
+hold forward 20
+hold back 20
+cmd tremor info
+hold forward 20
+hold back 20
+cmd tremor info
+every 0 -
+cmd execute if entity @e[type=minecraft:cow,tag=herd]
+cmd gamemode spectator
+cmd tremor despawn all
+cmd kill @e[type=!player]

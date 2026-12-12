@@ -29,6 +29,15 @@ class SoundRulesTest {
     }
 
     @Test
+    void thunderDrownsStepsNearItForTwoSeconds() {
+        assertTrue(SoundRules.deafAfterThunder(0, 10, 96));
+        assertTrue(SoundRules.deafAfterThunder(SoundRules.THUNDER_DEAF_TICKS - 1, 96, 96));
+        assertFalse(SoundRules.deafAfterThunder(SoundRules.THUNDER_DEAF_TICKS, 10, 96)); // over
+        assertFalse(SoundRules.deafAfterThunder(5, 96.5, 96)); // too far from it
+        assertFalse(SoundRules.deafAfterThunder(-1, 10, 96)); // the clock turned back (a world loaded anew)
+    }
+
+    @Test
     void fallIsBasePlusHeight() {
         assertEquals(17.5, SoundRules.fall(10, 7.5), 1e-9);
         assertEquals(0, SoundRules.fall(0, 20));

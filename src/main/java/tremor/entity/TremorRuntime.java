@@ -626,6 +626,9 @@ public final class TremorRuntime {
         if (vibration.ringing() && !vibration.mob()) {
             perceived *= tremor.core.behavior.Growth.ringingLoud(mind(entity).growth());
         }
+        if ("lightning_strike".equals(vibration.event())) {
+            perceived = Math.max(perceived, params.threshold()); // within reach heard, however the ground carries it
+        }
         Stage stage = entity.stage();
         if (!(perceived >= params.threshold())) {
             return new Perception(listener, distance, perceived, false, 0, entity.anger(), stage, stage, null);

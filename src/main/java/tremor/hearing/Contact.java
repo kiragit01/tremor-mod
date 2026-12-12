@@ -128,6 +128,20 @@ record Contact(Vec3 point, double footing, String note, boolean rustling) {
     }
 
     /**
+     * A bell, a note block or a jukebox sounded at {@code pos}: into what it stands on, the block under it if that has a
+     * collision shape, with that block's conductivity (on the ground its own voxel lies in the air, and the way from it
+     * ran through the air: a bell 40 blocks off came to 0.04, under the threshold); else its own voxel (a bell hung
+     * from a wall or a roof).
+     */
+    static Contact ofSounding(LevelVoxelView view, net.minecraft.world.phys.Vec3 pos) {
+        BlockPos voxel = BlockPos.containing(pos);
+        BlockPos under = voxel.below();
+        BlockState state = view.stateAt(under.getX(), under.getY(), under.getZ());
+        BlockPos at = state != null && !state.getCollisionShape(EmptyBlockGetter.INSTANCE, under).isEmpty() ? under : voxel;
+        return new Contact(center(at), view.conductivity(at.getX(), at.getY(), at.getZ()), null);
+    }
+
+    /**
      * What a door, trapdoor, fence gate or fence at {@code pos} ({@code state}) passes a vibration on to: the first
      * block under it that is none of these, if that has a collision shape; else, and for any other block, {@code pos}
      * (the user stood on a pillar of doors and blocks unheard: the doors, wooden, damped their steps).
