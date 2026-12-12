@@ -314,7 +314,11 @@ public final class LairPaint {
         }
         boolean digging = (seen.p.flags() & TremorLairPayload.DIGGING) != 0;
         if (frame - k.scanned >= (digging ? 2 : SCAN_EVERY) || radius + MORE > k.scannedReach) {
+            long start = tremor.client.render.RenderStats.traceParts == null ? 0 : System.nanoTime();
             scan(level, seen, radius + MORE + 1.5);
+            if (start != 0) {
+                tremor.client.render.RenderStats.part("lair stain scan", System.nanoTime() - start); // a frame trace's
+            }
         }
         if (k.faces.size() > 16000) {
             k.faces.clear(); // the ground has changed many times over (a crater dug): what is still there is asked again
