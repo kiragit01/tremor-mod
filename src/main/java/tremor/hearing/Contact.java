@@ -29,6 +29,8 @@ import tremor.world.TremorTags;
 record Contact(Vec3 point, double footing, String note, boolean rustling) {
     /** How far below the feet the ground is looked for when the entity's supporting block is not known. */
     private static final int GROUND_DEPTH = 2;
+    /** How far below a bell, a note block or a jukebox what it stands on (a hung bell: the ground) is looked for. */
+    private static final int SOUNDING_DEPTH = 4;
     /**
      * A stored climbable farther than this from the entity's position is stale (NeoForge's full-bounding-box ladders
      * find one anywhere in a player's box, up to about 2 blocks from the feet).
@@ -128,17 +130,31 @@ record Contact(Vec3 point, double footing, String note, boolean rustling) {
     }
 
     /**
-     * A bell, a note block or a jukebox sounded at {@code pos}: into what it stands on, the block under it if that has a
-     * collision shape, with that block's conductivity (on the ground its own voxel lies in the air, and the way from it
-     * ran through the air: a bell 40 blocks off came to 0.04, under the threshold); else its own voxel (a bell hung
-     * from a wall or a roof).
+     * A bell, a note block or a jukebox sounded at {@code pos}: into what it stands on, or the ground under a bell
+     * hung, the first block with a collision shape at most {@value #SOUNDING_DEPTH} below it, with that block's
+     * conductivity (a jukebox on wool is hardly heard); else its own voxel. It enters up to 2 blocks deeper where those
+     * are solid too: a village's bell stands on the rim of its well, a block over the ground, and the way from there
+     * ran through the air (a bell 40 blocks off came to 0.04, under the threshold).
      */
     static Contact ofSounding(LevelVoxelView view, net.minecraft.world.phys.Vec3 pos) {
         BlockPos voxel = BlockPos.containing(pos);
         BlockPos under = voxel.below();
-        BlockState state = view.stateAt(under.getX(), under.getY(), under.getZ());
-        BlockPos at = state != null && !state.getCollisionShape(EmptyBlockGetter.INSTANCE, under).isEmpty() ? under : voxel;
-        return new Contact(center(at), view.conductivity(at.getX(), at.getY(), at.getZ()), null);
+        while (!solid(view, under) && voxel.getY() - under.getY() < SOUNDING_DEPTH) {
+            under = under.below();
+        }
+        if (!solid(view, under)) {
+            under = voxel;
+        }
+        BlockPos at = under;
+        for (int i = 0; i < 2 && at != voxel && solid(view, at.below()); i++) {
+            at = at.below();
+        }
+        return new Contact(center(at), view.conductivity(under.getX(), under.getY(), under.getZ()), null);
+    }
+
+    private static boolean solid(LevelVoxelView view, BlockPos pos) {
+        BlockState state = view.stateAt(pos.getX(), pos.getY(), pos.getZ());
+        return state != null && !state.getCollisionShape(EmptyBlockGetter.INSTANCE, pos).isEmpty();
     }
 
     /**

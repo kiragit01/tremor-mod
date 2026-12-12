@@ -4,7 +4,7 @@
 # 30 blocks from a calm tremor of a command (it does not despawn; a natural one does not either while a player is
 # within 96 blocks: every sound heard and every player near resets its clock). The player stands still on glass 60
 # blocks off (survival, not heard). The game runs 3 times faster (/tick rate 60): ten game minutes in 200 s.
-# /tremor info every game minute: its anger, its stage, where it is. Frames from above every 5 game seconds.
+# The client itself waits at 20 a second: "wait 400" is a game minute. /tremor info every game minute: its anger, its stage, where it is. Frames from above every 5 game seconds.
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=rare-clock.txt
 cmd gamerule sendCommandFeedback true
 cmd difficulty normal
@@ -47,25 +47,25 @@ cmd setblock 4151 231 4150 minecraft:observer[facing=east]
 cmd setblock 4152 231 4150 minecraft:observer[facing=west]
 cmd tremor info
 every 100 c_
-wait 1200
+wait 400
 cmd tremor info
-wait 1200
+wait 400
 cmd tremor info
-wait 1200
+wait 400
 cmd tremor info
-wait 1200
+wait 400
 cmd tremor info
-wait 1200
+wait 400
 cmd tremor info
-wait 1200
+wait 400
 cmd tremor info
-wait 1200
+wait 400
 cmd tremor info
-wait 1200
+wait 400
 cmd tremor info
-wait 1200
+wait 400
 cmd tremor info
-wait 1200
+wait 400
 cmd tremor info
 every 0 -
 cmd setblock 4152 231 4150 minecraft:air
@@ -86,25 +86,25 @@ cmd setblock 4151 231 4150 minecraft:observer[facing=east]
 cmd setblock 4152 231 4150 minecraft:observer[facing=west]
 cmd tremor info
 every 100 o_
-wait 1200
+wait 400
 cmd tremor info
-wait 1200
+wait 400
 cmd tremor info
-wait 1200
+wait 400
 cmd tremor info
-wait 1200
+wait 400
 cmd tremor info
-wait 1200
+wait 400
 cmd tremor info
-wait 1200
+wait 400
 cmd tremor info
-wait 1200
+wait 400
 cmd tremor info
-wait 1200
+wait 400
 cmd tremor info
-wait 1200
+wait 400
 cmd tremor info
-wait 1200
+wait 400
 cmd tremor info
 every 0 -
 cmd setblock 4152 231 4150 minecraft:air

@@ -1,0 +1,123 @@
+# Rare situations, 3 (briefs/rare.md): the film, with the game's sound laid under. A village square (vanilla's
+# template) with three houses on a flat field, late afternoon. A frame every tick at the real rate; a note-block pling
+# 1 s before each take lines the recording up with the report (sounds on: its SOUND line).
+# b_ (the player's eyes, creative): the bell rung by hand, the calm hill 28 blocks off comes to it.
+# h_ (from behind the player): a goat horn blown, the calm hill 24 blocks off comes to the player.
+# j1_, j2_ (a still camera): a disc put into a jukebox 14 blocks from a calm hill, it comes; the last 6 s of the disc,
+# then the jukebox cracks and breaks.
+# Record: TREMOR_AUTOTEST_SOUND=1 ALSOFT_DRIVERS=wave ALSOFT_CONF=<ini with drivers = wave, file = <wav>>
+# bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=rare-sounds-film.txt --no-configuration-cache
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set 10000
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doWeatherCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 4330.5 250 4150.5
+wait 20
+waitchunks
+cmd fill 4280 226 4090 4390 255 4145 minecraft:air
+cmd fill 4280 226 4146 4390 255 4200 minecraft:air
+cmd fill 4280 214 4090 4390 225 4145 minecraft:stone
+cmd fill 4280 226 4090 4390 230 4145 minecraft:grass_block
+cmd fill 4280 214 4146 4390 225 4200 minecraft:stone
+cmd fill 4280 226 4146 4390 230 4200 minecraft:grass_block
+cmd kill @e[type=!player]
+config summon.enabled false
+config spawn.enabled false
+hud off
+cmd place template minecraft:village/plains/town_centers/plains_meeting_point_1 4325 230 4140
+cmd place template minecraft:village/plains/houses/plains_small_house_1 4308 230 4138
+cmd place template minecraft:village/plains/houses/plains_small_house_3 4310 230 4122
+cmd place template minecraft:village/plains/houses/plains_small_house_2 4343 230 4134 180
+cmd fill 4300 229 4110 4360 245 4160 minecraft:air replace minecraft:jigsaw
+cmd place feature minecraft:oak 4318 231 4108
+cmd place feature minecraft:oak 4340 231 4104
+cmd place feature minecraft:oak 4352 231 4118
+cmd place feature minecraft:patch_grass 4328 231 4125
+cmd place feature minecraft:patch_grass 4330 231 4112
+cmd place feature minecraft:patch_grass 4336 231 4176
+cmd place feature minecraft:patch_grass 4350 231 4180
+cmd place feature minecraft:patch_grass 4345 231 4168
+cmd kill @e[type=!player]
+sounds on
+cmd gamerule sendCommandFeedback false
+
+log --- b: the bell rung by hand
+cmd tremor spawn 4328 230 4119
+wait 60
+cmd tremor anger 0
+cmd gamemode creative
+cmd tp @s 4328.5 231 4150.5 180 10
+wait 20
+lookat 4328.5 232.4 4147.7
+wait 10
+screenshot probe_b
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 2
+wait 20
+every 1 b_
+wait 20
+hold use 2
+wait 10
+look 180 8
+wait 60
+hold use 2
+wait 290
+every 0 -
+cmd tremor info
+cmd tremor despawn all
+
+log --- h: the horn
+cmd tremor spawn 4336 230 4156
+wait 60
+cmd tremor anger 0
+cmd item replace entity @s weapon.mainhand with minecraft:goat_horn[minecraft:instrument="minecraft:ponder_goat_horn"]
+cmd tp @s 4336.5 231 4180.5 180 12
+view back 6
+wait 20
+screenshot probe_h
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 2
+wait 20
+every 1 h_
+wait 20
+hold use 60
+wait 230
+every 0 -
+cmd tremor info
+view first
+cmd clear @s
+cmd tremor despawn all
+
+log --- j: the jukebox
+cmd gamemode spectator
+cmd setblock 4345 231 4172 minecraft:jukebox
+cmd tremor spawn 4345 230 4158
+wait 60
+cmd tremor anger 0
+cmd tp @s 4353.5 233.2 4178.5 facing 4345.5 231 4168.5
+wait 30
+screenshot probe_j
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 2
+wait 20
+every 1 j1_
+wait 15
+cmd item replace block 4345 231 4172 container.0 with minecraft:music_disc_11
+wait 200
+every 0 -
+log disc at 200
+wait 1070
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 2
+wait 20
+every 1 j2_
+wait 260
+every 0 -
+cmd tremor info
+cmd execute if block 4345 231 4172 minecraft:jukebox
+cmd tremor despawn all
+sounds off
