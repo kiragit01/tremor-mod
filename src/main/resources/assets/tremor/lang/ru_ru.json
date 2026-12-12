@@ -289,7 +289,7 @@
   "tremor.configuration.spawn.attempts": "Точек-кандидатов на появление",
   "tremor.configuration.spawn.cooldownSeconds": "Перерыв после ухода (с)",
   "tremor.configuration.spawn.distanceBetween": "Расстояние между тварями (блоки)",
-  "tremor.configuration.spawn.maxEntities": "Тварей в измерении, не больше",
+  "tremor.configuration.spawn.tremorsAtOnce": "Тварей в измерении одновременно",
   "tremor.configuration.spawn.giveWayDistance": "Ближе этого одна тварь уступает (блоки)",
   "tremor.configuration.spawn.graceSeconds": "Отсрочка после входа (с)",
   "tremor.configuration.spawn.protectionRadius": "Защита вокруг спавна и кроватей",

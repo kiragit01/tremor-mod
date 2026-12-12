@@ -24,7 +24,7 @@ cmd fill 1020 241 1020 1180 280 1180 minecraft:air
 cmd kill @e[type=minecraft:item]
 
 config client:render.maxDeformedBlocks 20000
-config spawn.maxEntities 64
+config spawn.tremorsAtOnce 64
 hud off
 fps 260
 wait 40

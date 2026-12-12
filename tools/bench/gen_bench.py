@@ -35,7 +35,7 @@ def scale():
            "# times, the renderer's cost, copies and vertices (bench), the server's tick (/tick query). Budget 20000.",
            "# Run: gradlew runClientAutotest -Ptremor_autotest_script=bench-scale.txt", HEAD,
            "cmd tp @s 1100.5 245.0 1050.5 0 40", "wait 40", "waitchunks", FIELD,
-           "config client:render.maxDeformedBlocks 20000", "config spawn.maxEntities 64", "hud off", "fps 260",
+           "config client:render.maxDeformedBlocks 20000", "config spawn.tremorsAtOnce 64", "hud off", "fps 260",
            "wait 40", "log --- baseline", "bench baseline 100", "cmd tick query"]
     for s in (1, 2, 3, 4):
         out += [f"log --- size x{s}", shape(s).rstrip(),
@@ -52,7 +52,7 @@ def many():
            "# times (bench), with the budget raised to 20000 and, for the most, the default 1500.",
            "# Run: gradlew runClientAutotest -Ptremor_autotest_script=bench-many.txt", HEAD,
            "cmd tp @s 1100.5 270.0 1060.5 0 55", "wait 40", "waitchunks", FIELD,
-           "config client:render.maxDeformedBlocks 20000", "config spawn.maxEntities 64", "config spawn.spacing 0", "hud off",
+           "config client:render.maxDeformedBlocks 20000", "config spawn.tremorsAtOnce 64", "config spawn.spacing 0", "hud off",
            "fps 260", "wait 40", "log --- baseline", "bench baseline 100", "cmd tick query"]
     for n in (1, 4, 8, 16, 32, 64):
         side = math.ceil(math.sqrt(n))
@@ -109,7 +109,7 @@ def many_ai():
            "# the server's tick (/tick query) and client frame times (bench). The player is a spectator above (not prey).",
            "# Run: gradlew runClientAutotest -Ptremor_autotest_script=bench-many-ai.txt", HEAD,
            "cmd tp @s 1100.5 270.0 1060.5 0 55", "wait 40", "waitchunks", FIELD,
-           "config client:render.maxDeformedBlocks 20000", "config spawn.maxEntities 64", "config spawn.spacing 0",
+           "config client:render.maxDeformedBlocks 20000", "config spawn.tremorsAtOnce 64", "config spawn.spacing 0",
            "config ambush.enabled false", "config spawn.crowdDistance 0", "hud off", "fps 260", "wait 40",
            "log --- baseline", "bench baseline 100",
            "cmd tick query"]
