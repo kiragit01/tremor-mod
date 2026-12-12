@@ -198,6 +198,7 @@ public final class LairPaint {
     private static final int[] rowsAll = new int[16], rowsSoak = new int[16], rowsBlack = new int[16],
             rects = new int[4 * 256], RUN_ROWS = new int[16];
     private static final float[] shade = new float[6];
+    private static final double[] POINT = new double[3];
     private static int frame;
     /**
      * This frame's stains, and whether any two of them overlap; if so, the faces painted so far this frame (each is
@@ -637,11 +638,7 @@ public final class LairPaint {
                 OilRide.runs(out, m, RUN_ROWS, 0, x, y, z, f, copy, ox, oy, oz, off, Math.round(255 * STRENGTH[tone]),
                         sprite, light);
             }
-            ox += copy.dx();
-            oy += copy.dy();
-            oz += copy.dz();
         }
-        float grown = OilRide.grown(copy);
         // The black a hair over its own edges inside the face too: where it meets a run of the wet tones (drawn by
         // another shader) or another of its own runs ending part way along its side, their edges parted by a hair
         // and the bare block showed in single pixels along them.
@@ -651,7 +648,7 @@ public final class LairPaint {
             if (r1 > r0) {
                 // Past the corner by twice the lift: two runs that only met there, each on its own plane, left
                 // pixels of the bare block's edge between them (a thin bright line along a ledge).
-                quad(out, m, f, ox, oy, oz, drop, grown,
+                quad(out, m, f, ox, oy, oz, drop, copy,
                         r[4 * n] == 0 && (round & U_LOW) != 0 ? -2 * off : r[4 * n] / 16f - hair,
                         r0 == 0 && (round & V_LOW) != 0 ? -2 * off : r0 / 16f - hair,
                         r[4 * n + 2] == 16 && (round & U_HIGH) != 0 ? 1 + 2 * off : r[4 * n + 2] / 16f + hair,
@@ -673,7 +670,7 @@ public final class LairPaint {
 
     /**
      * A rectangle on face {@code f} of the voxel at (ox, oy, oz) from the camera (a top {@code drop} below the block's
-     * top; grown about the block's middle by {@code grown}, as a copy it rides is), from (u0, v0) to (u1, v1) along the
+     * top; on the block's {@code copy} if a hill lifts it, null: on the block), from (u0, v0) to (u1, v1) along the
      * face's axes (blocks), lifted off the face along its normal ({@link #LIFT}, more far off); the oil's texture taken
      * where it lies on the face, {@code slide} down its v (a box's side higher than the block), covering what is under
      * it by {@code strength} (1: the oil itself, opaque). The voxel's place is kept in doubles down to each vertex,
@@ -682,8 +679,8 @@ public final class LairPaint {
      * level ground; past 16 blocks, faces lifted each by its own distance parted along every edge of the blocks).
      */
     private static void quad(VertexConsumer out, Matrix4f m, int f, double ox, double oy, double oz, float drop,
-                             float grown, float u0, float v0, float u1, float v1, float slide, int light, float strength,
-                             TextureAtlasSprite sprite) {
+                             DeformationRenderer.Copy copy, float u0, float v0, float u1, float v1, float slide, int light,
+                             float strength, TextureAtlasSprite sprite) {
         int[] o = SwallowBlots.ORIGIN[f], a = SwallowBlots.AXIS_U[f], b = SwallowBlots.AXIS_V[f];
         Direction d = Direction.from3DDataValue(f);
         float nx = d.getStepX(), ny = d.getStepY(), nz = d.getStepZ();
@@ -693,17 +690,18 @@ public final class LairPaint {
             // Counter-clockwise seen from outside, as the belly's stain.
             float ca = j == 1 || j == 2 ? u1 : u0, cb = j >= 2 ? v1 : v0;
             double lx = o[0] + a[0] * ca + b[0] * cb, ly = o[1] + a[1] * ca + b[1] * cb - drop, lz = o[2] + a[2] * ca + b[2] * cb;
-            if (grown != 1) { // on a copy: grown about the block's middle as its mesh is (on the block, left exact)
-                lx = 0.5 + (lx - 0.5) * grown;
-                ly = 0.5 + (ly - 0.5) * grown;
-                lz = 0.5 + (lz - 0.5) * grown;
-            }
             double px = ox + lx, py = oy + ly, pz = oz + lz;
             float off = LIFT * Math.max(1f, (float) Math.sqrt(px * px + py * py + pz * pz) / LIFT_DISTANCE);
             // The texture never off its sprite, however far past the face's edge a run is drawn out, nor on its
             // very edge: there a pixel now and then took the sprite beside it in the atlas, and a run drawn out past
             // a ledge showed a thin bright line of some other texture along it.
-            out.addVertex(m, (float) (px + nx * off), (float) (py + ny * off), (float) (pz + nz * off)).setColor(colour)
+            POINT[0] = px + nx * off;
+            POINT[1] = py + ny * off;
+            POINT[2] = pz + nz * off;
+            if (copy != null) {
+                OilRide.place(copy, ox, oy, oz, lx, ly, lz, nx, ny, nz, off, POINT);
+            }
+            out.addVertex(m, (float) POINT[0], (float) POINT[1], (float) POINT[2]).setColor(colour)
                     .setUv(sprite.getU(Mth.clamp(ca, INSET, 1 - INSET)),
                             sprite.getV(1 - Mth.clamp(cb - slide, INSET, 1 - INSET)))
                     .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, ny, nz);

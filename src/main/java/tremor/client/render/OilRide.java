@@ -26,6 +26,13 @@ public final class OilRide {
     public static boolean ride = true, runOff = true;
     /** The oil's texture is taken this far inside its sprite's edges (a sixteenth of a texel). */
     private static final float INSET = 1 / 256f;
+    /**
+     * A point {@code d} blocks off is drawn {@code d / PULL} of the way nearer to the camera: four steps of the depth
+     * buffer (24 bits, the game's near plane), the bias the copies are drawn with ({@link DeformationRenderer}). On the
+     * line to the eye it stays on the same pixel. Without it the oil's own lift lost to the copy it lies on: gone from
+     * it a few blocks off, or fighting it in stripes.
+     */
+    private static final double PULL = 209715;
     private static final int[] LENGTHS = new int[16];
     private static final float[] AT = new float[24], UV = new float[16];
 
@@ -44,6 +51,29 @@ public final class OilRide {
     public static float grown(DeformationRenderer.Copy copy) {
         return copy == null ? 1 : 1 + 2 * copy.grow();
     }
+
+    /**
+     * Where the point (lx, ly, lz) of a block (from its least corner), {@code lift} out along (nx, ny, nz), is drawn on
+     * the block's {@code copy}: moved and grown as the copy is, over its depth bias. (ox, oy, oz) is the block's least
+     * corner from the camera; into {@code at}, from the camera.
+     */
+    public static void place(DeformationRenderer.Copy copy, double ox, double oy, double oz, double lx, double ly,
+                             double lz, double nx, double ny, double nz, double lift, double[] at) {
+        double grown = grown(copy);
+        at[0] = ox + copy.dx() + 0.5 + (lx - 0.5) * grown + nx * lift;
+        at[1] = oy + copy.dy() + 0.5 + (ly - 0.5) * grown + ny * lift;
+        at[2] = oz + copy.dz() + 0.5 + (lz - 0.5) * grown + nz * lift;
+        toward(at);
+    }
+
+    private static void toward(double[] at) {
+        double near = 1 - Math.sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2]) / PULL;
+        at[0] *= near;
+        at[1] *= near;
+        at[2] *= near;
+    }
+
+    private static final double[] POINT = new double[3];
 
     /**
      * The runs down the sides of face {@code f} (a Direction ordinal) of the block at (x, y, z) on its {@code copy}, from
@@ -84,7 +114,11 @@ public final class OilRide {
                 if (length > 0) {
                     DeformationRenderer.skirt(f, e, t / 16f, end / 16f, length / 16f, grown, lift, AT, UV);
                     for (int k = 0; k < 8; k++) {
-                        float px = (float) (bx + AT[3 * k]), py = (float) (by + AT[3 * k + 1]), pz = (float) (bz + AT[3 * k + 2]);
+                        POINT[0] = bx + AT[3 * k];
+                        POINT[1] = by + AT[3 * k + 1];
+                        POINT[2] = bz + AT[3 * k + 2];
+                        toward(POINT);
+                        float px = (float) POINT[0], py = (float) POINT[1], pz = (float) POINT[2];
                         float u = sprite.getU(Mth.clamp(UV[2 * k], INSET, 1 - INSET));
                         float v = sprite.getV(1 - Mth.clamp(UV[2 * k + 1], INSET, 1 - INSET));
                         if (m == null) {

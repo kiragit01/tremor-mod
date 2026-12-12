@@ -67,6 +67,7 @@ public final class OilSplashes {
     private static final Long2IntOpenHashMap GROUND = new Long2IntOpenHashMap();
     /** This frame's texels on blocks a copy lifts (each block's top face's rows), for the runs down its sides. */
     private static final Long2ObjectOpenHashMap<int[]> RIDING = new Long2ObjectOpenHashMap<>();
+    private static final double[] POINT = new double[3];
     private static int frame, groundFrame;
     /** The splashes and quads drawn last frame, and the time spent (for the frame cost, logged now and then). */
     public static int quads, splashes;
@@ -158,12 +159,7 @@ public final class OilSplashes {
             q += OilRide.runs(out, m, e.getValue(), 0, bx, y, bz, Direction.UP.ordinal(), OilRide.copy(bx, y, bz), ox, oy,
                     oz, off, 255, sprite, LevelRenderer.getLightColor(mc.level, pos.set(bx, y + 1, bz)));
         }
-        // The copies' own depth bias (as the belly's stain): on a copy far off, the lift alone lost to it.
-        RenderSystem.enablePolygonOffset();
-        RenderSystem.polygonOffset(0f, -4f);
         buffers.endBatch(RenderType.solid());
-        RenderSystem.polygonOffset(0f, 0f);
-        RenderSystem.disablePolygonOffset();
         view.popMatrix();
         RenderSystem.applyModelViewMatrix();
         quads = q;
@@ -255,23 +251,18 @@ public final class OilSplashes {
                              float u1, float v1, int light, TextureAtlasSprite sprite, DeformationRenderer.Copy copy) {
         int f = Direction.UP.ordinal();
         int[] o = SwallowBlots.ORIGIN[f], a = SwallowBlots.AXIS_U[f], b = SwallowBlots.AXIS_V[f];
-        float grown = OilRide.grown(copy);
-        if (copy != null) {
-            ox += copy.dx();
-            oy += copy.dy();
-            oz += copy.dz();
-        }
         for (int j = 0; j < 4; j++) {
             float ca = j == 1 || j == 2 ? u1 : u0, cb = j >= 2 ? v1 : v0;
             double lx = o[0] + a[0] * ca + b[0] * cb, ly = o[1] + a[1] * ca + b[1] * cb, lz = o[2] + a[2] * ca + b[2] * cb;
-            if (copy != null) {
-                lx = 0.5 + (lx - 0.5) * grown;
-                ly = 0.5 + (ly - 0.5) * grown;
-                lz = 0.5 + (lz - 0.5) * grown;
-            }
             double px = ox + lx, py = oy + ly, pz = oz + lz;
             float off = LIFT * Math.max(1f, (float) Math.sqrt(px * px + py * py + pz * pz) / LIFT_DISTANCE);
-            out.addVertex(m, (float) px, (float) (py + off), (float) pz).setColor(0xFFFFFFFF)
+            POINT[0] = px;
+            POINT[1] = py + off;
+            POINT[2] = pz;
+            if (copy != null) {
+                OilRide.place(copy, ox, oy, oz, lx, ly, lz, 0, 1, 0, off, POINT);
+            }
+            out.addVertex(m, (float) POINT[0], (float) POINT[1], (float) POINT[2]).setColor(0xFFFFFFFF)
                     .setUv(sprite.getU(Mth.clamp(ca, INSET, 1 - INSET)), sprite.getV(1 - Mth.clamp(cb, INSET, 1 - INSET)))
                     .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 1, 0);
         }

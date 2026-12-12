@@ -75,6 +75,7 @@ public final class ShaftBlots {
     private static long told;
     private static final float[] shade = new float[6];
     private static final int[] RUN_ROWS = new int[16];
+    private static final double[] POINT = new double[3];
 
     private ShaftBlots() {
     }
@@ -266,21 +267,16 @@ public final class ShaftBlots {
         float u1 = r[i + 2] == 16 && (round & 2) != 0 ? 1 + 2 * off : r[i + 2] / 16f + hair;
         float v0 = r[i + 1] == 0 && (round & 4) != 0 ? -2 * off : r[i + 1] / 16f - hair;
         float v1 = r[i + 3] == 16 && (round & 8) != 0 ? 1 + 2 * off : r[i + 3] / 16f + hair;
-        float grown = OilRide.grown(copy);
-        if (copy != null) {
-            ox += copy.dx();
-            oy += copy.dy();
-            oz += copy.dz();
-        }
         for (int j = 0; j < 4; j++) {
             float u = j == 1 || j == 2 ? u1 : u0, v = j >= 2 ? v1 : v0;
             float lx = o[0] + a[0] * u + b[0] * v, ly = o[1] + a[1] * u + b[1] * v, lz = o[2] + a[2] * u + b[2] * v;
+            POINT[0] = ox + lx + nx * off;
+            POINT[1] = oy + ly + ny * off;
+            POINT[2] = oz + lz + nz * off;
             if (copy != null) {
-                lx = 0.5f + (lx - 0.5f) * grown;
-                ly = 0.5f + (ly - 0.5f) * grown;
-                lz = 0.5f + (lz - 0.5f) * grown;
+                OilRide.place(copy, ox, oy, oz, lx, ly, lz, nx, ny, nz, off, POINT);
             }
-            out.addVertex((float) (ox + lx + nx * off), (float) (oy + ly + ny * off), (float) (oz + lz + nz * off), colour,
+            out.addVertex((float) POINT[0], (float) POINT[1], (float) POINT[2], colour,
                     sprite.getU(Mth.clamp(u, INSET, 1 - INSET)), sprite.getV(1 - Mth.clamp(v, INSET, 1 - INSET)),
                     OverlayTexture.NO_OVERLAY, face.light, nx, ny, nz);
         }
