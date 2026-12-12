@@ -14,8 +14,11 @@ public final class Procession {
     public static final double LAIR_LEAST = 40, LAIR_MOST = 160;
     /** The chain rises this far from the player (blocks): beyond the rustle's hearing (40), within sight. */
     public static final double START_LEAST = 64, START_MOST = 96;
-    /** Its way to the lair passes the player this near at the nearest (blocks): seen coming, near enough to follow. */
-    public static final double PASS_LEAST = 24, PASS_MOST = 48;
+    /**
+     * Its way to the lair passes the player this near at the nearest (blocks): seen coming, near enough to follow (at
+     * 38 to 46 blocks, seen at dusk in game, the hills were specks on the horizon).
+     */
+    public static final double PASS_LEAST = 16, PASS_MOST = 32;
     /** Its way is this long at least (blocks). */
     public static final double ROUTE_LEAST = 64;
     /** Dusk: these ticks of the day (sunset is 12000, night 13000). */
