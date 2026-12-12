@@ -3,8 +3,8 @@
 # never taken). p1_ (every second tick, 10 frames a second): a hunting hill made the patient one 16 blocks north;
 # the player walks two blocks toward it, then sneaks three blocks back (unheard) and stands still; it comes,
 # searches, calms down out of its hunt and, as it lost the player, goes flat right under the last sound (before the
-# player's eyes) and lies there breathing. p2_ (every tick): some
-# 20 s into its wait the player takes one step: it springs up to the top of its anger and comes.
+# player's eyes) and lies there breathing. p2_ (every tick): some 20 s into its wait the player takes two steps
+# (in 5 ticks, 0.8 blocks, no step was made): it springs up to the top of its anger and comes.
 cmd gamerule sendCommandFeedback true
 cmd difficulty normal
 waitchunks
@@ -72,7 +72,7 @@ wait 20
 every 1 p2_
 wait 40
 cmd gamemode survival
-hold forward 5
+hold forward 10
 cmd gamemode creative
 wait 160
 every 0 -
