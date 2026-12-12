@@ -444,8 +444,11 @@ public final class LairVeins {
         }
         double ticksPerBlock = 20 / SPEED;
         boolean rest = far <= REST_FAR * REST_FAR;
-        // The latest beat whose light has come as far as the face's nearest texel, and how far it has run on since.
-        double sinceNear = known.sinceBeat(now - face.least * ticksPerBlock);
+        // The latest beat whose light has come as far as the face's nearest texel, and how far it has run on since. Each
+        // of its texels' latest beat lies between that one and the farthest texel's (the same beat but while a beat's
+        // front crosses the face): looked for there only, not through all the beats kept for every texel.
+        int nearBeat = known.beatAt(now - face.least * ticksPerBlock);
+        double sinceNear = known.since(now - face.least * ticksPerBlock, nearBeat);
         boolean beat = sinceNear * SPEED / 20 <= TAIL + (face.most - face.least);
         double toFace = outFrom - face.out, since = now - toFace * ticksPerBlock;
         double outAlong = (since - OUT_EVERY * Math.floor(since / OUT_EVERY)) * SPEED / 20 / TAIL;
@@ -516,6 +519,7 @@ public final class LairVeins {
         if (!beat && !outBeat) {
             return n; // no beat's light on it
         }
+        int farBeat = known.beatAt(now - face.most * ticksPerBlock, -1, nearBeat); // an earlier time's: not a later one
         // The texels the light is passing, each over its texel at rest (a little farther off the face), in rectangles
         // of one look: the lit texture, the dim one, the flesh's own at the dark texels' tone. A stir's texels after
         // its own, each lit as its own texel nearest it.
@@ -527,7 +531,8 @@ public final class LairVeins {
                 continue;
             }
             // How far behind the light's front this texel is (blocks); past the tail it is at rest again.
-            double behind = known.sinceBeat(now - face.arcs[at] * ticksPerBlock) * SPEED / 20, along = behind / TAIL;
+            double when = now - face.arcs[at] * ticksPerBlock;
+            double behind = known.since(when, known.beatAt(when, farBeat, nearBeat)) * SPEED / 20, along = behind / TAIL;
             double strength = face.strengths[at];
             if (outBeat && !(along >= 0 && along < 1)) {
                 along = outAlong;

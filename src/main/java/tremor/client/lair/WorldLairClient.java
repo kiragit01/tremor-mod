@@ -171,12 +171,39 @@ public final class WorldLairClient {
 
         /** Ticks from the latest beat at or before game time {@code at} to {@code at}; a great many if there was none. */
         double sinceBeat(double at) {
-            for (int i = count - 1; i >= 0; i--) {
+            return since(at, beatAt(at, -1, count - 1));
+        }
+
+        /**
+         * Which of its kept beats is the latest at or before game time {@code at} ({@link #latest}), known to lie between
+         * {@code lo} and {@code hi}: the one at or before an earlier time, and the one at or before a later.
+         */
+        int beatAt(double at, int lo, int hi) {
+            return latest(beats, at, lo, hi);
+        }
+
+        /** {@link #beatAt} among all its kept beats. */
+        int beatAt(double at) {
+            return latest(beats, at, -1, count - 1);
+        }
+
+        /** {@link #sinceBeat} of {@code at} whose latest beat is {@code beat} ({@link #beatAt}). */
+        double since(double at, int beat) {
+            return beat < 0 ? 1e9 : at - beats[beat];
+        }
+
+        /**
+         * The last of {@code beats} at or before {@code at} (-1: none), known to be {@code lo} or one after it up to
+         * {@code hi}. That of a later time is never an earlier one, so between those of two times lie those of all the
+         * times between them.
+         */
+        static int latest(long[] beats, double at, int lo, int hi) {
+            for (int i = hi; i > lo; i--) {
                 if (beats[i] <= at) {
-                    return at - beats[i];
+                    return i;
                 }
             }
-            return 1e9;
+            return lo;
         }
     }
 

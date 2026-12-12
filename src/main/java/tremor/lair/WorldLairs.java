@@ -1263,7 +1263,11 @@ public final class WorldLairs {
                 }
             }
         }
-        MainNests.tellHearts(level, lair, live, now); // its main nests' hearts, for whoever came near since
+        if (live.told <= 0 || now % STAIN_EVERY == lair.id % STAIN_EVERY) {
+            // Its main nests' hearts, for whoever came near since: now and then, not with every tick's word of the closing's
+            // front (each changed heart is told by MainNests as it changes).
+            MainNests.tellHearts(level, lair, live, now);
+        }
     }
 
     /** No player near any more: its sleepers go (nobody sees), what it was doing is dropped. */
@@ -4158,9 +4162,11 @@ public final class WorldLairs {
     private static int cost(CommandContext<CommandSourceStack> ctx) {
         int n = Math.max(1, ticksCounted);
         String text = String.format(Locale.ROOT, "Server ticks %d: whole %.2f ms mean, %.2f ms longest; the lairs' part "
-                + "%.2f ms mean, %.2f ms longest", ticksCounted, tickSum / 1e6 / n, tickMost / 1e6, lairSum / 1e6 / n,
-                lairMost / 1e6);
+                + "%.2f ms mean, %.2f ms longest; the home lairs' part %.3f ms mean, %.2f ms longest", ticksCounted,
+                tickSum / 1e6 / n, tickMost / 1e6, lairSum / 1e6 / n, lairMost / 1e6, Lairs.costSum / 1e6 / n,
+                Lairs.costMost / 1e6);
         tickSum = tickMost = lairSum = lairMost = 0;
+        Lairs.costSum = Lairs.costMost = 0;
         ticksCounted = 0;
         Tremor.LOGGER.info(text);
         ctx.getSource().sendSuccess(() -> Component.literal(text), false);

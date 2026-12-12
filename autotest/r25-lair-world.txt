@@ -1,0 +1,96 @@
+# The 2.5.0 review, lair (briefs/review25.md): what a lair costs a frame and the server, before and after the review's
+# changes. The world lair of r25-render-world.txt (seed 21, on the same made-flat field) at its heart and in its first
+# cave by the nest, as that survey took them; then its mouth's stain seen from the meadow, and a home lair grown at once
+# to its last stage (lair.stages 1; no tremors of its own) seen from its rim. Each scene benched (FPS, frame-time
+# percentiles, the integrated server's whole ticks) and, with -Ptremor_autotest_frames=true, every frame traced with each
+# of the mod's renderers' own time (a section a scene by the "trace:" logs). No shots inside the windows. Run alone
+# (mc-client.sh exclusive), on a world made anew every run:
+#   bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=r25-lair-world.txt -Ptremor_autotest_timeout=1500
+#     -Ptremor_autotest_frames=true -Ptremor_autotest_world=r25l -Ptremor_autotest_fresh=true
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamemode spectator
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor worldlair clear
+cmd tremor lair clear
+cmd kill @e[type=!player]
+config marks.enabled false
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+config lair.stages 1
+config lair.tremors 0
+config lair.bigMass 0
+config client:render.quality HIGH
+render 12
+hud off
+fps 260
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:saturation 99999 0 true
+log --- a world lair
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+log --- a home lair at its last stage
+cmd execute positioned 690.5 101 690.5 run tremor lair make 7
+wait 20
+cmd execute positioned 690.5 101 690.5 run tremor lair grow
+waitfor 600 lair: OIL
+wait 200
+cmd kill @e[type=item]
+cmd tremor lair list
+cmd tp @s 647.5 52 636.5 facing 651.5 54 632.5
+wait 100
+log --- trace: lair heart
+bench lair-heart 200
+log --- trace: end
+cmd tp @s 561.5 73 564.5 facing 558.5 73.9 564.5
+wait 100
+log --- trace: lair nest
+bench lair-nest 200
+log --- trace: end
+cmd tp @s 545.5 104 638.5 facing 545.5 100 612.5
+wait 100
+log --- trace: lair mouth stain
+bench lair-mouth 200
+log --- trace: end
+cmd tp @s 690.5 105 664.5 facing 690.5 96 688.5
+wait 100
+log --- trace: home lair
+bench home-lair 200
+log --- trace: end
+screenshot home_lair
+cmd tp @s 545.5 104 638.5 facing 545.5 100 612.5
+wait 20
+screenshot lair_mouth
+cmd tp @s 561.5 73 564.5 facing 558.5 73.9 564.5
+wait 20
+screenshot lair_nest
+cmd tp @s 647.5 52 636.5 facing 651.5 54 632.5
+wait 20
+screenshot lair_heart
+cmd tremor lair clear
+cmd forceload remove all
+wait 20
+quit

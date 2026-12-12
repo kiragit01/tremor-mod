@@ -581,9 +581,10 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                 AABB core = core(block, level, cell), zone;
                 int hinge = -1, thinAxis = core.getXsize() < 0.5 ? 0 : core.getYsize() < 0.5 ? 1 : 2;
                 if (moves(block)) {
-                    AABB open = block.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN,
-                            true).getShape(level, cell).bounds();
-                    if (!core.intersects(open)) {
+                    net.minecraft.world.phys.shapes.VoxelShape opened = block.setValue(
+                            net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN, true).getShape(level, cell);
+                    AABB open = opened.isEmpty() ? null : opened.bounds();
+                    if (open == null || !core.intersects(open)) {
                         continue;
                     }
                     zone = core.intersect(open);
@@ -689,7 +690,10 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
      * пересоздавалось»).
      */
     static boolean moves(BlockState state) {
-        return state.is(net.minecraft.tags.BlockTags.DOORS) || state.is(net.minecraft.tags.BlockTags.TRAPDOORS);
+        // A mod's block in those tags with no open and shut to it (or no shape) is a thin block as a fence is: its
+        // panel turned by its open state threw, every frame its strands were drawn in.
+        return (state.is(net.minecraft.tags.BlockTags.DOORS) || state.is(net.minecraft.tags.BlockTags.TRAPDOORS))
+                && state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN);
     }
 
     /**
@@ -709,7 +713,8 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         if (map == null) {
             AABB post = core(state, level, face.pos);
             map = new Matrix4f();
-            AABB now = state.getShape(level, face.pos).bounds();
+            net.minecraft.world.phys.shapes.VoxelShape shape = state.getShape(level, face.pos);
+            AABB now = shape.isEmpty() ? post : shape.bounds();
             if (!now.equals(post)) {
                 // Open: the shut panel turned a quarter about its hinge, the long edge it shares with the open one.
                 AABB hinge = post.intersect(now);

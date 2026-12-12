@@ -94,6 +94,7 @@ public final class ShaftBlots {
         }
         if (mc.level != level) { // the player has left its level: the shaft is behind them
             shaft = null;
+            level = null; // nor that level kept in memory
             faces = null;
             working = null;
             return;
