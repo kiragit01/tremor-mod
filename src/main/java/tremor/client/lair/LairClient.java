@@ -86,7 +86,9 @@ public final class LairClient {
         game.addListener(LairNests::onPlayerTickPost); // their clumps keep the player off
         game.addListener(LairNests::onRightClickBlock); // shears cutting a strand are not followed by the other hand
         // A main nest's strand takes a player as a film: their body drawn in it, moved along it, its camera, the strikes.
-        game.addListener(NestHold::onRenderPlayerPre);
+        // Last of all: a mod cancelling the drawing of a player after it had moved the body would leave the pose pushed
+        // with no Post to pop it (the game stops on a pose stack not empty).
+        game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, NestHold::onRenderPlayerPre);
         game.addListener(NestHold::onRenderPlayerPost);
         game.addListener(NestHold::onMovementInput);
         game.addListener(NestHold::onClientTick);
@@ -138,6 +140,8 @@ public final class LairClient {
         AvalancheClient.forget();
         MendVines.forget();
         NestHold.reset();
+        LairNests.forget();
+        VineStir.forget();
         sinking = false;
     }
 
