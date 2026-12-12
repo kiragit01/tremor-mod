@@ -71,7 +71,9 @@ import java.util.Locale;
  *   <li>a goat horn blown ({@code instrument_play}) goes into the ground under whoever blows it; a bell rung
  *   ({@link LoudnessTable#BELL}: vanilla posts only a {@code block_change} at it), a note block's note and each second
  *   of a jukebox's disc ({@code jukebox_play}) go into what they stand on, whoever sounds them; a disc played to its end
- *   lets a tremor that came to it break the jukebox ({@link tremor.entity.Jukeboxes});</li>
+ *   lets a tremor that came to it break the jukebox ({@link tremor.entity.Jukeboxes}); a block that sounds by itself
+ *   (a redstone clock: its sound comes with nobody, and no player or villager is near) is broken by a tremor that
+ *   reached nobody at it through its whole peak ({@link tremor.entity.Clocks});</li>
  *   <li>a lightning strike ({@code lightning_strike}) goes into the ground it hits, as a blast; every tremor within its
  *   hearing's reach hears it, and for a moment no step near it is heard ({@link Thunder}).</li>
  * </ul>
@@ -158,6 +160,13 @@ public final class VibrationListener {
         }
         if (!(base > 0) || !wanted(level, runtimes, pos)) {
             return;
+        }
+        // A block's own sound (a jukebox's has its own rule): by itself when it comes with nobody (a redstone clock).
+        if ((sounding || type == GameEvent.BLOCK_OPEN.value() || type == GameEvent.BLOCK_CLOSE.value()
+                || cause == null && !lightning && type != GameEvent.EXPLODE.value()
+                && type != GameEvent.BLOCK_PLACE.value() && type != GameEvent.BLOCK_DESTROY.value())
+                && type != GameEvent.JUKEBOX_PLAY.value()) {
+            tremor.entity.Clocks.sounded(level, net.minecraft.core.BlockPos.containing(pos), cause);
         }
         TremorConfig.Common config = TremorConfig.COMMON;
         LevelVoxelView view = new LevelVoxelView(level);

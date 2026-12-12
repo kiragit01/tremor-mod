@@ -1035,6 +1035,7 @@ final class TremorMind {
         Tremor.LOGGER.info(String.format(Locale.ROOT, "Tremor #%d in %s reached nobody within %d s in AWAKENING: it "
                         + "calms down to %s at anger %.0f", entity.instance(), level.dimension().location(),
                 seekSeconds(), meter.stage().name(), meter.anger()));
+        Clocks.peakOver(level, entity, seekSeconds() * 20L); // a block that sounded by itself all the while: broken
     }
 
     // ---- anger ----

@@ -9,7 +9,6 @@ import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.JukeboxBlockEntity;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import tremor.Tremor;
@@ -21,19 +20,25 @@ import tremor.sound.TremorSounds;
  * {@code hearing.loudness}); once the disc has played to its end, a tremor that came to it breaks it (the owner,
  * 2026-12-10: «Проигрыватель работает как приманка, пока играет пластинка; дослушав, она его ломает»). A tremor
  * within {@value #CAME} blocks of it when the disc ends cracks it over {@value #CRACK_TICKS} ticks and breaks it: the
- * jukebox and its disc drop as when a player breaks it. A disc taken out before its end ends nothing. Kept per level in
- * memory (a crack under way when the level is saved is forgotten: the jukebox stays); server thread only, ticked by
+ * jukebox drops as when a player breaks it, and its disc goes into the belly, as what a player loses to it (the owner,
+ * 2026-12-12, «Да, как советуешь»: kept, to be won back). A disc taken out before its end ends nothing. A block that
+ * sounds by itself cracks and gives way the same way ({@link #crack}, {@link Clocks}). Kept per level in memory (a
+ * crack under way when the level is saved is forgotten: the block stays); server thread only, ticked by
  * {@link #onLevelTick}, registered by {@link Tremor}.
  */
 public final class Jukeboxes {
     /** A tremor this near (blocks) to a jukebox when its disc ends is one that came to it. */
     static final double CAME = 8;
-    /** It cracks the jukebox this long (ticks) before it gives way. */
+    /** It cracks the block this long (ticks) before it gives way. */
     static final int CRACK_TICKS = 30;
     private static final int BREAKER = -0x7B000000;
 
-    /** Per level: the jukeboxes being cracked, and when the crack began. */
-    private static final Map<ServerLevel, Map<BlockPos, Long>> CRACKING = new WeakHashMap<>();
+    /** A block being cracked: when the crack began, and what it was (another block there since ends the crack). */
+    private record Crack(long since, net.minecraft.world.level.block.Block block) {
+    }
+
+    /** Per level: the blocks being cracked. */
+    private static final Map<ServerLevel, Map<BlockPos, Crack>> CRACKING = new WeakHashMap<>();
 
     private Jukeboxes() {
     }
@@ -63,33 +68,42 @@ public final class Jukeboxes {
         if (came == null) {
             return;
         }
-        CRACKING.computeIfAbsent(level, l -> new HashMap<>()).putIfAbsent(pos.immutable(), level.getGameTime());
+        crack(level, pos);
         Tremor.LOGGER.info("Tremor #{} came to the jukebox at {} {} {}: the disc is over, it breaks it ({} blocks off)",
                 came.instance(), pos.getX(), pos.getY(), pos.getZ(), String.format(java.util.Locale.ROOT, "%.1f",
                         Math.sqrt(best)));
+    }
+
+    /** The block at {@code pos} starts to crack: it gives way {@value #CRACK_TICKS} ticks on. */
+    static void crack(ServerLevel level, BlockPos pos) {
+        CRACKING.computeIfAbsent(level, l -> new HashMap<>()).putIfAbsent(pos.immutable(),
+                new Crack(level.getGameTime(), level.getBlockState(pos).getBlock()));
     }
 
     public static void onLevelTick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
-        Map<BlockPos, Long> cracking = CRACKING.get(level);
+        Map<BlockPos, Crack> cracking = CRACKING.get(level);
         if (cracking == null || cracking.isEmpty()) {
             return;
         }
         long now = level.getGameTime();
-        for (Iterator<Map.Entry<BlockPos, Long>> it = cracking.entrySet().iterator(); it.hasNext(); ) {
-            Map.Entry<BlockPos, Long> e = it.next();
+        for (Iterator<Map.Entry<BlockPos, Crack>> it = cracking.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<BlockPos, Crack> e = it.next();
             BlockPos pos = e.getKey();
             int breaker = BREAKER - (int) (pos.asLong() & 0xFFFFF);
-            long t = now - e.getValue();
-            if (!level.isLoaded(pos) || !level.getBlockState(pos).is(Blocks.JUKEBOX)) {
+            long t = now - e.getValue().since();
+            if (!level.isLoaded(pos) || !level.getBlockState(pos).is(e.getValue().block())) {
                 level.destroyBlockProgress(breaker, pos, -1);
                 it.remove();
             } else if (t >= CRACK_TICKS) {
                 level.destroyBlockProgress(breaker, pos, -1);
                 level.playSound(null, pos, TremorSounds.CRACK.get(), SoundSource.HOSTILE, 1.0F, 1.3F);
-                level.destroyBlock(pos, true); // the jukebox drops, and its disc pops out of it
+                if (level.getBlockEntity(pos) instanceof JukeboxBlockEntity jukebox && !jukebox.getTheItem().isEmpty()) {
+                    Belly.keep(level, jukebox.splitTheItem(1), null); // the disc into the belly, not out of the box
+                }
+                level.destroyBlock(pos, true); // it drops as when a player breaks it
                 it.remove();
             } else {
                 level.destroyBlockProgress(breaker, pos, (int) (t * 10 / CRACK_TICKS));
@@ -99,5 +113,6 @@ public final class Jukeboxes {
 
     public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
         CRACKING.clear();
+        Clocks.clear();
     }
 }
