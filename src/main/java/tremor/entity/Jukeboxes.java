@@ -68,16 +68,25 @@ public final class Jukeboxes {
         if (came == null) {
             return;
         }
-        crack(level, pos);
-        Tremor.LOGGER.info("Tremor #{} came to the jukebox at {} {} {}: the disc is over, it breaks it ({} blocks off)",
-                came.instance(), pos.getX(), pos.getY(), pos.getZ(), String.format(java.util.Locale.ROOT, "%.1f",
+        boolean cracks = crack(level, pos);
+        Tremor.LOGGER.info("Tremor #{} came to the jukebox at {} {} {}: the disc is over, {} ({} blocks off)",
+                came.instance(), pos.getX(), pos.getY(), pos.getZ(), cracks ? "it breaks it"
+                        : "but it may not break it here", String.format(java.util.Locale.ROOT, "%.1f",
                         Math.sqrt(best)));
     }
 
-    /** The block at {@code pos} starts to crack: it gives way {@value #CRACK_TICKS} ticks on. */
-    static void crack(ServerLevel level, BlockPos pos) {
+    /**
+     * The block at {@code pos} starts to crack: it gives way {@value #CRACK_TICKS} ticks on. Not one the creature may
+     * not break ({@link Gnaw#breaks}: the server's {@code eatBlocks} and {@code eatContainers}, the spawn protection,
+     * {@code #tremor:protected}), as with every other block it breaks; returns whether it cracks.
+     */
+    static boolean crack(ServerLevel level, BlockPos pos) {
+        if (!Gnaw.breaks(level, pos)) {
+            return false;
+        }
         CRACKING.computeIfAbsent(level, l -> new HashMap<>()).putIfAbsent(pos.immutable(),
                 new Crack(level.getGameTime(), level.getBlockState(pos).getBlock()));
+        return true;
     }
 
     public static void onLevelTick(LevelTickEvent.Post event) {

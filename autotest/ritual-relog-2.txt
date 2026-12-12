@@ -1,0 +1,26 @@
+# The shards' ritual and a quit mid-ritual, part 2 of 2: run ritual-relog-1.txt first, then this one in the same
+# world. Back in the game, the ritual is over (nothing of it is kept), so its multitude must not stand there held:
+# it goes down as when the ritual's player is gone. Before the fix (2026-12-12) each stood where the save found it
+# for good, its brain off ("(ai off)" in /tremor info), at the ritual's rush. The same four looked at on coming back
+# and 10 s later; frames relog2-back, relog2-later.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=ritual-relog-2.txt
+#      -Ptremor_autotest_world=r25-ritual
+waitchunks
+wait 40
+cmd gamerule sendCommandFeedback true
+hud off
+view back 12
+cmd execute positioned 488 101 500 run tremor info
+cmd execute positioned 512 101 500 run tremor info
+cmd execute positioned 500 101 488 run tremor info
+cmd execute positioned 500 101 512 run tremor info
+screenshot relog2-back
+wait 200
+cmd execute positioned 488 101 500 run tremor info
+cmd execute positioned 512 101 500 run tremor info
+cmd execute positioned 500 101 488 run tremor info
+cmd execute positioned 500 101 512 run tremor info
+screenshot relog2-later
+cmd tremor despawn all
+view first
+quit

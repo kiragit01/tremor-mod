@@ -47,7 +47,9 @@ public final class Blows {
         player.resetAttackStrengthTicker();
         double damage = NestDrag.blow(attack, bonus, charge, critical);
         int own = own(player, stack, attack, hand, shears);
-        return own > 0 ? damage / attack * life / own : damage;
+        // No attack left (Weakness on a bare hand or a light blade) takes nothing, as from a mob: it was 0/0 or x/0 here,
+        // and x/0 overflowed NestDrag.strike (a part's least step, which 0 still is, as 0/0 came to).
+        return own > 0 ? (attack > 0 ? damage / attack * life / own : 0) : damage;
     }
 
     /** The part's own count for what {@code stack} is ({@code attack} with it in hand): shears', a bare hand's, or 0. */

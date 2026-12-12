@@ -93,6 +93,9 @@ public final class TrialCues {
      */
     public static void shardTaken(ServerLevel level, java.util.UUID giver, double x, double y, double z, int count) {
         long now = level.getGameTime();
+        // A giving over counts as none (below), so it goes: one per thrower kept them all, and one of an earlier world
+        // opened in the same game (its time ahead of this one's) went on counting.
+        SHARDS.values().removeIf(g -> now - g[0] > SHARD_TICKS || now < g[0]);
         long[] given = SHARDS.computeIfAbsent(giver != null ? giver : level.dimension(), k -> new long[2]);
         given[1] = now - given[0] <= SHARD_TICKS ? given[1] + count : count;
         given[0] = now;

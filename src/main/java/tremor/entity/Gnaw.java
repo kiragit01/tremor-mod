@@ -568,6 +568,19 @@ public final class Gnaw {
      * and its border, out of the spawn protection, in a loaded chunk.
      */
     private boolean eatable(BlockPos p) {
+        return eatable(level, p);
+    }
+
+    /**
+     * Whether a tremor may break the block at {@code p} by itself at all (a jukebox at its disc's end, a block that
+     * sounded by itself, {@link Jukeboxes#crack}): the server lets it eat blocks ({@code eatBlocks}) and it is one it
+     * would eat on its way.
+     */
+    static boolean breaks(ServerLevel level, BlockPos p) {
+        return TremorConfig.COMMON.eatBlocks.get() && eatable(level, p);
+    }
+
+    private static boolean eatable(ServerLevel level, BlockPos p) {
         if (level.isOutsideBuildHeight(p.getY()) || !level.getWorldBorder().isWithinBounds(p)
                 || level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) {
             return false;

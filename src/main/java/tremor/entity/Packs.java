@@ -210,6 +210,8 @@ public final class Packs {
         for (Map<UUID, Track> ears : state.ears.values()) {
             ears.values().removeIf(track -> (now - track.when) / 20.0 > Pack.ABOUT);
         }
+        // A call older than both its waits is read by nothing (it grew by one for every pack that ever called).
+        state.calledAt.values().removeIf(t -> now - t >= Math.max(Pack.CALL_AGAIN, Pack.SCOUT_SECONDS) * 20);
         state.packs = packs;
         for (Map.Entry<Integer, List<TremorRuntime>> pack : packs.entrySet()) {
             List<Pack.Heard> known = known(state, level, pack.getValue(), now);
@@ -538,13 +540,17 @@ public final class Packs {
     }
 
     /**
-     * Whether the player is not one to hunt now: taken by an Awakening, dead, in another dimension, or in creative mode
-     * (heard, but never taken: no scout goes for them, no catch spares itself for them).
+     * Whether the player is not one to hunt now: logged out, taken by an Awakening, dead, in another dimension, or in
+     * creative mode (heard, but never taken: no scout goes for them, no catch spares itself for them). A test's runner
+     * ({@link tremor.debug.Runners}) is in no player list and counts as there.
      */
     private static boolean gone(ServerLevel level, UUID id) {
         ServerPlayer player = level.getServer().getPlayerList().getPlayer(id);
-        return player != null && (player.level() != level || !player.isAlive() || player.isCreative()
-                || tremor.awakening.AwakeningManager.taken(player));
+        if (player == null) {
+            return !tremor.debug.Runners.runs(level, id);
+        }
+        return player.level() != level || !player.isAlive() || player.isCreative()
+                || tremor.awakening.AwakeningManager.taken(player);
     }
 
     private static String name(State state, UUID id) {

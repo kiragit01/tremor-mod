@@ -72,6 +72,11 @@ public final class GrowthLevels {
         }
     }
 
+    /** The server stops: the levels set by the command go (not into the next world opened in the same game). */
+    static void clear() {
+        SET.clear();
+    }
+
     /**
      * The level of a tremor at {@code at} in {@code level}: that of {@code quarry}, the player it heard last, while
      * within {@link #NEAR} of it; else the lowest of the players there (not spectators); 0 with nobody near.

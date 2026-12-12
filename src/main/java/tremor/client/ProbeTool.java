@@ -328,6 +328,18 @@ public final class ProbeTool {
                 tremor.client.lair.LairBlots.hidden = what.endsWith("hide");
                 return "probe: the painted oil " + (what.endsWith("hide") ? "hidden" : "shown");
             }
+            case "shaders-on", "shaders-off" -> { // what a switch of the pack mid-game leaves behind
+                return tremor.client.render.ShaderPack.enable(what.endsWith("on"));
+            }
+            case "copies-pack-ground", "copies-pack-creatures" -> { // the copies under a pack drawn as the ground was
+                return tremor.client.render.DeformationRenderer.copiesUnderPack(what.endsWith("creatures"));
+            }
+            case "states-count" -> { // the tremors' states this client receives, counted from now (the traffic)
+                return ClientTremor.countStates();
+            }
+            case "states" -> {
+                return ClientTremor.statesCounted();
+            }
             case "peaceful-on", "peaceful-off" -> { // the peaceful rule, off in autotests (TremorSwitch.keptOnPeaceful)
                 tremor.TremorSwitch.keptOnPeaceful = what.endsWith("off");
                 return "probe: the peaceful rule " + (what.endsWith("on") ? "on" : "off");

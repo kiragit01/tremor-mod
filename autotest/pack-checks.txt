@@ -31,13 +31,15 @@ cmd tremor pack watch on
 hud off
 
 log --- A: two far noises, the call by ear
-cmd tremor runner add Alice 4120.5 231 4150.5 4132.5 231 4150.5 run
-cmd tremor runner add Bob 4176.5 231 4150.5 4188.5 231 4150.5 run
-wait 20
+# The tremor hunts first and only then do the two begin to run, so that the waitfor waits before it can call (it
+# calls some ticks after it has heard them both). Made to hunt once it had heard them, it could call in the very tick
+# of that command, before the waitfor began (two runs of three on 2026-12-12, the scout sent all the same).
 cmd tremor spawn 4126 230 4162
 wait 20
 cmd tremor stage hunting
 every 10 a_
+cmd tremor runner add Alice 4120.5 231 4150.5 4132.5 231 4150.5 run
+cmd tremor runner add Bob 4176.5 231 4150.5 4188.5 231 4150.5 run
 waitfor 400 scouts where Bob was
 wait 200
 cmd tremor pack

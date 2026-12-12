@@ -117,6 +117,19 @@ public final class TremorRuntime {
     private static final double LEAP_LOOKAHEAD = 5;
     /** The last leap is still told this long after it (ticks), while the hill it left sinks away. */
     private static final int LEAP_LINGER_TICKS = 40;
+    /**
+     * A calm or still tremor sends its state this many ticks apart (the owner, 2026-12-12: 2-3 times a second instead
+     * of 10, for the traffic of a crowd; {@link #slowMay}): once it has been so for {@link #SLOW_SETTLE} ticks and has
+     * told the players for {@link #SLOW_HANDOVER} more, while their playback eased into the longer wait
+     * ({@code SnapshotPlayback}). Waking or moving off, its next state goes at once and the 2 ticks apart again.
+     */
+    static final int SLOW_INTERVAL = 8, SLOW_SETTLE = 20, SLOW_HANDOVER = 100;
+    /**
+     * No player within this many blocks, for its state to go slowly (40 for one that was in it to be out of it again):
+     * a calm one near a player shows as now when it wakes, and every sound of a tremor that goes with something drawn
+     * (a ring, a strike) is heard within it.
+     */
+    private static final double SLOW_NEAR = 32, SLOW_NEAR_OUT = 40;
     /** The leap told the clients ({@link #leap}), and the game time until which it is told after it. */
     private TremorStatePayload.Leap leap;
     private long leapUntil;
@@ -161,6 +174,10 @@ public final class TremorRuntime {
     /** A stage change waits for the state sent at the end of the tick ({@link #stageChanged}). */
     private boolean syncDue;
     private int ticksSinceSync;
+    /** Ticks it may have sent its state slowly ({@link #slowMay}), up to {@code SLOW_SETTLE + SLOW_HANDOVER}. */
+    private int calmTicks;
+    /** A player within {@link #SLOW_NEAR} at the last look. */
+    private boolean playerNear;
     private int ticksSinceSave;
     private BumpParams sentShape;
     private String error;
@@ -288,6 +305,7 @@ public final class TremorRuntime {
         costIndex = 0;
         syncDue = false;
         ticksSinceSync = 0;
+        calmTicks = 0;
         ticksSinceSave = 0;
         sendShape(entity);
         PacketDistributor.sendToPlayersInDimension(level, state(entity));
@@ -980,11 +998,40 @@ public final class TremorRuntime {
             ticksSinceSave = 0;
             data.setDirty();
         }
-        if (syncDue || ++ticksSinceSync >= TremorConfig.COMMON.syncInterval.get()) {
+        if (slowMay(entity, now)) {
+            calmTicks = Math.min(calmTicks + 1, SLOW_SETTLE + SLOW_HANDOVER);
+        } else {
+            syncDue |= calmTicks == SLOW_SETTLE + SLOW_HANDOVER; // its first state after the slow ones goes at once
+            calmTicks = 0;
+        }
+        int interval = TremorConfig.COMMON.syncInterval.get();
+        if (calmTicks == SLOW_SETTLE + SLOW_HANDOVER) {
+            interval = Math.max(interval, SLOW_INTERVAL);
+        }
+        if (syncDue || ++ticksSinceSync >= interval) {
             syncDue = false;
             ticksSinceSync = 0;
             sync(entity);
         }
+    }
+
+    /**
+     * Whether its state may go slowly ({@link #SLOW_INTERVAL}): calm or standing still, and nothing of it that keeps
+     * time with a player or a sound: no player within {@link #SLOW_NEAR}, no ripple drawing in or running, no leap, its
+     * hill not growing, shrinking or sinking away (the end of a hill's sinking is drawn as now).
+     */
+    private boolean slowMay(TremorEntity entity, long now) {
+        Vec3 p = entity.crawler().position();
+        double near = playerNear ? SLOW_NEAR_OUT : SLOW_NEAR;
+        playerNear = false;
+        for (ServerPlayer player : level.players()) {
+            if (player.distanceToSqr(p.x(), p.y(), p.z()) <= near * near) {
+                playerNear = true;
+                break;
+            }
+        }
+        return !playerNear && (entity.stage() == Stage.DORMANT || entity.crawler().speed() == 0)
+                && !entity.leaving() && !entity.massEasing(now) && leap == null && !mind(entity).rippling(now);
     }
 
     // ---- route ----
@@ -1547,13 +1594,18 @@ public final class TremorRuntime {
 
     // ---- sync ----
 
-    /** The phase is sent modulo the jitter period: unbounded, it would lose its precision as a float. */
+    /**
+     * The phase is sent modulo the jitter period: unbounded, it would lose its precision as a float. The spacing told
+     * is the slow one from {@link #SLOW_SETTLE} on, ahead of the slow states.
+     */
     private TremorStatePayload state(TremorEntity entity) {
         Crawler c = entity.crawler();
+        int next = TremorConfig.COMMON.syncInterval.get();
         return new TremorStatePayload(entity.instance(), true, level.getGameTime(), c.position(), c.normal(),
                 c.forward(), c.velocity(), (float) c.amplitude(), (float) TremorEntity.wrapPhase(c.phase()),
                 entity.stage(), mind(entity).rippleAge(level.getGameTime()), (float) mind(entity).lurkShare(),
-                leap(entity.crawler()), (float) mind(entity).stretch(), mind(entity).prey());
+                leap(entity.crawler()), (float) mind(entity).stretch(), mind(entity).prey(),
+                calmTicks >= SLOW_SETTLE ? Math.max(next, SLOW_INTERVAL) : next);
     }
 
     /**

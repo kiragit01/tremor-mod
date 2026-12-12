@@ -912,6 +912,11 @@ final class TremorMind {
         return ripple.age(now);
     }
 
+    /** Whether its ripple is drawing in or running (its state keeps time with its sounds then: {@code slowMay}). */
+    boolean rippling(long now) {
+        return ripple.running(now);
+    }
+
     /**
      * Debug ({@code /tremor anger}): sets the anger and the stage it implies; a stage change is marked as usual. At the
      * top (AWAKENING) the seeking starts afresh.
@@ -1227,7 +1232,7 @@ final class TremorMind {
                 if (ContactZone.touches(runtime.liveView(), center, crawler.normal(), amplitude, vec(mob.position()),
                         mob.getBbHeight(), radius)) {
                     Devour.take(level, mob);
-                    eaten.addLast(now);
+                    ate(now);
                     took = true;
                 }
             }
@@ -1250,6 +1255,18 @@ final class TremorMind {
     private final java.util.ArrayDeque<Long> eaten = new java.util.ArrayDeque<>();
     /** Game time it may swallow again. Not saved. */
     private long swallowAgain = Long.MIN_VALUE / 2;
+
+    /**
+     * It took a mob {@code now}: kept toward a swallow, and those older than the widest window of any level forgotten
+     * here (below level 3 no swallow ever came to forget them: a tremor eating its way through a farm kept them all).
+     */
+    private void ate(long now) {
+        eaten.addLast(now);
+        long kept = Growth.swallowWindowTicks(Growth.MAX); // the widest: the window grows with the level
+        while (now - eaten.peekFirst() > kept) {
+            eaten.pollFirst();
+        }
+    }
 
     /**
      * Having just taken a mob, grown enough ({@link Growth#swallowRadius}), it swallows round it (the owner, 2026-12-07)
@@ -1765,7 +1782,7 @@ final class TremorMind {
             for (Mob mob : level.getEntitiesOfClass(Mob.class, box, m -> Devour.takeable(level, m))) {
                 if (Ambush.steppedIn(lurkAt, vec(mob.position()), radius)) {
                     Devour.take(level, mob);
-                    eaten.addLast(now);
+                    ate(now);
                 }
             }
         }

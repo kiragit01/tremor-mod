@@ -1,0 +1,66 @@
+# A calm tremor's state sent slowly, and its switches (review 2.5.0, area creature; the owner, 2026-12-12: calm and
+# still tremors send their state 2-3 times a second instead of 10). One tremor crawls steadily along a long straight
+# road 60 blocks from the player, a spectator above (no player within 32 blocks: once it has been calm 6 s its state
+# goes slowly). K1: calm, its state slow. K2: woken (stage hunting): its next state goes at once, then 10 a second,
+# the playback easing back to the short wait. K3: calm again: told slow for 5 s while still 10 a second, then slow.
+# The bench's motion line is the jerk detector (the drawn hill's speed from frame to frame: a snap or a stall shows in
+# its frame-to-frame change); the same script with every state 2 ticks apart is the reference. "probe states": what
+# this client got in each window (count, a second's worth, KB/s).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=r25-states-switch.txt
+#      -Ptremor_autotest_world=r25-creature -Ptremor_autotest_fresh=true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule sendCommandFeedback true
+cmd gamemode spectator
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+render 12
+hud off
+fps 260
+cmd tp @s 1100.5 230.0 1100.5 180 25
+wait 40
+waitchunks
+cmd forceload add 1020 1020 1180 1180
+wait 60
+waitchunks
+cmd fill 1020 190 1020 1180 199 1180 minecraft:stone
+cmd fill 1020 200 1020 1180 200 1180 minecraft:grass_block
+cmd fill 1020 201 1020 1180 240 1180 minecraft:air
+cmd kill @e[type=minecraft:item]
+config ambush.enabled false
+config spawn.baseChance 0
+wait 40
+
+log --- K1. calm, crawling along the road 60 blocks off: its state slow after 6 s
+cmd tremor spawn 1030 200 1040
+wait 20
+cmd tremor ai off
+cmd tremor hold on
+cmd tremor goto 1170 200 1040
+wait 160
+probe states-count
+bench K1-calm 200
+probe states
+cmd tremor info
+
+log --- K2. woken: hunting along the same road
+cmd tremor stage hunting
+probe states-count
+bench K2-wakes 100
+probe states
+cmd tremor info
+
+log --- K3. calm again
+cmd tremor stage dormant
+probe states-count
+bench K3-calms 200
+probe states
+cmd tremor info
+cmd tremor despawn all
+cmd forceload remove all
+quit

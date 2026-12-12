@@ -1,0 +1,60 @@
+# The swallow's band of oil and a player who is far off when it draws back (review 2.5.0, area creature; found in the
+# code by the render review). The band was told to the players within 96 blocks as it ran round and again as it drew
+# back, so one who had gone farther meanwhile never heard of the drawing back and kept it drawn on the ground until a
+# change of dimension or a relog. Level 3 (8 blocks), steered as in growth-swallow-late.txt: the circle opens empty
+# with the player 11 blocks off (ring-away-open: the moment it swallows); at once he is put 105 blocks up (a spectator, so
+# the same chunks stay loaded), the empty circle closes (2 s) and its band draws back; 5 s on he is put back where he
+# stood. Fixed: no band (ring-away-back, ring-away-later). Before: the band lies there as at the open.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=growth-swallow-ring-away.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd execute in minecraft:overworld run tp @s 4150.5 240 4150.5
+cmd gamemode spectator
+wait 20
+waitchunks
+cmd fill 4095 226 4095 4205 245 4150 minecraft:air
+cmd fill 4095 226 4151 4205 245 4205 minecraft:air
+cmd fill 4100 226 4100 4200 230 4150 minecraft:grass_block
+cmd fill 4100 226 4151 4200 230 4200 minecraft:grass_block
+cmd kill @e[type=!player]
+cmd setblock 4150 222 4120 minecraft:repeating_command_block{Command:"execute if entity @e[tag=tremor_devoured,type=!minecraft:player] run say devoured",auto:1b}
+cmd tremor growth @s set 3
+cmd gamemode survival
+view back 10
+
+log --- the band, its player 105 blocks up when it draws back
+cmd tp @s 4150.5 231 4146.5 0 30
+cmd tremor spawn 4150 230 4168
+wait 40
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor hold on
+cmd summon minecraft:cow 4150.5 231 4155.5 {NoAI:1b}
+cmd summon minecraft:sheep 4153.5 231 4158.5 {NoAI:1b}
+hold forward 8
+hold back 8
+cmd tp @s 4150.5 231 4146.5 0 30
+cmd tremor goto 4150 230 4155
+waitfor 400 devoured
+screenshot ring-away-open
+cmd gamemode spectator
+cmd tp @s 4150.5 336 4146.5 0 30
+wait 100
+cmd tp @s 4150.5 231 4146.5 0 30
+cmd gamemode survival
+wait 40
+screenshot ring-away-back
+wait 60
+screenshot ring-away-later
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd setblock 4150 222 4120 minecraft:air
+cmd tremor growth @s days
+cmd gamemode creative
+view first
+quit

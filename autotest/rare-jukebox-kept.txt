@@ -1,0 +1,80 @@
+# A jukebox at its disc's end where the creature may not break blocks (review 2.5.0, area creature): the server's
+# behavior.contact.eatBlocks off. The rare situations' breaking went round that switch (and round eatContainers, the
+# spawn protection and #tremor:protected): the jukebox broke and its disc went into the belly all the same. Scene j of
+# rare-clock-break.txt with the switch off: a disc played to its end 6 blocks from a calm tremor. Fixed: the jukebox
+# stands with its disc in it, the belly is empty, the log says "but it may not break it here". The game runs 3 times
+# faster (/tick rate 60). Then the switch on again and the same once more: it breaks, the disc in the belly.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=rare-jukebox-kept.txt
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doWeatherCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd execute in minecraft:overworld run tp @s 4150.5 262 4150.5
+cmd gamemode spectator
+wait 20
+waitchunks
+cmd fill 4095 226 4095 4205 255 4150 minecraft:air
+cmd fill 4095 226 4151 4205 255 4205 minecraft:air
+cmd fill 4100 214 4100 4200 225 4150 minecraft:stone
+cmd fill 4100 214 4151 4200 225 4200 minecraft:stone
+cmd fill 4100 226 4100 4200 230 4150 minecraft:grass_block
+cmd fill 4100 226 4151 4200 230 4200 minecraft:grass_block
+cmd kill @e[type=!player]
+config summon.enabled false
+config spawn.enabled false
+hud off
+cmd tremor belly clear
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd effect give @s minecraft:saturation infinite 0 true
+
+log --- kept: a disc played to its end, a calm tremor 6 blocks off, eatBlocks off
+config behavior.contact.eatBlocks false
+cmd setblock 4150 231 4150 minecraft:jukebox
+cmd tremor spawn 4150 230 4144
+wait 60
+cmd tremor anger 0
+cmd tp @s 4150.5 231 4158.5 facing 4150.5 231 4150.5
+cmd item replace block 4150 231 4150 container.0 with minecraft:music_disc_11
+cmd tick rate 60
+every 80 kept_
+wait 560
+every 0 -
+cmd tremor info
+cmd execute if block 4150 231 4150 minecraft:jukebox
+cmd execute if block 4150 231 4150 minecraft:jukebox{RecordItem:{id:"minecraft:music_disc_11"}}
+cmd tremor belly list
+cmd tick rate 20
+cmd tremor despawn all
+cmd setblock 4150 231 4150 minecraft:air
+cmd kill @e[type=minecraft:item]
+wait 20
+
+log --- broken: the same with eatBlocks on (as by default)
+config behavior.contact.eatBlocks true
+cmd tremor belly clear
+cmd setblock 4150 231 4150 minecraft:jukebox
+cmd tremor spawn 4150 230 4144
+wait 60
+cmd tremor anger 0
+cmd tp @s 4150.5 231 4158.5 facing 4150.5 231 4150.5
+cmd item replace block 4150 231 4150 container.0 with minecraft:music_disc_11
+cmd tick rate 60
+every 80 broken_
+wait 560
+every 0 -
+cmd tremor info
+cmd execute if block 4150 231 4150 minecraft:jukebox
+cmd tremor belly list
+cmd tick rate 20
+cmd tremor despawn all
+cmd tremor belly clear
+cmd gamemode spectator
+quit

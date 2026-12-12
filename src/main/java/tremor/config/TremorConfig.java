@@ -444,7 +444,8 @@ public final class TremorConfig {
             eatBlocks = b.comment("Whether it eats its way through blocks to a player it heard behind them (walled in, in a",
                             "house; a frenzy's player up on sand): a few blocks at a time, never one a player cannot break,",
                             "the mod's own or in the spawn protection. Off: it eats nothing; at a wall it goes round or",
-                            "waits, as at bedrock")
+                            "waits, as at bedrock; nor does it break a jukebox whose disc it heard to the end, or a block",
+                            "that sounds by itself on redstone")
                     .translation(KEY + "behavior.contact.eatBlocks").define("eatBlocks", true);
             eatContainers = b.comment("Whether that eating takes blocks that hold things too (a chest, a barrel, a furnace, a",
                             "hopper, a shulker box: any block with a block entity, other mods' storage and machines too):",
@@ -1023,7 +1024,8 @@ public final class TremorConfig {
             spawnProtection = b.comment("Whether the server's spawn protection (spawn-protection of server.properties, 16",
                             "blocks in single player) is spared: no crater there, nothing taken there for what it builds,",
                             "no leaves shaken down, no block broken by a stalactite (the tremor's or a stalactite",
-                            "crawler's). Off: a player who builds where they were born is not safe either")
+                            "crawler's), no jukebox or block that sounds by itself broken. Off: a player who builds where",
+                            "they were born is not safe either")
                     .translation(KEY + "awakening.spawnProtection").define("spawnProtection", false);
             b.pop();
         }
