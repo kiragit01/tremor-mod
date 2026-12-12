@@ -1,7 +1,6 @@
 package tremor.core.surface;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.Arrays;
 
 import tremor.core.VoxelView;
 import tremor.core.math.Vec3;
@@ -17,9 +16,9 @@ import tremor.core.math.VoxelPos;
  */
 public final class NormalField {
     private final VoxelView view;
-    private final Map<Long, Boolean> surface = new HashMap<>();
-    private final Map<Long, Vec3> raw = new HashMap<>();
-    private final Map<Long, Vec3> smooth = new HashMap<>();
+    private final Cache<Boolean> surface = new Cache<>();
+    private final Cache<Vec3> raw = new Cache<>();
+    private final Cache<Vec3> smooth = new Cache<>();
     private final SurfaceNormals.Lookup lookup = new SurfaceNormals.Lookup() {
         @Override
         public boolean isSurface(int x, int y, int z) {
@@ -46,7 +45,7 @@ public final class NormalField {
         Boolean cached = surface.get(key);
         if (cached == null) {
             cached = Surface.isSurface(view, x, y, z);
-            keep(surface).put(key, cached);
+            surface.put(key, cached);
         }
         return cached;
     }
@@ -57,7 +56,7 @@ public final class NormalField {
         Vec3 cached = raw.get(key);
         if (cached == null) {
             cached = SurfaceNormals.rawNormal(view, x, y, z);
-            keep(raw).put(key, cached);
+            raw.put(key, cached);
         }
         return cached;
     }
@@ -68,7 +67,7 @@ public final class NormalField {
         Vec3 cached = smooth.get(key);
         if (cached == null) {
             cached = isSurface(x, y, z) ? SurfaceNormals.smooth(lookup, x, y, z) : Vec3.ZERO;
-            keep(smooth).put(key, cached);
+            smooth.put(key, cached);
         }
         return cached;
     }
@@ -80,13 +79,6 @@ public final class NormalField {
      */
     static final int MOST = 1 << 15;
 
-    private static <V> Map<Long, V> keep(Map<Long, V> cache) {
-        if (cache.size() >= MOST) {
-            cache.clear();
-        }
-        return cache;
-    }
-
     /** Forgets everything cached, e.g. after the world changed or before the next pass. */
     public void clear() {
         surface.clear();
@@ -97,5 +89,60 @@ public final class NormalField {
     /** Packs a voxel position into a long: 26 bits x, 26 bits z, 12 bits y (the Minecraft {@code BlockPos} layout). */
     static long pack(int x, int y, int z) {
         return VoxelPos.pack(x, y, z);
+    }
+
+    /**
+     * Up to {@link #MOST} values by packed voxel, open addressing in plain arrays, emptied when full. The boxed
+     * {@code HashMap<Long, V>} it replaces made a Long for every look and was an eighth of the render thread's time in
+     * the wasteland, whose zone is scanned anew as the player runs (a flight recording, the 2.5.0 review).
+     */
+    static final class Cache<V> {
+        private static final int BITS = 16; // twice MOST: the table is never more than half full
+        private static final int MASK = (1 << BITS) - 1;
+        private final long[] keys = new long[1 << BITS];
+        private final Object[] values = new Object[1 << BITS];
+        private int size;
+
+        @SuppressWarnings("unchecked")
+        V get(long key) {
+            for (int i = slot(key); ; i = i + 1 & MASK) {
+                Object v = values[i];
+                if (v == null) {
+                    return null;
+                }
+                if (keys[i] == key) {
+                    return (V) v;
+                }
+            }
+        }
+
+        /** Stores {@code value} (not null) for a key not held yet. */
+        void put(long key, V value) {
+            if (size >= MOST) {
+                clear();
+            }
+            int i = slot(key);
+            while (values[i] != null) {
+                i = i + 1 & MASK;
+            }
+            keys[i] = key;
+            values[i] = value;
+            size++;
+        }
+
+        void clear() {
+            if (size > 0) {
+                Arrays.fill(values, null);
+                size = 0;
+            }
+        }
+
+        int size() {
+            return size;
+        }
+
+        private static int slot(long key) {
+            return (int) ((key * 0x9E3779B97F4A7C15L) >>> (64 - BITS));
+        }
     }
 }
