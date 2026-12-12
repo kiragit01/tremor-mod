@@ -112,11 +112,15 @@ public final class OilRide {
                     end++; // texels side by side running as far: one strip
                 }
                 if (length > 0) {
-                    DeformationRenderer.skirt(f, e, t / 16f, end / 16f, length / 16f, grown, lift, AT, UV);
+                    // Up past the face by twice the lift of the oil on it, and as far round the side's corners: begun at
+                    // the face's own plane, a hair of the copy's bare edge showed as a light line between the two.
+                    DeformationRenderer.skirt(f, e, t == 0 ? -lift : t / 16f, end == 16 ? 1 + lift : end / 16f, length / 16f,
+                            grown, lift, AT, UV);
                     for (int k = 0; k < 8; k++) {
-                        POINT[0] = bx + AT[3 * k];
-                        POINT[1] = by + AT[3 * k + 1];
-                        POINT[2] = bz + AT[3 * k + 2];
+                        float up = (k < 4 ? k : 7 - k) < 2 ? 2 * lift : 0; // the corners on the face's plane
+                        POINT[0] = bx + AT[3 * k] + face.getStepX() * up;
+                        POINT[1] = by + AT[3 * k + 1] + face.getStepY() * up;
+                        POINT[2] = bz + AT[3 * k + 2] + face.getStepZ() * up;
                         toward(POINT);
                         float px = (float) POINT[0], py = (float) POINT[1], pz = (float) POINT[2];
                         float u = sprite.getU(Mth.clamp(UV[2 * k], INSET, 1 - INSET));
