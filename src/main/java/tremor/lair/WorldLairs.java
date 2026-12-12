@@ -1263,7 +1263,11 @@ public final class WorldLairs {
                 }
             }
         }
-        MainNests.tellHearts(level, lair, live, now); // its main nests' hearts, for whoever came near since
+        if (live.told <= 0 || now % STAIN_EVERY == lair.id % STAIN_EVERY) {
+            // Its main nests' hearts, for whoever came near since: now and then, not with every tick's word of the closing's
+            // front (each changed heart is told by MainNests as it changes).
+            MainNests.tellHearts(level, lair, live, now);
+        }
     }
 
     /** No player near any more: its sleepers go (nobody sees), what it was doing is dropped. */
