@@ -147,6 +147,12 @@ public final class Runners {
         return 1;
     }
 
+    /** Whether {@code id} is a runner of {@code level} (a fake player: in no player list). */
+    public static boolean runs(ServerLevel level, UUID id) {
+        Map<String, Runner> runners = RUNNERS.get(level);
+        return runners != null && runners.values().stream().anyMatch(r -> r.body.getUUID().equals(id));
+    }
+
     private static int pace(CommandContext<CommandSourceStack> ctx, Pace pace) {
         String name = StringArgumentType.getString(ctx, "name");
         Map<String, Runner> runners = RUNNERS.get(ctx.getSource().getLevel());
