@@ -373,5 +373,6 @@ public final class TremorManager {
         Police.clear();
         Sleuths.clearAll();
         WorldTerrain.clearAll();
+        GrowthLevels.clear();
     }
 }
