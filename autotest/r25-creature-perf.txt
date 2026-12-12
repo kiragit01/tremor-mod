@@ -1,0 +1,994 @@
+# The creature's cost for the 2.5.0 review (proto/r25-creature): frame times (FPS) and the integrated server's whole
+# ticks over each window, no frame captures in the windows; /tremor info after each gives the nearest tremor's own
+# tick cost. Run alone on the machine (mc-client.sh exclusive), on a world of its own made anew every run:
+#   tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=r25-creature-perf.txt -Ptremor_autotest_timeout=1500 -Ptremor_autotest_world=r25-creature -Ptremor_autotest_fresh=true
+# A to E are review-creature-perf.txt's scenes (2026-11-28) unchanged: A a tremor hunting the sprinting player, B eight
+# hunting at once (the player a spectator above), C two joining, D gnawing a wall to the player in a hut, E the
+# thumper calling three. Then what the new caps allow (spawn.tremorsAtOnce 200 a dimension since 2026-12-12):
+# F. 64 tremors hunting at once over the field, minds on, the player a spectator above.
+# G. 200 calm tremors wandering over the field round a creative player standing in its middle (not alone: they roam).
+# I. the 200 calm tremors again, with 60 animals wandering among them (their steps heard by all).
+# J. 64 tremors hunting, held at it, among the same animals (they run from them, their steps heard).
+# H. a ritual's multitude rising and closing in, seen from above (the player a spectator).
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule sendCommandFeedback false
+cmd gamemode spectator
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+render 12
+hud off
+fps 260
+cmd tp @s 1100.5 270.0 1060.5 0 55
+wait 40
+waitchunks
+cmd forceload add 1020 1020 1180 1180
+wait 60
+waitchunks
+cmd fill 1020 190 1020 1180 199 1180 minecraft:stone
+cmd fill 1020 200 1020 1180 200 1180 minecraft:grass_block
+cmd fill 1020 201 1020 1180 240 1180 minecraft:air
+cmd fill 1020 241 1020 1180 280 1180 minecraft:air
+cmd kill @e[type=minecraft:item]
+config ambush.enabled false
+config spawn.baseChance 0
+config spawn.tremorsAtOnce 1000
+config spawn.distanceBetween 0
+config spawn.giveWayDistance 0
+config awakening.buildupSeconds 600
+config awakening.craterRadius 0
+config awakening.lethal false
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:saturation 99999 0 true
+cmd effect give @s minecraft:regeneration 99999 2 true
+wait 40
+bench empty 100
+log --- A. a tremor hunting the player across the field
+cmd tp @s 1050.5 201.0 1100.5 -90 10
+cmd gamemode survival
+wait 20
+cmd tremor spawn 1030 200 1100
+cmd execute positioned 1030 201 1100 run tremor stage hunting
+wait 10
+hold jump 20
+view front
+press forward+sprint
+bench A-hunt 200
+release
+cmd gamerule sendCommandFeedback true
+cmd tremor info
+cmd gamerule sendCommandFeedback false
+view first
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd gamemode spectator
+wait 40
+log --- B. eight tremors hunting at once
+cmd tp @s 1100.5 270.0 1060.5 0 55
+cmd tremor spawn 1050 200 1060 add
+cmd execute positioned 1050 201 1060 run tremor stage hunting
+cmd tremor spawn 1080 200 1060 add
+cmd execute positioned 1080 201 1060 run tremor stage hunting
+cmd tremor spawn 1110 200 1060 add
+cmd execute positioned 1110 201 1060 run tremor stage hunting
+cmd tremor spawn 1140 200 1060 add
+cmd execute positioned 1140 201 1060 run tremor stage hunting
+cmd tremor spawn 1050 200 1110 add
+cmd execute positioned 1050 201 1110 run tremor stage hunting
+cmd tremor spawn 1080 200 1110 add
+cmd execute positioned 1080 201 1110 run tremor stage hunting
+cmd tremor spawn 1110 200 1110 add
+cmd execute positioned 1110 201 1110 run tremor stage hunting
+cmd tremor spawn 1140 200 1110 add
+cmd execute positioned 1140 201 1110 run tremor stage hunting
+wait 100
+bench B-eight 200
+cmd gamerule sendCommandFeedback true
+cmd execute positioned 1080 201 1060 run tremor info
+cmd gamerule sendCommandFeedback false
+cmd tremor despawn all
+wait 40
+log --- C. two tremors joining
+cmd tremor spawn 1092 200 1080 add
+cmd tremor spawn 1108 200 1080 add
+cmd execute positioned 1092 201 1080 run tremor ai off
+cmd execute positioned 1092 201 1080 run tremor stage hunting
+cmd execute positioned 1092 201 1080 run tremor hold on
+cmd execute positioned 1108 201 1080 run tremor ai off
+cmd execute positioned 1108 201 1080 run tremor stage hunting
+cmd execute positioned 1108 201 1080 run tremor hold on
+cmd tp @s 1100.5 202.5 1090.5 180 6
+wait 60
+cmd execute positioned 1100 201 1080 run tremor merge
+bench C-merge 200
+cmd gamerule sendCommandFeedback true
+cmd execute positioned 1100 201 1080 run tremor info
+cmd gamerule sendCommandFeedback false
+cmd tremor despawn all
+wait 40
+log --- D. a tremor gnawing through a wall to the player
+cmd fill 1128 201 1100 1134 210 1106 minecraft:cobblestone
+cmd fill 1129 201 1101 1133 204 1105 minecraft:air
+cmd tp @s 1131.5 201.0 1102.5 180 10
+cmd gamemode survival
+wait 20
+cmd tremor spawn 1131 200 1092
+cmd execute positioned 1131 201 1092 run tremor stage hunting
+cmd execute positioned 1131 201 1092 run tremor hold on
+wait 10
+hold jump 30
+view back
+wait 100
+press jump
+bench D-gnaw 200
+release
+cmd gamerule sendCommandFeedback true
+cmd execute positioned 1131 201 1092 run tremor info
+cmd gamerule sendCommandFeedback false
+view first
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd gamemode spectator
+cmd fill 1128 201 1100 1134 210 1106 minecraft:air
+cmd kill @e[type=minecraft:item]
+wait 40
+log --- E. the thumper calling three tremors from 40 blocks
+cmd tp @s 1100.5 225.0 1115.5 0 45
+cmd setblock 1100 201 1140 tremor:thumper
+cmd tremor spawn 1060 200 1140 add
+cmd tremor spawn 1140 200 1140 add
+cmd tremor spawn 1100 200 1176 add
+wait 20
+cmd setblock 1101 201 1140 minecraft:redstone_block
+wait 100
+bench E-thumper 200
+cmd gamerule sendCommandFeedback true
+cmd execute positioned 1100 201 1140 run tremor info
+cmd gamerule sendCommandFeedback false
+cmd setblock 1101 201 1140 minecraft:air
+cmd setblock 1100 201 1140 minecraft:air
+cmd tremor despawn all
+wait 40
+log --- F. 64 tremors hunting at once
+cmd tp @s 1100.5 270.0 1060.5 0 55
+cmd gamemode spectator
+cmd tremor spawn 1030 200 1030 add
+cmd tremor spawn 1050 200 1030 add
+cmd tremor spawn 1070 200 1030 add
+cmd tremor spawn 1090 200 1030 add
+cmd tremor spawn 1110 200 1030 add
+cmd tremor spawn 1130 200 1030 add
+cmd tremor spawn 1150 200 1030 add
+cmd tremor spawn 1170 200 1030 add
+cmd tremor spawn 1030 200 1050 add
+cmd tremor spawn 1050 200 1050 add
+cmd tremor spawn 1070 200 1050 add
+cmd tremor spawn 1090 200 1050 add
+cmd tremor spawn 1110 200 1050 add
+cmd tremor spawn 1130 200 1050 add
+cmd tremor spawn 1150 200 1050 add
+cmd tremor spawn 1170 200 1050 add
+cmd tremor spawn 1030 200 1070 add
+cmd tremor spawn 1050 200 1070 add
+cmd tremor spawn 1070 200 1070 add
+cmd tremor spawn 1090 200 1070 add
+cmd tremor spawn 1110 200 1070 add
+cmd tremor spawn 1130 200 1070 add
+cmd tremor spawn 1150 200 1070 add
+cmd tremor spawn 1170 200 1070 add
+cmd tremor spawn 1030 200 1090 add
+cmd tremor spawn 1050 200 1090 add
+cmd tremor spawn 1070 200 1090 add
+cmd tremor spawn 1090 200 1090 add
+cmd tremor spawn 1110 200 1090 add
+cmd tremor spawn 1130 200 1090 add
+cmd tremor spawn 1150 200 1090 add
+cmd tremor spawn 1170 200 1090 add
+cmd tremor spawn 1030 200 1110 add
+cmd tremor spawn 1050 200 1110 add
+cmd tremor spawn 1070 200 1110 add
+cmd tremor spawn 1090 200 1110 add
+cmd tremor spawn 1110 200 1110 add
+cmd tremor spawn 1130 200 1110 add
+cmd tremor spawn 1150 200 1110 add
+cmd tremor spawn 1170 200 1110 add
+cmd tremor spawn 1030 200 1130 add
+cmd tremor spawn 1050 200 1130 add
+cmd tremor spawn 1070 200 1130 add
+cmd tremor spawn 1090 200 1130 add
+cmd tremor spawn 1110 200 1130 add
+cmd tremor spawn 1130 200 1130 add
+cmd tremor spawn 1150 200 1130 add
+cmd tremor spawn 1170 200 1130 add
+cmd tremor spawn 1030 200 1150 add
+cmd tremor spawn 1050 200 1150 add
+cmd tremor spawn 1070 200 1150 add
+cmd tremor spawn 1090 200 1150 add
+cmd tremor spawn 1110 200 1150 add
+cmd tremor spawn 1130 200 1150 add
+cmd tremor spawn 1150 200 1150 add
+cmd tremor spawn 1170 200 1150 add
+cmd tremor spawn 1030 200 1170 add
+cmd tremor spawn 1050 200 1170 add
+cmd tremor spawn 1070 200 1170 add
+cmd tremor spawn 1090 200 1170 add
+cmd tremor spawn 1110 200 1170 add
+cmd tremor spawn 1130 200 1170 add
+cmd tremor spawn 1150 200 1170 add
+cmd tremor spawn 1170 200 1170 add
+cmd execute positioned 1030 201 1030 run tremor stage hunting
+cmd execute positioned 1050 201 1030 run tremor stage hunting
+cmd execute positioned 1070 201 1030 run tremor stage hunting
+cmd execute positioned 1090 201 1030 run tremor stage hunting
+cmd execute positioned 1110 201 1030 run tremor stage hunting
+cmd execute positioned 1130 201 1030 run tremor stage hunting
+cmd execute positioned 1150 201 1030 run tremor stage hunting
+cmd execute positioned 1170 201 1030 run tremor stage hunting
+cmd execute positioned 1030 201 1050 run tremor stage hunting
+cmd execute positioned 1050 201 1050 run tremor stage hunting
+cmd execute positioned 1070 201 1050 run tremor stage hunting
+cmd execute positioned 1090 201 1050 run tremor stage hunting
+cmd execute positioned 1110 201 1050 run tremor stage hunting
+cmd execute positioned 1130 201 1050 run tremor stage hunting
+cmd execute positioned 1150 201 1050 run tremor stage hunting
+cmd execute positioned 1170 201 1050 run tremor stage hunting
+cmd execute positioned 1030 201 1070 run tremor stage hunting
+cmd execute positioned 1050 201 1070 run tremor stage hunting
+cmd execute positioned 1070 201 1070 run tremor stage hunting
+cmd execute positioned 1090 201 1070 run tremor stage hunting
+cmd execute positioned 1110 201 1070 run tremor stage hunting
+cmd execute positioned 1130 201 1070 run tremor stage hunting
+cmd execute positioned 1150 201 1070 run tremor stage hunting
+cmd execute positioned 1170 201 1070 run tremor stage hunting
+cmd execute positioned 1030 201 1090 run tremor stage hunting
+cmd execute positioned 1050 201 1090 run tremor stage hunting
+cmd execute positioned 1070 201 1090 run tremor stage hunting
+cmd execute positioned 1090 201 1090 run tremor stage hunting
+cmd execute positioned 1110 201 1090 run tremor stage hunting
+cmd execute positioned 1130 201 1090 run tremor stage hunting
+cmd execute positioned 1150 201 1090 run tremor stage hunting
+cmd execute positioned 1170 201 1090 run tremor stage hunting
+cmd execute positioned 1030 201 1110 run tremor stage hunting
+cmd execute positioned 1050 201 1110 run tremor stage hunting
+cmd execute positioned 1070 201 1110 run tremor stage hunting
+cmd execute positioned 1090 201 1110 run tremor stage hunting
+cmd execute positioned 1110 201 1110 run tremor stage hunting
+cmd execute positioned 1130 201 1110 run tremor stage hunting
+cmd execute positioned 1150 201 1110 run tremor stage hunting
+cmd execute positioned 1170 201 1110 run tremor stage hunting
+cmd execute positioned 1030 201 1130 run tremor stage hunting
+cmd execute positioned 1050 201 1130 run tremor stage hunting
+cmd execute positioned 1070 201 1130 run tremor stage hunting
+cmd execute positioned 1090 201 1130 run tremor stage hunting
+cmd execute positioned 1110 201 1130 run tremor stage hunting
+cmd execute positioned 1130 201 1130 run tremor stage hunting
+cmd execute positioned 1150 201 1130 run tremor stage hunting
+cmd execute positioned 1170 201 1130 run tremor stage hunting
+cmd execute positioned 1030 201 1150 run tremor stage hunting
+cmd execute positioned 1050 201 1150 run tremor stage hunting
+cmd execute positioned 1070 201 1150 run tremor stage hunting
+cmd execute positioned 1090 201 1150 run tremor stage hunting
+cmd execute positioned 1110 201 1150 run tremor stage hunting
+cmd execute positioned 1130 201 1150 run tremor stage hunting
+cmd execute positioned 1150 201 1150 run tremor stage hunting
+cmd execute positioned 1170 201 1150 run tremor stage hunting
+cmd execute positioned 1030 201 1170 run tremor stage hunting
+cmd execute positioned 1050 201 1170 run tremor stage hunting
+cmd execute positioned 1070 201 1170 run tremor stage hunting
+cmd execute positioned 1090 201 1170 run tremor stage hunting
+cmd execute positioned 1110 201 1170 run tremor stage hunting
+cmd execute positioned 1130 201 1170 run tremor stage hunting
+cmd execute positioned 1150 201 1170 run tremor stage hunting
+cmd execute positioned 1170 201 1170 run tremor stage hunting
+wait 100
+bench F-hunt64 200
+cmd gamerule sendCommandFeedback true
+cmd execute positioned 1090 201 1090 run tremor info
+cmd gamerule sendCommandFeedback false
+cmd tremor despawn all
+wait 40
+log --- G. 200 calm tremors wandering round a creative player
+cmd gamemode creative
+cmd tp @s 1100.5 201.0 1100.5 0 10
+cmd tremor spawn 1030 200 1030 add
+cmd tremor spawn 1040 200 1030 add
+cmd tremor spawn 1050 200 1030 add
+cmd tremor spawn 1060 200 1030 add
+cmd tremor spawn 1070 200 1030 add
+cmd tremor spawn 1080 200 1030 add
+cmd tremor spawn 1090 200 1030 add
+cmd tremor spawn 1100 200 1030 add
+cmd tremor spawn 1110 200 1030 add
+cmd tremor spawn 1120 200 1030 add
+cmd tremor spawn 1130 200 1030 add
+cmd tremor spawn 1140 200 1030 add
+cmd tremor spawn 1150 200 1030 add
+cmd tremor spawn 1160 200 1030 add
+cmd tremor spawn 1170 200 1030 add
+cmd tremor spawn 1030 200 1040 add
+cmd tremor spawn 1040 200 1040 add
+cmd tremor spawn 1050 200 1040 add
+cmd tremor spawn 1060 200 1040 add
+cmd tremor spawn 1070 200 1040 add
+cmd tremor spawn 1080 200 1040 add
+cmd tremor spawn 1090 200 1040 add
+cmd tremor spawn 1100 200 1040 add
+cmd tremor spawn 1110 200 1040 add
+cmd tremor spawn 1120 200 1040 add
+cmd tremor spawn 1130 200 1040 add
+cmd tremor spawn 1140 200 1040 add
+cmd tremor spawn 1150 200 1040 add
+cmd tremor spawn 1160 200 1040 add
+cmd tremor spawn 1170 200 1040 add
+cmd tremor spawn 1030 200 1050 add
+cmd tremor spawn 1040 200 1050 add
+cmd tremor spawn 1050 200 1050 add
+cmd tremor spawn 1060 200 1050 add
+cmd tremor spawn 1070 200 1050 add
+cmd tremor spawn 1080 200 1050 add
+cmd tremor spawn 1090 200 1050 add
+cmd tremor spawn 1100 200 1050 add
+cmd tremor spawn 1110 200 1050 add
+cmd tremor spawn 1120 200 1050 add
+cmd tremor spawn 1130 200 1050 add
+cmd tremor spawn 1140 200 1050 add
+cmd tremor spawn 1150 200 1050 add
+cmd tremor spawn 1160 200 1050 add
+cmd tremor spawn 1170 200 1050 add
+cmd tremor spawn 1030 200 1060 add
+cmd tremor spawn 1040 200 1060 add
+cmd tremor spawn 1050 200 1060 add
+cmd tremor spawn 1060 200 1060 add
+cmd tremor spawn 1070 200 1060 add
+cmd tremor spawn 1080 200 1060 add
+cmd tremor spawn 1090 200 1060 add
+cmd tremor spawn 1100 200 1060 add
+cmd tremor spawn 1110 200 1060 add
+cmd tremor spawn 1120 200 1060 add
+cmd tremor spawn 1130 200 1060 add
+cmd tremor spawn 1140 200 1060 add
+cmd tremor spawn 1150 200 1060 add
+cmd tremor spawn 1160 200 1060 add
+cmd tremor spawn 1170 200 1060 add
+cmd tremor spawn 1030 200 1070 add
+cmd tremor spawn 1040 200 1070 add
+cmd tremor spawn 1050 200 1070 add
+cmd tremor spawn 1060 200 1070 add
+cmd tremor spawn 1070 200 1070 add
+cmd tremor spawn 1080 200 1070 add
+cmd tremor spawn 1090 200 1070 add
+cmd tremor spawn 1100 200 1070 add
+cmd tremor spawn 1110 200 1070 add
+cmd tremor spawn 1120 200 1070 add
+cmd tremor spawn 1130 200 1070 add
+cmd tremor spawn 1140 200 1070 add
+cmd tremor spawn 1150 200 1070 add
+cmd tremor spawn 1160 200 1070 add
+cmd tremor spawn 1170 200 1070 add
+cmd tremor spawn 1030 200 1080 add
+cmd tremor spawn 1040 200 1080 add
+cmd tremor spawn 1050 200 1080 add
+cmd tremor spawn 1060 200 1080 add
+cmd tremor spawn 1070 200 1080 add
+cmd tremor spawn 1080 200 1080 add
+cmd tremor spawn 1090 200 1080 add
+cmd tremor spawn 1100 200 1080 add
+cmd tremor spawn 1110 200 1080 add
+cmd tremor spawn 1120 200 1080 add
+cmd tremor spawn 1130 200 1080 add
+cmd tremor spawn 1140 200 1080 add
+cmd tremor spawn 1150 200 1080 add
+cmd tremor spawn 1160 200 1080 add
+cmd tremor spawn 1170 200 1080 add
+cmd tremor spawn 1030 200 1090 add
+cmd tremor spawn 1040 200 1090 add
+cmd tremor spawn 1050 200 1090 add
+cmd tremor spawn 1060 200 1090 add
+cmd tremor spawn 1070 200 1090 add
+cmd tremor spawn 1080 200 1090 add
+cmd tremor spawn 1090 200 1090 add
+cmd tremor spawn 1100 200 1090 add
+cmd tremor spawn 1110 200 1090 add
+cmd tremor spawn 1120 200 1090 add
+cmd tremor spawn 1130 200 1090 add
+cmd tremor spawn 1140 200 1090 add
+cmd tremor spawn 1150 200 1090 add
+cmd tremor spawn 1160 200 1090 add
+cmd tremor spawn 1170 200 1090 add
+cmd tremor spawn 1030 200 1100 add
+cmd tremor spawn 1040 200 1100 add
+cmd tremor spawn 1050 200 1100 add
+cmd tremor spawn 1060 200 1100 add
+cmd tremor spawn 1070 200 1100 add
+cmd tremor spawn 1080 200 1100 add
+cmd tremor spawn 1090 200 1100 add
+cmd tremor spawn 1110 200 1100 add
+cmd tremor spawn 1120 200 1100 add
+cmd tremor spawn 1130 200 1100 add
+cmd tremor spawn 1140 200 1100 add
+cmd tremor spawn 1150 200 1100 add
+cmd tremor spawn 1160 200 1100 add
+cmd tremor spawn 1170 200 1100 add
+cmd tremor spawn 1030 200 1110 add
+cmd tremor spawn 1040 200 1110 add
+cmd tremor spawn 1050 200 1110 add
+cmd tremor spawn 1060 200 1110 add
+cmd tremor spawn 1070 200 1110 add
+cmd tremor spawn 1080 200 1110 add
+cmd tremor spawn 1090 200 1110 add
+cmd tremor spawn 1100 200 1110 add
+cmd tremor spawn 1110 200 1110 add
+cmd tremor spawn 1120 200 1110 add
+cmd tremor spawn 1130 200 1110 add
+cmd tremor spawn 1140 200 1110 add
+cmd tremor spawn 1150 200 1110 add
+cmd tremor spawn 1160 200 1110 add
+cmd tremor spawn 1170 200 1110 add
+cmd tremor spawn 1030 200 1120 add
+cmd tremor spawn 1040 200 1120 add
+cmd tremor spawn 1050 200 1120 add
+cmd tremor spawn 1060 200 1120 add
+cmd tremor spawn 1070 200 1120 add
+cmd tremor spawn 1080 200 1120 add
+cmd tremor spawn 1090 200 1120 add
+cmd tremor spawn 1100 200 1120 add
+cmd tremor spawn 1110 200 1120 add
+cmd tremor spawn 1120 200 1120 add
+cmd tremor spawn 1130 200 1120 add
+cmd tremor spawn 1140 200 1120 add
+cmd tremor spawn 1150 200 1120 add
+cmd tremor spawn 1160 200 1120 add
+cmd tremor spawn 1170 200 1120 add
+cmd tremor spawn 1030 200 1130 add
+cmd tremor spawn 1040 200 1130 add
+cmd tremor spawn 1050 200 1130 add
+cmd tremor spawn 1060 200 1130 add
+cmd tremor spawn 1070 200 1130 add
+cmd tremor spawn 1080 200 1130 add
+cmd tremor spawn 1090 200 1130 add
+cmd tremor spawn 1100 200 1130 add
+cmd tremor spawn 1110 200 1130 add
+cmd tremor spawn 1120 200 1130 add
+cmd tremor spawn 1130 200 1130 add
+cmd tremor spawn 1140 200 1130 add
+cmd tremor spawn 1150 200 1130 add
+cmd tremor spawn 1160 200 1130 add
+cmd tremor spawn 1170 200 1130 add
+cmd tremor spawn 1030 200 1140 add
+cmd tremor spawn 1040 200 1140 add
+cmd tremor spawn 1050 200 1140 add
+cmd tremor spawn 1060 200 1140 add
+cmd tremor spawn 1070 200 1140 add
+cmd tremor spawn 1080 200 1140 add
+cmd tremor spawn 1090 200 1140 add
+cmd tremor spawn 1100 200 1140 add
+cmd tremor spawn 1110 200 1140 add
+cmd tremor spawn 1120 200 1140 add
+cmd tremor spawn 1130 200 1140 add
+cmd tremor spawn 1140 200 1140 add
+cmd tremor spawn 1150 200 1140 add
+cmd tremor spawn 1160 200 1140 add
+cmd tremor spawn 1170 200 1140 add
+cmd tremor spawn 1030 200 1150 add
+cmd tremor spawn 1040 200 1150 add
+cmd tremor spawn 1050 200 1150 add
+cmd tremor spawn 1060 200 1150 add
+cmd tremor spawn 1070 200 1150 add
+cmd tremor spawn 1080 200 1150 add
+cmd tremor spawn 1090 200 1150 add
+cmd tremor spawn 1100 200 1150 add
+cmd tremor spawn 1110 200 1150 add
+cmd tremor spawn 1120 200 1150 add
+cmd tremor spawn 1130 200 1150 add
+cmd tremor spawn 1140 200 1150 add
+cmd tremor spawn 1150 200 1150 add
+cmd tremor spawn 1160 200 1150 add
+cmd tremor spawn 1170 200 1150 add
+cmd tremor spawn 1030 200 1160 add
+cmd tremor spawn 1040 200 1160 add
+cmd tremor spawn 1050 200 1160 add
+cmd tremor spawn 1060 200 1160 add
+cmd tremor spawn 1070 200 1160 add
+cmd tremor spawn 1080 200 1160 add
+wait 200
+bench G-calm200 200
+cmd gamerule sendCommandFeedback true
+cmd execute positioned 1090 201 1090 run tremor info
+cmd gamerule sendCommandFeedback false
+cmd tremor despawn all
+wait 40
+log --- I. 200 calm tremors among 60 animals
+cmd tremor spawn 1030 200 1030 add
+cmd tremor spawn 1040 200 1030 add
+cmd tremor spawn 1050 200 1030 add
+cmd tremor spawn 1060 200 1030 add
+cmd tremor spawn 1070 200 1030 add
+cmd tremor spawn 1080 200 1030 add
+cmd tremor spawn 1090 200 1030 add
+cmd tremor spawn 1100 200 1030 add
+cmd tremor spawn 1110 200 1030 add
+cmd tremor spawn 1120 200 1030 add
+cmd tremor spawn 1130 200 1030 add
+cmd tremor spawn 1140 200 1030 add
+cmd tremor spawn 1150 200 1030 add
+cmd tremor spawn 1160 200 1030 add
+cmd tremor spawn 1170 200 1030 add
+cmd tremor spawn 1030 200 1040 add
+cmd tremor spawn 1040 200 1040 add
+cmd tremor spawn 1050 200 1040 add
+cmd tremor spawn 1060 200 1040 add
+cmd tremor spawn 1070 200 1040 add
+cmd tremor spawn 1080 200 1040 add
+cmd tremor spawn 1090 200 1040 add
+cmd tremor spawn 1100 200 1040 add
+cmd tremor spawn 1110 200 1040 add
+cmd tremor spawn 1120 200 1040 add
+cmd tremor spawn 1130 200 1040 add
+cmd tremor spawn 1140 200 1040 add
+cmd tremor spawn 1150 200 1040 add
+cmd tremor spawn 1160 200 1040 add
+cmd tremor spawn 1170 200 1040 add
+cmd tremor spawn 1030 200 1050 add
+cmd tremor spawn 1040 200 1050 add
+cmd tremor spawn 1050 200 1050 add
+cmd tremor spawn 1060 200 1050 add
+cmd tremor spawn 1070 200 1050 add
+cmd tremor spawn 1080 200 1050 add
+cmd tremor spawn 1090 200 1050 add
+cmd tremor spawn 1100 200 1050 add
+cmd tremor spawn 1110 200 1050 add
+cmd tremor spawn 1120 200 1050 add
+cmd tremor spawn 1130 200 1050 add
+cmd tremor spawn 1140 200 1050 add
+cmd tremor spawn 1150 200 1050 add
+cmd tremor spawn 1160 200 1050 add
+cmd tremor spawn 1170 200 1050 add
+cmd tremor spawn 1030 200 1060 add
+cmd tremor spawn 1040 200 1060 add
+cmd tremor spawn 1050 200 1060 add
+cmd tremor spawn 1060 200 1060 add
+cmd tremor spawn 1070 200 1060 add
+cmd tremor spawn 1080 200 1060 add
+cmd tremor spawn 1090 200 1060 add
+cmd tremor spawn 1100 200 1060 add
+cmd tremor spawn 1110 200 1060 add
+cmd tremor spawn 1120 200 1060 add
+cmd tremor spawn 1130 200 1060 add
+cmd tremor spawn 1140 200 1060 add
+cmd tremor spawn 1150 200 1060 add
+cmd tremor spawn 1160 200 1060 add
+cmd tremor spawn 1170 200 1060 add
+cmd tremor spawn 1030 200 1070 add
+cmd tremor spawn 1040 200 1070 add
+cmd tremor spawn 1050 200 1070 add
+cmd tremor spawn 1060 200 1070 add
+cmd tremor spawn 1070 200 1070 add
+cmd tremor spawn 1080 200 1070 add
+cmd tremor spawn 1090 200 1070 add
+cmd tremor spawn 1100 200 1070 add
+cmd tremor spawn 1110 200 1070 add
+cmd tremor spawn 1120 200 1070 add
+cmd tremor spawn 1130 200 1070 add
+cmd tremor spawn 1140 200 1070 add
+cmd tremor spawn 1150 200 1070 add
+cmd tremor spawn 1160 200 1070 add
+cmd tremor spawn 1170 200 1070 add
+cmd tremor spawn 1030 200 1080 add
+cmd tremor spawn 1040 200 1080 add
+cmd tremor spawn 1050 200 1080 add
+cmd tremor spawn 1060 200 1080 add
+cmd tremor spawn 1070 200 1080 add
+cmd tremor spawn 1080 200 1080 add
+cmd tremor spawn 1090 200 1080 add
+cmd tremor spawn 1100 200 1080 add
+cmd tremor spawn 1110 200 1080 add
+cmd tremor spawn 1120 200 1080 add
+cmd tremor spawn 1130 200 1080 add
+cmd tremor spawn 1140 200 1080 add
+cmd tremor spawn 1150 200 1080 add
+cmd tremor spawn 1160 200 1080 add
+cmd tremor spawn 1170 200 1080 add
+cmd tremor spawn 1030 200 1090 add
+cmd tremor spawn 1040 200 1090 add
+cmd tremor spawn 1050 200 1090 add
+cmd tremor spawn 1060 200 1090 add
+cmd tremor spawn 1070 200 1090 add
+cmd tremor spawn 1080 200 1090 add
+cmd tremor spawn 1090 200 1090 add
+cmd tremor spawn 1100 200 1090 add
+cmd tremor spawn 1110 200 1090 add
+cmd tremor spawn 1120 200 1090 add
+cmd tremor spawn 1130 200 1090 add
+cmd tremor spawn 1140 200 1090 add
+cmd tremor spawn 1150 200 1090 add
+cmd tremor spawn 1160 200 1090 add
+cmd tremor spawn 1170 200 1090 add
+cmd tremor spawn 1030 200 1100 add
+cmd tremor spawn 1040 200 1100 add
+cmd tremor spawn 1050 200 1100 add
+cmd tremor spawn 1060 200 1100 add
+cmd tremor spawn 1070 200 1100 add
+cmd tremor spawn 1080 200 1100 add
+cmd tremor spawn 1090 200 1100 add
+cmd tremor spawn 1110 200 1100 add
+cmd tremor spawn 1120 200 1100 add
+cmd tremor spawn 1130 200 1100 add
+cmd tremor spawn 1140 200 1100 add
+cmd tremor spawn 1150 200 1100 add
+cmd tremor spawn 1160 200 1100 add
+cmd tremor spawn 1170 200 1100 add
+cmd tremor spawn 1030 200 1110 add
+cmd tremor spawn 1040 200 1110 add
+cmd tremor spawn 1050 200 1110 add
+cmd tremor spawn 1060 200 1110 add
+cmd tremor spawn 1070 200 1110 add
+cmd tremor spawn 1080 200 1110 add
+cmd tremor spawn 1090 200 1110 add
+cmd tremor spawn 1100 200 1110 add
+cmd tremor spawn 1110 200 1110 add
+cmd tremor spawn 1120 200 1110 add
+cmd tremor spawn 1130 200 1110 add
+cmd tremor spawn 1140 200 1110 add
+cmd tremor spawn 1150 200 1110 add
+cmd tremor spawn 1160 200 1110 add
+cmd tremor spawn 1170 200 1110 add
+cmd tremor spawn 1030 200 1120 add
+cmd tremor spawn 1040 200 1120 add
+cmd tremor spawn 1050 200 1120 add
+cmd tremor spawn 1060 200 1120 add
+cmd tremor spawn 1070 200 1120 add
+cmd tremor spawn 1080 200 1120 add
+cmd tremor spawn 1090 200 1120 add
+cmd tremor spawn 1100 200 1120 add
+cmd tremor spawn 1110 200 1120 add
+cmd tremor spawn 1120 200 1120 add
+cmd tremor spawn 1130 200 1120 add
+cmd tremor spawn 1140 200 1120 add
+cmd tremor spawn 1150 200 1120 add
+cmd tremor spawn 1160 200 1120 add
+cmd tremor spawn 1170 200 1120 add
+cmd tremor spawn 1030 200 1130 add
+cmd tremor spawn 1040 200 1130 add
+cmd tremor spawn 1050 200 1130 add
+cmd tremor spawn 1060 200 1130 add
+cmd tremor spawn 1070 200 1130 add
+cmd tremor spawn 1080 200 1130 add
+cmd tremor spawn 1090 200 1130 add
+cmd tremor spawn 1100 200 1130 add
+cmd tremor spawn 1110 200 1130 add
+cmd tremor spawn 1120 200 1130 add
+cmd tremor spawn 1130 200 1130 add
+cmd tremor spawn 1140 200 1130 add
+cmd tremor spawn 1150 200 1130 add
+cmd tremor spawn 1160 200 1130 add
+cmd tremor spawn 1170 200 1130 add
+cmd tremor spawn 1030 200 1140 add
+cmd tremor spawn 1040 200 1140 add
+cmd tremor spawn 1050 200 1140 add
+cmd tremor spawn 1060 200 1140 add
+cmd tremor spawn 1070 200 1140 add
+cmd tremor spawn 1080 200 1140 add
+cmd tremor spawn 1090 200 1140 add
+cmd tremor spawn 1100 200 1140 add
+cmd tremor spawn 1110 200 1140 add
+cmd tremor spawn 1120 200 1140 add
+cmd tremor spawn 1130 200 1140 add
+cmd tremor spawn 1140 200 1140 add
+cmd tremor spawn 1150 200 1140 add
+cmd tremor spawn 1160 200 1140 add
+cmd tremor spawn 1170 200 1140 add
+cmd tremor spawn 1030 200 1150 add
+cmd tremor spawn 1040 200 1150 add
+cmd tremor spawn 1050 200 1150 add
+cmd tremor spawn 1060 200 1150 add
+cmd tremor spawn 1070 200 1150 add
+cmd tremor spawn 1080 200 1150 add
+cmd tremor spawn 1090 200 1150 add
+cmd tremor spawn 1100 200 1150 add
+cmd tremor spawn 1110 200 1150 add
+cmd tremor spawn 1120 200 1150 add
+cmd tremor spawn 1130 200 1150 add
+cmd tremor spawn 1140 200 1150 add
+cmd tremor spawn 1150 200 1150 add
+cmd tremor spawn 1160 200 1150 add
+cmd tremor spawn 1170 200 1150 add
+cmd tremor spawn 1030 200 1160 add
+cmd tremor spawn 1040 200 1160 add
+cmd tremor spawn 1050 200 1160 add
+cmd tremor spawn 1060 200 1160 add
+cmd tremor spawn 1070 200 1160 add
+cmd tremor spawn 1080 200 1160 add
+cmd summon minecraft:cow 1035.5 201 1037.5
+cmd summon minecraft:sheep 1048.5 201 1037.5
+cmd summon minecraft:pig 1061.5 201 1037.5
+cmd summon minecraft:chicken 1074.5 201 1037.5
+cmd summon minecraft:cow 1087.5 201 1037.5
+cmd summon minecraft:sheep 1100.5 201 1037.5
+cmd summon minecraft:pig 1113.5 201 1037.5
+cmd summon minecraft:chicken 1126.5 201 1037.5
+cmd summon minecraft:cow 1139.5 201 1037.5
+cmd summon minecraft:sheep 1152.5 201 1037.5
+cmd summon minecraft:pig 1035.5 201 1058.5
+cmd summon minecraft:chicken 1048.5 201 1058.5
+cmd summon minecraft:cow 1061.5 201 1058.5
+cmd summon minecraft:sheep 1074.5 201 1058.5
+cmd summon minecraft:pig 1087.5 201 1058.5
+cmd summon minecraft:chicken 1100.5 201 1058.5
+cmd summon minecraft:cow 1113.5 201 1058.5
+cmd summon minecraft:sheep 1126.5 201 1058.5
+cmd summon minecraft:pig 1139.5 201 1058.5
+cmd summon minecraft:chicken 1152.5 201 1058.5
+cmd summon minecraft:cow 1035.5 201 1079.5
+cmd summon minecraft:sheep 1048.5 201 1079.5
+cmd summon minecraft:pig 1061.5 201 1079.5
+cmd summon minecraft:chicken 1074.5 201 1079.5
+cmd summon minecraft:cow 1087.5 201 1079.5
+cmd summon minecraft:sheep 1100.5 201 1079.5
+cmd summon minecraft:pig 1113.5 201 1079.5
+cmd summon minecraft:chicken 1126.5 201 1079.5
+cmd summon minecraft:cow 1139.5 201 1079.5
+cmd summon minecraft:sheep 1152.5 201 1079.5
+cmd summon minecraft:pig 1035.5 201 1100.5
+cmd summon minecraft:chicken 1048.5 201 1100.5
+cmd summon minecraft:cow 1061.5 201 1100.5
+cmd summon minecraft:sheep 1074.5 201 1100.5
+cmd summon minecraft:pig 1087.5 201 1100.5
+cmd summon minecraft:chicken 1100.5 201 1100.5
+cmd summon minecraft:cow 1113.5 201 1100.5
+cmd summon minecraft:sheep 1126.5 201 1100.5
+cmd summon minecraft:pig 1139.5 201 1100.5
+cmd summon minecraft:chicken 1152.5 201 1100.5
+cmd summon minecraft:cow 1035.5 201 1121.5
+cmd summon minecraft:sheep 1048.5 201 1121.5
+cmd summon minecraft:pig 1061.5 201 1121.5
+cmd summon minecraft:chicken 1074.5 201 1121.5
+cmd summon minecraft:cow 1087.5 201 1121.5
+cmd summon minecraft:sheep 1100.5 201 1121.5
+cmd summon minecraft:pig 1113.5 201 1121.5
+cmd summon minecraft:chicken 1126.5 201 1121.5
+cmd summon minecraft:cow 1139.5 201 1121.5
+cmd summon minecraft:sheep 1152.5 201 1121.5
+cmd summon minecraft:pig 1035.5 201 1142.5
+cmd summon minecraft:chicken 1048.5 201 1142.5
+cmd summon minecraft:cow 1061.5 201 1142.5
+cmd summon minecraft:sheep 1074.5 201 1142.5
+cmd summon minecraft:pig 1087.5 201 1142.5
+cmd summon minecraft:chicken 1100.5 201 1142.5
+cmd summon minecraft:cow 1113.5 201 1142.5
+cmd summon minecraft:sheep 1126.5 201 1142.5
+cmd summon minecraft:pig 1139.5 201 1142.5
+cmd summon minecraft:chicken 1152.5 201 1142.5
+wait 100
+bench I-animals200 200
+cmd gamerule sendCommandFeedback true
+cmd execute positioned 1090 201 1090 run tremor info
+cmd gamerule sendCommandFeedback false
+cmd tremor despawn all
+wait 40
+log --- J. 64 tremors hunting among the animals
+cmd tp @s 1100.5 270.0 1060.5 0 55
+cmd gamemode spectator
+cmd tremor spawn 1030 200 1030 add
+cmd tremor spawn 1050 200 1030 add
+cmd tremor spawn 1070 200 1030 add
+cmd tremor spawn 1090 200 1030 add
+cmd tremor spawn 1110 200 1030 add
+cmd tremor spawn 1130 200 1030 add
+cmd tremor spawn 1150 200 1030 add
+cmd tremor spawn 1170 200 1030 add
+cmd tremor spawn 1030 200 1050 add
+cmd tremor spawn 1050 200 1050 add
+cmd tremor spawn 1070 200 1050 add
+cmd tremor spawn 1090 200 1050 add
+cmd tremor spawn 1110 200 1050 add
+cmd tremor spawn 1130 200 1050 add
+cmd tremor spawn 1150 200 1050 add
+cmd tremor spawn 1170 200 1050 add
+cmd tremor spawn 1030 200 1070 add
+cmd tremor spawn 1050 200 1070 add
+cmd tremor spawn 1070 200 1070 add
+cmd tremor spawn 1090 200 1070 add
+cmd tremor spawn 1110 200 1070 add
+cmd tremor spawn 1130 200 1070 add
+cmd tremor spawn 1150 200 1070 add
+cmd tremor spawn 1170 200 1070 add
+cmd tremor spawn 1030 200 1090 add
+cmd tremor spawn 1050 200 1090 add
+cmd tremor spawn 1070 200 1090 add
+cmd tremor spawn 1090 200 1090 add
+cmd tremor spawn 1110 200 1090 add
+cmd tremor spawn 1130 200 1090 add
+cmd tremor spawn 1150 200 1090 add
+cmd tremor spawn 1170 200 1090 add
+cmd tremor spawn 1030 200 1110 add
+cmd tremor spawn 1050 200 1110 add
+cmd tremor spawn 1070 200 1110 add
+cmd tremor spawn 1090 200 1110 add
+cmd tremor spawn 1110 200 1110 add
+cmd tremor spawn 1130 200 1110 add
+cmd tremor spawn 1150 200 1110 add
+cmd tremor spawn 1170 200 1110 add
+cmd tremor spawn 1030 200 1130 add
+cmd tremor spawn 1050 200 1130 add
+cmd tremor spawn 1070 200 1130 add
+cmd tremor spawn 1090 200 1130 add
+cmd tremor spawn 1110 200 1130 add
+cmd tremor spawn 1130 200 1130 add
+cmd tremor spawn 1150 200 1130 add
+cmd tremor spawn 1170 200 1130 add
+cmd tremor spawn 1030 200 1150 add
+cmd tremor spawn 1050 200 1150 add
+cmd tremor spawn 1070 200 1150 add
+cmd tremor spawn 1090 200 1150 add
+cmd tremor spawn 1110 200 1150 add
+cmd tremor spawn 1130 200 1150 add
+cmd tremor spawn 1150 200 1150 add
+cmd tremor spawn 1170 200 1150 add
+cmd tremor spawn 1030 200 1170 add
+cmd tremor spawn 1050 200 1170 add
+cmd tremor spawn 1070 200 1170 add
+cmd tremor spawn 1090 200 1170 add
+cmd tremor spawn 1110 200 1170 add
+cmd tremor spawn 1130 200 1170 add
+cmd tremor spawn 1150 200 1170 add
+cmd tremor spawn 1170 200 1170 add
+cmd execute positioned 1030 201 1030 run tremor stage hunting
+cmd execute positioned 1030 201 1030 run tremor hold on
+cmd execute positioned 1050 201 1030 run tremor stage hunting
+cmd execute positioned 1050 201 1030 run tremor hold on
+cmd execute positioned 1070 201 1030 run tremor stage hunting
+cmd execute positioned 1070 201 1030 run tremor hold on
+cmd execute positioned 1090 201 1030 run tremor stage hunting
+cmd execute positioned 1090 201 1030 run tremor hold on
+cmd execute positioned 1110 201 1030 run tremor stage hunting
+cmd execute positioned 1110 201 1030 run tremor hold on
+cmd execute positioned 1130 201 1030 run tremor stage hunting
+cmd execute positioned 1130 201 1030 run tremor hold on
+cmd execute positioned 1150 201 1030 run tremor stage hunting
+cmd execute positioned 1150 201 1030 run tremor hold on
+cmd execute positioned 1170 201 1030 run tremor stage hunting
+cmd execute positioned 1170 201 1030 run tremor hold on
+cmd execute positioned 1030 201 1050 run tremor stage hunting
+cmd execute positioned 1030 201 1050 run tremor hold on
+cmd execute positioned 1050 201 1050 run tremor stage hunting
+cmd execute positioned 1050 201 1050 run tremor hold on
+cmd execute positioned 1070 201 1050 run tremor stage hunting
+cmd execute positioned 1070 201 1050 run tremor hold on
+cmd execute positioned 1090 201 1050 run tremor stage hunting
+cmd execute positioned 1090 201 1050 run tremor hold on
+cmd execute positioned 1110 201 1050 run tremor stage hunting
+cmd execute positioned 1110 201 1050 run tremor hold on
+cmd execute positioned 1130 201 1050 run tremor stage hunting
+cmd execute positioned 1130 201 1050 run tremor hold on
+cmd execute positioned 1150 201 1050 run tremor stage hunting
+cmd execute positioned 1150 201 1050 run tremor hold on
+cmd execute positioned 1170 201 1050 run tremor stage hunting
+cmd execute positioned 1170 201 1050 run tremor hold on
+cmd execute positioned 1030 201 1070 run tremor stage hunting
+cmd execute positioned 1030 201 1070 run tremor hold on
+cmd execute positioned 1050 201 1070 run tremor stage hunting
+cmd execute positioned 1050 201 1070 run tremor hold on
+cmd execute positioned 1070 201 1070 run tremor stage hunting
+cmd execute positioned 1070 201 1070 run tremor hold on
+cmd execute positioned 1090 201 1070 run tremor stage hunting
+cmd execute positioned 1090 201 1070 run tremor hold on
+cmd execute positioned 1110 201 1070 run tremor stage hunting
+cmd execute positioned 1110 201 1070 run tremor hold on
+cmd execute positioned 1130 201 1070 run tremor stage hunting
+cmd execute positioned 1130 201 1070 run tremor hold on
+cmd execute positioned 1150 201 1070 run tremor stage hunting
+cmd execute positioned 1150 201 1070 run tremor hold on
+cmd execute positioned 1170 201 1070 run tremor stage hunting
+cmd execute positioned 1170 201 1070 run tremor hold on
+cmd execute positioned 1030 201 1090 run tremor stage hunting
+cmd execute positioned 1030 201 1090 run tremor hold on
+cmd execute positioned 1050 201 1090 run tremor stage hunting
+cmd execute positioned 1050 201 1090 run tremor hold on
+cmd execute positioned 1070 201 1090 run tremor stage hunting
+cmd execute positioned 1070 201 1090 run tremor hold on
+cmd execute positioned 1090 201 1090 run tremor stage hunting
+cmd execute positioned 1090 201 1090 run tremor hold on
+cmd execute positioned 1110 201 1090 run tremor stage hunting
+cmd execute positioned 1110 201 1090 run tremor hold on
+cmd execute positioned 1130 201 1090 run tremor stage hunting
+cmd execute positioned 1130 201 1090 run tremor hold on
+cmd execute positioned 1150 201 1090 run tremor stage hunting
+cmd execute positioned 1150 201 1090 run tremor hold on
+cmd execute positioned 1170 201 1090 run tremor stage hunting
+cmd execute positioned 1170 201 1090 run tremor hold on
+cmd execute positioned 1030 201 1110 run tremor stage hunting
+cmd execute positioned 1030 201 1110 run tremor hold on
+cmd execute positioned 1050 201 1110 run tremor stage hunting
+cmd execute positioned 1050 201 1110 run tremor hold on
+cmd execute positioned 1070 201 1110 run tremor stage hunting
+cmd execute positioned 1070 201 1110 run tremor hold on
+cmd execute positioned 1090 201 1110 run tremor stage hunting
+cmd execute positioned 1090 201 1110 run tremor hold on
+cmd execute positioned 1110 201 1110 run tremor stage hunting
+cmd execute positioned 1110 201 1110 run tremor hold on
+cmd execute positioned 1130 201 1110 run tremor stage hunting
+cmd execute positioned 1130 201 1110 run tremor hold on
+cmd execute positioned 1150 201 1110 run tremor stage hunting
+cmd execute positioned 1150 201 1110 run tremor hold on
+cmd execute positioned 1170 201 1110 run tremor stage hunting
+cmd execute positioned 1170 201 1110 run tremor hold on
+cmd execute positioned 1030 201 1130 run tremor stage hunting
+cmd execute positioned 1030 201 1130 run tremor hold on
+cmd execute positioned 1050 201 1130 run tremor stage hunting
+cmd execute positioned 1050 201 1130 run tremor hold on
+cmd execute positioned 1070 201 1130 run tremor stage hunting
+cmd execute positioned 1070 201 1130 run tremor hold on
+cmd execute positioned 1090 201 1130 run tremor stage hunting
+cmd execute positioned 1090 201 1130 run tremor hold on
+cmd execute positioned 1110 201 1130 run tremor stage hunting
+cmd execute positioned 1110 201 1130 run tremor hold on
+cmd execute positioned 1130 201 1130 run tremor stage hunting
+cmd execute positioned 1130 201 1130 run tremor hold on
+cmd execute positioned 1150 201 1130 run tremor stage hunting
+cmd execute positioned 1150 201 1130 run tremor hold on
+cmd execute positioned 1170 201 1130 run tremor stage hunting
+cmd execute positioned 1170 201 1130 run tremor hold on
+cmd execute positioned 1030 201 1150 run tremor stage hunting
+cmd execute positioned 1030 201 1150 run tremor hold on
+cmd execute positioned 1050 201 1150 run tremor stage hunting
+cmd execute positioned 1050 201 1150 run tremor hold on
+cmd execute positioned 1070 201 1150 run tremor stage hunting
+cmd execute positioned 1070 201 1150 run tremor hold on
+cmd execute positioned 1090 201 1150 run tremor stage hunting
+cmd execute positioned 1090 201 1150 run tremor hold on
+cmd execute positioned 1110 201 1150 run tremor stage hunting
+cmd execute positioned 1110 201 1150 run tremor hold on
+cmd execute positioned 1130 201 1150 run tremor stage hunting
+cmd execute positioned 1130 201 1150 run tremor hold on
+cmd execute positioned 1150 201 1150 run tremor stage hunting
+cmd execute positioned 1150 201 1150 run tremor hold on
+cmd execute positioned 1170 201 1150 run tremor stage hunting
+cmd execute positioned 1170 201 1150 run tremor hold on
+cmd execute positioned 1030 201 1170 run tremor stage hunting
+cmd execute positioned 1030 201 1170 run tremor hold on
+cmd execute positioned 1050 201 1170 run tremor stage hunting
+cmd execute positioned 1050 201 1170 run tremor hold on
+cmd execute positioned 1070 201 1170 run tremor stage hunting
+cmd execute positioned 1070 201 1170 run tremor hold on
+cmd execute positioned 1090 201 1170 run tremor stage hunting
+cmd execute positioned 1090 201 1170 run tremor hold on
+cmd execute positioned 1110 201 1170 run tremor stage hunting
+cmd execute positioned 1110 201 1170 run tremor hold on
+cmd execute positioned 1130 201 1170 run tremor stage hunting
+cmd execute positioned 1130 201 1170 run tremor hold on
+cmd execute positioned 1150 201 1170 run tremor stage hunting
+cmd execute positioned 1150 201 1170 run tremor hold on
+cmd execute positioned 1170 201 1170 run tremor stage hunting
+cmd execute positioned 1170 201 1170 run tremor hold on
+wait 100
+bench J-herd64 200
+cmd gamerule sendCommandFeedback true
+cmd execute positioned 1090 201 1090 run tremor info
+cmd gamerule sendCommandFeedback false
+cmd tremor despawn all
+cmd kill @e[type=!player]
+wait 40
+log --- H. a ritual's multitude from above
+cmd gamemode spectator
+cmd tp @s 1100.5 244.0 1028.5 0 36
+cmd tremor status on
+wait 40
+cmd tremor ritual at 1100.5 201.0 1100.5
+waitfor 400 ritual: RISING
+wait 30
+bench H-ritual 60
+cmd gamerule sendCommandFeedback true
+cmd tremor info
+cmd gamerule sendCommandFeedback false
+cmd tremor ritual stop
+cmd tremor despawn all
+cmd tremor status off
+cmd forceload remove 1020 1020 1180 1180
+wait 20
+quit
