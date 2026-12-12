@@ -1,0 +1,109 @@
+# Rare situations, 3 (briefs/rare.md): the bells of vanilla's own village squares (the four town centres of a plains
+# village, placed by /place template in a flat field) each rung by redstone with a calm tremor 40 blocks from it.
+# The player flies near in creative (not heard; with only a spectator near a calm tremor sleeps and goes nowhere).
+# Expected: each heard well over the threshold and gone to (OVERLAY: "tremor:bell ... HEARD ... investigates").
+# And a jukebox on wool 10 blocks from a calm tremor: hardly heard (wool is soft to it).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=rare-bells.txt
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doWeatherCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 4150.5 250 4150.5
+wait 20
+waitchunks
+cmd fill 4100 226 4100 4200 255 4150 minecraft:air
+cmd fill 4100 226 4151 4200 255 4200 minecraft:air
+cmd fill 4100 214 4100 4200 225 4150 minecraft:stone
+cmd fill 4100 226 4100 4200 230 4150 minecraft:grass_block
+cmd fill 4100 214 4151 4200 225 4200 minecraft:stone
+cmd fill 4100 226 4151 4200 230 4200 minecraft:grass_block
+cmd kill @e[type=!player]
+config summon.enabled false
+config spawn.enabled false
+hud off
+cmd tremor debug hearing on
+cmd gamemode creative
+cmd tp @s 4175.5 245 4135.5 135 35
+
+log --- plains_fountain_01
+cmd fill 4140 229 4145 4160 245 4175 minecraft:air
+cmd fill 4140 229 4145 4160 230 4175 minecraft:grass_block
+cmd place template minecraft:village/plains/town_centers/plains_fountain_01 4145 230 4150
+cmd tremor despawn all
+cmd tremor spawn 4149 230 4112
+wait 50
+cmd tremor anger 0
+cmd execute if block 4149 232 4152 minecraft:bell
+cmd setblock 4150 232 4152 minecraft:redstone_block
+wait 60
+cmd tremor info
+
+log --- plains_meeting_point_1
+cmd fill 4140 229 4145 4160 245 4175 minecraft:air
+cmd fill 4140 229 4145 4160 230 4175 minecraft:grass_block
+cmd place template minecraft:village/plains/town_centers/plains_meeting_point_1 4145 230 4150
+cmd tremor despawn all
+cmd tremor spawn 4148 230 4117
+wait 50
+cmd tremor anger 0
+cmd execute if block 4148 232 4157 minecraft:bell
+cmd setblock 4149 232 4157 minecraft:redstone_block
+wait 60
+cmd tremor info
+
+log --- plains_meeting_point_2
+cmd fill 4140 229 4145 4160 245 4175 minecraft:air
+cmd fill 4140 229 4145 4160 230 4175 minecraft:grass_block
+cmd place template minecraft:village/plains/town_centers/plains_meeting_point_2 4145 230 4150
+cmd tremor despawn all
+cmd tremor spawn 4150 230 4120
+wait 50
+cmd tremor anger 0
+cmd execute if block 4150 232 4160 minecraft:bell
+cmd setblock 4151 232 4160 minecraft:redstone_block
+wait 60
+cmd tremor info
+
+log --- plains_meeting_point_3
+cmd fill 4140 229 4145 4160 245 4175 minecraft:air
+cmd fill 4140 229 4145 4160 230 4175 minecraft:grass_block
+cmd place template minecraft:village/plains/town_centers/plains_meeting_point_3 4145 230 4150
+cmd tremor despawn all
+cmd tremor spawn 4150 230 4111
+wait 50
+cmd tremor anger 0
+cmd execute if block 4150 233 4151 minecraft:bell
+cmd setblock 4151 233 4151 minecraft:redstone_block
+wait 60
+cmd tremor info
+cmd tremor despawn all
+cmd tremor spawn 4150 230 4119
+wait 50
+cmd tremor anger 0
+cmd execute if block 4150 233 4159 minecraft:bell
+cmd setblock 4151 233 4159 minecraft:redstone_block
+wait 60
+cmd tremor info
+
+log --- a jukebox on wool, 10 blocks from a calm tremor
+cmd fill 4140 229 4145 4160 245 4175 minecraft:air
+cmd fill 4140 229 4145 4160 230 4175 minecraft:grass_block
+cmd tremor despawn all
+cmd setblock 4150 231 4160 minecraft:white_wool
+cmd setblock 4150 232 4160 minecraft:jukebox
+cmd tremor spawn 4150 230 4150
+wait 50
+cmd tremor anger 0
+cmd item replace block 4150 232 4160 container.0 with minecraft:music_disc_11
+wait 30
+cmd setblock 4150 232 4160 minecraft:air
+cmd tremor despawn all
+cmd tremor debug hearing off

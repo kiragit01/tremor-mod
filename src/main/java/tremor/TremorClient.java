@@ -23,6 +23,7 @@ public final class TremorClient {
         modBus.addListener(DeformationRenderer::onModelBakingCompleted);
         modBus.addListener(tremor.client.render.SleuthRenderer::onModelBakingCompleted);
         modBus.addListener(tremor.client.sound.ResonanceDaze::onEngineLoaded); // a mod bus event
+        modBus.addListener(tremor.client.sound.MimicSounds::onEngineLoaded);
         modBus.addListener(tremor.client.SeismographNeedle::onClientSetup);
         modBus.addListener(tremor.client.hollow.SinkOverlay::onRegisterGuiLayers);
         modBus.addListener(tremor.client.wasteland.ArrivalPetals::onRegisterGuiLayers);
@@ -207,6 +208,8 @@ public final class TremorClient {
         game.addListener(tremor.client.sound.ResonanceDaze::onClientTick);
         game.addListener(tremor.client.sound.ResonanceDaze::onSoundStarted);
         game.addListener(tremor.client.sound.ResonanceDaze::onStreamStarted);
+        game.addListener(tremor.client.sound.MimicSounds::onSoundStarted); // the sound thread
+        game.addListener(tremor.client.sound.MimicSounds::onStreamStarted);
 
         // Dev-only scripted run (gradlew runClientAutotest); inert unless -Dtremor.autotest is set.
         if (AutoTest.isEnabled()) {

@@ -3990,6 +3990,11 @@ public final class WorldLairs {
 
     // ---- what the rest of the mod asks ----
 
+    /** The mouths of the living lairs known round {@code x, z}, within about {@code reach} blocks ({@link FarBeat#living}). */
+    public static List<BlockPos> livingMouths(ServerLevel level, double x, double z, int reach) {
+        return FarBeat.living(level, x, z, reach).stream().map(FarBeat.Found::mouth).toList();
+    }
+
     /** Whether a tremor may rise by itself at {@code x, z}: not at a lair's mouth or heart, nor near one its raid cleansed. */
     public static boolean mayRise(ServerLevel level, double x, double z) {
         if (raiding(level, x, z)) {

@@ -1,0 +1,274 @@
+# Rare situations, 6: the procession from above, alone (section a of rare-procession.txt): a flat field at dusk, a
+# lair's mouth at 4150 231 4060; the player, creative, on a barrier 30 blocks up by the middle of the way, looks at a
+# hill of the chain every 2 s as /tremor procession 4215 4175 goes to the mouth.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=rare-procession-above.txt
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set 12500
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doWeatherCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 4150.5 300 4150.5
+render 16
+wait 20
+waitchunks
+cmd fill 4030 231 4030 4089 262 4269 minecraft:air
+cmd fill 4030 214 4030 4089 225 4269 minecraft:stone
+cmd fill 4030 226 4030 4089 230 4269 minecraft:grass_block
+cmd fill 4090 231 4030 4149 262 4269 minecraft:air
+cmd fill 4090 214 4030 4149 225 4269 minecraft:stone
+cmd fill 4090 226 4030 4149 230 4269 minecraft:grass_block
+cmd fill 4150 231 4030 4209 262 4269 minecraft:air
+cmd fill 4150 214 4030 4209 225 4269 minecraft:stone
+cmd fill 4150 226 4030 4209 230 4269 minecraft:grass_block
+cmd fill 4210 231 4030 4269 262 4269 minecraft:air
+cmd fill 4210 214 4030 4269 225 4269 minecraft:stone
+cmd fill 4210 226 4030 4269 230 4269 minecraft:grass_block
+cmd kill @e[type=!player]
+config summon.enabled false
+config spawn.enabled false
+hud off
+cmd tremor worldlair make 4150 231 4060
+wait 200
+
+log --- a: a procession, from above
+cmd gamemode survival
+cmd gamemode creative
+cmd setblock 4156 260 4132 minecraft:barrier
+cmd tp @s 4156.5 261 4132.5 -120 40
+wait 20
+cmd tremor procession 4215 4175
+wait 20
+lookat tremor
+screenshot a_0000
+wait 40
+lookat tremor
+screenshot a_0001
+wait 40
+lookat tremor
+screenshot a_0002
+wait 40
+lookat tremor
+screenshot a_0003
+wait 40
+lookat tremor
+screenshot a_0004
+wait 40
+cmd tremor info
+lookat tremor
+screenshot a_0005
+wait 40
+lookat tremor
+screenshot a_0006
+wait 40
+lookat tremor
+screenshot a_0007
+wait 40
+lookat tremor
+screenshot a_0008
+wait 40
+lookat tremor
+screenshot a_0009
+wait 40
+cmd tremor info
+lookat tremor
+screenshot a_0010
+wait 40
+lookat tremor
+screenshot a_0011
+wait 40
+lookat tremor
+screenshot a_0012
+wait 40
+lookat tremor
+screenshot a_0013
+wait 40
+lookat tremor
+screenshot a_0014
+wait 40
+cmd tremor info
+lookat tremor
+screenshot a_0015
+wait 40
+lookat tremor
+screenshot a_0016
+wait 40
+lookat tremor
+screenshot a_0017
+wait 40
+lookat tremor
+screenshot a_0018
+wait 40
+lookat tremor
+screenshot a_0019
+wait 40
+cmd tremor info
+lookat tremor
+screenshot a_0020
+wait 40
+lookat tremor
+screenshot a_0021
+wait 40
+lookat tremor
+screenshot a_0022
+wait 40
+lookat tremor
+screenshot a_0023
+wait 40
+lookat tremor
+screenshot a_0024
+wait 40
+cmd tremor info
+lookat tremor
+screenshot a_0025
+wait 40
+lookat tremor
+screenshot a_0026
+wait 40
+lookat tremor
+screenshot a_0027
+wait 40
+lookat tremor
+screenshot a_0028
+wait 40
+lookat tremor
+screenshot a_0029
+wait 40
+cmd tremor info
+lookat tremor
+screenshot a_0030
+wait 40
+lookat tremor
+screenshot a_0031
+wait 40
+lookat tremor
+screenshot a_0032
+wait 40
+lookat tremor
+screenshot a_0033
+wait 40
+lookat tremor
+screenshot a_0034
+wait 40
+cmd tremor info
+lookat tremor
+screenshot a_0035
+wait 40
+lookat tremor
+screenshot a_0036
+wait 40
+lookat tremor
+screenshot a_0037
+wait 40
+lookat tremor
+screenshot a_0038
+wait 40
+lookat tremor
+screenshot a_0039
+wait 40
+cmd tremor info
+lookat tremor
+screenshot a_0040
+wait 40
+lookat tremor
+screenshot a_0041
+wait 40
+lookat tremor
+screenshot a_0042
+wait 40
+lookat tremor
+screenshot a_0043
+wait 40
+lookat tremor
+screenshot a_0044
+wait 40
+cmd tremor info
+lookat tremor
+screenshot a_0045
+wait 40
+lookat tremor
+screenshot a_0046
+wait 40
+lookat tremor
+screenshot a_0047
+wait 40
+lookat tremor
+screenshot a_0048
+wait 40
+lookat tremor
+screenshot a_0049
+wait 40
+cmd tremor info
+lookat tremor
+screenshot a_0050
+wait 40
+lookat tremor
+screenshot a_0051
+wait 40
+lookat tremor
+screenshot a_0052
+wait 40
+lookat tremor
+screenshot a_0053
+wait 40
+lookat tremor
+screenshot a_0054
+wait 40
+cmd tremor info
+lookat tremor
+screenshot a_0055
+wait 40
+lookat tremor
+screenshot a_0056
+wait 40
+lookat tremor
+screenshot a_0057
+wait 40
+lookat tremor
+screenshot a_0058
+wait 40
+lookat tremor
+screenshot a_0059
+wait 40
+cmd tremor info
+lookat tremor
+screenshot a_0060
+wait 40
+lookat tremor
+screenshot a_0061
+wait 40
+lookat tremor
+screenshot a_0062
+wait 40
+lookat tremor
+screenshot a_0063
+wait 40
+lookat tremor
+screenshot a_0064
+wait 40
+cmd tremor info
+lookat tremor
+screenshot a_0065
+wait 40
+lookat tremor
+screenshot a_0066
+wait 40
+lookat tremor
+screenshot a_0067
+wait 40
+lookat tremor
+screenshot a_0068
+wait 40
+lookat tremor
+screenshot a_0069
+wait 40
+cmd tremor info
+cmd tremor despawn all
+cmd setblock 4156 260 4132 minecraft:air
+

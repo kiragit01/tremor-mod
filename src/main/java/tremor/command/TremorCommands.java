@@ -190,6 +190,12 @@ public final class TremorCommands {
                 .then(route())
                 .then(probe())
                 .then(hold())
+                .then(trait())
+                .then(Commands.literal("procession").executes(ctx -> procession(ctx, Double.NaN, Double.NaN))
+                        .then(Commands.argument("x", DoubleArgumentType.doubleArg())
+                                .then(Commands.argument("z", DoubleArgumentType.doubleArg())
+                                        .executes(ctx -> procession(ctx, DoubleArgumentType.getDouble(ctx, "x"),
+                                                DoubleArgumentType.getDouble(ctx, "z"))))))
                 .then(difficulty())
                 .then(Commands.literal("voice")
                         .then(Commands.argument("db", DoubleArgumentType.doubleArg(-100, 0))
@@ -568,6 +574,38 @@ public final class TremorCommands {
     }
 
     /** {@code /tremor hold [on|off]}: the look of the nearest tremor (its anger) stays as it is, or not. */
+    /**
+     * {@code /tremor procession [<x> <z>]}: a procession near the player now, rising at {@code x z} if given (tests and
+     * films), else where it would at dusk.
+     */
+    private static int procession(CommandContext<CommandSourceStack> ctx, double x, double z)
+            throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        String what = tremor.entity.Processions.start(player.serverLevel(), player, x, z);
+        if (what == null) {
+            ctx.getSource().sendFailure(Component.literal("No procession fits here: it wants the open sky over you, a "
+                    + "living lair 40 to 160 blocks off and open ground 64 to 96 blocks off"));
+            return 0;
+        }
+        answer(ctx.getSource(), () -> Component.literal("Now " + what));
+        return 1;
+    }
+
+    /** {@code /tremor trait <none|mimic|patient>}: for tests, the tremor has that trait until it is unloaded. */
+    private static LiteralArgumentBuilder<CommandSourceStack> trait() {
+        LiteralArgumentBuilder<CommandSourceStack> node = Commands.literal("trait");
+        for (tremor.core.behavior.Trait trait : tremor.core.behavior.Trait.values()) {
+            node.then(Commands.literal(trait.name().toLowerCase(Locale.ROOT)).executes(ctx -> {
+                TremorRuntime runtime = requireRuntime(ctx.getSource());
+                runtime.entity().setTrait(trait);
+                answer(ctx.getSource(), () -> Component.literal("Tremor #" + runtime.entity().instance() + ": trait "
+                        + trait.name().toLowerCase(Locale.ROOT) + " (until it is unloaded)"));
+                return 1;
+            }));
+        }
+        return node;
+    }
+
     private static LiteralArgumentBuilder<CommandSourceStack> hold() {
         return Commands.literal("hold")
                 .executes(ctx -> hold(ctx, null))
@@ -942,6 +980,12 @@ public final class TremorCommands {
         text.append(String.format(Locale.ROOT, "\nGrowth level %d, reach %.2f blocks, dives %d blocks deep",
                 runtime.growth(), runtime.reach(), runtime.graph().maxDiveDepth()));
         text.append("\nBehaviour: ").append(runtime.behavior()).append(entity.aiEnabled() ? "" : " (ai off)");
+        text.append("\nTrait: ").append(switch (entity.trait()) {
+            case NONE -> "none";
+            case MIMIC -> "the mimic: plays back sounds it heard, from under the ground (keeps "
+                    + tremor.entity.Mimic.kept(entity) + ")";
+            case PATIENT -> "the patient one: having lost the player, waits under the last sound";
+        });
         if (entity.natural()) {
             DespawnClock clock = entity.despawnClock();
             text.append(String.format(Locale.ROOT, "\nNatural%s%s; no player near for %.0f of %.0f s, nothing "
