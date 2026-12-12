@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.function.DoubleFunction;
+import java.util.function.IntUnaryOperator;
 
 import org.junit.jupiter.api.Test;
 
@@ -46,17 +47,32 @@ class SnapshotPlaybackTest {
     private static List<Frame> simulate(DoubleFunction<Vec3> path, DoubleFunction<Vec3> velocity, int interval,
                                         double latency, double jitter, int syncJump, double fps, double seconds,
                                         long seed) {
+        return simulate(path, velocity, k -> k % interval == 0 ? 0 : -1, latency, jitter, syncJump, fps, seconds, seed);
+    }
+
+    /**
+     * {@link #simulate(DoubleFunction, DoubleFunction, int, double, double, int, double, double, long)} with the server
+     * sending as {@code told} says: for tick {@code k} from the start, the spacing told with the state sent then (0:
+     * sent, nothing told), -1 for none sent.
+     */
+    private static List<Frame> simulate(DoubleFunction<Vec3> path, DoubleFunction<Vec3> velocity, IntUnaryOperator told,
+                                        double latency, double jitter, int syncJump, double fps, double seconds,
+                                        long seed) {
         Random random = new Random(seed);
         SnapshotPlayback playback = new SnapshotPlayback();
         double serverPhase = random.nextDouble() * 0.05; // real seconds of server tick 0
         long startTick = 1000;
-        List<double[]> pending = new ArrayList<>(); // {tick, arrival seconds}
+        List<double[]> pending = new ArrayList<>(); // {tick, arrival seconds, told}
         double lastArrival = 0;
-        for (long k = startTick; k < startTick + (long) (seconds * 20) + 40; k += interval) {
+        for (long k = startTick; k < startTick + (long) (seconds * 20) + 40; k++) {
+            int spacing = told.applyAsInt((int) (k - startTick));
+            if (spacing < 0) {
+                continue;
+            }
             double sent = serverPhase + (k - startTick) / 20.0;
             double arrival = Math.max(lastArrival, sent + (latency + random.nextDouble() * jitter) / 20.0);
             lastArrival = arrival;
-            pending.add(new double[]{k, arrival});
+            pending.add(new double[]{k, arrival, spacing});
         }
         List<Frame> frames = new ArrayList<>();
         double offset = -0.5;
@@ -73,7 +89,7 @@ class SnapshotPlaybackTest {
                 long tick = (long) pending.get(next)[0];
                 playback.accept(7, SnapshotPlayback.Snapshot.of(tick, path.apply(tick), Vec3.UNIT_Y, Vec3.UNIT_X,
                         velocity.apply(tick), 2.0, tick / 20.0, Stage.DORMANT, SnapshotPlayback.NO_RIPPLE),
-                        (long) (pending.get(next)[1] * SECOND));
+                        (long) (pending.get(next)[1] * SECOND), (int) pending.get(next)[2]);
                 next++;
             }
             double gameTime = startTick + (t - serverPhase) * 20 + offset;
@@ -170,6 +186,43 @@ class SnapshotPlaybackTest {
         assertEquals(7.5, frames.getLast().delay(), 0.6);
         double[] range = relativeSpeedRange(frames, firstFrameAfter(frames, 1.0));
         assertTrue(range[0] > 0.8 && range[1] < 1.2, "speed " + range[0] + ".." + range[1]);
+    }
+
+    /**
+     * A calm tremor's states (TremorRuntime.SLOW_INTERVAL): 3 s every 2 ticks, then the spacing of 8 told for 5 s while
+     * they still come every 2 (SLOW_HANDOVER), then every 8 for 4 s, then every 2 again from at once. Moving all along (the hardest
+     * case: a calm one mostly stands or crawls slowly), the playback eases its delay into the wait and back out: never
+     * past the newest state, no step, the speed between frames within a fifth of the true one or so (jitter in it).
+     */
+    @Test
+    void aToldSlowSpacingIsEasedIntoAndOutOfWithoutAJerk() {
+        IntUnaryOperator calm = k -> k < 60 ? (k % 2 == 0 ? 2 : -1)
+                : k < 160 ? (k % 2 == 0 ? 8 : -1)
+                : k < 240 ? ((k - 160) % 8 == 0 ? 8 : -1)
+                : (k - 240) % 2 == 0 ? 2 : -1;
+        for (long seed = 1; seed <= 20; seed++) {
+            List<Frame> frames = simulate(LINE, LINE_VELOCITY, calm, 0.3, 1.0, 1, 144, 17, seed);
+            int from = firstFrameAfter(frames, 1.0);
+            double[] range = relativeSpeedRange(frames, from);
+            assertTrue(range[0] > 0.75 && range[1] < 1.25,
+                    "seed " + seed + ": speed between frames " + range[0] + ".." + range[1] + " of the true speed");
+            int starved = 0;
+            for (int i = from; i < frames.size(); i++) {
+                if (frames.get(i).clock() > frames.get(i).newest()) {
+                    starved++;
+                }
+            }
+            assertTrue(starved <= (frames.size() - from) / 100, "seed " + seed + ": " + starved + " frames starved");
+            double nominal = SPEED / 144 * 1.2;
+            for (int i = 1; i < frames.size(); i++) {
+                double step = frames.get(i - 1).position().distance(frames.get(i).position());
+                assertTrue(step < 1.5 * nominal, "seed " + seed + " frame " + i + ": step " + step);
+                assertEquals(0, frames.get(i).position().z(), 1e-9);
+            }
+            assertEquals(12, frames.get(firstFrameAfter(frames, 11.5)).delay(), 1.0, "seed " + seed + ": eased in");
+            // Back to 3 ticks and the packets' lateness (up to a tick here).
+            assertTrue(frames.getLast().delay() < 4.5, "seed " + seed + ": eased back out to " + frames.getLast().delay());
+        }
     }
 
     private static SnapshotPlayback.Snapshot snap(long tick, Vec3 position, Vec3 forward, Vec3 velocity) {

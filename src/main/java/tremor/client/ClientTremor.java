@@ -110,8 +110,43 @@ public final class ClientTremor {
     private ClientTremor() {
     }
 
+    /** Autotests only: the tremors' states received since {@link #countStates} (-1: not counting), their bytes. */
+    private static long statesCounted = -1, statesBytes, statesSince, slowStates;
+    private static final net.minecraft.network.FriendlyByteBuf SIZE = new net.minecraft.network.FriendlyByteBuf(
+            io.netty.buffer.Unpooled.buffer());
+
+    /** Autotests only ({@code probe states-count}): counts the states received from now on. */
+    public static String countStates() {
+        statesCounted = 0;
+        statesBytes = 0;
+        slowStates = 0;
+        statesSince = System.nanoTime();
+        return "probe: the tremors' states counted from now";
+    }
+
+    /** Autotests only ({@code probe states}): what came since {@link #countStates}, a second's worth. */
+    public static String statesCounted() {
+        double seconds = (System.nanoTime() - statesSince) / 1e9;
+        if (statesCounted < 0 || seconds <= 0) {
+            return "probe: the tremors' states are not counted";
+        }
+        // A custom payload's frame: the length, the packet's id, the payload's id ("tremor:state").
+        long framed = statesBytes + statesCounted * (2 + 1 + 1 + "tremor:state".length());
+        return String.format(java.util.Locale.ROOT, "probe: tremor states %.1f s: %d (%.0f a second, %.0f%% told slow),"
+                        + " %.1f KB/s of payload, %.1f KB/s with the packets' frames", seconds, statesCounted,
+                statesCounted / seconds, 100.0 * slowStates / Math.max(1, statesCounted), statesBytes / seconds / 1024,
+                framed / seconds / 1024);
+    }
+
     public static void acceptState(TremorStatePayload payload) {
         long now = System.nanoTime();
+        if (statesCounted >= 0) {
+            statesCounted++;
+            slowStates += payload.next() > 2 ? 1 : 0;
+            SIZE.clear();
+            TremorStatePayload.STREAM_CODEC.encode(SIZE, payload);
+            statesBytes += SIZE.readableBytes();
+        }
         adopt(Minecraft.getInstance().level);
         if (!payload.present()) {
             playbacks.remove(payload.instance());
@@ -131,7 +166,7 @@ public final class ClientTremor {
                 payload.stage(), rippleStart, payload.lurk());
         if (snap != null) {
             playbacks.computeIfAbsent(payload.instance(), instance -> new SnapshotPlayback())
-                    .accept(payload.instance(), snap, now);
+                    .accept(payload.instance(), snap, now, payload.next());
             if (payload.stretch() > 1 && Float.isFinite(payload.stretch()) || reaches.containsKey(payload.instance())) {
                 Reach reach = reaches.computeIfAbsent(payload.instance(), i -> new Reach());
                 reach.stretch = Float.isFinite(payload.stretch()) ? Math.min(2, payload.stretch()) : 1;
