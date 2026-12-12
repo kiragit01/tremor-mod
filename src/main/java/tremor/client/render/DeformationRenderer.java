@@ -322,6 +322,13 @@ public final class DeformationRenderer {
     private static boolean frameReady;
     /** The layers any column drawn this frame has something in ({@link Column#layers}). */
     private static int frameLayers;
+    /** The box (least and most block, inclusive) of the columns drawn this frame: a block outside it has no copy. */
+    private static int drawnMinX, drawnMinY, drawnMinZ, drawnMaxX = -1, drawnMaxY = -1, drawnMaxZ = -1;
+
+    /** Whether block (x, y, z) lies outside the box of this frame's drawn columns ({@link #copy}, {@link #seams}). */
+    private static boolean outsideDrawn(int x, int y, int z) {
+        return x < drawnMinX || x > drawnMaxX || y < drawnMinY || y > drawnMaxY || z < drawnMinZ || z > drawnMaxZ;
+    }
     /** Number of the frame, for {@link Column#stamp}. */
     private static int frameStamp;
     /** Copies grow by their {@link Column#grow} out to this far from the camera, and in proportion beyond (blocks). */
@@ -682,7 +689,7 @@ public final class DeformationRenderer {
      * breathing walls showed them bare, grey boxes and gaps in the flesh). Empty if none.
      */
     public static List<Copy> seams(int x, int y, int z) {
-        if (!frameReady || frameWarp) {
+        if (!frameReady || frameWarp || outsideDrawn(x, y, z)) {
             return List.of();
         }
         Column col = columns.get(VoxelPos.pack(x, y, z));
@@ -778,6 +785,9 @@ public final class DeformationRenderer {
     public static Copy copy(int x, int y, int z) {
         if (!frameReady || frameWarp) {
             return null; // shortcut: the warp style bends its copies, paint stays on the still ground; rarely used
+        }
+        if (outsideDrawn(x, y, z)) {
+            return null; // every painter asks for every face it paints, mostly far from any copy
         }
         Column col = columns.get(VoxelPos.pack(x, y, z));
         if (col == null || col.fill || col.drawnStamp != frameStamp || col.meshes.isEmpty()) {
@@ -1210,9 +1220,17 @@ public final class DeformationRenderer {
         part = lap("trim", part);
         LevelVoxelView seams = source.begin(level);
         frameLayers = 0;
+        drawnMinX = drawnMinY = drawnMinZ = Integer.MAX_VALUE;
+        drawnMaxX = drawnMaxY = drawnMaxZ = Integer.MIN_VALUE;
         for (int i = 0, n = drawn.size(); i < n; i++) {
             Column col = drawn.get(i);
             frameLayers |= col.layers;
+            drawnMinX = Math.min(drawnMinX, col.x);
+            drawnMinY = Math.min(drawnMinY, col.y);
+            drawnMinZ = Math.min(drawnMinZ, col.z);
+            drawnMaxX = Math.max(drawnMaxX, col.x);
+            drawnMaxY = Math.max(drawnMaxY, col.y);
+            drawnMaxZ = Math.max(drawnMaxZ, col.z);
             // The wall stands on a flat plain, its stacks covering each other's sides: no seams (they drew its own
             // ground over the body whatever the look, and cost a good part of the frame).
             col.cross = frameWarp || col.fill || frameWall && col.inZone && !col.inBump ? null : seam(seams, col, ground);
