@@ -185,6 +185,8 @@ public final class LairPaint {
         final ConcurrentLinkedQueue<Ready> ready = new ConcurrentLinkedQueue<>();
         int scanned = -1000;
         double scannedReach;
+        /** The lowest and the highest y anything its last look found may be painted at, a block past them. */
+        int y0, y1;
         /** The radius it was drawn at in the frame before (0: not drawn), and voxels' needs asked by {@link #dim}. */
         double shown;
         final Long2FloatOpenHashMap needs = new Long2FloatOpenHashMap();
@@ -203,6 +205,8 @@ public final class LairPaint {
     private static final org.joml.FrustumIntersection VIEW = new org.joml.FrustumIntersection();
     private static final Matrix4f CLIP = new Matrix4f();
     private static final float SLACK = 0.25f;
+    /** A stain wholly out of the view has its ground looked at again this often (frames) all the same. */
+    private static final int OUT_OF_VIEW = 120;
     private static int frame;
     /**
      * This frame's stains, and whether any two of them overlap; if so, the faces painted so far this frame (each is
@@ -262,6 +266,9 @@ public final class LairPaint {
             }
             // It breathes; a pool just born or all but gone breathes less, so it never jumps into being.
             seen.kept.shown = Math.max(0, radius + seen.stain.breath(now / 20) * Math.min(1, radius / 2));
+            if (!within(seen, radius, cam)) {
+                continue; // nothing of it on the screen: not followed or drawn this frame
+            }
             SHOWN.add(seen);
         }
         overlap = false;
@@ -322,10 +329,13 @@ public final class LairPaint {
                 continue;
             }
             Face f = face(seen, x, y, z, Direction.UP.ordinal(), radius, soaked, black, seconds);
+            if (!seen(x, y, z, cam)) {
+                continue; // out of the view: neither drawn nor joined with another stain's (nobody draws it)
+            }
             if (overlap) {
                 f = joined(seen, f, x, y, z, Direction.UP, seconds, level, pos);
             }
-            if (f == null || f.n[BLACK] + f.n[SOAK] + f.n[WET] == 0 || !seen(x, y, z, cam)) {
+            if (f == null || f.n[BLACK] + f.n[SOAK] + f.n[WET] == 0) {
                 continue;
             }
             emit(out, m, level, f, BLACK, x, y, z, Direction.UP, k.top[n], 0, 16, ROUND, cam, sprite, pos);
@@ -339,10 +349,13 @@ public final class LairPaint {
                 continue;
             }
             Face f = face(seen, x, y, z, d.ordinal(), radius, soaked, black, seconds);
+            if (!seen(x, y, z, cam)) {
+                continue;
+            }
             if (overlap) {
                 f = joined(seen, f, x, y, z, d, seconds, level, pos);
             }
-            if (f != null && f.n[BLACK] + f.n[SOAK] + f.n[WET] > 0 && seen(x, y, z, cam)) {
+            if (f != null && f.n[BLACK] + f.n[SOAK] + f.n[WET] > 0) {
                 emit(out, m, level, f, BLACK, x, y, z, d, 1, k.sides[6 * n + 4], k.sides[6 * n + 5], ROUND, cam, sprite,
                         pos);
                 // The wet tones drawn out round every outer edge of the block (not only its top's): round the corner
@@ -360,10 +373,13 @@ public final class LairPaint {
                 continue;
             }
             Face f = face(seen, x, y, z, Direction.UP.ordinal(), radius, soaked, black, seconds);
+            if (!seen(x, y, z, cam)) {
+                continue;
+            }
             if (overlap) {
                 f = joined(seen, f, x, y, z, Direction.UP, seconds, level, pos);
             }
-            if (f != null && f.n[BLACK] + f.n[SOAK] + f.n[WET] > 0 && seen(x, y, z, cam)) {
+            if (f != null && f.n[BLACK] + f.n[SOAK] + f.n[WET] > 0) {
                 emit(out, m, level, f, BLACK, x, y, z, Direction.UP, height, 0, 16, ROUND, cam, sprite, pos);
                 keep(f, x, y, z, Direction.UP, height, 0, 16, k.tops[5 * n + 3]);
             }
@@ -544,8 +560,12 @@ public final class LairPaint {
             return null;
         }
         for (LairClient.Seen other : SHOWN) {
-            if (other == seen || !other.kept.laid.contains(key)) {
-                continue; // only where the other's own scan lays the face too
+            Kept ok = other.kept;
+            // Only where the other's own scan lays the face too: never outside the columns it looked at (asked first,
+            // the faces of a hundred stains near each other were looked up in each of the others' every frame).
+            if (other == seen || x < ok.cx - ok.half || x > ok.cx + ok.half || z < ok.cz - ok.half || z > ok.cz + ok.half
+                    || !ok.laid.contains(key)) {
+                continue;
             }
             double r = other.kept.shown;
             Face o = face(other, x, y, z, d.ordinal(), r, soaked(other, r), black(other, r), seconds);
@@ -688,6 +708,25 @@ public final class LairPaint {
                 || OilRide.copy(x, y, z) != null;
     }
 
+    /**
+     * Whether any of a stain may be on the screen this frame: the box of what its last look at the ground found (its
+     * columns, from its lowest side face to the most a thing standing on its highest ground is painted) in the view. One
+     * wholly out of it is neither drawn nor its ground looked at again (most of what a grown lair cost a frame behind
+     * the player, or over the rock of a cave under it): not while it has not been looked at, its stain grows past what
+     * was looked at, its crater is being dug, nor for longer than {@link #OUT_OF_VIEW} frames (what was built on its
+     * ground meanwhile is found then, as it would have been).
+     */
+    private static boolean within(LairClient.Seen seen, double radius, Vec3 cam) {
+        Kept k = seen.kept;
+        if (k.half < 0 || radius + MORE > k.scannedReach || (seen.p.flags() & TremorLairPayload.DIGGING) != 0
+                || frame - k.scanned >= OUT_OF_VIEW) {
+            return true;
+        }
+        // Two blocks wider: a hill's copy of a block of it stands a little out of its place (OilRide).
+        float x0 = (float) (k.cx - k.half - cam.x) - 2, z0 = (float) (k.cz - k.half - cam.z) - 2;
+        return VIEW.testAab(x0, (float) (k.y0 - cam.y), z0, x0 + 2 * k.half + 5, (float) (k.y1 - cam.y), z0 + 2 * k.half + 5);
+    }
+
     /** The light on face {@code d} of the voxel (x, y, z), asked for again only every few frames, not for each tone. */
     private static int light(Face face, ClientLevel level, int x, int y, int z, Direction d,
                              BlockPos.MutableBlockPos pos) {
@@ -790,10 +829,16 @@ public final class LairPaint {
                 }
             }
         }
+        int lowest = Integer.MAX_VALUE, highest = Integer.MIN_VALUE;
         for (int n = 0; n < k.count; n++) {
             int i = k.at[n];
             k.laid.add(face(k.cx - half + i / span, k.ground[n], k.cz - half + i % span, Direction.UP));
+            lowest = Math.min(lowest, k.ground[n]);
+            highest = Math.max(highest, k.ground[n]);
         }
+        // Side faces lie down to SIDE_DOWN under their ground, tops and walls up to UP over it (a display rising there too).
+        k.y0 = lowest - SIDE_DOWN - 1;
+        k.y1 = highest + UP + 2;
         for (int n = 0; n < k.count; n++) {
             int i = k.at[n], x = k.cx - half + i / span, z = k.cz - half + i % span, g = k.ground[n];
             k.edges[n] = 0;
