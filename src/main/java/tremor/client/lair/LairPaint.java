@@ -201,6 +201,7 @@ public final class LairPaint {
             rects = new int[4 * 256], RUN_ROWS = new int[16];
     private static final float[] shade = new float[6];
     private static final double[] POINT = new double[3];
+    private static final Vector3f AT = new Vector3f();
     /** This frame's view (the projection and the model-view, as the runs are drawn), and how much a block is grown for it. */
     private static final org.joml.FrustumIntersection VIEW = new org.joml.FrustumIntersection();
     private static final Matrix4f CLIP = new Matrix4f();
@@ -770,10 +771,11 @@ public final class LairPaint {
             if (copy != null) {
                 OilRide.place(copy, ox, oy, oz, lx, ly, lz, nx, ny, nz, off, POINT);
             }
-            out.addVertex(m, (float) POINT[0], (float) POINT[1], (float) POINT[2]).setColor(colour)
-                    .setUv(sprite.getU(Mth.clamp(ca, INSET, 1 - INSET)),
-                            sprite.getV(1 - Mth.clamp(cb - slide, INSET, 1 - INSET)))
-                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, ny, nz);
+            // Turned as addVertex(m, ...) turns it, and written in one call: the game's buffer writes a vertex of the
+            // block format whole at once, element by element through six calls otherwise (the same bytes).
+            m.transformPosition((float) POINT[0], (float) POINT[1], (float) POINT[2], AT);
+            out.addVertex(AT.x, AT.y, AT.z, colour, sprite.getU(Mth.clamp(ca, INSET, 1 - INSET)),
+                    sprite.getV(1 - Mth.clamp(cb - slide, INSET, 1 - INSET)), OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
         }
     }
 
