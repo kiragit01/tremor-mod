@@ -95,7 +95,7 @@ public final class LairPaint {
     /** The light on a face is asked for again every this many frames. */
     private static final int LIGHT_EVERY = 8;
     /** A lair farther than this from the camera (blocks, across, past its radius) is not drawn. */
-    private static final double FAR = 224;
+    static final double FAR = 224;
     private static final int NONE = Integer.MIN_VALUE;
     /**
      * A side face of its column's top block: its upper edge meets the top face. Over it in a side face's word, from
@@ -199,6 +199,10 @@ public final class LairPaint {
             rects = new int[4 * 256], RUN_ROWS = new int[16];
     private static final float[] shade = new float[6];
     private static final double[] POINT = new double[3];
+    /** This frame's view (the projection and the model-view, as the runs are drawn), and how much a block is grown for it. */
+    private static final org.joml.FrustumIntersection VIEW = new org.joml.FrustumIntersection();
+    private static final Matrix4f CLIP = new Matrix4f();
+    private static final float SLACK = 0.25f;
     private static int frame;
     /**
      * This frame's stains, and whether any two of them overlap; if so, the faces painted so far this frame (each is
@@ -245,6 +249,7 @@ public final class LairPaint {
         // the matrix again: turned twice, it hung in the air and swung with the view.
         MultiBufferSource.BufferSource buffers = tremor.client.render.DeformationRenderer.buffers();
         Matrix4f m = event.getModelViewMatrix();
+        VIEW.set(CLIP.set(event.getProjectionMatrix()).mul(m), false);
         later = 0;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         SHOWN.clear();
@@ -320,7 +325,7 @@ public final class LairPaint {
             if (overlap) {
                 f = joined(seen, f, x, y, z, Direction.UP, seconds, level, pos);
             }
-            if (f == null || f.n[BLACK] + f.n[SOAK] + f.n[WET] == 0) {
+            if (f == null || f.n[BLACK] + f.n[SOAK] + f.n[WET] == 0 || !seen(x, y, z, cam)) {
                 continue;
             }
             emit(out, m, level, f, BLACK, x, y, z, Direction.UP, k.top[n], 0, 16, ROUND, cam, sprite, pos);
@@ -337,7 +342,7 @@ public final class LairPaint {
             if (overlap) {
                 f = joined(seen, f, x, y, z, d, seconds, level, pos);
             }
-            if (f != null && f.n[BLACK] + f.n[SOAK] + f.n[WET] > 0) {
+            if (f != null && f.n[BLACK] + f.n[SOAK] + f.n[WET] > 0 && seen(x, y, z, cam)) {
                 emit(out, m, level, f, BLACK, x, y, z, d, 1, k.sides[6 * n + 4], k.sides[6 * n + 5], ROUND, cam, sprite,
                         pos);
                 // The wet tones drawn out round every outer edge of the block (not only its top's): round the corner
@@ -358,7 +363,7 @@ public final class LairPaint {
             if (overlap) {
                 f = joined(seen, f, x, y, z, Direction.UP, seconds, level, pos);
             }
-            if (f != null && f.n[BLACK] + f.n[SOAK] + f.n[WET] > 0) {
+            if (f != null && f.n[BLACK] + f.n[SOAK] + f.n[WET] > 0 && seen(x, y, z, cam)) {
                 emit(out, m, level, f, BLACK, x, y, z, Direction.UP, height, 0, 16, ROUND, cam, sprite, pos);
                 keep(f, x, y, z, Direction.UP, height, 0, 16, k.tops[5 * n + 3]);
             }
@@ -670,6 +675,17 @@ public final class LairPaint {
                         sprite);
             }
         }
+    }
+
+    /**
+     * Whether a face of the voxel (x, y, z) can be on the screen this frame: its block, a little larger (a run is drawn a
+     * hair past its face), in the view; or lifted by a hill, drawn on its copy elsewhere ({@link OilRide}). One that is not
+     * is neither drawn nor kept for the second pass: its needs and cuts are kept up all the same ({@link #face}).
+     */
+    private static boolean seen(int x, int y, int z, Vec3 cam) {
+        float bx = (float) (x - cam.x), by = (float) (y - cam.y), bz = (float) (z - cam.z);
+        return VIEW.testAab(bx - SLACK, by - SLACK, bz - SLACK, bx + 1 + SLACK, by + 1 + SLACK, bz + 1 + SLACK)
+                || OilRide.copy(x, y, z) != null;
     }
 
     /** The light on face {@code d} of the voxel (x, y, z), asked for again only every few frames, not for each tone. */
