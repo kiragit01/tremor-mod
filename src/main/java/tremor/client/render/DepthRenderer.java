@@ -1405,11 +1405,11 @@ public final class DepthRenderer {
      * asked for and emptied when first asked for in a later frame (-1: not looked up yet this frame). The box was 112
      * blocks wide, the plain sight and a little over: under a shader pack's own fog the creature is drawn to twice the
      * sight, and the light of its far half went through a map, a sixth of its whole time there (the owner, 2026-12-04,
-     * on the hide costing seven times more under Iris: «ого, можешь разобраться да»). Beyond the box the light is
+     * on the hide costing seven times more under Iris: «ого, можешь разобраться да»). Beyond the box the sky's light is
      * looked up as it always was. The blocks' light is read straight from each section's light data, found once a
-     * frame ({@link #darkSection}): the very numbers the game's light engine reads there, which it was asked for again
-     * for every block every frame, a seventh to a quarter of the render thread with the creature's eye open (flight
-     * recordings, the 2.5.0 reviews).
+     * frame ({@link #darkSection}; beyond the box, {@link #farBlockLight}): the very numbers the game's light engine
+     * reads there, which it was asked for again for every block every frame, a seventh to a quarter of the render
+     * thread with the creature's eye open (flight recordings, the 2.5.0 reviews).
      */
     private static final int SECTIONS = 16;
     private static final byte[][] skyLit = new byte[SECTIONS * SECTIONS * SECTIONS][];
@@ -1453,6 +1453,9 @@ public final class DepthRenderer {
         LightLayer layer = sky ? LightLayer.SKY : LightLayer.BLOCK;
         int s = asBefore ? -1 : boxed(x, y, z);
         if (s < 0) {
+            if (!sky && !asBefore) {
+                return farBlockLight(x, y, z);
+            }
             pos.set(x, y, z);
             return level.getBrightness(layer, pos);
         }
@@ -1482,6 +1485,30 @@ public final class DepthRenderer {
     private static int blockLight(int x, int y, int z) {
         return Math.max(rawLight(false, x, y, z), filmLight);
     }
+
+    /**
+     * The blocks' light beyond the light box, read from the light data of the section last asked there (copies come
+     * in runs through one section), found again for another section or frame: the very numbers the game reads there.
+     * Asked of the game block by block, it was the most of {@link #rawLight}'s time left with the eye open (the far
+     * half of the creature lies beyond the box; a flight recording, the 2.5.0 review).
+     */
+    private static int farBlockLight(int x, int y, int z) {
+        long key = net.minecraft.core.SectionPos.asLong(x >> 4, y >> 4, z >> 4);
+        if (key != farKey || farFrame != lightFrame || farLevel != level) {
+            farKey = key;
+            farFrame = lightFrame;
+            farLevel = level;
+            net.minecraft.world.level.chunk.DataLayer data = level.getLightEngine().getLayerListener(LightLayer.BLOCK)
+                    .getDataLayerData(net.minecraft.core.SectionPos.of(key));
+            farData = data == null || data.isEmpty() ? null : data;
+        }
+        return farData == null ? 0 : farData.get(x & 15, y & 15, z & 15);
+    }
+
+    private static long farKey;
+    private static int farFrame = -1;
+    private static ClientLevel farLevel;
+    private static net.minecraft.world.level.chunk.DataLayer farData;
 
     /** Whether section {@code (sx, sy, sz)} holds no block light this frame (one the game keeps no light for holds none). */
     private static boolean darkSection(int sx, int sy, int sz) {
