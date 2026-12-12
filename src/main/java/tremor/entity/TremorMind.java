@@ -577,6 +577,12 @@ final class TremorMind {
         perceived *= draw;
         // Grown, it picks a player's sound over a mob's the more: heard as loud and angering as ever (Growth#mobPick).
         brain.hear(source, perceived, anger * draw * (mob && !ringing ? Growth.mobPick(growth) : 1));
+        if (entity.targetKind() == TremorEntity.TargetKind.MANUAL && Processions.walking(entity)
+                && (meter.stage() != Stage.DORMANT || perceived >= params.dormantReactLoudness())) {
+            // In a procession it turns to what it heard as any other would (the owner: «встанешь на пути — плохо»).
+            Processions.release(entity, "it heard something and turns to it");
+            runtime.stop();
+        }
         if (entity.targetKind() == TremorEntity.TargetKind.MANUAL) {
             return "goto under way";
         }
@@ -667,6 +673,10 @@ final class TremorMind {
             meter.tick(TremorRuntime.TICK_SECONDS, secondsSinceHeard(now));
         }
         settle(before);
+        if ((before == Stage.HUNTING || before == Stage.AWAKENING) && meter.stage().ordinal() < Stage.HUNTING.ordinal()
+                && now - heardPlayerAt < Patience.LOST_TICKS && patientAt == null && lurkAt == null) {
+            waitPatiently(now); // it lost the player calming down, before its search ran out
+        }
         if (lurkAt != null) {
             String over = lurkOver(now);
             if (over == null) {
@@ -1041,7 +1051,7 @@ final class TremorMind {
         if (orders.waiting()) {
             state += " (waiting for the retarget cooldown)";
         } else if (entity.targetKind() == TremorEntity.TargetKind.MANUAL) {
-            state += " (suspended by a goto)";
+            state += Processions.walking(entity) ? " (in a procession to a lair)" : " (suspended by a goto)";
         }
         return state + seekingState();
     }

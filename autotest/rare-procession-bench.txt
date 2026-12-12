@@ -1,0 +1,74 @@
+# Rare situations, 6: the procession's frame cost. The field of rare-procession.txt at dusk, the player's eye
+# looking east over the field; frame times (bench, 200 ticks each) with no hill, with five calm hills crawling
+# across the view 30 to 40 blocks off (as a procession passes), and with none again. Run alone
+# (mc-client.sh exclusive): bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=rare-procession-bench.txt
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set 12300
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doWeatherCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 4150.5 300 4150.5
+render 16
+wait 20
+waitchunks
+cmd fill 4030 231 4030 4089 262 4269 minecraft:air
+cmd fill 4030 214 4030 4089 225 4269 minecraft:stone
+cmd fill 4030 226 4030 4089 230 4269 minecraft:grass_block
+cmd fill 4090 231 4030 4149 262 4269 minecraft:air
+cmd fill 4090 214 4030 4149 225 4269 minecraft:stone
+cmd fill 4090 226 4030 4149 230 4269 minecraft:grass_block
+cmd fill 4150 231 4030 4209 262 4269 minecraft:air
+cmd fill 4150 214 4030 4209 225 4269 minecraft:stone
+cmd fill 4150 226 4030 4209 230 4269 minecraft:grass_block
+cmd fill 4210 231 4030 4269 262 4269 minecraft:air
+cmd fill 4210 214 4030 4269 225 4269 minecraft:stone
+cmd fill 4210 226 4030 4269 230 4269 minecraft:grass_block
+cmd kill @e[type=!player]
+config summon.enabled false
+config spawn.enabled false
+hud off
+cmd gamemode survival
+cmd gamemode creative
+cmd tp @s 4150.5 231 4150.5 -90 8
+fps 260
+wait 60
+waitchunks
+log --- no hill
+bench none 200
+log --- five hills
+cmd tremor spawn 4182 230 4136
+cmd execute positioned 4182 231 4136 run tremor ai off
+cmd execute positioned 4182 231 4136 run tremor stage dormant
+cmd tremor spawn 4185 230 4143
+cmd execute positioned 4185 231 4143 run tremor ai off
+cmd execute positioned 4185 231 4143 run tremor stage dormant
+cmd tremor spawn 4182 230 4150
+cmd execute positioned 4182 231 4150 run tremor ai off
+cmd execute positioned 4182 231 4150 run tremor stage dormant
+cmd tremor spawn 4185 230 4157
+cmd execute positioned 4185 231 4157 run tremor ai off
+cmd execute positioned 4185 231 4157 run tremor stage dormant
+cmd tremor spawn 4182 230 4164
+cmd execute positioned 4182 231 4164 run tremor ai off
+cmd execute positioned 4182 231 4164 run tremor stage dormant
+wait 20
+cmd execute positioned 4182 231 4136 run tremor goto 4182 230 4076
+cmd execute positioned 4185 231 4143 run tremor goto 4185 230 4083
+cmd execute positioned 4182 231 4150 run tremor goto 4182 230 4090
+cmd execute positioned 4185 231 4157 run tremor goto 4185 230 4097
+cmd execute positioned 4182 231 4164 run tremor goto 4182 230 4104
+wait 20
+screenshot five
+bench five 200
+screenshot five_after
+cmd tremor despawn all
+wait 60
+log --- none again
+bench none_again 200

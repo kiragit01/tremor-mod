@@ -18,7 +18,7 @@ public final class Mimicry {
      * It stops this long (ticks) before it plays one back, its rustle dying down (else the rustle of its searching
      * drowns the sound: seen in game), and stands still this long in all (ticks) unless it hears a player first.
      */
-    public static final int HUSH = 20, STILL = 60;
+    public static final int HUSH = 40, STILL = 80;
 
     private Mimicry() {
     }

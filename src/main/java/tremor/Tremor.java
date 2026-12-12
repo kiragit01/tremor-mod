@@ -123,6 +123,8 @@ public final class Tremor {
         game.addListener(net.neoforged.neoforge.event.PlayLevelSoundEvent.AtPosition.class, tremor.entity.Mimic::onSound);
         game.addListener(net.neoforged.neoforge.event.PlayLevelSoundEvent.AtEntity.class, tremor.entity.Mimic::onSound);
         game.addListener(tremor.entity.Herds::onLevelTick);
+        game.addListener(tremor.entity.Processions::onLevelTick);
+        game.addListener(tremor.entity.Processions::onServerStopped);
         game.addListener(tremor.entity.Jukeboxes::onServerStopped);
         tremor.lair.WorldLairs.register(game);
         tremor.lair.LairGen.registerGame(game);

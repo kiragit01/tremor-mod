@@ -191,6 +191,11 @@ public final class TremorCommands {
                 .then(probe())
                 .then(hold())
                 .then(trait())
+                .then(Commands.literal("procession").executes(ctx -> procession(ctx, Double.NaN, Double.NaN))
+                        .then(Commands.argument("x", DoubleArgumentType.doubleArg())
+                                .then(Commands.argument("z", DoubleArgumentType.doubleArg())
+                                        .executes(ctx -> procession(ctx, DoubleArgumentType.getDouble(ctx, "x"),
+                                                DoubleArgumentType.getDouble(ctx, "z"))))))
                 .then(difficulty())
                 .then(Commands.literal("voice")
                         .then(Commands.argument("db", DoubleArgumentType.doubleArg(-100, 0))
@@ -569,6 +574,23 @@ public final class TremorCommands {
     }
 
     /** {@code /tremor hold [on|off]}: the look of the nearest tremor (its anger) stays as it is, or not. */
+    /**
+     * {@code /tremor procession [<x> <z>]}: a procession near the player now, rising at {@code x z} if given (tests and
+     * films), else where it would at dusk.
+     */
+    private static int procession(CommandContext<CommandSourceStack> ctx, double x, double z)
+            throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        String what = tremor.entity.Processions.start(player.serverLevel(), player, x, z);
+        if (what == null) {
+            ctx.getSource().sendFailure(Component.literal("No procession fits here: it wants the open sky over you, a "
+                    + "living lair 40 to 160 blocks off and open ground 64 to 96 blocks off"));
+            return 0;
+        }
+        answer(ctx.getSource(), () -> Component.literal("Now " + what));
+        return 1;
+    }
+
     /** {@code /tremor trait <none|mimic|patient>}: for tests, the tremor has that trait until it is unloaded. */
     private static LiteralArgumentBuilder<CommandSourceStack> trait() {
         LiteralArgumentBuilder<CommandSourceStack> node = Commands.literal("trait");

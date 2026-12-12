@@ -12,6 +12,11 @@ public final class Patience {
     /** ...having gone to the place this long at most (ticks: 30 s); then it waits where it is. */
     public static final int GO_TICKS = 600;
     /**
+     * It lost the player when its search ran out, or when it calmed down out of its hunt having heard a player within
+     * this long (ticks: 1 min): the anger of a hunt mostly ebbs before its search is over.
+     */
+    public static final int LOST_TICKS = 1200;
+    /**
      * A player's sound or a thrown thing heard this near (blocks, across) to where it waits springs it: up to the top of
      * its anger, it goes for that sound (a proposal, a question to the owner). A mob's it lets be.
      */
