@@ -30,7 +30,7 @@ import tremor.network.TremorMimicPayload;
  */
 public final class Mimic {
     /** It keeps the sounds played this near it (blocks). */
-    static final double HEARS = 24;
+    static final double HEARS = 48;
     /** It plays one back only with a player this near it (blocks), for the players this near the place. */
     static final double PLAYERS = 32;
 

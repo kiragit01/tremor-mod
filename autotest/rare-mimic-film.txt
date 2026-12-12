@@ -1,6 +1,6 @@
 # Rare situations, 4 (briefs/rare.md): the mimic, the film, with the game's sound laid under (recorded and lined up
 # as rare-sounds-film.txt says). The field of that film, late afternoon, the player's eyes (creative: heard, never
-# taken). m_: a hunting hill that is a mimic (/tremor trait mimic) 26 blocks north; the player walks up to an oak door
+# taken). m_: a hunting hill that is a mimic (/tremor trait mimic) 18 blocks north of the door; the player walks up to an oak door
 # standing in the field and opens and shuts it three times (the hill comes for the sounds), then stands still. The
 # hill searches by the door; some 10 s after the player's last sound it plays back one of the sounds it kept (the
 # door, the player's steps) from under the ground, lower and muffled (the log: "plays back").
@@ -51,7 +51,7 @@ cmd setblock 4358 232 4160 minecraft:oak_door[half=upper,facing=south]
 cmd gamemode survival
 cmd gamemode creative
 cmd tp @s 4358.5 231 4169.5 180 8
-cmd tremor spawn 4358 230 4134
+cmd tremor spawn 4358 230 4142
 wait 60
 cmd tremor trait mimic
 cmd tremor anger 70

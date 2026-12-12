@@ -1,0 +1,135 @@
+# Rare situations, 5 (briefs/rare.md): the patient one, the check. The field of rare-clock.txt; the game runs 3
+# times faster (/tick rate 60): "wait 400" is a game minute. A hunting tremor made the patient one (/tremor trait
+# patient) 15 blocks from the player (creative: heard, never taken); the player walks two blocks, then stands still.
+# a: it comes, searches, loses the player, goes still under the last sound and waits; after three game minutes it
+#    gives up (the game log: "waited its time") and calms down.
+# b: the same, then 30 game seconds into its wait the player walks a block: it springs up (AWAKENING) and goes there.
+# c: the same, then a cow walks about by it: it keeps waiting (a mob is let be).
+# /tremor info every 20 game seconds; frames from above. Run: bash tools/gradle-locked.sh runClientAutotest
+# -Ptremor_autotest_script=rare-patient.txt
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd execute in minecraft:overworld run tp @s 4150.5 262 4150.5
+cmd gamemode spectator
+wait 20
+waitchunks
+cmd fill 4095 226 4095 4205 255 4150 minecraft:air
+cmd fill 4095 226 4151 4205 255 4205 minecraft:air
+cmd fill 4100 214 4100 4200 225 4150 minecraft:stone
+cmd fill 4100 214 4151 4200 225 4200 minecraft:stone
+cmd fill 4100 226 4100 4200 230 4150 minecraft:grass_block
+cmd fill 4100 226 4151 4200 230 4200 minecraft:grass_block
+cmd kill @e[type=!player]
+config summon.enabled false
+config spawn.enabled false
+hud off
+cmd gamemode creative
+
+log --- a: it loses the player and waits its time
+cmd tremor despawn all
+cmd kill @e[type=!player]
+cmd tick rate 20
+cmd tp @s 4150.5 231 4135.5 180 30
+cmd tremor spawn 4150 230 4120
+wait 40
+cmd tremor trait patient
+cmd tremor anger 70
+hold forward 10
+cmd tick rate 60
+every 40 a_
+wait 133
+cmd tremor info
+wait 133
+cmd tremor info
+wait 133
+cmd tremor info
+wait 133
+cmd tremor info
+wait 133
+cmd tremor info
+wait 133
+cmd tremor info
+wait 133
+cmd tremor info
+wait 133
+cmd tremor info
+wait 133
+cmd tremor info
+wait 133
+cmd tremor info
+wait 133
+cmd tremor info
+wait 133
+cmd tremor info
+wait 133
+cmd tremor info
+every 0 -
+
+log --- b: a step near it while it waits
+cmd tremor despawn all
+cmd kill @e[type=!player]
+cmd tick rate 20
+cmd tp @s 4150.5 231 4135.5 180 30
+cmd tremor spawn 4150 230 4120
+wait 40
+cmd tremor trait patient
+cmd tremor anger 70
+hold forward 10
+cmd tick rate 60
+every 20 b_
+wait 133
+cmd tremor info
+wait 133
+cmd tremor info
+wait 133
+cmd tremor info
+wait 133
+cmd tremor info
+log the step
+hold forward 6
+wait 20
+cmd tremor info
+wait 60
+cmd tremor info
+every 0 -
+
+log --- c: a cow by it while it waits
+cmd tremor despawn all
+cmd kill @e[type=!player]
+cmd tick rate 20
+cmd tp @s 4150.5 231 4135.5 180 30
+cmd tremor spawn 4150 230 4120
+wait 40
+cmd tremor trait patient
+cmd tremor anger 70
+hold forward 10
+cmd tick rate 60
+every 40 c_
+wait 133
+cmd tremor info
+wait 133
+cmd tremor info
+wait 133
+cmd tremor info
+wait 133
+cmd tremor info
+log the cow
+cmd summon minecraft:cow 4146.5 231 4133.5
+cmd summon minecraft:cow 4154.5 231 4131.5
+wait 133
+cmd tremor info
+wait 133
+cmd tremor info
+wait 133
+cmd tremor info
+every 0 -
+cmd tick rate 20
+cmd tremor despawn all
+cmd kill @e[type=!player]

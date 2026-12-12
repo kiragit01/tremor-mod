@@ -31,6 +31,7 @@ import tremor.core.behavior.DespawnClock;
 import tremor.core.behavior.Growth;
 import tremor.core.behavior.KeepAway;
 import tremor.core.behavior.Mass;
+import tremor.core.behavior.Patience;
 import tremor.core.behavior.Seeking;
 import tremor.core.behavior.Stage;
 import tremor.core.behavior.SurfacePicker;
@@ -227,6 +228,15 @@ final class TremorMind {
     private boolean perchTrap;
     /** Game time before which it does not lie in wait (again). */
     private long lurkAgain;
+    /**
+     * The patient one ({@link Patience}), having lost the player: the last sound's place it goes to, and since when;
+     * null when it does not. Not saved.
+     */
+    private Vec3 patientAt;
+    private long patientSince;
+    /** Lying in wait as the patient one: since when, or {@link #NOT_WAITING}. Not saved. */
+    private long patientWaits = NOT_WAITING;
+    private static final long NOT_WAITING = Long.MIN_VALUE;
     /** How far its bump has gone into lying in wait, 0..1, for the clients ({@link Ambush#fade}). */
     private double lurkShare;
     /**
@@ -569,6 +579,14 @@ final class TremorMind {
         if (entity.targetKind() == TremorEntity.TargetKind.MANUAL) {
             return "goto under way";
         }
+        if (lurkAt != null && patientWaits != NOT_WAITING
+                && Patience.springs(mob, Math.hypot(source.x() - lurkAt.x(), source.z() - lurkAt.z()))) {
+            stopLurking(level.getGameTime(), "the patient one heard a sound right over it");
+            patientWaits = NOT_WAITING;
+            setAnger(params.awakenAt()); // up at once, to the top of its anger
+            knew(source);
+            return "the patient one springs up";
+        }
         if (lurkAt != null) {
             return "lies in wait";
         }
@@ -642,9 +660,9 @@ final class TremorMind {
             if (!gnaw.holds() && seeking.tick(TremorRuntime.TICK_SECONDS, seekSeconds())) {
                 calmDown();
             }
-        } else if (!perch.guarding() && !gnaw.holds()) {
+        } else if (!perch.guarding() && !gnaw.holds() && patientAt == null && patientWaits == NOT_WAITING) {
             // Guarding a player up a pillar the anger holds (the user: it calmed down and forgot them up there), and
-            // gnawing its way to one walled in (walls delay, they do not save).
+            // gnawing its way to one walled in (walls delay, they do not save); the patient one's while it waits.
             meter.tick(TremorRuntime.TICK_SECONDS, secondsSinceHeard(now));
         }
         settle(before);
@@ -657,6 +675,10 @@ final class TremorMind {
                 return; // lying in wait: the brain waits too
             }
             stopLurking(now, over);
+        }
+        patientWaits = lurkAt != null ? patientWaits : NOT_WAITING; // sprung, dug into, given up: no longer waiting
+        if (patientAt != null && !patientThere(now)) {
+            return; // the patient one on its way to wait under the last sound: the brain waits
         }
         // A frenzy builds up to its player too (the owner), its route after them a goto of its own.
         boolean free = entity.aiEnabled()
@@ -689,6 +711,8 @@ final class TremorMind {
         if (brain.takeGivenUp()) {
             if (entity.parent() != 0) {
                 Police.searchedOut(runtime); // a police that found nothing goes back to its huge one
+            } else if (waitPatiently(now)) {
+                return; // the patient one goes quiet under the last sound: no listeners, no echo
             } else {
                 if (Mass.huge(entity.mass())) {
                     Police.lost(runtime, brain.lastHeard()); // a huge one sends its police out instead
@@ -999,9 +1023,17 @@ final class TremorMind {
         if (!entity.aiEnabled()) {
             return "ai off" + seekingState();
         }
+        if (lurkAt != null && patientWaits != NOT_WAITING) {
+            return String.format(Locale.ROOT, "the patient one waits under where it lost the player: %.0f of %d s",
+                    (level.getGameTime() - patientWaits) / 20.0, Patience.WAIT_TICKS / 20);
+        }
         if (lurkAt != null) {
             return String.format(Locale.ROOT, "lies in wait (an ambush) for %.0f s", (level.getGameTime() - lurkSince)
                     / 20.0) + seekingState();
+        }
+        if (patientAt != null) {
+            return String.format(Locale.ROOT, "the patient one goes to wait under the last sound at (%.1f, %.1f, %.1f)",
+                    patientAt.x(), patientAt.y(), patientAt.z());
         }
         String state = brain.describe();
         if (orders.waiting()) {
@@ -1606,6 +1638,47 @@ final class TremorMind {
                 && entity.targetKind() != TremorEntity.TargetKind.MANUAL;
     }
 
+    /**
+     * The patient one ({@link Patience}) lost the player: it goes to the last sound's place to wait there (its anger
+     * held meanwhile). Whether it does: not where ambushes are switched off, nor a huge one, nor with no sound heard.
+     */
+    private boolean waitPatiently(long now) {
+        Vec3 at = brain.lastHeard();
+        if (entity.trait() != tremor.core.behavior.Trait.PATIENT || at == null || lurkAt != null
+                || !TremorConfig.COMMON.ambush.enabled.get() || tremor.core.behavior.Mass.huge(entity.mass())) {
+            return false;
+        }
+        patientAt = at;
+        patientSince = now;
+        runtime.brainGo(entity, at, TremorEntity.TargetKind.ROAM, 0, false);
+        Tremor.LOGGER.info(String.format(Locale.ROOT, "Tremor #%d, the patient one, lost the player: it goes to wait "
+                + "under the last sound at %.1f %.1f %.1f", entity.instance(), at.x(), at.y(), at.z()));
+        return true;
+    }
+
+    /**
+     * Whether the patient one going to the last sound's place ({@link #patientAt}) is there, or has gone long enough
+     * ({@link Patience#GO_TICKS}), or stopped: then it lies in wait right there for {@link Patience#WAIT_TICKS}, where
+     * quicksand can form (else it does not wait at all).
+     */
+    private boolean patientThere(long now) {
+        Vec3 c = entity.crawler().position();
+        if (Math.hypot(c.x() - patientAt.x(), c.z() - patientAt.z()) > 1.5 && !runtime.bodyIdle(entity)
+                && now - patientSince < Patience.GO_TICKS && entity.aiEnabled() && !entity.frenzy()) {
+            return false;
+        }
+        patientAt = null;
+        if (entity.aiEnabled() && !entity.frenzy() && !entity.crawler().diving()
+                && entity.crawler().normal().y() >= Ambush.FLOOR_NORMAL_Y
+                && tremor.awakening.Quicksand.fits(level, skin(), TremorConfig.COMMON.ambush.triggerRadius.get())) {
+            lurk(now, "the patient one waits under where it lost the player");
+            lurkForced = true;
+            patientWaits = now;
+            return false; // lying in wait from the next tick
+        }
+        return true;
+    }
+
     /** Lies in wait where it is: the brain's orders and the target go, the body stops. */
     private void lurk(long now, String why) {
         lurkAt = skin();
@@ -1641,6 +1714,9 @@ final class TremorMind {
         }
         if (entity.targetKind() == TremorEntity.TargetKind.MANUAL) {
             return "a goto";
+        }
+        if (patientWaits != NOT_WAITING) {
+            return Patience.over(now - patientWaits) ? "the patient one waited its time, nobody came" : null;
         }
         if (now - lurkSince >= config.lurkSeconds.get() * 20L) {
             return "nobody came";
