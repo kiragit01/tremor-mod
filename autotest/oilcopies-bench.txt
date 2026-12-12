@@ -1,7 +1,8 @@
 # proto/oilcopies: the frame cost of the oil riding the copies (OilRide). A pool grown twice into a lair (its stain
 # 15.8 blocks, black in the middle, soaked and damp round it), a hunting tremor held in its black, the camera 20 blocks
-# over it looking down, the frame rate unlimited; 20 s with the oil left on the still ground (probe ride-off: nothing
-# of the rule runs) and 20 s with it riding, twice each, in turn. BENCH lines: off1 on1 off2 on2.
+# over it looking down, the frame rate unlimited; in turn, twice each, 15 s a time: the oil left on the still ground
+# (off: probe ride-off, nothing of the rule runs), the oil riding with no runs down the sides (ride: runoff-off), and
+# the whole rule (on).
 # Run alone (mc-client.sh exclusive): bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=oilcopies-bench.txt
 cmd tremor status on
 render 10
@@ -45,22 +46,36 @@ probe ride-off
 cmd tremor anger 100
 cmd tremor stage hunting
 wait 20
-bench off1 400
+bench off1 300
 probe ride-on
+probe runoff-off
 cmd tremor anger 100
 cmd tremor stage hunting
 wait 20
-bench on1 400
+bench ride1 300
+probe ride-on
+probe runoff-on
+cmd tremor anger 100
+cmd tremor stage hunting
+wait 20
+bench on1 300
 probe ride-off
 cmd tremor anger 100
 cmd tremor stage hunting
 wait 20
-bench off2 400
+bench off2 300
 probe ride-on
+probe runoff-off
 cmd tremor anger 100
 cmd tremor stage hunting
 wait 20
-bench on2 400
+bench ride2 300
+probe ride-on
+probe runoff-on
+cmd tremor anger 100
+cmd tremor stage hunting
+wait 20
+bench on2 300
 screenshot bench_view_end
 cmd tremor despawn all
 cmd tremor lair clear

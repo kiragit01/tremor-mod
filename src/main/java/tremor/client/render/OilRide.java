@@ -34,7 +34,6 @@ public final class OilRide {
      */
     private static final double PULL = 69905;
     private static final int[] LENGTHS = new int[16];
-    private static final float[] AT = new float[24], UV = new float[16];
 
     private OilRide() {
     }
@@ -63,17 +62,11 @@ public final class OilRide {
         at[0] = ox + copy.dx() + 0.5 + (lx - 0.5) * grown + nx * lift;
         at[1] = oy + copy.dy() + 0.5 + (ly - 0.5) * grown + ny * lift;
         at[2] = oz + copy.dz() + 0.5 + (lz - 0.5) * grown + nz * lift;
-        toward(at);
-    }
-
-    private static void toward(double[] at) {
         double near = 1 - Math.sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2]) / PULL;
         at[0] *= near;
         at[1] *= near;
         at[2] *= near;
     }
-
-    private static final double[] POINT = new double[3];
 
     /**
      * The runs down the sides of face {@code f} (a Direction ordinal) of the block at (x, y, z) on its {@code copy}, from
@@ -95,45 +88,52 @@ public final class OilRide {
         }
         float[] proud = DeformationRenderer.proud(x, y, z, f, copy);
         ClientLevel level = Minecraft.getInstance().level;
-        float grown = grown(copy);
+        double grown = grown(copy);
+        int[] o = SwallowBlots.ORIGIN[f];
         double bx = ox + copy.dx(), by = oy + copy.dy(), bz = oz + copy.dz();
+        double near = 1 - Math.sqrt(bx * bx + by * by + bz * bz) / PULL;
+        // Into the block from the face's plane, and out past the plane by twice the lift of the oil on it: begun at the
+        // plane itself, a hair of the copy's bare edge showed as a light line between the two.
+        double ix = -face.getStepX(), iy = -face.getStepY(), iz = -face.getStepZ(), up = -2 * lift;
         int quads = 0;
         for (int e = 0; e < 4; e++) {
             if (proud[e] < 0.002f || StainRun.edge(rows, at, f, e, x, y, z, proud[e], LENGTHS) == 0) {
                 continue;
             }
             int[] axis = e < 2 ? SwallowBlots.AXIS_U[f] : SwallowBlots.AXIS_V[f];
-            int sign = e % 2 == 0 ? -1 : 1, nx = sign * axis[0], ny = sign * axis[1], nz = sign * axis[2];
+            int[] a = e < 2 ? SwallowBlots.AXIS_V[f] : SwallowBlots.AXIS_U[f]; // along the edge
+            int sign = e % 2 == 0 ? -1 : 1, high = e % 2, nx = sign * axis[0], ny = sign * axis[1], nz = sign * axis[2];
             int g = Math.min(255, Math.round(255 * level.getShade(Direction.getNearest(nx, ny, nz), true)));
             int colour = alpha << 24 | g << 16 | g << 8 | g;
+            // The edge's start on the copy, grown about the block's middle as its mesh is, and off the side by the lift.
+            double sx = bx + 0.5 + (o[0] + high * axis[0] - 0.5) * grown + nx * lift;
+            double sy = by + 0.5 + (o[1] + high * axis[1] - 0.5) * grown + ny * lift;
+            double sz = bz + 0.5 + (o[2] + high * axis[2] - 0.5) * grown + nz * lift;
+            // Counter-clockwise seen from outside: along the edge first, or back first.
+            boolean along = (a[1] * iz - a[2] * iy) * nx + (a[2] * ix - a[0] * iz) * ny + (a[0] * iy - a[1] * ix) * nz > 0;
+            float across = (high * 15 + 0.5f) / 16; // the edge's own texel, down its run
             for (int t = 0; t < 16; ) {
                 int length = LENGTHS[t], end = t + 1;
                 while (end < 16 && LENGTHS[end] == length) {
                     end++; // texels side by side running as far: one strip
                 }
-                if (length > 0) {
-                    // Up past the face by twice the lift of the oil on it, and as far round the side's corners: begun at
-                    // the face's own plane, a hair of the copy's bare edge showed as a light line between the two.
-                    DeformationRenderer.skirt(f, e, t == 0 ? -lift : t / 16f, end == 16 ? 1 + lift : end / 16f, length / 16f,
-                            grown, lift, AT, UV);
-                    for (int k = 0; k < 8; k++) {
-                        float up = (k < 4 ? k : 7 - k) < 2 ? 2 * lift : 0; // the corners on the face's plane
-                        POINT[0] = bx + AT[3 * k] + face.getStepX() * up;
-                        POINT[1] = by + AT[3 * k + 1] + face.getStepY() * up;
-                        POINT[2] = bz + AT[3 * k + 2] + face.getStepZ() * up;
-                        toward(POINT);
-                        float px = (float) POINT[0], py = (float) POINT[1], pz = (float) POINT[2];
-                        float u = sprite.getU(Mth.clamp(UV[2 * k], INSET, 1 - INSET));
-                        float v = sprite.getV(1 - Mth.clamp(UV[2 * k + 1], INSET, 1 - INSET));
-                        if (m == null) {
-                            out.addVertex(px, py, pz, colour, u, v, OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
-                        } else {
-                            out.addVertex(m, px, py, pz).setColor(colour).setUv(u, v)
-                                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, ny, nz);
-                        }
+                for (int j = 0; j < 4 && length > 0; j++) {
+                    int c = along ? j : 3 - j;
+                    int texel = c == 1 || c == 2 ? end : t; // past the side's corners by the lift
+                    double l = (texel / 16.0 + (texel == 0 ? -lift : texel == 16 ? lift : 0)) * grown;
+                    double back = c >= 2 ? length / 16.0 * grown : up;
+                    float px = (float) ((sx + a[0] * l + ix * back) * near), py = (float) ((sy + a[1] * l + iy * back) * near);
+                    float pz = (float) ((sz + a[2] * l + iz * back) * near);
+                    float w = Mth.clamp(texel / 16f, INSET, 1 - INSET);
+                    float u = sprite.getU(e < 2 ? across : w), v = sprite.getV(1 - (e < 2 ? w : across));
+                    if (m == null) {
+                        out.addVertex(px, py, pz, colour, u, v, OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
+                    } else {
+                        out.addVertex(m, px, py, pz).setColor(colour).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
+                                .setLight(light).setNormal(nx, ny, nz);
                     }
-                    quads += 2;
                 }
+                quads += length > 0 ? 1 : 0;
                 t = end;
             }
         }
