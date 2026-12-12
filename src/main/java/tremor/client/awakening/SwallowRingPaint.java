@@ -25,6 +25,8 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import tremor.Tremor;
+import tremor.client.render.DeformationRenderer;
+import tremor.client.render.OilRide;
 import tremor.client.wasteland.BellyStainPaint;
 import tremor.core.shape.SwallowBlots;
 import tremor.core.shape.SwallowRing;
@@ -174,23 +176,39 @@ public final class SwallowRingPaint {
         RenderSystem.applyModelViewMatrix();
     }
 
-    /** Draws {@link #rows} on the top face of voxel (x, y, z), lowered to {@code top} (a layer). Clears the rows. */
+    /**
+     * Draws {@link #rows} on the top face of voxel (x, y, z), lowered to {@code top} (a layer), where the block is seen:
+     * on its copy if a hill lifts it, with the runs down the sides the copy bares ({@link OilRide}). Clears the rows.
+     */
     private static void emit(VertexConsumer out, Matrix4f m, ClientLevel level, int x, int y, int z, double top,
                              Vec3 cam, TextureAtlasSprite sprite, int colour, BlockPos.MutableBlockPos pos) {
         int[] o = SwallowBlots.ORIGIN[UP], a = SwallowBlots.AXIS_U[UP], b = SwallowBlots.AXIS_V[UP];
         int light = LevelRenderer.getLightColor(level, pos.set(x, y + 1, z));
         float ox = (float) (x - cam.x), oy = (float) (y - cam.y), oz = (float) (z - cam.z);
         float lift = LIFT * Math.max(1f, (float) Math.sqrt(ox * ox + oy * oy + oz * oz) / LIFT_DISTANCE);
-        float drop = (float) (y + 1 - top);
+        float drop = (float) (y + 1 - top), grown = 1;
+        DeformationRenderer.Copy copy = OilRide.copy(x, y, z);
+        if (copy != null) {
+            if (drop < 1e-6) {
+                OilRide.runs(out, m, rows, 0, x, y, z, UP, copy, ox, oy, oz, lift, 255, sprite, light);
+            }
+            ox += (float) copy.dx();
+            oy += (float) copy.dy();
+            oz += (float) copy.dz();
+            grown = OilRide.grown(copy);
+        }
+        // Out past the face's edges as far as it lies off the face, so the top and the runs under it meet at the corner.
+        float spread = 1 + 2 * lift;
         int count = SwallowBlots.rects(rows, 0, rects);
         for (int k = 0; k < count; k++) {
             int u0 = rects[4 * k], r0 = rects[4 * k + 1], u1 = rects[4 * k + 2], r1 = rects[4 * k + 3];
             for (int j = 0; j < 4; j++) {
-                // Counter-clockwise seen from above, as the belly's stain.
+                // Counter-clockwise seen from above, as the belly's stain; grown about the block's middle as a copy is.
                 float ca = (j == 1 || j == 2 ? u1 : u0) / 16f, cb = (j >= 2 ? r1 : r0) / 16f;
-                float px = o[0] + a[0] * ca + b[0] * cb;
-                float py = o[1] + a[1] * ca + b[1] * cb - drop + lift;
-                float pz = o[2] + a[2] * ca + b[2] * cb;
+                float sa = copy == null ? ca : 0.5f + (ca - 0.5f) * spread, sb = copy == null ? cb : 0.5f + (cb - 0.5f) * spread;
+                float px = 0.5f + (o[0] + a[0] * sa + b[0] * sb - 0.5f) * grown;
+                float py = 0.5f + (o[1] + a[1] * sa + b[1] * sb - drop - 0.5f) * grown + lift;
+                float pz = 0.5f + (o[2] + a[2] * sa + b[2] * sb - 0.5f) * grown;
                 out.addVertex(m, px + ox, py + oy, pz + oz).setColor(colour)
                         .setUv(sprite.getU(ca), sprite.getV(1 - cb)).setOverlay(OverlayTexture.NO_OVERLAY)
                         .setLight(light).setNormal(0, 1, 0);

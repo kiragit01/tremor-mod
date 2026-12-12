@@ -47,6 +47,7 @@ import tremor.Tremor;
 import tremor.block.TremorBlocks;
 import tremor.client.hollow.VeinWeb;
 import tremor.client.render.DeformationRenderer;
+import tremor.client.render.OilRide;
 import tremor.core.lair.LairOil;
 import tremor.core.lair.LairRules;
 import tremor.core.lair.LairShape;
@@ -64,11 +65,11 @@ import tremor.core.shape.SwallowBlots;
  * reach (and in over a second when first built where one stands) so nothing pops. A face is looked at again now and
  * then, a few a frame: its block gone or covered (the lair closing), its light changed, or oiled stone (a lair made
  * before, or with the dev switch off, {@code tremor.lair.WorldLairs#blots}: such a lair keeps its stone and is not
- * painted at all, which is told by the rock its stone would be). Where the ground breathes, a face on the copy of its
- * block is drawn on the copy, as the web is. The oil follows the world as it changes: the faces of its closing's blocks
- * that show keep their oil once it is over ({@link #closed}), and a block of its rock this player breaks out leaves a
- * hole the oil lies on into, the rim round it laid again with it open ({@link #opened}). Render thread but for the
- * working out.
+ * painted at all, which is told by the rock its stone would be). Where the ground breathes or a hill heaves it, a face
+ * of its block is drawn on the copy, with ragged runs down the sides the copy bares ({@link OilRide}). The oil follows
+ * the world as it changes: the faces of its closing's blocks that show keep their oil once it is over
+ * ({@link #closed}), and a block of its rock this player breaks out leaves a hole the oil lies on into, the rim round it
+ * laid again with it open ({@link #opened}). Render thread but for the working out.
  */
 public final class LairBlots {
     private static final ResourceLocation OIL = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/oil_still");
@@ -112,10 +113,9 @@ public final class LairBlots {
         /** A closing block's face ({@link Mesh#laid}): the point of the way its block closes at, and its lair. */
         float point;
         WorldLairClient.Known in;
-        /** The frame its block rode a copy in, the copy, how far out past its neighbours it stands then; its cell. */
+        /** The frame its block rode a copy in, the copy; its cell. */
         int rode = -1;
         DeformationRenderer.Copy copy;
-        float[] proud;
         /** The seam's copies of its block this frame ({@link DeformationRenderer#seams}): drawn on each too. */
         List<DeformationRenderer.Copy> seams = List.of();
         Cell cell;
@@ -550,12 +550,11 @@ public final class LairBlots {
                 if (faces == null) {
                     continue;
                 }
-                DeformationRenderer.Copy copy = DeformationRenderer.copy(bx, by, bz);
+                DeformationRenderer.Copy copy = OilRide.copy(bx, by, bz);
                 for (Face face : faces) {
                     if (copy != null && face.shown && face.cell.seen == frame) {
                         face.rode = frame;
                         face.copy = copy;
-                        face.proud = DeformationRenderer.proud(bx, by, bz, face.side, copy);
                         face.seams = DeformationRenderer.seams(bx, by, bz);
                         face.cell.rode = frame;
                         RIDING.add(face);
@@ -709,8 +708,7 @@ public final class LairBlots {
         }
         if (face.shown) {
             int bx = k.x + face.x, by = k.y + face.y, bz = k.z + face.z;
-            face.copy = DeformationRenderer.copy(bx, by, bz);
-            face.proud = face.copy == null ? null : DeformationRenderer.proud(bx, by, bz, face.side, face.copy);
+            face.copy = OilRide.copy(bx, by, bz);
             face.seams = face.copy == null ? List.of() : DeformationRenderer.seams(bx, by, bz);
             face.in = k;
             LAID.add(face);
@@ -966,8 +964,9 @@ public final class LairBlots {
 
     /**
      * The faces on copies this frame, and those of the closing's blocks laid ({@link #LAID}), on the CPU: moved and
-     * grown as each copy is, lifted off it, over its depth bias as the web is ({@link LairVeins}), shown as much as
-     * their cells are (a laid block's by how far off it is); quads drawn.
+     * grown as each copy is, with the ragged runs down the sides it bares ({@link OilRide}), lifted off it, over its
+     * depth bias as the web is ({@link LairVeins}), shown as much as their cells are (a laid block's by how far off it
+     * is); quads drawn.
      */
     private static int drawRiding(Matrix4f view, Vec3 cam) {
         if (RIDING.isEmpty() && LAID.isEmpty()) {
@@ -996,10 +995,16 @@ public final class LairBlots {
                     // The black of a whole cell solid; the black of one fading, and the wet tones, over the ground.
                     float strength = t == 0 ? black >= 1 ? 1 : black : STRENGTH[t] * wet;
                     boolean here = (pass == 0) == (t == 0 && black >= 1) && strength > 0;
+                    if (here && face.copy != null && face.count[t] > 0) {
+                        java.util.Arrays.fill(RUN_ROWS, 0);
+                        OilRide.rows(face.rects, at, face.count[t], RUN_ROWS, 0);
+                        quads += OilRide.runs(out, null, RUN_ROWS, 0, k.x + face.x, k.y + face.y, k.z + face.z,
+                                face.side, face.copy, ox, oy, oz, off, Math.round(255 * strength), builtWith, face.light);
+                    }
                     for (int r = 0; r < face.count[t]; r++, at += 4) {
                         if (here) {
                             quad(out, face, ox, oy, oz, at, off, strength, t == 0, builtWith, face.copy);
-                            quads += 1 + skirts(out, face, ox, oy, oz, at, off, strength, builtWith, face.copy, face.proud);
+                            quads++;
                             for (DeformationRenderer.Copy seam : face.seams) {
                                 quad(out, face, ox, oy, oz, at, off, strength, t == 0, builtWith, seam);
                                 quads++;
@@ -1121,42 +1126,7 @@ public final class LairBlots {
         }
     }
 
-    /**
-     * The texels {@code face.rects[i]..} where they reach an edge of the face, drawn down the side of its copy that
-     * stands out past the block beside it ({@code proud}, {@link DeformationRenderer#proud}): the edge's texels down the
-     * strip, so no bare rock shows between it and a neighbour heaved less; quads drawn.
-     */
-    private static int skirts(VertexConsumer out, Face face, double ox, double oy, double oz, int i, float off,
-                              float strength, TextureAtlasSprite sprite, DeformationRenderer.Copy copy, float[] proud) {
-        int[] r = face.rects;
-        int quads = 0;
-        if (copy == null) {
-            return 0;
-        }
-        for (int e = 0; e < 4; e++) {
-            boolean on = e == 0 ? r[i] == 0 : e == 1 ? r[i + 2] == 16 : e == 2 ? r[i + 1] == 0 : r[i + 3] == 16;
-            if (!on || proud == null || proud[e] < 0.002f) {
-                continue;
-            }
-            float from = (e < 2 ? r[i + 1] : r[i]) / 16f, to = (e < 2 ? r[i + 3] : r[i + 2]) / 16f;
-            DeformationRenderer.skirt(face.side, e, from, to, proud[e], 1 + 2 * copy.grow(), off, SKIRT, SKIRT_UV);
-            int[] axis = e < 2 ? SwallowBlots.AXIS_U[face.side] : SwallowBlots.AXIS_V[face.side];
-            int sign = e % 2 == 0 ? -1 : 1, way = side(sign * axis[0], sign * axis[1], sign * axis[2]);
-            int g = Math.min(255, Math.round(255 * shade[way]));
-            int colour = Math.round(255 * strength) << 24 | g << 16 | g << 8 | g;
-            double bx = ox + copy.dx(), by = oy + copy.dy(), bz = oz + copy.dz();
-            for (int k = 0; k < 8; k++) {
-                out.addVertex((float) (bx + SKIRT[3 * k]), (float) (by + SKIRT[3 * k + 1]), (float) (bz + SKIRT[3 * k + 2]),
-                        colour, sprite.getU(Mth.clamp(SKIRT_UV[2 * k], INSET, 1 - INSET)),
-                        sprite.getV(1 - Mth.clamp(SKIRT_UV[2 * k + 1], INSET, 1 - INSET)), OverlayTexture.NO_OVERLAY,
-                        face.light, sign * axis[0], sign * axis[1], sign * axis[2]);
-            }
-            quads += 2;
-        }
-        return quads;
-    }
-
-    private static final float[] SKIRT = new float[24], SKIRT_UV = new float[16];
+    private static final int[] RUN_ROWS = new int[16];
 
     /** A Direction's ordinal by its step. */
     static int side(int dx, int dy, int dz) {
