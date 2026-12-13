@@ -515,7 +515,11 @@ public final class DepthClient {
         }
         Vec3 c = mc.gameRenderer.getMainCamera().getPosition();
         RandomSource random = mc.level.random;
-        for (int n = 0; n < (tremor.core.depth.DepthFilm.snow ? SNOW_PER_TICK : 0); n++) {
+        // Fewer new specks as the first meeting slows time, none once it stands (DepthStop).
+        double pace = DepthStop.pace();
+        int snow = !tremor.core.depth.DepthFilm.snow ? 0
+                : pace >= 1 ? SNOW_PER_TICK : (int) Math.floor(SNOW_PER_TICK * pace + random.nextDouble());
+        for (int n = 0; n < snow; n++) {
             double x, y, z;
             do {
                 x = random.nextDouble() * 2 - 1;
@@ -536,7 +540,7 @@ public final class DepthClient {
             var who = tremor.client.Subject.of(mc);
             Vec3 eye = who != null ? who.getEyePosition() : c;
             Vec3 look = who != null ? who.getViewVector(1) : new Vec3(mc.gameRenderer.getMainCamera().getLookVector());
-            for (int n = (int) (streamThick * STREAM_SNOW + random.nextDouble()); n > 0; n--) {
+            for (int n = (int) (streamThick * STREAM_SNOW * pace + random.nextDouble()); n > 0; n--) {
                 double reach = STREAM_NEAR + (STREAM_REACH - STREAM_NEAR) * random.nextDouble();
                 double up = STREAM_UP * random.nextDouble() / streamSpeed;
                 double px = eye.x + look.x * reach + (random.nextDouble() * 2 - 1) * STREAM_WIDE - streamX * up,
@@ -549,7 +553,8 @@ public final class DepthClient {
         }
         // Thicker round a plain lamp floating lit (as specks gather to a light), so its light stands as a halo of lit
         // specks in the dark and the lamp is found by sight: one every few ticks within a couple of blocks of it.
-        if (mc.player.tickCount % 3 == 0 && tremor.core.depth.DepthFilm.snow) {
+        if (mc.player.tickCount % 3 == 0 && tremor.core.depth.DepthFilm.snow
+                && (pace >= 1 || random.nextDouble() < pace)) {
             for (var item : mc.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
                     new net.minecraft.world.phys.AABB(c, c).inflate(SNOW_RADIUS * 2),
                     i -> i.getItem().is(tremor.item.TremorItems.LAMP.get()))) {
@@ -605,7 +610,7 @@ public final class DepthClient {
                 if (camera.distanceToSqr(w[0], w[1], w[2]) > BUBBLES_NEAR * BUBBLES_NEAR) {
                     continue;
                 }
-                if (mc.level.random.nextDouble() < BUBBLE_CHANCE) {
+                if (mc.level.random.nextDouble() < BUBBLE_CHANCE * DepthStop.pace()) {
                     mc.particleEngine.add(new Bubble(mc.level, w[0], w[1], w[2], mc.level.random));
                 }
             }
@@ -651,10 +656,49 @@ public final class DepthClient {
     }
 
     /**
+     * A particle of the Depth that slows with its run's time ({@link DepthStop}, the first meeting): it moves by the
+     * pace's share of its speed each tick and ages by as much, so it slows to a stop and goes on from there; at the full
+     * pace its tick is the game's own.
+     */
+    private abstract static class Slowed extends TextureSheetParticle {
+        private double aged;
+
+        Slowed(ClientLevel level, double x, double y, double z) {
+            super(level, x, y, z);
+        }
+
+        /** The game's own tick of a particle, at the pace of time now. */
+        void slowTick() {
+            double pace = DepthStop.pace();
+            if (pace >= 1) {
+                super.tick();
+                return;
+            }
+            xo = x;
+            yo = y;
+            zo = z;
+            aged += pace;
+            if (aged >= 1) {
+                aged -= 1;
+                if (age++ >= lifetime) {
+                    remove();
+                    return;
+                }
+            }
+            yd -= 0.04 * gravity * pace;
+            move(xd * pace, yd * pace, zd * pace);
+            double f = Math.pow(friction, pace);
+            xd *= f;
+            yd *= f;
+            zd *= f;
+        }
+    }
+
+    /**
      * A pocket's bubble: the game's own bubble, rising as a bubble column's does, but swelling from nothing over its
      * first ticks as it leaves the rock, so none pops up in the water; it ends in the air as the game's own does.
      */
-    private static final class Bubble extends TextureSheetParticle {
+    private static final class Bubble extends Slowed {
         private final float full;
 
         Bubble(ClientLevel level, double x, double y, double z, RandomSource random) {
@@ -674,7 +718,7 @@ public final class DepthClient {
 
         @Override
         public void tick() {
-            super.tick();
+            slowTick();
             if (!removed && !level.getFluidState(net.minecraft.core.BlockPos.containing(x, y, z))
                     .is(net.minecraft.tags.FluidTags.WATER)) {
                 remove();
@@ -683,7 +727,7 @@ public final class DepthClient {
 
         @Override
         public float getQuadSize(float partialTick) {
-            return full * Math.min(1, (age + partialTick) / 10f);
+            return full * Math.min(1, (age + partialTick * (float) DepthStop.pace()) / 10f);
         }
 
         @Override
@@ -693,7 +737,7 @@ public final class DepthClient {
     }
 
     /** A mote of the ultraviolet: a tiny violet glint, at full brightness, there and gone within a second. */
-    private static final class Mote extends TextureSheetParticle {
+    private static final class Mote extends Slowed {
         private final float peak;
 
         Mote(ClientLevel level, double x, double y, double z, RandomSource random) {
@@ -716,7 +760,7 @@ public final class DepthClient {
 
         @Override
         public void tick() {
-            super.tick();
+            slowTick();
             alpha = peak * Math.min(1, Math.min(age / 4f, (lifetime - age) / 6f));
         }
 
@@ -933,7 +977,7 @@ public final class DepthClient {
      * A speck of marine snow: a pale dot drifting slowly, sinking a little, coming and going softly, lit by the light
      * where it is (the lantern finds it) and never quite black.
      */
-    private static final class Snow extends TextureSheetParticle {
+    private static final class Snow extends Slowed {
         private final float peak, size;
         /** One of a floating lamp's halo: lit up close, so it may come nearer the camera before it fades. */
         private final boolean halo;
@@ -972,7 +1016,7 @@ public final class DepthClient {
         @Override
         public void tick() {
             // Drawn down toward what comes up from below.
-            driftY -= 0.006 * pull;
+            driftY -= 0.006 * pull * DepthStop.pace();
             xd = driftX;
             yd = driftY;
             zd = driftZ;
@@ -987,7 +1031,7 @@ public final class DepthClient {
                 yd += streamY * light + bend * (streamA[1] * a + streamB[1] * b);
                 zd += streamZ * light + bend * (streamA[2] * a + streamB[2] * b);
             }
-            super.tick();
+            slowTick();
             // Faded by its distance from the camera too, which moves: nothing drifts up close.
             Vec3 c = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             double d = Math.sqrt(c.distanceToSqr(x, y, z));

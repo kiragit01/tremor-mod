@@ -196,7 +196,9 @@ public final class OilRenderer {
         }
         float pt = event.getPartialTick();
         Vec3 cam = event.getCamera().getPosition();
-        double time = (mc.level.getGameTime() + pt) / 20.0;
+        // The run's own time (the first meeting stops it, tremor.client.depth.DepthStop); the stains by the game's.
+        double time = tremor.client.depth.DepthStop.ticks(mc.level, pt) / 20.0;
+        double stainTime = tremor.client.depth.DepthStop.gameTicks(mc.level, pt);
         // On 1.20.1 the camera's turn is in the event's pose stack (DeformationRenderer.withCamera).
         view.set(clip.set(event.getProjectionMatrix()).mul(event.getPoseStack().last().pose()));
         if (!oil.on() && oil.body().length > 0) {
@@ -209,7 +211,7 @@ public final class OilRenderer {
             MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
             VertexConsumer out = buffers.getBuffer(RenderType.solid());
             cells(out, oil.body(), cam, time);
-            dabs(out, oil.stains(), cam, cam, mc.level.getGameTime() + pt);
+            dabs(out, oil.stains(), cam, cam, stainTime);
             buffers.endBatch(RenderType.solid());
             return;
         }
@@ -255,7 +257,7 @@ public final class OilRenderer {
             float grow = (float) ((n == 0 ? -0.25 : n == 1 ? -0.17 : -0.1) + 0.04 * Math.sin(time * 4.4 + n * 3));
             black(out, at.x - cam.x, at.y - cam.y, at.z - cam.z, grow, 8 + n);
         }
-        dabs(out, oil.stains(), cam, head, (mc.level.getGameTime() + pt));
+        dabs(out, oil.stains(), cam, head, stainTime);
         buffers.endBatch(RenderType.solid());
     }
 

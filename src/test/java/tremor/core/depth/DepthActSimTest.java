@@ -11,14 +11,26 @@ import tremor.core.chase.ChasePace;
 /**
  * Simulated runs of the second act, for tuning its numbers before the game's own proof (the pilot): a player along the
  * way at the tunnels' pace who breathes at the pockets, cranks the lamp there and whenever nothing presses, swims
- * straight past a barring oil with the light on it while it is in sight ({@link DepthSight}), and turns the light on the pursuer only when it is within a few blocks; with
- * the real rules ({@link DepthOilHunt}). A slow player swims at 60% and breathes twice as long as needed.
+ * straight on at a barring oil with the light on once it is out and near and kept on the crossing until past its
+ * junction ({@link DepthSight}), never into it (it waits short of it while it draws back), and turns the light on the
+ * pursuer only when it is within a few blocks; with the real rules ({@link DepthOilHunt}). A slow player swims at 60%
+ * and breathes twice as long as needed.
  */
 class DepthActSimTest {
     record Result(boolean out, double time, int where, double least, double mean, String how) {
     }
 
     static Result run(long seed, DepthAct act, ChasePace.Tuning tuning, boolean slow) {
+        return run(seed, act, tuning, slow, null);
+    }
+
+    /** What a run shows each tick, after the hunt's step: for the tools that measure it ({@link DepthOilMeetTest}). */
+    interface Watch {
+        void tick(DepthTunnels t, double time, double pos, double[] centre, String mode, DepthOilHunt hunt,
+                  boolean lightBar, boolean lightOil);
+    }
+
+    static Result run(long seed, DepthAct act, ChasePace.Tuning tuning, boolean slow, Watch watch) {
         DepthTunnels t = DepthTunnels.of(seed);
         DepthOilHunt hunt = new DepthOilHunt(t, act, tuning);
         List<int[]> way = t.way();
@@ -29,6 +41,7 @@ class DepthActSimTest {
         double modeTime = 0, breatheFor = 0;
         int pocket = -1, lastPocket = -1;
         boolean turned = false, lamp = false;
+        DepthBar held = null; // the barring oil it keeps the light on, till past its junction
         for (int tick = 0; tick < 20 * 400; tick++) {
             time += dt;
             modeTime += dt;
@@ -48,6 +61,9 @@ class DepthActSimTest {
                 }
             }
             double toJunction = ahead == null ? 99 : ahead.crossing().at() - pos;
+            if (held != null && pos > held.crossing().at() + 0.5) {
+                held = null;
+            }
             boolean lightOil = false, lightBar = false, crank = false;
             double speed = 0;
             int inPocket = -1;
@@ -93,16 +109,26 @@ class DepthActSimTest {
                         turned = false;
                         break;
                     }
-                    // A barring oil it passes swimming straight on, never stopping: the ultraviolet on while the
-                    // oil is in its beam (looking along the way, a clear line from the eye).
+                    // A barring oil it passes swimming straight on: the ultraviolet on once the oil is out, near and
+                    // in its beam (looking along the way, a clear line from the eye), and kept on the crossing till
+                    // past its junction; never into the oil: it waits short of it while it draws back.
                     boolean barNear = ahead != null && toJunction < 12 && toJunction > -2.5;
-                    lightBar = lamp && barNear && charge > 0
-                            && DepthSight.lights(t.cells(), ahead, DepthCrossingsTest.at(t, pos), DepthCrossingsTest.look(t, pos));
+                    double[] eye = DepthCrossingsTest.at(t, pos), view = DepthCrossingsTest.look(t, pos);
+                    if (lamp && barNear && charge > 0 && !ahead.open() && ahead.frontCell() != DepthOil.NONE
+                            && Math.sqrt(sq(eye, DepthSight.middle(ahead.frontCell()))) < DepthCrossingsTest.LIGHT_FROM
+                            && DepthSight.lights(t.cells(), ahead, eye, view)) {
+                        held = ahead;
+                    }
+                    lightBar = held != null && held == ahead && charge > 0;
                     double wanted = ChasePace.wanted(tuning, DepthAct.SWIM);
                     // Cranking slows the swim: only while the air would last to the next stop at that pace.
                     double stretch = (nextStop(t, along) - pos) / (pace * 0.6) * 20;
                     crank = !lightBar && charge < 1 && !barNear && behind > wanted * 1.1 && air - stretch > 60;
                     speed = pace * (crank ? 0.6 : 1);
+                    double[] next = DepthCrossingsTest.at(t, pos + speed * dt + DepthCrossingsTest.WARY);
+                    if (ahead != null && ahead.touches(next[0], next[1], next[2])) {
+                        speed = 0;
+                    }
                 }
                 case "rise" -> {
                     centre = new double[]{w[0] + 0.5, w[1] + 1.5, w[2] + 0.5};
@@ -178,14 +204,18 @@ class DepthActSimTest {
             boolean[] barLit = new boolean[hunt.bars().size()], barPush = new boolean[barLit.length];
             double[] eye = DepthCrossingsTest.at(t, pos);
             for (int n = 0; n < barLit.length; n++) {
-                long front = hunt.bars().get(n).frontCell();
-                barLit[n] = lightBar && hunt.bars().get(n) == ahead;
+                DepthBar bar = hunt.bars().get(n);
+                long front = bar.frontCell();
+                barLit[n] = lightBar && bar == ahead && DepthSight.lights(t.cells(), bar, eye, DepthCrossingsTest.look(t, pos));
                 barPush[n] = barLit[n] && front != DepthOil.NONE
                         && Math.sqrt(sq(eye, DepthSight.middle(front))) < DepthSight.REACH;
             }
             long target = DepthTunnels.key((int) Math.floor(centre[0]), (int) Math.floor(centre[1]), (int) Math.floor(centre[2]));
             DepthOilHunt.Caught caught = hunt.tick(dt, new DepthOilHunt.Input(target, centre, along, inPocket,
                     lightOil && behind < 10.5, behind < 10, barLit, barPush));
+            if (watch != null) {
+                watch.tick(t, time, pos, centre, mode, hunt, lightBar, lightOil);
+            }
             if (caught != DepthOilHunt.Caught.NONE) {
                 return new Result(false, time, along, hunt.least(), hunt.mean(), caught.name().toLowerCase(Locale.ROOT) + " " + mode);
             }
