@@ -786,8 +786,7 @@ public final class MainNests {
             return;
         }
         if (!open) {
-            if (!tremor.core.lair.NestHeart.kills(breath(first, now), anger(first, now), !player.getMainHandItem().isEmpty(),
-                    holding(live.nests, c))) {
+            if (!tremor.core.lair.NestHeart.kills(breath(first, now), anger(first, now), holding(live.nests, c))) {
                 return;
             }
             first.struckAt.put(player.getUUID(), now);
@@ -798,7 +797,8 @@ public final class MainNests {
                     tremor.block.TremorBlocks.LAIR_VEIN.get().defaultBlockState()), h[0], h[1] + 0.1, h[2], 8, 0.15, 0.1, 0.15, 0.06);
             Tremor.LOGGER.info("Lair #{}: {} strikes the heart of cave {}'s main nest down its mouth on its out-breath with {}: "
                             + "it dies at once ({} life it had, {} anger)", lair.id, player.getGameProfile().getName(), cave + 1,
-                    player.getMainHandItem().getItem(), String.format(Locale.ROOT, "%.1f", Double.isNaN(first.heart)
+                    player.getMainHandItem().isEmpty() ? "a bare hand" : player.getMainHandItem().getItem(),
+                    String.format(Locale.ROOT, "%.1f", Double.isNaN(first.heart)
                             ? tremor.core.lair.NestHeart.most(anger(first, now)) : first.heart),
                     String.format(Locale.ROOT, "%.2f", anger(first, now)));
             die(level, lair, live, cave, now, player.getGameProfile().getName(), tremor.core.lair.NestHeart.THRUST);

@@ -78,13 +78,12 @@ class NestHeartTest {
 
     @Test
     void aStrokeDownItsMouthOnACalmOutBreathWithSomethingInHandKillsItAtOnce() {
-        assertTrue(NestHeart.kills(0.5, 0, true, false), "the out-breath's first moment");
-        assertTrue(NestHeart.kills(0.99, 0, true, false), "its last");
-        assertTrue(!NestHeart.kills(0.49, 0, true, false), "the in-breath: its mouth shut");
-        assertTrue(!NestHeart.kills(0.0, 0, true, false), "the in-breath's first moment");
-        assertTrue(!NestHeart.kills(0.75, NestHeart.NARROW, true, false), "angered so far its mouth stays shut");
-        assertTrue(!NestHeart.kills(0.75, 0, false, false), "a bare hand: no");
-        assertTrue(!NestHeart.kills(0.75, 0, true, true), "holding someone: no");
+        assertTrue(NestHeart.kills(0.5, 0, false), "the out-breath's first moment");
+        assertTrue(NestHeart.kills(0.99, 0, false), "its last");
+        assertTrue(!NestHeart.kills(0.49, 0, false), "the in-breath: its mouth shut");
+        assertTrue(!NestHeart.kills(0.0, 0, false), "the in-breath's first moment");
+        assertTrue(!NestHeart.kills(0.75, NestHeart.NARROW, false), "angered so far its mouth stays shut");
+        assertTrue(!NestHeart.kills(0.75, 0, true), "holding someone: no");
     }
 
     @Test
