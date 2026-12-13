@@ -49,7 +49,7 @@ cmd tremor despawn all
 cmd say MARK alice-ready
 waitfor 3000 MARK bob-ready
 cmd gamemode survival
-cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 1200 worldlair: NEST HOLD
 cmd kill @e[type=item]
 waitfor 600 worldlair: NEST HUNG

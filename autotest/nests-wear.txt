@@ -56,7 +56,7 @@ cmd tremor despawn all
 cmd gamerule sendCommandFeedback true
 cmd data get entity @s SelectedItem
 log --- taken and hung outside its cup
-cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 400 worldlair: NEST HOLD
 cmd kill @e[type=item]
 waitfor 600 worldlair: NEST HUNG

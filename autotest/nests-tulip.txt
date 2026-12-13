@@ -57,7 +57,7 @@ log --- l: a stone dropped south of it: a strand out between two petals, the tul
 cmd tp @s 559.5 74.9 568.5 facing 558.5 73.2 563.5
 wait 20
 every 3 l_
-cmd summon item 558.5 75.5 570.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 558.5 75.5 570.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 wait 110
 every 0 l_
 screenshot l_ajar
@@ -75,7 +75,7 @@ cmd tremor despawn all
 cmd tick rate 4
 probe nestgrab-cam-other
 every 3 oc_
-cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 1200 worldlair: NEST HOLD
 every 0 oc_
 every 1 o_
@@ -122,7 +122,7 @@ wait 50
 cmd tremor despawn all
 cmd tick rate 4
 every 3 gc_
-cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 1200 worldlair: NEST HOLD
 every 0 gc_
 every 1 g_

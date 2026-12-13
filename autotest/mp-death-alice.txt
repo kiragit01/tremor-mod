@@ -54,7 +54,7 @@ log --- a stone at her feet: taken and hung outside the cup
 cmd tremor despawn all
 cmd tick rate 4
 every 1 a_
-cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 400 worldlair: NEST HOLD
 cmd kill @e[type=item]
 waitfor 600 worldlair: NEST HUNG
@@ -74,7 +74,7 @@ cmd tremor despawn all
 cmd tp @s 563.5 74 564.5 facing 558.5 73.5 564.5
 wait 20
 every 4 d_
-cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 wait 160
 every 0 d_
 screenshot d_still
@@ -88,7 +88,7 @@ cmd tp @s 563.5 74 564.5 facing 558.5 73.5 564.5
 wait 100
 screenshot r_back
 every 4 r_
-cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 wait 160
 every 0 r_
 cmd say MARK alice-done

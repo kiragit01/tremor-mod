@@ -61,7 +61,7 @@ cmd tremor worldlair nest 1 anger 0
 cmd gamemode survival
 cmd kill @e[type=tremor:mini_tremor]
 wait 80
-cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 200 worldlair: NEST OUT
 waitfor 400 worldlair: NEST LIE
 cmd kill @e[type=item]
@@ -74,7 +74,7 @@ cmd tp @s 561.4 73 565.2 facing 558.5 73.9 564.5
 cmd kill @e[type=tremor:mini_tremor]
 wait 240
 cmd say MARK alice-quiet
-cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 200 worldlair: NEST OUT
 every 2 q_
 waitfor 400 worldlair: NEST LIE

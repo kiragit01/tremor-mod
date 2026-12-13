@@ -96,7 +96,7 @@ cmd gamemode survival
 press sneak
 wait 10
 log --- the first quiet kill: every root tied with its vine
-cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 200 worldlair: NEST ROOTS LOOSE
 probe nestgrab-aim-root-3
 wait 6
@@ -133,7 +133,7 @@ cmd clear @s
 cmd tp @s 561.3 73 565.6 facing 559.4 72.9 565.4
 press sneak
 wait 10
-cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 200 worldlair: NEST ROOTS LOOSE
 probe nestgrab-aim-root-3
 wait 6
@@ -143,7 +143,7 @@ press sneak
 waitfor 120 worldlair: NEST BREATHES OUT
 hold use+sneak 46
 press sneak
-cmd summon item 558.5 77.2 571.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 558.5 77.2 571.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 probe nestgrab-aim-root-2
 wait 6
 waitfor 120 worldlair: NEST BREATHES OUT
@@ -152,13 +152,13 @@ press sneak
 waitfor 120 worldlair: NEST BREATHES OUT
 hold use+sneak 46
 press sneak
-cmd summon item 560.5 77.2 571.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 560.5 77.2 571.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 lookat path 560.8,562.0 558.5,561.3 556.0,562.2 555.6,564.6
 hold forward+sneak 172
 lookat lair off
 press sneak
 cmd tp @s 555.6 73 564.6 facing 557.6 72.9 564.4
-cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 probe nestgrab-aim-root-1
 wait 6
 waitfor 120 worldlair: NEST BREATHES OUT

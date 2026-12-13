@@ -50,7 +50,7 @@ cmd say MARK alice-ready
 waitfor 3000 MARK bob-ready
 cmd tick rate 4
 every 2 a1_
-cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 1200 worldlair: NEST HOLD
 cmd kill @e[type=item]
 wait 10

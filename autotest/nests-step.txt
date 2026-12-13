@@ -45,12 +45,12 @@ cmd tp @s 559.5 74.9 569.5 facing 553.5 73.2 565.5
 wait 60
 log --- a stone 6 blocks west of the nest: the strand out to it
 every 2 s_
-cmd summon item 552.5 75.5 564.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 552.5 75.5 564.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 400 worldlair: NEST LIE
 wait 20
 cmd kill @e[type=item]
 log --- a stone by the step down south-east of it: sent on, down the step
-cmd summon item 555.5 74.5 567.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 555.5 74.5 567.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 wait 240
 every 0 s_
 screenshot s_end

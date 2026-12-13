@@ -65,7 +65,7 @@ cmd tremor despawn all
 probe nestgrab-cam-other
 cmd tick rate 4
 every 1 o_
-cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 400 worldlair: NEST CLING
 wait 8
 lookat lair out
@@ -80,7 +80,7 @@ cmd tremor despawn all
 cmd tremor worldlair go nest 1 6
 wait 24
 every 1 g_
-cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 400 worldlair: NEST CLING
 wait 6
 probe nestgrab-aim-cling

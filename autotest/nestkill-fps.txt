@@ -40,7 +40,7 @@ hud off
 cmd gamerule sendCommandFeedback false
 cmd effect give @s minecraft:night_vision infinite 0 true
 cmd clear @s
-cmd give @s minecraft:goat_horn[minecraft:instrument="minecraft:ponder_goat_horn"]
+cmd give @s minecraft:goat_horn{instrument:"minecraft:ponder_goat_horn"}
 view first
 cmd tp @s 561.5 73 564.5 facing 558.5 73.9 564.5
 lookat 558.5 73.95 564.5

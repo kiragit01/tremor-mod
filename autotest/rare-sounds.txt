@@ -69,7 +69,7 @@ cmd tremor anger 0
 cmd gamemode survival
 cmd effect give @s minecraft:resistance infinite 255 true
 cmd tp @s 4150.5 231 4150.5 180 0
-cmd item replace entity @s weapon.mainhand with minecraft:goat_horn[minecraft:instrument="minecraft:ponder_goat_horn"]
+cmd item replace entity @s weapon.mainhand with minecraft:goat_horn{instrument:"minecraft:ponder_goat_horn"}
 wait 20
 cmd tremor info
 hold use 3

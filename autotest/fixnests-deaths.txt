@@ -73,7 +73,7 @@ wait 40
 probe nestgrab-cam-at-560.5,76.7,566.5,563.5,72.5,562.5
 wait 6
 every 2 s_
-cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 200 worldlair: NEST OUT
 waitfor 400 worldlair: NEST LIE
 wait 30
@@ -88,7 +88,7 @@ cmd gamemode creative
 cmd tp @s 558.5 73 570.0 facing 559.5 72 564.5
 probe nestgrab-cam-at-558.5,75.2,568.8,561.4,74.2,563.0
 wait 20
-cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 200 worldlair: NEST OUT
 wait 30
 every 2 o_
@@ -109,7 +109,7 @@ wait 30
 cmd gamemode survival
 cmd tremor despawn all
 probe nestgrab-cam-at-558.5,75.2,568.8,561.0,74.0,564.5
-cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 400 worldlair: NEST HOLD
 cmd kill @e[type=item]
 every 2 a_

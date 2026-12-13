@@ -49,7 +49,7 @@ log --- a stone at the far side of cave 1; the strand lies there; cut at the roo
 cmd tremor worldlair go nest 1
 wait 40
 cmd tremor worldlair go cave 1
-cmd execute at @s run summon item ~ ~2.5 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~2.5 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 cmd gamemode spectator
 cmd tremor worldlair go nest 1
 cmd tp @s ~ ~1.5 ~
@@ -83,7 +83,7 @@ log --- at once again: it reaches only as far as it has grown back
 cmd kill @e[type=item]
 wait 70
 cmd tremor worldlair go cave 1
-cmd execute at @s run summon item ~ ~2.5 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~2.5 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 cmd gamemode spectator
 cmd tremor worldlair go nest 1
 cmd tp @s ~ ~1.5 ~
@@ -96,7 +96,7 @@ screenshot v2_lie
 log --- a minute after the cut
 wait 1000
 cmd tremor worldlair go cave 1
-cmd execute at @s run summon item ~ ~2.5 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~2.5 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 cmd gamemode spectator
 cmd tremor worldlair go nest 1
 cmd tp @s ~ ~1.5 ~
@@ -109,7 +109,7 @@ screenshot v3_lie
 log --- four minutes after the cut
 wait 3600
 cmd tremor worldlair go cave 1
-cmd execute at @s run summon item ~ ~2.5 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~2.5 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 cmd gamemode spectator
 cmd tremor worldlair go nest 1
 cmd tp @s ~ ~1.5 ~

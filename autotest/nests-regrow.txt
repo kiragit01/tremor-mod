@@ -67,7 +67,7 @@ every 0 r_
 screenshot r_grown
 log --- a stone 5 blocks west of it: heard, a strand out to it
 every 2 s_
-cmd summon item 553.5 75 564.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 553.5 75 564.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 400 worldlair: NEST LIE
 wait 20
 every 0 s_

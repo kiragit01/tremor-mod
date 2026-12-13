@@ -63,7 +63,7 @@ cmd tremor worldlair go nest 1 6
 wait 24
 cmd tremor despawn all
 every 2 c_
-cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 400 worldlair: NEST CLING
 wait 6
 probe nestgrab-aim-cling

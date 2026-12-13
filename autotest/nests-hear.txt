@@ -49,14 +49,14 @@ cmd tremor worldlair go nest 1
 wait 40
 screenshot h00
 cmd tremor worldlair go cave 1
-cmd execute at @s run summon item ~ ~2.5 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~2.5 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 cmd tremor worldlair go nest 1
 waitfor 200 worldlair: NEST LIE
 screenshot h1_lie
 log --- a second thing beside the camera while it lies there: on from where it is
-cmd execute at @s positioned ^-3 ^2 ^2 if block ~ ~ ~ #minecraft:air run summon item ~ ~ ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
-cmd execute at @s unless entity @e[type=item,distance=..6] positioned ^3 ^2 ^2 if block ~ ~ ~ #minecraft:air run summon item ~ ~ ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
-cmd execute at @s unless entity @e[type=item,distance=..6] positioned ^-2 ^2 ^1 if block ~ ~ ~ #minecraft:air run summon item ~ ~ ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s positioned ^-3 ^2 ^2 if block ~ ~ ~ #minecraft:air run summon item ~ ~ ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+cmd execute at @s unless entity @e[type=item,distance=..6] positioned ^3 ^2 ^2 if block ~ ~ ~ #minecraft:air run summon item ~ ~ ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+cmd execute at @s unless entity @e[type=item,distance=..6] positioned ^-2 ^2 ^1 if block ~ ~ ~ #minecraft:air run summon item ~ ~ ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 200 worldlair: NEST OUT
 every 20 h2_
 waitfor 600 worldlair: NEST LIE
@@ -84,7 +84,7 @@ wait 60
 screenshot h4
 log --- a thing dropped at the far side of cave 3
 cmd tremor worldlair go cave 3
-cmd execute at @s run summon item ~ ~2.5 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~2.5 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 cmd tremor worldlair go nest 3
 wait 60
 screenshot h5

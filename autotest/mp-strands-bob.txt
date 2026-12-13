@@ -21,7 +21,7 @@ cmd say MARK bob-ready
 every 1 b_
 waitfor 1200 MARK thrown
 wait 40
-cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 600 MARK alice-taken
 waitfor 600 worldlair: NEST HOLD
 cmd say MARK bob-taken
@@ -37,7 +37,7 @@ cmd say MARK bob-in
 every 1 d_
 waitfor 1200 MARK alice-clung
 wait 10
-cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 400 worldlair: NEST CLING
 cmd say MARK bob-clung
 wait 6

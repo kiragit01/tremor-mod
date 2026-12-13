@@ -21,7 +21,7 @@ cmd say MARK bob-ready
 every 1 b_
 waitfor 1200 MARK alice-taken
 wait 30
-cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 600 worldlair: NEST HOLD
 cmd say MARK bob-taken
 probe nestgrab-body-0,-90,300

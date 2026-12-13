@@ -55,7 +55,7 @@ probe nest-off
 wait 20
 bench rest_off2 200
 probe nest-on
-cmd summon item 559.5 77.5 571.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 559.5 77.5 571.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 400 worldlair: NEST LIE
 bench strand_on 100
 probe nest-off

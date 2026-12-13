@@ -59,7 +59,7 @@ log --- a stone 10 blocks of way off: its strand down into the trench and up its
 probe nestgrab-cam-at-560.5,76.7,566.5,563.5,72.5,562.5
 wait 6
 every 2 s_
-cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 200 worldlair: NEST OUT
 waitfor 400 worldlair: NEST LIE
 wait 10

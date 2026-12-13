@@ -49,7 +49,7 @@ view first
 wait 40
 cmd tremor despawn all
 log --- taken and hung: the cup open, its snakes up
-cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 400 worldlair: NEST HOLD
 cmd kill @e[type=item]
 waitfor 600 worldlair: NEST HUNG

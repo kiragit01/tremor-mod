@@ -76,7 +76,7 @@ log --- h: the horn
 cmd tremor spawn 4336 230 4156
 wait 60
 cmd tremor anger 0
-cmd item replace entity @s weapon.mainhand with minecraft:goat_horn[minecraft:instrument="minecraft:ponder_goat_horn"]
+cmd item replace entity @s weapon.mainhand with minecraft:goat_horn{instrument:"minecraft:ponder_goat_horn"}
 cmd tp @s 4336.5 231 4174.5 180 20
 view back 7
 wait 20

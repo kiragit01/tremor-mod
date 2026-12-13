@@ -56,11 +56,11 @@ log --- a stone thrown south of the nest: strand 1; a stone at her feet: strand 
 cmd tremor despawn all
 cmd tick rate 4
 every 1 a_
-cmd summon item 558.5 75.5 570.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 558.5 75.5 570.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 wait 12
 cmd say MARK thrown
 wait 12
-cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 400 worldlair: NEST HOLD
 cmd say MARK alice-taken
 waitfor 600 MARK bob-taken
@@ -101,7 +101,7 @@ waitfor 600 MARK bob-in
 cmd tremor despawn all
 cmd tick rate 4
 every 1 c_
-cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 400 worldlair: NEST CLING
 cmd say MARK alice-clung
 waitfor 400 MARK bob-clung

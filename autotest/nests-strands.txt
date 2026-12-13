@@ -52,17 +52,17 @@ cmd gamemode spectator
 cmd tp @s 559.5 74.9 568.5 facing 558.5 73.2 563.5
 wait 40
 every 5 s_
-cmd summon item 558.5 75.5 570.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 558.5 75.5 570.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 wait 15
-cmd summon item 564.5 75.5 564.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 564.5 75.5 564.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 wait 15
-cmd summon item 552.5 75.5 564.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 552.5 75.5 564.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 wait 90
 every 0 s_
 screenshot s_three
 log --- n: a fourth stone 2 blocks from where the east one lies sends that one on
 every 5 n_
-cmd summon item 563.5 75.5 566.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 563.5 75.5 566.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 wait 30
 every 0 n_
 screenshot n_on
@@ -85,11 +85,11 @@ cmd kill @e[type=item]
 log --- r: all three at rest, stones at the three places again: the whole ones go first, the cut one reaches only as far as grown
 wait 320
 every 5 r_
-cmd summon item 558.5 75.5 570.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 558.5 75.5 570.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 wait 15
-cmd summon item 564.5 75.5 564.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 564.5 75.5 564.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 wait 15
-cmd summon item 552.5 75.5 564.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 552.5 75.5 564.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 wait 90
 every 0 r_
 screenshot r_three

@@ -17,7 +17,7 @@ wait 40
 every 0 b_
 screenshot b_grown
 log --- a stone 5 blocks west of it: heard, a strand out to it
-cmd summon item 553.5 75 564.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 553.5 75 564.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 400 worldlair: NEST LIE
 wait 20
 cmd kill @e[type=item]

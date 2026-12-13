@@ -37,7 +37,7 @@ cmd setblock 608 100 600 minecraft:wheat[age=3]
 cmd setblock 610 99 600 minecraft:farmland[moisture=7]
 cmd setblock 610 100 600 minecraft:wheat[age=7]
 cmd setblock 612 100 600 minecraft:azalea
-cmd setblock 614 100 600 minecraft:short_grass
+cmd setblock 614 100 600 minecraft:grass
 log --- the vine: between the plants and a row before them
 cmd setblock 601 100 600 tremor:lair_vine[down=true]
 cmd setblock 603 100 600 tremor:lair_vine[down=true]

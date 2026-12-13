@@ -53,7 +53,7 @@ wait 40
 cmd tremor despawn all
 log --- alone in the lair: a stone at her feet: taken, dragged and hung; nothing wakes
 every 2 a_
-cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 400 worldlair: NEST HOLD
 cmd kill @e[type=item]
 waitfor 600 worldlair: NEST HUNG
@@ -70,7 +70,7 @@ log --- Bob in the lair: a stone at her feet again: taken, dragged and hung; the
 cmd tp @s 564.5 74 564.5 facing 558.5 74.5 564.5
 wait 70
 every 2 c_
-cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 400 worldlair: NEST HOLD
 cmd kill @e[type=item]
 waitfor 600 worldlair: NEST HUNG

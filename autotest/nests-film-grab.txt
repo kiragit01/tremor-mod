@@ -52,7 +52,7 @@ wait 60
 cmd tick rate 4
 every 1 g_
 wait 4
-cmd summon item 561.5 75.5 563.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd summon item 561.5 75.5 563.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 300 worldlair: NEST HOLD
 wait 80
 every 0 g_

@@ -49,7 +49,7 @@ wait 60
 probe nestgrab-cam-other
 cmd tick rate 4
 every 3 a_
-cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
 waitfor 1200 worldlair: NEST HOLD
 every 0 a_
 every 1 g_
