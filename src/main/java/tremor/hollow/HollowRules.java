@@ -210,13 +210,29 @@ public final class HollowRules {
     /**
      * A block a player places in the hollow (with a block item, or with anything used on a block that changes blocks:
      * a tool, bone meal, wax, flint and steel) must lie in the area of the player's running event, must not be
-     * {@link #UNPLACEABLE}, and must not go into a block of the copy ({@link PlayerBlocks#mayPlace}); otherwise it is
-     * refused, and the item stays with the player (the client, which showed the placing, is given its inventory back).
+     * {@link #UNPLACEABLE}, and must not go into a block of the copy ({@link PlayerBlocks#mayPlace}); nor into the flesh
+     * of the events' parts, membranes and wall sleepers ({@link tremor.hollow.parts.PartFlesh},
+     * {@link tremor.hollow.cut.Membranes#standsIn}), nor against an ear ({@link #flesh}): the owner, 2026-12-13, «и также
+     * препятствий в изнанке. а то условные факелы везде можно ставить»; the vine is put down as ever. Otherwise it is
+     * refused, and the item stays with the player (the client, which showed the placing, is given its inventory back;
+     * it holds back where it draws the flesh itself: {@code tremor.client.lair.FleshHold}).
      */
     public static void onBlockPlace(BlockEvent.EntityPlaceEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !(event.getLevel() instanceof ServerLevel level)
                 || !HollowDimension.is(level)) {
             return;
+        }
+        boolean against = flesh(event.getPlacedAgainst());
+        for (BlockSnapshot snapshot : snapshots(event)) {
+            BlockPos at = snapshot.getPos();
+            if (!level.getBlockState(at).is(tremor.block.TremorBlocks.LAIR_VINE.get()) && (against
+                    || tremor.hollow.parts.PartFlesh.standsIn(level, at) || tremor.hollow.cut.Membranes.standsIn(level, at))) {
+                event.setCanceled(true);
+                player.containerMenu.sendAllDataToRemote();
+                Tremor.LOGGER.info("Hollow: {} put {} {} the flesh at {} {} {}: refused", player.getGameProfile().getName(),
+                        event.getPlacedBlock().getBlock(), against ? "against" : "into", at.getX(), at.getY(), at.getZ());
+                return;
+            }
         }
         for (BlockSnapshot snapshot : snapshots(event)) {
             BlockPos pos = snapshot.getPos();
@@ -236,6 +252,14 @@ public final class HollowRules {
                 return;
             }
         }
+    }
+
+    /**
+     * Whether {@code state} is a block of the hollow's flesh: its ear, whose feelers reach into every cell round it (and
+     * the veil of the twins); nothing is put against it.
+     */
+    public static boolean flesh(BlockState state) {
+        return state.is(tremor.block.TremorBlocks.HOLLOW_EAR.get()) || state.is(tremor.block.TremorBlocks.HOLLOW_VEIL.get());
     }
 
     /**

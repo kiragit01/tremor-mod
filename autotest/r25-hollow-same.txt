@@ -1,0 +1,160 @@
+# The 2.5.0 review, hollow: the parts drawn with their blocks' faces turned away from the eye left out and their flat
+# texels' rectangles kept while their looks stand, proved the same as before. In r25-hollow-perf.txt's two hollows
+# (seeds 11 and 12, from the same place), frozen, each view shot as drawn now (<name>_cut) and as drawn before
+# (<name>_whole: DepthFilm.whole, every face handed on, the rectangles worked out anew every frame); each pair must be
+# the same pixel for pixel: python tools/same-frames.py <report>. Views: the overgrown way's plug (its smear, cord,
+# boil), the plate's trap and plug, the throat and its ear, a heart; the strands across the way.
+#   bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=r25-hollow-same.txt
+#     -Ptremor_autotest_world=r25h -Ptremor_autotest_fresh=true
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+config marks.enabled false
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+config client:render.quality HIGH
+render 12
+hud off
+whole off
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:saturation 99999 0 true
+log --- a hollow of three hearts: the overgrown way, the plate, the throat
+cmd gamemode creative
+cmd execute positioned 40.5 0 40.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ 0 0
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd tremor belly clear
+cmd tremor hollow events force overgrown plate throat
+cmd tremor hollow enter hearts 3 seed 11
+wait 140
+waitchunks
+wait 40
+log --- the overgrown way's plug
+cmd tremor hollow events go 1 answer 3
+cmd tremor hollow events face 1 answer
+wait 60
+cmd tick freeze
+wait 20
+still on
+wait 100
+screenshot plug_cut
+whole on
+wait 10
+screenshot plug_whole
+whole off
+wait 4
+still off
+wait 4
+cmd tick unfreeze
+log --- the plate
+cmd tremor hollow events go 2 answer 2
+cmd tremor hollow events face 2 answer
+wait 60
+cmd tick freeze
+wait 20
+still on
+wait 100
+screenshot plate_cut
+whole on
+wait 10
+screenshot plate_whole
+whole off
+wait 4
+still off
+wait 4
+cmd tick unfreeze
+log --- the throat
+cmd tremor hollow events go 3 sense 2
+cmd tremor hollow events face 3 sense
+wait 60
+cmd tick freeze
+wait 20
+still on
+wait 100
+screenshot throat_cut
+whole on
+wait 10
+screenshot throat_whole
+whole off
+wait 4
+still off
+wait 4
+cmd tick unfreeze
+log --- a heart
+cmd tremor hollow tonode
+wait 60
+cmd tick freeze
+wait 20
+still on
+wait 100
+screenshot heart_cut
+whole on
+wait 10
+screenshot heart_whole
+whole off
+wait 4
+still off
+wait 4
+cmd tick unfreeze
+cmd tremor hollow leave
+wait 100
+waitchunks
+log --- a hollow with tentacles across the way
+cmd tremor hollow events force tentacles
+cmd tremor hollow events tentacles draw
+cmd tremor hollow events tentacles strands 6
+cmd tremor hollow enter hearts 3 seed 12
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events go 1 answer 1
+wait 60
+cmd tick freeze
+wait 20
+still on
+wait 100
+screenshot strands_cut
+whole on
+wait 10
+screenshot strands_whole
+whole off
+wait 4
+still off
+wait 4
+cmd tick unfreeze
+cmd tremor hollow events go 1 answer 3
+wait 60
+cmd tick freeze
+wait 20
+still on
+wait 100
+screenshot strands2_cut
+whole on
+wait 10
+screenshot strands2_whole
+whole off
+wait 4
+still off
+wait 4
+cmd tick unfreeze
+cmd tremor hollow leave
+wait 80
+quit

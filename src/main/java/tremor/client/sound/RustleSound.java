@@ -171,7 +171,11 @@ public final class RustleSound extends AbstractTickableSoundInstance {
 
     private static double targetVolume(Minecraft mc, ClientTremor.Presence presence) {
         double base = RustleTone.base(TremorConfig.CLIENT.rustleVolume.get(), mc.options.getSoundSourceVolume(SOURCE));
-        return RustleTone.volume(base, presence.stage(), presence.velocity().length(), presence.amplitude());
+        ClientLevel level = mc.level;
+        double weather = level == null ? 1 : RustleTone.weather(level.getRainLevel(1), level.getThunderLevel(1),
+                level.isRainingAt(net.minecraft.core.BlockPos.containing(
+                        mc.gameRenderer.getMainCamera().getPosition())));
+        return weather * RustleTone.volume(base, presence.stage(), presence.velocity().length(), presence.amplitude());
     }
 
     /** Whether the player hears hostile sounds at all; a start would not play otherwise. */

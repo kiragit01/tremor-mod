@@ -1,0 +1,218 @@
+# proto/r25-noplace (briefs/noplace.md): no block into the hollow's obstacles, from the player's own eyes (the owner,
+# 2026-12-13: «и также препятствий в изнанке. а то условные факелы везде можно ставить»). Real hollows of the default
+# world (seed 1337, entered where spreadplayers puts the player), one event forced in each: the heart in tentacles,
+# the strands across the way, the overgrown way, the ear and the knot, the trap (and a membrane of the seam laid on its
+# way by tremor hollow cut: the seam itself finds no place in some hollows). At each a torch goes into the
+# piece (refused: the log says "held back" and "refused" with the cell) and then beside it (put), a still after each try
+# (survival, the HUD on, the chat quiet); at the heart a cobblestone too, and the film t_ of the torch refused at the
+# heart's tentacles and put beside them. A piece on the floor of the way (a plug, a trap, a membrane) is tried from
+# its own cell looking straight down, beside it from the step before; `events face <n> <point> floor` faces the floor
+# right under a point (the strands' middles).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=noplace-hollow.txt -Ptremor_autotest_timeout=2400
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud on
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd tremor belly clear
+log --- G: the heart in tentacles
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events force grip
+cmd tremor hollow enter
+wait 140
+waitchunks
+cmd tremor hollow events
+cmd gamerule sendCommandFeedback false
+cmd item replace entity @s weapon.mainhand with minecraft:torch 64
+cmd tremor hollow events go 1 answer 2
+cmd tremor hollow events face 1 answer
+wait 200
+every 2 t_
+wait 10
+hold use 1
+wait 20
+cmd tp @s ~ ~ ~ ~35 ~10
+wait 10
+hold use 1
+wait 20
+every 0 t_
+screenshot g1_heart_torch
+cmd tremor hollow events go 1 boil1 1
+cmd tremor hollow events face 1 boil1
+wait 40
+hold use 1
+wait 20
+screenshot g2_boil_torch
+cmd item replace entity @s weapon.mainhand with minecraft:cobblestone 64
+cmd tremor hollow events go 1 answer 2
+cmd tremor hollow events face 1 answer
+wait 40
+hold use 1
+wait 20
+screenshot g4_heart_cobble
+cmd tp @s ~ ~ ~ ~-35 ~10
+wait 10
+hold use 1
+wait 20
+screenshot g5_heart_cobble_beside
+cmd tremor hollow leave
+wait 100
+log --- S: the strands across the way, the floor under each strand's middle, then before them
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events force tentacles
+cmd tremor hollow enter
+wait 140
+waitchunks
+cmd tremor hollow events
+cmd gamerule sendCommandFeedback false
+cmd item replace entity @s weapon.mainhand with minecraft:torch 64
+cmd tremor hollow events go 1 answer 2
+wait 200
+cmd tremor hollow events face 1 t1 floor
+wait 10
+hold use 1
+wait 10
+cmd tremor hollow events face 1 t2 floor
+wait 10
+hold use 1
+wait 10
+cmd tremor hollow events face 1 t3 floor
+wait 10
+hold use 1
+wait 10
+cmd tremor hollow events face 1 t4 floor
+wait 10
+hold use 1
+wait 10
+cmd tremor hollow events face 1 front floor
+wait 10
+hold use 1
+wait 20
+cmd tremor hollow events go 1 answer 3
+cmd tremor hollow events face 1 into
+wait 20
+screenshot s1_strands
+cmd tremor hollow leave
+wait 100
+log --- O: the overgrown way: from the plug's own cell looking down, then from the step before it
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events force overgrown
+cmd tremor hollow enter
+wait 140
+waitchunks
+cmd tremor hollow events
+cmd gamerule sendCommandFeedback false
+cmd item replace entity @s weapon.mainhand with minecraft:torch 64
+wait 200
+cmd tremor hollow events go 1 answer 0
+look 0 90
+wait 20
+hold use 1
+wait 20
+screenshot o1_plug_torch_down
+cmd tremor hollow events go 1 answer 1
+look 0 90
+wait 20
+hold use 1
+wait 20
+cmd tremor hollow events go 1 answer 2
+cmd tremor hollow events face 1 answer
+wait 20
+screenshot o2_plug_beside
+cmd tremor hollow leave
+wait 100
+log --- K: the ear and the knot
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events force knot
+cmd tremor hollow enter
+wait 140
+waitchunks
+cmd tremor hollow events
+cmd gamerule sendCommandFeedback false
+cmd item replace entity @s weapon.mainhand with minecraft:torch 64
+cmd tremor hollow events go 1 sense 2
+cmd tremor hollow events face 1 sense
+wait 200
+hold use 1
+wait 20
+screenshot k1_ear_torch
+cmd tremor hollow events go 1 answer 0
+cmd tremor hollow events face 1 answer
+wait 20
+hold use 1
+wait 20
+cmd tremor hollow events go 1 answer 2
+cmd tremor hollow events face 1 answer
+wait 20
+screenshot k3_knot_torch
+cmd tremor hollow leave
+wait 100
+log --- T: the trap: from its own cell looking down, then from the step before it
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events force trap
+cmd tremor hollow enter
+wait 140
+waitchunks
+cmd tremor hollow events
+cmd gamerule sendCommandFeedback false
+cmd item replace entity @s weapon.mainhand with minecraft:torch 64
+wait 200
+cmd tremor hollow events go 1 sense 0
+look 0 90
+wait 20
+hold use 1
+wait 20
+screenshot t1_trap_torch_down
+cmd tremor hollow events go 1 sense 1
+look 0 90
+wait 20
+hold use 1
+wait 20
+cmd tremor hollow events go 1 sense 2
+cmd tremor hollow events face 1 sense
+wait 20
+screenshot t2_trap_beside
+log --- M: a membrane of the seam's flesh laid by tremor hollow cut 3 blocks ahead on the way to the trap (the seam's own Membranes): the floor under it, then the floor before it
+cmd tremor hollow events go 1 sense 4
+cmd tremor hollow events face 1 sense
+cmd tp @s ~ ~ ~ ~ 0
+wait 10
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow cut
+cmd gamerule sendCommandFeedback false
+wait 40
+cmd tp @s ~ ~ ~ ~ 28.4
+wait 20
+hold use 1
+wait 20
+cmd tp @s ~ ~ ~ ~ 12
+wait 10
+screenshot m1_membrane_torch
+cmd tp @s ~ ~ ~ ~ 40
+wait 20
+hold use 1
+wait 20
+cmd tp @s ~ ~ ~ ~ 12
+wait 10
+screenshot m2_membrane_beside
+cmd tremor hollow leave
+wait 100
+quit

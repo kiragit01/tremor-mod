@@ -1,0 +1,58 @@
+# The hollow's web on low blocks and stairs, after the strands' reading of them changed (vine-steps.txt): it must lie
+# as before, on the floor and the full faces, raised onto a slab's and a snow layer's top and a stair's lower step. On
+# a flat field before the hollow is made, a row south of the player: a stone pressure plate, a bottom slab, snow of
+# three layers, a stair facing north, an upside-down stair facing north, a top slab; a stone wall behind them. Stills
+# from the eye, moved from where the player arrives: h1 the row, h2 close on the slab, the snow and the stair, h3 from
+# the side.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vinesteps-hollow.txt
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 40
+waitchunks
+cmd fill 266 186 -934 334 199 -866 minecraft:stone
+cmd fill 266 200 -934 334 200 -866 minecraft:grass_block
+cmd fill 266 201 -934 334 215 -866 minecraft:air
+log --- the row south of the player
+cmd setblock 296 201 -896 minecraft:stone_pressure_plate
+cmd setblock 298 201 -896 minecraft:oak_slab[type=bottom]
+cmd setblock 300 201 -896 minecraft:snow[layers=3]
+cmd setblock 302 201 -896 minecraft:oak_stairs[facing=north,half=bottom]
+cmd setblock 304 201 -896 minecraft:oak_stairs[facing=north,half=top]
+cmd setblock 306 201 -896 minecraft:oak_slab[type=top]
+cmd fill 295 201 -894 307 202 -894 minecraft:stone
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:night_vision infinite 0 true
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+hud off
+log --- into the hollow
+cmd tremor hollow enter hearts 1
+wait 160
+cmd tremor hollow status
+cmd gamemode spectator
+cmd tp @s ~0.5 ~0.6 ~0.1
+look 0 35
+wait 60
+screenshot h1_row
+cmd tp @s ~-1.0 ~-0.4 ~1.4
+look 0 40
+wait 40
+screenshot h2_close
+cmd tp @s ~8.6 ~0.2 ~0.5
+look 90 30
+wait 40
+screenshot h3_side
+log --- done

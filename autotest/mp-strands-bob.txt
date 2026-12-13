@@ -1,0 +1,64 @@
+# Point 15, Bob (tools/mp-test.sh mp-strands-alice.txt mp-strands-bob.txt): west of the nest of cave 1 (552 74 564),
+# facing it and Alice beyond it. After the thrown stone and hers, a stone at his feet: strand 3 takes him. His own eyes
+# (b_, every tick at /tick rate 4): Alice taken across the nest, then himself, dragged and hung. In the closing he stands there
+# again with an iron sword; a stone at his feet: a strand clings to his legs and he cuts it with three strikes (d_).
+# He joins after her and goes to his place after a minute (a chat line said before his script waits for it is missed).
+cmd tremor status on
+waitchunks
+wait 1200
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd clear @s
+cmd tp @s 552.5 74 564.5 facing 558.5 74.5 564.5
+wait 20
+waitchunks
+cmd tp @s 552.5 74 564.5 facing 558.5 74.5 564.5
+view first
+hud off
+wait 20
+cmd say MARK bob-ready
+every 1 b_
+waitfor 1200 MARK thrown
+wait 40
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+waitfor 600 MARK alice-taken
+waitfor 600 worldlair: NEST HOLD
+cmd say MARK bob-taken
+waitfor 1200 MARK alice-hung
+every 0 b_
+screenshot b_hung
+waitfor 3000 MARK closing
+cmd tremor despawn all
+cmd tp @s 552.5 74 564.5 facing 558.5 74.5 564.5
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+wait 20
+cmd say MARK bob-in
+every 1 d_
+waitfor 1200 MARK alice-clung
+wait 10
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+waitfor 400 worldlair: NEST CLING
+cmd say MARK bob-clung
+wait 6
+probe nestgrab-aim-cling
+wait 6
+hold attack 1
+wait 6
+probe nestgrab-aim-cling
+wait 6
+hold attack 1
+wait 6
+probe nestgrab-aim-cling
+wait 6
+hold attack 1
+wait 6
+probe nestgrab-aim-cling
+wait 6
+hold attack 1
+wait 30
+waitfor 600 MARK alice-done
+every 0 d_
+screenshot d_end
+wait 60
+quit

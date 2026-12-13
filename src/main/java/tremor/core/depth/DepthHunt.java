@@ -5,49 +5,99 @@ import tremor.core.chase.ChasePace;
 /**
  * The creature of the Depth hunting the player in person, after the first frame: its head steers toward the player
  * (never along a fixed way), turning no faster than {@link #TURN}, so it comes on evenly and relentlessly and never
- * snaps round; its turning builds up and dies away with the weight of its size ({@link #SPIN_UP}); its speed comes
- * from {@link ChasePace} with the sprint-swim's pace, so it stays a breath behind whoever it hunts, the fastest and the
- * slowest alike. While the player breathes in a shelter it holds off a little beyond its wanted distance, beside the way
- * out, facing them, never still there ({@link #SWAY}; the caller says when, by {@link #lurks}); then it comes
- * regardless.
+ * snaps round; its turning builds up and dies away with the weight of its size ({@link #SPIN_UP}), and once the player
+ * is inside its maw's reach it does not turn after them at all ({@link #MAW_REACH}). It comes on at one pace the
+ * whole way ({@link #pace}), slower than a sprint-swim and faster than a plain swim, and it never stops: where it gives
+ * a breath at a shelter it slows early, while the player still swims there, so as to come to the shelter's mouth
+ * ({@link #STOP}) only as a sprint-swimmer's breath there runs out ({@link #due}), never under {@link #LEAST} of its
+ * pace; one who stays longer is reached and eaten.
  * <p>
  * Kept by the server and stepped every tick; the client is sent where its head is and which way it faces.
  */
 public final class DepthHunt {
-    /** The most its heading turns in a second: its front is hundreds of blocks across, so even this sweeps it fast. */
-    public static final double TURN = Math.toRadians(9);
+    /**
+     * The most its heading turns in a second: its front is hundreds of blocks across, so even this sweeps it far (the
+     * owner, 2026-12-06: «ну типа ГРОМАДИНА а крутиться как будто юркая такая, а должно быть ощущение что это ты в
+     * сложной ситуации а не она под тебя подстраивается так легко»; it was 9 degrees).
+     */
+    public static final double TURN = Math.toRadians(3);
     /**
      * How fast its turning may build up or die away (radians a second, each second): it swings round with the weight of
      * its size, slow to start and slow to stop, so a step of the player aside is not followed at once (the owner,
      * 2026-11-29: «чуть правее левее и огромная тварь будто под меня ровняется моментально»; it turned at its whole
      * rate at once). Not much less: at half this it swung past the player and its flank caught flawless swimmers on
-     * hard (the proof: 4 of 10 reached the wall).
+     * hard (the proof: 4 of 10 reached the wall). Now a quarter of that (it was 6 degrees a second, each second): it no
+     * longer turns after a swimmer inside its maw's reach, so it swings past nobody (on paper every flawless swimmer
+     * still reaches the wall on every difficulty).
      */
-    public static final double SPIN_UP = Math.toRadians(6);
+    public static final double SPIN_UP = Math.toRadians(1.5);
     /**
-     * Holding off, it is never still (the owner, 2026-11-29: «тварь в глубине не должна просто стоять на месте пока чел
-     * в воздушном кармане»; it stopped dead on its hold point): it sways across the player's view this far either way
-     * (blocks) over SWAY_PERIOD seconds and rises and falls RISE over RISE_PERIOD, easing through every turn, as it
-     * only ever slides, drifts and sways.
+     * Within this far of its axis (blocks), and nearer its front than its maw opens at ({@link DepthChase#MAW_NEAR}),
+     * the swimmer is inside its maw's reach (the rim of its maw, twice the first one's 12): there it keeps on straight,
+     * never turning after their dodges up, down, left or right (the owner, 2026-12-06: «та если игрок попадает в
+     * область рта то она может просто дальше плыть прямо ... это должно ощущаться как то что громадная тварь хочет тебя
+     * съесть»), only leaning toward a swimmer well above or below it ({@link #FREE}). Its turning comes back over
+     * {@link #REACH_EDGE} blocks past either.
      */
-    public static final double SWAY = 6, SWAY_PERIOD = 18, RISE = 2, RISE_PERIOD = 13;
+    public static final double MAW_REACH = 24, REACH_EDGE = 8;
     /**
-     * The share of the difficulty's grace ({@link ChasePace.Tuning#grace}) it holds off a player breathing in a shelter
-     * for (the owner, 2026-11-29: «надо чуть меньше времени давать там сидеть»; it was the whole grace, 8, 6 and 4
-     * seconds on easy, normal and hard), never under LEAST_GRACE seconds: the game fills the air back in 3.75, and with
-     * less on hard a flawless player was caught (the proof: 9 of 10 reached the wall). So now 6, 4.5 and 4.
+     * Inside its maw's reach it never rises or sinks after the swimmer's ups and downs (the owner, 2026-12-06: «это
+     * выглядит очень криво что тварь за ним верх вниз двигается, это не должно быть так, тварь всё же может наклоняться
+     * в нужную сторону, но не так резво»; it drifted up or down toward them at up to 0.8 blocks a second, after a player
+     * bobbing in a pocket too): within FREE blocks above or below its axis they move it not at all; past that it leans,
+     * its heading pitching toward them at LEAN of its turning (a degree a second), easing in and out as its turning
+     * does, toward a point LEAN_AHEAD blocks before it.
+     */
+    public static final double FREE = 4, LEAN = 1 / 3.0, LEAN_AHEAD = 40;
+    /**
+     * Its pace on calm, normal and hard, a share of the sprint-swim: one pace the whole way (the owner, 2026-12-06: «я
+     * думал чтоб тварь в целом просто всю дорогу за тобой гналась относительно с одной и той же скоростью, чтоб пока ты
+     * стоял в воздушном кармане ты видел как она тебя догоняет уже»; it kept a breath behind, slowing while the player
+     * breathed and holding off at the shelters, gliding there): 2.9, 2.94 and 2.98 blocks a second. A flawless
+     * sprint-swimmer outswims it on every difficulty; one who swims without the sprint (half the pace) does not (the
+     * owner: «если медленный пловец это который плывет без ускорения то он и не должен выживать»): on calm, its legs
+     * short and its shelters many, less than this let a few of them through (on paper 3 of 200 at 0.7).
+     */
+    public static final double CALM_PACE = 0.74, NORMAL_PACE = 0.75, HARD_PACE = 0.76;
+    /**
+     * Where it gives a breath it comes to this short of the shelter (blocks from the pocket and its throat), its mouth,
+     * only as the breath runs out, so the longer one breathes there, the nearer it is when they leave.
+     */
+    public static final double STOP = 2.5;
+    /**
+     * The least it slows to where it gives a breath, a share of its pace: it never stops nor waits, it always swims on,
+     * and one breathing in a pocket sees it coming along its teeth (the owner, 2026-12-06: «никаких блять остановок,
+     * она должна всегда плыть и ты должен это ощущать, тварь может замедляться преждевременно НО ПЛЫТЬ ВСЕГДА»; it
+     * came to rest at the shelter's mouth while the grace lasted).
+     */
+    public static final double LEAST = 0.4;
+    /** How fast it may ease off (blocks a second, each second): over seconds, as a body this vast would. */
+    public static final double EASE = 0.4;
+    /**
+     * While they breathe it swings, heavily as ever, to come at the shelter along the way they will leave by: toward a
+     * point this far on past the throat's foot along the way on (blocks), level with the foot, so that its maw is
+     * behind them when they go. Coming at it as it came, its face lay across their way out, and a flawless swimmer
+     * leaving along the route swam across its maw into the rim.
+     */
+    public static final double LEAD = 36;
+    /**
+     * The share of the difficulty's grace ({@link ChasePace.Tuning#grace}) it gives a sprint-swimmer to breathe at each
+     * shelter ({@link #breath}) (the owner, 2026-11-29: «надо чуть меньше времени давать там сидеть»; it was the whole
+     * grace, 8, 6 and 4 seconds on easy, normal and hard), never under LEAST_GRACE seconds: the game fills the air back
+     * in 3.75, and with less on hard a flawless player was caught (the proof: 9 of 10 reached the wall). So now 6, 4.5
+     * and 4.
      */
     public static final double GRACE = 0.75, LEAST_GRACE = 4;
     /** How fast its speed may change (blocks a second, each second): nothing in it starts or stops at once. */
     public static final double ACCEL = 2.5;
-    /** How much farther than its wanted distance it holds off while the player breathes in a shelter (blocks). */
-    public static final double LURK_BACK = 2;
     /** It sets off this far beyond the visibility from the player: never seen arriving. */
     public static final double SPAWN_BEYOND = 15;
     /** Its heading never pitches steeper than this (the sine): its pose needs an up. */
     private static final double MAX_PITCH = 0.85;
 
     private double x, y, z, time;
+    /** The speed it last wanted (blocks a second): it eases off from it no faster than {@link #EASE}. */
+    private double wanted;
     /** Its heading, its motion (blocks a second) and its turning (about this axis, as long as its radians a second). */
     private final double[] f, v = new double[3], spin = new double[3];
 
@@ -71,32 +121,36 @@ public final class DepthHunt {
     }
 
     /**
-     * One step of {@code dt} seconds after the player whose middle is at {@code (px, py, pz)}, moving at
-     * {@code (vx, vy, vz)} blocks a second. With a {@code hold} point (the player is at a shelter and the grace lasts)
-     * it lurks: it still turns to face them, maw on them, but drifts about that point instead of coming on, swaying
-     * across their view and rising and falling ({@link #holdPoint}, {@link #SWAY}).
+     * One step of {@code dt} seconds after the player whose middle is at {@code (px, py, pz)}, where the sprint-swim is
+     * {@code pace} blocks a second. With an {@code ahead} ({@link #ahead}: the shelter the player makes for or is at,
+     * and the seconds left before it may come to its mouth) it slows, never under {@link #LEAST} of its pace, so as to
+     * come to that mouth no sooner, lining up along the way on ({@link #LEAD}) while the player is at the shelter.
      */
-    public void step(double dt, ChasePace.Tuning tuning, double pace, double px, double py, double pz, double vx,
-                     double vy, double vz, double[] hold) {
+    public void step(double dt, ChasePace.Tuning tuning, double pace, double px, double py, double pz, double[] ahead) {
         time += dt;
-        turn(px - x, py - y, pz - z, dt);
-        double[] want;
-        if (hold != null) {
-            // To the hold point, surging if it is far, easing in on it; the point itself sways square to the player.
-            double ox = hold[0] - px, oz = hold[2] - pz, ol = Math.max(1e-9, Math.hypot(ox, oz));
-            double side = SWAY * Math.sin(2 * Math.PI * time / SWAY_PERIOD), up = RISE * Math.sin(2 * Math.PI * time / RISE_PERIOD);
-            double hx = hold[0] - oz / ol * side - x, hy = hold[1] + up - y, hz = hold[2] + ox / ol * side - z;
-            double d = Math.sqrt(hx * hx + hy * hy + hz * hz);
-            double s = Math.min(ChasePace.speed(tuning, pace, d + ChasePace.wanted(tuning, pace), 0), d / 2);
-            want = d < 1e-6 ? new double[3] : new double[]{hx / d * s, hy / d * s, hz / d * s};
+        DepthChase.Pose now = pose();
+        double[] b = now.body(px, py, pz);
+        double keen = keen(b);
+        boolean giving = ahead != null && ahead[5] > 0;
+        double[] up = now.up();
+        if (giving && ahead[6] > 0) {
+            turn(ahead[0] + ahead[3] * LEAD - x, ahead[1] - 7 - y, ahead[2] + ahead[4] * LEAD - z, dt, 1);
+        } else if (keen > 0) {
+            turn(px - x, py - y, pz - z, dt, keen);
         } else {
-            double behind = behind(px, py, pz), fleeing = vx * f[0] + vy * f[1] + vz * f[2];
-            // Never faster than it could still slow to the player's own pace within the distance left: a body this
-            // vast cannot stop at once, and coming in from afar it would otherwise overrun its gap.
-            double s = Math.min(ChasePace.speed(tuning, pace, behind, fleeing),
-                    Math.max(0, fleeing) + Math.sqrt(2 * ACCEL * behind));
-            want = new double[]{f[0] * s, f[1] * s, f[2] * s};
+            // Inside its maw's reach: no turning after them, and their ups and downs within FREE move it not at all.
+            double lean = Math.abs(b[1]) > FREE ? b[1] - Math.signum(b[1]) * FREE : 0;
+            turn(f[0] * LEAN_AHEAD + up[0] * lean, f[1] * LEAN_AHEAD + up[1] * lean, f[2] * LEAN_AHEAD + up[2] * lean, dt, LEAN);
         }
+        double full = pace(tuning) * pace, s = full;
+        if (giving) {
+            // It never stops: it slows early, while they still swim to the shelter, to come to its mouth only as the
+            // breath there runs out (a speed it then keeps, slowing no more), and swims on all the while.
+            s = Math.max(LEAST * full, Math.min(full, Math.max(0, toShelter(ahead[0], ahead[1], ahead[2]) - STOP) / ahead[5]));
+        }
+        s = Math.max(s, wanted - EASE * dt);
+        wanted = s;
+        double[] want = {f[0] * s, f[1] * s, f[2] * s};
         // Its motion changes by no more than ACCEL a second, whichever way.
         double dx = want[0] - v[0], dy = want[1] - v[1], dz = want[2] - v[2], dl = Math.sqrt(dx * dx + dy * dy + dz * dz);
         double k = dl > ACCEL * dt ? ACCEL * dt / dl : 1;
@@ -109,26 +163,77 @@ public final class DepthHunt {
     }
 
     /**
-     * Where it holds off from a player breathing in a shelter: level with the throat's foot {@code (ux, uy, uz)} (the
-     * way out of the shelter is down, then on), on the side it came from {@code (bx, bz)} (level, need not be unit),
-     * {@link #LURK_BACK} beyond its wanted distance: so that dropping out of the shelter is not swimming into its maw.
+     * What {@link #step} takes for the shelter the player makes for or is at: the middle of its pocket
+     * {@code (sx, sy, sz)}, the way on from it {@code (wx, wz)} (level, need not be unit), the seconds {@code left}
+     * before it may come to its mouth (from {@link #due}; none left: it comes on regardless) and whether the player is
+     * at it ({@link #underShelter}).
      */
-    public static double[] holdPoint(double ux, double uy, double uz, double bx, double bz, ChasePace.Tuning tuning,
-                                     double pace) {
-        double l = Math.max(1e-9, Math.hypot(bx, bz)), d = ChasePace.wanted(tuning, pace) + LURK_BACK + DepthChase.CATCH;
-        return new double[]{ux + bx / l * d, uy, uz + bz / l * d};
+    public static double[] ahead(double sx, double sy, double sz, double wx, double wz, double left, boolean at) {
+        double l = Math.max(1e-9, Math.hypot(wx, wz));
+        return new double[]{sx, sy, sz, wx / l, wz / l, left, at ? 1 : 0};
     }
 
-    /** Whether it still holds off a player who has breathed {@code sheltered} seconds in a shelter ({@link #GRACE}). */
-    public static boolean lurks(ChasePace.Tuning tuning, double sheltered) {
-        return sheltered < Math.min(tuning.grace(), Math.max(LEAST_GRACE, tuning.grace() * GRACE));
+    /**
+     * Seconds from now before it may come to the mouth of the shelter whose pocket's middle is {@code (sx, sy, sz)}, for
+     * a player at {@code (px, py, pz)} who now makes for it: a sprint-swim there (by its throat's foot seven blocks
+     * under it, unless they are at it already) and a {@link #breath}. Fixed when they set out for it: a slower swimmer
+     * has the less breath, and one who stays past it is reached.
+     */
+    public static double due(ChasePace.Tuning tuning, double px, double py, double pz, double sx, double sy, double sz) {
+        double way = underShelter(px, py, pz, sx, sy, sz) ? Math.sqrt((px - sx) * (px - sx) + (py - sy) * (py - sy) + (pz - sz) * (pz - sz))
+                : Math.sqrt((px - sx) * (px - sx) + (py - sy + 7) * (py - sy + 7) + (pz - sz) * (pz - sz)) + 7;
+        return way / DepthRoute.SWIM + breath(tuning);
+    }
+
+    /** Seconds of breath it gives a sprint-swimmer at each shelter ({@link #GRACE}): 6, 4.5 and 4. */
+    public static double breath(ChasePace.Tuning tuning) {
+        return Math.min(tuning.grace(), Math.max(LEAST_GRACE, tuning.grace() * GRACE));
+    }
+
+    /** Its pace on the difficulty of {@code tuning}, a share of the sprint-swim ({@link #CALM_PACE}). */
+    public static double pace(ChasePace.Tuning tuning) {
+        return tuning == ChasePace.HARD ? HARD_PACE : tuning == ChasePace.NORMAL ? NORMAL_PACE : CALM_PACE;
+    }
+
+    /**
+     * How far its front is from the shelter whose pocket's middle is {@code (sx, sy, sz)}: the nearest of the pocket, its
+     * throat and the throat's foot seven blocks under it, along its axis; nothing once any lies beside its head.
+     */
+    public double toShelter(double sx, double sy, double sz) {
+        DepthChase.Pose p = pose();
+        double least = Double.MAX_VALUE;
+        for (int k = 0; k <= 2; k++) {
+            double[] b = p.body(sx, sy - 3.5 * k, sz);
+            double front = DepthChase.front(Math.hypot(b[1], b[2]));
+            least = Math.min(least, Math.max(0, front - b[0]));
+        }
+        return least;
+    }
+
+    /**
+     * How freely it turns after a swimmer at {@code b} in its body's axes: 0 inside its maw's reach ({@link #MAW_REACH}),
+     * past its teeth too, where its maw shuts on them ({@link DepthChase#PAST}), 1 beyond it by {@link #REACH_EDGE}, or
+     * farther ahead than its maw opens at by as much, or beside its head.
+     */
+    static double keen(double[] b) {
+        double r = Math.hypot(b[1], b[2]), ahead = DepthChase.front(r) - b[0];
+        if (ahead < 0) {
+            return r < MAW_REACH ? 0 : 1;
+        }
+        return Math.max(smooth((r - MAW_REACH) / REACH_EDGE), smooth((ahead - DepthChase.MAW_NEAR) / REACH_EDGE));
+    }
+
+    private static double smooth(double x) {
+        double t = Math.max(0, Math.min(1, x));
+        return t * t * (3 - 2 * t);
     }
 
     /**
      * Swings the heading toward {@code (dx, dy, dz)} over {@code dt} seconds: its turning eases up by {@link #SPIN_UP}
-     * to at most {@link #TURN} and eases off in time to come to rest facing that way.
+     * to at most {@link #TURN} ({@code keen} of it: none inside its maw's reach) and eases off in time to come to rest
+     * facing that way.
      */
-    private void turn(double dx, double dy, double dz, double dt) {
+    private void turn(double dx, double dy, double dz, double dt, double keen) {
         double[] want = new double[3];
         double l = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (l > 1e-6) {
@@ -146,7 +251,7 @@ public final class DepthHunt {
                 al = 1;
             }
             if (al >= 1e-6) {
-                double rate = Math.min(TURN, Math.sqrt(2 * SPIN_UP * angle)) / al;
+                double rate = keen * Math.min(TURN, Math.sqrt(2 * SPIN_UP * angle)) / al;
                 want = new double[]{ax * rate, ay * rate, az * rate};
             }
         }
@@ -189,20 +294,17 @@ public final class DepthHunt {
     }
 
     /**
-     * How far the player at {@code (px, py, pz)} is from being caught (blocks): ahead of the head, from its blunt front
-     * less {@link DepthChase#CATCH}; beside it, from its skin. Never below nothing.
+     * How far the player at {@code (px, py, pz)} is from being caught (blocks; {@link DepthChase#toCatch}): within its
+     * maw, from a little past its teeth; before its brow, from the brow; beside it, from its skin. Never below nothing.
      */
     public double behind(double px, double py, double pz) {
-        double[] b = pose().body(px, py, pz);
-        double front = front(Math.hypot(b[1], b[2]));
-        double d = b[0] < front ? front - b[0] : DepthBody.outside(b[0], b[1], b[2]);
-        return Math.max(0, d - DepthChase.CATCH);
+        return Math.max(0, DepthChase.toCatch(pose().body(px, py, pz)));
     }
 
     /** Whether a point is within {@code margin} of its front or its skin: a shelter there is eaten. */
     public boolean touches(double px, double py, double pz, double margin) {
         double[] b = pose().body(px, py, pz);
-        double front = front(Math.hypot(b[1], b[2]));
+        double front = DepthChase.front(Math.hypot(b[1], b[2]));
         if (b[0] < front) {
             return front - b[0] < margin;
         }
@@ -211,18 +313,11 @@ public final class DepthHunt {
 
     /**
      * Whether a player's middle at {@code (px, py, pz)} is at the shelter whose pocket's middle is {@code (sx, sy, sz)}:
-     * in its pocket or its throat, or just under it on the way in or out. It holds off from them there while the
-     * grace lasts (the grace itself runs only while they breathe), so that the climb in and the drop out are not a
-     * slow player's straight swim to it.
+     * in its pocket or its throat, or just under it on the way in or out. It lines up along the way on while they are
+     * there and the breath lasts.
      */
     public static boolean underShelter(double px, double py, double pz, double sx, double sy, double sz) {
         return Math.hypot(px - sx, pz - sz) < 2.5 && py < sy + 1.5 && py > sy - 9;
-    }
-
-    /** How far back from the tip the head's blunt front lies at {@code r} from its axis. */
-    private static double front(double r) {
-        double a = Math.min(1, r / DepthBody.RADIUS);
-        return DepthBody.HEAD * (1 - Math.sqrt(1 - a * a));
     }
 
     public double x() {

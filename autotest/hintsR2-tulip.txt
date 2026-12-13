@@ -1,0 +1,93 @@
+# proto/hints, the second round (the owner's answers of 2026-12-05): the heart in a main nest's open tulip. The nest of
+# cave 1 of the lair of nestdrag-film.txt (as nests-tulip.txt), the HUD on, everything learnt first (probe hints-learn:
+# no hint at first sight). A stone dropped at the feet: taken and hung, the tulip opens; stood 5 s with nothing struck:
+# the iron sword's ring by its heart (h_); aimed at it, full swings fill the ring till the heart dies.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hintsR2-tulip.txt -Ptremor_autotest_timeout=1700
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+hud on
+probe hints-learn
+cmd tremor worldlair go nest 1 6
+cmd tremor worldlair nest 1 anger 0
+cmd tremor despawn all
+wait 400
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+waitfor 1200 worldlair: NEST HOLD
+waitfor 600 worldlair: NEST HUNG
+every 2 h_
+wait 60
+probe nestgrab-aim-heart
+wait 70
+probe nestgrab-aim-heart
+hold attack 1
+wait 13
+probe nestgrab-aim-heart
+hold attack 1
+wait 13
+probe nestgrab-aim-heart
+hold attack 1
+wait 13
+probe nestgrab-aim-heart
+hold attack 1
+wait 13
+probe nestgrab-aim-heart
+hold attack 1
+wait 13
+probe nestgrab-aim-heart
+hold attack 1
+wait 13
+probe nestgrab-aim-heart
+hold attack 1
+wait 13
+probe nestgrab-aim-heart
+hold attack 1
+wait 13
+probe nestgrab-aim-heart
+hold attack 1
+wait 13
+probe nestgrab-aim-heart
+hold attack 1
+wait 13
+probe nestgrab-aim-heart
+hold attack 1
+wait 13
+probe nestgrab-aim-heart
+hold attack 1
+wait 13
+probe nestgrab-aim-heart
+hold attack 1
+wait 40
+every 0 h_
+quit

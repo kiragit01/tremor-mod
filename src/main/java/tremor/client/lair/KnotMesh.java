@@ -13,10 +13,11 @@ import tremor.core.shape.SwallowBlots;
 
 /**
  * A knot of the creature's web where a lair's sleeper lies ({@link Knot}: on the floor, a wall or the roof; the owner,
- * 2026-11-21: lower than the old swelling, as if plugged into the common web, and anywhere the web runs): a low swelling
- * of the web's flesh on the rock, its lumps half sunk into it over a low dome, and strands of the web running into it
- * from several sides, each its own way, thick where it comes in and rising into it as cords, thinning out into the web
- * farther off, here and there forking; over the rock as the web is, round every corner and edge (up a step, off a wall
+ * 2026-11-21: lower than the old swelling, as if plugged into the common web, and anywhere the web runs): a crown of
+ * lumps of the web's flesh half sunk into the rock round a lit one in its middle, leaning out like the petals of a bud
+ * (the caves' main nests' look before their tulips; the owner, 2026-12-04: «его бы я поставил вместо имеющихся простых
+ * гнезд»), and strands of the web running into it from several sides, each its own way, thick where it comes in,
+ * thinning out into the web farther off, here and there forking; over the rock as the web is, round every corner and edge (up a step, off a wall
  * onto the floor). With how far along its strand each texel lies from the strand's outer end, by which the painter
  * ({@link LairKnots}) runs each beat of the heart in along the strands into the knot. Worked out once a knot from the
  * lair's shape, as on every client (its seed and the sleeper's number), in the lair's own blocks (from its mouth). Its
@@ -24,39 +25,36 @@ import tremor.core.shape.SwallowBlots;
  * Plain Java.
  */
 public final class KnotMesh {
-    /** The kinds of lump: the knot's middle, its body round the middle, a cord where a strand comes in. */
-    public static final int CORE = 0, BODY = 1, CORD = 2;
+    /** The kinds of lump: the knot's lit middle, the crown round it. */
+    public static final int CORE = 0, BODY = 1;
     /** Nothing of a strand is laid this near the middle (a share of the knot's radius): its body lies over it there. */
     private static final double HIDDEN = 0.72;
-    /** The knot's middle stands this high off its rock at rest (blocks): low, the dome falling away to its rim. */
-    private static final double HIGH = 0.5;
     /** Texels are laid this far apart along a strand (blocks): half a texel, so a strand never breaks on a bend. */
     private static final double STEP = 1 / 32.0;
 
     /**
-     * A lump of the knot: where its middle is on the knot's face (blocks across and along from the knot's middle), the
-     * rock under it (levels out from the knot's face: a step), its sizes across, along and out, how far its top stands
-     * off that rock at rest (its foot is always in it), its turn and lean, the strand it lies on (-1: none), its bearing
-     * from the knot's middle and its own share of the breath.
+     * A lump of the knot, a whole block's model as big every way: where its middle is on the knot's face (blocks across
+     * and along from the knot's middle), the rock under it (levels out from the knot's face: a step), how high its middle
+     * stands off that rock (its foot in it), its size, turn, lean and own turn, its look (0 flesh, 1 dim, 2 lit, 3
+     * darker), its bearing from the knot's middle and its own share of the breath.
      */
     public static final class Lump {
-        public final int kind, strand;
-        public final double x, z, floor, w, l, h, top, bearing, phase;
-        public final float yaw, tilt;
+        public final int kind, look;
+        public final double x, z, floor, y, size, bearing, phase;
+        public final float yaw, tilt, spin;
 
-        Lump(int kind, int strand, double x, double z, double floor, double w, double l, double h, double top,
-             float yaw, float tilt, double phase) {
+        Lump(int kind, double x, double z, double floor, double y, double size, float yaw, float tilt, float spin, int look,
+             double phase) {
             this.kind = kind;
-            this.strand = strand;
             this.x = x;
             this.z = z;
             this.floor = floor;
-            this.w = w;
-            this.l = l;
-            this.h = h;
-            this.top = top;
+            this.y = y;
+            this.size = size;
             this.yaw = yaw;
             this.tilt = tilt;
+            this.spin = spin;
+            this.look = look;
             this.bearing = Math.atan2(z, x);
             this.phase = phase;
         }
@@ -195,6 +193,24 @@ public final class KnotMesh {
                 knot.mz + B[2] * x + N[2] * h + A[2] * z};
     }
 
+    private java.util.Set<Long> cells;
+
+    /**
+     * The cells its lumps stand in at rest, each the one its middle is in ({@link LairShape#key}s, the lair's): no block
+     * is put there ({@code tremor.lair.WorldLairs#flesh}; the server builds knots too for it, so this class stays plain
+     * Java). Its strands lie flat on the rock, as the web does.
+     */
+    public java.util.Set<Long> cells() {
+        if (cells == null) {
+            cells = new java.util.HashSet<>();
+            for (Lump lump : lumps) {
+                double[] p = point(lump.x, lump.floor + lump.y, lump.z);
+                cells.add(LairShape.key((int) Math.floor(p[0]), (int) Math.floor(p[1]), (int) Math.floor(p[2])));
+            }
+        }
+        return cells;
+    }
+
     // ---- a texel, packed ----
 
     public static int u(int t) {
@@ -221,59 +237,31 @@ public final class KnotMesh {
     // ---- the knot ----
 
     /**
-     * The strands, each rising off the rock into the knot as a cord or two where it comes in; the knot's body over a
-     * low dome, its lumps big in the middle and smaller to the rim, each leaning out, the outer ones each on the strand
-     * that comes in nearest.
+     * The strands, each coming in its own way; the knot's body a crown, each lump its own by the knot's seed (never two
+     * alike, nothing in a row): a lit one sunk in the middle, six or seven round it leaning out like the petals of a bud.
      */
     private void lay() {
         int n = 3 + random.nextInt(4);
         double turn = random.nextDouble() * 2 * Math.PI;
-        List<double[]> entries = new ArrayList<>();
         for (int i = 0; i < n; i++) {
             // Each comes in its own way: not from the middle straight out, a few of them short stubs.
             double bearing = turn + 2 * Math.PI * (i + 0.45 * (random.nextDouble() - 0.5)) / n;
             double from = bearing + (random.nextDouble() - 0.5) * 0.9, r0 = 0.3 + 0.3 * random.nextDouble();
             int k = strands.size();
-            double[] path = strand(false, point(r0 * Math.cos(from), 0, r0 * Math.sin(from)), knot.side,
+            strand(false, point(r0 * Math.cos(from), 0, r0 * Math.sin(from)), knot.side,
                     direction(bearing + (random.nextDouble() - 0.5) * 0.8),
                     random.nextDouble() < 0.25 ? 1.2 + 0.8 * random.nextDouble() : 2.4 + 2.4 * random.nextDouble());
-            if (path == null) {
-                continue; // no rock that way
-            }
-            double[] e = local(path, point(path, radius * 0.8));
-            entries.add(new double[]{Math.atan2(e[1], e[0]), k});
-            for (int c = 0; c < (random.nextDouble() < 0.5 ? 2 : 1); c++) {
-                int p = point(path, radius * (c == 0 ? 0.95 + 0.1 * random.nextDouble() : 0.76 + 0.08 * random.nextDouble()));
-                double[] at = local(path, p), prev = local(path, Math.max(0, p - 4));
-                double heading = Math.atan2(at[1] - prev[1], at[0] - prev[0]);
-                double top = c == 0 ? 0.1 + 0.05 * random.nextDouble() : 0.17 + 0.06 * random.nextDouble();
-                add(new Lump(CORD, k, at[0], at[1], 0, 0.2 + 0.08 * random.nextDouble(), 0.42 + 0.16 * random.nextDouble(),
-                        top + 0.1 + 0.04 * random.nextDouble(), top,
-                        (float) (Math.PI / 2 - heading + (random.nextDouble() - 0.5) * 0.3),
-                        (float) -(0.2 + 0.15 * random.nextDouble()), random.nextDouble()));
-            }
         }
-        int count = 10 + random.nextInt(4);
+        add(new Lump(CORE, 0.05 * (random.nextDouble() - 0.5), 0.05 * (random.nextDouble() - 0.5), 0, 0.08, 0.6, 0,
+                (float) (0.2 * random.nextDouble()), (float) (random.nextDouble() * 6.3), 2, 0));
+        int petals = 6 + random.nextInt(2);
         double spin = random.nextDouble() * 2 * Math.PI;
-        for (int i = 0; i < count; i++) {
-            double share = Math.sqrt((i + 0.3 + 0.4 * random.nextDouble()) / count), r = radius * 0.86 * share;
-            double a = spin + i * 2.39996 + (random.nextDouble() - 0.5) * 0.5;
-            double dome = Math.pow(1 - 0.6 * share * share, 0.7);
-            double w = 0.48 + 0.36 * (1 - share) + 0.14 * random.nextDouble();
-            double top = HIGH * dome * (0.85 + 0.25 * random.nextDouble());
-            int strand = -1;
-            double best = r > 0.42 * radius ? 1.2 : 0;
-            for (double[] e : entries) {
-                double off = Math.abs(Math.IEEEremainder(a - e[0], 2 * Math.PI));
-                if (off < best) {
-                    best = off;
-                    strand = (int) e[1];
-                }
-            }
-            add(new Lump(r < 0.42 * radius ? CORE : BODY, strand, r * Math.cos(a), r * Math.sin(a), 0, w,
-                    w * (0.75 + 0.5 * random.nextDouble()), top + 0.12 + 0.08 * random.nextDouble(), top,
-                    (float) (Math.PI / 2 - a + (random.nextDouble() - 0.5) * 0.9),
-                    (float) (0.08 + 0.4 * share * (0.6 + 0.6 * random.nextDouble())), random.nextDouble()));
+        for (int i = 0; i < petals; i++) {
+            double a = spin + 2 * Math.PI * (i + 0.3 * random.nextDouble()) / petals, d = 0.6 + 0.12 * random.nextDouble();
+            int look = random.nextDouble() < 0.35 ? 3 : random.nextDouble() < 0.5 ? 1 : 0;
+            add(new Lump(BODY, d * Math.cos(a), d * Math.sin(a), 0, 0.24 + 0.1 * random.nextDouble(),
+                    0.5 + 0.13 * random.nextDouble(), (float) (Math.PI / 2 - a), (float) (0.55 + 0.22 * random.nextDouble()),
+                    (float) (0.4 * (random.nextDouble() - 0.5)), look, 0.15 + 0.04 * i));
         }
     }
 
@@ -281,22 +269,6 @@ public final class KnotMesh {
     private double[] direction(double bearing) {
         double c = Math.cos(bearing), s = Math.sin(bearing);
         return new double[]{B[0] * c + A[0] * s, B[1] * c + A[1] * s, B[2] * c + A[2] * s};
-    }
-
-    /** Point {@code p} of {@code path} on the knot's own face: {across, along} from its middle. */
-    private double[] local(double[] path, int p) {
-        double dx = path[3 * p] - knot.mx, dy = path[3 * p + 1] - knot.my, dz = path[3 * p + 2] - knot.mz;
-        return new double[]{dx * B[0] + dy * B[1] + dz * B[2], dx * A[0] + dy * A[1] + dz * A[2]};
-    }
-
-    /** The first point of {@code path} {@code r} blocks or more from the knot's middle (its last if none). */
-    private int point(double[] path, double r) {
-        int p = 0;
-        while (p < path.length / 3 - 1 && Math.sqrt(sq(path[3 * p] - knot.mx) + sq(path[3 * p + 1] - knot.my)
-                + sq(path[3 * p + 2] - knot.mz)) < r) {
-            p++;
-        }
-        return p;
     }
 
     private static double sq(double d) {
@@ -308,7 +280,7 @@ public final class KnotMesh {
      * it is pulled in toward the middle, and left out if it still is (nothing of it standing over a drop).
      */
     private void add(Lump lump) {
-        double reach = 0.4 * Math.max(lump.w, lump.l);
+        double reach = 0.4 * lump.size;
         for (double in = 1; in > 0.35; in -= 0.3) {
             double lx = lump.x * in, lz = lump.z * in;
             int level = Integer.MIN_VALUE;
@@ -319,8 +291,8 @@ public final class KnotMesh {
                 level = l;
             }
             if (even) {
-                lumps.add(new Lump(lump.kind, lump.strand, lx, lz, level, lump.w, lump.l, lump.h, lump.top, lump.yaw,
-                        lump.tilt, lump.phase));
+                lumps.add(new Lump(lump.kind, lx, lz, level, lump.y, lump.size, lump.yaw, lump.tilt, lump.spin, lump.look,
+                        lump.phase));
                 return;
             }
         }

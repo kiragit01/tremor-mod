@@ -8,7 +8,7 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="kiragit01"
 logoFile="tremor_logo.png"
-description='''The ground itself is listening: a creature under the ground hears every step, merges into ever bigger ones, keeps lairs deep below, and swallows you into the hollow or the trial beyond it.'''
+description='''The ground itself is listening: a creature under the ground hears every step, grows with the days you play, merges into ever bigger ones and hunts as a pack, keeps lairs deep below where nests of flesh drag you in, and swallows you into the hollow or the trial beyond it.'''
 
 [[dependencies.${mod_id}]]
     modId="forge"

@@ -99,6 +99,11 @@ public final class LairBar {
 
     private static final Map<WorldLairClient.Known, State> STATES = new IdentityHashMap<>();
 
+    /** Whether this client has drawn {@code known}'s raid bar (its heart was touched), for the hints. */
+    static boolean raided(WorldLairClient.Known known) {
+        return STATES.containsKey(known);
+    }
+
     private LairBar() {
     }
 

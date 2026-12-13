@@ -1,0 +1,153 @@
+# The 2.5.0 review, hollow (briefs/review25.md): what the hollow costs a frame and the server a tick, before and
+# after the review's changes, in hollows laid out the same every run (the place fixed, /tremor hollow enter ... seed).
+# Each scene is benched (FPS, frame-time percentiles, the integrated server's whole ticks) and, with
+# -Ptremor_autotest_frames=true, every frame is traced with each of the mod's renderers' own time (frames-*.csv, a
+# section a scene by the "trace:" logs). No shots inside the windows. Run alone (mc-client.sh exclusive), on a world made
+# anew every run so every run copies the same ground:
+#   bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=r25-hollow-perf.txt -Ptremor_autotest_timeout=1500
+#     -Ptremor_autotest_frames=true -Ptremor_autotest_world=r25h -Ptremor_autotest_fresh=true
+# Scenes: a hollow of three hearts with the overgrown way, the plate and the throat (r25-render-world.txt's, there in a
+# place of its own every run): walking its way (a step every 5 ticks, the eyes shut), at the overgrown way's plug, at a
+# heart; then one with tentacles across the way (at least 6 strands), a step before them. The zone scans of the walk
+# are logged (probe strips-log-on: "zone scan: ..." lines in the client log).
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+config marks.enabled false
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+config client:render.quality HIGH
+render 12
+hud off
+fps 260
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:saturation 99999 0 true
+probe strips-log-on
+log --- a hollow of three hearts: the overgrown way, the plate, the throat
+cmd gamemode creative
+cmd execute positioned 40.5 0 40.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ 0 0
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd tremor belly clear
+cmd tremor hollow events force overgrown plate throat
+cmd tremor hollow enter hearts 3 seed 11
+wait 140
+waitchunks
+wait 40
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow status
+cmd gamerule sendCommandFeedback false
+log --- trace: hollow walk
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+cmd tremor hollow walk 1
+wait 5
+log --- trace: end
+cmd tremor hollow events go 1 answer 3
+cmd tremor hollow events face 1 answer
+wait 50
+log --- trace: hollow plug
+bench hollow-plug 160
+log --- trace: end
+cmd tremor hollow tonode
+wait 50
+log --- trace: hollow heart
+bench hollow-heart 160
+log --- trace: end
+cmd tremor hollow leave
+wait 100
+waitchunks
+log --- a hollow with tentacles across the way
+cmd tremor hollow events force tentacles
+cmd tremor hollow events tentacles draw
+cmd tremor hollow events tentacles strands 6
+cmd tremor hollow enter hearts 3 seed 12
+wait 140
+waitchunks
+wait 40
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd gamerule sendCommandFeedback false
+cmd tremor hollow events go 1 answer 1
+wait 60
+log --- trace: hollow strands
+bench hollow-strands 160
+log --- trace: end
+cmd tremor hollow leave
+wait 80
+quit

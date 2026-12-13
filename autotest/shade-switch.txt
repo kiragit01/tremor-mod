@@ -1,0 +1,89 @@
+# The copies' shading after the shader pack is switched mid-game, and the ghosting under the pack as a tremor moves (the
+# owner, 2026-12-12: «твари у меня стали без каких либо теней»; «а с шейдерами почему-то гостинг появился при движении
+# твари»; his log: the pack on at the start, off 47 s later). A grown tremor's hill held still (level 4, alert, held:
+# its columns stay) baked with the pack on, the pack switched off, a fresh hill for comparison, the pack on again;
+# then, under the pack, the tremor sent across the view with its copies drawn as the ground, and back as creatures.
+# Run with Iris, Sodium and the pack on: gradlew runClientAutotest -Ptremor_autotest_script=shade-switch.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 1500.5 215.0 1500.5
+wait 40
+waitchunks
+cmd fill 1460 190 1460 1540 196 1540 minecraft:dirt
+cmd fill 1460 197 1460 1540 197 1540 minecraft:grass_block
+cmd fill 1460 198 1460 1540 225 1540 minecraft:air
+config ambush.enabled false
+probe copies-pack-ground
+cmd gamemode survival
+cmd effect give @s minecraft:resistance 600 4 true
+cmd tremor growth @s set 4
+cmd tp @s 1510.5 198 1500.5 90 12
+hud off
+log --- A. a grown hill held still, baked with the pack on
+cmd tremor spawn 1500 197 1500
+cmd tremor ai off
+cmd tremor stage alert
+cmd tremor hold on
+wait 100
+cmd tremor info
+screenshot A_pack_on
+log --- B. the pack switched off: the copies baked under it
+probe shaders-off
+wait 30
+screenshot B_pack_off
+log --- C. a fresh hill baked without the pack, for comparison
+cmd tremor despawn all
+wait 20
+cmd tremor spawn 1500 197 1500
+cmd tremor ai off
+cmd tremor stage alert
+cmd tremor hold on
+wait 100
+screenshot C_fresh_off
+log --- D. the pack switched on again
+probe shaders-on
+wait 60
+screenshot D_pack_on_again
+log --- E. under the pack the tremor sent across the view, its copies drawn as the ground, a frame every 3 ticks
+cmd tremor stage awakening
+cmd tremor hold off
+cmd tremor goto 1499 197 1484
+wait 15
+screenshot E01
+wait 3
+screenshot E02
+wait 3
+screenshot E03
+wait 3
+screenshot E04
+wait 3
+screenshot E05
+wait 3
+screenshot E06
+wait 60
+log --- F. and back, its copies drawn as creatures
+probe copies-pack-creatures
+cmd tremor goto 1499 197 1516
+wait 15
+screenshot F01
+wait 3
+screenshot F02
+wait 3
+screenshot F03
+wait 3
+screenshot F04
+wait 3
+screenshot F05
+wait 3
+screenshot F06
+cmd tremor despawn all
+cmd tremor growth @s days
+config ambush.enabled true
+quit

@@ -278,7 +278,7 @@ final class Awakening {
             sync(true);
             Tremor.LOGGER.info(String.format(Locale.ROOT, "Ambush #%d in %s for %s: the quicksand at %s pulls them "
                             + "under in %.1f s, %.1f s to get out", id, level.dimension().location(), targetName,
-                    text(focus), phaseSeconds(), TremorConfig.COMMON.ambush.escapeSeconds.get()));
+                    text(focus), phaseSeconds(), quicksand.escapeSeconds()));
             return;
         }
         level.playSound(null, center.x(), center.y(), center.z(), TremorSounds.AWAKEN.get(), SoundSource.HOSTILE,
@@ -704,7 +704,7 @@ final class Awakening {
         long elapsed = clock.elapsed(now);
         double ticks = Math.max(1, clock.ticks());
         double progress = Math.min(1, elapsed / ticks);
-        double escapeTicks = TremorConfig.COMMON.ambush.escapeSeconds.get() * 20;
+        double escapeTicks = quicksand.escapeSeconds() * 20;
         boolean held = elapsed >= escapeTicks;
         if (held && !root.rooted()) {
             root.start(player);

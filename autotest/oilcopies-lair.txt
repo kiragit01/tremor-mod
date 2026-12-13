@@ -1,0 +1,107 @@
+# proto/oilcopies: a tremor's hill over the oil of a lair in the world (the lair of web-skirt.txt, made on a flat
+# field): run it on the old build and the new one, the same stills before and after.
+# B: the oiled, webbed rock of its way (point 50), a hunting tremor held still in its floor, its hill's sides close (b_*).
+# M: the stain round its mouth on the meadow, the tremor held at the stain's east edge (m_*).
+# O: the oil splashes round it on the meadow, the tremor held on one (o_*).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=oilcopies-lair.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+cmd time set noon
+cmd weather clear
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+hud off
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+
+log --- B: the lair's rock, a hill held in its floor
+cmd tremor worldlair go way 50 in
+wait 40
+cmd gamemode spectator
+cmd execute at @s run tremor spawn ~3 ~-1 ~
+cmd tremor ai off
+cmd tremor anger 100
+cmd tremor stage hunting
+wait 80
+cmd tremor info
+cmd execute at @s run tp @s ~0.5 ~0.6 ~1.8 -120 30
+wait 20
+screenshot b_hill_a
+tint on
+screenshot b_hill_a_tint
+tint off
+cmd execute at @s run tp @s ~0 ~0 ~-3.6 -60 30
+wait 20
+screenshot b_hill_b
+cmd tremor despawn all
+wait 40
+
+log --- M: the stain round its mouth (7.5 blocks round 545 610), a hill held at its east edge
+cmd gamemode spectator
+cmd tp @s 559.5 108 620.5 facing 548.5 100 610.5
+wait 40
+waitchunks
+screenshot m_stain
+cmd tremor spawn 551 101 610
+cmd tremor ai off
+cmd tremor anger 100
+cmd tremor stage hunting
+wait 80
+cmd tremor info
+screenshot m_hill_a
+tint on
+screenshot m_hill_a_tint
+tint off
+cmd tp @s 553.5 105 600.5 facing 549.5 100 610.5
+wait 10
+screenshot m_hill_b
+cmd tremor despawn all
+wait 40
+
+log --- O: the splashes round it, a hill held on one
+cmd tremor lair splash go surface
+wait 60
+waitchunks
+screenshot o_splash
+cmd execute at @s rotated as @s run tremor spawn ^ ^ ^6
+cmd tremor ai off
+cmd tremor anger 100
+cmd tremor stage hunting
+wait 80
+cmd tremor info
+cmd execute at @s run tp @s ~ ~3 ~
+lookat tremor
+wait 10
+screenshot o_hill_a
+tint on
+screenshot o_hill_a_tint
+tint off
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd forceload remove all
+quit

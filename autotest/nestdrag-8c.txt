@@ -1,0 +1,299 @@
+# Stills of point 8c (the owner, 2026-12-04: «ну шею не надо видеть, типа надо проверить на разных углах обзора игрока.
+# Там ведь можно вытянуть fov сильно и многие играют на 90 фов вроде, на тело ты типа можешь смотреть но не так чтоб в
+# шею. Ты должен слегка видеть как ноги смотаны и держат»).
+# The grab of nestdrag-film.txt, bare; the game held still
+# (tick freeze) standing at the grab (s_), dragged (d_) and hung once the tentacles have twisted the body round (h_): at
+# each the player's own look toward the feet as far as it goes (0), aside as far as it goes (1), at the fields of view
+# 70, 90 and 110; then a camera close beside the feet (probe nestgrab-cam-near: another player's eyes). The twist itself
+# from the own eyes every other tick (t_). At /tick rate 4.
+# Then cut free, in full armour (iron helmet, chestplate and leggings, diamond boots) and taken again: the same stills
+# prefixed A.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nestdrag-8c.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud off
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+hud off
+cmd give @s minecraft:shears
+cmd tremor worldlair go nest 1 6
+view first
+probe nestgrab-fov-70
+wait 60
+cmd tick rate 4
+every 3 a_
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+waitfor 1200 worldlair: NEST HOLD
+every 0 a_
+cmd kill @e[type=item]
+wait 7
+cmd tick freeze
+probe nestgrab-body-0,-90,400
+wait 10
+probe nestgrab-fov-70
+wait 2
+screenshot s0_fov70
+probe nestgrab-fov-90
+wait 2
+screenshot s0_fov90
+probe nestgrab-fov-110
+wait 2
+screenshot s0_fov110
+probe nestgrab-body-75,-30,400
+wait 10
+probe nestgrab-fov-70
+wait 2
+screenshot s1_fov70
+probe nestgrab-fov-90
+wait 2
+screenshot s1_fov90
+probe nestgrab-fov-110
+wait 2
+screenshot s1_fov110
+probe nestgrab-fov-70
+probe nestgrab-cam-near
+wait 3
+screenshot s_other
+probe nestgrab-cam-off
+wait 2
+cmd tick unfreeze
+wait 30
+cmd tick freeze
+probe nestgrab-body-0,-90,400
+wait 10
+probe nestgrab-fov-70
+wait 2
+screenshot d0_fov70
+probe nestgrab-fov-90
+wait 2
+screenshot d0_fov90
+probe nestgrab-fov-110
+wait 2
+screenshot d0_fov110
+probe nestgrab-body-75,-10,400
+wait 10
+probe nestgrab-fov-70
+wait 2
+screenshot d1_fov70
+probe nestgrab-fov-90
+wait 2
+screenshot d1_fov90
+probe nestgrab-fov-110
+wait 2
+screenshot d1_fov110
+probe nestgrab-fov-70
+probe nestgrab-cam-near
+wait 3
+screenshot d_other
+probe nestgrab-cam-off
+wait 2
+cmd tick unfreeze
+waitfor 600 worldlair: NEST HUNG
+every 2 t_
+wait 40
+every 0 t_
+cmd tick freeze
+probe nestgrab-body-0,-90,400
+wait 10
+probe nestgrab-fov-70
+wait 2
+screenshot h0_fov70
+probe nestgrab-fov-90
+wait 2
+screenshot h0_fov90
+probe nestgrab-fov-110
+wait 2
+screenshot h0_fov110
+probe nestgrab-body-75,-20,400
+wait 10
+probe nestgrab-fov-70
+wait 2
+screenshot h1_fov70
+probe nestgrab-fov-90
+wait 2
+screenshot h1_fov90
+probe nestgrab-fov-110
+wait 2
+screenshot h1_fov110
+probe nestgrab-fov-70
+probe nestgrab-cam-near
+wait 3
+screenshot h_other
+probe nestgrab-cam-off
+wait 2
+cmd tick unfreeze
+probe nestgrab-fov-70
+probe nestgrab-aim-0
+wait 8
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+probe nestgrab-aim-1
+wait 8
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+probe nestgrab-aim-2
+wait 8
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+waitfor 80 worldlair: NEST FREE
+wait 60
+cmd tick rate 20
+wait 100
+cmd item replace entity @s armor.head with minecraft:iron_helmet
+cmd item replace entity @s armor.chest with minecraft:iron_chestplate
+cmd item replace entity @s armor.legs with minecraft:iron_leggings
+cmd item replace entity @s armor.feet with minecraft:diamond_boots
+cmd kill @e[type=item]
+cmd tremor worldlair go nest 1 6
+wait 80
+cmd tick rate 4
+every 3 Aa_
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+waitfor 1200 worldlair: NEST HOLD
+every 0 Aa_
+cmd kill @e[type=item]
+wait 7
+cmd tick freeze
+probe nestgrab-body-0,-90,400
+wait 10
+probe nestgrab-fov-70
+wait 2
+screenshot As0_fov70
+probe nestgrab-fov-90
+wait 2
+screenshot As0_fov90
+probe nestgrab-fov-110
+wait 2
+screenshot As0_fov110
+probe nestgrab-body-75,-30,400
+wait 10
+probe nestgrab-fov-70
+wait 2
+screenshot As1_fov70
+probe nestgrab-fov-90
+wait 2
+screenshot As1_fov90
+probe nestgrab-fov-110
+wait 2
+screenshot As1_fov110
+probe nestgrab-fov-70
+probe nestgrab-cam-near
+wait 3
+screenshot As_other
+probe nestgrab-cam-off
+wait 2
+cmd tick unfreeze
+wait 30
+cmd tick freeze
+probe nestgrab-body-0,-90,400
+wait 10
+probe nestgrab-fov-70
+wait 2
+screenshot Ad0_fov70
+probe nestgrab-fov-90
+wait 2
+screenshot Ad0_fov90
+probe nestgrab-fov-110
+wait 2
+screenshot Ad0_fov110
+probe nestgrab-body-75,-10,400
+wait 10
+probe nestgrab-fov-70
+wait 2
+screenshot Ad1_fov70
+probe nestgrab-fov-90
+wait 2
+screenshot Ad1_fov90
+probe nestgrab-fov-110
+wait 2
+screenshot Ad1_fov110
+probe nestgrab-fov-70
+probe nestgrab-cam-near
+wait 3
+screenshot Ad_other
+probe nestgrab-cam-off
+wait 2
+cmd tick unfreeze
+waitfor 600 worldlair: NEST HUNG
+every 2 At_
+wait 40
+every 0 At_
+cmd tick freeze
+probe nestgrab-body-0,-90,400
+wait 10
+probe nestgrab-fov-70
+wait 2
+screenshot Ah0_fov70
+probe nestgrab-fov-90
+wait 2
+screenshot Ah0_fov90
+probe nestgrab-fov-110
+wait 2
+screenshot Ah0_fov110
+probe nestgrab-body-75,-20,400
+wait 10
+probe nestgrab-fov-70
+wait 2
+screenshot Ah1_fov70
+probe nestgrab-fov-90
+wait 2
+screenshot Ah1_fov90
+probe nestgrab-fov-110
+wait 2
+screenshot Ah1_fov110
+probe nestgrab-fov-70
+probe nestgrab-cam-near
+wait 3
+screenshot Ah_other
+probe nestgrab-cam-off
+wait 2
+cmd tick unfreeze
+probe nestgrab-fov-70
+cmd tick rate 20
+wait 20
+screenshot end
+quit

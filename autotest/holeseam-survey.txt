@@ -1,0 +1,252 @@
+# proto/holeseam, the survey run before and after (the same script on both): (1) the wall's hole at the end of the
+# Depth's chase from where a swimmer comes at it (the route's last leg, eye at the hole's height), 10 and 4 blocks off,
+# with the Depth's own light and with the plain lamp held (the owner, 2026-12-06: «эта дыра в стене вообще не читается
+# для новичков»); then the newcomer's mark after 5 s by it. Normal, seed 6.
+# (2) Twelve hollows on twelve places of the world, 2 marks, 1 to 3 hearts: the events asked and laid (how often a seam
+# comes, `Hollow events:` lines in the log).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=holeseam-survey.txt -Ptremor_autotest_timeout=1500
+render 6
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd tremor depth quiet off
+cmd tremor depth hold
+hud on
+probe hints-learn
+config difficulty NORMAL
+cmd tremor depth tunnels 6
+waitfor 300 depth: ROUTE
+waitchunks
+cmd tremor depth quiet on
+cmd tremor depth breathe 300
+look -90 0
+wait 60
+log --- the hole: 10 blocks off, the Depth's own light
+cmd execute as @s at @s run tp @s ^ ^ ^-7
+wait 25
+screenshot hole_10_dark
+log --- 10 blocks off, the lamp held
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd execute as @s at @s run tp @s ~ ~ ~
+wait 25
+screenshot hole_10_lamp
+log --- 4 blocks off, the lamp held
+cmd execute as @s at @s run tp @s ^ ^ ^6
+wait 25
+screenshot hole_4_lamp
+log --- 4 blocks off, the Depth's own light
+cmd item replace entity @s weapon.offhand with minecraft:air
+cmd execute as @s at @s run tp @s ~ ~ ~
+wait 25
+screenshot hole_4_dark
+log --- the newcomer's mark: hints forgotten, 6 s by the wall
+cmd item replace entity @s weapon.offhand with tremor:lamp
+probe hints-forget
+wait 130
+screenshot hole_4_mark
+cmd tremor depth leave
+wait 60
+cmd tremor depth hold
+waitchunks
+log --- hollows
+cmd gamerule sendCommandFeedback true
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+config awakening.lethal false
+log --- hollow 1 (1 heart)
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd gamemode survival
+cmd tremor marks @s set 2
+cmd tremor hollow enter hearts 1
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 10
+cmd tremor hollow leave
+wait 60
+waitchunks
+log --- hollow 2 (2 hearts)
+cmd gamemode creative
+cmd spreadplayers 340 40 0 5 false @s
+wait 40
+waitchunks
+cmd gamemode survival
+cmd tremor marks @s set 2
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 10
+cmd tremor hollow leave
+wait 60
+waitchunks
+log --- hollow 3 (3 hearts)
+cmd gamemode creative
+cmd spreadplayers 640 40 0 5 false @s
+wait 40
+waitchunks
+cmd gamemode survival
+cmd tremor marks @s set 2
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 10
+cmd tremor hollow leave
+wait 60
+waitchunks
+log --- hollow 4 (1 heart)
+cmd gamemode creative
+cmd spreadplayers 40 340 0 5 false @s
+wait 40
+waitchunks
+cmd gamemode survival
+cmd tremor marks @s set 2
+cmd tremor hollow enter hearts 1
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 10
+cmd tremor hollow leave
+wait 60
+waitchunks
+log --- hollow 5 (2 hearts)
+cmd gamemode creative
+cmd spreadplayers 340 340 0 5 false @s
+wait 40
+waitchunks
+cmd gamemode survival
+cmd tremor marks @s set 2
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 10
+cmd tremor hollow leave
+wait 60
+waitchunks
+log --- hollow 6 (3 hearts)
+cmd gamemode creative
+cmd spreadplayers 640 340 0 5 false @s
+wait 40
+waitchunks
+cmd gamemode survival
+cmd tremor marks @s set 2
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 10
+cmd tremor hollow leave
+wait 60
+waitchunks
+log --- hollow 7 (1 heart)
+cmd gamemode creative
+cmd spreadplayers 40 640 0 5 false @s
+wait 40
+waitchunks
+cmd gamemode survival
+cmd tremor marks @s set 2
+cmd tremor hollow enter hearts 1
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 10
+cmd tremor hollow leave
+wait 60
+waitchunks
+log --- hollow 8 (2 hearts)
+cmd gamemode creative
+cmd spreadplayers 340 640 0 5 false @s
+wait 40
+waitchunks
+cmd gamemode survival
+cmd tremor marks @s set 2
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 10
+cmd tremor hollow leave
+wait 60
+waitchunks
+log --- hollow 9 (3 hearts)
+cmd gamemode creative
+cmd spreadplayers 640 640 0 5 false @s
+wait 40
+waitchunks
+cmd gamemode survival
+cmd tremor marks @s set 2
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 10
+cmd tremor hollow leave
+wait 60
+waitchunks
+log --- hollow 10 (1 heart)
+cmd gamemode creative
+cmd spreadplayers -300 40 0 5 false @s
+wait 40
+waitchunks
+cmd gamemode survival
+cmd tremor marks @s set 2
+cmd tremor hollow enter hearts 1
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 10
+cmd tremor hollow leave
+wait 60
+waitchunks
+log --- hollow 11 (2 hearts)
+cmd gamemode creative
+cmd spreadplayers -300 340 0 5 false @s
+wait 40
+waitchunks
+cmd gamemode survival
+cmd tremor marks @s set 2
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 10
+cmd tremor hollow leave
+wait 60
+waitchunks
+log --- hollow 12 (3 hearts)
+cmd gamemode creative
+cmd spreadplayers -300 -300 0 5 false @s
+wait 40
+waitchunks
+cmd gamemode survival
+cmd tremor marks @s set 2
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 10
+cmd tremor hollow leave
+wait 60
+waitchunks
+quit

@@ -1,0 +1,64 @@
+# Points 2-4 of briefs/nesttulip.md, Bob (tools/mp-test.sh mp-tulip-alice.txt mp-tulip-bob.txt): west of the nest of
+# cave 1 (552 74 564), facing it and Alice beyond it. After hers, a stone at his feet: a strand takes him. His own eyes
+# (b_, every tick at /tick rate 4): Alice taken across the tulip, then himself, dragged and hung outside its cup apart
+# from her; he cuts himself free (shears), then watches her do the same.
+cmd tremor status on
+waitchunks
+wait 1200
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd clear @s
+cmd give @s minecraft:shears
+cmd tp @s 552.5 74 564.5 facing 558.5 74.5 564.5
+wait 20
+waitchunks
+cmd tp @s 552.5 74 564.5 facing 558.5 74.5 564.5
+view first
+hud off
+wait 20
+cmd say MARK bob-ready
+every 1 b_
+waitfor 1200 MARK alice-taken
+wait 30
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+waitfor 600 worldlair: NEST HOLD
+cmd say MARK bob-taken
+probe nestgrab-body-0,-90,300
+waitfor 600 worldlair: NEST HUNG
+probe nestgrab-body-0,30,80
+waitfor 1200 MARK alice-hung
+every 0 b_
+screenshot b_hung
+every 1 d_
+probe nestgrab-aim-0
+wait 8
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+probe nestgrab-aim-1
+wait 8
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+probe nestgrab-aim-2
+wait 8
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+waitfor 80 worldlair: NEST FREE
+wait 40
+cmd say MARK bob-cut
+waitfor 1200 MARK alice-done
+every 0 d_
+screenshot d_end
+wait 60
+quit

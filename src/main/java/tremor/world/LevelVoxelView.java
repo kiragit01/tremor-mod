@@ -112,6 +112,7 @@ public final class LevelVoxelView implements VoxelView {
     /** Block tags were (re)loaded: classes are worked out again. Registered on the game bus by {@link tremor.Tremor}. */
     public static void onTagsUpdated(TagsUpdatedEvent event) {
         CONDUCTIVITY.clear();
+        SKIN.clear();
     }
 
     /** Conductivity of a block state, wherever it is. */
@@ -194,10 +195,58 @@ public final class LevelVoxelView implements VoxelView {
      * and near-full ground like dirt paths and farmland; never foliage.
      */
     public boolean isSkin(BlockState state, BlockPos pos) {
+        if (state.isAir()) {
+            return false;
+        }
+        if (!skinMemo || state.getBlock().hasDynamicShape()) {
+            return skin(state, pos);
+        }
+        // A block without a dynamic shape answers the same wherever it is (its shapes are its state's own), but for
+        // the tag, dropped with the tags: asked once a state, not at every voxel read (the leaves' tag alone was a
+        // twelfth of the render thread in the wasteland's scans, the review of 2.5.0).
+        Boolean skin = SKIN.get(state);
+        if (skin == null) {
+            skin = skin(state, pos);
+            SKIN.put(state, skin);
+        }
+        return skin;
+    }
+
+    /** Whether a block state is skin, by state: of those without a dynamic shape ({@link #isSkin}). */
+    private static final Map<BlockState, Boolean> SKIN = new ConcurrentHashMap<>();
+    /** Whether {@link #isSkin} answers by state (a measurement's switch: probe skin-memo-on|off). */
+    public static volatile boolean skinMemo = true;
+
+    private boolean skin(BlockState state, BlockPos pos) {
         if (state.isAir() || state.is(BlockTags.LEAVES)) {
             return false;
         }
         return state.isCollisionShapeFullBlock(level, pos) || state.isSolidRender(level, pos) || nearlyFull(state, pos);
+    }
+
+    /**
+     * A check of {@link #isSkin}'s answer by state (probe skin-check): for every block state without a dynamic shape,
+     * whether it is skin is asked anew at each of {@code places} and must be one answer for all of them; how many.
+     */
+    public String checkSkin(BlockPos... places) {
+        int states = 0, dynamic = 0, skin = 0;
+        StringBuilder other = new StringBuilder();
+        for (BlockState state : Block.BLOCK_STATE_REGISTRY) {
+            if (state.getBlock().hasDynamicShape()) {
+                dynamic++;
+                continue;
+            }
+            states++;
+            boolean first = skin(state, places[0]);
+            skin += first ? 1 : 0;
+            for (BlockPos at : places) {
+                if (skin(state, at) != first && other.length() < 400) {
+                    other.append(' ').append(state).append(" at ").append(at.toShortString());
+                }
+            }
+        }
+        return states + " states without a dynamic shape (" + skin + " skin), " + dynamic + " with one: "
+                + (other.isEmpty() ? "one answer each at all " + places.length + " places" : "OTHERWISE:" + other);
     }
 
     private boolean nearlyFull(BlockState state, BlockPos pos) {

@@ -1,0 +1,78 @@
+# proto/hollowtentacles, the strands' second part (briefs/hollowstrands2.md), run C, alone in the client queue (mc-client.sh exclusive): what the strands cost a frame, the event laid with at least 6 and then at least 8 strands (events tentacles strands; real layouts hang 4 to 6), stood a step before them looking at them, then two steps back; three hearts (more ways to find its place on). Frame rate unlimited, no shots while measuring. The parts' draw time is in the client log's "Hollow parts" lines, the ropes' steps in its "Hollow strands" lines; bench gives the whole frame.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowstrands2-cost.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 0
+config hollow.level.graceSeconds 600
+config hollow.level.closeSpeed 0
+config hollow.level.noiseFactor 0
+hud on
+cmd tp @s 38.5 64.0 43.5
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+fps 260
+log --- 6 strands: the event laid with at least 6, stood a step before them looking at them, 40 s; the parts' draw time in the log (Hollow parts lines, every 300 frames)
+cmd tremor hollow events force tentacles
+cmd tremor hollow events tentacles draw
+cmd tremor hollow events tentacles strands 6
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+cmd tremor hollow events go 1 answer 1
+wait 100
+bench strands6-near 800
+cmd tremor hollow events go 1 answer 2
+wait 60
+bench strands6-step-back 400
+screenshot m6
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 100
+waitchunks
+log --- 8 strands: the event laid with at least 8, stood a step before them looking at them, 40 s; the parts' draw time in the log (Hollow parts lines, every 300 frames)
+cmd tremor hollow events force tentacles
+cmd tremor hollow events tentacles draw
+cmd tremor hollow events tentacles strands 8
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+cmd tremor hollow events go 1 answer 1
+wait 100
+bench strands8-near 800
+cmd tremor hollow events go 1 answer 2
+wait 60
+bench strands8-step-back 400
+screenshot m8
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 100
+waitchunks
+cmd tremor hollow events tentacles draw
+cmd tremor hollow events force draw

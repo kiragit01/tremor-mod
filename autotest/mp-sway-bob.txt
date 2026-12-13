@@ -1,0 +1,41 @@
+# Point 4, Bob (tools/mp-test.sh mp-sway-alice.txt mp-sway-bob.txt): in survival with an iron sword (the nest left deaf
+# while he is by it, so no strand takes him; he never strikes the heart or a snake, so the snakes leave him be). Once
+# Alice hangs, he stands 2.5 blocks south of her and strikes her twice (b_, his eyes, every tick at /tick rate 4): her
+# body swings away from him on the tentacles; between, the snakes' strikes swing it too.
+cmd tremor status on
+waitchunks
+wait 1200
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd clear @s
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+cmd gamemode creative
+cmd tp @s 561.0 73 568.0 facing 561.0 74.5 564.5
+wait 20
+waitchunks
+view first
+hud off
+cmd say MARK bob-ready
+waitfor 3000 MARK alice-hung
+cmd tremor worldlair nest 1 deaf 6000
+cmd gamemode survival
+cmd tp @s 561.0 73 566.9 facing 561.0 74.2 564.5
+every 1 b_
+wait 30
+log --- he strikes her
+probe nestgrab-aim-player
+wait 6
+hold attack 1
+wait 50
+log --- again
+probe nestgrab-aim-player
+wait 6
+hold attack 1
+wait 70
+every 0 b_
+screenshot b_end
+cmd gamemode creative
+cmd say MARK bob-done
+wait 60
+quit

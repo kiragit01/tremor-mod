@@ -1,0 +1,22 @@
+# Point 2, Bob (tools/mp-test.sh mp-company-alice.txt mp-company-bob.txt): far off at the world's spawn while Alice is
+# taken alone; then into cave 1 of the lair, 6 blocks west of its nest (creative: no strand takes him, he counts as
+# another player in the lair), looking at it as she is taken again (b_, every 2 ticks): small ones come up at her.
+cmd tremor status on
+waitchunks
+cmd gamemode creative
+cmd effect give @s minecraft:night_vision infinite 0 true
+waitfor 6000 MARK alice-alone
+cmd tp @s 552.5 74 564.5 facing 558.5 74.5 564.5
+wait 20
+waitchunks
+cmd tp @s 552.5 74 564.5 facing 558.5 74.5 564.5
+view first
+hud off
+wait 20
+every 2 b_
+cmd say MARK bob-in
+waitfor 3000 MARK alice-company
+every 0 b_
+screenshot b_end
+wait 60
+quit

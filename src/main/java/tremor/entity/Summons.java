@@ -107,7 +107,7 @@ public final class Summons {
         return RitualRules.CONTACT_SIDES * Math.max(c.shape().sigmaSide(), a.shape().sigmaSide());
     }
 
-    private static boolean inCall(TremorRuntime runtime) {
+    static boolean inCall(TremorRuntime runtime) {
         for (Call call : calls(runtime.level())) {
             if (call.caller == runtime || call.answerer == runtime) {
                 return true;
@@ -155,11 +155,12 @@ public final class Summons {
                 Tremor.LOGGER.info(String.format(Locale.ROOT, "Summon: tremor #%d heard something: its clock runs on "
                         + "from %.1f s", entity.instance(), clock.seconds()));
             }
-            if (clock.tick(TremorRuntime.TICK_SECONDS, entity.stage(), took, entity.mass(), waiting, quiet, after)) {
-                call(level, runtime, after, now);
+            double grown = tremor.core.behavior.Growth.callAfter(after, runtime.growth()); // grown, it calls sooner
+            if (clock.tick(TremorRuntime.TICK_SECONDS, entity.stage(), took, entity.mass(), waiting, quiet, grown)) {
+                call(level, runtime, grown, now);
             } else if ((int) (clock.seconds() / 10) > (int) (before / 10)) {
                 Tremor.LOGGER.info(String.format(Locale.ROOT, "Summon: tremor #%d's clock at %.0f s of %.0f",
-                        entity.instance(), clock.seconds(), after));
+                        entity.instance(), clock.seconds(), grown));
             } else if (before >= 5 && clock.seconds() == 0) {
                 Tremor.LOGGER.info(String.format(Locale.ROOT, "Summon: tremor #%d's clock starts again after %.0f s "
                         + "(%s)", entity.instance(), before, took ? "it took someone" : entity.stage().ordinal()
@@ -227,6 +228,17 @@ public final class Summons {
             Call alone = new Call(runtime, runtime, now);
             calls(level).add(alone);
         }
+    }
+
+    /**
+     * {@code runtime}'s tremor calls by ear ({@link Packs}): it stands, rumbles and its ring goes out a moment later, as
+     * at a call nobody answers; those it calls are the pack's to send.
+     */
+    static void callOut(ServerLevel level, TremorRuntime runtime) {
+        Vec3 at = runtime.entity().crawler().position();
+        level.playSound(null, at.x(), at.y(), at.z(), TremorSounds.RUMBLE.get(), SoundSource.HOSTILE, CALL_VOLUME, 0.5F);
+        runtime.entity().speedCap = 0;
+        calls(level).add(new Call(runtime, runtime, level.getGameTime()));
     }
 
     /**
@@ -348,7 +360,7 @@ public final class Summons {
      * A new natural tremor rises {@link #RISE_DISTANCE} blocks behind {@code player} (away from where they look, a
      * little to either side if there is no ground there). Null if there is no ground for one.
      */
-    private static TremorEntity rise(ServerLevel level, ServerPlayer player) {
+    static TremorEntity rise(ServerLevel level, ServerPlayer player) {
         double back = Math.toRadians(player.getYRot()) - Math.PI / 2; // Minecraft's yaw 0 looks along +z: behind is -z
         for (int attempt = 0; attempt < 7; attempt++) {
             double a = back + (attempt + 1) / 2 * (attempt % 2 == 0 ? 1 : -1) * Math.PI / 8;

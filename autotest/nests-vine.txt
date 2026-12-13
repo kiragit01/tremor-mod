@@ -1,0 +1,171 @@
+# Point 14 of briefs/nestdrag3.md (vine only from the nests): at the main nest of cave 1 of the lair of nests-hear.txt,
+# a stone dropped at the far side of the cave; the strand creeps there and lies (v1_*, watched from over the nest in
+# spectator, which the strands do not take); cut at the root with shears it gives one vine for every 3.5 blocks cut
+# off (v1_cut, v1_vine; v1_count: picked up, the hotbar's count; the report's "clear" counts them too). Then a stone
+# dropped there again at once (v2_*: it reaches only as far as it has grown back, some 0.3 blocks), a minute later
+# (v3_*: 3.5 blocks more) and four minutes later (v4_*: whole again). Every 20 ticks while it creeps. Last the lair
+# won at once (as in vine-scrape.txt) and shears used on its web's faces where 2.1.0 took vine off: nothing comes off
+# (w_*; the report's "clear" finds no vine).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nests-vine.txt -Ptremor_autotest_timeout=1700
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud off
+cmd gamemode creative
+hud off
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd gamerule sendCommandFeedback false
+log --- a stone at the far side of cave 1; the strand lies there; cut at the root with shears
+cmd tremor worldlair go nest 1
+wait 40
+cmd tremor worldlair go cave 1
+cmd execute at @s run summon item ~ ~2.5 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+cmd gamemode spectator
+cmd tremor worldlair go nest 1
+cmd tp @s ~ ~1.5 ~
+lookat 558.8 74 568.5
+every 20 v1_
+waitfor 400 worldlair: NEST LIE
+wait 20
+every 0 v1_
+screenshot v1_lie
+cmd gamemode survival
+cmd tremor worldlair go nest 1
+cmd item replace entity @s weapon.mainhand with minecraft:shears
+lookat 558.5 73.0 564.5
+wait 5
+press use
+wait 2
+release
+screenshot v1_cut
+wait 30
+screenshot v1_vine
+cmd gamemode creative
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 10
+hud on
+screenshot v1_count
+hud off
+cmd gamerule sendCommandFeedback true
+cmd clear @s tremor:lair_vine 0
+cmd gamerule sendCommandFeedback false
+log --- at once again: it reaches only as far as it has grown back
+cmd kill @e[type=item]
+wait 70
+cmd tremor worldlair go cave 1
+cmd execute at @s run summon item ~ ~2.5 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+cmd gamemode spectator
+cmd tremor worldlair go nest 1
+cmd tp @s ~ ~1.5 ~
+lookat 558.8 74 568.5
+every 20 v2_
+waitfor 400 worldlair: NEST LIE
+wait 20
+every 0 v2_
+screenshot v2_lie
+log --- a minute after the cut
+wait 1000
+cmd tremor worldlair go cave 1
+cmd execute at @s run summon item ~ ~2.5 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+cmd gamemode spectator
+cmd tremor worldlair go nest 1
+cmd tp @s ~ ~1.5 ~
+lookat 558.8 74 568.5
+every 20 v3_
+waitfor 400 worldlair: NEST LIE
+wait 20
+every 0 v3_
+screenshot v3_lie
+log --- four minutes after the cut
+wait 3600
+cmd tremor worldlair go cave 1
+cmd execute at @s run summon item ~ ~2.5 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+cmd gamemode spectator
+cmd tremor worldlair go nest 1
+cmd tp @s ~ ~1.5 ~
+lookat 558.8 74 568.5
+every 20 v4_
+waitfor 400 worldlair: NEST LIE
+wait 20
+every 0 v4_
+screenshot v4_lie
+log --- w: the lair won at once, shears on its web take nothing
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+config awakening.lethal false
+cmd clear @s
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 99
+waitfor 1200 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 5
+cmd tp @s 538.5 101 598.5
+wait 600
+cmd clear @s
+cmd tp @s 543.5 101 608.5
+wait 40
+cmd item replace entity @s weapon.mainhand with minecraft:shears
+lookat 544.5 99 609.5
+wait 2
+screenshot w_aim
+every 2 w_
+hold use 2
+wait 10
+every 0 -
+lookat 544.8 99 608.2
+hold use 2
+wait 5
+lookat 543.3 99 609.9
+hold use 2
+wait 5
+lookat 542.2 99 608.6
+hold use 2
+wait 5
+lookat 545.5 100 608.5
+hold use 2
+wait 20
+lookat 544.5 99 609.5
+screenshot w_after
+cmd gamerule sendCommandFeedback true
+cmd clear @s tremor:lair_vine 0
+cmd gamerule sendCommandFeedback false
+cmd gamemode spectator
+cmd tp @s 541.5 102.5 606.5 facing 544 98.5 609
+wait 40
+screenshot w_web
+cmd gamemode creative
+quit

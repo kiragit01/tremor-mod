@@ -1,0 +1,158 @@
+# proto/oilcopies (the owner, 2026-12-10: «надо пройтись по всем местам где тремор наезжает на мазут и закрыть их этим
+# красивым визуалом ... правило на любой вид мазута о том как он отображается на фейк блоках»): a tremor's hill over
+# each kind of the creature's oil that lies on open ground, on flat grass fields in the sky. Run it on the old build and
+# the new one: the same stills, before and after.
+# P: a pool (the stain a taking leaves), a hunting tremor held still at its edge, its hill half in the black (p_*).
+# L: the pool grown twice into a lair (crater, black middle, soaked and damp round it), the tremor held in its soaked
+#    edge (l_*).
+# S: a grown tremor's swallow (level 3): the band of oil round the edge, the hill crossing it after the player walks out
+#    (s_ a frame every 2 ticks at /tick rate 5).
+# R: the shards' ritual: the bog's stain round the held player's feet, the huge one rolling over it (r_ every 3 ticks).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=oilcopies-field.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+render 10
+waitchunks
+cmd gamerule sendCommandFeedback true
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd weather clear
+config ambush.enabled false
+config spawn.baseChance 0
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor lair clear
+cmd tremor belly clear
+cmd execute in minecraft:overworld run tp @s 300.5 210 -899.5 0 10
+wait 100
+waitchunks
+cmd fill 256 186 -944 344 199 -856 minecraft:stone
+cmd fill 256 200 -944 344 200 -856 minecraft:grass_block
+cmd fill 256 201 -944 344 215 -856 minecraft:air
+cmd kill @e[type=!player,distance=..150]
+hud off
+
+log --- P: a pool, a hill held at its edge
+cmd tp @s 300.5 201 -910.5
+cmd tremor lair make 11
+wait 80
+cmd tp @s 300.5 211 -922.5 facing 300.5 200 -910.5
+wait 20
+screenshot p_pool
+cmd tremor spawn 303 201 -910
+cmd tremor ai off
+cmd tremor anger 100
+cmd tremor stage hunting
+wait 80
+cmd tremor info
+screenshot p_hill_a
+cmd tp @s 309.5 205 -916.5 facing 302.5 201 -910.5
+wait 10
+screenshot p_hill_b
+tint on
+screenshot p_hill_b_tint
+tint off
+cmd tp @s 296.5 204 -904.5 facing 302.5 201 -910.5
+wait 10
+screenshot p_hill_c
+cmd tremor despawn all
+wait 60
+
+log --- L: the pool grown into a lair, a hill held in its soaked edge
+cmd tp @s 300.5 201 -910.5
+cmd tremor lair grow
+wait 60
+cmd tremor lair grow
+wait 300
+cmd tremor despawn all
+cmd tp @s 300.5 222 -932.5 facing 300.5 200 -910.5
+wait 20
+screenshot l_lair
+cmd tremor lair list
+cmd tremor spawn 309 201 -910
+cmd tremor ai off
+cmd tremor anger 100
+cmd tremor stage hunting
+wait 80
+cmd tremor info
+screenshot l_hill_a
+cmd tp @s 316.5 206 -918.5 facing 309.5 201 -910.5
+wait 10
+screenshot l_hill_b
+tint on
+screenshot l_hill_b_tint
+tint off
+cmd tp @s 304.5 205 -904.5 facing 309.5 201 -910.5
+wait 10
+screenshot l_hill_c
+cmd tremor despawn all
+cmd tremor lair clear
+wait 60
+
+log --- S: a grown tremor's swallow, the hill crossing its band
+cmd execute in minecraft:overworld run tp @s 4150.5 240 4150.5
+wait 20
+waitchunks
+cmd fill 4095 226 4095 4205 245 4150 minecraft:air
+cmd fill 4095 226 4151 4205 245 4205 minecraft:air
+cmd fill 4100 226 4100 4200 230 4150 minecraft:grass_block
+cmd fill 4100 226 4151 4200 230 4200 minecraft:grass_block
+cmd kill @e[type=!player,distance=..150]
+cmd setblock 4150 222 4120 minecraft:repeating_command_block{Command:"execute if entity @e[tag=tremor_devoured,type=!minecraft:player] run say devoured",auto:1b}
+cmd gamemode survival
+cmd tremor growth @s set 3
+cmd tp @s 4150.5 231 4150.5 0 32
+cmd summon minecraft:cow 4150.5 231 4156.5 {NoAI:1b}
+cmd summon minecraft:sheep 4151.5 231 4155.5 {NoAI:1b}
+cmd summon minecraft:sheep 4145.5 231 4155.5 {NoAI:1b}
+cmd summon minecraft:cow 4155.5 231 4153.5 {NoAI:1b}
+cmd summon minecraft:sheep 4146.5 231 4151.5 {NoAI:1b}
+view back 10
+cmd tremor spawn 4150 230 4169
+wait 40
+cmd tremor stage hunting
+hold forward 10
+hold back 10
+cmd tp @s 4150.5 231 4150.5 0 32
+cmd tick rate 5
+waitfor 600 devoured
+every 2 s_
+wait 16
+hold back 40
+wait 40
+every 0 -
+cmd tick rate 20
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd kill @e[type=!player,distance=..150]
+cmd setblock 4150 222 4120 minecraft:air
+cmd tremor growth @s days
+view first
+wait 40
+
+log --- R: the ritual's bog, the huge one rolling over its stain
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 500.5 130 500.5 0 18
+wait 100
+waitchunks
+cmd fill 440 90 440 560 99 560 minecraft:stone
+cmd fill 440 100 440 560 100 560 minecraft:grass_block
+cmd fill 440 101 440 560 140 560 minecraft:air
+cmd kill @e[type=!player,distance=..120]
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tp @s 500.5 101 500.5 0 30
+wait 40
+cmd tremor ritual
+wait 80
+screenshot r_stain
+waitfor 900 ritual: TAKING
+every 3 r_
+wait 100
+every 0 -
+cmd tremor despawn all
+cmd gamemode creative
+quit

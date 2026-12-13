@@ -19,7 +19,7 @@ import tremor.network.TremorRitualPayload;
 import tremor.sound.TremorSounds;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -54,9 +54,15 @@ import java.util.UUID;
  *   risen as natural ones, leave once no player is near.</li>
  * </ol>
  * Every phase has its limit ({@link RitualRules}): what does not gather in time is hurried, and where no huge one can
- * come (no ground for any to rise from, or none finds its way) the oil that holds the player takes them itself. One
- * ritual per level; nothing of it is saved. A player who dies, leaves the level or logs out ends it: the multitude is
- * let go as it is. Server thread only; registered by {@link Tremor}.
+ * come (no ground for any to rise from, or none finds its way) the oil that holds the player takes them itself.
+ * <p>
+ * Any number of rituals at once, one a player, near each other or far apart (the owner, 2026-12-10: «обряд может
+ * сделать любой игрок параллельно чуть неподалеку даже»): each its own shards, multitude, huge one and way into the
+ * trial. A shard counts toward the giving of whoever threw it, wherever it lands: another player's shards near never
+ * join it, and theirs near a running ritual start their own. A tremor that is another's (of another ritual's
+ * multitude, in another player's frenzy) is never held, stopped or taken into this one. Nothing of it is saved. A
+ * player who dies, leaves the level or logs out ends theirs: the multitude is let go as it is. Server thread only;
+ * registered by {@link Tremor}.
  */
 public final class Ritual {
     /** Game ticks between two looks at where each of the multitude goes and which of them meet. */
@@ -80,6 +86,7 @@ public final class Ritual {
 
     private static final class State {
         final UUID player;
+        final ServerLevel level;
         final long started;
         final List<RitualRules.Riser> risers;
         /** The multitude as it is now: those that are still hills of their own. */
@@ -106,6 +113,7 @@ public final class Ritual {
 
         State(ServerPlayer player, net.minecraft.world.phys.Vec3 focus, long now, Random random) {
             this.player = player.getUUID();
+            this.level = player.serverLevel();
             this.started = now;
             this.phaseSince = now;
             this.risers = RitualRules.multitude(random);
@@ -119,8 +127,8 @@ public final class Ritual {
         }
     }
 
-    private static final Map<ServerLevel, State> RITUALS = new HashMap<>();
-    private static final Map<ServerLevel, List<RitualRules.Take>> TAKES = new HashMap<>();
+    /** The rituals running, by their player. */
+    private static final Map<UUID, State> RITUALS = new LinkedHashMap<>();
 
     private Ritual() {
     }
@@ -132,38 +140,59 @@ public final class Ritual {
      * signs of its own ({@link #answer}), and the wait of {@link RitualRules#ANSWER_TICKS} starts over. Only when that
      * long has passed with no further shard does what was given take effect ({@link #onLevelTick}): the ritual for
      * {@link RitualRules#CALL_SHARDS} or more, the frenzy of a thrown shard for fewer. A stack counts each of its
-     * shards and waits the same.
+     * shards and waits the same. Each thrower's giving is their own ({@link Waiting}).
      */
     static void shardTaken(ServerLevel level, ItemEntity shard, ServerPlayer player) {
         long now = level.getGameTime();
-        List<RitualRules.Take> takes = TAKES.computeIfAbsent(level, l -> new ArrayList<>());
+        UUID id = player.getUUID();
         int count = shard.getItem().getCount();
-        takes.add(new RitualRules.Take(shard.getX(), shard.getZ(), count));
-        int gathered = RitualRules.gathered(takes, shard.getX(), shard.getZ());
-        Tremor.LOGGER.info("Ritual: the ground took {} shard(s), {} given together so far", count, gathered);
-        State running = RITUALS.get(level);
+        State running = RITUALS.get(id);
         if (running != null) {
-            takes.clear();
-            running.shards += count; // the ground has its multitude coming already, and counts what it is given
-            Tremor.LOGGER.info("Ritual: {} shard(s) given in all", running.shards);
+            running.shards += count; // their multitude is coming already, and the ground counts what they give
+            Tremor.LOGGER.info("Ritual: the ground took {} shard(s) of {}, {} given in all", count,
+                    player.getGameProfile().getName(), running.shards);
             return;
         }
+        Waiting before = WAITING.get(id);
+        List<RitualRules.Take> takes = before == null ? new ArrayList<>() : before.takes();
+        takes.add(new RitualRules.Take(shard.getX(), shard.getZ(), count));
+        int gathered = RitualRules.gathered(takes, shard.getX(), shard.getZ());
+        Tremor.LOGGER.info("Ritual: the ground took {} shard(s) of {}, {} given together so far", count,
+                player.getGameProfile().getName(), gathered);
         answer(level, shard, gathered);
-        Waiting before = WAITING.get(level);
         List<TremorRuntime> held = before == null ? new ArrayList<>() : before.held();
         for (TremorRuntime runtime : TremorManager.runtimes(level)) {
             TremorEntity entity = runtime.entity();
-            if (entity != null && entity.aiEnabled() && Joining.free(runtime)
+            if (entity != null && (entity.aiEnabled() || waitingHolds(runtime)) && !held.contains(runtime)
+                    && Joining.free(runtime) && !othersOwn(level, entity, id)
                     && TremorManager.horizontal(entity, shard.getX(), shard.getZ()) <= NEAR) {
                 // Whatever is near stops where it is, its brain off, while the ground waits: let go it could hunt on
-                // to the player and swallow them before what they gave has had its answer.
+                // to the player and swallow them before what they gave has had its answer. One another giving near
+                // holds already is held by this one too, and goes on only once neither waits.
                 runtime.setAi(false);
                 runtime.stop();
                 held.add(runtime);
             }
         }
-        WAITING.put(level, new Waiting(player.getUUID(), now + RitualRules.ANSWER_TICKS, shard.getX(), shard.getZ(),
-                held));
+        WAITING.put(id, new Waiting(level, now + RitualRules.ANSWER_TICKS, shard.getX(), shard.getZ(), held, takes));
+    }
+
+    /** Whether a giving still waiting holds {@code runtime} still. */
+    private static boolean waitingHolds(TremorRuntime runtime) {
+        for (Waiting waiting : WAITING.values()) {
+            if (waiting.held().contains(runtime)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether {@code entity} is another's now, never held, stopped or taken in for {@code player}'s giving or ritual:
+     * one of a ritual's multitude, or in the frenzy of another player.
+     */
+    private static boolean othersOwn(ServerLevel level, TremorEntity entity, UUID player) {
+        return holds(entity) || entity.frenzy() && !player.equals(Frenzy.playerOf(level, entity));
     }
 
     /**
@@ -181,16 +210,18 @@ public final class Ritual {
     }
 
     /**
-     * Shards given and not answered yet: whose they are, when the answer comes, where the latest went under, and the
-     * tremors near held still meanwhile.
+     * Shards one player gave and not answered yet: in which level, when the answer comes, where the latest went under,
+     * the tremors near held still meanwhile, and every shard of this giving.
      */
-    private record Waiting(UUID player, long due, double x, double z, List<TremorRuntime> held) {
+    private record Waiting(ServerLevel level, long due, double x, double z, List<TremorRuntime> held,
+                           List<RitualRules.Take> takes) {
     }
 
-    private static final Map<ServerLevel, Waiting> WAITING = new HashMap<>();
+    /** The givings waiting for their answer, by their thrower. */
+    private static final Map<UUID, Waiting> WAITING = new LinkedHashMap<>();
 
     /**
-     * Starts the ritual for {@code player} (also {@code /tremor ritual}); false if one runs in the level already. With
+     * Starts the ritual for {@code player} (also {@code /tremor ritual}); false if theirs runs already. With
      * a {@code focus} (a film's {@code /tremor ritual at}), they close on that place and the huge one rolls over it
      * instead of the player, who is not held and is taken all the same once it is covered: a camera can watch from
      * aside.
@@ -202,20 +233,20 @@ public final class Ritual {
     /** {@link #start(ServerPlayer, net.minecraft.world.phys.Vec3)} for {@code shards} given (a rift from 16 on). */
     public static boolean start(ServerPlayer player, net.minecraft.world.phys.Vec3 focus, int shards) {
         ServerLevel level = player.serverLevel();
-        if (RITUALS.containsKey(level) || tremor.TremorSwitch.off(level) || tremor.TremorSwitch.peaceful(level)
-                || tremor.depth.TrialRules.busy(player)) {
+        if (RITUALS.containsKey(player.getUUID()) || tremor.TremorSwitch.off(level)
+                || tremor.TremorSwitch.peaceful(level) || tremor.depth.TrialRules.busy(player)) {
             return false;
         }
         State state = new State(player, focus, level.getGameTime(), new Random(level.getRandom().nextLong()));
         state.shards = shards;
-        RITUALS.put(level, state);
+        RITUALS.put(state.player, state);
         // From this moment the player is held, wherever they are: the oil wells up under their feet.
         state.bog = focus == null ? Bog.open(player) : Bog.show(level, focus);
-        Frenzy.calm(level);
+        Frenzy.calm(player); // their own frenzy; another player's goes on
         net.minecraft.world.phys.Vec3 p = state.at(player);
         for (TremorRuntime runtime : TremorManager.runtimes(level)) {
             if (runtime.entity() != null && TremorManager.horizontal(runtime.entity(), p.x, p.z)
-                    <= NEAR && Joining.free(runtime)) {
+                    <= NEAR && Joining.free(runtime) && !othersOwn(level, runtime.entity(), state.player)) {
                 runtime.stop(); // the stillness: nothing moves
             }
         }
@@ -229,20 +260,25 @@ public final class Ritual {
         return true;
     }
 
-    /** {@code /tremor ritual stop}, or peaceful ({@code why}): ends the ritual of the level, the multitude let go. */
-    public static boolean stop(ServerLevel level, String why) {
-        State state = RITUALS.get(level);
-        if (state == null) {
-            return false;
+    /**
+     * {@code /tremor ritual stop}, or peaceful ({@code why}): ends every ritual of the level, the multitudes let go.
+     * Returns how many.
+     */
+    public static int stop(ServerLevel level, String why) {
+        int stopped = 0;
+        for (State state : List.copyOf(RITUALS.values())) {
+            if (state.level == level) {
+                end(level, state, why);
+                stopped++;
+            }
         }
-        end(level, state, why);
-        return true;
+        return stopped;
     }
 
     /** Whether a ritual is running for {@code player}: its taking is the ritual's, nothing else may take them. */
     public static boolean calls(ServerPlayer player) {
-        State state = RITUALS.get(player.serverLevel());
-        return state != null && state.player.equals(player.getUUID());
+        State state = RITUALS.get(player.getUUID());
+        return state != null && state.level == player.serverLevel();
     }
 
     /** Whether {@code entity} is one of a ritual's multitude: it strikes nobody ({@link TremorMind}). */
@@ -270,18 +306,21 @@ public final class Ritual {
             return;
         }
         long now = level.getGameTime();
-        Waiting waiting = WAITING.get(level);
-        if (waiting != null && now >= waiting.due()) {
-            WAITING.remove(level);
+        for (Map.Entry<UUID, Waiting> entry : List.copyOf(WAITING.entrySet())) {
+            Waiting waiting = entry.getValue();
+            if (waiting.level() != level || now < waiting.due()) {
+                continue;
+            }
+            WAITING.remove(entry.getKey());
             for (TremorRuntime held : waiting.held()) {
-                if (held.entity() != null) {
+                // Not one another giving still holds, nor one another's ritual has taken in meanwhile.
+                if (held.entity() != null && !waitingHolds(held) && !holds(held.entity())) {
                     held.setAi(true);
                 }
             }
-            List<RitualRules.Take> takes = TAKES.remove(level);
-            int gathered = takes == null ? 0 : RitualRules.gathered(takes, waiting.x(), waiting.z());
-            ServerPlayer thrower = level.getServer().getPlayerList().getPlayer(waiting.player());
-            if (thrower != null && !RITUALS.containsKey(level)) {
+            int gathered = RitualRules.gathered(waiting.takes(), waiting.x(), waiting.z());
+            ServerPlayer thrower = level.getServer().getPlayerList().getPlayer(entry.getKey());
+            if (thrower != null && !RITUALS.containsKey(entry.getKey())) {
                 if (gathered >= RitualRules.CALL_SHARDS) {
                     start(thrower, null, gathered);
                 } else {
@@ -289,10 +328,15 @@ public final class Ritual {
                 }
             }
         }
-        State state = RITUALS.get(level);
-        if (state == null) {
-            return;
+        for (State state : List.copyOf(RITUALS.values())) {
+            if (state.level == level && RITUALS.get(state.player) == state) {
+                tick(level, state, now);
+            }
         }
+    }
+
+    /** One tick of one ritual. */
+    private static void tick(ServerLevel level, State state, long now) {
         ServerPlayer player = level.getServer().getPlayerList().getPlayer(state.player);
         boolean there = player != null && player.isAlive() && player.level() == level;
         if (there && state.focus == null) {
@@ -316,7 +360,7 @@ public final class Ritual {
             return;
         }
         state.members.removeIf(m -> m.entity() == null || m.entity().leaving() || m.entity().absorbed()
-                || !TremorManager.runtimes(level).contains(m));
+                || !TremorManager.runs(level, m));
         flow(state, now);
         switch (state.phase) {
             case HELD -> {
@@ -339,7 +383,7 @@ public final class Ritual {
         state.phaseSince = now;
         for (TremorRuntime runtime : TremorManager.runtimes(level)) {
             if (runtime.entity() != null && TremorManager.horizontal(runtime.entity(), p.x, p.z)
-                    <= NEAR && Joining.free(runtime)) {
+                    <= NEAR && Joining.free(runtime) && !othersOwn(level, runtime.entity(), state.player)) {
                 enlist(state, runtime);
             }
         }
@@ -779,7 +823,7 @@ public final class Ritual {
 
     /** {@link #end}; {@code gone}: its player left, the multitude goes down at once instead of wandering on. */
     private static void end(ServerLevel level, State state, String why, boolean gone) {
-        RITUALS.remove(level);
+        RITUALS.remove(state.player);
         for (Pour pour : state.pours) {
             if (pour.giver().entity() != null) {
                 TremorManager.despawn(pour.giver());
@@ -816,9 +860,28 @@ public final class Ritual {
         tremor.command.ScriptStatus.bar(player, text);
     }
 
+    /**
+     * The server stops, before the level is saved (a quit in single player): every ritual ends as when its player is
+     * gone, its multitude going down, and every giving still waiting lets go of what it holds. Nothing of a ritual
+     * outlives the server, but what it held was saved held: each of the multitude with its brain off and at the
+     * ritual's rush, and stood where the save found it for good once the world was opened again (ritual-relog-*.txt).
+     */
+    public static void onServerStopping(net.minecraftforge.event.server.ServerStoppingEvent event) {
+        for (Waiting waiting : WAITING.values()) {
+            for (TremorRuntime held : waiting.held()) {
+                if (held.entity() != null) {
+                    held.setAi(true);
+                }
+            }
+        }
+        WAITING.clear();
+        for (State state : List.copyOf(RITUALS.values())) {
+            end(state.level, state, "the server stops", true);
+        }
+    }
+
     public static void onServerStopped(net.minecraftforge.event.server.ServerStoppedEvent event) {
         RITUALS.clear();
-        TAKES.clear();
         WAITING.clear();
     }
 }

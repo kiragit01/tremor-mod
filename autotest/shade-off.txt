@@ -1,0 +1,46 @@
+# The owner's case (2026-12-12, «твари у меня стали без каких либо теней»): the pack on from the start, a still hill made
+# under it beside a real pillar of dirt, the pack switched off: its copies must be as dark as the pillar's; then a fresh hill.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=shade-off.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 1500.5 215.0 1500.5
+wait 40
+waitchunks
+cmd fill 1460 190 1460 1540 196 1540 minecraft:dirt
+cmd fill 1460 197 1460 1540 197 1540 minecraft:grass_block
+cmd fill 1460 198 1460 1540 225 1540 minecraft:air
+cmd fill 1503 198 1494 1503 200 1494 minecraft:dirt
+config ambush.enabled false
+cmd gamemode survival
+cmd effect give @s minecraft:resistance 600 4 true
+cmd tremor growth @s set 4
+cmd tp @s 1511.5 199 1500.5 90 8
+hud off
+cmd tremor spawn 1497 197 1500
+cmd tremor ai off
+cmd tremor stage alert
+cmd tremor hold on
+wait 100
+screenshot S1_pack_on
+probe shaders-off
+wait 40
+screenshot S2_off_made_under_pack
+cmd tremor despawn all
+wait 20
+cmd tremor spawn 1497 197 1500
+cmd tremor ai off
+cmd tremor stage alert
+cmd tremor hold on
+wait 100
+screenshot S3_fresh_off
+cmd tremor despawn all
+cmd tremor growth @s days
+config ambush.enabled true
+quit

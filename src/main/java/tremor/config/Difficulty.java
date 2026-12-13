@@ -98,7 +98,7 @@ public enum Difficulty {
         return Math.min(1, configured * spawns);
     }
 
-    /** The most tremors a dimension holds, from what {@code spawn.maxEntities} says; at least one. */
+    /** The most tremors a dimension holds, from what {@code spawn.tremorsAtOnce} says; at least one. */
     public int maxTremors(int configured) {
         return Math.max(1, configured + moreTremors);
     }

@@ -14,6 +14,8 @@ import tremor.core.math.Vec3;
  * + hill · exp(-|p - focus|²/σ²)             the hill under the swallowed player, standing level from their
  * + lift                                     feet: ground under them (the low side of a step, the floor under
  *                                            shallow water) rises the more, up to LIFT blocks (#lift)
+ * + Σ the same for each of the others        the hills of other players' Awakenings near ({@link Hill}), each at
+ *                                            its own focus
  * + Σ Ripple.height(ring, |p - origin|, age)  a ring per step
  * </pre>
  * Distances to the hill and to the rings are measured in 3D: on a floor that is the distance along the ground, and in
@@ -21,9 +23,9 @@ import tremor.core.math.Vec3;
  * moving along its own normal. Every term is already scaled for the moment of the frame (phase progress, strength of
  * the step, release after the end). Pure math, immutable, allocation-free per query.
  * <p>
- * As a {@link GroundField} it is scanned as the zone plus the reach of the step rings around its centre, and
- * nothing of it follows anybody; the rings show in full wherever they run; a hill that rises or settles
- * ({@code hillSpeed}) shakes dust off its flanks.
+ * As a {@link GroundField} it is scanned as the zone plus the reach of the step rings around its centre (the others'
+ * hills show where they rise within it), and nothing of it follows anybody; the rings show in full wherever they
+ * run; its own hill that rises or settles ({@code hillSpeed}) shakes dust off its flanks.
  */
 public final class AwakeningField implements GroundField {
     /**
@@ -46,6 +48,17 @@ public final class AwakeningField implements GroundField {
         }
     }
 
+    /**
+     * The hill of another player's Awakening, drawn with this zone's ground (several players taken near each other):
+     * where it rises and its peak this frame, shaped as this one's.
+     */
+    public record Hill(Vec3 focus, double peak) {
+        public Hill {
+            Objects.requireNonNull(focus, "focus");
+            requireNonNegative("peak", peak);
+        }
+    }
+
     private final AwakeningParams params;
     private final Vec3 center;
     private final double radius;
@@ -57,6 +70,8 @@ public final class AwakeningField implements GroundField {
     private final List<Heave> heaves;
     /** Beyond this squared distance from the focus the hill is below a thousandth of its peak and is left out. */
     private final double hillCutSq;
+    /** The hills of other players' Awakenings near. */
+    private final List<Hill> others;
     private final List<Ring> rings;
     private final double[] ringX, ringY, ringZ;
     /** Squared radius of each ring's front: nothing moves at or beyond it. */
@@ -100,6 +115,14 @@ public final class AwakeningField implements GroundField {
      */
     public AwakeningField(AwakeningParams params, Vec3 center, double radius, double breath, double peakBreath,
                           Vec3 focus, double hill, double hillSpeed, List<Ring> rings, Swells swells) {
+        this(params, center, radius, breath, peakBreath, focus, hill, hillSpeed, rings, swells, List.of());
+    }
+
+    /** The same, with the hills of {@code others}' Awakenings near. */
+    public AwakeningField(AwakeningParams params, Vec3 center, double radius, double breath, double peakBreath,
+                          Vec3 focus, double hill, double hillSpeed, List<Ring> rings, Swells swells,
+                          List<Hill> others) {
+        this.others = List.copyOf(others);
         this.swells = Objects.requireNonNull(swells, "swells");
         this.params = Objects.requireNonNull(params, "params");
         this.center = Objects.requireNonNull(center, "center");
@@ -125,7 +148,10 @@ public final class AwakeningField implements GroundField {
         ringZ = new double[n];
         frontSq = new double[n];
         tailSq = new double[n];
-        double max = breath + hill + (hill > 0 ? LIFT * share() : 0);
+        double max = breath + hill + (hill > 0 ? LIFT * share(hill) : 0);
+        for (Hill other : this.others) {
+            max += other.peak() + (other.peak() > 0 ? LIFT * share(other.peak()) : 0);
+        }
         for (int i = 0; i < n; i++) {
             Ring ring = this.rings.get(i);
             RippleParams p = ring.params();
@@ -168,26 +194,36 @@ public final class AwakeningField implements GroundField {
         return h;
     }
 
-    /** The hill's own part of {@link #at}: 0 away from it, or if there is none. */
+    /** The hills' own part of {@link #at} (this one's and the others'): 0 away from them, or if there are none. */
     public double hill(double x, double y, double z) {
-        if (!(hill > 0)) {
+        double h = hill(focus, hill, x, y, z);
+        for (int i = 0, n = others.size(); i < n; i++) {
+            Hill other = others.get(i);
+            h += hill(other.focus(), other.peak(), x, y, z);
+        }
+        return h;
+    }
+
+    /** A hill of {@code peak} rising at {@code focus}, standing level from the feet there ({@link #lift}). */
+    private double hill(Vec3 focus, double peak, double x, double y, double z) {
+        if (!(peak > 0)) {
             return 0;
         }
         double dx = x - focus.x(), dz = z - focus.z(), dh2 = dx * dx + dz * dz;
         double under = focus.y() - (y + 0.5);
-        double dy = levelled(under, y);
+        double dy = levelled(focus, under, y);
         double d2 = dh2 + dy * dy;
-        return d2 < hillCutSq ? AwakeningShape.hill(hill, params.hillSigma(), d2) + lift(under, dh2, share()) : 0;
+        return d2 < hillCutSq ? AwakeningShape.hill(peak, params.hillSigma(), d2) + lift(under, dh2, share(peak)) : 0;
     }
 
     /**
-     * How far up or down from the feet a voxel counts for the hill: one over them as far as it is; one up to
-     * {@link #LIFT} blocks under them as if level with them ({@link #lift}); one deeper by what it lies deeper than
-     * that. Depth used not to count at all under the feet: on the edge of a cliff twenty blocks high the whole face
+     * How far up or down from the feet at {@code focus} a voxel counts for its hill: one over them as far as it is; one
+     * up to {@link #LIFT} blocks under them as if level with them ({@link #lift}); one deeper by what it lies deeper
+     * than that. Depth used not to count at all under the feet: on the edge of a cliff twenty blocks high the whole face
      * under the player was pushed out some six blocks, a buttress as tall as the cliff, and the ground at its foot
      * rose five (the review).
      */
-    private double levelled(double under, double y) {
+    private static double levelled(Vec3 focus, double under, double y) {
         return under > LIFT ? -(0.5 + under - LIFT) : under > 0 ? -0.5 : y - focus.y();
     }
 
@@ -206,12 +242,12 @@ public final class AwakeningField implements GroundField {
         return Math.min(under, LIFT) * share * Math.exp(-(dh2 + deeper * deeper) / (sigma * sigma));
     }
 
-    /** How far the hill has risen, 0..1 of its full height. */
-    private double share() {
-        return params.hillHeight() > 0 ? Math.min(1, hill / params.hillHeight()) : 1;
+    /** How far a hill of {@code peak} has risen, 0..1 of its full height. */
+    private double share(double peak) {
+        return params.hillHeight() > 0 ? Math.min(1, peak / params.hillHeight()) : 1;
     }
 
-    /** Upper bound of {@code |at(p)|} anywhere: the breath, the hill and every running ring at full height. */
+    /** Upper bound of {@code |at(p)|} anywhere: the breath, the hills and every running ring at full height. */
     @Override
     public double maxHeight() {
         return maxHeight;
@@ -270,7 +306,7 @@ public final class AwakeningField implements GroundField {
     public double swellAhead(double x, double y, double z) {
         double dx = x - focus.x(), dz = z - focus.z(), dh2 = dx * dx + dz * dz;
         double under = focus.y() - (y + 0.5);
-        double dy = levelled(under, y);
+        double dy = levelled(focus, under, y);
         return peakBreath(x, y, z) + AwakeningShape.hill(params.hillHeight(), params.hillSigma(), dh2 + dy * dy)
                 + lift(under, dh2, 1);
     }

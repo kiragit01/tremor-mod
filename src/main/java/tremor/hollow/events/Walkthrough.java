@@ -14,9 +14,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import tremor.Tremor;
+import tremor.core.lair.NestDrag;
 import tremor.hollow.parts.HollowPart;
 import tremor.hollow.parts.HollowParts;
-import tremor.hollow.parts.PartRules;
 
 /**
  * Test only ({@code /tremor hollow events walkthrough <way>}): walks a player along one of the level's ways from its
@@ -67,6 +67,10 @@ final class Walkthrough {
         Tremor.LOGGER.info("Hollow walkthrough: way {} of {} steps, {} events on it, its heart at {}", w, path.size(),
                 on.size(), Placed.text(heart));
         return "Walking way " + w + " (" + path.size() + " steps, " + on.size() + " events)";
+    }
+
+    static boolean walking(ServerPlayer player) {
+        return WALKING.containsKey(player.getUUID());
     }
 
     /** One tick of {@code player}'s walk, if any. */
@@ -147,10 +151,27 @@ final class Walkthrough {
     private void plan(ServerLevel level, ServerPlayer player, Placed event) {
         for (HollowPart part : event.parts) {
             if (part.kind() == HollowPart.BUD && part.isPickable()) {
-                for (int k = 0; k < PartRules.BURST_HITS; k++) {
+                // As many as the hand's blows a stroke apart take (its swing as far back as it comes in that time), one more.
+                double charge = Math.min(1, (STROKE_TICKS + 0.5) / player.getCurrentItemAttackStrengthDelay());
+                int blows = 1 + NestDrag.blows(NestDrag.blow(tremor.item.Blows.full(player, player.getMainHandItem(),
+                        part.life(), part.hand(), 0), 0, charge, false), part.life());
+                for (int k = 0; k < blows; k++) {
                     doing.add(() -> {
-                        face(player, part.getBoundingBox().getCenter());
-                        part.skipAttackInteraction(player); // as the player's own stroke: HollowPart's door for it
+                        if (part.isPickable()) {
+                            face(player, part.getBoundingBox().getCenter());
+                            part.skipAttackInteraction(player); // as the player's own stroke: HollowPart's door for it
+                        }
+                    });
+                }
+            } else if (part.kind() == HollowPart.TENTACLE && event instanceof Tentacles thicket && thicket.toCut(part)) {
+                // The fewest that open a gap, each torn at its middle as the hand strikes it (twice the full blows: a
+                // swing not come back takes less).
+                for (int k = 0; k < 2 * TentacleRules.blows(1); k++) {
+                    doing.add(() -> {
+                        if (!part.gone()) {
+                            face(player, thicket.at(part, 0.5));
+                            part.cut(player, 0.5);
+                        }
                     });
                 }
             } else if (part.kind() == HollowPart.HOLD) {
@@ -168,6 +189,9 @@ final class Walkthrough {
         if (!doing.isEmpty()) {
             doing.add(() -> {
             }); // a beat to see it
+        }
+        if (event instanceof Tentacles thicket) {
+            doing.add(() -> note("its tentacles " + (thicket.opened() ? "cut open" : "still shut")));
         }
         note(event.kind.id() + " met at step " + stepOf(event) + (doing.isEmpty() ? " (nothing to do)" : ""));
     }
@@ -201,7 +225,8 @@ final class Walkthrough {
         }
         AABB box = new AABB(cell).expandTowards(0, 1, 0).deflate(0.2, 0, 0.2);
         for (HollowPart part : level.getEntitiesOfClass(HollowPart.class, box.inflate(0.5))) {
-            if (part.canBeCollidedWith() && part.getBoundingBox().intersects(box)) {
+            // Tentacles are passed through the gap cut, not along the way's middle: whether it opened is noted at them.
+            if (part.canBeCollidedWith() && part.kind() != HollowPart.TENTACLE && part.getBoundingBox().intersects(box)) {
                 return "a part of kind " + part.kind();
             }
         }

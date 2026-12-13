@@ -69,7 +69,15 @@ import java.util.Locale;
  *   Horses (also donkeys, mules, llamas, camels) fire no fall event at all ({@code AbstractHorse.causeFallDamage}
  *   hurts the riders directly), so their {@code hit_ground} after a drop longer than their safe fall distance is the
  *   fall;</li>
- *   <li>a heard explosion adds {@code explosionAngerBonus} anger on top.</li>
+ *   <li>a heard explosion adds {@code explosionAngerBonus} anger on top;</li>
+ *   <li>a goat horn blown ({@code instrument_play}) goes into the ground under whoever blows it; a bell rung
+ *   ({@link LoudnessTable#BELL}: vanilla posts only a {@code block_change} at it), a note block's note and each second
+ *   of a jukebox's disc ({@code jukebox_play}) go into what they stand on, whoever sounds them; a disc played to its end
+ *   lets a tremor that came to it break the jukebox ({@link tremor.entity.Jukeboxes}); a block that sounds by itself
+ *   (a redstone clock: its sound comes with nobody, and no player or villager is near) is broken by a tremor that
+ *   reached nobody at it through its whole peak ({@link tremor.entity.Clocks});</li>
+ *   <li>a lightning strike ({@code lightning_strike}) goes into the ground it hits, as a blast; every tremor within its
+ *   hearing's reach hears it, and for a moment no step near it is heard ({@link Thunder}).</li>
  * </ul>
  * Footing ({@link Contact}): steps, landings and falls go into the ground under the source entity (a fall: under the
  * vehicle it rides; on leaves, {@code #tremor:rustling}, they rustle, louder than on stone, and the leaves they
@@ -86,6 +94,8 @@ public final class VibrationListener {
     private static final double SAFE_FALL_DISTANCE = 3;
     /** The game event of a step ({@link #walkingStepLoudness}). */
     private static final ResourceLocation STEP = new ResourceLocation("step");
+    /** A bell rung ({@link LoudnessTable#BELL}). */
+    private static final ResourceLocation BELL = new ResourceLocation(LoudnessTable.BELL);
 
     private static List<? extends String> parsedFrom;
     private static Object2DoubleOpenHashMap<ResourceLocation> loudness = new Object2DoubleOpenHashMap<>();
@@ -113,8 +123,18 @@ public final class VibrationListener {
         }
         GameEvent type = event.getVanillaEvent();
         net.minecraft.world.phys.Vec3 pos = event.getEventPosition();
+        if (type == GameEvent.JUKEBOX_STOP_PLAY) {
+            tremor.entity.Jukeboxes.stopped(level, net.minecraft.core.BlockPos.containing(pos), runtimes);
+            return;
+        }
+        // A bell rung: the game says only that its block changed (as for a cake bitten or a candle lit).
+        boolean bell = type == GameEvent.BLOCK_CHANGE && level.getBlockState(
+                net.minecraft.core.BlockPos.containing(pos)).getBlock() instanceof net.minecraft.world.level.block.BellBlock;
+        // Into what it stands on whoever sounds it (a note block played by hand, a bell rung by hand), not under them.
+        boolean sounding = bell || type == GameEvent.NOTE_BLOCK_PLAY || type == GameEvent.JUKEBOX_PLAY;
         boolean step = type == GameEvent.STEP;
         boolean landing = type == GameEvent.HIT_GROUND;
+        boolean lightning = type == GameEvent.LIGHTNING_STRIKE;
         if (cause instanceof ItemEntity item) {
             if (landing) {
                 itemLanded(level, runtimes, item, pos);
@@ -137,18 +157,29 @@ public final class VibrationListener {
             }
             drop = String.format(Locale.ROOT, "%.1f blocks", cause.fallDistance);
         }
-        ResourceLocation id = key(event.getVanillaEvent());
+        ResourceLocation id = bell ? BELL : key(event.getVanillaEvent());
         double base = id == null ? 0 : table().getDouble(id);
+        if (lightning && base > 0) {
+            Thunder.struck(level, pos.x, pos.z); // its thunder drowns the steps near it for a moment
+        }
         if (!(base > 0) || !wanted(level, runtimes, pos)) {
             return;
+        }
+        // A block's own sound (a jukebox's has its own rule): by itself when it comes with nobody (a redstone clock).
+        if ((sounding || type == GameEvent.BLOCK_OPEN || type == GameEvent.BLOCK_CLOSE
+                || cause == null && !lightning && type != GameEvent.EXPLODE
+                && type != GameEvent.BLOCK_PLACE && type != GameEvent.BLOCK_DESTROY)
+                && type != GameEvent.JUKEBOX_PLAY) {
+            tremor.entity.Clocks.sounded(level, net.minecraft.core.BlockPos.containing(pos), cause);
         }
         TremorConfig.Common config = TremorConfig.COMMON;
         LevelVoxelView view = new LevelVoxelView(level);
         String name = name(id);
-        if (type == GameEvent.EXPLODE) {
+        if (type == GameEvent.EXPLODE || lightning) {
+            // A strike goes into the ground it hits, as a blast does; noticed even calm, as a lure is.
             Contact contact = Contact.ofBlast(view, pos);
             emit(level, runtimes, new Vibration(name, contact.point(), base, contact.footing(),
-                    config.explosionAngerBonus.get().floatValue(), null), cause);
+                    lightning ? RESONANCE_BONUS : config.explosionAngerBonus.get().floatValue(), null), cause);
             return;
         }
 
@@ -197,13 +228,16 @@ public final class VibrationListener {
         Contact contact;
         if (cause != null && (step || landing)) {
             contact = Contact.ofEntity(view, cause, landing);
+        } else if (sounding) {
+            contact = Contact.ofSounding(view, pos);
         } else if (context.affectedState() != null || cause == null) {
             contact = Contact.ofBlock(view, pos, context.affectedState());
         } else {
             contact = Contact.ofEntity(view, cause, false);
         }
         emit(level, runtimes, new Vibration(name, contact.point(), loudness, contact.footing(), 0,
-                join(join(note, drop), contact.note()), contact.rustling(), "mob".equals(note)), cause);
+                join(join(note, drop), contact.note()), contact.rustling(), "mob".equals(note), ringing), cause,
+                step && Thunder.deafens(level, pos.x, pos.z));
     }
 
     /**
@@ -338,9 +372,22 @@ public final class VibrationListener {
      * @param cause what made it, or null
      */
     private static void emit(ServerLevel level, List<TremorRuntime> runtimes, Vibration vibration, Entity cause) {
+        emit(level, runtimes, vibration, cause, false);
+    }
+
+    /**
+     * {@link #emit(ServerLevel, List, Vibration, Entity)}; {@code drowned}: a step lost in a lightning strike's thunder
+     * ({@link Thunder}), which no tremor, lair (nest, sleeper) or listener hears; an Awakening's zone, the hollow and
+     * the stalactite crawlers still do.
+     */
+    private static void emit(ServerLevel level, List<TremorRuntime> runtimes, Vibration vibration, Entity cause,
+                             boolean drowned) {
         Player player = playerBehind(cause);
         boolean taken = player != null && AwakeningManager.taken(player);
-        for (TremorRuntime runtime : runtimes) {
+        for (TremorRuntime runtime : drowned ? List.<TremorRuntime>of() : runtimes) {
+            if (player != null && !taken && tremor.entity.Packs.ignores(runtime, player, vibration)) {
+                continue; // another of its pack is after that player: it looks for its own
+            }
             Perception perception = taken ? null : runtime.hear(vibration);
             TremorEntity entity = runtime.entity();
             if (perception != null && entity != null) {
@@ -349,12 +396,17 @@ public final class VibrationListener {
                 AwakeningManager.heard(level, entity, player, perception);
                 if (player != null && perception.heard()) {
                     runtime.heardPlayer(player, vibration.source());
+                    tremor.entity.Packs.heard(runtime, player, vibration);
                 }
             }
         }
         AwakeningManager.vibration(level, vibration, player);
         HollowLevels.vibration(level, vibration, player);
-        tremor.entity.StalactiteCrawlers.vibration(level, vibration);
+        tremor.entity.StalactiteCrawlers.vibration(level, vibration,
+                player instanceof net.minecraft.server.level.ServerPlayer p ? p : null);
+        if (drowned) {
+            return;
+        }
         tremor.lair.WorldLairs.vibration(level, vibration,
                 player instanceof net.minecraft.server.level.ServerPlayer p ? p : null);
         tremor.entity.Listeners.vibration(level, vibration,

@@ -1,0 +1,72 @@
+# The placed lair vine's strands by plants (the owner, 2026-12-13, with a picture of tall grass the strands climbed:
+# «на большую траву ложиться лоза. и наверное на другие подобные растения тоже»): on a grass field, a row of plants two
+# blocks apart (tall grass, a sunflower, a large fern, a rose bush, young and ripe wheat on farmland, an azalea, short
+# grass) with a vine carpet on the ground between each two and a row of carpets before them, grown whole; then
+# close-ups from about where he stood. Run before and after the fix: the strands must lie on the ground under the
+# plants, never up their boxes.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-plants.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule randomTickSpeed 0
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 607.5 110 590.5
+cmd forceload add 590 585 630 615
+wait 60
+waitchunks
+cmd fill 592 95 586 625 98 612 minecraft:dirt
+cmd fill 592 99 586 625 99 612 minecraft:grass_block
+cmd fill 592 100 586 625 120 612 minecraft:air
+cmd kill @e[type=item]
+log --- the plants, upper halves first (a lower half alone falls at the next update)
+cmd setblock 600 101 600 minecraft:tall_grass[half=upper]
+cmd setblock 600 100 600 minecraft:tall_grass[half=lower]
+cmd setblock 602 101 600 minecraft:sunflower[half=upper]
+cmd setblock 602 100 600 minecraft:sunflower[half=lower]
+cmd setblock 604 101 600 minecraft:large_fern[half=upper]
+cmd setblock 604 100 600 minecraft:large_fern[half=lower]
+cmd setblock 606 101 600 minecraft:rose_bush[half=upper]
+cmd setblock 606 100 600 minecraft:rose_bush[half=lower]
+cmd setblock 608 99 600 minecraft:farmland[moisture=7]
+cmd setblock 608 100 600 minecraft:wheat[age=3]
+cmd setblock 610 99 600 minecraft:farmland[moisture=7]
+cmd setblock 610 100 600 minecraft:wheat[age=7]
+cmd setblock 612 100 600 minecraft:azalea
+cmd setblock 614 100 600 minecraft:grass
+log --- the vine: between the plants and a row before them
+cmd setblock 601 100 600 tremor:lair_vine[down=true]
+cmd setblock 603 100 600 tremor:lair_vine[down=true]
+cmd setblock 605 100 600 tremor:lair_vine[down=true]
+cmd setblock 607 100 600 tremor:lair_vine[down=true]
+cmd setblock 609 100 600 tremor:lair_vine[down=true]
+cmd setblock 611 100 600 tremor:lair_vine[down=true]
+cmd setblock 613 100 600 tremor:lair_vine[down=true]
+cmd fill 600 100 599 614 100 599 tremor:lair_vine[down=true]
+hud off
+wait 20
+# Grown whole: VineFace.GROW is 1200 ticks (a tick sprint was not reported done here, run 20261213-150228).
+wait 1300
+cmd tp @s 600.5 102.2 597.0 facing 600.5 100.8 600.5
+wait 40
+screenshot g1_tall_grass
+cmd tp @s 603.5 102.6 596.6 facing 603.5 100.8 600.5
+wait 40
+screenshot g2_sunflower_fern
+cmd tp @s 606.5 102.4 597.0 facing 606.5 100.8 600.5
+wait 40
+screenshot g3_rose_bush
+cmd tp @s 609.0 102.4 597.0 facing 609.0 100.3 600.5
+wait 40
+screenshot g4_wheat
+cmd tp @s 613.0 102.4 597.0 facing 613.0 100.4 600.5
+wait 40
+screenshot g5_azalea_short_grass
+cmd tp @s 607.5 104.5 594.0 facing 607.5 100.5 600.5
+wait 40
+screenshot g6_row
+quit

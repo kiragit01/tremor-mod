@@ -63,6 +63,11 @@ abstract class Placed {
         this.kind = kind;
     }
 
+    /** The seconds it adds to the hollow's clock: its kind's, unless its own place says otherwise. */
+    double seconds() {
+        return kind.seconds;
+    }
+
     /** Every tick of the level while it runs, {@code now} its game time. */
     void tick(ServerLevel level, ServerPlayer player, long now) {
     }

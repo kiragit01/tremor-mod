@@ -1,0 +1,48 @@
+# The 2.5.0 review, render: an Awakening's zone breathing round the player, the hill near (as r25-render-world.txt's),
+# held for 20 s and benched, for a profile of the ground's drawing (JAVA_TOOL_OPTIONS=-XX:StartFlightRecording=...)
+# or a quick before/after of the zone alone. Run alone for its numbers (mc-client.sh exclusive):
+#   bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=r25-render-zone.txt -Ptremor_autotest_world=r25z
+#     -Ptremor_autotest_fresh=true [-Ptremor_autotest_frames=true]
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule sendCommandFeedback false
+cmd gamemode spectator
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+render 12
+hud off
+fps 260
+cmd tp @s 860.5 215.0 270.5 0 25
+wait 40
+waitchunks
+cmd fill 830 188 270 890 193 330 minecraft:stone
+cmd fill 830 194 270 890 199 330 minecraft:dirt
+cmd fill 830 200 270 890 200 330 minecraft:grass_block
+cmd fill 830 201 270 890 289 330 minecraft:air
+cmd kill @e[type=minecraft:item]
+wait 40
+config awakening.buildupSeconds 60
+cmd tp @s 860.5 201.0 300.5 0 30
+cmd gamemode survival
+cmd effect give @s minecraft:resistance 600 4 true
+cmd tremor spawn 860 200 318
+wait 20
+cmd tremor awaken
+wait 100
+view back
+log --- trace: awakening breathing
+bench zone 400
+log --- trace: end
+view first
+cmd tremor awaken stop
+cmd tremor despawn all
+wait 20
+quit

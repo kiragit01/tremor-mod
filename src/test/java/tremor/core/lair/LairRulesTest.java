@@ -61,6 +61,9 @@ class LairRulesTest {
         assertEquals(LairRules.Fate.LAIR_FOR_OLDEST, LairRules.death(true, 3, 3, LairRules.Past.REPLACE_OLDEST));
         assertEquals(LairRules.Fate.GONE, LairRules.death(false, 0, 3, LairRules.Past.REPLACE_OLDEST));
         assertEquals(LairRules.Fate.GONE, LairRules.death(true, 0, 0, LairRules.Past.REPLACE_OLDEST));
+        // The default since 2026-12-11: a hundred at once, the 101st death leaves none.
+        assertEquals(LairRules.Fate.LAIR, LairRules.death(true, 99, 100, LairRules.Past.NO_NEW));
+        assertEquals(LairRules.Fate.GONE, LairRules.death(true, 100, 100, LairRules.Past.NO_NEW));
     }
 
     @Test
@@ -80,6 +83,15 @@ class LairRulesTest {
         assertFalse(LairRules.at(full + 0.5, full), "off its stain");
         assertTrue(LairRules.at(LairRules.POOL_RADIUS, 0), "a pool still spreading reaches its own reach");
         assertFalse(LairRules.at(LairRules.POOL_RADIUS + 0.5, 0));
+    }
+
+    @Test
+    void oneTakenOnALivingLairsGroundGrownIsTakenThroughIt() {
+        double grown = LairRules.radius(4, 4, 28);
+        assertTrue(LairRules.onGround(grown + LairRules.GROUND_MORE, grown), "out to its grown stain's spatters");
+        assertFalse(LairRules.onGround(grown + LairRules.GROUND_MORE + 0.5, grown), "a pool of their own past them");
+        assertTrue(LairRules.onGround(30, grown), "a pool's ground is the lair it grows into, not its stain now");
+        assertTrue(LairRules.onGround(LairRules.POOL_RADIUS + LairRules.GROUND_MORE, 2), "a stain set smaller than a pool's");
     }
 
     @Test

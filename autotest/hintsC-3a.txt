@@ -1,0 +1,143 @@
+# proto/hints, point 3 of briefs/hintsC.md, the lair's places from the player's own eyes. The lair of nestdrag-film.txt
+# (seed 21; its heart at 651 54 632, the first crack down finger 2, the top point's gash at 652.11 55.23 631.89 and the
+# next one's at 652.42 54.52 631.58: lairmend-grip.txt), the HUD on, probe hints-forget first.
+# 1. The heart's tentacles in a raid (h1_ every 2 ticks): the crack opens, the hint comes at the lit point (met the
+#    first time) with the iron pickaxe carried, its ring of 3 filling with three strikes; the point bursts and the next
+#    lights below; now learnt, no hint there till nobody has struck for 15 s (h2_ every 4 ticks), then it comes (due:
+#    to everyone in the lair) and two strikes of a diamond pickaxe fill its ring of 2.
+# 2. The closing (the finale skipped to, the node taken): the strand of the nest of cave 1 clings to the legs (c_ every
+#    2 ticks): its hint at the coil, an iron sword's three strikes filling its ring, gone as it is cut.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hintsC-3a.txt -Ptremor_autotest_timeout=1700
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd attribute @s minecraft:generic.knockback_resistance base set 1
+hud on
+view first
+probe hints-forget
+log --- 1: the heart's tentacles in a raid
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+cmd tremor worldlair go
+wait 40
+cmd tp @s 654.5 52 630.5
+wait 10
+lookat 652.11 55.23 631.89
+cmd tremor worldlair raid
+waitfor 600 worldlair: CRACK 1
+cmd kill @e[type=tremor:mini_tremor]
+lookat 652.11 55.23 631.89
+every 2 h1_
+wait 50
+cmd kill @e[type=tremor:mini_tremor]
+lookat 652.11 55.23 631.89
+wait 4
+hold attack 1
+wait 14
+hold attack 1
+wait 14
+hold attack 1
+wait 24
+cmd kill @e[type=tremor:mini_tremor]
+lookat 652.42 54.52 631.58
+wait 20
+every 0 h1_
+every 4 h2_
+wait 50
+cmd kill @e[type=tremor:mini_tremor]
+lookat 652.42 54.52 631.58
+wait 50
+cmd kill @e[type=tremor:mini_tremor]
+lookat 652.42 54.52 631.58
+wait 50
+cmd kill @e[type=tremor:mini_tremor]
+lookat 652.42 54.52 631.58
+wait 50
+cmd kill @e[type=tremor:mini_tremor]
+lookat 652.42 54.52 631.58
+wait 50
+cmd kill @e[type=tremor:mini_tremor]
+lookat 652.42 54.52 631.58
+wait 50
+cmd kill @e[type=tremor:mini_tremor]
+lookat 652.42 54.52 631.58
+wait 50
+cmd kill @e[type=tremor:mini_tremor]
+lookat 652.42 54.52 631.58
+cmd item replace entity @s weapon.mainhand with minecraft:diamond_pickaxe
+wait 30
+hold attack 1
+wait 14
+hold attack 1
+wait 30
+every 0 h2_
+log --- 2: the finale, the node taken; the strand clings to the legs
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+cmd tremor worldlair skip 281
+waitfor 900 worldlair: LOOSE
+wait 36
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 12
+cmd kill @e[type=item]
+cmd tremor despawn all
+cmd tremor worldlair go nest 1 6
+wait 24
+cmd tremor despawn all
+every 2 c_
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+waitfor 400 worldlair: NEST CLING
+wait 6
+probe nestgrab-aim-cling
+wait 30
+probe nestgrab-aim-cling
+wait 4
+hold attack 1
+wait 10
+probe nestgrab-aim-cling
+wait 4
+hold attack 1
+wait 10
+probe nestgrab-aim-cling
+wait 4
+hold attack 1
+wait 10
+probe nestgrab-aim-cling
+wait 4
+hold attack 1
+wait 40
+every 0 c_
+quit

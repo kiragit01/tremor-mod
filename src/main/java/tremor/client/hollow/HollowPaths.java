@@ -47,6 +47,17 @@ public final class HollowPaths {
     private static int walks;
     /** The blocks being read for the next walk (open cells), or null; the next layer to read, and the box. */
     private static boolean[] reading;
+    /** The shapes of the cells being read, as {@link PathMap.Cells#shape} gives them. */
+    private static int[] readShapes;
+    /** The highest a low block may stand a texel or two in from its cell's sides and still be lain on (texels). */
+    private static final int RIMMED = 2;
+    /** {@link #shape} of each block state met (-1: not yet). */
+    private static final it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap<net.minecraft.world.level.block.state.BlockState>
+            SHAPES = new it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap<>();
+
+    static {
+        SHAPES.defaultReturnValue(-1);
+    }
     private static int readLayer, minX, minY, minZ, sx, sy, sz;
     private static List<BlockPos> readNodes = List.of();
     private static long readNanos, readMost;
@@ -86,6 +97,7 @@ public final class HollowPaths {
             walkedBox = null;
             arrival = null;
             reading = null;
+            readShapes = null;
             walking = null;
             event = state == null ? 0 : state.event();
             age = REWALK_TICKS;
@@ -148,6 +160,7 @@ public final class HollowPaths {
             sz = 2 * r + 1;
             sy = Math.min(level.getMaxBuildHeight() - 1, cy + above) - minY + 1;
             reading = new boolean[sx * sy * sz];
+            readShapes = new int[sx * sy * sz];
             readLayer = 0;
             readNanos = 0;
             readMost = 0;
@@ -166,8 +179,14 @@ public final class HollowPaths {
                     net.minecraft.world.level.block.state.BlockState block = level.getBlockState(pos);
                     // An event's ear is no rock but a thing standing in the way, stepped over: no web on its cell's
                     // sides in the air (the owner, 2026-11-28: «усики распознаются как блок и на них лоза проявляется»).
-                    reading[base + z * sx + x] = block.getCollisionShape(level, pos).isEmpty()
+                    boolean open = block.getCollisionShape(level, pos).isEmpty()
                             || block.is(tremor.block.TremorBlocks.HOLLOW_EAR.get());
+                    reading[base + z * sx + x] = open;
+                    if (!block.isAir()) {
+                        int shape = shape(block, level, pos);
+                        // An open cell's block covers no face (a cobweb): only a low one lifts the web (a snow layer).
+                        readShapes[base + z * sx + x] = open ? shape & ~PathMap.FULL : shape;
+                    }
                     if (block.is(tremor.block.TremorBlocks.RUBBLE_CACHE.get())) {
                         readCaches.add(new int[]{minX + x, y, minZ + z});
                     }
@@ -182,11 +201,24 @@ public final class HollowPaths {
             return;
         }
         boolean[] open = reading;
+        int[] shapes = readShapes;
         int x0 = minX, y0 = minY, z0 = minZ, wx = sx, wy = sy, wz = sz;
         List<BlockPos> walkNodes = readNodes;
         reading = null;
-        PathMap.Cells cells = (x, y, z) -> x >= x0 && y >= y0 && z >= z0 && x < x0 + wx && y < y0 + wy
-                && z < z0 + wz && open[((y - y0) * wz + (z - z0)) * wx + (x - x0)];
+        readShapes = null;
+        PathMap.Cells cells = new PathMap.Cells() {
+            @Override
+            public boolean open(int x, int y, int z) {
+                return x >= x0 && y >= y0 && z >= z0 && x < x0 + wx && y < y0 + wy && z < z0 + wz
+                        && open[((y - y0) * wz + (z - z0)) * wx + (x - x0)];
+            }
+
+            @Override
+            public int shape(int x, int y, int z) {
+                return x >= x0 && y >= y0 && z >= z0 && x < x0 + wx && y < y0 + wy && z < z0 + wz
+                        ? shapes[((y - y0) * wz + (z - z0)) * wx + (x - x0)] : 0;
+            }
+        };
         pendingCells = cells;
         pendingBox = new int[]{x0, y0, z0, wx, wy, wz};
         pendingCaches = List.copyOf(readCaches);
@@ -198,6 +230,85 @@ public final class HollowPaths {
             }
             return walked;
         }, Util.backgroundExecutor());
+    }
+
+    /**
+     * The block's shape for {@link PathMap.Cells#shape}, by its outline: the sides it is full on (vanilla's face-full
+     * test), and the height of a low block lying flat over the floor of its cell, all of it (a carpet, moss carpet, a
+     * snow layer, a bottom slab) or, no higher than {@link #RIMMED} texels, all but a rim of a texel (a pressure plate, a
+     * lily pad: {@link PathMap#RIM}), or all of it up to some height with something on it (a lectern's foot); a stair by
+     * the eighths of its cell it fills, its step's quarters as it faces and turns a corner, upside down too
+     * ({@link PathMap#STAIR}, {@link PathMap#HANG}); a top slab by its upper half. Kept by block state. A
+     * plant (tall grass, a tall flower, a large fern, a crop, an azalea: a bush to the game) is none: its box is a whole
+     * block or a layer over the floor though nothing of it is there to lie on, so the strands go on along the ground
+     * under it (the owner, 2026-12-13: «на большую траву ложиться лоза. и наверное на другие подобные растения тоже»).
+     * So is a block higher than that a texel in from its sides (a chest, an ender chest, a cake): taken for a low one,
+     * its strands climbed its corners a texel off it and lay over its lid (the owner, 2026-12-13, with a picture of a
+     * chest: «а ещё есть баг до сих пор с лозой»); now they go on along the ground under it.
+     */
+    public static int shape(net.minecraft.world.level.block.state.BlockState block, net.minecraft.world.level.BlockGetter level,
+                            BlockPos pos) {
+        if (block.isSolidRender(level, pos)) {
+            return PathMap.FULL; // most of them, at once (the game keeps it)
+        }
+        if (block.getBlock() instanceof net.minecraft.world.level.block.BushBlock) {
+            return 0;
+        }
+        int shape = SHAPES.getInt(block);
+        if (shape >= 0) {
+            return shape;
+        }
+        net.minecraft.world.phys.shapes.VoxelShape outline = block.getShape(level, pos);
+        shape = 0;
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+            if (net.minecraft.world.level.block.Block.isFaceFull(outline, d)) {
+                shape |= 1 << d.ordinal();
+            }
+        }
+        int low = 0;
+        if (!outline.isEmpty() && outline.toAabbs().size() == 1) {
+            net.minecraft.world.phys.AABB box = outline.bounds();
+            int top = (int) Math.round(box.maxY * 16);
+            double least = top <= RIMMED ? 0.875 : 0.999; // a rim only on a plate: a chest is a texel in, and none
+            low = box.minY == 0 && top < 16 && box.getXsize() >= least && box.getZsize() >= least ? top : 0;
+            shape |= low > 0 && box.getXsize() < 0.999 ? PathMap.RIM : 0;
+        }
+        if (low == 0 && !outline.isEmpty()) {
+            // A stair as it stands, of eighths of the cell: its lower half and the quarters of its step over it, or
+            // upside down its upper half and the quarters of its step under it (the owner, 2026-12-13: «тот же баг с
+            // лестницами там не учитывается из разное состояние верхней части и он будто полублок»); a top slab.
+            int lower = 0, upper = 0;
+            for (int k = 0; k < 8 && lower >= 0; k++) {
+                double x = (k & 1) / 2.0, z = (k >> 1 & 1) / 2.0, y = (k >> 2) / 2.0;
+                net.minecraft.world.phys.shapes.VoxelShape eighth = net.minecraft.world.phys.shapes.Shapes.box(x, y, z,
+                        x + 0.5, y + 0.5, z + 0.5);
+                boolean all = !net.minecraft.world.phys.shapes.Shapes.joinIsNotEmpty(eighth, outline,
+                        net.minecraft.world.phys.shapes.BooleanOp.ONLY_FIRST);
+                if (all) {
+                    upper |= (k >> 2) << (k & 3);
+                    lower |= (1 - (k >> 2)) << (k & 3);
+                } else if (net.minecraft.world.phys.shapes.Shapes.joinIsNotEmpty(eighth, outline,
+                        net.minecraft.world.phys.shapes.BooleanOp.AND)) {
+                    lower = -1; // a part of an eighth: no stair
+                }
+            }
+            if (lower == 15 && upper != 15) {
+                low = 8;
+                shape |= upper << PathMap.STAIR;
+            } else if (upper == 15 && lower >= 0 && lower != 15) {
+                shape |= PathMap.HANG | lower << PathMap.STAIR;
+            }
+        }
+        // Or the floor of the cell all covered up to some height, something on it (a lectern's foot).
+        for (int h = 15; low == 0 && h > 0 && (shape & 3) == 1; h--) {
+            if (!net.minecraft.world.phys.shapes.Shapes.joinIsNotEmpty(net.minecraft.world.phys.shapes.Shapes.box(0, 0, 0,
+                    1, h / 16.0, 1), outline, net.minecraft.world.phys.shapes.BooleanOp.ONLY_FIRST)) {
+                low = h;
+            }
+        }
+        shape |= low << PathMap.LOW;
+        SHAPES.put(block, shape);
+        return shape;
     }
 
     /** The hearts whose rings run along the ways: every living one, in the order they beat in. */

@@ -1,0 +1,111 @@
+# proto/hints, the second round (the owner's answers of 2026-12-05), the lair's new hints from the player's own eyes.
+# The lair of nestdrag-film.txt (seed 21; its heart at 651 54 632; the first crack down finger 2: lairmend-grip.txt),
+# the HUD on, probe hints-forget first. a_: the heart not yet touched, the fist at it (met the first time); a use at it:
+# the raid begins, learnt, gone. m_: the tick mending crack 1, an iron sword's ring of 1 on it, struck dead. s_: the
+# resonant helmet on, a small one up at the player: its ring lit only while its heart is open as it bites; k_: struck
+# in that moment, dead. n_: the last finger let go (skip 99), the mark on the node at the heart's foot, taken.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hintsR2-lair.txt -Ptremor_autotest_timeout=1700
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd attribute @s minecraft:generic.knockback_resistance base set 1
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+cmd tremor worldlair go
+wait 40
+hud on
+probe hints-forget
+log --- a: the heart not yet touched
+cmd tp @s 654.5 52 630.5 facing 651.5 54.5 632.5
+every 2 a_
+wait 50
+probe hints-look
+wait 20
+probe hints-look
+hold use 1
+wait 20
+cmd tremor worldlair raid
+waitfor 200 worldlair: RAID
+wait 30
+every 0 a_
+log --- m: the tick mending crack 1
+waitfor 600 worldlair: CRACK 1
+every 2 m_
+wait 30
+lookat 653.0 52.7 631.0
+wait 6
+hold attack 1
+wait 8
+lookat 652.93 53.8 631.07
+hold attack 1
+wait 8
+lookat 653.0 52.7 631.0
+hold attack 1
+wait 8
+lookat 652.93 53.8 631.07
+hold attack 1
+wait 8
+lookat 653.0 52.7 631.0
+hold attack 1
+wait 8
+lookat 652.93 53.8 631.07
+hold attack 1
+wait 20
+every 0 m_
+log --- s, k: the small ones, the resonant helmet on
+cmd item replace entity @s armor.head with tremor:resonant_helmet
+lookat lair mini
+waitmini 0 600
+every 1 s_
+wait 30
+every 0 s_
+waitmini 6 600
+every 1 k_
+hold attack 1
+wait 14
+every 0 k_
+lookat lair off
+log --- n: the node at the heart's foot
+cmd tp @s 654.5 52 630.5 facing 651.5 53 632.5
+cmd tremor worldlair skip 99
+waitfor 300 worldlair: LOOSE
+every 2 n_
+wait 26
+probe hints-look
+wait 40
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 30
+every 0 n_
+wait 20
+quit

@@ -1,0 +1,129 @@
+# proto/fixnests, round 2, point 4 (the lead's, 2026-12-06): the hollow's time with 2, 3 and 4 hearts. For each mod
+# difficulty (calm, normal, hard) and each count of hearts a hollow is entered (the default world, seed 1337, by 40 40),
+# its plan told (`tremor hollow status`: each heart's way in steps, the seconds given and the events' share of them;
+# `tremor hollow events`: each event's kind and way) and left. The good player's time is worked out from these (the note).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=fixnests-hearts-time.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+config awakening.lethal false
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd effect give @s minecraft:resistance 3000 4 true
+cmd tremor difficulty calm
+log --- calm, 2 hearts
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 10
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd tremor difficulty calm
+log --- calm, 3 hearts
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 10
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd tremor difficulty calm
+log --- calm, 4 hearts
+cmd tremor hollow enter hearts 4
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 10
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd tremor difficulty normal
+log --- normal, 2 hearts
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 10
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd tremor difficulty normal
+log --- normal, 3 hearts
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 10
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd tremor difficulty normal
+log --- normal, 4 hearts
+cmd tremor hollow enter hearts 4
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 10
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd tremor difficulty hard
+log --- hard, 2 hearts
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 10
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd tremor difficulty hard
+log --- hard, 3 hearts
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 10
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd tremor difficulty hard
+log --- hard, 4 hearts
+cmd tremor hollow enter hearts 4
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 10
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd tremor difficulty normal
+quit

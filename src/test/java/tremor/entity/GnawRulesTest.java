@@ -32,6 +32,25 @@ class GnawRulesTest {
     }
 
     @Test
+    void itDigsDownToAPlayerItFoundNoWayToAsDeepAsItSeeksAcross() {
+        assertEquals(GnawRules.HEIGHT, GnawRules.depth(false), EPS, "a way found: as far down as an Awakening reaches");
+        assertEquals(GnawRules.SEEK, GnawRules.depth(true), EPS, "no way to their sound: 16 blocks down");
+        assertTrue(GnawRules.depth(true) >= 6, "a level-1 one digs to a player six blocks under it");
+    }
+
+    @Test
+    void aLoudMobIsAPreyOnceNoPlayerWasHeardForHalfAMinuteAndOnceAtItItGoesOnHoweverQuiet() {
+        assertTrue(GnawRules.loudMob(0.1));
+        assertFalse(GnawRules.loudMob(0.09), "a mob heard faintly is nothing it digs to");
+        assertFalse(GnawRules.digsToMob(599, 0, false), "a player heard just under 30 s ago: not yet");
+        assertTrue(GnawRules.digsToMob(600, 0, false));
+        assertTrue(GnawRules.digsToMob(600, 200, false), "the mob loud 10 s ago");
+        assertFalse(GnawRules.digsToMob(600, 201, false), "quiet since: they are not noisy now");
+        assertTrue(GnawRules.digsToMob(600, 5000, true), "gnawing or going in for it, it goes on");
+        assertFalse(GnawRules.digsToMob(0, 0, true), "a player heard: their sound first, even at the mob");
+    }
+
+    @Test
     void harderBlocksHoldLongerButNoneForEver() {
         double dirt = GnawRules.blockSeconds(0.5, 1, false, 0.5);
         double stone = GnawRules.blockSeconds(1.5, 1, false, 0.5);

@@ -1,0 +1,24 @@
+# Point 3 of briefs/nestfollow.md, second of two runs (after nests-regrow.txt, on the same world, not made anew): the game
+# opened again, the nest of cave 1 killed before the restart is still dead, and grows back when its time comes by the
+# world's time (b_, every 10 ticks, from over the cave's east side); grown back, a stone dropped by it is heard.
+cmd tremor status on
+waitchunks
+cmd gamemode spectator
+hud off
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tp @s 563.0 74.6 568.0 facing 558.5 73.8 564.5
+wait 60
+waitchunks
+log --- the game opened again: the nest killed before it still dead, growing back by the world's time
+screenshot b_dead
+every 10 b_
+waitfor 3000 worldlair: NEST GROWS BACK
+wait 40
+every 0 b_
+screenshot b_grown
+log --- a stone 5 blocks west of it: heard, a strand out to it
+cmd summon item 553.5 75 564.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+waitfor 400 worldlair: NEST LIE
+wait 20
+cmd kill @e[type=item]
+quit

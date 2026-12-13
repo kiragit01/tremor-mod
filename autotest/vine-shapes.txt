@@ -1,0 +1,80 @@
+# The placed lair vine's strands on blocks that are not whole cubes (the owner, 2026-12-07: «Можешь сделать чтоб лоза
+# распространялась на ступеньки, полублоки, заборы, двери/люки? ... На плитах может тоже. На настилах тоже.»): on a
+# stone floor, a vine on the floor in each bay, grown whole: a_ white carpet and moss carpet; p_ pressure plates;
+# s_ bottom slabs, and top slabs beside a stone block; t_ stairs, one row with its step to the vine, one its back. Then the frame cost: 30 vines
+# in a row between carpets, plates and slabs (bench shapes) against the same yard with none (bench bare). Run alone:
+# mc-client.sh exclusive.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-shapes.txt -Ptremor_autotest_timeout=1200
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule randomTickSpeed 0
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+config client:effects.vineReach 4
+cmd execute in minecraft:overworld run tp @s 615.5 110 590.5
+cmd forceload add 590 590 645 624
+wait 60
+waitchunks
+cmd fill 592 90 592 645 99 620 minecraft:stone
+cmd fill 592 100 592 645 120 620 minecraft:air
+cmd kill @e[type=item]
+log --- a: carpets
+cmd fill 601 100 598 603 100 602 minecraft:white_carpet
+cmd fill 597 100 598 599 100 602 minecraft:moss_carpet
+cmd setblock 600 100 600 tremor:lair_vine[down=true]
+log --- p: pressure plates
+cmd fill 611 100 599 611 100 601 minecraft:stone_pressure_plate
+cmd fill 609 100 599 609 100 601 minecraft:heavy_weighted_pressure_plate
+cmd setblock 610 100 602 minecraft:oak_pressure_plate
+cmd setblock 610 100 598 minecraft:light_weighted_pressure_plate
+cmd setblock 610 100 600 tremor:lair_vine[down=true]
+log --- s: slabs
+cmd fill 621 100 598 623 100 602 minecraft:smooth_stone_slab[type=bottom]
+cmd setblock 619 100 600 minecraft:stone
+cmd fill 618 100 599 618 100 601 minecraft:smooth_stone_slab[type=top]
+cmd setblock 620 100 600 tremor:lair_vine[down=true]
+log --- t: stairs
+cmd fill 629 100 599 629 100 601 minecraft:stone_stairs[facing=west]
+cmd fill 631 100 599 631 100 601 minecraft:stone_stairs[facing=west]
+cmd setblock 630 100 600 tremor:lair_vine[down=true]
+log --- the row for the frame cost
+cmd fill 600 100 611 629 100 611 minecraft:white_carpet
+cmd fill 600 100 609 629 100 609 minecraft:smooth_stone_slab[type=bottom]
+cmd fill 600 100 612 629 100 612 minecraft:stone_pressure_plate
+cmd fill 600 100 610 629 100 610 tremor:lair_vine[down=true]
+hud off
+wait 20
+cmd tick sprint 1500
+waitfor 6000 Sprint completed
+cmd tp @s 600.5 102.8 596.0 facing 600.5 100 600.5
+wait 40
+screenshot a_carpets
+cmd tp @s 610.5 102.3 596.5 facing 610.5 100 600.5
+wait 40
+screenshot p_plates
+cmd tp @s 620.5 102.8 596.0 facing 620.5 100 600.5
+wait 40
+screenshot s_slabs
+cmd tp @s 617.0 102.5 596.5 facing 618.5 100.5 600.5
+wait 40
+screenshot s_top_slabs
+cmd tp @s 630.5 103.5 597.0 facing 630.5 100.3 600.5
+wait 40
+screenshot t_stairs
+cmd tp @s 627.0 102.6 600.5 facing 631 100.5 600.5
+wait 40
+screenshot t_stairs_back
+cmd tp @s 614.5 109 604.5 facing 614.5 100 610.5
+fps 260
+wait 60
+screenshot row
+bench shapes 400
+cmd fill 600 100 610 629 100 610 minecraft:air
+wait 40
+bench bare 400
+quit

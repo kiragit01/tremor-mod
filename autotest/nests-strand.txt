@@ -1,0 +1,144 @@
+# Point 7 of briefs/nestfollow.md: his questions about the strand, as the game has them now. The nest of cave 1 of the
+# lair of nestdrag-film.txt (558 73 564). A: a stone 10 blocks of way off (565 74 561) sends a strand out east of it to
+# lie there; two floor blocks it lies on broken (562 72 561, 561 72 562; as a pickaxe would, the sound heard) (a_, the
+# player's own eyes, creative, looking at them). B: a block put into the air it lies in (563 73 561) (b_). C: the
+# player, in survival, jumping in place 3 blocks east-south-east of it (c_, a still camera). D: on a pillar of 2 blocks
+# put 3.5 blocks east of it, then of 3, stamping (jumping) on its top (d_, the still camera). E: their own water poured on the floor south-
+# west of it (a pool of 4 sources), the player wading in it (e_, the still camera). The log has what it hears and
+# where its strands go and whom they take. Resistance: no harm.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nests-strand.txt -Ptremor_autotest_timeout=2000
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud off
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd clear @s
+view first
+cmd gamemode creative
+cmd tp @s 563.5 74 566.5 facing 562.5 72.5 561.5
+wait 60
+cmd tremor despawn all
+log --- A: a strand lying east of it; two floor blocks under it broken
+cmd tremor worldlair nest 1 anger 0
+wait 80
+cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+waitfor 200 worldlair: NEST OUT
+waitfor 400 worldlair: NEST LIE
+cmd kill @e[type=item]
+lookat 562.0 73.0 562.0
+every 2 a_
+wait 20
+cmd setblock 562 72 561 minecraft:air destroy
+wait 20
+cmd setblock 561 72 562 minecraft:air destroy
+wait 60
+every 0 a_
+screenshot a_hole
+log --- B: a block put into the air it lies in
+lookat 563.0 73.5 561.5
+every 2 b_
+wait 10
+cmd setblock 563 73 561 minecraft:cobblestone
+wait 50
+every 0 b_
+screenshot b_block
+waitfor 1200 worldlair: NEST REST
+cmd setblock 562 72 561 minecraft:stone
+cmd setblock 561 72 562 minecraft:stone
+cmd setblock 563 73 561 minecraft:air
+cmd kill @e[type=item]
+wait 40
+log --- C: in survival, jumping in place 3 blocks east-south-east of it
+cmd tremor worldlair nest 1 anger 0
+cmd gamemode survival
+cmd tp @s 561.5 73 565.2 facing 558.5 74 564.5
+wait 30
+probe nestgrab-cam-at-560.5,75.5,569.5
+every 2 c_
+hold jump 160
+wait 60
+every 0 c_
+probe nestgrab-cam-off
+cmd tremor worldlair nest 1 anger 0
+wait 60
+cmd kill @e[type=tremor:mini_tremor]
+log --- D: on a pillar of 2 blocks, stamping on its top
+cmd gamemode creative
+cmd setblock 562 73 564 minecraft:stone
+cmd setblock 562 74 564 minecraft:stone
+cmd tp @s 562.5 75 564.5 facing 558.5 74 564.5
+cmd gamemode survival
+wait 60
+cmd tremor worldlair nest 1 anger 0
+probe nestgrab-cam-at-560.5,76.0,569.5
+every 2 d_
+hold jump 160
+wait 40
+log --- D: of 3 blocks
+cmd setblock 562 75 564 minecraft:stone
+cmd tp @s 562.5 76 564.5 facing 558.5 74 564.5
+wait 20
+hold jump 160
+wait 60
+every 0 d_
+probe nestgrab-cam-off
+cmd gamemode creative
+cmd fill 562 73 564 562 75 564 minecraft:air
+cmd tremor worldlair nest 1 anger 0
+wait 60
+cmd kill @e[type=tremor:mini_tremor]
+log --- E: their own water on the floor south-west of it, the player wading in it
+cmd fill 556 73 566 557 73 567 minecraft:water
+cmd tp @s 556.5 73 567.5 facing 558.5 74 564.5
+cmd gamemode survival
+wait 60
+cmd tremor worldlair nest 1 anger 0
+probe nestgrab-cam-at-555.5,76.0,569.5
+every 2 e_
+lookat path 557.5,566.5 556.5,567.5 557.5,566.5 556.5,567.5
+press forward
+wait 160
+lookat lair off
+release
+wait 100
+every 0 e_
+probe nestgrab-cam-off
+cmd gamemode creative
+cmd fill 554 73 564 560 73 570 minecraft:air replace minecraft:water
+wait 20
+quit

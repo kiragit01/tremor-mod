@@ -1,0 +1,137 @@
+# Step 2 of briefs/nestcup.md, the one kill: the nest of cave 1 of the lair of nestdrag-film.txt (558 73 564), its mouth
+# 1.0. c_: the careful way from the player's own eyes (survival): sneaking in on its out-breaths, frozen on its
+# in-breaths, up to its rim; standing up there (silent); looking down; the stroke when its mouth opens under them: dead.
+# r_: the rush that fails, from a still camera above to one side: walking straight in (heard: angered, its mouth stays
+# narrow), a stroke at the rim finds no heart (it lands on a petal), its strand comes. p_: a blow on a petal of a calm
+# nest on its in-breath, from the same camera: heard right at it, its strand comes. Put back between (nest 1 back 0,
+# anger 0). Resistance, night vision.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nestcup-kill.txt -Ptremor_autotest_timeout=1800
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud off
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd clear @s
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+view first
+log --- c_: the careful way (survival, own eyes)
+cmd tp @s 562.8 73 564.5 facing 558.5 73.2 564.5
+lookat 558.5 73.3 564.5
+wait 30
+cmd gamemode survival
+wait 30
+cmd tremor despawn all
+cmd kill @e[type=tremor:mini_tremor]
+cmd tremor worldlair nest 1 anger 0
+wait 60
+press sneak
+every 2 c_
+waitfor 300 worldlair: NEST 1 BREATHES OUT
+wait 3
+hold forward+sneak 22
+press sneak
+waitfor 300 worldlair: NEST 1 BREATHES OUT
+wait 3
+hold forward+sneak 22
+press sneak
+waitfor 300 worldlair: NEST 1 BREATHES OUT
+wait 3
+hold forward+sneak 22
+release
+wait 4
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+wait 8
+probe nestgrab-aim-heart
+wait 3
+hold attack 2
+wait 90
+every 0 -
+release
+cmd tremor worldlair nest 1 back 0
+cmd kill @e[type=tremor:mini_tremor]
+wait 60
+log --- r_: the rush that fails (survival, a still camera)
+cmd gamemode creative
+cmd tp @s 563.6 73 564.5 facing 558.5 73.2 564.5
+lookat 558.5 73.3 564.5
+wait 20
+cmd gamemode survival
+wait 20
+cmd kill @e[type=tremor:mini_tremor]
+cmd tremor worldlair nest 1 anger 0
+wait 70
+probe nestgrab-cam-at-564.2,77.8,567.4,559.4,73.0,563.6
+every 2 r_
+waitfor 300 worldlair: NEST 1 BREATHES OUT
+hold forward 18
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+wait 8
+probe nestgrab-aim-heart
+wait 3
+hold attack 2
+wait 110
+every 0 -
+release
+probe nestgrab-cam-off
+cmd gamemode creative
+cmd tp @s 566.5 73 564.5
+cmd tremor worldlair nest 1 anger 0
+cmd kill @e[type=tremor:mini_tremor]
+wait 80
+log --- p_: a blow on a petal of a calm nest on its in-breath (survival, a still camera)
+cmd tp @s 559.6 73 564.5 facing 558.5 73.2 564.5
+lookat 558.5 73.3 564.5
+wait 20
+cmd gamemode survival
+wait 20
+cmd kill @e[type=tremor:mini_tremor]
+cmd tremor worldlair nest 1 anger 0
+wait 70
+probe nestgrab-cam-at-564.2,77.8,567.4,559.4,73.0,563.6
+every 2 p_
+waitfor 300 worldlair: NEST 1 BREATHES IN
+wait 6
+lookat 558.85 73.55 564.5
+wait 3
+hold attack 2
+wait 110
+every 0 -
+release
+probe nestgrab-cam-off
+quit

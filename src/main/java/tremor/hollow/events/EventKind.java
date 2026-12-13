@@ -13,6 +13,12 @@ public enum EventKind {
     OVERGROWN(1, 6, false, false),
     /** 7: a membrane of flesh in a short way through the rock; a blade cuts it open. */
     SEAM(1, 2, false, false),
+    /**
+     * 7b: a membrane of flesh across the way itself, shutting it (the owner, 2026-12-06: «тогда швом можно было бы путь
+     * перекрывать»); anything tears it. Its seconds are its own, a fist's by its width ({@link SeamRules#seconds});
+     * this is a seam two wide.
+     */
+    SEAM_ACROSS(2, SeamRules.seconds(2), false, false),
     /** 2: a plug across the way tied by a cord to a trap before it ({@link Trap#tied}); the trap sprung, it opens. */
     PLATE(2, 8, false, false),
     /** 3: an ear on the floor; a step not sneaked shuts a throat of flesh ahead, which opens after a quiet while. */
@@ -26,7 +32,12 @@ public enum EventKind {
     /** 8: a twin heart beside a heart, a cord between them: both broken within a while, or the first grows back. */
     TWINS(5, 8, false, true),
     /** 9: a mouth lying in the floor of the way bites one who steps on it; a thing thrown onto it springs it for good. */
-    TRAP(2, 2, false, false);
+    TRAP(2, 2, false, false),
+    /**
+     * 10: tentacles stand across the way; enough of them struck through ({@link Tentacles}: shears, a sword or an axe in
+     * three strikes each, anything else in eight), a player fits through the gap.
+     */
+    TENTACLES(3, 8, false, false);
 
     /** How hard it is, 1 to 5. */
     public final int hardness;

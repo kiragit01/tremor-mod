@@ -1,0 +1,94 @@
+# Films of the swallow and its edge (proto/tremorgrowth, 2026-12-08; in play 2026-12-10).
+# A, from behind and above, level 3: the player (survival) among a few animals (no AI, so that they stand where put);
+# the tremor hunts by ear (its AI on, nothing steers it: set hunting, it hears the player walk a few steps), takes the
+# first animal on its way and swallows round it: the band of oil runs round the edge, the animals inside sink, those
+# outside stay; the player, some 0.8 s later (as a player takes it in), walks back out of it, /tick rate 5, a frame
+# a game tick.
+# B, from the player's own eye, level 4: the same, the player facing away from it (the way out), and walks out over
+# the band. The view is never turned while it swallows.
+# The frame cost: growth-swallow-bench.txt.
+# Frames: A a_####, B b_####.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=growth-swallow-film.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd execute in minecraft:overworld run tp @s 4150.5 240 4150.5
+cmd gamemode spectator
+wait 20
+waitchunks
+cmd fill 4095 226 4095 4205 245 4150 minecraft:air
+cmd fill 4095 226 4151 4205 245 4205 minecraft:air
+cmd fill 4100 226 4100 4200 230 4150 minecraft:grass_block
+cmd fill 4100 226 4151 4200 230 4200 minecraft:grass_block
+cmd kill @e[type=!player]
+cmd setblock 4150 222 4120 minecraft:repeating_command_block{Command:"execute if entity @e[tag=tremor_devoured,type=!minecraft:player] run say devoured",auto:1b}
+cmd gamemode survival
+hud off
+
+log --- A level 3, from behind and above
+cmd tremor growth @s set 3
+cmd tp @s 4150.5 231 4150.5 0 32
+cmd summon minecraft:cow 4150.5 231 4156.5 {NoAI:1b}
+cmd summon minecraft:sheep 4151.5 231 4155.5 {NoAI:1b}
+cmd summon minecraft:sheep 4145.5 231 4155.5 {NoAI:1b}
+cmd summon minecraft:cow 4155.5 231 4153.5 {NoAI:1b}
+cmd summon minecraft:sheep 4146.5 231 4151.5 {NoAI:1b}
+cmd summon minecraft:cow 4161.5 231 4156.5 {NoAI:1b}
+cmd summon minecraft:sheep 4138.5 231 4154.5 {NoAI:1b}
+view back 10
+cmd tremor spawn 4150 230 4169
+wait 40
+cmd tremor stage hunting
+hold forward 10
+hold back 10
+cmd tp @s 4150.5 231 4150.5 0 32
+cmd tick rate 5
+every 1 a_
+waitfor 600 devoured
+wait 16
+hold back 40
+wait 30
+every 0 -
+cmd tick rate 20
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd kill @e[type=!player]
+wait 60
+
+log --- B level 4, from the eye
+view first
+cmd tremor growth @s set 4
+cmd tp @s 4150.5 231 4148.5 180 25
+cmd summon minecraft:cow 4150.5 231 4156.5 {NoAI:1b}
+cmd summon minecraft:sheep 4151.5 231 4155.5 {NoAI:1b}
+cmd summon minecraft:sheep 4145.5 231 4155.5 {NoAI:1b}
+cmd summon minecraft:cow 4155.5 231 4153.5 {NoAI:1b}
+cmd summon minecraft:sheep 4146.5 231 4151.5 {NoAI:1b}
+cmd tremor spawn 4150 230 4170
+wait 40
+cmd tremor stage hunting
+hold back 10
+hold forward 10
+cmd tp @s 4150.5 231 4148.5 180 25
+cmd tick rate 5
+every 1 b_
+waitfor 600 devoured
+wait 16
+hold forward 50
+wait 30
+every 0 -
+cmd tick rate 20
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd kill @e[type=!player]
+wait 60
+cmd setblock 4150 222 4120 minecraft:air
+cmd tremor growth @s days
+cmd gamemode creative
+hud on
+quit

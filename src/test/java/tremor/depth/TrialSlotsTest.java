@@ -19,6 +19,18 @@ class TrialSlotsTest {
         assertEquals(1600, TrialSlots.POOL_Z + TrialSlots.dz(0));
     }
 
+    /** A hundred players or more each in a trial of their own at once, all inside the game's default world border. */
+    @Test
+    void aHundredRunsFitInsideTheDefaultBorder() {
+        assertTrue(TrialSlots.MAX_SLOTS >= 100);
+        double border = 29_999_984 / 2.0;
+        for (int s = 0; s < TrialSlots.MAX_SLOTS; s++) {
+            for (double edge : TrialSlots.box(s)) {
+                assertTrue(Math.abs(edge) < border, "slot " + s);
+            }
+        }
+    }
+
     @Test
     void slotsAreWholeChunksApartAndNeverRepeat() {
         Set<Long> seen = new HashSet<>();

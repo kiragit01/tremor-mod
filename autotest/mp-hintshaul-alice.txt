@@ -1,0 +1,64 @@
+# proto/hints, point 3 of briefs/hintsC.md, Alice (tools/mp-test.sh mp-hintshaul-alice.txt mp-hintshaul-bob.txt): the
+# lair of nestdrag-film.txt; she stands six blocks before the nest of cave 1 and drops a thing at her feet; the strand
+# hauls her toward the nest; Bob strikes the hauling strand (his eyes show its hint). Her own eyes (a1_, at /tick rate
+# 4 as mp-nesthaul's). The heart's part is in mp-hints-alice.txt (its haul failed: the nest took Bob as he came).
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud on
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+hud on
+cmd tremor worldlair go nest 1 6
+view first
+wait 40
+cmd tremor despawn all
+cmd say MARK alice-ready
+waitfor 3000 MARK bob-ready
+cmd tick rate 4
+every 2 a1_
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+waitfor 1200 worldlair: NEST HOLD
+cmd kill @e[type=item]
+wait 10
+probe nestgrab-body-0,-90,200
+waitfor 400 worldlair: NEST HAUL CUT
+wait 70
+every 0 a1_
+cmd tick rate 20
+cmd say MARK alice-cut
+wait 60
+quit

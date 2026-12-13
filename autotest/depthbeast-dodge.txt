@@ -1,0 +1,101 @@
+# The Depth's creature coming at a swimmer who dodges (the owner, 2026-12-06: «она всё ещё очень сильно меняет свою
+# перспективу когда игрок вверх/вниз/вправо/влево виляет»): the chase on Normal (seed 7, creative, so the run is not
+# cut short by air), the player facing it as it comes, then dodging left, right, up and down, a second each way, the
+# view held where it was (nothing turns it). Slowed to 5 ticks a second, a frame every tick (20 to a second of the
+# game). The maw drawn twice as wide (probe maw-2) whatever the build's own.
+#   eye_   from the player's eyes
+#   back_  the same chase again from behind the player (F5)
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depthbeast-dodge.txt -Ptremor_autotest_timeout=1500 [-Ptremor_shaders=true]
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty peaceful
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode creative
+cmd effect clear @s
+cmd clear @s
+cmd tremor depth autopilot off
+cmd tremor depth film pops off
+config client:render.quality HIGH
+hud off
+probe maw-2
+
+log --- the chase from the player's eyes
+cmd tremor depth seed 7
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd item replace entity @s weapon.offhand with tremor:lamp
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd tremor depth breathe 600
+wait 200
+lookat 4.2 110.9 15.0
+cmd tremor depth chase 0.00
+wait 100
+lookat depth
+cmd tick rate 5
+wait 2
+every 1 eye_
+wait 20
+hold left 20
+hold right 40
+hold left 20
+hold jump 20
+hold sneak 40
+hold jump 20
+hold left 20
+hold right 40
+hold left 20
+hold jump 20
+hold sneak 40
+hold jump 20
+every 0 -
+cmd tick rate 20
+wait 40
+cmd tremor depth leave
+wait 100
+
+log --- the same chase from behind the player
+cmd tremor depth seed 7
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd item replace entity @s weapon.offhand with tremor:lamp
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd tremor depth breathe 600
+wait 200
+lookat 4.2 110.9 15.0
+cmd tremor depth chase 0.00
+wait 100
+lookat depth
+view back
+cmd tick rate 5
+wait 2
+every 1 back_
+wait 20
+hold left 20
+hold right 40
+hold left 20
+hold jump 20
+hold sneak 40
+hold jump 20
+hold left 20
+hold right 40
+hold left 20
+hold jump 20
+hold sneak 40
+hold jump 20
+every 0 -
+cmd tick rate 20
+view first
+wait 40
+cmd tremor depth leave
+wait 80
+quit

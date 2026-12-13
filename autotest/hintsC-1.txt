@@ -1,0 +1,343 @@
+# proto/hints, point 1 of briefs/hintsC.md: look C for real (the owner, 2026-12-05: «C прям очень круто выглядит имхо»),
+# at the mock's two places, shown as the mock had them (the hung tentacles once they face the player, the seam after
+# 5 s at it). The lair of nestdrag-film.txt (seed 21, cave 1), the HUD on, effects.spotHints on (its default).
+# 1. Hung with shears (own eyes, c1_ every 2 ticks): the hint coming as the tentacles turn the body to face them, by the
+#    crosshair on the tentacle aimed at, its ring of 3 filling with the strikes, going as each is through, then the next.
+# 2. Hung with nothing in hand (stills c2_fist*): the bare fist in a ring of 8; then shears given and the three cut.
+# 3. The seam (seamhint's five hollows, seed 1337; s1_ every 2 ticks in the first with a seam): the hint coming after
+#    5 s at it, a sword's blows filling its ring, going as it opens.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hintsC-1.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 4 true
+hud on
+view first
+log --- 1: hung with shears
+cmd give @s minecraft:shears
+cmd kill @e[type=tremor:mini_tremor]
+cmd gamemode creative
+cmd tremor worldlair go nest 1 6
+wait 40
+cmd gamemode survival
+wait 40
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+waitfor 1200 worldlair: NEST HOLD
+cmd kill @e[type=item]
+waitfor 600 worldlair: NEST HUNG
+every 2 c1_
+wait 50
+probe nestgrab-aim-0
+wait 16
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+hold attack 1
+wait 14
+probe nestgrab-aim-1
+wait 16
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+hold attack 1
+wait 14
+probe nestgrab-aim-2
+wait 16
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+hold attack 1
+waitfor 60 worldlair: NEST FREE
+wait 30
+every 0 c1_
+cmd gamemode creative
+waitfor 900 worldlair: NEST REST
+wait 40
+log --- 2: hung with nothing in hand
+cmd clear @s
+cmd kill @e[type=tremor:mini_tremor]
+cmd tremor worldlair go nest 1 6
+wait 40
+cmd gamemode survival
+wait 40
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+waitfor 1200 worldlair: NEST HOLD
+cmd kill @e[type=item]
+waitfor 600 worldlair: NEST HUNG
+wait 50
+probe nestgrab-aim-1
+wait 16
+screenshot c2_fist
+hold attack 1
+wait 8
+screenshot c2_fist1
+hold attack 1
+wait 8
+screenshot c2_fist2
+probe nestgrab-cam-other
+wait 10
+screenshot c2_fist_friend
+probe nestgrab-cam-off
+cmd give @s minecraft:shears
+wait 10
+probe nestgrab-aim-0
+wait 12
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+hold attack 1
+wait 12
+probe nestgrab-aim-1
+wait 12
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+hold attack 1
+wait 12
+probe nestgrab-aim-2
+wait 12
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+hold attack 1
+waitfor 60 worldlair: NEST FREE
+wait 40
+cmd gamemode creative
+log --- 3: the seam
+waitchunks
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd give @s minecraft:iron_sword
+cmd tremor hollow events force seam
+cmd gamemode creative
+cmd spreadplayers -300 200 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+log --- hollow 1 of 5, entered from -300 200
+cmd tremor hollow enter hearts 4
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+every 2 s1_
+cmd tremor hollow events go 1 sense 0
+wait 130
+cmd tremor hollow events face 1 left
+wait 10
+hold attack 1
+wait 16
+hold attack 1
+wait 16
+hold attack 1
+wait 16
+hold attack 1
+wait 16
+hold attack 1
+wait 40
+every 0 s1_
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode creative
+cmd spreadplayers 500 -400 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+log --- hollow 2 of 5, entered from 500 -400
+cmd tremor hollow enter hearts 4
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+every 2 s2_
+cmd tremor hollow events go 1 sense 0
+wait 130
+cmd tremor hollow events face 1 left
+wait 10
+hold attack 1
+wait 16
+hold attack 1
+wait 16
+hold attack 1
+wait 16
+hold attack 1
+wait 16
+hold attack 1
+wait 40
+every 0 s2_
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode creative
+cmd spreadplayers 200 -150 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+log --- hollow 3 of 5, entered from 200 -150
+cmd tremor hollow enter hearts 4
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+every 2 s3_
+cmd tremor hollow events go 1 sense 0
+wait 130
+cmd tremor hollow events face 1 left
+wait 10
+hold attack 1
+wait 16
+hold attack 1
+wait 16
+hold attack 1
+wait 16
+hold attack 1
+wait 16
+hold attack 1
+wait 40
+every 0 s3_
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode creative
+cmd spreadplayers -150 -300 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+log --- hollow 4 of 5, entered from -150 -300
+cmd tremor hollow enter hearts 4
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+every 2 s4_
+cmd tremor hollow events go 1 sense 0
+wait 130
+cmd tremor hollow events face 1 left
+wait 10
+hold attack 1
+wait 16
+hold attack 1
+wait 16
+hold attack 1
+wait 16
+hold attack 1
+wait 16
+hold attack 1
+wait 40
+every 0 s4_
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode creative
+cmd spreadplayers 600 300 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+log --- hollow 5 of 5, entered from 600 300
+cmd tremor hollow enter hearts 4
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+every 2 s5_
+cmd tremor hollow events go 1 sense 0
+wait 130
+cmd tremor hollow events face 1 left
+wait 10
+hold attack 1
+wait 16
+hold attack 1
+wait 16
+hold attack 1
+wait 16
+hold attack 1
+wait 16
+hold attack 1
+wait 40
+every 0 s5_
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+waitchunks
+quit

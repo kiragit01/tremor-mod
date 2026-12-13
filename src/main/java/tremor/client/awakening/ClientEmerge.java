@@ -22,8 +22,9 @@ import tremor.network.TremorAwakeningPayload.Phase;
  * {@link AwakeningParams#releaseSeconds} as the zone's ground does; one that settles already runs to its end on this
  * client: the ground ({@link AwakeningGround}) and the rumble ({@code tremor.client.sound.AwakeningSounds}) follow it.
  * <p>
- * Learnt from {@link ClientAwakening} every client tick and whenever it is asked; dropped when another Awakening takes
- * the place of its own there, and when the client level changes. Main thread only.
+ * Learnt from {@link ClientAwakening} every client tick and whenever it is asked; once learnt, it follows its own
+ * Awakening to its end, whatever other one near the effects follow meanwhile; dropped when the client level changes.
+ * Main thread only.
  */
 public final class ClientEmerge {
     private static final double TICKS_PER_SECOND = SharedConstants.TICKS_PER_SECOND;
@@ -85,7 +86,9 @@ public final class ClientEmerge {
         }
         long now = level.getGameTime();
         boolean dark = ClientBlackout.dark();
-        TremorAwakeningPayload current = ClientAwakening.state();
+        // A hill shown follows its own Awakening: another one near never takes its place halfway (it vanished at once).
+        TremorAwakeningPayload current = clock.known() && state != null ? ClientAwakening.get(state.id())
+                : ClientAwakening.state();
         boolean same = current != null && state != null && state.id() == current.id();
         if (current != null && current.phase() == Phase.EMERGING && !same) {
             state = current;

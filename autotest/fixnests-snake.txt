@@ -1,0 +1,136 @@
+# proto/fixnests: the snake's scene of fixnests-nests.txt alone (D, then N2's TNT), for the bug as it was: hung by the
+# nest of cave 1, snake 0 struck till it is cut through, the heart set to a tenth and struck dead; the player stands up
+# and looks at the dead nest 22 s (d_ every 10 ticks; the death e_ every 2): before the fix the cut snake grew back and
+# stood on the dead nest (the owner's screenshot of 2026-12-05). Then TNT by the dead nest (t_ every 2 ticks).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=fixnests-snake.txt -Ptremor_autotest_timeout=1800
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+config awakening.lethal false
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd effect give @s minecraft:saturation infinite 0 true
+hud on
+view first
+log --- H: hung, the hint at the tentacles
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+probe hints-learn
+cmd gamemode creative
+cmd tp @s 564.5 74 564.5 facing 558.5 74.5 564.5
+wait 60
+cmd tremor worldlair nest 1 deaf 0
+cmd gamemode survival
+cmd tremor despawn all
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+waitfor 400 worldlair: NEST HOLD
+cmd kill @e[type=item]
+waitfor 600 worldlair: NEST HUNG
+wait 30
+log --- D: a snake cut, then the heart struck dead
+probe nestgrab-aim-snake-0
+wait 4
+hold attack 1
+wait 6
+probe nestgrab-aim-snake-0
+wait 4
+hold attack 1
+wait 6
+probe nestgrab-aim-snake-0
+wait 4
+hold attack 1
+wait 6
+probe nestgrab-aim-snake-0
+wait 4
+hold attack 1
+wait 6
+probe nestgrab-aim-snake-0
+wait 4
+hold attack 1
+wait 6
+probe nestgrab-aim-snake-0
+wait 4
+hold attack 1
+wait 6
+probe nestgrab-aim-snake-0
+wait 4
+hold attack 1
+wait 6
+probe nestgrab-aim-snake-0
+wait 4
+hold attack 1
+wait 6
+probe nestgrab-aim-snake-0
+wait 4
+hold attack 1
+wait 6
+probe nestgrab-aim-snake-0
+wait 4
+hold attack 1
+wait 6
+probe nestgrab-aim-snake-0
+wait 4
+hold attack 1
+wait 6
+probe nestgrab-aim-snake-0
+wait 4
+hold attack 1
+wait 6
+wait 20
+cmd tremor worldlair nest 1 heart 10
+probe nestgrab-aim-heart
+wait 14
+every 2 e_
+hold attack 1
+wait 14
+probe nestgrab-aim-heart
+wait 14
+hold attack 1
+wait 100
+every 0 e_
+hold back 6
+wait 10
+probe nestgrab-aim-heart
+wait 20
+every 10 d_
+wait 440
+every 0 d_
+log --- N2: TNT by the dead nest
+cmd gamemode creative
+cmd tp @s 561.5 73 567.5 facing 558.5 72.4 566.5
+wait 20
+cmd gamemode survival
+every 2 t_
+cmd summon tnt 558.5 73 567.5 {fuse:30}
+wait 140
+every 0 t_
+quit

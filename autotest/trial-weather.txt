@@ -1,0 +1,99 @@
+# trial-weather (2026-12-13): the owner, «иногда будто есть баг что то ли туман то ли более темное окружение при
+# шейдерах в измерении пустоши или глубины. это либо ночь в обычном мире либо туман или другие погодные условия»: the
+# wasteland and the Depth from one spot each, the overworld clear at noon, clear at midnight, and in a thunderstorm.
+# The mod's dimensions keep their own time of day (fixed_time), but the game shares the overworld's rain and thunder
+# with every dimension that has a sky. The wasteland's calm ends in its wave, so each weather there is its own entry,
+# shot as soon as the calm comes; the Depth's open water holds, so there the weather changes in place.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=trial-weather.txt -Ptremor_autotest_timeout=1500 [-Ptremor_shaders=true]
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty easy
+cmd tremor lair clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd execute in minecraft:overworld run tp @s 500.5 112 500.5 180 0
+waitchunks
+cmd gamemode creative
+cmd effect clear @s
+hud off
+
+log --- 1. the wasteland, the overworld clear: at noon, then at midnight
+cmd tremor wasteland enter 7
+waitfor 400 wasteland: CALM
+waitchunks
+cmd gamemode creative
+cmd tp @s 0.5 66 -40.5 180 -4
+wait 40
+screenshot w1_clear_noon
+look 180 -35
+wait 5
+screenshot w1_clear_noon_sky
+look 180 -4
+cmd time set midnight
+wait 10
+screenshot w2_clear_midnight
+cmd time set noon
+cmd tremor wasteland leave
+wait 100
+
+log --- 2. the wasteland, the overworld in a thunderstorm (its rain and thunder up for 6 s first)
+cmd weather thunder
+wait 120
+cmd tremor wasteland enter 7
+waitfor 400 wasteland: CALM
+waitchunks
+cmd gamemode creative
+cmd tp @s 0.5 66 -40.5 180 -4
+wait 40
+screenshot w3_thunder
+look 180 -35
+wait 5
+screenshot w3_thunder_sky
+look 180 -4
+cmd tremor wasteland leave
+cmd weather clear
+wait 140
+
+log --- 3. the Depth: clear noon, clear midnight, thunder, clear again
+cmd gamemode creative
+cmd tremor depth autopilot off
+cmd tremor depth seed 7
+cmd tremor depth film camera off
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd tp @s 0.5 110 0.5
+look 0 -60
+wait 20
+look 180 -60
+wait 20
+look 120 0
+wait 40
+screenshot d1_clear_noon
+look 120 -50
+wait 10
+screenshot d1_clear_noon_up
+look 120 0
+cmd time set midnight
+wait 40
+screenshot d2_clear_midnight
+cmd time set noon
+cmd weather thunder
+wait 160
+screenshot d3_thunder
+look 120 -50
+wait 10
+screenshot d3_thunder_up
+look 120 0
+cmd weather clear
+wait 160
+screenshot d4_clear_again
+cmd tremor depth leave
+wait 100
+hud on

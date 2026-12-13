@@ -49,9 +49,9 @@ import tremor.lair.SleeperEntity;
 
 /**
  * Draws the knots of the lairs' webs where their sleepers lie ({@link KnotMesh}, {@link Knot}, {@link SleeperEntity};
- * the owner, 2026-11-21: the old swelling of the floor's own blocks read as a tremor lying in ambush). Each is a low
- * swelling of the web's flesh on a floor, a wall or the roof, its lumps half sunk into the rock and breathing slowly,
- * the strands running into it from several sides in hard pixels on the rock as the web is drawn ({@link LairVeins}),
+ * the owner, 2026-11-21: the old swelling of the floor's own blocks read as a tremor lying in ambush). Each is a crown
+ * of lumps of the web's flesh on a floor, a wall or the roof round a lit one in its middle (the main nests' look before
+ * their tulips), half sunk into the rock and breathing slowly, the strands running into it from several sides in hard pixels on the rock as the web is drawn ({@link LairVeins}),
  * lit by the place's own light. On each beat of the heart its light comes in along the strands, and the knot throbs
  * where it arrives, its flesh flashing lit (the beat's light, as the web's). Stirred, it swells and shudders. Letting a
  * small one out it splits open, its lit inside showing: off a floor the small one slides out over its rim, toward
@@ -63,15 +63,18 @@ public final class LairKnots {
     private static final ResourceLocation FLESH = new ResourceLocation(Tremor.MODID, "block/lair_vein"),
             DIM = new ResourceLocation(Tremor.MODID, "block/lair_vein_dim"),
             LIT = new ResourceLocation(Tremor.MODID, "block/lair_vein_lit");
-    /** A knot breathes this slowly (seconds a breath, as the sleeper's swelling did) and swings its lumps by this share. */
-    private static final double BREATH_SECONDS = 3.6, BREATH = 0.22;
-    /** Stirred, its middle swells by this share of its height, its body by this, its cords by this. */
-    private static final double STIR_CORE = 0.5, STIR_BODY = 0.35, STIR_CORD = 0.15;
+    /**
+     * A knot breathes this slowly (seconds a breath, as the sleeper's swelling did); with a breath a lump rises and swells
+     * this much (blocks; a share of its size) and rocks this far (radians), as the main nests' crowns did.
+     */
+    private static final double BREATH_SECONDS = 3.6, RISE = 0.035, SWELL = 0.035, ROCK = 0.05;
+    /** Stirred, its middle swells by this share of its size, the crown round it by this. */
+    private static final double STIR_CORE = 0.25, STIR_BODY = 0.18;
     /** A beat come in swells what it reaches by this share. */
     private static final double THROB = 0.12;
     /**
-     * Its lumps are drawn this far from the camera at most (blocks), beyond SMALL_FAR without its cords and smallest
-     * lumps; its strands as the web is ({@link LairVeins}).
+     * Its lumps are drawn this far from the camera at most (blocks), beyond SMALL_FAR without its smallest lumps; its
+     * strands as the web is ({@link LairVeins}).
      */
     private static final double LUMP_FAR = 48, SMALL_FAR = 24, FAR = 72, REST_FAR = 20, RIM_FAR = 12;
     /** A strand's texels lie this far out of their face (blocks), more far off: a hair over the web's own. */
@@ -196,6 +199,22 @@ public final class LairKnots {
         return null;
     }
 
+    /**
+     * Whether a knot drawn now stands in cell {@code pos}: one of the cells its lumps stand in ({@link KnotMesh#cells}),
+     * as the server rules it ({@code tremor.lair.WorldLairs#flesh}); unknown while its mesh is being worked out.
+     */
+    static boolean standsIn(ClientLevel level, BlockPos pos) {
+        for (SleeperEntity s : level.getEntitiesOfClass(SleeperEntity.class, new AABB(pos).inflate(4))) {
+            Placed placed = s.isRemoved() || s.shownMass < 0.01 ? null : placed(s);
+            KnotMesh knot = placed == null ? null : placed.mesh();
+            if (knot != null && knot.cells().contains(tremor.core.lair.LairShape.key(pos.getX() - placed.known.x,
+                    pos.getY() - placed.known.y, pos.getZ() - placed.known.z))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Where {@code s}'s knot is and its mesh (worked out off the render thread once), or null while unknown. */
     private static Placed placed(SleeperEntity s) {
         Placed placed = PLACED.get(s.getId());
@@ -242,8 +261,17 @@ public final class LairKnots {
 
     static void onRenderLevelStage(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || WorldLairClient.KNOWN.isEmpty()
-                || mc.level == null) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
+            return;
+        }
+        if (WorldLairClient.KNOWN.isEmpty() || mc.level == null) {
+            if (scannedLevel != null) { // no lair known any more: the sleepers and the level they were found in let go
+                scannedLevel = null;
+                SLEEPERS.clear();
+                MINIS.clear();
+                PLACED.clear();
+                BORN.clear();
+            }
             return;
         }
         ClientLevel level = mc.level;
@@ -453,9 +481,9 @@ public final class LairKnots {
     }
 
     /**
-     * A knot's lumps as they stand now: breathing, swollen as far as its sleeper is stirred, throbbing where a beat
-     * comes in (its flesh flashing lit with the beat's light), parted where a small one comes out of it, risen out of
-     * its rock as far as its sleeper has come.
+     * A knot's lumps as they stand now ({@link KnotMesh#lay}: its crown), each a whole block's model as big every way:
+     * breathing, swollen as far as its sleeper is stirred, throbbing where a beat comes in (its flesh flashing lit with
+     * the beat's light), parted where a small one comes out of it, risen out of its rock as far as its sleeper has come.
      */
     private static int lumps(VertexConsumer out, PoseStack pose, BlockRenderDispatcher blocks, ClientLevel level,
                              SleeperEntity s, WorldLairClient.Known known, KnotMesh knot, double now, float partial,
@@ -499,14 +527,12 @@ public final class LairKnots {
         double px = -Math.sin(heading), pz = Math.cos(heading);
         int n = 0, c = 0;
         for (KnotMesh.Lump lump : knot.lumps) {
-            if (small && (lump.kind == KnotMesh.CORD || lump.w < 0.5)) {
+            if (small && lump.size < 0.5) {
                 continue; // too small to tell so far off
             }
-            double own = middle;
-            double swing = lump.kind == KnotMesh.CORE ? BREATH : lump.kind == KnotMesh.BODY ? 0.7 * BREATH : 0.35 * BREATH;
-            double swell = lump.kind == KnotMesh.CORE ? STIR_CORE : lump.kind == KnotMesh.BODY ? STIR_BODY : STIR_CORD;
-            double h = lump.h * (1 + swing * Math.sin(breath + lump.phase * 1.3) + swell * stir + THROB * own);
-            double foot = lump.floor + lump.top - lump.h, x = lump.x, z = lump.z, lean = 0;
+            double own = middle, b = Math.sin(breath + lump.phase * 1.3);
+            double size = lump.size * (1 + SWELL * b + (lump.kind == KnotMesh.CORE ? STIR_CORE : STIR_BODY) * stir + THROB * own);
+            double foot = lump.y + RISE * b, x = lump.x, z = lump.z, lean = 0;
             if (open > 0) {
                 if (round) {
                     x += Math.cos(lump.bearing) * 0.26 * open;
@@ -530,16 +556,23 @@ public final class LairKnots {
             }
             x += shudder * Math.sin(now * 2.1 + lump.phase * 9);
             z += shudder * Math.cos(now * 2.3 + lump.phase * 7);
-            double top = foot + h; // off its rock; its foot stays in it
-            double[] at = knot.point(x, foot + h / 2 - (1 - grown) * (Math.max(0, top) + 0.06), z);
-            BlockState state = own > 0.55 ? lit : own > 0.3 ? dim : lump.phase < 0.3 ? dark : flesh;
+            double top = foot + size / 2; // off its rock; its foot stays in it
+            double[] at = knot.point(x, lump.floor + foot - (1 - grown) * (Math.max(0, top) + 0.06), z);
+            BlockState state = own > 0.55 ? lit : own > 0.3 ? dim : switch (lump.look) {
+                case 1 -> dim;
+                case 2 -> lit;
+                case 3 -> dark;
+                default -> flesh;
+            };
             pose.pushPose();
             pose.translate(known.x + at[0] - cam.x, known.y + at[1] - cam.y, known.z + at[2] - cam.z);
             pose.mulPose(ONTO[k.side]);
+            pose.mulPose(Axis.YP.rotation(lump.yaw));
+            pose.mulPose(Axis.XP.rotation(lump.tilt + (float) (ROCK * b + lean)));
+            pose.mulPose(Axis.YP.rotation(lump.spin));
             // Its light comes up and goes down with the beat's, step by step of the game's sixteen, not in one jump.
             int glowing = Math.max(LightTexture.block(light), (int) Math.round(15 * Math.min(1, own / 0.6)));
-            lump(out, pose, blocks, state, lump.w, h, lump.l, lump.yaw, lump.tilt + (float) lean,
-                    LightTexture.pack(glowing, LightTexture.sky(light)));
+            lump(out, pose, blocks, state, size, size, size, 0, 0, LightTexture.pack(glowing, LightTexture.sky(light)));
             pose.popPose();
             n += 6;
         }

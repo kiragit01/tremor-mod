@@ -152,6 +152,7 @@ public final class TremorConfig {
         public final Echo echo;
         public final Summon summon;
         public final Marks marks;
+        public final Growth growth;
         public final Voice voice;
         public final Trial trial;
         public final LairConfig lair;
@@ -440,7 +441,8 @@ public final class TremorConfig {
             eatBlocks = b.comment("Whether it eats its way through blocks to a player it heard behind them (walled in, in a",
                             "house; a frenzy's player up on sand): a few blocks at a time, never one a player cannot break,",
                             "the mod's own or in the spawn protection. Off: it eats nothing; at a wall it goes round or",
-                            "waits, as at bedrock")
+                            "waits, as at bedrock; nor does it break a jukebox whose disc it heard to the end, or a block",
+                            "that sounds by itself on redstone")
                     .translation(KEY + "behavior.contact.eatBlocks").define("eatBlocks", true);
             eatContainers = b.comment("Whether that eating takes blocks that hold things too (a chest, a barrel, a furnace, a",
                             "hopper, a shulker box: any block with a block entity, other mods' storage and machines too):",
@@ -519,6 +521,7 @@ public final class TremorConfig {
             echo = new Echo(b);
             summon = new Summon(b);
             marks = new Marks(b);
+            growth = new Growth(b);
             voice = new Voice(b);
             trial = new Trial(b);
             lair = new LairConfig(b);
@@ -709,9 +712,13 @@ public final class TremorConfig {
             distanceBetween = b.comment("None appears by itself within this distance (blocks) of another one, and a",
                             "command spawn this near another replaces it; 0 = off: several may be about together")
                     .translation(KEY + "spawn.distanceBetween").defineInRange("distanceBetween", 0, 0, 100000);
+            // Named maxEntities (4, 1 to 64) before: a config file an older build wrote keeps a line of that name, which
+            // the game drops as unknown, so the 4 written there does not hold here (NeoForge clamps a value out of range
+            // to the range's end rather than to the default). The owner, 2026-12-12: «а зачем нам такое ограничение?
+            // почему мы тоже не сделаем там 200+ и пофиг».
             maxEntities = b.comment("At most this many entities appear by themselves in a dimension at once (1: one",
-                            "for the whole dimension, as before 1.1.0)")
-                    .translation(KEY + "spawn.maxEntities").defineInRange("maxEntities", 4, 1, 64);
+                            "for the whole dimension, as before 1.1.0); the difficulty adds to it or takes from it")
+                    .translation(KEY + "spawn.tremorsAtOnce").defineInRange("tremorsAtOnce", 200, 1, 1000);
             // was crowdDistance until 2.0: files of 1.4 hold 100 under that key, it is dropped on load and all get 0
             giveWayDistance = b.comment("Two entities that come this near each other (blocks, horizontally) do not stay",
                             "so: the calmer one gives way, turning away, calming down and sinking into the ground;",
@@ -777,8 +784,12 @@ public final class TremorConfig {
             settleTicks = b.comment("After a move the screen stays black until the client has had the terrain around",
                             "the player for this many ticks")
                     .translation(KEY + "hollow.settleTicks").defineInRange("settleTicks", 10, 0, 200);
-            maxEvents = b.comment("Events in the hollow at the same time (one player each)")
-                    .translation(KEY + "hollow.maxEvents").defineInRange("maxEvents", 8, 1, 64);
+            // Named maxEvents (8, 1 to 64) before: a file an older build wrote keeps a line of that name, which the
+            // game drops as unknown, so the 8 written there does not hold here (the owner, 2026-12-10: no limit
+            // wanted, «ставь да, 50+ а может и сотку»).
+            maxEvents = b.comment("Hollows at the same time (one player each); at most as many as there are slots")
+                    .translation(KEY + "hollow.maxHollows")
+                    .defineInRange("maxHollows", 100, 1, tremor.hollow.SlotLayout.MAX_SLOTS);
             trap = b.comment("The trap may come up among a hollow's events: a mouth lying in the floor of a way that",
                             "bites one who steps on it and shuts for good on a thing thrown onto it")
                     .translation(KEY + "hollow.trap").define("trap", true);
@@ -1009,7 +1020,8 @@ public final class TremorConfig {
             spawnProtection = b.comment("Whether the server's spawn protection (spawn-protection of server.properties, 16",
                             "blocks in single player) is spared: no crater there, nothing taken there for what it builds,",
                             "no leaves shaken down, no block broken by a stalactite (the tremor's or a stalactite",
-                            "crawler's). Off: a player who builds where they were born is not safe either")
+                            "crawler's), no jukebox or block that sounds by itself broken. Off: a player who builds where",
+                            "they were born is not safe either")
                     .translation(KEY + "awakening.spawnProtection").define("spawnProtection", false);
             b.pop();
         }
@@ -1079,6 +1091,24 @@ public final class TremorConfig {
                     .translation(KEY + "marks").push("marks");
             enabled = b.comment("Whether marks are counted and make the hollow harder")
                     .translation(KEY + "marks.enabled").define("enabled", true);
+            b.pop();
+        }
+    }
+
+    /** The growth: a tremor grows with the played days of the player it hunts ({@link tremor.core.behavior.Growth}). */
+    public static final class Growth {
+        public final ForgeConfigSpec.BooleanValue enabled;
+
+        Growth(ForgeConfigSpec.Builder b) {
+            b.comment("The growth: the tremor grows with the days the player it hunts has played (the game's own",
+                            "play time, 20 minutes a day, kept over a death; with nobody hunted, the least grown of the",
+                            "players within 96 blocks), from the first hour as ever to the fifth level from day 35: it",
+                            "searches longer, cools slower, calls sooner, hears quieter steps when calm, is fooled by a",
+                            "thrown thing once only, leaves more listeners and catches from farther. On the calm",
+                            "difficulty it stops at the second level")
+                    .translation(KEY + "growth").push("growth");
+            enabled = b.comment("Whether the tremor grows. Off: it is as it always was, whoever it hunts")
+                    .translation(KEY + "growth.enabled").define("enabled", true);
             b.pop();
         }
     }
@@ -1327,8 +1357,9 @@ public final class TremorConfig {
         public final ForgeConfigSpec.BooleanValue hollowWave;
         public final ForgeConfigSpec.BooleanValue hollowVein;
         public final ForgeConfigSpec.BooleanValue seamCubic;
+        public final ForgeConfigSpec.BooleanValue hangUpsideDown;
         public final ForgeConfigSpec.BooleanValue hints;
-        public final ForgeConfigSpec.BooleanValue seamHint;
+        public final ForgeConfigSpec.BooleanValue spotHints;
         public final ForgeConfigSpec.BooleanValue skipButton;
         public final ForgeConfigSpec.EnumValue<GripEnding> gripEnding;
         public final ForgeConfigSpec.BooleanValue packWaterFog;
@@ -1420,7 +1451,8 @@ public final class TremorConfig {
                             "two thirds of the copies. LOW and MEDIUM draw lighter elsewhere too: the Depth's creature",
                             "not as far where its water's fog all but hides it (to 85 or 92.5 % of the sight; under a",
                             "shader pack's own fog a quarter or half of the way past the sight, out to twice which HIGH",
-                            "draws it) and a third or two thirds of the blocks of the whirl in its maw; the hollow's",
+                            "draws it), a third or two thirds of the blocks of the whirl in its maw and fewer teeth",
+                            "round it (its middle row left out, on LOW a third fewer round each row); the hollow's",
                             "parts under a shader pack a quarter or half of the way past where its dark ends; the strands",
                             "of a vine carpet half or three quarters as long. The oil's blots creeping over the rock in the",
                             "Depth's tunnels: MEDIUM draws them three quarters as far, LOW none at all (each face of rock",
@@ -1480,10 +1512,12 @@ public final class TremorConfig {
             hints = b.comment("Short hints over the hotbar the first time in a game one meets the hollow, a lair's raid and",
                             "its escape, for a player who has read nothing about the mod")
                     .translation(KEY + "effects.hints").define("hints", false);
-            seamHint = b.comment("The first time one stands 5 s at a membrane of flesh across a way in the hollow without",
-                            "cutting it, a hint in the air at its edge says what cuts it. It turns itself off once shown",
-                            "(or once one cuts a membrane); turn it on to see it again")
-                    .translation(KEY + "effects.seamHint").define("seamHint", true);
+            spotHints = b.comment("Hints at the very spot: where to strike and with what (the tool you carry nearest to hand",
+                            "in a ring of a segment a strike), where to throw a thing, where to go. Shown the first time",
+                            "you meet a thing that needs it, and again when you stay by it a while without doing it",
+                            "(remembered for each player in config/tremor-hints.properties: a thing once done no longer",
+                            "shows at first sight)")
+                    .translation(KEY + "effects.spotHints").define("spotHints", true);
             skipButton = b.comment("Show the button of the key that skips the Depth's first frame (shown two seconds as the",
                             "skip becomes there, and while the key is held); off, the key still skips")
                     .translation(KEY + "effects.skipButton").define("skipButton", true);
@@ -1495,6 +1529,10 @@ public final class TremorConfig {
                             "texel square (the owner, 2026-11-29: the cubic seam by default, the other one a choice in the",
                             "settings); off: a smooth flat sheet. Only the drawing changes")
                     .translation(KEY + "effects.seamCubic").define("seamCubic", true);
+            hangUpsideDown = b.comment("Hung head down by a main nest's vine, one's own first person view turns upside down with",
+                            "the body, eased in and out (the owner, 2026-12-03); the mouse works as always, so against the",
+                            "screen up and down and left and right go the other way. Off: the view stays upright")
+                    .translation(KEY + "effects.hangUpsideDown").define("hangUpsideDown", true);
             gripEnding = b.comment("How a tentacle of the grip on a world lair's heart ends once it is broken away: petrify:",
                             "it dies into the cave's own stone where it stands, its light going out, its tip snapping off",
                             "the heart, and the stone claw stays; recoil (a spare): it convulses, lets go of the heart,",

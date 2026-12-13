@@ -67,6 +67,10 @@ public final class OilSplashes {
             TOLD_HASH.clear();
             TEXELS.clear();
         });
+        // Its client forgets the splashes as it logs out: told again as it comes back (on a server that runs on, one who
+        // came back saw none till a lair or a cleaned spot near them changed).
+        game.addListener((net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) ->
+                TOLD_HASH.remove(event.getEntity().getUUID()));
     }
 
     /** The spots broken clean, a set of block places ({@link BlockPos#asLong}) a chunk, kept with the overworld. */

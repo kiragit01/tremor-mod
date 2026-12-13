@@ -227,7 +227,8 @@ public final class Lairs {
 
     /**
      * {@code player} is being taken into the trial from where they stand ({@code tremor.wasteland.Wasteland#enter}):
-     * a pool of oil spreads there, or, taken within a pool or a lair that is there already, that one waits for them.
+     * a pool of oil spreads there, or, taken on the ground of a pool or a lair living there (as far as its stain grows,
+     * {@link #ground}), that one waits for them.
      * A wasteland alone ({@code whole} false: a film's) leaves nothing.
      */
     public static void taken(ServerPlayer player, boolean whole) {
@@ -237,7 +238,7 @@ public final class Lairs {
         }
         LairData data = LairData.get(level);
         long now = level.getGameTime();
-        Lair lair = at(data, player.getX(), player.getZ(), now);
+        Lair lair = ground(data, player.getX(), player.getZ());
         if (lair == null) {
             lair = make(level, data, player.position(), now, level.random.nextLong());
         }
@@ -344,6 +345,22 @@ public final class Lairs {
         return lair;
     }
 
+    /**
+     * The pool or lair on whose ground a place is, grown ({@link LairRules#onGround}): the nearest still open, or null.
+     * One taken there is taken through it, so that no new pool is made on a living one's ground.
+     */
+    private static Lair ground(LairData data, double x, double z) {
+        double grown = TremorConfig.COMMON.lair.stainRadius.get();
+        Lair lair = null;
+        for (Lair l : data.lairs()) {
+            if (!l.ending && !l.won && LairRules.onGround(l.distance(x, z), grown)
+                    && (lair == null || l.distance(x, z) < lair.distance(x, z))) {
+                lair = l;
+            }
+        }
+        return lair;
+    }
+
     /** Whether a tremor may rise by itself at {@code (x, z)}: not in a place a win cleansed ({@code NaturalSpawner}). */
     public static boolean mayRise(ServerLevel level, double x, double z) {
         double distance = TremorConfig.COMMON.lair.cleansedDistance.get();
@@ -415,10 +432,21 @@ public final class Lairs {
 
     // ---- the tick ----
 
+    /** This part of the server's ticks since last asked ({@code /tremor worldlair cost}): their sum and the longest (ns). */
+    static long costSum, costMost;
+
     private static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
             return;
         }
+        long began = System.nanoTime();
+        tickAll(event);
+        long took = System.nanoTime() - began;
+        costSum += took;
+        costMost = Math.max(costMost, took);
+    }
+
+    private static void tickAll(TickEvent.ServerTickEvent event) {
         COLUMNS.removeIf(Lairs::step);
         if (COLUMNS.isEmpty()) {
             CAVING.clear();
@@ -1071,7 +1099,7 @@ public final class Lairs {
      * things or kept ({@link #kept}) that stood beside or under it before it came it never touches: it gives way to it.
      */
     private static void mend(ServerLevel level, LairData data, Lair lair) {
-        if (lair.want.isEmpty() || lair.digging) {
+        if (lair.want.isEmpty() || lair.digging || !loaded(level, lair)) {
             return;
         }
         if (crust(level, lair, false)) {
@@ -1095,6 +1123,30 @@ public final class Lairs {
             BlockState want = lair.want.get(due.get(i).asLong());
             mend(level, lair, due.get(i), want, answer(level, due.get(i), want));
         }
+    }
+
+    /**
+     * Whether any chunk its pool keeps places in (or beside them: {@link #crust} looks there) is loaded. None: nothing
+     * there can have changed, and {@link #mend} would look at every place only to find it not loaded. Every lair of the
+     * world is mended so, every few ticks, however far off (some 70 µs each, most of what one far off cost a tick).
+     */
+    private static boolean loaded(ServerLevel level, Lair lair) {
+        int x0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
+        for (long key : lair.want.keySet()) {
+            int x = BlockPos.getX(key), z = BlockPos.getZ(key);
+            x0 = Math.min(x0, x);
+            z0 = Math.min(z0, z);
+            x1 = Math.max(x1, x);
+            z1 = Math.max(z1, z);
+        }
+        for (int cx = (x0 - 1) >> 4; cx <= (x1 + 1) >> 4; cx++) {
+            for (int cz = (z0 - 1) >> 4; cz <= (z1 + 1) >> 4; cz++) {
+                if (level.hasChunk(cx, cz)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static LairRules.Answer answer(ServerLevel level, BlockPos pos, BlockState want) {

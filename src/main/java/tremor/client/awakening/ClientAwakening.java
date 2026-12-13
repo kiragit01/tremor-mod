@@ -21,10 +21,11 @@ import java.util.UUID;
 
 /**
  * Client view of the Awakenings in the current level (SPEC 9): the last state the server sent of each, and their
- * recent step ripples. A level may have several at once (an ambush for each player caught, beside one that is no
- * ambush); the effects follow one ({@link #state}): the one the local player is the target of, else the nearest. Read
- * by the effects (ground breathing and rings, the swallow hill or the quicksand, silence, heartbeat). Main thread
- * only. Everything is dropped on logout and when the client level changes.
+ * recent step ripples. A level may have several at once (one for each player taken); the effects follow one
+ * ({@link #state}): the one the local player is the target of, else the nearest that shows; the hills of the others
+ * are drawn with its ground ({@link AwakeningGround}). Read by the effects (ground breathing and rings, the swallow
+ * hill or the quicksand, silence, heartbeat). Main thread only. Everything is dropped on logout and when the client
+ * level changes.
  */
 public final class ClientAwakening {
     /** Ticks the sound of the start of an Awakening takes to fade out when the player got away. */
@@ -53,8 +54,10 @@ public final class ClientAwakening {
             TremorAwakeningPayload was = states.remove(payload.id());
             ripples.remove(payload.id());
             if (was != null && was.phase() == TremorAwakeningPayload.Phase.BUILDUP) {
-                // Got away (or called off) during the build-up: the long sound of the start fades out.
-                tremor.client.sound.SoundFades.fadeOut(TremorSounds.AWAKEN.getId(), PULL_FADE_TICKS);
+                // Got away (or called off) during the build-up: the long sound of its start (at its centre) fades out,
+                // not that of another one going on.
+                tremor.client.sound.SoundFades.fadeOut(TremorSounds.AWAKEN.getId(), was.center().x(),
+                        was.center().z(), PULL_FADE_TICKS);
             }
             return;
         }
@@ -82,14 +85,11 @@ public final class ClientAwakening {
     }
 
     /**
-     * The Awakening of this level the effects follow: the one the local player is the target of, else the one whose
-     * centre is nearest to the player (horizontally); null if there is none.
+     * The Awakening of this level the effects follow: the one the local player is the target of, else of those that
+     * show ({@link #shows}) the one whose centre is nearest to the player (horizontally); null if there is none.
      */
     public static TremorAwakeningPayload state() {
         adopt(Minecraft.getInstance().level);
-        if (states.size() <= 1) {
-            return states.isEmpty() ? null : states.values().iterator().next();
-        }
         LocalPlayer player = Minecraft.getInstance().player;
         TremorAwakeningPayload nearest = null;
         double best = Double.POSITIVE_INFINITY;
@@ -98,12 +98,34 @@ public final class ClientAwakening {
                 return s;
             }
             double away = Math.hypot(s.center().x() - player.getX(), s.center().z() - player.getZ());
-            if (away < best) {
+            if (shows(s) && away < best) {
                 best = away;
                 nearest = s;
             }
         }
         return nearest;
+    }
+
+    /**
+     * Whether anything of it shows or sounds to the players it does not take: not once its player is in the hollow
+     * (for them the ground is smooth again), nor the quicksand of an ambush (real mud, with sounds of its own). One that
+     * does not would hide another one near that does from those near both.
+     */
+    private static boolean shows(TremorAwakeningPayload s) {
+        return s.phase() != TremorAwakeningPayload.Phase.HOLLOW
+                && !(s.ambush() && s.phase() == TremorAwakeningPayload.Phase.SWALLOWING);
+    }
+
+    /** Every Awakening of this level as last sent, in the order they came. */
+    static java.util.Collection<TremorAwakeningPayload> all() {
+        adopt(Minecraft.getInstance().level);
+        return Collections.unmodifiableCollection(states.values());
+    }
+
+    /** The Awakening {@code id} of this level as last sent; null once it has ended (or if it never came). */
+    static TremorAwakeningPayload get(int id) {
+        adopt(Minecraft.getInstance().level);
+        return states.get(id);
     }
 
     /** True if there is an Awakening and the local player is the one it is about. */

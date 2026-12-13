@@ -1,0 +1,98 @@
+# Point 4 of briefs/nesttulip.md, Alice (tools/mp-test.sh mp-snakes-alice.txt mp-snakes-bob.txt): the main nest of cave 1
+# of the lair of nestdrag-film.txt. A stone at her feet east of it (564 74 564): taken, dragged and hung outside its open
+# cup, and out of the cup its snakes rise, sway and turn to her. Her own eyes (a_, every tick at /tick rate 4): the look
+# on the snake about to strike: it rears back, its head lit and swollen (the tell), lunges at her and draws back; she
+# takes its blows (her health kept up by regeneration; the numbers in the server log), then strikes the snake nearest
+# her twice with shears (idle, it dodges now and then). Then Bob strikes the heart and the snakes turn on him too: seen
+# from a still camera a few blocks off her (c_, every 3 ticks).
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud off
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:regeneration infinite 3 true
+hud off
+cmd give @s minecraft:shears
+cmd tp @s 564.5 74 564.5 facing 558.5 74.5 564.5
+view first
+wait 40
+cmd tremor despawn all
+cmd say MARK alice-ready
+waitfor 3000 MARK bob-ready
+log --- a stone at her feet: taken and hung outside the cup; the snakes rise out of it
+cmd tremor despawn all
+cmd tick rate 4
+every 1 a_
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+waitfor 400 worldlair: NEST HOLD
+cmd kill @e[type=item]
+waitfor 600 worldlair: NEST HUNG
+probe nestgrab-aim-heart
+wait 30
+log --- the snakes strike her: the tell, the lunge
+probe nestgrab-aim-snake
+wait 14
+probe nestgrab-aim-snake
+wait 14
+probe nestgrab-aim-snake
+wait 14
+probe nestgrab-aim-snake
+wait 14
+probe nestgrab-aim-snake
+wait 14
+probe nestgrab-aim-snake
+wait 14
+log --- she strikes the snake nearest her twice (idle, it may dodge)
+probe nestgrab-aim-snake-near
+wait 6
+hold attack 1
+wait 14
+probe nestgrab-aim-snake-near
+wait 6
+hold attack 1
+wait 40
+every 0 a_
+screenshot a_struck
+cmd say MARK alice-snaked
+log --- Bob strikes the heart: seen from a still camera a few blocks off her (another player's view)
+probe nestgrab-cam-other
+every 3 c_
+waitfor 3000 MARK bob-done
+every 0 c_
+probe nestgrab-cam-off
+cmd tick rate 20
+wait 40
+quit

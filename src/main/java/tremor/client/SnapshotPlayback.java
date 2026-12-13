@@ -60,6 +60,12 @@ final class SnapshotPlayback {
     /** Spline tangents are capped at this many chord lengths: no loops when the velocity disagrees with the motion. */
     private static final double MAX_TANGENT_CHORDS = 3.0;
     private static final int MAX_PENDING_ARRIVALS = 4;
+    /**
+     * How fast the delay follows a spacing the server tells (ticks of delay per tick): the playback runs at most about
+     * this much slower or faster meanwhile, so a tremor going from 10 states a second to 2.5 or back is never seen to
+     * jerk. The server tells the slow spacing ahead of the slow states ({@code TremorRuntime#SLOW_HANDOVER}).
+     */
+    static final double TOLD_GLIDE = 0.12;
 
     /**
      * A received state.
@@ -120,6 +126,8 @@ final class SnapshotPlayback {
 
     private double spacing = DEFAULT_SPACING;
     private boolean spacingKnown;
+    /** The spacing the server tells (ticks), NaN if it tells none: {@link #spacing} eases to it, unmeasured. */
+    private double toldSpacing = Double.NaN;
     /** Worst recent lateness of a snapshot against the client clock (ticks, decaying), NaN until measured. */
     private double latePeak = Double.NaN;
     private final long[] arrivalTicks = new long[MAX_PENDING_ARRIVALS];
@@ -138,9 +146,18 @@ final class SnapshotPlayback {
 
     /** Adds a snapshot of the entity received at {@code nanos} ({@link System#nanoTime()}). */
     void accept(int instance, Snapshot snap, long nanos) {
+        accept(instance, snap, nanos, 0);
+    }
+
+    /**
+     * {@link #accept(int, Snapshot, long)} with the spacing the server tells its states come at ({@code told} ticks; 0:
+     * not told, measured): a fresh playback starts at it, a running one eases its delay to it ({@link #TOLD_GLIDE}).
+     */
+    void accept(int instance, Snapshot snap, long nanos, int told) {
         if (count > 0 && instance != this.instance) {
             clearSnapshots();
         }
+        toldSpacing = told > 0 ? told : Double.NaN;
         this.instance = instance;
         if (count > 0) {
             Snapshot last = snapshots[count - 1];
@@ -155,12 +172,18 @@ final class SnapshotPlayback {
             }
             if (gap < 0 || gap > restart || isTeleport(last, snap, gap)) {
                 clearSnapshots();
+            } else if (!Double.isNaN(toldSpacing)) {
+                spacingKnown = true; // told: eased to in sample
             } else if (spacingKnown) {
                 spacing += (gap - spacing) * SPACING_SMOOTHING;
             } else {
                 spacing = gap;
                 spacingKnown = true;
             }
+        }
+        if (count == 0 && !Double.isNaN(toldSpacing)) {
+            spacing = toldSpacing; // a playback starting afresh waits as long as it is told at once
+            spacingKnown = true;
         }
         if (count == CAPACITY) {
             System.arraycopy(snapshots, 1, snapshots, 0, CAPACITY - 1);
@@ -199,6 +222,11 @@ final class SnapshotPlayback {
             elapsed = Clamp.clamp((nanos - clockNanos) * 1e-9 * tickRate, 0.0, MAX_FRAME_TICKS);
         }
         clockNanos = nanos;
+        if (!Double.isNaN(toldSpacing)) {
+            double step = TOLD_GLIDE / DELAY_SPACINGS * elapsed;
+            spacing = spacing < toldSpacing ? Math.min(toldSpacing, spacing + step)
+                    : Math.max(toldSpacing, spacing - step);
+        }
         measureArrivals(gameTime, nanos, tickRate, running);
         double t = advanceClock(gameTime, elapsed);
         if (count == 0) {

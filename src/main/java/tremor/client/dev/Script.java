@@ -36,9 +36,10 @@ import java.util.stream.Collectors;
  * still &lt;on|off&gt;              hold the game still, paused with nothing drawn over it: shots taken meanwhile are of
  *                              one and the same frame, down to the light's flicker
  * whole &lt;on|off&gt;              draw the Depth's creature as it was drawn before its frame-time pass: every face and
- *                              copy, those the camera cannot see too, the light looked up block by block; and a world
- *                              lair's web at rest on the CPU every frame, not from its cells kept on the GPU; and each
- *                              vertex of the vine's beat through the game's builder (the picture must be the same
+ *                              copy, those the camera cannot see too, the light looked up block by block, its route's
+ *                              first shelter made out of the world anew every frame; and a world lair's web at rest on
+ *                              the CPU every frame, not from its cells kept on the GPU; and each vertex of the vine's
+ *                              beat through the game's builder (the picture must be the same
  *                              either way)
  * view &lt;first|back|front&gt; [distance]  camera: first person, third person from behind or from the front (F5), in
  *                              third person this many blocks away (default 4, vanilla's)
@@ -55,6 +56,9 @@ import java.util.stream.Collectors;
  * lookat lair &lt;in|out|mini|off&gt;  from now on keep the camera turned along the way of the nearest lair in the
  *                              world, inward to its heart or out to its mouth (with forward held: a walk through it),
  *                              or (mini) on the nearest of its small ones; off stops
+ * lookat path &lt;x,z&gt; [x,z ...]  from now on keep the camera turned toward these points in turn (with forward held: a
+ *                              walk by them, jumping up a step it walks into), each passed within 0.6 blocks across;
+ *                              past the last it stops turning (lookat lair off stops it too)
  * press &lt;keys&gt;                 press movement keys (as for hold) and go on at once: they stay down while the steps
  *                              after it run (shots of a player who keeps sneaking), until release or the next hold ends
  * release                      release all movement keys now and stop sprinting
@@ -339,6 +343,18 @@ record Script(Path path, List<Step> steps) {
                     if (args.length == 1 && (args[0].equalsIgnoreCase("tremor") || args[0].equalsIgnoreCase("mirage")
                             || args[0].equalsIgnoreCase("depth"))) {
                         yield Step.of(line, source, Kind.LOOKAT, args[0].toLowerCase(Locale.ROOT), 0);
+                    }
+                    if (args.length >= 2 && args[0].equalsIgnoreCase("path")) {
+                        for (int i = 1; i < args.length; i++) {
+                            String[] xz = args[i].split(",");
+                            if (xz.length != 2) {
+                                throw new IllegalArgumentException("lookat path <x,z> [x,z ...]: " + args[i]);
+                            }
+                            parseDouble(xz[0]);
+                            parseDouble(xz[1]);
+                        }
+                        yield Step.of(line, source, Kind.LOOKAT, "path " + String.join(" ", java.util.Arrays.copyOfRange(args, 1,
+                                args.length)), 0);
                     }
                     if (args.length == 2 && args[0].equalsIgnoreCase("lair") && (args[1].equalsIgnoreCase("in")
                             || args[1].equalsIgnoreCase("out") || args[1].equalsIgnoreCase("off")

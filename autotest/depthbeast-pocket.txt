@@ -1,0 +1,77 @@
+# The Depth's creature coming on while the player breathes in a pocket (the owner, 2026-12-06: «я думал чтоб тварь в
+# целом просто всю дорогу за тобой гналась относительно с одной и той же скоростью, чтоб пока ты стоял в воздушном
+# кармане ты видел как она тебя догоняет уже»). Seed 7, creative (the catch still ends the run), the route laid the way
+# the player faces (look 160 0: toward yaw 10). Slowed to 5 ticks a second, a frame every 2 ticks (10 to a second of the
+# game).
+#   pocket_  on Normal, in shelter 1's pocket (7 120 -31), breathing and looking down its throat while it comes on,
+#            never stopping (the owner, 2026-12-06: «никаких блять остановок, она должна всегда плыть»), until it is
+#            near the mouth (the status NEAR), then sinking out in time and sprint-swimming on along the route (toward
+#            yaw 166), right in front of its teeth
+# Then the autopilot swims the whole route flawlessly at the game's pace, nothing filmed, for the log.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depthbeast-pocket.txt -Ptremor_autotest_timeout=1800 [-Ptremor_shaders=true]
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty peaceful
+cmd difficulty normal
+cmd tremor difficulty normal
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode creative
+cmd effect clear @s
+cmd clear @s
+cmd tremor depth autopilot off
+cmd tremor depth film pops off
+config client:render.quality HIGH
+hud off
+
+log --- in the pocket while it comes on, then out
+cmd tremor depth seed 7
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd item replace entity @s weapon.offhand with tremor:lamp
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd tremor depth breathe 600
+wait 200
+cmd tp @s 7.0 119.0 -31.0 0 75
+press jump
+wait 40
+cmd tremor depth chase 8.00
+wait 20
+cmd tick rate 5
+wait 2
+every 2 pocket_
+waitfor 600 depth: NEAR
+wait 10
+release
+hold sneak 24
+look 166 10
+hold forward+sprint 100
+every 0 -
+cmd tick rate 20
+wait 20
+cmd tremor depth leave
+wait 100
+
+log --- the route swum flawlessly on Normal, for the log
+cmd gamemode survival
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth seed 7
+cmd tremor depth autopilot flawless
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+look 160 0
+cmd tremor depth at 76
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+cmd tremor depth autopilot off
+cmd tremor depth leave
+wait 80
+quit

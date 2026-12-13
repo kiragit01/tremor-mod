@@ -1,0 +1,114 @@
+# Points 2-4 of briefs/nesttulip.md, Alice (tools/mp-test.sh mp-tulip-alice.txt mp-tulip-bob.txt): two players at the
+# main nest of cave 1 of the lair of nestdrag-film.txt, she east of it (564 74 564), Bob west (552 74 564), facing it.
+# A stone at her feet: a strand takes her; one at his: another takes him; both are dragged to the tulip and hung
+# outside its open cup, apart. Her own eyes (a_, every tick at /tick rate 4), then both hung from a still camera south
+# of the nest (o_: probe nestgrab-cam-at); he cuts himself free, then she does (c_).
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud off
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+hud off
+cmd tp @s 564.5 74 564.5 facing 558.5 74.5 564.5
+view first
+cmd give @s minecraft:shears
+cmd tp @s 564.5 74 564.5 facing 558.5 74.5 564.5
+view first
+wait 40
+cmd tremor despawn all
+cmd say MARK alice-ready
+waitfor 3000 MARK bob-ready
+log --- a stone at her feet: a strand takes her; one at Bob's: another takes him; both hung outside the cup, apart
+cmd tremor despawn all
+cmd tick rate 4
+every 1 a_
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+waitfor 400 worldlair: NEST HOLD
+cmd say MARK alice-taken
+probe nestgrab-body-0,-90,300
+waitfor 600 MARK bob-taken
+cmd kill @e[type=item]
+waitfor 600 worldlair: NEST HUNG
+probe nestgrab-body-0,30,80
+cmd tremor despawn all
+wait 120
+cmd tremor despawn all
+every 0 a_
+screenshot a_hung
+probe nestgrab-fov-90
+probe nestgrab-cam-at-558.5,76.4,571.5
+every 2 o_
+wait 40
+every 0 o_
+screenshot o_both
+probe nestgrab-cam-off
+probe nestgrab-fov-70
+cmd say MARK alice-hung
+waitfor 1200 MARK bob-cut
+log --- she cuts herself free
+every 1 c_
+probe nestgrab-aim-0
+wait 8
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+probe nestgrab-aim-1
+wait 8
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+probe nestgrab-aim-2
+wait 8
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+waitfor 80 worldlair: NEST FREE
+wait 50
+every 0 c_
+cmd tick rate 20
+screenshot c_end
+cmd say MARK alice-done
+wait 200
+quit

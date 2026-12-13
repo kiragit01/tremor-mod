@@ -1,0 +1,48 @@
+# Rare situations, 3: whose doing the game gives with the sound of a block on redstone. A bell, an oak trapdoor, an
+# oak fence gate, an oak door and a note block in a row, each powered by a redstone block set beside it and taken
+# away (by command: nobody's), a tremor 20 blocks off with its ai off (for something to listen), the player in creative
+# 30 blocks off (not near). The game's log says for each "sounds by itself" (no entity with its sound).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=rare-redstone.txt
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd execute in minecraft:overworld run tp @s 4150.5 262 4150.5
+cmd gamemode spectator
+wait 20
+waitchunks
+cmd fill 4095 226 4095 4205 255 4150 minecraft:air
+cmd fill 4095 226 4151 4205 255 4205 minecraft:air
+cmd fill 4100 214 4100 4200 225 4150 minecraft:stone
+cmd fill 4100 214 4151 4200 225 4200 minecraft:stone
+cmd fill 4100 226 4100 4200 230 4150 minecraft:grass_block
+cmd fill 4100 226 4151 4200 230 4200 minecraft:grass_block
+cmd kill @e[type=!player]
+config summon.enabled false
+config spawn.enabled false
+cmd gamemode creative
+cmd tp @s 4150.5 231 4180.5
+cmd tremor spawn 4150 230 4130
+wait 40
+cmd tremor ai off
+cmd setblock 4140 231 4150 minecraft:bell[attachment=floor,facing=north]
+cmd setblock 4144 231 4150 minecraft:oak_trapdoor[half=bottom,facing=north]
+cmd setblock 4148 231 4150 minecraft:oak_fence_gate[facing=north]
+cmd setblock 4152 231 4150 minecraft:oak_door[half=lower,facing=north]
+cmd setblock 4152 232 4150 minecraft:oak_door[half=upper,facing=north]
+cmd setblock 4156 231 4150 minecraft:note_block
+wait 10
+cmd setblock 4141 231 4150 minecraft:redstone_block
+cmd setblock 4145 231 4150 minecraft:redstone_block
+cmd setblock 4149 231 4150 minecraft:redstone_block
+cmd setblock 4153 231 4150 minecraft:redstone_block
+cmd setblock 4157 231 4150 minecraft:redstone_block
+wait 20
+cmd fill 4141 231 4150 4157 231 4150 minecraft:air replace minecraft:redstone_block
+wait 20
+cmd tremor despawn all

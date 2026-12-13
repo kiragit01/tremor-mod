@@ -1,0 +1,217 @@
+# The Depth's oil in front of the player, filmed from their own eyes, the HUD on, a frame every two ticks (the owner,
+# 2026-12-05, on the oil that coated the side walls without shutting the way, the turns in the dark, and the first
+# meeting as a stop of the whole world with a prompt to hold the lamp):
+#   a  normal, seed 1: the fork at cell 133 on a straight stretch; its oil comes out and shuts the way ahead wall to
+#      wall, the light drives it back into its side way and it stays there while the light is on the fork
+#   b  normal, seed 1: the fork at cell 63, where the way turns up and its niche goes on straight ahead: no oil
+#   h  the same fork on hard: its oil comes out of the niche ahead and shuts the junction; lit, it draws back
+#   c  the first meeting, start to end (normal, seed 1, the fork at 133, the player never having shone the
+#      ultraviolet): time slows to a stop as they near the oil, they cannot swim on, the view turns a little and
+#      brakes softly at the edge, the line says which key to hold; held, time comes back and the oil draws back
+#   d  the first meeting broken off: the key held as time is slowing, it comes back from where it got to
+# The pursuer is kept at the hole throughout (/tremor depth hold): these are the oils in front alone. The tunnels go by
+# the mod's own difficulty (config difficulty). A player who has shone the ultraviolet once (a, b, h) meets no stop;
+# /tremor depth newcomer makes them a newcomer again (c, d). Each scene starts once the game's own lines on entering
+# the tunnels have faded. The time stops some 36 ticks after the player sets off toward the oil (4.5 blocks from its
+# face): c stands still a while before the view is turned, d holds the key some 14 ticks into the slowing, time
+# most of the way to standing.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depthoil-films.txt -Ptremor_autotest_timeout=1500
+render 6
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd tremor depth quiet off
+cmd tremor depth hold
+cmd effect give @s minecraft:resistance infinite 2 true
+hud on
+log --- a: the oil shutting the way ahead, normal, seed 1, the fork at 133
+cmd difficulty normal
+config difficulty NORMAL
+cmd tremor depth tunnels 1
+waitfor 300 depth: ROUTE
+waitchunks
+wait 10
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth breathe 300
+cmd tremor depth way 2
+wait 5
+press attack
+wait 3
+release
+wait 80
+cmd tremor depth way 122
+look 180 0
+wait 2
+every 2 a_
+wait 50
+press forward
+wait 40
+press attack
+wait 50
+release
+press forward+attack
+wait 25
+release
+press forward
+wait 30
+release
+every 0 -
+cmd tremor depth leave
+wait 60
+log --- b: the turn without oil, normal, seed 1, the fork at 63
+cmd tremor depth tunnels 1
+waitfor 300 depth: ROUTE
+waitchunks
+wait 10
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth breathe 300
+cmd tremor depth way 2
+wait 85
+cmd tremor depth way 54
+look 180 0
+wait 2
+every 2 b_
+wait 30
+press forward
+wait 85
+release
+look 180 -20
+wait 1
+look 180 -40
+wait 1
+look 180 -60
+wait 30
+every 0 -
+cmd tremor depth leave
+wait 60
+log --- h: the same turn on hard, its oil
+cmd difficulty hard
+config difficulty HARD
+cmd tremor depth tunnels 1
+waitfor 300 depth: ROUTE
+waitchunks
+wait 10
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth breathe 300
+cmd tremor depth way 2
+wait 85
+cmd tremor depth way 54
+look 180 0
+wait 2
+every 2 h_
+wait 30
+press forward
+wait 30
+press attack
+wait 40
+release
+press forward+attack
+wait 20
+release
+press forward
+wait 15
+release
+look 180 -20
+wait 1
+look 180 -40
+wait 1
+look 180 -60
+wait 30
+every 0 -
+cmd tremor depth leave
+wait 60
+log --- c: the first meeting, start to end
+cmd difficulty normal
+config difficulty NORMAL
+cmd tremor depth tunnels 1
+waitfor 300 depth: ROUTE
+waitchunks
+wait 10
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth breathe 300
+cmd tremor depth newcomer
+cmd tremor depth way 2
+wait 85
+cmd tremor depth way 122
+look 180 0
+wait 2
+every 2 c_
+wait 30
+press forward
+wait 75
+look 183 0
+wait 1
+look 186 0
+wait 1
+look 189 0
+wait 1
+look 192 0
+wait 1
+look 195 0
+wait 1
+look 198 0
+wait 1
+look 201 0
+wait 1
+look 204 0
+wait 1
+look 207 0
+wait 1
+look 210 0
+wait 25
+look 190 -2
+wait 1
+look 186 -4
+wait 1
+look 182 -6
+wait 1
+look 178 -8
+wait 1
+look 175 -9
+wait 1
+look 172 -10
+wait 30
+press attack
+wait 50
+release
+press forward
+wait 40
+release
+every 0 -
+cmd tremor depth leave
+wait 60
+log --- d: the first meeting broken off
+cmd tremor depth tunnels 1
+waitfor 300 depth: ROUTE
+waitchunks
+wait 10
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth breathe 300
+cmd tremor depth newcomer
+cmd tremor depth way 2
+wait 85
+cmd tremor depth way 122
+look 180 0
+wait 2
+every 2 d_
+wait 30
+press forward
+wait 52
+press attack
+wait 50
+release
+press forward
+wait 40
+release
+every 0 -
+cmd tremor depth leave
+wait 60
+cmd tremor depth hold
+quit

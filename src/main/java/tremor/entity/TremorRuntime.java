@@ -117,6 +117,19 @@ public final class TremorRuntime {
     private static final double LEAP_LOOKAHEAD = 5;
     /** The last leap is still told this long after it (ticks), while the hill it left sinks away. */
     private static final int LEAP_LINGER_TICKS = 40;
+    /**
+     * A calm or still tremor sends its state this many ticks apart (the owner, 2026-12-12: 2-3 times a second instead
+     * of 10, for the traffic of a crowd; {@link #slowMay}): once it has been so for {@link #SLOW_SETTLE} ticks and has
+     * told the players for {@link #SLOW_HANDOVER} more, while their playback eased into the longer wait
+     * ({@code SnapshotPlayback}). Waking or moving off, its next state goes at once and the 2 ticks apart again.
+     */
+    static final int SLOW_INTERVAL = 8, SLOW_SETTLE = 20, SLOW_HANDOVER = 100;
+    /**
+     * No player within this many blocks, for its state to go slowly (40 for one that was in it to be out of it again):
+     * a calm one near a player shows as now when it wakes, and every sound of a tremor that goes with something drawn
+     * (a ring, a strike) is heard within it.
+     */
+    private static final double SLOW_NEAR = 32, SLOW_NEAR_OUT = 40;
     /** The leap told the clients ({@link #leap}), and the game time until which it is told after it. */
     private TremorStatePayload.Leap leap;
     private long leapUntil;
@@ -161,6 +174,10 @@ public final class TremorRuntime {
     /** A stage change waits for the state sent at the end of the tick ({@link #stageChanged}). */
     private boolean syncDue;
     private int ticksSinceSync;
+    /** Ticks it may have sent its state slowly ({@link #slowMay}), up to {@code SLOW_SETTLE + SLOW_HANDOVER}. */
+    private int calmTicks;
+    /** A player within {@link #SLOW_NEAR} at the last look. */
+    private boolean playerNear;
     private int ticksSinceSave;
     private BumpParams sentShape;
     private String error;
@@ -288,6 +305,7 @@ public final class TremorRuntime {
         costIndex = 0;
         syncDue = false;
         ticksSinceSync = 0;
+        calmTicks = 0;
         ticksSinceSave = 0;
         sendShape(entity);
         TremorNetwork.sendToPlayersInDimension(level, state(entity));
@@ -494,10 +512,28 @@ public final class TremorRuntime {
         return entity == null ? "no tremor" : mind(entity).ambushState(level.getGameTime());
     }
 
+    /** Its growth level ({@link TremorMind#growth}); 0 without an entity. */
+    public int growth() {
+        TremorEntity entity = this.entity;
+        return entity == null ? 0 : mind(entity).growth();
+    }
+
+    /** How far its hill reaches a player ({@link TremorMind#reach}); 0 without an entity. */
+    public double reach() {
+        TremorEntity entity = this.entity;
+        return entity == null ? 0 : mind(entity).reach();
+    }
+
     /** The player the entity heard last ({@link TremorMind#quarry}), or null. */
     UUID quarry() {
         TremorEntity entity = this.entity;
         return entity == null ? null : mind(entity).quarry();
+    }
+
+    /** Where the sound its brain last went for was ({@link TremorMind#aim}), or null. */
+    Vec3 aim() {
+        TremorEntity entity = this.entity;
+        return entity == null ? null : mind(entity).aim();
     }
 
     /** The entity leaves, sinking into the ground, as by its despawn clock ({@code why}: peaceful difficulty). */
@@ -537,6 +573,18 @@ public final class TremorRuntime {
         dropTarget(entity);
         mind.absorb();
         data.setDirty();
+    }
+
+    /**
+     * A player stepped into its swallow's circle while it is free ({@code AwakeningManager}): it goes with them as
+     * into its ambush, lying low, with no roar ({@link #absorb}).
+     */
+    public void absorbLow() {
+        TremorEntity entity = this.entity;
+        if (entity != null && !mind(entity).absorbed()) {
+            mind(entity).lieLow();
+            absorb();
+        }
     }
 
     /** Whether an Awakening took the entity ({@link #absorb}); false if there is none. */
@@ -586,11 +634,26 @@ public final class TremorRuntime {
         if (mind(entity).listening()) {
             perceived *= TremorConfig.COMMON.alertListenFactor.get();
         }
+        long now = level.getGameTime();
+        boolean decoy = tremor.core.behavior.Growth.decoy(vibration.event());
+        double weight = decoy ? mind(entity).decoyWeight(now) : 1; // grown, a thrown thing fools it once
+        perceived *= weight;
+        if (vibration.mob() && !vibration.ringing()) {
+            perceived *= tremor.core.behavior.Growth.mobEar(mind(entity).growth()); // grown, it tells the player
+        }
+        if (vibration.ringing() && !vibration.mob()) {
+            perceived *= tremor.core.behavior.Growth.ringingLoud(mind(entity).growth());
+        }
+        if ("lightning_strike".equals(vibration.event())) {
+            perceived = Math.max(perceived, params.threshold()); // within reach heard, however the ground carries it
+        }
         Stage stage = entity.stage();
         if (!(perceived >= params.threshold())) {
             return new Perception(listener, distance, perceived, false, 0, entity.anger(), stage, stage, null);
         }
-        long now = level.getGameTime();
+        if (decoy) {
+            mind(entity).decoyHeard(now);
+        }
         entity.setLastHeard(new TremorEntity.Heard(vibration.source(), now, perceived, vibration.event()));
         data.setDirty();
         float before = entity.anger();
@@ -604,7 +667,21 @@ public final class TremorRuntime {
                         * (level.dimension() == net.minecraft.world.level.Level.NETHER
                         ? TremorConfig.COMMON.netherAngerFactor.get() : 1)
                         * TremorConfig.COMMON.depth(level, listener.y(), TremorConfig.COMMON.depthAngerFactor)
-                        + vibration.angerBonus(), vibration.mob());
+                        + vibration.angerBonus(), vibration.mob(),
+                "resonance".equals(vibration.event()) ? tremor.core.behavior.Growth.resonanceDraw(mind(entity).growth())
+                        : 1, vibration.ringing()); // grown, a resonance arrow angers it as ever but draws it less
+        if (vibration.mob()) {
+            mind(entity).heardMob(vibration.source(), perceived, now); // its own steps, as loud as heard (Gnaw)
+        }
+        if (weight < 1) {
+            reaction += String.format(java.util.Locale.ROOT, " (thrown again: weighs x%.2f)", weight);
+        }
+        int grown = mind(entity).growth();
+        if (vibration.ringing() && (vibration.mob() ? tremor.core.behavior.Growth.ringingMobPeak(grown)
+                : tremor.core.behavior.Growth.ringingPeak(grown)) && mind(entity).ringingHeard(now, vibration.source())) {
+            reaction += vibration.mob() ? " (a ringing mob: to the top of its anger, it goes to take it)"
+                    : " (a ringing player: to the top of its anger)";
+        }
         return new Perception(listener, distance, perceived, true, entity.anger() - before, entity.anger(), stage,
                 entity.stage(), reaction);
     }
@@ -867,10 +944,10 @@ public final class TremorRuntime {
         long now = level.getGameTime();
         entity.tickMass(now); // a hill growing or shrinking goes on doing so, the shape sent with the next sync
         beginPass();
-        int depth = entity.params().maxDiveDepth();
+        int depth = diveDepth(entity);
         if (depth != graph.maxDiveDepth() || TremorConfig.COMMON.minGroundWidth.get() != graph.minWidth()
                 || TremorConfig.COMMON.cavesOnly(level) != graph.cavesOnly()) {
-            rebuildGraph(depth); // config reload
+            rebuildGraph(depth); // config reload, or its growth level changed how deep it dives
         }
         followTerrain();
 
@@ -921,11 +998,40 @@ public final class TremorRuntime {
             ticksSinceSave = 0;
             data.setDirty();
         }
-        if (syncDue || ++ticksSinceSync >= TremorConfig.COMMON.syncInterval.get()) {
+        if (slowMay(entity, now)) {
+            calmTicks = Math.min(calmTicks + 1, SLOW_SETTLE + SLOW_HANDOVER);
+        } else {
+            syncDue |= calmTicks == SLOW_SETTLE + SLOW_HANDOVER; // its first state after the slow ones goes at once
+            calmTicks = 0;
+        }
+        int interval = TremorConfig.COMMON.syncInterval.get();
+        if (calmTicks == SLOW_SETTLE + SLOW_HANDOVER) {
+            interval = Math.max(interval, SLOW_INTERVAL);
+        }
+        if (syncDue || ++ticksSinceSync >= interval) {
             syncDue = false;
             ticksSinceSync = 0;
             sync(entity);
         }
+    }
+
+    /**
+     * Whether its state may go slowly ({@link #SLOW_INTERVAL}): calm or standing still, and nothing of it that keeps
+     * time with a player or a sound: no player within {@link #SLOW_NEAR}, no ripple drawing in or running, no leap, its
+     * hill not growing, shrinking or sinking away (the end of a hill's sinking is drawn as now).
+     */
+    private boolean slowMay(TremorEntity entity, long now) {
+        Vec3 p = entity.crawler().position();
+        double near = playerNear ? SLOW_NEAR_OUT : SLOW_NEAR;
+        playerNear = false;
+        for (ServerPlayer player : level.players()) {
+            if (player.distanceToSqr(p.x(), p.y(), p.z()) <= near * near) {
+                playerNear = true;
+                break;
+            }
+        }
+        return !playerNear && (entity.stage() == Stage.DORMANT || entity.crawler().speed() == 0)
+                && !entity.leaving() && !entity.massEasing(now) && leap == null && !mind(entity).rippling(now);
     }
 
     // ---- route ----
@@ -1103,12 +1209,23 @@ public final class TremorRuntime {
         if (!shape.equals(sentShape)) {
             sendShape(entity);
         }
-        int depth = entity.params().maxDiveDepth();
+        int depth = diveDepth(entity);
         if (depth != graph.maxDiveDepth()) {
             rebuildGraph(depth);
         } else if (entity.params().diveCost() != diveCostBefore) {
             requestReplan();
         }
+    }
+
+    /**
+     * How deep it dives now (blocks): its {@code maxDiveDepth}, grown by its level ({@link
+     * tremor.core.behavior.Growth#diveDepth}: two at first, the config's four at level 3); as configured with the
+     * growth off. Deeper than that it eats its way to a sound ({@link Gnaw}).
+     */
+    private int diveDepth(TremorEntity entity) {
+        int depth = entity.params().maxDiveDepth();
+        return GrowthLevels.on() ? tremor.core.behavior.Growth.diveDepth(depth, mind(entity).growth(),
+                SurfaceGraph.MAX_DIVE_DEPTH) : depth;
     }
 
     /** New dive depth: a new graph over the same cache, and a new route through it. */
@@ -1350,6 +1467,11 @@ public final class TremorRuntime {
      * stays as it was.
      */
     void huntAt(Vec3 at, net.minecraft.world.entity.player.Player player, double bonus) {
+        huntAt(at, player == null ? null : player.getUUID(), bonus);
+    }
+
+    /** {@link #huntAt(Vec3, net.minecraft.world.entity.player.Player, double)} for a player known by id ({@link Packs}). */
+    void huntAt(Vec3 at, UUID player, double bonus) {
         TremorEntity entity = this.entity;
         if (entity == null || error != null || paused || entity.leaving() || entity.absorbed()) {
             return;
@@ -1359,7 +1481,7 @@ public final class TremorRuntime {
         }
         mind(entity).knew(at);
         if (player != null) {
-            heardPlayer(player, at);
+            mind(entity).heardPlayer(player, at, level.getGameTime());
         }
     }
 
@@ -1472,13 +1594,18 @@ public final class TremorRuntime {
 
     // ---- sync ----
 
-    /** The phase is sent modulo the jitter period: unbounded, it would lose its precision as a float. */
+    /**
+     * The phase is sent modulo the jitter period: unbounded, it would lose its precision as a float. The spacing told
+     * is the slow one from {@link #SLOW_SETTLE} on, ahead of the slow states.
+     */
     private TremorStatePayload state(TremorEntity entity) {
         Crawler c = entity.crawler();
+        int next = TremorConfig.COMMON.syncInterval.get();
         return new TremorStatePayload(entity.instance(), true, level.getGameTime(), c.position(), c.normal(),
                 c.forward(), c.velocity(), (float) c.amplitude(), (float) TremorEntity.wrapPhase(c.phase()),
                 entity.stage(), mind(entity).rippleAge(level.getGameTime()), (float) mind(entity).lurkShare(),
-                leap(entity.crawler()));
+                leap(entity.crawler()), (float) mind(entity).stretch(), mind(entity).prey(),
+                calmTicks >= SLOW_SETTLE ? Math.max(next, SLOW_INTERVAL) : next);
     }
 
     /**

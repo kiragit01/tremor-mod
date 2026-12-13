@@ -14,7 +14,28 @@ public final class PathMap {
     public interface Cells {
         /** Whether the cell at {@code x, y, z} (inside the box) is open: air goes through it. */
         boolean open(int x, int y, int z);
+
+        /**
+         * The block's shape in the cell, for what lies on its faces: bit d (a Direction ordinal) set where it is full
+         * on that side ({@link #FULL} every way), and from bit {@link #LOW} up the height in sixteenths of a low block
+         * lying flat over the whole floor of the cell (a carpet, a snow layer), 0 for none; a stair's step, a top
+         * half, a plate's rim ({@link #STAIR}, {@link #HANG}, {@link #RIM}). By default an open cell is none of these
+         * and any other is full every way.
+         */
+        default int shape(int x, int y, int z) {
+            return open(x, y, z) ? 0 : FULL;
+        }
     }
+
+    /**
+     * {@link Cells#shape}: full every way, and where the low block's height starts (4 bits); a block a vine's strands go
+     * by as through air but climb onto at its hinge or its post ({@code VineTendrils#climb}: a door, a fence); where the
+     * quarters of a stair's step start (4 bits, quarter x + 2 z by the halves of the cell: a bottom stair's step stands
+     * from its low height up to the cell's top, an upside-down one's from the floor up to half of it); a block whose
+     * upper half is all full (a top slab, an upside-down stair); a low block a texel in from its cell's sides (a
+     * pressure plate).
+     */
+    public static final int FULL = 63, LOW = 6, THIN = 1 << 10, STAIR = 11, HANG = 1 << 15, RIM = 1 << 16;
 
     private static final int STEP = 5;
     private static final int SLANT = 7;

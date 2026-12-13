@@ -1,0 +1,53 @@
+# Point 11, Bob (tools/mp-test.sh mp-nesthaul-alice.txt mp-nesthaul-bob.txt): another player beside Alice's way to the
+# nest with an iron axe; as the strand hauls her he strikes it till it is through (six tries a few ticks apart; three cut it) (probe nestgrab-aim-haul: his look kept on
+# it, 1.6 blocks from her legs along it): it comes apart there. His own eyes (b_, every tick at /tick rate 4). He
+# joins after her and goes to her after a minute (a chat line said before his script waits for it is missed).
+cmd tremor status on
+waitchunks
+wait 1200
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd clear @s
+cmd item replace entity @s weapon.mainhand with minecraft:iron_axe
+cmd execute at Alice rotated as Alice run tp @s ^2.5 ^ ^2.2
+wait 20
+waitchunks
+cmd execute at @s run tp @s ~ ~ ~ facing entity Alice feet
+view first
+hud off
+wait 20
+cmd say MARK bob-ready
+every 1 b_
+waitfor 1200 worldlair: NEST HOLD
+cmd tremor despawn all
+wait 12
+probe nestgrab-aim-haul
+wait 2
+hold attack 1
+wait 4
+probe nestgrab-aim-haul
+wait 2
+hold attack 1
+wait 4
+probe nestgrab-aim-haul
+wait 2
+hold attack 1
+wait 4
+probe nestgrab-aim-haul
+wait 2
+hold attack 1
+wait 4
+probe nestgrab-aim-haul
+wait 2
+hold attack 1
+wait 4
+probe nestgrab-aim-haul
+wait 2
+hold attack 1
+wait 4
+wait 70
+every 0 b_
+screenshot b_end
+wait 200
+quit

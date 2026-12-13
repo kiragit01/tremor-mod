@@ -1,0 +1,44 @@
+# The copies' face shading on a hill out of a wall (the owner's screenshot, 2026-12-12: a grown tremor's mass coming
+# out of a dirt cliff, its faces lit flat: «твари у меня стали без каких либо теней»): a dirt cliff facing east, a real
+# dirt block standing out of it, and a grown tremor held still on its face; the copies' faces turned to the camera must
+# be as dark as the cliff's and the real block's own. Then the same hill a level lower, and on the ground below it.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=shade-wall.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 1500.5 215.0 1500.5
+wait 40
+waitchunks
+cmd fill 1460 190 1460 1540 196 1540 minecraft:dirt
+cmd fill 1460 197 1460 1540 197 1540 minecraft:grass_block
+cmd fill 1460 198 1460 1540 225 1540 minecraft:air
+cmd fill 1486 198 1480 1495 214 1520 minecraft:dirt
+cmd fill 1486 215 1480 1495 215 1520 minecraft:grass_block
+cmd setblock 1496 206 1509 minecraft:dirt
+config ambush.enabled false
+cmd gamemode survival
+cmd effect give @s minecraft:resistance 600 4 true
+cmd tremor growth @s set 3
+cmd tp @s 1511.5 206 1500.5 90 4
+hud off
+log --- W. a grown tremor held on the cliff's face
+cmd tremor spawn 1495 206 1500
+cmd tremor ai off
+cmd tremor stage alert
+cmd tremor hold on
+wait 120
+cmd tremor info
+screenshot W_wall_hill
+cmd tremor stage awakening
+wait 80
+screenshot W_wall_hill_awake
+cmd tremor despawn all
+cmd tremor growth @s days
+config ambush.enabled true
+quit

@@ -20,9 +20,11 @@ import tremor.Tremor;
  * @param chase      game time the creature set off along the route after the player; -1: not yet
  * @param tunnels    game time the player swam into the hole, into the tunnels ({@link tremor.core.depth.DepthTunnels});
  *                   -1: not yet
+ * @param first      whether the run is its player's first trial: its tunnels have the first meeting's stretch
+ *                   ({@link tremor.core.depth.DepthTunnels#MEET})
  */
 public record TremorDepthPayload(long start, int visibility, int tail, double x, double y, double z, boolean play,
-                                 long seed, long chase, long tunnels)
+                                 long seed, long chase, long tunnels, boolean first)
         implements TremorPayload {
     /** The tail of lagging blocks switched off ({@code /tremor depth tail off}). */
     public static final int TAIL_OFF = 1 << 16;
@@ -35,7 +37,7 @@ public record TremorDepthPayload(long start, int visibility, int tail, double x,
     /** No scene ({@link #start}): a start may be negative (a scene moved on before the world's first tick). */
     public static final long NO_SCENE = Long.MIN_VALUE;
 
-    public static final TremorDepthPayload INACTIVE = new TremorDepthPayload(NO_SCENE, 48, 0, 0, 0, 0, false, 0, -1, -1);
+    public static final TremorDepthPayload INACTIVE = new TremorDepthPayload(NO_SCENE, 48, 0, 0, 0, 0, false, 0, -1, -1, false);
 
     @Override
     public void write(FriendlyByteBuf buf) {
@@ -49,11 +51,13 @@ public record TremorDepthPayload(long start, int visibility, int tail, double x,
         buf.writeLong(seed);
         buf.writeLong(chase);
         buf.writeLong(tunnels);
+        buf.writeBoolean(first);
     }
 
     static TremorDepthPayload read(FriendlyByteBuf buf) {
         return new TremorDepthPayload(buf.readLong(), buf.readVarInt(), buf.readVarInt(), buf.readDouble(),
-                buf.readDouble(), buf.readDouble(), buf.readBoolean(), buf.readLong(), buf.readLong(), buf.readLong());
+                buf.readDouble(), buf.readDouble(), buf.readBoolean(), buf.readLong(), buf.readLong(), buf.readLong(),
+                buf.readBoolean());
     }
 
     public boolean active() {

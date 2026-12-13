@@ -159,7 +159,7 @@ public final class Sleuths {
         long end = System.nanoTime() + SLICE_NANOS;
         while (queue != null && !queue.isEmpty() && System.nanoTime() < end) {
             Laying s = queue.peek();
-            if (s.owner.entity() == null || !TremorManager.runtimes(level).contains(s.owner) || lay(level, s, end)) {
+            if (s.owner.entity() == null || !TremorManager.runs(level, s.owner) || lay(level, s, end)) {
                 queue.poll();
             }
         }
@@ -329,7 +329,7 @@ public final class Sleuths {
             return true; // left behind in a chunk that unloaded
         }
         TremorEntity owner = s.owner.entity();
-        if (now >= s.until || owner == null || !TremorManager.runtimes(level).contains(s.owner)) {
+        if (now >= s.until || owner == null || !TremorManager.runs(level, s.owner)) {
             SleuthLook.puff(level, d, 3); // a last little puff of dust where it was
             s.look.gone(d);
             return true;

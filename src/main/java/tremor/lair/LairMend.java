@@ -24,8 +24,10 @@ import tremor.sound.TremorSounds;
  * slides back in hunting for its look; with the experimental vine mending, {@link #regrow}, vine fills it, its walls
  * first, and turns into it, {@link #MEND_TICKS} later), and nothing is dropped. Heard as a block broken all
  * the same. Asleep, in its raid, on its way out and while it closes; a spent lair is dug as any ground is (its stone
- * claws crumble instead: {@link WorldLairs#crumble}). The passages, the other caves and the mouth break as ever, and so
- * does what a player brought into the cave, anything holding things, and the lair's heart.
+ * claws crumble instead: {@link WorldLairs#crumble}). So does the floor under each cave's main nest (its top block within
+ * {@link tremor.core.lair.MainNest#UNDER} of its middle: its tulip and strands lie on it; the owner, 2026-12-06).
+ * The rest of the passages, the other caves and the mouth break as ever, and so does what a player brought into the
+ * cave, anything holding things, and the lair's heart.
  */
 public final class LairMend {
     /**
@@ -151,7 +153,7 @@ public final class LairMend {
 
     /**
      * Whether {@code pos} is of the heart's cave of a formed lair ({@code alive}: of one alive, not spent): of its ground
-     * ({@code ground}), else of its socket's blocks.
+     * or the floor under a main nest ({@code ground}), else of its socket's blocks.
      */
     private static boolean in(ServerLevel level, BlockPos pos, boolean ground, boolean alive) {
         for (Lair lair : WorldLairData.get(level).lairs()) {
@@ -167,7 +169,8 @@ public final class LairMend {
                 continue;
             }
             LairShape shape = WorldLairs.shape(lair);
-            if (ground ? shape.heartGround(x, y, z) : socket(lair, shape).contains(LairShape.key(x, y, z))) {
+            if (ground ? shape.heartGround(x, y, z) || tremor.core.lair.MainNest.under(shape, x, y, z)
+                    : socket(lair, shape).contains(LairShape.key(x, y, z))) {
                 return true;
             }
         }

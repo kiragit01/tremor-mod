@@ -128,7 +128,7 @@ public final class HollowParts {
                 .then(Commands.literal("burst").executes(ctx -> say(ctx, strike(PartRules.BURST_HITS))))
                 .then(Commands.literal("mend").executes(ctx -> {
                     HollowPart bud = PARTS.get("bud");
-                    String took = bud == null ? "" : " (the boil had taken " + bud.hits() + " of " + PartRules.BURST_HITS + " strokes)";
+                    String took = bud == null ? "" : " (the boil had taken " + bud.strokes() + " of " + bud.blows() + " strokes)";
                     PARTS.values().forEach(HollowPart::mend);
                     return say(ctx, "The parts are whole again" + took);
                 }))
@@ -227,9 +227,9 @@ public final class HollowParts {
             return "No boil is laid";
         }
         for (int i = 0; i < times; i++) {
-            bud.strike();
+            bud.strike(tremor.core.lair.NestDrag.IRON); // a full swing of an iron sword
         }
-        return bud.gone() ? "The boil has burst" : "The boil took " + bud.hits() + " of " + PartRules.BURST_HITS + " strokes";
+        return bud.gone() ? "The boil has burst" : "The boil took " + bud.strokes() + " of " + bud.blows() + " strokes";
     }
 
     /**
