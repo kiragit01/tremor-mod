@@ -105,4 +105,5 @@ Everything made since 2.0.0 in one update: the creature grows along with you, ma
 - The short way behind a seam no longer leads into a drop you can't fit through.
 - Vines on blocks pushed out (a tremor's or a tick's hill, the hollow's walls) no longer streak down their sides.
 - In the Depth with shaders the small pale fish and the sinking debris grow in and fade out smoothly, and the Depth's creature no longer comes into sight piece by piece: its far edge melts into the fog.
+- The overworld's rain and thunder no longer reach the hollow, the wasteland and the Depth: with shaders a storm turned the Depth nearly black and the wasteland dark and murky; now they always look as in clear weather.
 - Forge: ticks, sleepers and the hollow's event parts no longer vanish or go astray with EntityCulling, and the mod draws with its own buffers past ImmediatelyFast, which broke the picture.
