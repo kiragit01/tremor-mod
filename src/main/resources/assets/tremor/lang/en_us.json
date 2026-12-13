@@ -80,7 +80,7 @@
   "tremor.glimpse.down": "DOWN",
   "tremor.marks.first": "The creature has learned your steps (mark %s)",
   "tremor.marks.known": "The creature knows you (mark %s)",
-  "tremor.marks.counter": "Marks",
+  "tremor.marks.counter": "Marks:",
   "tremor.marks.none": "You have no marks",
   "tremor.configuration.marks": "Marks",
   "tremor.configuration.marks.enabled": "Count marks",

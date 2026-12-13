@@ -80,7 +80,7 @@
   "tremor.glimpse.down": "ВНИЗ",
   "tremor.marks.first": "Тварь запомнила твои шаги (метка %s)",
   "tremor.marks.known": "Тварь узнаёт тебя (метка %s)",
-  "tremor.marks.counter": "Метки",
+  "tremor.marks.counter": "Метки:",
   "tremor.marks.none": "У тебя нет меток",
   "tremor.configuration.marks": "Метки",
   "tremor.configuration.marks.enabled": "Считать метки",
