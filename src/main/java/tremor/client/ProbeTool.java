@@ -344,6 +344,15 @@ public final class ProbeTool {
                  "strips-log-on", "strips-log-off" -> {
                 return tremor.client.render.DeformationRenderer.strips(what.substring("strips-".length()));
             }
+            case "skin-memo-on", "skin-memo-off" -> { // the skin check by state, or block by block as before (measuring)
+                tremor.world.LevelVoxelView.skinMemo = what.endsWith("on");
+                return "probe: skin " + (tremor.world.LevelVoxelView.skinMemo ? "by state" : "block by block");
+            }
+            case "skin-check" -> {
+                BlockPos at = mc.player.blockPosition();
+                return "probe: skin check: " + new tremor.world.LevelVoxelView(mc.level).checkSkin(at, at.offset(37, -21, -53),
+                        at.offset(-301, 9, 117));
+            }
             case "peaceful-on", "peaceful-off" -> { // the peaceful rule, off in autotests (TremorSwitch.keptOnPeaceful)
                 tremor.TremorSwitch.keptOnPeaceful = what.endsWith("off");
                 return "probe: the peaceful rule " + (what.endsWith("on") ? "on" : "off");
