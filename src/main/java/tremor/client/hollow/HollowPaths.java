@@ -49,6 +49,8 @@ public final class HollowPaths {
     private static boolean[] reading;
     /** The shapes of the cells being read, as {@link PathMap.Cells#shape} gives them. */
     private static short[] readShapes;
+    /** The highest a low block may stand a texel or two in from its cell's sides and still be lain on (texels). */
+    private static final int RIMMED = 2;
     /** {@link #shape} of each block state met (-1: not yet). */
     private static final it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap<net.minecraft.world.level.block.state.BlockState>
             SHAPES = new it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap<>();
@@ -229,12 +231,15 @@ public final class HollowPaths {
 
     /**
      * The block's shape for {@link PathMap.Cells#shape}, by its outline: the sides it is full on (vanilla's face-full
-     * test), and the height of a low block lying flat over the floor of its cell, all of it or all but a rim of a texel
-     * or two (a carpet, moss carpet, a snow layer, a pressure plate, a bottom slab), or all of it up to some height with
-     * something on it (a stair's step). Kept by block state. A plant (tall grass, a tall flower, a large fern, a crop, an
-     * azalea: a bush to the game) is none: its box is a whole block or a layer over the floor though nothing of it is
-     * there to lie on, so the strands go on along the ground under it (the owner, 2026-12-13: «на большую траву
-     * ложиться лоза. и наверное на другие подобные растения тоже»).
+     * test), and the height of a low block lying flat over the floor of its cell, all of it (a carpet, moss carpet, a
+     * snow layer, a bottom slab) or, no higher than {@link #RIMMED} texels, all but a rim of a texel or two (a pressure
+     * plate, a lily pad), or all of it up to some height with something on it (a stair's step). Kept by block state. A
+     * plant (tall grass, a tall flower, a large fern, a crop, an azalea: a bush to the game) is none: its box is a whole
+     * block or a layer over the floor though nothing of it is there to lie on, so the strands go on along the ground
+     * under it (the owner, 2026-12-13: «на большую траву ложиться лоза. и наверное на другие подобные растения тоже»).
+     * So is a block higher than that a texel in from its sides (a chest, an ender chest, a cake): taken for a low one,
+     * its strands climbed its corners a texel off it and lay over its lid (the owner, 2026-12-13, with a picture of a
+     * chest: «а ещё есть баг до сих пор с лозой»); now they go on along the ground under it.
      */
     public static int shape(net.minecraft.world.level.block.state.BlockState block, net.minecraft.world.level.BlockGetter level,
                             BlockPos pos) {
@@ -259,7 +264,8 @@ public final class HollowPaths {
         if (!outline.isEmpty() && outline.toAabbs().size() == 1) {
             net.minecraft.world.phys.AABB box = outline.bounds();
             int top = (int) Math.round(box.maxY * 16);
-            low = box.minY == 0 && top < 16 && box.getXsize() >= 0.875 && box.getZsize() >= 0.875 ? top : 0;
+            double least = top <= RIMMED ? 0.875 : 0.999; // a rim only on a plate: a chest is a texel in, and none
+            low = box.minY == 0 && top < 16 && box.getXsize() >= least && box.getZsize() >= least ? top : 0;
         }
         // Or the floor of the cell all covered up to some height, something on it (the step of a stair).
         for (int h = 15; low == 0 && h > 0 && (shape & 3) == 1; h--) {
