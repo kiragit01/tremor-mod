@@ -23,7 +23,7 @@ What waits inside is yours to find out. Find its heart before the ground closes 
 
 - Hunt long enough without catching you and it calls another. They flow together into one, bigger and reaching farther.
 - The huge ones don't fit into narrow places. They send their police, and scatter sleuths that squeak under your feet.
-- A huge one does not take you into the hollow. It takes you somewhere else: a wasteland, a Depth, and the belly where everything it swallowed waits.
+- A huge one alone with you does not take you into the hollow. It takes you somewhere else: a wasteland, a Depth, and the belly where everything it swallowed waits.
 - It grows along with you too: the more days you have played, the farther it catches you from and the faster it hunts, the better it tells you from the mobs, it digs its way down to you, and later it learns to swallow the ground round itself.
 - With several of you about it hunts as a pack: it calls more to each one running far from the others, and spends only part of itself on whoever it catches.
 

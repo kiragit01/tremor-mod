@@ -57,7 +57,7 @@ The Awakening begins, and it has two stages. First the whole area around you (32
 
 Once swallowed, you end up in the hollow. It's a dark copy of the place where the creature pulled you in, but in a separate dimension of its own. There's black fog, you can't sprint, and the edges slowly close in. Somewhere 40–60 steps away, through tunnels with dead ends, its heart (the node) is beating, and if merged tremors took you, there are several. You have about a minute. Break the heart and you come back out where you were taken, carrying a shard. There's one more way out, through the edge, but you have to find it, and then the place you were taken from still gets a crater. Run out of time and a crater opens where you stood; by default you die, and your things end up in caches at the bottom of it.
 
-A huge one doesn't take you into the hollow: it takes you into the trial.
+A huge one doesn't take you into the hollow: it takes you into the trial. Only when it hears other players about may it spend just part of itself on you, and then it's a hollow with several hearts.
 
 **What are shards?**
 
