@@ -2,6 +2,7 @@ package tremor.hollow;
 
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -21,9 +22,9 @@ import java.util.Locale;
 /**
  * The hollow's debug commands under {@code /tremor} (SPEC 14.1), added by {@link tremor.command.TremorCommands}:
  * <ul>
- *   <li>{@code hollow enter [hearts <1..4>]}: starts an event for the executing player where the player stands (the
- *   copy, then the move in), with that many hearts (as for a tremor of that mass; one with
- *   {@code hollow.heartsByMass} off);</li>
+ *   <li>{@code hollow enter [hearts <1..4> [seed <seed>]]}: starts an event for the executing player where the player
+ *   stands (the copy, then the move in), with that many hearts (as for a tremor of that mass; one with
+ *   {@code hollow.heartsByMass} off); with a seed, laid out the same every time from the same place (benches);</li>
  *   <li>{@code hollow leave}: moves the executing player back out (an event still copying just stops);</li>
  *   <li>{@code hollow status}: the events, their phases, what the copying and clearing cost, the blocks their
  *   players placed, the level inside (the node and the network of ways to it: steps along the way, blocks in a straight
@@ -53,7 +54,10 @@ public final class HollowCommands {
                 .then(Commands.literal("enter").executes(ctx -> enter(ctx, 1, false))
                         .then(Commands.literal("hearts").then(Commands.argument("count",
                                 IntegerArgumentType.integer(1, HollowEvent.MAX_HEARTS))
-                                .executes(ctx -> enter(ctx, IntegerArgumentType.getInteger(ctx, "count"), false))))
+                                .executes(ctx -> enter(ctx, IntegerArgumentType.getInteger(ctx, "count"), false))
+                                .then(Commands.literal("seed").then(Commands.argument("seed", LongArgumentType.longArg())
+                                        .executes(ctx -> enter(ctx, IntegerArgumentType.getInteger(ctx, "count"), false,
+                                                LongArgumentType.getLong(ctx, "seed")))))))
                         .then(Commands.literal("nightmare").executes(ctx -> enter(ctx, 1, true))
                                 .then(Commands.literal("hearts").then(Commands.argument("count",
                                         IntegerArgumentType.integer(1, HollowEvent.MAX_HEARTS))
@@ -284,6 +288,11 @@ public final class HollowCommands {
 
     private static int enter(CommandContext<CommandSourceStack> ctx, int hearts, boolean nightmare)
             throws CommandSyntaxException {
+        return enter(ctx, hearts, nightmare, null);
+    }
+
+    private static int enter(CommandContext<CommandSourceStack> ctx, int hearts, boolean nightmare, Long seed)
+            throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         // As after a frenzy over shards (Nightmare): a nightmare kills whatever awakening.lethal says.
         if (nightmare) {
@@ -292,11 +301,14 @@ public final class HollowCommands {
             Nightmare.clear(player.getUUID());
         }
         HollowEvent event;
+        HollowManager.testSeed = seed;
         try {
             event = HollowManager.enter(player, Origin.of(player), hearts);
         } catch (HollowManager.Refusal refusal) {
             ctx.getSource().sendFailure(Component.literal(refusal.getMessage()));
             return 0;
+        } finally {
+            HollowManager.testSeed = null;
         }
         HollowBox box = event.box();
         ctx.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
