@@ -17,7 +17,9 @@ import tremor.core.path.PathMap;
  * лоза, типа наверное более тонкую но чтоб распростронялась да длинно так. то просто сильно отличается от лозы в логове»;
  * «типа можно тоньне но например больше жгутиков чтоб шло»): each starts a little out from the middle, its own way, two
  * texels across or so and thinning to one; over the faces as they lie: on along a floor, up a wall they meet, over an edge and down its side, never through
- * a block. Each strand {@link #reach} blocks long at most (the client's {@code effects.vineReach}). Inked texel by texel
+ * a block; up a low block's side as high as it is and over its top, up a stair's steps as it stands (the owner,
+ * 2026-12-13: «текстура растянута у боковых граней, и тот же баг с лестницами»). Each strand {@link #reach} blocks
+ * long at most (the client's {@code effects.vineReach}). Inked texel by texel
  * on each face's 16-texel grid as {@link SwallowBlots} lays it, ragged by each texel's own number. For each texel, how
  * far along its strand it lies from the source ({@code arc}, blocks), so it grows in and the beat runs along the strand,
  * never face by face. Where another carpet lies near (2026-12-01: «а может вообще как редстоун сделать так чтоб если лоза
@@ -40,6 +42,10 @@ public final class VineTendrils {
     public static final double EVERY = 0.5;
     /** Carpets braid with each other this near at most (blocks between their sources, straight; and no farther than their reach). */
     public static final double BRAID = 3;
+    /** How far off a face its blocks are looked at, behind it and before it (blocks): well within a texel. */
+    private static final double PROBE = 1 / 64.0;
+    /** A block known only by its full sides (a cauldron's) is solid this deep behind each of them (blocks). */
+    private static final double SHELL = 1 / 32.0;
     /** A braid's strands' twist: a whole turn every this long (blocks), each this far off its middle at most (blocks). */
     private static final double BRAID_PITCH = 1, BRAID_WIDE = 2.4 / 16;
     /** How sharply a braid turns toward the carpet it goes to (radians a block, at most). */
@@ -57,13 +63,13 @@ public final class VineTendrils {
         public final int[] texels;
         public final float[] arc, base, edge;
         public final byte[] root;
-        /** How far above the face its strands lie (blocks): on the top of a low block over a floor, else 0. */
-        public float raise;
         /**
-         * How far inside the face its strands lie (blocks): on the face of a door's panel or a fence's post
-         * ({@link #climb}).
+         * How far inside its block's cell the face lies from the cell's side (blocks): the top of a low block or of a
+         * stair's lower step, a stair's riser, the face of a door's panel or a fence's post ({@link #climb}); else 0.
          */
         public float inset;
+        /** Of each texel (16 v + u), whether the face is there: on a block not whole, a low block's side; null: all of it. */
+        public boolean[] there;
 
         Face(int x, int y, int z, int side, int[] texels, float[] arc, float[] base, float[] edge, byte[] root) {
             this.x = x;
@@ -95,7 +101,7 @@ public final class VineTendrils {
      * stay on its own faces); and a braid to each of {@code braids} (the other carpets' {@link #source}s).
      */
     public static Strands grow(PathMap.Cells open, int x, int y, int z, int[] sides, int reach, List<double[]> braids) {
-        Ink ink = new Ink();
+        Ink ink = new Ink(open);
         List<Point> points = new ArrayList<>();
         int root = 0;
         for (int f = 0; f < sides.length; f++) {
@@ -127,11 +133,7 @@ public final class VineTendrils {
             braid(open, ink, points, from, to[0], to[1], to[2], 2.5 * Math.sqrt(gx * gx + gy * gy + gz * gz) + 1, root,
                     x * 31L + y * 7919L + z * 15485863L + k);
         }
-        List<Face> faces = ink.faces();
-        for (Face f : faces) {
-            f.raise = f.side != 1 ? 0 : (open.shape(f.x, f.y + 1, f.z) >> PathMap.LOW & 15) / 16f;
-        }
-        return new Strands(faces, points);
+        return new Strands(ink.faces(), points);
     }
 
     /**
@@ -156,7 +158,7 @@ public final class VineTendrils {
                 return x != bx || z != bz || (cells.shape(x, y, z) & PathMap.THIN) == 0;
             }
         };
-        Ink ink = new Ink();
+        Ink ink = new Ink(null);
         List<Point> points = new ArrayList<>();
         java.util.Random random = new java.util.Random(seed);
         for (int i = 0; i < mains; i++) {
@@ -366,6 +368,13 @@ public final class VineTendrils {
         boolean dead;
         /** The box within each block it walks on ({@link #climb}: {x0, y0, z0, x1, y1, z1}); null, the whole cube. */
         double[] box;
+        /**
+         * The face it last looked at ({@link #key}), how far inside its cell (sixteenths), its block's shape and the
+         * shape before it ({@link PathMap.Cells#shape}), and whether all of it is there ({@link #whole}).
+         */
+        private long looked = Long.MIN_VALUE;
+        private int depth, shape, front;
+        private boolean whole;
 
         /** Where along the face's axis {@code a} (a {@link SwallowBlots} axis) its box starts, from the face's origin... */
         double lo(int[] a) {
@@ -410,7 +419,38 @@ public final class VineTendrils {
             w.hx = hx;
             w.hy = hy;
             w.hz = hz;
+            w.looked = looked;
+            w.depth = depth;
+            w.shape = shape;
+            w.front = front;
+            w.whole = whole;
             return w;
+        }
+
+        /** How far inside its block's cell its face lies from the cell's side (sixteenths). */
+        int inset() {
+            int k = WebTexels.DX[side] != 0 ? 0 : WebTexels.DY[side] != 0 ? 1 : 2;
+            double c = k == 0 ? px - bx : k == 1 ? py - by : pz - bz;
+            return (int) Math.round(16 * (side % 2 == 1 ? 1 - c : c));
+        }
+
+        /** Its block's shape and the shape before its face, read again once it is on another face. */
+        private void look(PathMap.Cells open) {
+            int in = inset();
+            long key = key(bx, by, bz, side, in);
+            if (key != looked) {
+                looked = key;
+                depth = in;
+                shape = open.shape(bx, by, bz);
+                front = in != 0 ? shape
+                        : open.shape(bx + WebTexels.DX[side], by + WebTexels.DY[side], bz + WebTexels.DZ[side]);
+                whole = whole(shape, front, side, in);
+            }
+        }
+
+        /** Whether texel {@code iu, iv} of its face is on a block, not under one before it. */
+        private boolean texel(int iu, int iv) {
+            return iu >= 0 && iu < 16 && iv >= 0 && iv < 16 && on(shape, front, side, depth, iu, iv);
         }
 
         /** Its heading turned by {@code angle} (radians) over its face, about the face's outward normal. */
@@ -426,7 +466,10 @@ public final class VineTendrils {
         /**
          * On by {@code step} over the faces as they lie: past an edge of its face onto the face beyond on the same level,
          * up the block standing there (the wall it meets), or round the edge down its block's side when nothing is
-         * beyond; never into a block. On a {@link #box}, its edges within the block are always gone round.
+         * beyond; never into a block. A block not whole is walked over as it stands, texel by texel ({@link #solid}):
+         * up a low block's side only as high as it is and over its top, up a stair's lower step, its riser and its upper
+         * step (the owner, 2026-12-13: «текстура растянута у боковых граней, и тот же баг с лестницами»). On a
+         * {@link #box}, its edges within the block are always gone round.
          */
         void move(PathMap.Cells open, double step) {
             px += hx * step;
@@ -454,6 +497,24 @@ public final class VineTendrils {
                     tz = sign * b[2];
                     over = fv >= v1 ? fv - v1 : v0 - fv;
                     edge = fv >= v1 ? v1 >= 1 : v0 <= 0;
+                } else if (box == null && !(wholeFace(open) || texel((int) (fu * 16), (int) (fv * 16)))) {
+                    // Off its face within its block (past a low block's top or a step, onto a wall a low block before
+                    // it covers): across the edge of the texel it came from.
+                    int iu = (int) (fu * 16), iv = (int) (fv * 16);
+                    int su = (int) Math.signum(hx * a[0] + hy * a[1] + hz * a[2]);
+                    int sv = (int) Math.signum(hx * b[0] + hy * b[1] + hz * b[2]);
+                    boolean alongU = su != 0 && (sv == 0 || texel(iu - su, iv) || !texel(iu, iv - sv));
+                    int sign = alongU ? su : sv, i = alongU ? iu : iv;
+                    if (sign == 0) {
+                        dead = true;
+                        return;
+                    }
+                    int[] axis = alongU ? a : b;
+                    over = Math.abs((alongU ? fu : fv) - (sign > 0 ? i : i + 1) / 16.0);
+                    tx = sign * axis[0];
+                    ty = sign * axis[1];
+                    tz = sign * axis[2];
+                    edge = false;
                 } else {
                     return;
                 }
@@ -461,12 +522,20 @@ public final class VineTendrils {
                 px -= tx * over; // back onto the edge
                 py -= ty * over;
                 pz -= tz * over;
-                double along = hx * tx + hy * ty + hz * tz;
-                if (edge && face(open, bx + nx + tx, by + ny + ty, bz + nz + tz, side(-tx, -ty, -tz))) {
+                double along = hx * tx + hy * ty + hz * tz, e = PROBE;
+                boolean up, flat, round;
+                if (box != null) {
+                    up = edge && face(open, bx + nx + tx, by + ny + ty, bz + nz + tz, side(-tx, -ty, -tz));
+                    flat = !up && edge && face(open, bx + tx, by + ty, bz + tz, side);
+                    round = !up && !flat && face(open, bx, by, bz, side(tx, ty, tz));
+                } else {
+                    up = surface(open, px + nx * e, py + ny * e, pz + nz * e, side(-tx, -ty, -tz));
+                    flat = !up && surface(open, px + tx * e, py + ty * e, pz + tz * e, side);
+                    round = !up && !flat && surface(open, px - nx * e, py - ny * e, pz - nz * e, side(tx, ty, tz));
+                }
+                if (up) {
                     // A block stands beyond: up its face looking back at it.
-                    bx += nx + tx;
-                    by += ny + ty;
-                    bz += nz + tz;
+                    at(px + (nx + tx) * e, py + (ny + ty) * e, pz + (nz + tz) * e);
                     side = side(-tx, -ty, -tz);
                     px += nx * over;
                     py += ny * over;
@@ -474,16 +543,15 @@ public final class VineTendrils {
                     hx += (nx - tx) * along;
                     hy += (ny - ty) * along;
                     hz += (nz - tz) * along;
-                } else if (edge && face(open, bx + tx, by + ty, bz + tz, side)) {
+                } else if (flat) {
                     // The face beyond on the same level.
-                    bx += tx;
-                    by += ty;
-                    bz += tz;
+                    at(px + (tx - nx) * e, py + (ty - ny) * e, pz + (tz - nz) * e);
                     px += tx * over;
                     py += ty * over;
                     pz += tz * over;
-                } else if (face(open, bx, by, bz, side(tx, ty, tz))) {
+                } else if (round) {
                     // Nothing beyond: round the edge, down its block's side.
+                    at(px - (nx + tx) * e, py - (ny + ty) * e, pz - (nz + tz) * e);
                     side = side(tx, ty, tz);
                     px -= nx * over;
                     py -= ny * over;
@@ -519,14 +587,24 @@ public final class VineTendrils {
 
         /**
          * Whether the block at {@code x, y, z} has a face looking along {@code side} that strands can lie on: full on
-         * that side ({@link PathMap.Cells#shape}) and not under the block before it, but for a low one lying on it (a
-         * carpet, a plate, a slab: the strands lie on its top, {@link Face#raise}). For cells only open or not, a
-         * block's face before an open cell, as before.
+         * that side ({@link PathMap.Cells#shape}) and not under the block before it. For the boxes of {@link #climb}.
          */
         static boolean face(PathMap.Cells cells, int x, int y, int z, int side) {
             int front = cells.shape(x + WebTexels.DX[side], y + WebTexels.DY[side], z + WebTexels.DZ[side]);
-            return (cells.shape(x, y, z) >> side & 1) != 0
-                    && ((front >> (side ^ 1) & 1) == 0 || side == 1 && (front >> PathMap.LOW & 15) != 0);
+            return (cells.shape(x, y, z) >> side & 1) != 0 && (front >> (side ^ 1) & 1) == 0;
+        }
+
+        /** Its face looked at ({@link #look}): whether all of it is there, as on a whole block with air before it. */
+        private boolean wholeFace(PathMap.Cells open) {
+            look(open);
+            return whole;
+        }
+
+        /** Onto the block holding the point {@code x, y, z} (blocks). */
+        private void at(double x, double y, double z) {
+            bx = (int) Math.floor(x);
+            by = (int) Math.floor(y);
+            bz = (int) Math.floor(z);
         }
 
         static int side(int dx, int dy, int dz) {
@@ -540,27 +618,117 @@ public final class VineTendrils {
     }
 
     /**
+     * Whether a block of {@code shape} ({@link PathMap.Cells#shape}) fills the point {@code x, y, z} of its cell (0..1
+     * each), looked at through its face along {@code side}: a whole block everywhere; a low block up to its height (a
+     * plate a texel in from the sides), a stair's step over its quarters, a top half; a block known only by its full
+     * sides (a cauldron) just behind each of them, so the strands lie on those sides alone, as before.
+     */
+    static boolean solid(int shape, double x, double y, double z, int side) {
+        if ((shape & PathMap.FULL) == PathMap.FULL) {
+            return true;
+        }
+        boolean step = (shape >> PathMap.STAIR + (x < 0.5 ? 0 : 1) + (z < 0.5 ? 0 : 2) & 1) != 0;
+        boolean low = y < (shape >> PathMap.LOW & 15) / 16.0
+                && ((shape & PathMap.RIM) == 0 || Math.min(Math.min(x, z), Math.min(1 - x, 1 - z)) >= 1 / 16.0);
+        if (step || ((shape & PathMap.HANG) != 0 ? y >= 0.5 : low)) {
+            return true;
+        }
+        double behind = side == 0 ? y : side == 1 ? 1 - y : side == 2 ? z : side == 3 ? 1 - z : side == 4 ? x : 1 - x;
+        return (shape >> side & 1) != 0 && behind < SHELL;
+    }
+
+    /** {@link #solid(int, double, double, double, int)} at the point {@code x, y, z} in the world (blocks). */
+    static boolean solid(PathMap.Cells cells, double x, double y, double z, int side) {
+        int cx = (int) Math.floor(x), cy = (int) Math.floor(y), cz = (int) Math.floor(z);
+        return solid(cells.shape(cx, cy, cz), x - cx, y - cy, z - cz, side);
+    }
+
+    /** Whether the point {@code x, y, z} lies on a face looking along {@code side}: a block just behind, none before. */
+    static boolean surface(PathMap.Cells cells, double x, double y, double z, int side) {
+        double dx = WebTexels.DX[side] * PROBE, dy = WebTexels.DY[side] * PROBE, dz = WebTexels.DZ[side] * PROBE;
+        return solid(cells, x - dx, y - dy, z - dz, side) && !solid(cells, x + dx, y + dy, z + dz, side ^ 1);
+    }
+
+    /**
+     * Whether texel {@code iu, iv} of a face looking along {@code side}, {@code depth} sixteenths inside its block's
+     * cell, lies on that block ({@code behind}, its shape) and not under what is before it ({@code front}: the shape
+     * of the cell before it, or of the block's own cell where the face lies inside it).
+     */
+    static boolean on(int behind, int front, int side, int depth, int iu, int iv) {
+        int[] o = SwallowBlots.ORIGIN[side], a = SwallowBlots.AXIS_U[side], b = SwallowBlots.AXIS_V[side];
+        int nx = WebTexels.DX[side], ny = WebTexels.DY[side], nz = WebTexels.DZ[side];
+        double fu = (iu + 0.5) / 16, fv = (iv + 0.5) / 16, d = depth / 16.0, e = PROBE;
+        double x = o[0] + a[0] * fu + b[0] * fv - nx * d, y = o[1] + a[1] * fu + b[1] * fv - ny * d;
+        double z = o[2] + a[2] * fu + b[2] * fv - nz * d;
+        if (!solid(behind, x - nx * e, y - ny * e, z - nz * e, side)) {
+            return false;
+        }
+        int out = depth == 0 ? 1 : 0; // before a face on its cell's side lies the next cell
+        return !solid(depth == 0 ? front : behind, x + nx * (e - out), y + ny * (e - out), z + nz * (e - out), side ^ 1);
+    }
+
+    /**
+     * Whether all of a face is there ({@link #on} for each texel): on its cell's side, its block full on that side,
+     * nothing before it that could cover any of it.
+     */
+    static boolean whole(int behind, int front, int side, int depth) {
+        int covers = 15 << PathMap.LOW | 15 << PathMap.STAIR | PathMap.HANG | 1 << (side ^ 1);
+        return depth == 0 && (behind >> side & 1) != 0 && (front & covers) == 0;
+    }
+
+    /**
      * The texels inked so far, by face: for each, the least arc that reached it (and that strand's base and root), and
      * the nearest it lay to a strand's middle (and how strong that strand was there).
      */
     static final class Ink {
         private static final class Buf {
-            final int x, y, z, side;
+            final int x, y, z, side, depth;
             final float[] arc = new float[256], base = new float[256], edge = new float[256], tone = new float[256];
             final int[] n = new int[256];
             final byte[] root = new byte[256];
+            /** Of each texel, whether the face is there ({@link #on}); null: all of it. */
+            boolean[] on;
 
-            Buf(int x, int y, int z, int side) {
+            Buf(int x, int y, int z, int side, int depth) {
                 this.x = x;
                 this.y = y;
                 this.z = z;
                 this.side = side;
+                this.depth = depth;
                 Arrays.fill(arc, Float.POSITIVE_INFINITY);
                 Arrays.fill(edge, Float.POSITIVE_INFINITY);
             }
         }
 
         private final Map<Long, Buf> faces = new HashMap<>();
+        /**
+         * The blocks, so no texel is inked where a face is not (off a low block's top into the air, under the block
+         * before it); null: every face whole (a box's, {@link #climb}).
+         */
+        private final PathMap.Cells cells;
+
+        Ink(PathMap.Cells cells) {
+            this.cells = cells;
+        }
+
+        Ink() {
+            this(null);
+        }
+
+        private Buf buf(Walker w, int depth) {
+            Buf face = new Buf(w.bx, w.by, w.bz, w.side, depth);
+            if (cells != null && w.box == null) {
+                int behind = cells.shape(w.bx, w.by, w.bz), front = depth != 0 ? behind
+                        : cells.shape(w.bx + WebTexels.DX[w.side], w.by + WebTexels.DY[w.side], w.bz + WebTexels.DZ[w.side]);
+                if (!whole(behind, front, w.side, depth)) {
+                    face.on = new boolean[256];
+                    for (int i = 0; i < 256; i++) {
+                        face.on[i] = on(behind, front, w.side, depth, i & 15, i >> 4);
+                    }
+                }
+            }
+            return face;
+        }
 
         /**
          * Each texel of {@code w}'s face within {@code radius} (texels, ragged by its own number) of the point p on it,
@@ -589,11 +757,12 @@ public final class VineTendrils {
             if (u0 > u1 || v0 > v1) {
                 return;
             }
-            Buf face = faces.computeIfAbsent(key(w.bx, w.by, w.bz, side), k -> new Buf(w.bx, w.by, w.bz, side));
+            int depth = w.inset();
+            Buf face = faces.computeIfAbsent(key(w.bx, w.by, w.bz, side, depth), k -> buf(w, depth));
             for (int v = v0; v <= v1; v++) {
                 for (int u = u0; u <= u1; u++) {
                     double du = u + 0.5 - cu, dv = v + 0.5 - cv, d = Math.sqrt(du * du + dv * dv);
-                    if (d > reach) {
+                    if (d > reach || face.on != null && !face.on[16 * v + u]) {
                         continue;
                     }
                     double fu = (u + 0.5) / 16, fv = (v + 0.5) / 16;
@@ -628,6 +797,9 @@ public final class VineTendrils {
                 for (int i = 0; i < 256; i++) {
                     count += f.arc[i] < Float.POSITIVE_INFINITY ? 1 : 0;
                 }
+                if (count == 0) {
+                    continue; // all its texels off the face
+                }
                 int[] texels = new int[count];
                 float[] arc = new float[count], base = new float[count], edge = new float[count];
                 byte[] root = new byte[count];
@@ -642,14 +814,26 @@ public final class VineTendrils {
                         texels[k++] = WebTexels.pack(i & 15, i >> 4, q < 0.12 ? 0 : q < 0.5 ? 1 : q < 0.85 ? 2 : 3, 1, n, 0);
                     }
                 }
-                out.add(new Face(f.x, f.y, f.z, f.side, texels, arc, base, edge, root));
+                Face face = new Face(f.x, f.y, f.z, f.side, texels, arc, base, edge, root);
+                face.inset = f.depth / 16f;
+                face.there = f.on;
+                out.add(face);
             }
             return out;
         }
     }
 
-    /** A face's key: its block and side. */
-    public static long key(int x, int y, int z, int side) {
-        return ((long) x & 0xFFFFFF) << 39 | ((long) z & 0xFFFFFF) << 15 | (long) (y & 0xFFF) << 3 | side;
+    /**
+     * A face's key: its block, its side and how far inside its block's cell it lies (sixteenths: a stair's riser and its
+     * front are two faces looking one way). Tells apart the faces round one carpet: x and z wrap every 2^22 blocks.
+     */
+    public static long key(int x, int y, int z, int side, int depth) {
+        return ((long) x & 0x3FFFFF) << 41 | ((long) z & 0x3FFFFF) << 19 | (long) (y & 0xFFF) << 7 | (depth & 15) << 3
+                | side;
+    }
+
+    /** {@link #key} of {@code face}. */
+    public static long key(Face face) {
+        return key(face.x, face.y, face.z, face.side, Math.round(16 * face.inset));
     }
 }

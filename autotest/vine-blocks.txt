@@ -1,0 +1,68 @@
+# The placed lair vine's strands by blocks a texel narrower than a cell (the owner, 2026-12-13, with a picture of a
+# chest the strands climbed by its corners and over its lid: «а ещё есть баг до сих пор с лозой»): on a grass field, a
+# chest, an ender chest, a trapped chest and a cake, then blocks the strands must still lie on (a stone pressure plate,
+# a bottom slab, a snow layer of seven, a daylight detector), two blocks apart, a vine carpet on the ground between
+# each two and a row of carpets before them, grown whole; then close-ups. Run before and after the fix: the strands go
+# on the ground under the chests and the cake, never up their sides a texel off them; on the plate, the slab, the snow
+# and the detector they lie on top as before.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-blocks.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule randomTickSpeed 0
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 607.5 110 590.5
+cmd forceload add 590 585 630 615
+wait 60
+waitchunks
+cmd fill 592 95 586 625 98 612 minecraft:dirt
+cmd fill 592 99 586 625 99 612 minecraft:grass_block
+cmd fill 592 100 586 625 120 612 minecraft:air
+cmd kill @e[type=item]
+log --- the blocks
+cmd setblock 600 100 600 minecraft:chest[facing=south]
+cmd setblock 602 100 600 minecraft:ender_chest[facing=south]
+cmd setblock 604 100 600 minecraft:trapped_chest[facing=south]
+cmd setblock 606 100 600 minecraft:cake
+cmd setblock 608 100 600 minecraft:stone_pressure_plate
+cmd setblock 610 100 600 minecraft:oak_slab[type=bottom]
+cmd setblock 612 100 600 minecraft:snow[layers=7]
+cmd setblock 614 100 600 minecraft:daylight_detector
+log --- the vine: between the blocks and a row before them
+cmd setblock 601 100 600 tremor:lair_vine[down=true]
+cmd setblock 603 100 600 tremor:lair_vine[down=true]
+cmd setblock 605 100 600 tremor:lair_vine[down=true]
+cmd setblock 607 100 600 tremor:lair_vine[down=true]
+cmd setblock 609 100 600 tremor:lair_vine[down=true]
+cmd setblock 611 100 600 tremor:lair_vine[down=true]
+cmd setblock 613 100 600 tremor:lair_vine[down=true]
+cmd setblock 615 100 600 tremor:lair_vine[down=true]
+cmd fill 599 100 599 615 100 599 tremor:lair_vine[down=true]
+hud off
+wait 20
+# Grown whole: VineFace.GROW is 1200 ticks.
+wait 1300
+cmd tp @s 598.6 101.9 597.8 facing 600.5 100.6 600.5
+wait 40
+screenshot b1_chest_close
+cmd tp @s 602.5 102.6 596.4 facing 602.5 100.6 600.5
+wait 40
+screenshot b2_chests
+cmd tp @s 606.5 102.2 597.0 facing 606.5 100.4 600.5
+wait 40
+screenshot b3_cake
+cmd tp @s 609.0 102.2 597.0 facing 609.0 100.2 600.5
+wait 40
+screenshot b4_plate_slab
+cmd tp @s 613.0 102.2 597.0 facing 613.0 100.4 600.5
+wait 40
+screenshot b5_snow_detector
+cmd tp @s 607.5 104.5 594.0 facing 607.5 100.5 600.5
+wait 40
+screenshot b6_row
+quit
