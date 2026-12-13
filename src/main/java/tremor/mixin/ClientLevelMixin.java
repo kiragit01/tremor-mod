@@ -14,7 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * the new block), is told to the lairs' stains on the ground, which look at their ground again only then
  * ({@link tremor.client.lair.LairPaint#onBlockChanged}). NeoForge hears of it by its event of a section of blocks built
  * again ({@code AddSectionGeometryEvent}), which Forge 47 lacks. The target is named by both its names, the dev game's
- * and the players' (SRG), so no refmap is needed.
+ * and the players' (SRG), so no refmap is needed. The config is not required: should another mod have taken the method
+ * away, the game still starts (the error in its log), only the stains no longer hear of blocks changed one by one.
  */
 @Mixin(ClientLevel.class)
 abstract class ClientLevelMixin {
