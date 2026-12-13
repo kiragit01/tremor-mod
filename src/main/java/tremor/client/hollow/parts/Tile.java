@@ -29,6 +29,14 @@ public final class Tile {
     /** How each texel stands this frame ({@link Poses}): its height (texels) and look (-1: none). */
     public final float[] nowHigh = new float[256];
     public final int[] nowLook = new int[256];
+    /**
+     * {@link PartsRenderer}'s: the looks its rectangles were last worked out for, and those rectangles, of the texels
+     * lit from within or not ({u0, v0, u1, v1, look} each, in the order drawn), how many, and which pass's are made.
+     */
+    final int[] rectLook = new int[256];
+    final int[][] rects = {new int[0], new int[0]};
+    final int[] rectCount = new int[2];
+    int rectsMade;
 
     public Tile(double x, double y, double z, int side, boolean free) {
         this.x = x;

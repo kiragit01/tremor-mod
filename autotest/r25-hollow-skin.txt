@@ -1,0 +1,174 @@
+# The 2.5.0 review, hollow: what the ground scans cost with the skin check answered by block state (LevelVoxelView's
+# memo, the trial review's patch) and block by block as before, in turns in one run. First probe skin-check: every
+# block state without a dynamic shape gives one answer at three places far apart (what the memo rests on). Then the
+# hollow of r25-hollow-perf.txt (seed 11), its zone scanned from scratch 16 times standing (probe strips-rescan), the
+# memo off and on in turns; then the wasteland run of r25-trial-scans.txt (seed 3, the autopilot dodging, the wave
+# behind) four times, the memo on and off in turns. Every scan goes to the log as it is complete (probe strips-log:
+# "zone scan: by strips | from scratch, ... over F frames, T ms of them"), each run's switch before it ("probe: skin").
+#   bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=r25-hollow-skin.txt -Ptremor_autotest_timeout=1500
+#     -Ptremor_autotest_world=r25h -Ptremor_autotest_fresh=true
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamerule naturalRegeneration true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor lair clear
+cmd kill @e[type=!player]
+config marks.enabled false
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+config client:render.quality HIGH
+render 12
+hud off
+fps 260
+probe strips-log-on
+probe skin-check
+log --- the hollow's zone scanned from scratch, the memo off and on in turns
+cmd gamemode creative
+cmd execute positioned 40.5 0 40.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ 0 0
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd tremor belly clear
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:saturation 99999 0 true
+cmd tremor hollow events force overgrown plate throat
+cmd tremor hollow enter hearts 3 seed 11
+wait 140
+waitchunks
+wait 60
+probe skin-check
+probe skin-memo-off
+probe strips-rescan
+wait 30
+probe skin-memo-on
+probe strips-rescan
+wait 30
+probe skin-memo-off
+probe strips-rescan
+wait 30
+probe skin-memo-on
+probe strips-rescan
+wait 30
+probe skin-memo-off
+probe strips-rescan
+wait 30
+probe skin-memo-on
+probe strips-rescan
+wait 30
+probe skin-memo-off
+probe strips-rescan
+wait 30
+probe skin-memo-on
+probe strips-rescan
+wait 30
+probe skin-memo-off
+probe strips-rescan
+wait 30
+probe skin-memo-on
+probe strips-rescan
+wait 30
+probe skin-memo-off
+probe strips-rescan
+wait 30
+probe skin-memo-on
+probe strips-rescan
+wait 30
+probe skin-memo-off
+probe strips-rescan
+wait 30
+probe skin-memo-on
+probe strips-rescan
+wait 30
+probe skin-memo-off
+probe strips-rescan
+wait 30
+probe skin-memo-on
+probe strips-rescan
+wait 30
+probe skin-memo-on
+cmd tremor hollow leave
+wait 100
+waitchunks
+cmd effect clear @s
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd tremor depth quiet off
+log --- the wasteland, the memo on, run 1
+probe skin-memo-on
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot dodge
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 900 wasteland: (SINKING|CAUGHT)
+wait 160
+cmd tremor wasteland leave
+cmd tremor depth autopilot off
+wait 200
+log --- the wasteland, the memo off, run 2
+probe skin-memo-off
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot dodge
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 900 wasteland: (SINKING|CAUGHT)
+wait 160
+cmd tremor wasteland leave
+cmd tremor depth autopilot off
+wait 200
+log --- the wasteland, the memo off, run 3
+probe skin-memo-off
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot dodge
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 900 wasteland: (SINKING|CAUGHT)
+wait 160
+cmd tremor wasteland leave
+cmd tremor depth autopilot off
+wait 200
+log --- the wasteland, the memo on, run 4
+probe skin-memo-on
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot dodge
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 900 wasteland: (SINKING|CAUGHT)
+wait 160
+cmd tremor wasteland leave
+cmd tremor depth autopilot off
+wait 200
+probe skin-memo-on
+probe strips-log-off
+quit

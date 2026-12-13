@@ -92,6 +92,7 @@ public final class HollowPaths {
             walkedBox = null;
             arrival = null;
             reading = null;
+            readShapes = null;
             walking = null;
             event = state == null ? 0 : state.event();
             age = REWALK_TICKS;
