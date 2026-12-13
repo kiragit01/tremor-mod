@@ -95,7 +95,7 @@ cmd fill 1020 200 1020 1180 200 1180 minecraft:grass_block
 cmd fill 1020 201 1020 1180 240 1180 minecraft:air
 cmd fill 1020 241 1020 1180 280 1180 minecraft:air
 cmd kill @e[type=minecraft:item]
-config spawn.maxEntities 64
+config spawn.tremorsAtOnce 64
 config spawn.distanceBetween 0
 wait 40
 bench C-empty 100

@@ -17,48 +17,40 @@ public final class NestHeart {
     public static final double HEAL = 1200, HEAL_ANGRY = 0.33;
     /** A critical strike (falling, not sprinting, the swing come back) does this many times as much. */
     public static final double CRIT = 1.5;
-    /**
-     * Its middle stands this high over the floor in the open cup (blocks), risen on its stalk to the cup's rim so that a
-     * body hung outside it sees it over the petals; shut, it sinks to {@link #UP_SHUT} inside the bud.
-     */
-    public static final double UP = 1.0, UP_SHUT = 0.55;
     /** It can be struck once its tulip has stood open this long after the drag (ticks: open enough to see it). */
     public static final int OPEN = 20;
     /**
-     * While a strand of its nest is out the tulip stands ajar and its heart, risen this far of the way from shut to open
-     * into the gap between the parted petals, can be struck through it. The first stroke of a sneaking player at a calm
-     * nest (its anger under {@link #QUIET_CALM}) that has not noticed them (no sound of theirs heard, no stroke of theirs,
-     * in {@link #UNNOTICED} ticks) does {@link #QUIET} times as much; then the nest is angered and its strands hurry back
-     * ({@code MainNest#HURRY}). The owner, 2026-12-05: «чтобы игрок мог типа по стелсу зачистить логово надо способ,
-     * типа теми же выброшенными блоками или стрелами чтоб можно было отвлечь и что-то сделать для убийства гнезда».
-     */
-    public static final double AJAR_RISE = 0.75, QUIET = 3, QUIET_CALM = 0.3;
-    public static final int UNNOTICED = 200;
-    /**
-     * A resonance arrow that strikes its heart through the gap of the ajar tulip (coming in within {@link #GAP} radians
-     * of where a strand of it goes out, the parted petals' side; within {@link #ARROW} blocks of its middle) stuns the
-     * nest {@link #STUN} ticks (1.5 s): its strands stop where they are and it hears nothing; then it goes on, angered as
-     * by a stroke. For {@link #STUN_AGAIN} ticks (10 s) from a stun no arrow stuns it again: one bursts on its heart and
-     * does nothing more, so it can neither be stunned over and over nor struck to death from afar. The owner,
-     * 2026-12-05: «в приоткрытое сердце если вот игрок попадет стрелой этой, то можно наверное оглушение короткое. а то
-     * получаетя так стелами его бесконечно застанить можно на изи»; on 1.5 s and 10 s: «ну стрелу окей можешь сделать да».
+     * Its tulip held open by a flinch, the one it held just cut free ({@code tremor.lair.MainNests#flinch}): for this long
+     * (ticks, 1.5 s), not again within {@link #STUN_AGAIN} (10 s) of the last.
      */
     public static final int STUN = 30, STUN_AGAIN = 200;
-    public static final double ARROW = 0.4;
     /**
-     * The gap of the ajar tulip: its petals part over each strand out, so a stroke (or an arrow) reaches its heart only
-     * coming in within this much (radians, some 29 degrees) of where a strand leaves it; a stroke counts on its clients
-     * only along a line that passes between the parted petals as they are drawn (from some 2 blocks, about 20 degrees
-     * either way of the gap's middle: {@code tremor.client.lair.NestTulip.State#clear}). It was 0.75 (43 degrees), and a
-     * stroke 40 degrees round went through a petal to the heart. The owner, 2026-12-05: «я надеюсь удар не проходит
-     * сквозь щупальца а игроку рил в щели надо бить?».
+     * Angered this much (0..1) or more, its mouth does not open on its out-breath at all ({@code NestTulip}: less the
+     * angrier, wide again as it calms); one heard sneaking step (0.04) costs a breath or two of waiting, a walk in the
+     * wait till it is calm. The lead's, the owner's word on it (2026-12-10): «Да, так».
      */
-    public static final double GAP = 0.5;
+    public static final double NARROW = 0.06;
 
-    /** How high its heart's middle stands over the floor in the ajar tulip (blocks): risen {@link #AJAR_RISE} of the way. */
-    public static double ajarUp() {
-        return UP_SHUT + (UP - UP_SHUT) * AJAR_RISE;
+    /** How wide its mouth may open at {@code anger} (1 calm .. 0 from {@link #NARROW} up), smoothly. */
+    public static double calm(double anger) {
+        double k = Math.max(0, Math.min(1, anger / NARROW));
+        return 1 - k * k * (3 - 2 * k);
     }
+
+    /**
+     * Whether a stroke at its heart kills it at once, whatever its life: its tulip shut, the heart lies at the bottom of the
+     * cup, seen only down the mouth its out-breath opens ({@code breath} from a half, {@link NestBreath#breath}) while it
+     * is calm (its {@code anger} under {@link #NARROW}); its clients tell the stroke only along a clear line from the eye.
+     * With anything in hand or none (the owner, 2026-12-13: «Удар рукой пусть убивает гнездо тоже, то не логично»), at a
+     * nest holding nobody ({@code holds}). Sneaking or not: one stands up at the rim to see down into it. The owner,
+     * 2026-12-10: «сейчас давай сердце на дне сделай».
+     */
+    public static boolean kills(double breath, double anger, boolean holds) {
+        return breath >= 0.5 && anger < NARROW && !holds;
+    }
+
+    /** How a nest died: its heart struck to nothing in the open cup, or by one stroke down its mouth. */
+    public static final int STRUCK = 0, THRUST = 2;
     /**
      * Killed, its nest grows back this long after it died while its lair lives (ticks: a game day, 20 minutes), its dry
      * petals filling out and reddening and its heart swelling back over the last {@link #REGROW_OVER} of it (a minute):
@@ -83,6 +75,15 @@ public final class NestHeart {
     /** Its whole life at the nest's {@code anger} (0..1). */
     public static double most(double anger) {
         return LIFE * (1 + LIFE_ANGRY * clamp(anger));
+    }
+
+    /**
+     * The share of its whole life a heart has {@code since} ticks after it was told {@code life}, healing {@code heals} a
+     * tick, its whole life {@code most} now (worked out from its anger as that falls): as its clients draw it, and as its
+     * server reckons they do.
+     */
+    public static double share(double life, double heals, double since, double most) {
+        return Math.max(0, Math.min(most, life + heals * Math.max(0, since))) / Math.max(1, most);
     }
 
     /** How much it heals a tick while shut at {@code anger}: from nothing to full in {@link #HEAL} ticks calm. */

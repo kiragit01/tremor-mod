@@ -1,0 +1,116 @@
+# The 2.5.0 review, trial: what the wasteland's ground scans cost with the scan by strips and without, the same run
+# (r25-render-trial.txt's: seed 3, the autopilot dodging, the wave behind) three times each way, in turns. Every scan
+# goes to the log as it is complete (probe strips-log: "zone scan: by strips | from scratch, ... over F frames, T ms of
+# them"; a scan from scratch while following says why: "zone strips: from scratch, ..."). Shots none.
+#   bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=r25-trial-scans.txt -Ptremor_autotest_timeout=1500
+#     -Ptremor_autotest_world=r25t -Ptremor_autotest_fresh=true
+cmd tremor status on
+render 12
+fps 260
+hud off
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamerule naturalRegeneration true
+cmd gamerule doDaylightCycle false
+cmd time set noon
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd tremor depth quiet off
+cmd difficulty normal
+config client:render.quality HIGH
+probe strips-log-on
+log --- strips on, run 1
+probe strips-on
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot dodge
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 900 wasteland: (SINKING|CAUGHT)
+wait 160
+cmd tremor wasteland leave
+cmd tremor depth autopilot off
+wait 200
+log --- strips off, run 1
+probe strips-off
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot dodge
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 900 wasteland: (SINKING|CAUGHT)
+wait 160
+cmd tremor wasteland leave
+cmd tremor depth autopilot off
+wait 200
+log --- strips on, run 2
+probe strips-on
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot dodge
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 900 wasteland: (SINKING|CAUGHT)
+wait 160
+cmd tremor wasteland leave
+cmd tremor depth autopilot off
+wait 200
+log --- strips off, run 2
+probe strips-off
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot dodge
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 900 wasteland: (SINKING|CAUGHT)
+wait 160
+cmd tremor wasteland leave
+cmd tremor depth autopilot off
+wait 200
+log --- strips on, run 3
+probe strips-on
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot dodge
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 900 wasteland: (SINKING|CAUGHT)
+wait 160
+cmd tremor wasteland leave
+cmd tremor depth autopilot off
+wait 200
+log --- strips off, run 3
+probe strips-off
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot dodge
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 900 wasteland: (SINKING|CAUGHT)
+wait 160
+cmd tremor wasteland leave
+cmd tremor depth autopilot off
+wait 200
+probe strips-on
+probe strips-log-off
+quit

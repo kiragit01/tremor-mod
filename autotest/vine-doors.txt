@@ -1,0 +1,74 @@
+# The placed lair vine's strands on a door (the owner, 2026-12-07: «на дверях и люках получается лоза распространялась
+# сразу с двух сторон и при открытии/закрытии везде была лоза и ничего не пересоздавалось»): an oak door in a stone wall
+# two high, a vine on the floor before it. d1_ shut, from the front and the back; d2_ opened, the same two; d3_ shut
+# again (as d1_: nothing laid anew). Then the frame cost, the door open and
+# looked at (bench doors), against the same with the vine gone (bench bare).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-doors.txt -Ptremor_autotest_timeout=1200
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule randomTickSpeed 0
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+config client:effects.vineReach 4
+cmd execute in minecraft:overworld run tp @s 615.5 110 590.5
+cmd forceload add 590 590 645 624
+wait 60
+waitchunks
+cmd fill 592 90 592 645 99 620 minecraft:stone
+cmd fill 592 100 592 645 120 620 minecraft:air
+cmd kill @e[type=item]
+log --- d: a door in a wall
+cmd fill 599 100 601 607 101 601 minecraft:stone
+cmd setblock 603 100 601 minecraft:oak_door[half=lower,facing=north,hinge=left,open=false]
+cmd setblock 603 101 601 minecraft:oak_door[half=upper,facing=north,hinge=left,open=false]
+cmd setblock 603 100 600 tremor:lair_vine[down=true]
+hud off
+wait 20
+cmd tick sprint 1500
+waitfor 6000 Sprint completed
+cmd tp @s 603.5 101.8 597.0 facing 603.5 101 601
+wait 40
+screenshot d1_shut_front
+cmd tp @s 603.5 101.8 605.0 facing 603.5 101 601
+wait 40
+screenshot d1_shut_back
+cmd gamemode creative
+cmd tp @s 603.5 100 599.4 0 20
+wait 5
+hold use 1
+wait 10
+cmd gamemode spectator
+cmd tp @s 604.9 101.8 604.6 facing 603.1 100.6 601.5
+wait 20
+screenshot d2_open_back
+cmd tp @s 604.9 101.8 598.4 facing 603.1 100.6 601.5
+wait 20
+screenshot d2_open_front
+cmd gamemode creative
+cmd tp @s 603.5 100 599.4 11 20
+wait 5
+hold use 1
+wait 10
+cmd gamemode spectator
+cmd tp @s 603.5 101.8 597.0 facing 603.5 101 601
+wait 20
+screenshot d3_shut_front
+cmd gamemode creative
+cmd tp @s 603.5 100 599.4 0 20
+wait 5
+hold use 1
+wait 10
+cmd gamemode spectator
+cmd tp @s 603.5 101.8 597.0 facing 603.5 101 601
+fps 260
+wait 20
+bench doors 200
+cmd setblock 603 100 600 minecraft:air
+wait 40
+bench bare 200
+quit

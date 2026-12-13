@@ -1,0 +1,61 @@
+# The placed lair vine's strands on a trapdoor (the owner, 2026-12-07: «на дверях и люках получается лоза
+# распространялась сразу с двух сторон и при открытии/закрытии везде была лоза и ничего не пересоздавалось»): an oak
+# trapdoor shut over a pit three deep in a stone floor, a vine on the floor by it. t1_ shut from above and from the pit;
+# t2_ opened by hand, the same two; t3_ shut again (as t1_: nothing laid anew).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-trapdoors.txt
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule randomTickSpeed 0
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+config client:effects.vineReach 4
+cmd execute in minecraft:overworld run tp @s 615.5 110 590.5
+cmd forceload add 590 590 645 624
+wait 60
+waitchunks
+cmd fill 592 90 592 645 99 620 minecraft:stone
+cmd fill 592 100 592 645 120 620 minecraft:air
+cmd kill @e[type=item]
+log --- t: a trapdoor shut over a pit in the floor, a vine on the floor by it
+cmd fill 603 97 600 603 99 600 minecraft:air
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd setblock 603 99 600 minecraft:oak_trapdoor[half=top,facing=north,open=false]
+cmd setblock 603 100 599 tremor:lair_vine[down=true]
+hud off
+wait 20
+cmd tick sprint 1500
+waitfor 6000 Sprint completed
+cmd tp @s 603.5 102.3 597.5 facing 603.5 100 600.5
+wait 20
+wait 20
+screenshot t1_shut_top
+cmd tp @s 603.5 97.1 600.5 0 -89
+wait 20
+screenshot t1_shut_under
+cmd gamemode creative
+cmd tp @s 603.5 100 598.4 0 40
+wait 5
+hold use 1
+wait 10
+cmd gamemode spectator
+cmd tp @s 605.2 102.3 598.0 facing 603.5 99.5 600.8
+wait 20
+screenshot t2_open_top
+cmd tp @s 603.5 97.1 600.3 0 -50
+wait 20
+screenshot t2_open_under
+cmd gamemode creative
+cmd tp @s 603.5 100 598.4 0 40
+wait 5
+hold use 1
+wait 10
+cmd gamemode spectator
+cmd tp @s 603.5 102.3 597.5 facing 603.5 100 600.5
+wait 20
+screenshot t3_shut_top
+quit

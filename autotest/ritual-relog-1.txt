@@ -1,0 +1,44 @@
+# The shards' ritual and a quit mid-ritual (review 2.5.0, area creature), part 1 of 2; part 2, ritual-relog-2.txt,
+# runs next in the same world. On a flattened field the ritual is called for a player in survival; once its multitude
+# has risen and closes in, four of it are looked at (/tremor info: each is held, "(ai off)") and the game is quit,
+# which saves it. Held by the ritual, each had its brain off and the ritual's rush for its speed, both kept in a save.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=ritual-relog-1.txt
+#      -Ptremor_autotest_world=r25-ritual -Ptremor_autotest_fresh=true
+cmd tremor status on
+waitchunks
+cmd gamerule sendCommandFeedback true
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd execute in minecraft:overworld run tp @s 500.5 130 500.5 0 18
+waitfor 600 Teleported Dev
+wait 100
+waitchunks
+cmd fill 440 90 440 560 99 560 minecraft:stone
+cmd fill 440 100 440 560 100 560 minecraft:grass_block
+cmd fill 440 101 440 560 140 560 minecraft:air
+cmd kill @e[type=!player,distance=..120]
+config ambush.enabled false
+config spawn.baseChance 0
+cmd gamemode survival
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd tp @s 500.5 101 500.5 0 30
+hud off
+view back 12
+wait 40
+
+log --- the ritual; quit while its multitude closes in
+cmd tremor ritual
+waitfor 400 ritual: RISING
+wait 40
+cmd execute positioned 488 101 500 run tremor info
+cmd execute positioned 512 101 500 run tremor info
+cmd execute positioned 500 101 488 run tremor info
+cmd execute positioned 500 101 512 run tremor info
+screenshot relog1-closing
+quit

@@ -428,6 +428,17 @@ public final class MembraneClient {
         return found;
     }
 
+    /** Whether a whole membrane shown in {@code level} stands across cell {@code pos} (as the server rules it: no block there). */
+    public static boolean standsIn(ClientLevel level, BlockPos pos) {
+        for (Shown s : SHOWN.values()) {
+            if (s.level == level && !s.flesh.torn() && Membrane.covers(s.corner.getX(), s.corner.getY(), s.corner.getZ(),
+                    s.alongX, s.wide, s.high, s.cells, pos.getX(), pos.getY(), pos.getZ())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Whether the crosshair rests on a membrane first (the autotest's held attack mines nothing behind it). */
     public static boolean aimed() {
         return aim(Minecraft.getInstance(), 1.0F) != null;
@@ -520,7 +531,10 @@ public final class MembraneClient {
         s.anchor = near.hintFrom == 0 ? k : HINT_POINTS - 1 - k;
         ItemStack blade = SpotHints.carried(t -> t.is(ItemTags.SWORDS) || t.is(ItemTags.AXES));
         s.tool = blade.isEmpty() ? IRON_SWORD : blade;
-        s.strikes = Mth.clamp(near.wide + 1, 2, 4);
+        // An iron sword's full swings by its width, more or fewer by the damage of the tool shown (point 9).
+        LocalPlayer player = Minecraft.getInstance().player;
+        double power = player == null ? 1 : tremor.item.Blows.full(player, s.tool) / tremor.core.lair.NestDrag.IRON;
+        s.strikes = (int) Math.ceil(Mth.clamp(near.wide + 1, 2, 4) / power - 1e-9);
         s.done = Math.min(1, through);
     }
 

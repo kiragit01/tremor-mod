@@ -9,6 +9,26 @@ import tremor.core.shape.NestStrand;
 
 class MainNestTest {
     @Test
+    void noBlockGoesIntoANestsOwnCellButRightBesideItItMay() {
+        for (long seed = 1; seed <= 10; seed++) {
+            LairShape shape = new LairShape(seed, 5, 5, 2, 3);
+            int nests = 0;
+            for (int c = 0; c < shape.chambers.size(); c++) {
+                int[] at = MainNest.at(shape, c);
+                if (at == null) {
+                    continue; // the heart's cave has none
+                }
+                nests++;
+                assertTrue(MainNest.standsIn(shape, at[0], at[1], at[2]), "seed " + seed + " cave " + c);
+                for (int[] d : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {1, 0, 1}}) {
+                    assertTrue(!MainNest.standsIn(shape, at[0] + d[0], at[1] + d[1], at[2] + d[2]), "beside it: seed " + seed);
+                }
+            }
+            assertTrue(nests > 0, "seed " + seed);
+        }
+    }
+
+    @Test
     void aStrandCutOffGivesAVineForEveryThreeAndAHalfBlocksOfIt() {
         assertEquals(0, MainNest.vine(0.3));
         assertEquals(1, MainNest.vine(0.5));
@@ -16,6 +36,22 @@ class MainNestTest {
         assertEquals(2, MainNest.vine(7));
         assertEquals(3, MainNest.vine(10));
         assertEquals(6, MainNest.vine(MainNest.LONGEST));
+    }
+
+    @Test
+    void aSneakingStepUpCloseIsHeardOnTheInBreathAloneAndNoneFartherThanTwoAndAHalfBlocks() {
+        assertTrue(MainNest.heard(1.5, 0.2), "up close, the petals clenched: heard");
+        assertTrue(MainNest.heard(MainNest.SNEAK, 0.49), "at the edge, the in-breath's last moment");
+        assertTrue(!MainNest.heard(1.5, 0.5), "the out-breath begun: not heard");
+        assertTrue(!MainNest.heard(1.2, 0.8), "up against it on the out-breath: not heard");
+        assertTrue(!MainNest.heard(2.6, 0.2), "beyond 2.5 blocks never, whatever the breath");
+    }
+
+    @Test
+    void itsAngerHoldsAFiveSecondQuietThenFallsToCalmInSomeHalfAMinute() {
+        assertEquals(0.8, MainNest.anger(0.8, 1000, 1000 + MainNest.QUIET), 1e-12, "held through the quiet");
+        assertEquals(0.8 - 100 * MainNest.CALMS, MainNest.anger(0.8, 1000, 1000 + MainNest.QUIET + 100), 1e-12);
+        assertEquals(0, MainNest.anger(1, 0, MainNest.QUIET + 1 / MainNest.CALMS + 1), 1e-12, "calm from full in some 33 s more");
     }
 
     @Test
@@ -31,14 +67,6 @@ class MainNestTest {
         assertTrue(full.length() > 10, "grown back, it gets there: " + full.length());
     }
 
-    @Test
-    void calmItHearsASneakingPlayerOnlyWithinTwoBlocksAngryOutToSeven() {
-        assertEquals(2, MainNest.sneakHeard(0), 1e-9, "calm");
-        assertEquals(4.5, MainNest.sneakHeard(0.5), 1e-9);
-        assertEquals(7, MainNest.sneakHeard(1), 1e-9, "full anger");
-        assertEquals(2, MainNest.sneakHeard(-0.3), 1e-9);
-        assertEquals(7, MainNest.sneakHeard(1.4), 1e-9);
-    }
 
     @Test
     void calmItFeelsItsWayStoppingAndGoingOnAngryItGoesSteadierAndFaster() {
@@ -107,5 +135,40 @@ class MainNestTest {
         for (int i = 0; i < a.size(); i++) {
             assertEquals(java.util.Arrays.toString(a.face(i)), java.util.Arrays.toString(b.face(i)));
         }
+    }
+
+    @Test
+    void theFloorUnderEachMainNestIsTheTopBlockWithinTwoOfItsMiddleNotTheAirNorTheRockBelowNorTheHeartsCave() {
+        for (long seed : new long[]{3, 41, 977}) {
+            LairShape shape = new LairShape(seed, 5, 5, 2, 3);
+            int found = 0;
+            for (int c = 0; c < shape.chambers.size(); c++) {
+                int[] at = MainNest.at(shape, c);
+                if (at == null) {
+                    continue;
+                }
+                int x = at[0], y = at[1] - 1, z = at[2];
+                if (shape.air(x, y, z) || !shape.air(x, y + 1, z)) {
+                    continue; // the way cut its middle; the next one tells
+                }
+                found++;
+                assertTrue(MainNest.under(shape, x, y, z), "its middle's floor, cave " + c + " seed " + seed);
+                assertTrue(!MainNest.under(shape, x, y + 1, z), "the air over it");
+                assertTrue(!MainNest.under(shape, x, y - 1, z), "the rock below it");
+                assertTrue(!MainNest.under(shape, x + MainNest.UNDER + 1, y, z) || nearAnother(shape, c, x + MainNest.UNDER + 1, z),
+                        "three across");
+            }
+            assertTrue(found > 0, "some main nest's middle on its floor, seed " + seed);
+        }
+    }
+
+    private static boolean nearAnother(LairShape shape, int cave, int x, int z) {
+        for (int c = 0; c < shape.chambers.size(); c++) {
+            int[] at = c == cave ? null : MainNest.at(shape, c);
+            if (at != null && Math.abs(x - at[0]) <= MainNest.UNDER && Math.abs(z - at[2]) <= MainNest.UNDER) {
+                return true;
+            }
+        }
+        return false;
     }
 }

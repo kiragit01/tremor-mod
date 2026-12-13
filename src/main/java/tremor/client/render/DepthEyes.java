@@ -495,7 +495,34 @@ final class DepthEyes {
         light = Math.max(light, least);
         float shade = (float) (dim < 0 ? -dim : dim * Math.min(1, 0.1 + 0.9 * light / 5));
         VertexConsumer to = spin == null ? out : new Spun(out, (float) x + 0.5f, (float) y + 0.5f, (float) z + 0.5f, spin);
-        mesh.emitLitGrown(to, (float) x, (float) y, (float) z, (float) ((size - 1) / 2), (int) Math.round(light * 16), shade);
+        DepthRenderer.vertices += mesh.emitLitGrown(to, (float) x, (float) y, (float) z, (float) ((size - 1) / 2),
+                (int) Math.round(light * 16), shade);
+    }
+
+    /** One turning consumer for every cube of the maw, set anew for each (they are drawn one at a time). */
+    private static final Spun SPUN = new Spun(null, 0, 0, 0, null);
+
+    /**
+     * {@link #cube} at body point {@code (u, v, w)}, lit there but never by less than block light {@code least}: the
+     * maw's teeth and whirl, thousands of blocks a frame. None is drawn that lies wholly out of view, no face of one
+     * turned away from the camera (the game would throw that away itself), so nothing seen changes
+     * ({@link DepthRenderer#cubeHidden}); and nothing is made anew for one.
+     */
+    static void cube(VertexConsumer out, VertexList mesh, double u, double v, double w, double size, double dim,
+                     double[][] spin, double least) {
+        if (size <= 0.01) {
+            return;
+        }
+        double x = DepthRenderer.cu - u - 0.5, y = v - DepthRenderer.cv - 0.5, z = w - DepthRenderer.cw - 0.5;
+        int hidden = DepthRenderer.cubeHidden(x + 0.5, y + 0.5, z + 0.5, size, spin);
+        if (hidden < 0) {
+            return;
+        }
+        double light = Math.max(Math.min(15, DepthRenderer.blockAt(x + 0.5, y + 0.5, z + 0.5) * 1.3), least);
+        float shade = (float) (dim < 0 ? -dim : dim * Math.min(1, 0.1 + 0.9 * light / 5));
+        VertexConsumer to = spin == null ? out : SPUN.set(out, (float) x + 0.5f, (float) y + 0.5f, (float) z + 0.5f, spin);
+        DepthRenderer.vertices += mesh.emitLitGrown(to, (float) x, (float) y, (float) z, (float) ((size - 1) / 2), hidden,
+                (int) Math.round(light * 16), shade);
     }
 
     /** A turning about two axes at angle {@code a}, the axes hashed by {@code n}. */
@@ -506,16 +533,21 @@ final class DepthEyes {
 
     /** Passes vertices on turned about a middle (the emitted space's), normals with them. */
     private static final class Spun implements VertexConsumer {
-        private final VertexConsumer to;
-        private final float cx, cy, cz;
-        private final double[][] m;
+        private VertexConsumer to;
+        private float cx, cy, cz;
+        private double[][] m;
 
         Spun(VertexConsumer to, float cx, float cy, float cz, double[][] m) {
+            set(to, cx, cy, cz, m);
+        }
+
+        Spun set(VertexConsumer to, float cx, float cy, float cz, double[][] m) {
             this.to = to;
             this.cx = cx;
             this.cy = cy;
             this.cz = cz;
             this.m = m;
+            return this;
         }
 
         @Override

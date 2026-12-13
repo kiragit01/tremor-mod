@@ -24,15 +24,19 @@ public final class SoundFades {
     private SoundFades() {
     }
 
-    /** Fades every playing instance of {@code sound} out over {@code ticks} client ticks. */
-    public static void fadeOut(ResourceLocation sound, int ticks) {
+    /**
+     * Fades every playing instance of {@code sound} played within a block of {@code x, z} (horizontally) out over
+     * {@code ticks} client ticks: the one of an Awakening, at its centre, not that of another one going on.
+     */
+    public static void fadeOut(ResourceLocation sound, double x, double z, int ticks) {
         Map<SoundInstance, ChannelAccess.ChannelHandle> channels = WorldSilence.channels();
         if (channels == null) {
             Minecraft.getInstance().getSoundManager().stop(sound, null);
             return;
         }
         for (SoundInstance instance : channels.keySet()) {
-            if (instance.getLocation().equals(sound)) {
+            if (instance.getLocation().equals(sound) && Math.abs(instance.getX() - x) <= 1
+                    && Math.abs(instance.getZ() - z) <= 1) {
                 FADING.putIfAbsent(instance, new int[] {ticks, ticks});
             }
         }

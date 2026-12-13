@@ -14,12 +14,10 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
@@ -28,7 +26,6 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.client.event.InputEvent;
-import net.minecraftforge.client.model.data.ModelData;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import tremor.block.LairVeinBlock;
@@ -82,10 +79,7 @@ public final class TentacleLooks {
     private static final float[] DEAD = {0.5F, 0.42F, 0.38F};
 
     private static final PoseStack POSE = new PoseStack();
-    private static final RandomSource RANDOM = RandomSource.create(42);
     private static BlockState flesh, dim, dark;
-    /** Each flesh's cube, its faces by side (6: those facing no side), asked of its model once. */
-    private static final java.util.Map<BlockState, List<List<BakedQuad>>> FACES = new java.util.HashMap<>();
     /** The bodies near this tick, the strand being stepped and its level ({@link #out}). */
     private static final List<Player> BODIES = new ArrayList<>();
     private static Kept stepping;
@@ -96,18 +90,21 @@ public final class TentacleLooks {
     private static long upAt, blowAt = -1;
     /** What the steps cost: nanoseconds, strands stepped and ticks, told in the log now and then. */
     private static long stepNanos, stepped, stepTicks;
-    private static final boolean TRACE = false;
 
     private TentacleLooks() {
     }
 
-    /** Out of the world: the cubes asked of the models go (a resource pack may change them). */
+    /**
+     * Out of the world, or out of the level the strands were stepped in: nothing of it is kept (it held the old level
+     * in memory), and the click's game times go (in a world whose time is behind the last stroke's, no click counted).
+     */
     static void forget() {
-        FACES.clear();
         BODIES.clear();
         stepping = null;
         steppingLevel = null;
         own = null;
+        upAt = 0;
+        blowAt = -1;
     }
 
     /** A strand on this client: its rope, its lumps, what of the server's telling it has taken in. */
@@ -241,6 +238,9 @@ public final class TentacleLooks {
         }
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = player.clientLevel;
+        if (steppingLevel != null && steppingLevel != level) {
+            forget();
+        }
         long now = level.getGameTime();
         if (!mc.options.keyAttack.isDown()) {
             upAt = now;
@@ -405,11 +405,6 @@ public final class TentacleLooks {
         }
         v = v.add(pull.x, Math.min(0.06, pull.y), pull.z); // never lifted off the floor
         player.setDeltaMovement(v);
-        if (TRACE) {
-            tremor.Tremor.LOGGER.info("Hollow strands: holds the player at {}: pulled {} of {} longer, pushed back {} a tick", String.format(
-                    java.util.Locale.ROOT, "%.2f %.2f %.2f", player.getX(), player.getY(), player.getZ()), String.format(java.util.Locale.ROOT,
-                    "%.3f", taut), FEEL, String.format(java.util.Locale.ROOT, "%.3f", pull.length()));
-        }
     }
 
     // ---- a stroke at it ----
@@ -588,22 +583,16 @@ public final class TentacleLooks {
         POSE.mulPose(Axis.YP.rotation((float) l[6]));
         POSE.scale((float) size, (float) size, (float) size);
         POSE.translate(-0.5, -0.5, -0.5);
-        List<List<BakedQuad>> faces = FACES.computeIfAbsent(state, s -> {
-            BakedModel model = Minecraft.getInstance().getBlockRenderer().getBlockModel(s);
-            List<List<BakedQuad>> bySide = new ArrayList<>();
-            for (int f = 0; f <= 6; f++) {
-                RANDOM.setSeed(42);
-                bySide.add(List.copyOf(model.getQuads(s, f < 6 ? Direction.from3DDataValue(f) : null, RANDOM, ModelData.EMPTY,
-                        null)));
-            }
-            return bySide;
-        });
+        List<BakedQuad>[] faces = EventLooks.faces(state);
         PoseStack.Pose last = POSE.last();
         int quads = 0;
         float r = 1 - (1 - DEAD[0]) * dry, g = 1 - (1 - DEAD[1]) * dry, b = 1 - (1 - DEAD[2]) * dry;
         for (int f = 0; f <= 6; f++) {
+            if (f < 6 && EventLooks.away(last, f)) {
+                continue;
+            }
             float tone = f == 6 ? 1 : 0.55f + 0.45f * shade[f];
-            for (BakedQuad quad : faces.get(f)) {
+            for (BakedQuad quad : faces[f]) {
                 out.putBulkData(last, quad, tone * r, tone * g, tone * b, light, OverlayTexture.NO_OVERLAY);
                 quads++;
             }

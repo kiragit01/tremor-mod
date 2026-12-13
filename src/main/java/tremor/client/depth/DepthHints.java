@@ -33,10 +33,13 @@ public final class DepthHints {
     static final double OIL_NEAR = 8;
     /** In the cave after the tunnels this long (ticks) without going up: the stairs' foot is marked. */
     static final int CAVE = 10 * 20;
+    /** By the wall at the open water's end (its hole this near the eyes, blocks) this long (ticks) without going in. */
+    static final double WALL_NEAR = 10;
+    static final int WALL = 5 * 20;
     private static final Object POCKET = new Object(), BARREL = new Object(), OIL = new Object(), STAIRS = new Object(),
-            AIR = new Object();
+            AIR = new Object(), MEET = new Object(), HOLE = new Object();
     private static double nearest = Double.NaN;
-    private static long nearerAt, roomSince = -1, caveSince = -1;
+    private static long nearerAt, roomSince = -1, caveSince = -1, wallSince = -1;
 
     private DepthHints() {
     }
@@ -56,6 +59,7 @@ public final class DepthHints {
         Vec3 eye = player.getEyePosition();
         lamp(mc, player);
         tunnels(player, now, eye);
+        hole(now, eye);
         DepthRoute route = DepthClient.route();
         long[] eaten = DepthClient.hunt().eaten();
         if (route != null && DepthClient.state().tunnels() < 0 && DepthClient.hunt().laid() && route.count() > 1
@@ -100,6 +104,31 @@ public final class DepthHints {
         }
     }
 
+    /**
+     * The hole in the wall at the open water's end, to one who has never gone through it (the owner, 2026-12-06: «эта
+     * дыра в стене вообще не читается для новичков, типа после большой твари игрок подплывая к стене может не понять что
+     * происходит»): its mark once they have been by the wall {@value #WALL} ticks without going in; in: learnt.
+     */
+    private static void hole(long now, Vec3 eye) {
+        DepthRoute route = DepthClient.route();
+        if (DepthClient.state().tunnels() >= 0 || route == null || SpotHints.learnt(SpotHints.Thing.HOLE)) {
+            if (DepthClient.state().tunnels() >= 0 && !SpotHints.learnt(SpotHints.Thing.HOLE)) {
+                SpotHints.learn(SpotHints.Thing.HOLE);
+            }
+            wallSince = -1;
+            return;
+        }
+        int h = route.hole();
+        Vec3 mouth = new Vec3(route.x(h), route.y(h), route.z(h));
+        wallSince = eye.distanceTo(mouth) < WALL_NEAR ? wallSince < 0 ? now : wallSince : -1;
+        if (wallSince >= 0) {
+            SpotHints.Spot s = SpotHints.spot(SpotHints.Thing.HOLE, HOLE, 0);
+            s.point(mouth.x, mouth.y, mouth.z);
+            s.icon = SpotHints.Icon.GO;
+            s.due = now - wallSince >= WALL;
+        }
+    }
+
     /** The plain lamp floating on arrival: the mark, take it (carried: learnt; the owner, 2026-12-05: «везде можно добавить»). */
     private static void lamp(Minecraft mc, LocalPlayer player) {
         if (player.getInventory().hasAnyMatching(i -> i.is(TremorItems.LAMP.get()))) {
@@ -116,7 +145,8 @@ public final class DepthHints {
 
     /**
      * In the tunnels: the oil coming at one who has never shone the ultraviolet, the lamp at the oil (shone: learnt; the
-     * owner, 2026-12-05, on «зажми» on the lamp: «да»); short of air in their first trial, the nearest pocket's mark (its
+     * owner, 2026-12-05, on «зажми» on the lamp: «да»), and at the first meeting, while time stands, that ring at the
+     * meeting's oil alone, with the key to hold; short of air in their first trial, the nearest pocket's mark (its
      * air reached: learnt); {@value #CAVE} ticks in the cave after them without going up, the mark at the stairs' foot
      * («тоже можно, если игрок не понимает что делать»; on a step: learnt).
      */
@@ -127,7 +157,27 @@ public final class DepthHints {
             return;
         }
         TremorOilPayload oil = DepthClient.oil();
-        if (oil != null && oil.on() && !SpotHints.learnt(SpotHints.Thing.UV)) {
+        Vec3 meet = DepthStop.stopped() > 0 ? DepthStop.oil() : null;
+        if (meet != null) {
+            // The first meeting, time standing till the lamp is held: one ring at its oil in place of the line, the lamp
+            // and the key held (the owner, 2026-12-06, on «Удерживайте ЛКМ с лампой в руке»: «может на экране или
+            // возле мазута тоже отображать подсказку и типа мини мышку с кликом по нужной клавише или просто ЛКМ
+            // писать»), steady, gone as it is held. A key not the left button: its name on a key cap.
+            SpotHints.Spot s = SpotHints.spot(SpotHints.Thing.UV, MEET, 0);
+            s.point(meet.x, meet.y, meet.z);
+            ItemStack lamp = SpotHints.carried(i -> i.is(TremorItems.UV_LAMP.get()));
+            s.tool = lamp.isEmpty() ? new ItemStack(TremorItems.UV_LAMP.get()) : lamp;
+            var key = Minecraft.getInstance().options.keyAttack;
+            s.mouse = key.getKey().equals(com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(0));
+            s.icon = s.mouse ? SpotHints.Icon.TOOL : SpotHints.Icon.KEY;
+            s.key = key.getTranslatedKeyMessage().getString();
+            s.timed = true; // a key cap's ring with no segment blinking either
+            s.due = true;
+            s.done = oil.uv() ? 1 : 0;
+            if (oil.uv()) {
+                SpotHints.learn(SpotHints.Thing.UV);
+            }
+        } else if (oil != null && oil.on() && !SpotHints.learnt(SpotHints.Thing.UV)) {
             double near = eye.distanceTo(new Vec3(oil.x(), oil.y(), oil.z()));
             if (oil.uv() || oil.falter() > 0 || near < OIL_NEAR && !oil.inRock()) {
                 SpotHints.Spot s = SpotHints.spot(SpotHints.Thing.UV, OIL, 0);

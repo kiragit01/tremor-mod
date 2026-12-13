@@ -35,6 +35,23 @@ public final class HeartClock {
         return hearts >= 3 ? Math.max(radius, MOST_HEARTS_RADIUS) : radius;
     }
 
+    /**
+     * A walk's pace in the hollow (blocks a second): vanilla walks 4.3 on the flat, and there is no running there; a little
+     * less for the way's turns and steps up.
+     */
+    public static final double WALK = 4;
+
+    /**
+     * What a heart broken while others are left grants (seconds): {@code least} (the config's), or the walk to the next
+     * heart if that is longer, back along the broken one's way of {@code back} steps and out along the shortest way left,
+     * {@code out} steps. The obstacles on the ways are in the time given on arrival (each event's own seconds); the walk
+     * between hearts was not (the owner, 2026-12-06: «сломав одно сердце тебе добавляется просто время до след сердца без
+     * учета препятствий к нему вроде»).
+     */
+    public static double heartSeconds(double least, int back, int out) {
+        return Math.max(least, (back + out) / WALK);
+    }
+
     /** Added time is taken in over this many ticks (a second). */
     public static final int RAMP_TICKS = 20;
 

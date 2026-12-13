@@ -44,7 +44,12 @@ public final class ResonanceArrows {
     public static final String TAG = "tremor_resonance";
     static final double SIGNAL_RADIUS = 4;
     static final double CREATURE_RADIUS = 2.2;
-    static final double LOUDNESS = 10;
+    /**
+     * How loud a miss rings through the ground (the owner, 2026-12-07: «Я думал сделать её громче», «можно чтоб от
+     * стрелы звук был 18 даже»): a door is 14, an explosion 20; was 10. How much it draws a grown tremor:
+     * {@code Growth.RESONANCE_DRAW}.
+     */
+    static final double LOUDNESS = 18;
     private static final DustParticleOptions LIGHT = new DustParticleOptions(new Vector3f(0.72f, 0.45f, 1.0f), 0.9f);
 
     private static final Map<ServerLevel, Set<AbstractArrow>> FLYING = new HashMap<>();
@@ -82,16 +87,6 @@ public final class ResonanceArrows {
             return;
         }
         flying.removeIf(Entity::isRemoved);
-        for (AbstractArrow arrow : java.util.List.copyOf(flying)) {
-            // Through the heart of a main nest's ajar tulip (drawn, not a block or a mob: no hit of the game's own), its
-            // flight of this tick from where it was.
-            net.minecraft.world.phys.Vec3 heart = tremor.lair.MainNests.arrow(level,
-                    new net.minecraft.world.phys.Vec3(arrow.xo, arrow.yo, arrow.zo), arrow.position());
-            if (heart != null) {
-                burst(level, arrow, heart);
-            }
-        }
-        flying.removeIf(Entity::isRemoved);
         if (level.getGameTime() % 2 != 0) {
             return;
         }
@@ -115,12 +110,6 @@ public final class ResonanceArrows {
         }
         HitResult hit = event.getRayTraceResult();
         net.minecraft.world.phys.Vec3 at = hit.getLocation();
-        net.minecraft.world.phys.Vec3 heart = tremor.lair.MainNests.arrow(level, projectile.position(), at);
-        if (heart != null) { // a main nest's heart before what it hit
-            burst(level, projectile, heart);
-            event.setCanceled(true);
-            return;
-        }
         Vec3 where = new Vec3(at.x, at.y, at.z);
         boolean struck = Listeners.resonate(level, where, SIGNAL_RADIUS, CREATURE_RADIUS)
                 | StalactiteCrawlers.resonate(level, where, CREATURE_RADIUS)
@@ -164,25 +153,6 @@ public final class ResonanceArrows {
                 "%.1f %.1f %.1f", at.x, at.y, at.z), level.dimension().location(),
                 struck ? "it struck the small ones" : hit.getType() == HitResult.Type.BLOCK ? "a miss rings through the ground"
                         : "an entity");
-    }
-
-    /**
-     * A resonance arrow bursts on a main nest's heart at {@code at} ({@code tremor.lair.MainNests#arrow}): its pulse as
-     * anywhere (the small ones round it burst, its ring over the floor under it), its sound, and it is gone.
-     */
-    private static void burst(ServerLevel level, Projectile projectile, net.minecraft.world.phys.Vec3 at) {
-        boolean struck = Listeners.resonate(level, new Vec3(at.x, at.y, at.z), SIGNAL_RADIUS, CREATURE_RADIUS)
-                | StalactiteCrawlers.resonate(level, new Vec3(at.x, at.y, at.z), CREATURE_RADIUS)
-                | tremor.lair.MiniTremor.resonate(level, at);
-        net.minecraft.core.BlockPos b = net.minecraft.core.BlockPos.containing(at.x, at.y - 1, at.z);
-        pulse(level, new Vec3(b.getX() + 0.5, b.getY() + 0.5, b.getZ() + 0.5), Vec3.UNIT_Y);
-        float pitch = 0.95f + level.getRandom().nextFloat() * 0.1f;
-        level.playSound(null, at.x, at.y, at.z, struck ? TremorSounds.RESONANCE_SOAK.get() : TremorSounds.RESONANCE_HIT.get(),
-                SoundSource.PLAYERS, 1.6f, pitch);
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0f, 0.6f);
-        projectile.discard();
-        Tremor.LOGGER.info("A resonance arrow bursts on a main nest's heart at {}", String.format(java.util.Locale.ROOT,
-                "%.1f %.1f %.1f", at.x, at.y, at.z));
     }
 
     /** Drawing a bow (or loading a crossbow) with a resonance arrow on it: its head starts to ring. */

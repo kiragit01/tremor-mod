@@ -84,13 +84,17 @@ final class LairHints {
             }
         }
         s.anchor = gash;
-        cutting(s, NestDrag.hits(nest.hits, k));
+        cutting(s, NestDrag.hits(nest.hits, k), NestDrag.TENTACLE_LIFE, 0, 0);
     }
 
-    /** What cuts a nest's tentacle or strand, the strikes it takes, how far through it is. */
-    private static void cutting(SpotHints.Spot s, int hits) {
+    /**
+     * What cuts a nest's tentacle or strand, the strikes it takes, how far through it is: the full blows of the tool
+     * shown that a part of {@code life} takes, a hand's and shears' by the part's own counts ({@link tremor.item.Blows#full}).
+     */
+    private static void cutting(SpotHints.Spot s, int hits, double life, int hand, int shears) {
         s.tool = SpotHints.carried(t -> t.is(Tags.Items.SHEARS) || t.is(ItemTags.SWORDS) || t.is(ItemTags.AXES));
-        s.strikes = (int) Math.ceil(NestDrag.THROUGH / (double) (s.tool.isEmpty() ? NestDrag.BARE : NestDrag.TOOL));
+        LocalPlayer player = Minecraft.getInstance().player;
+        s.strikes = player == null ? 1 : NestDrag.blows(tremor.item.Blows.full(player, s.tool, life, hand, shears), life);
         s.done = Math.min(1, hits / (double) NestDrag.THROUGH);
     }
 
@@ -221,17 +225,18 @@ final class LairHints {
      * 2026-12-05: «тоже да»). Its life's share gone fills the ring.
      */
     private static void tulip(WorldLairClient.Known known, LairNests.Nest nest, long now) {
-        if (nest.which != 0 || nest.died != Long.MIN_VALUE || nest.tulip == null || nest.tulip.shown() <= 0.6) {
+        if (nest.which != 0 || nest.died != Long.MIN_VALUE || nest.tulip == null || nest.tulip.shown() <= 0.6
+                || NestHold.hung(known, nest, now)) {
             return;
         }
         SpotHints.Spot s = SpotHints.spot(SpotHints.Thing.TULIP, nest, 0);
-        aimed(s, known.x + nest.at[0] + 0.5, known.y + nest.at[1] + tremor.core.lair.NestHeart.UP, known.z + nest.at[2] + 0.5, 0.42);
+        aimed(s, known.x + nest.at[0] + 0.5, known.y + nest.at[1] + nest.tulip.heartUp(), known.z + nest.at[2] + 0.5, 0.42);
         ItemStack blade = SpotHints.carried(t -> t.is(ItemTags.SWORDS) || t.is(ItemTags.AXES));
         s.tool = blade.isEmpty() ? IRON_SWORD : blade;
         double[] hit = {1}; // a hand's own, and the blade's
         s.tool.getAttributeModifiers(EquipmentSlot.MAINHAND).get(Attributes.ATTACK_DAMAGE)
                 .forEach(modifier -> hit[0] += modifier.getAmount());
-        s.strikes = (int) Math.ceil(nest.heartMost / hit[0]);
+        s.strikes = (int) Math.ceil(nest.heartMost(now) / hit[0]);
         s.done = 1 - nest.heartShare(now);
     }
 
@@ -248,7 +253,7 @@ final class LairHints {
         if (nest.phase == MainNest.CLING) {
             SpotHints.Spot s = SpotHints.spot(SpotHints.Thing.HAUL, nest, 0);
             s.point(e.getX(), e.getY() + 0.3, e.getZ());
-            cutting(s, NestDrag.hits(nest.hits, NestDrag.HAUL));
+            cutting(s, NestDrag.hits(nest.hits, NestDrag.HAUL), NestDrag.CLING_LIFE, NestDrag.CLING_HAND, NestDrag.CLING_SHEARS);
         } else if (nest.phase == MainNest.HOLD && nest.drag != null && nest.haul != null && t < nest.drag.end()
                 && e != mc.player && (nest.freeAt < 0 || now - nest.freeAt < WHOLE)) { // just cut: whole a moment as it goes
             // Where it lifts off the floor toward the legs (NestHold.rope's own: the floor of its way, LAND short of them).
@@ -259,7 +264,7 @@ final class LairHints {
             s.point(known.x + p[0] + tremor.core.shape.WebTexels.DX[side] * 0.1,
                     known.y + p[1] + tremor.core.shape.WebTexels.DY[side] * 0.1,
                     known.z + p[2] + tremor.core.shape.WebTexels.DZ[side] * 0.1);
-            cutting(s, NestDrag.hits(nest.hits, NestDrag.HAUL));
+            cutting(s, NestDrag.hits(nest.hits, NestDrag.HAUL), NestDrag.HAUL_LIFE, NestDrag.HAUL_HAND, NestDrag.HAUL_SHEARS);
         }
     }
 

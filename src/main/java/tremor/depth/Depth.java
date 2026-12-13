@@ -70,6 +70,8 @@ public final class Depth {
     /** Dark after the move, for the chunks around to arrive. */
     static final int ARRIVE_TICKS = 30;
     static final int FADE_OUT_TICKS = 20;
+    /** How near the creature's front is to the mouth of the shelter the player is at when the server says NEAR. */
+    private static final double NEAR = 8;
     /** The lantern: how far along the view each light sits (blocks) and how bright it is, the brightest nearest. */
     static final double[] BEAM_AT = {2, 5, 8, 11};
     static final int[] BEAM_LEVEL = {15, 14, 13, 12};
@@ -135,8 +137,6 @@ public final class Depth {
         final Vec3 fromPos;
         /** Decompression sickness: rising too fast or too high in the open water. */
         final tremor.core.depth.DepthBends bends = new tremor.core.depth.DepthBends();
-        /** Seconds the player has breathed in each shelter, by its number. */
-        final double[] sheltered = new double[DepthRoute.SHELTERS + 1];
         /** What the player is told when brought back at the end of a run in play. */
         String said;
         /** A totem of undying answered a killing blow: the stage begins again ({@link #saved}). An oil barring a
@@ -199,8 +199,17 @@ public final class Depth {
         tremor.core.depth.DepthHunt hunt;
         /** Game tick each shelter was eaten at, by its number; -1: not yet. */
         final long[] eaten = new long[DepthRoute.SHELTERS + 1];
-        /** The player's middle a tick ago and their velocity (blocks a second, eased over a few ticks). */
-        Vec3 lastCentre, velocity = Vec3.ZERO;
+        /**
+         * Whether the player was a little past the creature's teeth last tick, not yet caught, and whether it was near
+         * the mouth of the shelter they are at (a film's statuses).
+         */
+        boolean pastTeeth, near;
+        /**
+         * The shelter the player makes for (-1: none yet), the farthest one they have been at, and the game tick before
+         * which the creature does not come to the mouth of the one they make for (fixed as they set out for it).
+         */
+        int making = -1, lastAt;
+        long breathEnds;
         /** For the report: the least and the summed distance behind while the player swam, and over how many ticks. */
         double least = Double.MAX_VALUE, sumBehind;
         int swum, lastShelter;
@@ -240,6 +249,9 @@ public final class Depth {
         final boolean direct;
         /** When the player asked to skip the first frame ({@link #onSkip}), the screen going black meanwhile; 0: not. */
         long skipAt;
+        /** A first trial's run: its player had never shone the ultraviolet as it began; its tunnels have the first
+         * meeting's stretch ({@link DepthTunnels#MEET}). */
+        final boolean first;
         /** The tunnels behind the hole (made when first wanted), the way into the hole, and the hole's mouth. */
         private DepthTunnels tunnels;
         /** The tunnels worked out off the server thread from the start (they hang on the seed alone; ~150 ms). */
@@ -291,10 +303,9 @@ public final class Depth {
         boolean sealed;
         /** Game time the player's head came out in the cave, and they stood on its floor out of the pool; -1: not yet. */
         long out = -1, leftPool = -1, leftRoom = -1;
-        /** The wasteland's oil draining in over the tunnels ({@link #seep}): when the next crack and the next sound of
-         * the draining come, where the crack is now (a cell of the way) and since when, and how many there have been. */
-        long seepAt = -1, seepFrom = -1, drainAt = -1;
-        int[] seep;
+        /** The wasteland's oil draining in over the tunnels ({@link #seep}): when the next knock in the roof and the next
+         * sound of the draining come, and how many knocks there have been. */
+        long seepAt = -1, drainAt = -1;
         int seeps;
         /** The climb out ({@link #junction}): the step the player last stood on, how far the oil was last told to close
          * over the eyes and how far it has (as the client's fade goes), and the tick the move to the shore is due at. */
@@ -317,6 +328,11 @@ public final class Depth {
         final java.util.Set<BlockPos> body = new java.util.HashSet<>();
         /** Rock the oil's stain is coming to, and the game tick it goes black at (the client dabs it till then). */
         final Map<BlockPos, Long> stainDue = new HashMap<>();
+        /** Rock the stain has turned black, and what it was; and black the light is burning off ({@link Depth#sear}). */
+        final Map<BlockPos, BlockState> smeared = new HashMap<>(), burning = new HashMap<>();
+        /** Seconds the light has stayed on each block of set black without a break, and the tick it last shone. */
+        final Map<BlockPos, Double> heat = new HashMap<>();
+        long searTick;
         /** The stain spreading over a wall ({@code /tremor depth wall}), or null. */
         Wall wall;
         /** Rock a vein's trail runs over ahead of the oil (its veins as trails), and the game tick it was marked at. */
@@ -338,7 +354,8 @@ public final class Depth {
             nextSeed = null;
             this.route = DepthRoute.of(seed, arriveX, ARRIVE_Y, arriveZ);
             long tunnelSeed = seed;
-            this.tunnelsAhead = java.util.concurrent.CompletableFuture.supplyAsync(() -> DepthTunnels.of(tunnelSeed));
+            boolean firstTrial = this.first = !usedUv(p);
+            this.tunnelsAhead = java.util.concurrent.CompletableFuture.supplyAsync(() -> DepthTunnels.of(tunnelSeed, firstTrial));
             this.routeX = arriveX;
             this.routeY = ARRIVE_Y;
             this.routeZ = arriveZ;
@@ -362,9 +379,19 @@ public final class Depth {
             mouth = BlockPos.containing(r.x(h), r.y(h), r.z(h));
         }
 
+        /** The cells of the broken opening round the hole's mouth that are not whole stone ({@link DepthWall#opened}). */
+        private java.util.Set<Long> mouthCells;
+
+        java.util.Set<Long> mouth() {
+            if (mouthCells == null) {
+                mouthCells = DepthWall.opened(seed);
+            }
+            return mouthCells;
+        }
+
         DepthTunnels tunnels() {
             if (tunnels == null) {
-                tunnels = tunnelsAhead != null ? tunnelsAhead.join() : DepthTunnels.of(seed);
+                tunnels = tunnelsAhead != null ? tunnelsAhead.join() : DepthTunnels.of(seed, first);
             }
             return tunnels;
         }
@@ -528,7 +555,7 @@ public final class Depth {
                         .then(Commands.literal("smooth").executes(ctx -> refillCommand(ctx, Slides.Look.SMOOTH)))
                         .then(Commands.literal("hunt").executes(ctx -> refillCommand(ctx, Slides.Look.HUNT))))
                 .then(Commands.literal("seep").executes(ctx -> {
-                    // A film's: the roof cracks ahead of the player now ({@link #seep}).
+                    // A film's: the roof knocks ahead of the player now ({@link #seep}).
                     Event e = of(ctx);
                     if (e == null || e.inTunnels < 0) {
                         ctx.getSource().sendFailure(Component.literal("Not in the tunnels"));
@@ -674,7 +701,8 @@ public final class Depth {
         }
         double seconds = DoubleArgumentType.getDouble(ctx, "seconds");
         startHunt(e, player, player.level().getGameTime() - Math.round(seconds * 20),
-                seconds * tremor.core.chase.ChasePace.of(tremor.config.Difficulty.current().gameLevel(player.level().getDifficulty().getId())).ceiling() * DepthRoute.SWIM);
+                seconds * tremor.core.depth.DepthHunt.pace(tremor.core.chase.ChasePace.of(tremor.config.Difficulty.current()
+                        .gameLevel(player.level().getDifficulty().getId()))) * DepthRoute.SWIM);
         return 1;
     }
 
@@ -1361,40 +1389,29 @@ public final class Depth {
         double bx = e.route.x(1) - e.route.x(2), bz = e.route.z(1) - e.route.z(2);
         e.hunt = tremor.core.depth.DepthHunt.behind(c.x, c.y, c.z, bx, bz, visibility, nearer);
         e.chase = since;
-        e.lastCentre = c;
         send(e, player);
         Tremor.LOGGER.info("depth: the creature sets off after the player");
     }
 
     /**
-     * The creature hunting the player, each tick: it steers at them at its pace ({@link tremor.core.chase.ChasePace},
-     * by the world's difficulty), holds off while they breathe in a shelter for its share of the difficulty's grace
-     * ({@link tremor.core.depth.DepthHunt#lurks}), eats every shelter it touches, and catches whoever its head's front
-     * reaches.
+     * The creature hunting the player, each tick: it steers at them at its one pace (by the world's difficulty,
+     * {@link tremor.core.depth.DepthHunt#pace}), never stopping: for the shelter they make for it slows early, so as to
+     * come to its mouth only as a sprint-swimmer's breath there runs out ({@link tremor.core.depth.DepthHunt#due}),
+     * eats every shelter it touches, and catches whoever gets well past its teeth.
      */
     private static void hunt(Event e, ServerPlayer player, ServerLevel level) {
         long now = level.getGameTime();
         Vec3 c = player.position().add(0, player.getBbHeight() / 2, 0);
-        if (e.lastCentre != null && c.distanceToSqr(e.lastCentre) < 25) {
-            e.velocity = e.velocity.lerp(c.subtract(e.lastCentre).scale(20), 0.25);
-        }
-        e.lastCentre = c;
         var tuning = tremor.core.chase.ChasePace.of(tremor.config.Difficulty.current().gameLevel(level.getDifficulty().getId()));
-        // The grace runs only while they breathe (their head in the pocket's air) and it is there to be seen holding
-        // off, not while it is still coming from afar.
-        boolean near = e.hunt.behind(c.x, c.y, c.z) <= 2 * tremor.core.chase.ChasePace.wanted(tuning, DepthRoute.SWIM)
-                && !player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER);
         int in = 0;
         for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
             if (e.eaten[i] < 0 && inShelter(e, player, i)) {
                 in = i;
                 e.lastShelter = Math.max(e.lastShelter, i);
-                if (near) {
-                    e.m.sheltered[i] += 0.05;
-                }
             }
         }
-        // It holds off while they are at a shelter (in it, or climbing in or dropping out) and the grace lasts.
+        // The shelter they are at (in it, or climbing in or dropping out), else the next one not eaten past the farthest
+        // they have been at: the one they make for. The time it gives them is fixed as they set out for it.
         int at = 0;
         for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
             double[] pocket = pocket(e, i);
@@ -1402,15 +1419,32 @@ public final class Depth {
                 at = i;
             }
         }
-        boolean lurking = at > 0 && tremor.core.depth.DepthHunt.lurks(tuning, e.m.sheltered[at]);
-        double[] hold = null;
-        if (lurking) {
-            // Beside the throat's foot, on the side away from the way on.
-            double[] pocket = pocket(e, at);
-            hold = tremor.core.depth.DepthHunt.holdPoint(pocket[0], pocket[1] - 7, pocket[2], e.route.x(at) - e.route.x(at + 1),
-                    e.route.z(at) - e.route.z(at + 1), tuning, DepthRoute.SWIM);
+        e.lastAt = Math.max(e.lastAt, at);
+        int making = at;
+        for (int i = e.lastAt + 1; making == 0 && i <= DepthRoute.SHELTERS; i++) {
+            making = e.eaten[i] < 0 ? i : 0;
         }
-        e.hunt.step(0.05, tuning, DepthRoute.SWIM, c.x, c.y, c.z, e.velocity.x, e.velocity.y, e.velocity.z, hold);
+        double[] shelter = making > 0 ? pocket(e, making) : null;
+        if (making != e.making) {
+            // None once it has eaten the one they were at or making for: it comes on.
+            e.breathEnds = making > 0 && !(e.making > 0 && e.eaten[e.making] >= 0) ? now + Math.round(20
+                    * tremor.core.depth.DepthHunt.due(tuning, c.x, c.y, c.z, shelter[0], shelter[1], shelter[2])) : now;
+            e.making = making;
+        }
+        double left = (e.breathEnds - now) / 20.0;
+        e.hunt.step(0.05, tuning, DepthRoute.SWIM, c.x, c.y, c.z, making > 0 ? tremor.core.depth.DepthHunt.ahead(shelter[0],
+                shelter[1], shelter[2], e.route.x(making + 1) - e.route.x(making), e.route.z(making + 1) - e.route.z(making),
+                left, at == making) : null);
+        // Near the mouth of the shelter they are at: a film waits on this to leave in time.
+        boolean near = at > 0 && at == making && e.hunt.toShelter(shelter[0], shelter[1], shelter[2])
+                < tremor.core.depth.DepthHunt.STOP + NEAR;
+        if (near && !e.near) {
+            Tremor.LOGGER.info("depth: near the mouth of shelter {} {} s after it set off, {} s of its breath left", at,
+                    String.format(java.util.Locale.ROOT, "%.1f", (now - e.chase) / 20.0),
+                    String.format(java.util.Locale.ROOT, "%.1f", left));
+            status(player, "NEAR");
+        }
+        e.near = near;
         for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
             double[] pocket = pocket(e, i);
             if (e.eaten[i] < 0 && e.hunt.touches(pocket[0], pocket[1], pocket[2], 1.5)) {
@@ -1431,11 +1465,25 @@ public final class Depth {
                     String.format(java.util.Locale.ROOT, "%.1f", behind),
                     String.format(java.util.Locale.ROOT, "%.1f", tremor.core.chase.ChasePace.wanted(tuning, DepthRoute.SWIM)),
                     String.format(java.util.Locale.ROOT, "%.2f", e.hunt.speed()),
-                    (in > 0 ? "in shelter " + in : at > 0 ? "at shelter " + at : "swimming") + (lurking ? ", it lurks" : "")
-                            + String.format(java.util.Locale.ROOT, " at %.1f %.1f %.1f, it at %.1f %.1f %.1f", c.x, c.y, c.z,
-                            e.hunt.x(), e.hunt.y(), e.hunt.z()));
+                    (in > 0 ? "in shelter " + in : at > 0 ? "at shelter " + at : "swimming") + (making > 0 && left > 0
+                            ? String.format(java.util.Locale.ROOT, ", %.1f s before it may come to shelter %d", left, making) : "")
+                            + String.format(java.util.Locale.ROOT, " at %.1f %.1f %.1f, it at %.1f %.1f %.1f facing yaw %.1f pitch %.1f",
+                            c.x, c.y, c.z, e.hunt.x(), e.hunt.y(), e.hunt.z(),
+                            Math.toDegrees(Math.atan2(-e.hunt.heading()[0], e.hunt.heading()[2])),
+                            Math.toDegrees(Math.asin(e.hunt.heading()[1]))));
         }
         sendHunt(e, player);
+        // Past the ring of its teeth and not yet caught: a film waits on this to swim out at the last moment.
+        double[] b = e.hunt.pose().body(c.x, c.y, c.z);
+        boolean past = Math.hypot(b[1], b[2]) < tremor.core.depth.DepthChase.MAW_RIM
+                && b[0] > tremor.core.depth.DepthChase.front(tremor.core.depth.DepthChase.MAW_RIM);
+        if (past && !e.pastTeeth && !e.hunt.pose().catches(c.x, c.y, c.z)) {
+            Tremor.LOGGER.info("depth: past its teeth {} s after it set off, {} blocks from being caught",
+                    String.format(java.util.Locale.ROOT, "%.1f", (now - e.chase) / 20.0),
+                    String.format(java.util.Locale.ROOT, "%.1f", tremor.core.depth.DepthChase.toCatch(b)));
+            status(player, "TEETH");
+        }
+        e.pastTeeth = past;
         if (e.hunt.pose().catches(c.x, c.y, c.z)) {
             Tremor.LOGGER.info("depth: caught {} s after the creature set off, {}", String.format(java.util.Locale.ROOT,
                     "%.1f", (now - e.chase) / 20.0), in > 0 ? "in shelter " + in : "between shelters" + passed(e));
@@ -1731,7 +1779,7 @@ public final class Depth {
                 continue; // never out of the water: it stops a few blocks under the surface (and over the floor)
             }
             // No light in the hole without a thing that gives it: the line's last lantern beside it shows the way.
-            BlockState state = c[3] == DepthWall.LIGHT ? Blocks.WATER.defaultBlockState() : WALL[c[3]].defaultBlockState();
+            BlockState state = c[3] == DepthWall.LIGHT ? Blocks.WATER.defaultBlockState() : mouthState(c, n);
             // No neighbour told of its shape, as place(): the water beside it set flowing ran into the lamp room's air.
             level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             e.built.add(pos);
@@ -1739,6 +1787,47 @@ public final class Depth {
                 e.keep.add(pos);
             }
         }
+    }
+
+    /**
+     * A cell of the wall as a block: one of its stones, or of the broken opening round the hole's mouth
+     * ({@link DepthWall#mouth}): its stone cobbled or cracked, a slab or a stair of it, glow lichen or the lair's vine on
+     * faces, all in the water; the ways in the wall's cells turned into the world's by its facing {@code n}.
+     */
+    private static BlockState mouthState(int[] c, int[] n) {
+        int data = c.length > 4 ? c[4] : 0;
+        return switch (c[3]) {
+            case DepthWall.COBBLE -> (data == 1 ? Blocks.CRACKED_DEEPSLATE_TILES : Blocks.COBBLED_DEEPSLATE).defaultBlockState();
+            case DepthWall.SLAB -> ((data & 2) != 0 ? Blocks.BLACKSTONE_SLAB : Blocks.COBBLED_DEEPSLATE_SLAB).defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.SlabBlock.TYPE, (data & 1) != 0
+                            ? net.minecraft.world.level.block.state.properties.SlabType.TOP
+                            : net.minecraft.world.level.block.state.properties.SlabType.BOTTOM)
+                    .setValue(net.minecraft.world.level.block.SlabBlock.WATERLOGGED, true);
+            case DepthWall.STAIR -> ((data & 16) != 0 ? Blocks.BLACKSTONE_STAIRS : Blocks.COBBLED_DEEPSLATE_STAIRS).defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.StairBlock.FACING, wallWay(n, data & 7))
+                    .setValue(net.minecraft.world.level.block.StairBlock.HALF, (data & 8) != 0
+                            ? net.minecraft.world.level.block.state.properties.Half.TOP
+                            : net.minecraft.world.level.block.state.properties.Half.BOTTOM)
+                    .setValue(net.minecraft.world.level.block.StairBlock.WATERLOGGED, true);
+            case DepthWall.LICHEN, DepthWall.VINE -> {
+                BlockState carpet = (c[3] == DepthWall.LICHEN ? Blocks.GLOW_LICHEN : tremor.block.TremorBlocks.LAIR_VINE.get())
+                        .defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, true);
+                for (int w = 0; w < DepthWall.WAYS.length; w++) {
+                    if ((data & 1 << w) != 0) {
+                        carpet = carpet.setValue(net.minecraft.world.level.block.MultifaceBlock.getFaceProperty(wallWay(n, w)), true);
+                    }
+                }
+                yield carpet;
+            }
+            default -> WALL[c[3]].defaultBlockState();
+        };
+    }
+
+    /** The world's way of way {@code w} of the wall's cells ({@link DepthWall#WAYS}), the wall facing {@code n}. */
+    private static net.minecraft.core.Direction wallWay(int[] n, int w) {
+        int[] d = DepthWall.WAYS[w];
+        // a across (to the left going in), b up, k in: as buildWall puts a cell.
+        return net.minecraft.core.Direction.fromDelta(-n[1] * d[0] + n[0] * d[2], d[1], n[0] * d[0] + n[1] * d[2]);
     }
 
     /** Whether the player has swum into the hole in the wall. */
@@ -1860,8 +1949,9 @@ public final class Depth {
                     && !here.is(ROCK[0]) && !here.is(ROCK[1]) && !here.is(ROCK[2]);
             if (roomRock) {
                 e.ground.put(pos.immutable(), here);
-            } else if (kind == DepthTunnels.ROCK ? !here.is(Blocks.WATER) : here == want || e.keep.contains(pos)) {
-                continue;
+            } else if (kind == DepthTunnels.ROCK ? !here.is(Blocks.WATER) || e.mouth().contains(c.getKey())
+                    : here == want || e.keep.contains(pos)) {
+                continue; // the rock round the hole leaves the wall's broken opening open
             }
             place(level, pos, want);
             e.built.add(pos);
@@ -1897,9 +1987,27 @@ public final class Depth {
             }
         }
         roomLights(e, level, bc);
-        // The wrong ways are oil-black from the start, the ink on their mouths, so the right way can be told.
-        for (DepthTunnels.Crossing c : e.tunnels().crossings()) {
-            if (c.loop()) {
+        // The dens of the oils that bar a crossing are oil-black from the start, the ink on their mouths. A fork no oil
+        // bars is plain rock: its black on a wall beside the way, shutting nothing, read as oil left there by mistake
+        // (the owner, 2026-12-06: «мазут который просто на стене рядом стоит не перекрывая путь, оно выглядит как баг,
+        // если это намерено, то наверное убирай»). A notch a cell deep needs no ink to be told from the way.
+        for (DepthTunnels.Crossing c : e.tunnels().barred(e.act)) {
+            int[] w = tremor.core.depth.DepthBar.walled(c);
+            if (w != null) {
+                // A barred loop: where it comes back into the way it is walled up with the rock beside it, its oil two
+                // cells short of the wall (DepthBar.LOOP_SHORT), so no black lies there beside the way.
+                BlockState rock = Blocks.DEEPSLATE.defaultBlockState();
+                for (int[] d : DepthTunnels.NEIGHBOURS) {
+                    BlockState beside = level.getBlockState(e.cell(w[0] + d[0], w[1] + d[1], w[2] + d[2]));
+                    if (e.tunnels().kind(w[0] + d[0], w[1] + d[1], w[2] + d[2]) == DepthTunnels.ROCK && beside.isSolid()
+                            && !beside.is(tremor.block.TremorBlocks.OIL_MASS.get())) {
+                        rock = beside;
+                        break;
+                    }
+                }
+                BlockPos pos = e.cell(w[0], w[1], w[2]);
+                place(level, pos, rock);
+                e.built.add(pos);
                 continue;
             }
             for (int n = 0; n < Math.min(2, c.side().size()); n++) {
@@ -2768,7 +2876,13 @@ public final class Depth {
      * The ink running ahead of the oil gives way to the ultraviolet too (the owner: "when one shines on them, they also
      * disappear"): every stain still coming over rock in the beam is put back in time, two ticks a tick, so the client,
      * which draws a stain by how near its time is, shrinks it pixel by pixel the reverse of how it grew, until it is
-     * gone; out of the light it grows again. A vein's trail likewise. Rock already turned to oil stays.
+     * gone; out of the light it grows again. A vein's trail likewise. Rock already turned black gives way too, the same
+     * look but far slower (the owner, 2026-12-06: «этот мазут на стенах сильно дольше он ведь типа застывший... при
+     * обычном заплыве чтоб стены так и были в мазуте когда игрок просто основной убивающий мазут высжег»): only once the
+     * light has stayed on it {@link #SET_HOLD} seconds without a break, then over
+     * {@link #SET_CLEAR} seconds more of light, holding where it got to while the light is off; told to the client as
+     * {@link tremor.core.depth.DepthLook#BURNING} plus how far gone, rock again a tick after it starts; burnt off, it is
+     * gone for good (an oil coming beside it again stains it anew).
      */
     private static void sear(Event e, ServerPlayer player, long now) {
         // The client draws a stain over its last 24 ticks: put that far off, it is gone.
@@ -2779,12 +2893,59 @@ public final class Depth {
                 due.setValue(Math.min(due.getValue() + 2, now + window));
             }
         }
+        long burning = tremor.core.depth.DepthLook.BURNING;
+        for (var it = e.burning.entrySet().iterator(); it.hasNext(); ) {
+            var burnt = it.next();
+            BlockPos b = burnt.getKey();
+            Long due = e.stainDue.get(b);
+            if (due == null || due < burning) {
+                it.remove(); // stained anew meanwhile: a stain coming again like any
+                if (player.serverLevel().getBlockState(b).is(tremor.block.TremorBlocks.OIL_MASS.get())) {
+                    e.smeared.put(b, burnt.getValue());
+                }
+            } else if (player.serverLevel().getBlockState(b).is(tremor.block.TremorBlocks.OIL_MASS.get())) {
+                place(player.serverLevel(), b, burnt.getValue());
+            } else if (inBeamBlock(player, b)) {
+                long gone = due + Math.round(1000 / (20 * SET_CLEAR));
+                e.stainDue.put(b, gone >= burning + 1000 ? BURNT : gone);
+                if (gone >= burning + 1000) {
+                    it.remove();
+                }
+            }
+        }
         for (var mark : e.trails.entrySet()) {
             if (inBeamBlock(player, mark.getKey())) {
                 mark.setValue(Math.min(mark.getValue() + 2, now));
             }
         }
+        if (e.searTick != now - 1) {
+            e.heat.clear(); // the light was off: it starts again on every block
+        }
+        e.searTick = now;
+        Vec3 eye = player.getEyePosition();
+        for (var it = e.smeared.entrySet().iterator(); it.hasNext(); ) {
+            var set = it.next();
+            BlockPos b = set.getKey();
+            if (b.distToCenterSqr(eye.x, eye.y, eye.z) < (UV_REACH + 1) * (UV_REACH + 1) && inBeamBlock(player, b)) {
+                if (e.heat.merge(b, 0.05, Double::sum) >= SET_HOLD) {
+                    e.heat.remove(b);
+                    e.burning.put(b, set.getValue());
+                    e.stainDue.put(b, burning);
+                    it.remove();
+                }
+            } else {
+                e.heat.remove(b);
+            }
+        }
     }
+
+    /** A stain's time once burnt off by the light: never. */
+    private static final long BURNT = Long.MAX_VALUE / 4;
+    /**
+     * Set black gives way once the light has stayed on it this long (seconds), then clears over this long of light (the
+     * owner, 2026-12-06, on 3 s: «пусть за 1 секунду он начинает пропадать и просто более медленно сходить будет ещё»).
+     */
+    static final double SET_HOLD = 1, SET_CLEAR = 7.5;
 
     /**
      * The ultraviolet is on while the attack key is held with the lamp in hand and it has charge ({@link #onUvKey}).
@@ -3074,8 +3235,13 @@ public final class Depth {
 
     /** The first meeting: seconds for time to come to a stop, and to come back once the lamp is shone. */
     static final double STOP_IN = 1.0, STOP_OUT = 0.7;
-    /** How near the oil that shuts the way the player's eyes come (blocks) before time stops. */
-    static final double STOP_NEAR = 4.5;
+    /**
+     * How near the oil that shuts the way the player's eyes come (blocks) before time stops: they slow to a stand with it
+     * over some blocks more (half a second's swim), so a swimmer stands some 3.5 blocks off it, one crawling some 6, the
+     * oil in plain view in their lamp's light (from 4.5 a swimmer came to stand all but in it, in the dark: the lamp's
+     * light has no room there).
+     */
+    static final double STOP_NEAR = 7;
     /** The mark of a player who has shone the ultraviolet (their persistent data, over a death too). */
     private static final String UV_USED = "tremor_uv_used";
 
@@ -3100,8 +3266,9 @@ public final class Depth {
      * The first meeting (the owner, 2026-12-05: «время замораживается и игрок тоже, останавливается все, мазут типа
      * перекрыл проход и вот игрок уже неподалеку от мазута, визуально время замедляется как во всех экшен играх, и
      * показывает что надо зажать кнопку чтобы убрать мазут с пути»): the first time a player who has never shone the
-     * ultraviolet comes within {@value #STOP_NEAR} blocks of an oil that shuts their way, in sight of it, with the lamp,
-     * this run's time slows to a stop over {@value #STOP_IN} s, its oil and its creature with it (and what its client
+     * ultraviolet comes within {@value #STOP_NEAR} blocks of the oil that shuts their way at the first meeting's fork
+     * (a first trial's own stretch, the same for everyone: {@link DepthTunnels#MEET}; nowhere else), in sight of it,
+     * with the lamp, this run's time slows to a stop over {@value #STOP_IN} s, its oil and its creature with it (and what its client
      * draws, and the player, held by their own client: {@code DepthStop}), and stands until they shine the lamp; then it
      * comes back over {@value #STOP_OUT} s, the ultraviolet working on the oil at once at its full pace, and that oil
      * keeps out of the way until the player is through its crossing. Shone already as it begins, it comes back from
@@ -3110,14 +3277,16 @@ public final class Depth {
      */
     private static void firstMeeting(Event e, ServerPlayer player, ServerLevel level, int along, int pocket) {
         if (e.stopping == 0) {
-            if (along < 0 || pocket >= 0 || usedUv(player) || !hasLamp(player)) {
+            if (along < 0 || pocket >= 0 || usedUv(player) || !hasLamp(player) || e.tunnels().meeting() == null) {
                 return;
             }
             Vec3 eye = player.getEyePosition();
             for (int n = 0; n < e.oilHunt.bars().size(); n++) {
                 tremor.core.depth.DepthBar bar = e.oilHunt.bars().get(n);
                 long front = bar.frontCell();
-                if (bar.open() || along >= bar.crossing().at() || front == DepthOil.NONE) {
+                // Only at the first meeting's own stretch (a first trial's), never at a random place.
+                if (bar.crossing() != e.tunnels().meeting() || bar.open() || along >= bar.crossing().at()
+                        || front == DepthOil.NONE) {
                     continue;
                 }
                 Vec3 at = Vec3.atCenterOf(e.cell(front));
@@ -3153,14 +3322,11 @@ public final class Depth {
             // trails (the client draws them by how near their tick is, so they stand as they are), the roof's cracks
             // and the far draining.
             e.lagTicks++;
-            e.stainDue.replaceAll((b, at) -> at + 1);
+            e.stainDue.replaceAll((b, at) -> at >= tremor.core.depth.DepthLook.BURNING ? at : at + 1);
             e.trails.replaceAll((b, at) -> at + 1);
             if (e.seepAt > 0) {
                 e.seepAt++;
                 e.drainAt++;
-            }
-            if (e.seep != null) {
-                e.seepFrom++;
             }
         }
         if (player.getAirSupply() < e.stopAir) {
@@ -3169,14 +3335,14 @@ public final class Depth {
     }
 
     /**
-     * The wasteland's oil draining down over the tunnels (it is the oil that comes after the player): now and then the
-     * rock of the roof cracks a few cells ahead of them with a low knock; every so often the sound of a great mass of
+     * The wasteland's oil draining down over the tunnels (it is the oil that comes after the player): now and then a low
+     * knock in the roof a few cells ahead of them, no crack drawn on it (the owner, 2026-12-06, on the rock round the
+     * lamp room's hole showing cracks: «я не знаю нахера вот эффект ломанных блоков в туннелях добавлен, будто их надо
+     * доломать, убирай его»); every so often the sound of a great mass of
      * liquid draining away somewhere above. Ticks from first to last are {@link #SEEP_EVERY} and {@link #DRAIN_EVERY}, each with as much
      * again by chance.
      */
-    static final int SEEP_EVERY = 100, SEEP_TICKS = 60, DRAIN_EVERY = 260;
-    /** The roof's cracks are told to the client under these breaker ids, a few in turn, so the last ones stay. */
-    private static final int SEEP_BREAKER = -0x5EE900, SEEP_CRACKS = 4;
+    static final int SEEP_EVERY = 100, DRAIN_EVERY = 260;
 
     private static void seep(Event e, ServerPlayer player, ServerLevel level, Vec3 centre) {
         long now = level.getGameTime();
@@ -3194,8 +3360,6 @@ public final class Depth {
                 int[] c = way.get(Math.min(way.size() - 1, me + 2 + (called ? 0 : random.nextInt(4))));
                 if (e.tunnels().kind(c[0], c[1], c[2]) == DepthTunnels.WATER
                         && e.tunnels().kind(c[0], c[1] + 1, c[2]) == DepthTunnels.ROCK) {
-                    e.seep = c;
-                    e.seepFrom = now;
                     e.seeps++;
                     BlockPos roof = e.cell(c[0], c[1] + 1, c[2]);
                     Tremor.LOGGER.info("depth: the roof seeps at {} {} {}, cell {} of the way, the player at {}",
@@ -3205,15 +3369,6 @@ public final class Depth {
                     break;
                 }
             }
-        }
-        if (e.seep != null && now - e.seepFrom <= SEEP_TICKS) {
-            long age = now - e.seepFrom;
-            int[] c = e.seep;
-            if (age <= 12 && age % 3 == 0) { // the crack spreads, it does not appear
-                level.destroyBlockProgress(SEEP_BREAKER - e.seeps % SEEP_CRACKS, e.cell(c[0], c[1] + 1, c[2]),
-                        2 + (int) age / 3);
-            }
-            // No ink out of it any more (the owner, 2026-11-21: the black specks stood out and covered the screen).
         }
         if (now >= e.drainAt) {
             e.drainAt = now + DRAIN_EVERY + random.nextInt(DRAIN_EVERY);
@@ -3339,7 +3494,12 @@ public final class Depth {
         for (var it = e.stainDue.entrySet().iterator(); it.hasNext(); ) {
             var due = it.next();
             if (due.getValue() <= level.getGameTime()) {
-                stain(e, level, due.getKey());
+                BlockState was = e.burning.remove(due.getKey());
+                if (was != null && level.getBlockState(due.getKey()).is(tremor.block.TremorBlocks.OIL_MASS.get())) {
+                    e.smeared.put(due.getKey(), was); // the light gone before its rock was back: black as it was
+                } else {
+                    stain(e, level, due.getKey());
+                }
                 it.remove();
             }
         }
@@ -3526,6 +3686,7 @@ public final class Depth {
                 || here.is(tremor.block.TremorBlocks.OIL_MASS.get()) || !here.isSolid()) {
             return;
         }
+        e.smeared.put(pos.immutable(), here);
         place(level, pos, tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState());
         e.built.add(pos);
         e.trails.remove(pos);
@@ -3676,7 +3837,7 @@ public final class Depth {
     private static void send(Event e, ServerPlayer player) {
         e.sentBody = null; // a word of the scene may clear the client's oil: the next tells all of it
         TremorNetwork.sendToPlayer(player, new TremorDepthPayload(e.phase == Phase.INSIDE ? e.start : TremorDepthPayload.NO_SCENE,
-                visibility, lookFlags, e.arriveX, ARRIVE_Y, e.arriveZ, e.play, e.seed, e.chase, e.inTunnels));
+                visibility, lookFlags, e.arriveX, ARRIVE_Y, e.arriveZ, e.play, e.seed, e.chase, e.inTunnels, e.first));
     }
 
     // ---- the end ----

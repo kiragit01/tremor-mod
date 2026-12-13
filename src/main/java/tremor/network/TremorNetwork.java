@@ -43,7 +43,18 @@ public final class TremorNetwork {
     // 59 on proto/depthoil: how far the player's run's time stands at the first meeting with the Depth's oil
     // (TremorOilPayload.stopped)
     // 75: 74 and proto/depthoil's 59 together (the test build proto/alltest)
-    private static final String PROTOCOL = "75";
+    // 76 on proto/fixnests: a nest's flinch, the one it held just cut free (nest_heart); when it last squeezed the
+    // body it hangs (nest)
+    // 76 on proto/depthmeet: whether a Depth run is its player's first trial (TremorDepthPayload.first)
+    // 77: proto/fixnests' 76 and proto/depthmeet's 76 together (the test build proto/alltest)
+    // 79 on proto/tremorgrowth: how far a grown tremor's hill is drawn out toward its prey, and who that is
+    // (TremorStatePayload.stretch, prey)
+    // 80 on proto/nestkill: a nest's breath, how it died, when a horn or a bell flared it open (nest_heart)
+    // 81 on proto/nestkill: the nest's heart at the bottom of its cup; its roots, the horn's flare gone (nest_heart)
+    // 83 on proto/rare: the mimic's sound played back from under the ground, muffled (mimic)
+    // 84 on proto/r25-creature: how far apart a tremor's states come, a calm one's slowly (TremorStatePayload.next)
+
+    private static final String PROTOCOL = "84";
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(Tremor.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
@@ -80,6 +91,8 @@ public final class TremorNetwork {
                 payload -> tremor.client.wasteland.BellyEndingClient.accept(payload));
         clientbound(id++, TremorBellyStainPayload.class, TremorBellyStainPayload::read,
                 payload -> tremor.client.wasteland.BellyStainPaint.accept(payload));
+        clientbound(id++, TremorSwallowRingPayload.class, TremorSwallowRingPayload::read,
+                payload -> tremor.client.awakening.SwallowRingPaint.accept(payload));
         clientbound(id++, TremorShaftPayload.class, TremorShaftPayload::read,
                 payload -> tremor.client.lair.ShaftBlots.accept(payload));
         clientbound(id++, TremorDepthPayload.class, TremorDepthPayload::read,
@@ -110,6 +123,8 @@ public final class TremorNetwork {
         });
         clientbound(id++, TremorCuePayload.class, TremorCuePayload::read,
                 payload -> tremor.client.sound.TrialSounds.accept(payload));
+        clientbound(id++, TremorMimicPayload.class, TremorMimicPayload::read,
+                payload -> tremor.client.sound.MimicSounds.accept(payload));
         clientbound(id++, TremorDebugPayload.class, TremorDebugPayload::read,
                 payload -> tremor.client.DebugProbeHud.accept(payload));
         serverbound(id++, TremorUvPayload.class, TremorUvPayload::read,

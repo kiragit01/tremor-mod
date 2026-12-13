@@ -1,0 +1,78 @@
+# The server cost of one living lair (proto/catches, 2026-12-11), one player on the dev server: none, then one grown to
+# its last stage at 2000 2000 with the player 400 blocks off (its chunks unloaded), 110 blocks off (loaded, nothing rises),
+# 45 blocks off (its tremors out: the server's lair.riseSeconds is 1). Each phase about 35 s. Run on the stand of
+# rituals-mp-alice.txt with lair.riseSeconds 1 in its config, one client: tools/neo-client.sh run-mp/qa-alice Alice
+# lairs-cost.txt 127.0.0.1:25591; time the lairs' and tremors' ticks with a temporary probe (none is committed).
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop @a
+cmd tremor ritual stop
+cmd tremor lair clear
+cmd forceload remove all
+cmd gamemode creative
+cmd effect clear @s
+cmd tremor hollow status
+cmd forceload add 1920 1920 2080 2080
+cmd tp @s 2000.5 120 2000.5 0 30
+wait 100
+waitchunks
+cmd fill 1920 60 1920 2080 69 2080 minecraft:stone
+cmd fill 1920 70 1920 2080 70 2080 minecraft:grass_block
+cmd fill 1920 71 1920 2080 150 2080 minecraft:air
+cmd kill @e[type=!player]
+cmd forceload remove all
+log --- phase 0: no lair, 400 blocks off
+cmd tp @s 2000.5 71 2400.5 0 10
+wait 100
+waitchunks
+wait 600
+log --- phase 0 measured
+cmd tp @s 2000.5 71 2045.5 180 10
+wait 100
+waitchunks
+cmd execute positioned 2000.5 71 2000.5 run tremor lair make
+wait 40
+cmd execute positioned 2000.5 71 2000.5 run tremor lair grow
+wait 300
+cmd execute positioned 2000.5 71 2000.5 run tremor lair grow
+wait 300
+cmd execute positioned 2000.5 71 2000.5 run tremor lair grow
+wait 300
+cmd execute positioned 2000.5 71 2000.5 run tremor lair grow
+wait 1200
+cmd tremor lair list
+log --- phase 1: the lair, 400 blocks off
+cmd tremor despawn all
+cmd tp @s 2000.5 71 2400.5 0 10
+wait 100
+waitchunks
+wait 600
+cmd tremor lair list
+wait 700
+log --- phase 1 measured
+log --- phase 2: the lair, 110 blocks off
+cmd tp @s 2000.5 71 2110.5 180 10
+wait 100
+waitchunks
+cmd tremor despawn all
+wait 700
+cmd tremor lair list
+log --- phase 2 measured
+log --- phase 3: 45 blocks off, its tremors out
+cmd tp @s 2000.5 71 2045.5 180 10
+wait 600
+cmd tremor lair list
+wait 700
+cmd tremor lair list
+log --- phase 3 measured
+cmd tremor lair clear
+cmd tremor despawn all
+wait 40
+quit

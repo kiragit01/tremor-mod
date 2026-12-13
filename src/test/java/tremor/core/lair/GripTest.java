@@ -10,6 +10,30 @@ import org.junit.jupiter.api.Test;
 
 class GripTest {
     @Test
+    void noBlockGoesIntoATentacleOrItsRootsTillItsClawCrumbles() {
+        for (long seed = 1; seed <= 20; seed++) {
+            LairShape shape = new LairShape(seed, 5, 5, 2, 3);
+            List<Grip.Finger> fingers = Grip.fingers(shape, seed);
+            for (int f = 0; f < fingers.size(); f++) {
+                int crumbled = f;
+                for (int[] c : fingers.get(f).cells()) {
+                    assertTrue(Grip.standsIn(fingers, g -> false, c[0], c[1], c[2]), "seed " + seed + " finger " + f);
+                    boolean other = false; // another finger may share no cell, but its roots may wander next to this one
+                    for (int g = 0; g < fingers.size(); g++) {
+                        for (int[] o : g == f ? List.<int[]>of() : fingers.get(g).cells()) {
+                            other |= o[0] == c[0] && o[1] == c[1] && o[2] == c[2];
+                        }
+                    }
+                    assertEquals(other, Grip.standsIn(fingers, g -> g == crumbled, c[0], c[1], c[2]), "crumbled away");
+                }
+            }
+            // Over the heart there is none of it: a block may go on the heart's stalk's side, between the tentacles.
+            int[] h = shape.heartAt;
+            assertFalse(Grip.standsIn(fingers, g -> false, h[0], h[1] + 3, h[2]), "high over the heart: seed " + seed);
+        }
+    }
+
+    @Test
     void threeOrFourFingersAtTheCornersFromTheFloorUpPastTheHeartsSide() {
         int threes = 0;
         for (long seed = 1; seed <= 40; seed++) {

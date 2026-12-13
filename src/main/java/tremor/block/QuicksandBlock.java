@@ -96,10 +96,14 @@ public final class QuicksandBlock extends Block implements EntityBlock {
         return false;
     }
 
-    /** Holds a creature whose feet are in it, as the soft ground of the hollow. */
+    /**
+     * Holds a creature whose feet are in it, as the soft ground of the hollow; a swallow's does not (they sink, but walk
+     * out at their own pace).
+     */
     @Override
     public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
-        if (entity.getY() < pos.getY() + 1 && entity.getY() >= pos.getY()) {
+        if (entity.getY() < pos.getY() + 1 && entity.getY() >= pos.getY()
+                && !(level.getBlockEntity(pos) instanceof QuicksandBlockEntity mud && mud.loose())) {
             entity.makeStuckInBlock(state, HOLD);
         }
     }

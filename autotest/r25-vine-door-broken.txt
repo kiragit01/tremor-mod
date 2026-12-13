@@ -1,0 +1,53 @@
+# The 2.5.0 review, lair: does the vine's strands hang in the air where a door it climbed was broken? (a suspicion of
+# the review: the strands climbing onto a door are read from the block itself, not kept with the carpet's cells). The
+# door in a wall of vine-doors.txt, its vine grown 1500 ticks; shot shut from both sides, then the door broken (both
+# halves at once) and shot again from both sides and from aside: no strand may stand in the doorway.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=r25-vine-door-broken.txt -Ptremor_autotest_timeout=1200
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule randomTickSpeed 0
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+config client:effects.vineReach 4
+cmd execute in minecraft:overworld run tp @s 615.5 110 590.5
+cmd forceload add 590 590 645 624
+wait 60
+waitchunks
+cmd fill 592 90 592 645 99 620 minecraft:stone
+cmd fill 592 100 592 645 120 620 minecraft:air
+cmd kill @e[type=item]
+log --- a door in a wall, its vine grown
+cmd fill 599 100 601 607 101 601 minecraft:stone
+cmd setblock 603 100 601 minecraft:oak_door[half=lower,facing=north,hinge=left,open=false]
+cmd setblock 603 101 601 minecraft:oak_door[half=upper,facing=north,hinge=left,open=false]
+cmd setblock 603 100 600 tremor:lair_vine[down=true]
+hud off
+wait 20
+cmd tick sprint 1500
+wait 100
+cmd tp @s 603.5 101.8 597.0 facing 603.5 101 601
+wait 40
+screenshot v1_door_front
+cmd tp @s 603.5 101.8 605.0 facing 603.5 101 601
+wait 40
+screenshot v1_door_back
+log --- the door broken, both halves
+cmd fill 603 100 601 603 101 601 minecraft:air
+cmd kill @e[type=item]
+wait 40
+cmd tp @s 603.5 101.8 597.0 facing 603.5 101 601
+wait 20
+screenshot v2_gone_front
+cmd tp @s 603.5 101.8 605.0 facing 603.5 101 601
+wait 20
+screenshot v2_gone_back
+cmd tp @s 600.5 101.2 600.5 facing 603.5 100.8 601.5
+wait 20
+screenshot v2_gone_aside
+quit

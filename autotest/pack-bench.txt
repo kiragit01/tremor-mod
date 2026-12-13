@@ -1,0 +1,68 @@
+# The frame cost of a pack (proto/pack, 2026-12-10). Run alone (mc-client.sh exclusive).
+# From above and to the side, as the films look: four hills hunting on the plain (masses 1, 1, 2 and 4, their ai off
+# and their anger held so that it is the same every time), the game frozen; then two of them; then the same field
+# with none.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=pack-bench.txt
+waitchunks
+config spawn.baseChance 0
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor runner clear
+cmd kill @e[type=!player]
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 4150.5 262 4185.5 180 55
+wait 20
+waitchunks
+cmd fill 4095 226 4095 4205 245 4150 minecraft:air
+cmd fill 4095 226 4151 4205 245 4205 minecraft:air
+cmd fill 4100 226 4100 4200 229 4150 minecraft:dirt
+cmd fill 4100 226 4151 4200 229 4200 minecraft:dirt
+cmd fill 4100 230 4100 4200 230 4150 minecraft:grass_block
+cmd fill 4100 230 4151 4200 230 4200 minecraft:grass_block
+cmd kill @e[type=!player]
+hud off
+
+cmd tremor spawn 4126 230 4150 add
+cmd tremor spawn 4182 230 4150 add
+cmd tremor spawn 4150 230 4132 add
+cmd tremor spawn 4150 230 4168 add
+wait 40
+cmd execute positioned 4150 231 4132 run tremor mass 2
+cmd execute positioned 4150 231 4168 run tremor mass 4
+cmd execute positioned 4126 231 4150 run tremor ai off
+cmd execute positioned 4126 231 4150 run tremor stage hunting
+cmd execute positioned 4126 231 4150 run tremor hold on
+cmd execute positioned 4182 231 4150 run tremor ai off
+cmd execute positioned 4182 231 4150 run tremor stage hunting
+cmd execute positioned 4182 231 4150 run tremor hold on
+cmd execute positioned 4150 231 4132 run tremor ai off
+cmd execute positioned 4150 231 4132 run tremor stage hunting
+cmd execute positioned 4150 231 4132 run tremor hold on
+cmd execute positioned 4150 231 4168 run tremor ai off
+cmd execute positioned 4150 231 4168 run tremor stage hunting
+cmd execute positioned 4150 231 4168 run tremor hold on
+wait 60
+cmd tick freeze
+fps 260
+screenshot bench-four
+bench four 200
+cmd tick unfreeze
+cmd execute positioned 4150 231 4132 run tremor despawn
+cmd execute positioned 4150 231 4168 run tremor despawn
+wait 60
+cmd tick freeze
+screenshot bench-two
+bench two 200
+cmd tick unfreeze
+cmd tremor despawn all
+wait 80
+cmd tick freeze
+screenshot bench-none
+bench none 200
+cmd tick unfreeze
+fps 120
+hud on
+quit

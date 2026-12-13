@@ -105,6 +105,8 @@ public final class Tremor {
         game.addListener(tremor.entity.Frenzy::onServerStopped);
         game.addListener(tremor.entity.Ritual::onLevelTick);
         game.addListener(tremor.entity.Ritual::onServerStopped);
+        // Highest priority: the multitude is let go before the Awakenings' mud goes back and TremorManager drops its runtimes.
+        game.addListener(EventPriority.HIGHEST, false, ServerStoppingEvent.class, tremor.entity.Ritual::onServerStopping);
         game.addListener(tremor.entity.StalactiteCrawlers::onLevelTick);
         game.addListener(EventPriority.LOWEST, tremor.entity.StalactiteCrawlers::onBlockBreak); // a cancel wins
         game.addListener(tremor.entity.StalactiteCrawlers::onServerStopped);
@@ -123,6 +125,15 @@ public final class Tremor {
         game.addListener(tremor.entity.Traps::onLivingDeath);
         game.addListener(EventPriority.LOWEST, tremor.entity.Traps::onItemExpire); // after any that gives it more time
         game.addListener(tremor.entity.Traps::onServerStopped);
+        game.addListener(tremor.entity.Jukeboxes::onLevelTick);
+        game.addListener(EventPriority.NORMAL, false, net.minecraftforge.event.PlayLevelSoundEvent.AtPosition.class,
+                tremor.entity.Mimic::onSound);
+        game.addListener(EventPriority.NORMAL, false, net.minecraftforge.event.PlayLevelSoundEvent.AtEntity.class,
+                tremor.entity.Mimic::onSound);
+        game.addListener(tremor.entity.Herds::onLevelTick);
+        game.addListener(tremor.entity.Processions::onLevelTick);
+        game.addListener(tremor.entity.Processions::onServerStopped);
+        game.addListener(tremor.entity.Jukeboxes::onServerStopped);
         tremor.lair.WorldLairs.register(game);
         tremor.lair.LairGen.registerGame(game);
         tremor.lair.FarBeat.register(game);

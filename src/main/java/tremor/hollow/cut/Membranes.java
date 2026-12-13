@@ -2,7 +2,6 @@ package tremor.hollow.cut;
 
 import tremor.network.TremorNetwork;
 import net.minecraftforge.event.TickEvent;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -56,7 +55,7 @@ import tremor.sound.TremorSounds;
  */
 public final class Membranes {
     /** A membrane is laid this far ahead of the player (blocks); its section is looked for this far round that cell. */
-    private static final int AHEAD = 3, ASIDE = 3, BELOW = 1, ABOVE = 4;
+    private static final int AHEAD = 3;
     /** It is told to the players this near (blocks), anew every this many ticks; it is cut from this near. */
     private static final double TOLD = 64, REACH = 7;
     private static final int TELL_EVERY = 40;
@@ -122,9 +121,20 @@ public final class Membranes {
                 .then(Commands.literal("clear").executes(Membranes::clear));
     }
 
-    private static boolean free(ServerLevel level, BlockPos pos) {
+    /** Whether the flesh may fill the cell {@code pos}: nothing there to collide with, no fluid. */
+    public static boolean free(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         return state.getCollisionShape(level, pos).isEmpty() && state.getFluidState().isEmpty();
+    }
+
+    /**
+     * The tunnel's section a membrane laid at {@code start} across {@code through} would fill ({@link Membrane#section}),
+     * each cell {@code {x, y, z}}; null where it would be the open's sheet instead (that cell not free, or no tunnel).
+     */
+    public static List<int[]> section(ServerLevel level, BlockPos start, Direction through) {
+        Direction aside = through.getClockWise();
+        return Membrane.section(start.getX(), start.getY(), start.getZ(), aside.getStepX(), aside.getStepZ(),
+                (x, y, z) -> free(level, new BlockPos(x, y, z)));
     }
 
     private static int lay(CommandContext<CommandSourceStack> ctx, int look, Long asked) throws CommandSyntaxException {
@@ -209,6 +219,17 @@ public final class Membranes {
         }
     }
 
+    /** Whether a whole membrane stands across cell {@code pos} ({@link Membrane#covers}): no block is put there. */
+    public static boolean standsIn(net.minecraft.world.level.Level level, BlockPos pos) {
+        for (Laid laid : LAID) {
+            if (laid.level == level && !laid.flesh.torn() && Membrane.covers(laid.corner.getX(), laid.corner.getY(),
+                    laid.corner.getZ(), laid.alongX, laid.wide, laid.high, laid.cells, pos.getX(), pos.getY(), pos.getZ())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Whether membrane {@code id} has been torn open (or is gone). */
     public static boolean torn(int id) {
         for (Laid laid : LAID) {
@@ -226,32 +247,10 @@ public final class Membranes {
         }
         // The tunnel's section: the free cells joined to that one in its plane; running out of the window, the open.
         Set<BlockPos> section = new HashSet<>();
-        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
-        boolean open = !free(level, start);
-        if (!open) {
-            section.add(start);
-            queue.add(start);
-        }
-        while (!queue.isEmpty() && !open) {
-            BlockPos at = queue.poll();
-            for (Direction d : new Direction[] {aside, aside.getOpposite(), Direction.UP, Direction.DOWN}) {
-                BlockPos next = at.relative(d);
-                if (!free(level, next) || section.contains(next)) {
-                    continue;
-                }
-                int across = (next.getX() - start.getX()) * aside.getStepX()
-                        + (next.getZ() - start.getZ()) * aside.getStepZ();
-                int up = next.getY() - start.getY();
-                if (Math.abs(across) > ASIDE || up < -BELOW || up > ABOVE) {
-                    open = true;
-                    break;
-                }
-                section.add(next);
-                queue.add(next);
-            }
-        }
-        if (open) { // a sheet two wide and three high
-            section.clear();
+        List<int[]> cells = section(level, start, through);
+        if (cells != null) {
+            cells.forEach(c -> section.add(new BlockPos(c[0], c[1], c[2])));
+        } else { // a sheet two wide and three high
             for (int x = 0; x < 2; x++) {
                 for (int y = 0; y < 3; y++) {
                     BlockPos at = start.relative(aside, x).above(y);
@@ -377,17 +376,18 @@ public final class Membranes {
             return;
         }
         ItemStack held = player.getMainHandItem();
-        boolean axe = held.is(ItemTags.AXES), blade = axe || held.is(ItemTags.SWORDS);
-        tremor.item.ToolWear.strike(player); // wears as on a mob (read before, so a blade worn out still cuts)
-        // A blow is as strong as the swing had come back (the game's own measure); then it comes back anew.
-        float strength = player.getAttackStrengthScale(0.5F);
-        player.resetAttackStrengthTicker();
+        boolean axe = held.is(ItemTags.AXES);
+        // A blow takes the weapon's damage as far as its swing had come back, as on a mob, then the swing comes back anew
+        // (point 9 of briefs/fixes-nests.md): its power is that over an iron sword's full swing.
+        double damage = tremor.item.Blows.struck(player), power = damage / tremor.core.lair.NestDrag.IRON;
+        tremor.item.ToolWear.strike(player); // wears as on a mob (read after: a blade worn out by it still cuts)
+        boolean blade = power >= Membrane.WEAKEST;
         // The flesh gives away from the one who struck it.
         double side = laid.alongX ? at.z - player.getZ() : at.x - player.getX();
-        Membrane.Did did = laid.flesh.hit(cut.u(), cut.v(), blade, axe, strength, side >= 0 ? 1 : -1, laid.now());
-        Tremor.LOGGER.info("Membrane {}: a blow at {} {} with {} at {} of its swing: {}", laid.id,
+        Membrane.Did did = laid.flesh.hit(cut.u(), cut.v(), power, axe, side >= 0 ? 1 : -1, laid.now());
+        Tremor.LOGGER.info("Membrane {}: a blow at {} {} with {} ({} damage): {}", laid.id,
                 String.format(Locale.ROOT, "%.1f", cut.u()), String.format(Locale.ROOT, "%.1f", cut.v()),
-                held.getItem(), String.format(Locale.ROOT, "%.2f", strength), did);
+                held.isEmpty() ? "a bare hand" : held.getItem(), String.format(Locale.ROOT, "%.1f", damage), did);
         if (did == Membrane.Did.DENT) {
             sound(laid, at, SoundEvents.SCULK_BLOCK_HIT, 0.9F, blade ? 0.8F : 0.6F);
             if (blade) {
@@ -395,7 +395,7 @@ public final class Membranes {
             }
         } else if (did == Membrane.Did.CUT) {
             sound(laid, at, SoundEvents.PLAYER_ATTACK_SWEEP, 0.5F, 1.2F);
-            sound(laid, at, TremorSounds.GRIP_SPLIT.get(), 0.5F + 0.3F * strength,
+            sound(laid, at, TremorSounds.GRIP_SPLIT.get(), 0.5F + 0.3F * (float) Math.min(1, power),
                     0.9F + 0.3F * laid.level.random.nextFloat());
             float[] tip = laid.flesh.tip(laid.now() + 4);
             chips(laid, tip == null ? at : laid.at(tip[0], tip[1]), 6);

@@ -19,7 +19,21 @@ public final class SoundRules {
      */
     public static final double MIN_LANDING_DROP = 0.9;
 
+    /**
+     * For this long (ticks) after a lightning strike no step within the hearing's reach of it is heard: its thunder
+     * drowns them ({@link Thunder}).
+     */
+    public static final int THUNDER_DEAF_TICKS = 40;
+
     private SoundRules() {
+    }
+
+    /**
+     * Whether a step {@code distance} blocks (across) from a lightning strike {@code sinceStrike} ticks ago is lost in
+     * its thunder: within {@code reach}, in the {@value #THUNDER_DEAF_TICKS} ticks after it.
+     */
+    public static boolean deafAfterThunder(long sinceStrike, double distance, double reach) {
+        return sinceStrike >= 0 && sinceStrike < THUNDER_DEAF_TICKS && distance <= reach;
     }
 
     /**

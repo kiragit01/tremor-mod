@@ -147,6 +147,8 @@ public final class PerchBuild {
      * from 1 up to 3 more and more the trunk leans, and farther, more blocks stick out of it, more spikes off the heap.
      */
     double fury = 1;
+    /** How many times as fast it rises for its growth ({@code Growth#buildSpeed}): the same look, only quicker. */
+    double speed = 1;
     /**
      * A frenzy's build (the owner: in the frenzy more chaotically, even diagonally, to reach the player at any cost): a
      * block holds on to one it built under it aside or at a corner, or beside it at a corner, or to the ground at the
@@ -481,7 +483,7 @@ public final class PerchBuild {
         }
         if (!done && now >= nextAt) {
             nextAt = now + Math.max(1, (int) Math.round((MIN_INTERVAL
-                    + random.nextInt(MAX_INTERVAL - MIN_INTERVAL + 1)) / fury));
+                    + random.nextInt(MAX_INTERVAL - MIN_INTERVAL + 1)) / (fury * speed)));
             if (startedAt == Long.MIN_VALUE) {
                 startedAt = now;
             }
@@ -888,7 +890,7 @@ public final class PerchBuild {
         level.playSound(null, from, state.getSoundType().getBreakSound(), SoundSource.BLOCKS, 0.8f, 0.6f);
         BlockPos holder = sides.containsKey(to) ? sides.get(to) : holder(to);
         int slide = Math.max(2, (int) Math.round(Math.max(MIN_SLIDE_TICKS,
-                SLIDE_TICKS - (int) ((now - startedAt) / SPEED_UP_TICKS)) / fury));
+                SLIDE_TICKS - (int) ((now - startedAt) / SPEED_UP_TICKS)) / (fury * speed)));
         BlockState placed = packed(state);
         Move m = new Move(placed, from, to, holder != null ? holder : to.below(), slide);
         m.shown = display(level, placed, from, 0, 0, 0);

@@ -82,7 +82,7 @@ public final class Crown {
      * {@value #SHAKE_TICKS} ticks, from the edges in to its middle, the edge ragged as it goes. On leaves a player
      * laid (a build of leaves): the funnel instead.
      */
-    public static void shake(ServerLevel level, Player player) {
+    public static void shake(ServerLevel level, Player player, int ticks) {
         BlockPos start = player.getOnPos();
         if (!natural(level.getBlockState(start))) {
             funnel(level, player);
@@ -131,7 +131,7 @@ public final class Crown {
             double d = Math.hypot(p.getX() + 0.5 - mx, p.getZ() + 0.5 - mz);
             order.add(new Keyed(p, -d + (random.nextDouble() * 2 - 1) * RAGGED * 2));
         }
-        schedule(level, order, SHAKE_TICKS);
+        schedule(level, order, ticks);
         BlockPos trunk = BlockPos.containing(mx, start.getY(), mz);
         level.playSound(null, trunk, SoundEvents.WOOD_BREAK, SoundSource.BLOCKS, 1.5f, 0.5f);
         level.playSound(null, trunk, SoundEvents.AZALEA_LEAVES_BREAK, SoundSource.BLOCKS, 2f, 0.6f);

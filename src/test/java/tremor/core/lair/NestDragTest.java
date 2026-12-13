@@ -52,31 +52,76 @@ class NestDragTest {
     }
 
     @Test
-    void shearsASwordOrAnAxeCutFreeInTimeABareHandHardly() {
-        int tool = 0, bare = 0, toolStrikes = 0, bareStrikes = 0;
-        while (!NestDrag.free(tool)) {
-            int k = 0;
-            while (NestDrag.hits(tool, k) >= NestDrag.THROUGH) {
-                k++;
-            }
-            tool = NestDrag.hits(tool, k, NestDrag.strike(NestDrag.hits(tool, k), true));
-            toolStrikes++;
+    void aBlowTakesTheWeaponsDamageAsFarAsTheSwingHasComeBackItsSharpnessTooAndAtLeastAStep() {
+        assertEquals(6, NestDrag.blow(6, 0, 1, false), 1e-9, "an iron sword's full swing");
+        assertEquals(9, NestDrag.blow(6, 3, 1, false), 1e-9, "Sharpness V over it, as vanilla adds it");
+        assertEquals(6 * 0.4 + 1.5, NestDrag.blow(6, 3, 0.5, false), 1e-9, "half back: a fifth and the curve, its Sharpness half");
+        assertEquals(9, NestDrag.blow(6, 0, 1, true), 1e-9, "critical");
+        assertEquals(1, NestDrag.blows(8, 6), "a netherite sword through a part of 6 at once");
+        assertEquals(2, NestDrag.blows(4, 6), "a wooden one in two");
+        assertEquals(6, NestDrag.blows(1, 6), "a bare hand in six");
+        assertEquals(3, NestDrag.blows(6, 18));
+        assertEquals(18, NestDrag.blows(1, 18), "a full swing of a hand is 1, however long the part");
+        assertEquals(1, NestDrag.strike(0, 1e-6, 18), "the weakest blow a step at least");
+    }
+
+    @Test
+    void aStrandASnakeABoilOrAFeelerTakesThreeFullSwingsOfAnIronSwordTwoOfANetheriteOne() {
+        assertEquals(4, NestDrag.blows(4, NestDrag.STRAND_LIFE), "a wooden sword");
+        assertEquals(4, NestDrag.blows(5, NestDrag.STRAND_LIFE), "a stone sword");
+        assertEquals(3, NestDrag.blows(NestDrag.IRON, NestDrag.STRAND_LIFE), "an iron sword, shears");
+        assertEquals(3, NestDrag.blows(7, NestDrag.STRAND_LIFE), "a diamond sword");
+        assertEquals(2, NestDrag.blows(8, NestDrag.STRAND_LIFE), "a netherite sword");
+        assertEquals(2, NestDrag.blows(9, NestDrag.STRAND_LIFE), "an iron axe");
+        assertEquals(16, NestDrag.blows(1, NestDrag.STRAND_LIFE), "a bare hand");
+        assertEquals(3, NestDrag.blows(NestDrag.IRON, NestDrag.BOIL_LIFE), "a boil: an iron sword");
+        assertEquals(2, NestDrag.blows(7, NestDrag.BOIL_LIFE), "a boil: a diamond sword");
+        assertEquals(2, NestDrag.blows(8, NestDrag.BOIL_LIFE), "a boil: a netherite sword");
+        assertEquals(4, NestDrag.blows(4, NestDrag.BOIL_LIFE), "a boil: a wooden sword");
+        assertEquals(3, NestDrag.blows(5, NestDrag.BOIL_LIFE), "a boil: a stone sword");
+    }
+
+    @Test
+    void theHaulingAndTheClingingStrandTakeTheOwnersNumbers() {
+        assertEquals(3, NestDrag.blows(NestDrag.IRON, NestDrag.HAUL_LIFE), "hauling: iron 3");
+        assertEquals(2, NestDrag.blows(7, NestDrag.HAUL_LIFE), "diamond 2");
+        assertEquals(2, NestDrag.blows(8, NestDrag.HAUL_LIFE), "netherite 2");
+        assertEquals(4, NestDrag.blows(4, NestDrag.HAUL_LIFE), "wooden 4");
+        assertEquals(3, NestDrag.blows(5, NestDrag.HAUL_LIFE), "stone 3");
+        assertEquals(2, NestDrag.blows(NestDrag.IRON, NestDrag.CLING_LIFE), "clinging: iron 2");
+        assertEquals(3, NestDrag.blows(4, NestDrag.CLING_LIFE), "wooden 3");
+        assertEquals(3, NestDrag.blows(5, NestDrag.CLING_LIFE), "stone 3");
+        // A hand's and shears' own counts (tremor.item.Blows#full: the life over the count) come out exact.
+        for (int own : new int[]{1, 2, 4, 6, 7, 10}) {
+            assertEquals(own, NestDrag.blows(NestDrag.HAUL_LIFE / own, NestDrag.HAUL_LIFE), "own " + own);
+            assertEquals(own, NestDrag.blows(NestDrag.STRAND_LIFE / own, NestDrag.STRAND_LIFE), "own " + own);
         }
-        while (!NestDrag.free(bare)) {
-            int k = 0;
-            while (NestDrag.hits(bare, k) >= NestDrag.THROUGH) {
-                k++;
-            }
-            bare = NestDrag.hits(bare, k, NestDrag.strike(NestDrag.hits(bare, k), false));
-            bareStrikes++;
-        }
-        assertEquals(9, toolStrikes, "three each");
-        assertEquals(24, bareStrikes, "eight each");
-        // Struck as fast as they count: shears in under half the time, a bare hand only just, never with a miss.
-        int toolTicks = (toolStrikes - 1) * NestDrag.GAP, bareTicks = (bareStrikes - 1) * NestDrag.GAP;
-        assertTrue(toolTicks <= NestDrag.WAKE / 2, toolTicks + " ticks");
-        assertTrue(bareTicks > NestDrag.WAKE - 2 * NestDrag.GAP && bareTicks + 10 > NestDrag.WAKE, bareTicks + " ticks");
+    }
+
+    @Test
+    void anIronSwordCutsATentacleInOneFullSwingAWoodenInTwoAHandInSix() {
+        assertEquals(3, blowsToFree(6), "an iron sword, shears: one a tentacle");
+        assertEquals(6, blowsToFree(4), "a wooden sword: two");
+        assertEquals(3, blowsToFree(8), "a netherite sword: one");
+        assertEquals(18, blowsToFree(1), "a bare hand: six");
+        // Its full swings at their quickest (a hand's comes back in GAP ticks, a sword's in 12.5): free before the cave wakes.
+        assertTrue((blowsToFree(1) - 1) * NestDrag.GAP < NestDrag.WAKE);
+        assertTrue((blowsToFree(4) - 1) * 13 < NestDrag.WAKE);
         assertFalse(NestDrag.free(NestDrag.hits(0, 0, NestDrag.THROUGH)), "one through of three");
+    }
+
+    /** The blows of {@code damage} each that cut every tentacle holding someone, one after another. */
+    private static int blowsToFree(double damage) {
+        int hits = 0, blows = 0;
+        while (!NestDrag.free(hits)) {
+            int k = 0;
+            while (NestDrag.hits(hits, k) >= NestDrag.THROUGH) {
+                k++;
+            }
+            hits = NestDrag.hits(hits, k, NestDrag.strike(NestDrag.hits(hits, k), damage, NestDrag.TENTACLE_LIFE));
+            blows++;
+        }
+        return blows;
     }
 
     @Test
@@ -92,6 +137,19 @@ class NestDragTest {
             assertTrue(roll >= last && roll - last < 4, "a degree of the lift rolls it by " + (roll - last));
             last = roll;
         }
+    }
+
+    @Test
+    void upsideDownTheMouseStillMovesTheLookTheWayItGoesOnTheScreen() {
+        double[] same = NestDrag.mouse(3, -2, 0);
+        assertEquals(3, same[0], 1e-9, "upright: the mouse as always");
+        assertEquals(-2, same[1], 1e-9, "upright: the mouse as always");
+        double[] hung = NestDrag.mouse(3, -2, 180);
+        assertEquals(-3, hung[0], 1e-9, "upside down: right on the mouse is right on the screen");
+        assertEquals(2, hung[1], 1e-9, "upside down: down on the mouse is down on the screen");
+        double[] half = NestDrag.mouse(4, 0, 90);
+        assertEquals(0, half[0], 1e-9, "rolled a quarter: across on the mouse is a nod");
+        assertEquals(4, Math.hypot(half[0], half[1]), 1e-9, "turned, never faster or slower");
     }
 
     @Test

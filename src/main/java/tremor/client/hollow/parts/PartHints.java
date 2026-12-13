@@ -12,13 +12,15 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import tremor.client.hint.SpotHints;
+import tremor.core.lair.NestDrag;
 import tremor.hollow.events.FeelerRules;
 import tremor.hollow.parts.HollowPart;
 import net.minecraftforge.event.TickEvent;
+import tremor.item.Blows;
 
 /**
  * The hollow's events hinted ({@link SpotHints}; the owner, 2026-12-05: «ну подсказки также можно раскидать на усики, на
- * капкан»): the ear's feelers, cut with shears (a snip each) or a sword or an axe (three strikes each), the hint at the
+ * капкан»): the ear's feelers, cut with shears (a snip each) or by blows (as many as their damage takes), the hint at the
  * knot they stand out of, with the tool carried nearest the hand (shears if none); and the trap in the floor, sprung by
  * a thing thrown onto it, its hint showing a few of the player's own things in turn and never a tool, so that any
  * thing reads as right and a tool does not read as a thing to break it with («чтоб переключались предметы, чтоб игрок
@@ -53,10 +55,10 @@ public final class PartHints {
                         || p.kind() == HollowPart.PLUG && p.geom().getBoolean("throat")
                         || p.kind() == HollowPart.BUD && !p.geom().getBoolean("self"))) {
             switch (part.kind()) {
-                case HollowPart.EAR -> ear(part);
+                case HollowPart.EAR -> ear(part, player);
                 case HollowPart.PLATE -> trap(part, player);
                 case HollowPart.PLUG -> throat(part, now);
-                default -> boil(part);
+                default -> boil(part, player);
             }
         }
         for (HollowPart part : mc.level.getEntitiesOfClass(HollowPart.class, player.getBoundingBox().inflate(TWINS),
@@ -86,21 +88,21 @@ public final class PartHints {
             s.point(x / n + 0.5, y / n + 0.5, z / n + 0.5);
         }
         s.icon = SpotHints.Icon.KEY;
-        String name = Minecraft.getInstance().options.keyShift.getTranslatedKeyMessage().getString();
-        s.key = name.substring(name.lastIndexOf(' ') + 1); // its last word: "Left Shift" is Shift
+        s.key = SpotHints.keyName(Minecraft.getInstance().options.keyShift);
         s.done = part.openTicks(now) > 0 ? 1 : 0;
     }
 
     /**
-     * A boil, of the tentacles holding a hollow's heart or of an overgrown way: any blow counts (a fist too), the blade
-     * carried nearest shown if there is one (the owner, 2026-12-05: «да надо»).
+     * A boil, of the tentacles holding a hollow's heart or of an overgrown way: any blow counts (a fist too), by its
+     * damage; the blade carried nearest shown if there is one (the owner, 2026-12-05: «да надо»), with the full blows it
+     * takes.
      */
-    private static void boil(HollowPart part) {
+    private static void boil(HollowPart part, LocalPlayer player) {
         SpotHints.Spot s = SpotHints.spot(SpotHints.Thing.BOIL, part, 0);
         s.point(part.getX(), part.getY(), part.getZ());
         s.tool = SpotHints.carried(t -> t.is(ItemTags.SWORDS) || t.is(ItemTags.AXES));
-        s.strikes = Math.max(1, part.blows());
-        s.done = part.gone() ? 1 : part.hits() / (double) s.strikes;
+        s.strikes = NestDrag.blows(Blows.full(player, s.tool, part.life(), part.hand(), 0), part.life());
+        s.done = part.gone() ? 1 : part.hits() / (double) NestDrag.THROUGH;
     }
 
     /**
@@ -119,21 +121,25 @@ public final class PartHints {
         s.done = part.gone() ? 1 : 0;
     }
 
-    /** An ear alive: its feelers' stages added up, out of three a feeler; a snip of the shears takes a whole one. */
-    private static void ear(HollowPart part) {
+    /**
+     * An ear alive: how far its feelers are cut, all of them; a snip of the shears takes a whole one, a blow its damage
+     * of one ({@link FeelerRules#LIFE}).
+     */
+    private static void ear(HollowPart part, LocalPlayer player) {
         if (part.gone()) {
             return; // its block broken: dead, nothing to cut
         }
-        int cut = part.hits(), stages = 0;
+        int cut = part.hits(), through = 0;
         for (int f = 0; f < FeelerRules.FEELERS; f++) {
-            stages += FeelerRules.stage(cut, f);
+            through += FeelerRules.hits(cut, f);
         }
         SpotHints.Spot s = SpotHints.spot(SpotHints.Thing.EAR, part, 0);
         s.point(part.getX(), part.getY() + 0.35, part.getZ());
         ItemStack tool = SpotHints.carried(t -> t.is(Items.SHEARS) || t.is(ItemTags.SWORDS) || t.is(ItemTags.AXES));
         s.tool = tool.isEmpty() ? SHEARS : tool;
-        s.strikes = FeelerRules.FEELERS * (s.tool.is(Items.SHEARS) ? 1 : FeelerRules.OFF);
-        s.done = stages / (double) (FeelerRules.FEELERS * FeelerRules.OFF);
+        s.strikes = FeelerRules.FEELERS * NestDrag.blows(Blows.full(player, s.tool, FeelerRules.LIFE, FeelerRules.HAND,
+                FeelerRules.SHEARS), FeelerRules.LIFE);
+        s.done = through / (double) (FeelerRules.FEELERS * NestDrag.THROUGH);
     }
 
     /** A trap not yet sprung on a thing: its mouth, the things to throw. */

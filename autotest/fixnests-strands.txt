@@ -1,0 +1,192 @@
+# proto/fixnests, points 7 and 9 (briefs/fixes-nests.md): a hollow's strand torn by the blows' damage (a strand takes
+# 5: an iron sword's full swing, shears' (as an iron sword) or an axe's tears it at one place, a wooden sword's two, a
+# bare hand's five). The event laid in a real hollow as in hollowstrands2-film.txt (the default world, entered at 38.5 64
+# 43.5, forced to lay only it, opening with two torn), the player one step before it; strand 1 struck at its middle,
+# mended whole between the takes (/tremor hollow events mend 1), each blow a full swing: a bare hand (h_), a wooden
+# sword (w_), an iron sword (i_), a netherite sword (n_), shears (s_), an iron axe (a_), every 2 ticks; the log tells
+# each blow's damage and how deep its wound is of 240.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=fixnests-strands.txt -Ptremor_autotest_timeout=1800
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 0
+config hollow.level.graceSeconds 600
+config hollow.level.closeSpeed 0
+config hollow.level.noiseFactor 0
+hud on
+cmd tp @s 38.5 64.0 43.5
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd tremor hollow events force tentacles
+cmd tremor hollow events tentacles 2
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+wait 200
+log --- the strand struck, one tool a take
+cmd tremor hollow events go 1 answer 1
+wait 30
+cmd tremor hollow events mend 1
+cmd item replace entity @s weapon.mainhand with minecraft:air
+wait 20
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+every 2 h_
+probe strand-1,0.5
+hold attack 1
+wait 8
+probe strand-1,0.5
+hold attack 1
+wait 8
+probe strand-1,0.5
+hold attack 1
+wait 8
+probe strand-1,0.5
+hold attack 1
+wait 8
+probe strand-1,0.5
+hold attack 1
+wait 8
+probe strand-1,0.5
+hold attack 1
+wait 8
+wait 20
+every 0 h_
+screenshot h_after
+cmd tremor hollow events mend 1
+cmd item replace entity @s weapon.mainhand with minecraft:wooden_sword
+wait 20
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+every 2 w_
+probe strand-1,0.5
+hold attack 1
+wait 16
+probe strand-1,0.5
+hold attack 1
+wait 16
+probe strand-1,0.5
+hold attack 1
+wait 16
+wait 20
+every 0 w_
+screenshot w_after
+cmd tremor hollow events mend 1
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+wait 20
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+every 2 i_
+probe strand-1,0.5
+hold attack 1
+wait 16
+probe strand-1,0.5
+hold attack 1
+wait 16
+wait 20
+every 0 i_
+screenshot i_after
+cmd tremor hollow events mend 1
+cmd item replace entity @s weapon.mainhand with minecraft:netherite_sword
+wait 20
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+every 2 n_
+probe strand-1,0.5
+hold attack 1
+wait 16
+probe strand-1,0.5
+hold attack 1
+wait 16
+wait 20
+every 0 n_
+screenshot n_after
+cmd tremor hollow events mend 1
+cmd item replace entity @s weapon.mainhand with minecraft:shears
+wait 20
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+every 2 s_
+probe strand-1,0.5
+hold attack 1
+wait 16
+probe strand-1,0.5
+hold attack 1
+wait 16
+wait 20
+every 0 s_
+screenshot s_after
+cmd tremor hollow events mend 1
+cmd item replace entity @s weapon.mainhand with minecraft:iron_axe
+wait 20
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+every 2 a_
+probe strand-1,0.5
+hold attack 1
+wait 22
+probe strand-1,0.5
+hold attack 1
+wait 22
+wait 20
+every 0 a_
+screenshot a_after
+cmd tremor hollow leave
+wait 40
+quit

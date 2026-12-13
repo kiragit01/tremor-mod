@@ -1,0 +1,88 @@
+# A creature under the resonance effect (proto/tremorgrowth, 2026-12-07): a resonance arrow into the ground 10 blocks
+# from a calm tremor rings 18 loud (the hearing debug); then a cow 12 blocks from a calm tremor is struck by a resonance
+# arrow: once it hears the cow's ringing steps it goes straight to the top of its anger, goes for the cow and takes it
+# (every second: its stage and place, and whether the cow is still there). The player stands still 30 blocks off in
+# creative (heard by nobody, taken by nobody).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=growth-ringmob.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd execute in minecraft:overworld run tp @s 4150.5 240 4150.5
+cmd gamemode spectator
+wait 20
+waitchunks
+cmd fill 4095 226 4095 4205 245 4150 minecraft:air
+cmd fill 4095 226 4151 4205 245 4205 minecraft:air
+cmd fill 4100 226 4100 4200 230 4150 minecraft:grass_block
+cmd fill 4100 226 4151 4200 230 4200 minecraft:grass_block
+cmd kill @e[type=!player]
+cmd gamemode creative
+cmd tp @s 4150.5 231 4120.5 0 20
+cmd tremor growth @s set 0
+cmd tremor debug hearing on
+log --- arrow miss, 18 loud
+cmd tremor spawn 4150 230 4150
+wait 60
+cmd summon minecraft:arrow 4160.5 234.5 4150.5 {Tags:["tremor_resonance"],Motion:[0.0,-1.5,0.0]}
+wait 20
+cmd tremor info
+cmd tremor despawn all
+wait 20
+log --- a ringing cow
+cmd tremor spawn 4150 230 4150
+wait 60
+cmd summon minecraft:cow 4162.5 231 4150.5
+wait 10
+cmd summon minecraft:arrow 4162.5 233.6 4150.5 {Tags:["tremor_resonance"],Motion:[0.0,-1.5,0.0]}
+wait 20
+cmd tremor info
+cmd execute if entity @e[type=minecraft:cow]
+wait 20
+cmd tremor info
+cmd execute if entity @e[type=minecraft:cow]
+wait 20
+cmd tremor info
+cmd execute if entity @e[type=minecraft:cow]
+wait 20
+cmd tremor info
+cmd execute if entity @e[type=minecraft:cow]
+wait 20
+cmd tremor info
+cmd execute if entity @e[type=minecraft:cow]
+wait 20
+cmd tremor info
+cmd execute if entity @e[type=minecraft:cow]
+wait 20
+cmd tremor info
+cmd execute if entity @e[type=minecraft:cow]
+wait 20
+cmd tremor info
+cmd execute if entity @e[type=minecraft:cow]
+wait 20
+cmd tremor info
+cmd execute if entity @e[type=minecraft:cow]
+wait 20
+cmd tremor info
+cmd execute if entity @e[type=minecraft:cow]
+wait 20
+cmd tremor info
+cmd execute if entity @e[type=minecraft:cow]
+wait 20
+cmd tremor info
+cmd execute if entity @e[type=minecraft:cow]
+wait 20
+cmd tremor info
+cmd execute if entity @e[type=minecraft:cow]
+wait 20
+cmd tremor info
+cmd execute if entity @e[type=minecraft:cow]
+wait 20
+cmd tremor info
+cmd execute if entity @e[type=minecraft:cow]
+cmd tremor despawn all
+cmd kill @e[type=minecraft:cow]
+cmd tremor debug hearing off
+quit

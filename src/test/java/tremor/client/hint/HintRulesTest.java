@@ -9,6 +9,16 @@ class HintRulesTest {
     private static final long NEVER = Long.MIN_VALUE;
 
     @Test
+    void aKeyIsNamedAsKeyboardsPrintItWhateverTheLanguage() {
+        assertEquals("Shift", HintRules.keyName("key.keyboard.left.shift", "Shift слева"));
+        assertEquals("Shift", HintRules.keyName("key.keyboard.right.shift", "Right Shift"));
+        assertEquals("Ctrl", HintRules.keyName("key.keyboard.left.control", "Left Control"));
+        assertEquals("C", HintRules.keyName("key.keyboard.c", "C"));
+        assertEquals("Caps lock", HintRules.keyName("key.keyboard.caps.lock", "Caps Lock"));
+        assertEquals("Button 4", HintRules.keyName("key.mouse.4", "Button 4"));
+    }
+
+    @Test
     void theFirstTimeAfterItsBeat() {
         assertNull(HintRules.why(false, 10, 120, 1009, 1000, NEVER, false));
         assertEquals("met the first time", HintRules.why(false, 10, 120, 1010, 1000, NEVER, false));

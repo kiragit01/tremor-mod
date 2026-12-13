@@ -82,30 +82,19 @@ final class HintDraw {
     static void hint(GuiGraphics g, int x, int y, int sx, int sy, SpotHints.Icon icon, ItemStack tool, List<ItemStack> items,
                      int n, double done, double now, boolean flash, double a, int w, int h, String key, boolean steady) {
         int bump = flash ? 2 : now % BEAT < 1.5 ? 1 : 0, r0 = R0 + bump;
-        // The plate of oil under the whole ring: the thing behind shows through it a little.
-        CANVAS.clear();
-        for (int dy = -r0 - 4; dy <= r0 + 3; dy++) {
-            for (int dx = -r0 - 4; dx <= r0 + 3; dx++) {
-                double ox = dx + 0.5, oy = dy + 0.5;
-                if (ox * ox + oy * oy < (r0 + 3.5) * (r0 + 3.5)) {
-                    CANVAS.put(x + dx, y + dy, OIL2, 0);
-                }
-            }
-        }
-        CANVAS.flush(g, a * 0.62);
-        CANVAS.clear();
+        plate(g, x, y, r0, a);
         ring(x, y, r0, n, done * n, now, flash, a, steady);
         tail(x, y, sx, sy, r0 + 3, a);
         net.minecraft.client.gui.Font font = Minecraft.getInstance().font;
-        if (icon == SpotHints.Icon.KEY) {
-            cap(x, y, font.width(key));
-        }
         boolean fist = icon == SpotHints.Icon.TOOL && tool.isEmpty();
         if (fist || icon == SpotHints.Icon.GO) {
             sprite(fist ? FIST : GO, x - 8, y - 8, a, fist);
         }
         CANVAS.flush(g, a);
-        if (icon == SpotHints.Icon.KEY) { // the key's own name in vanilla's font, with vanilla's shadow
+        if (icon == SpotHints.Icon.KEY) {
+            // The key's name alone in the ring, in vanilla's font with its shadow: of four looks side by side (the cap of
+            // oil, vanilla's button, a small figure sneaking, the name alone) the owner's pick, 2026-12-06: «последний
+            // самый норм».
             g.drawString(font, key, x - font.width(key) / 2, y - 3, Math.max(4, (int) Math.round(255 * a)) << 24 | PALE, true);
         }
         if (icon == SpotHints.Icon.TOOL && !tool.isEmpty()) {
@@ -126,6 +115,73 @@ final class HintDraw {
                 g.disableScissor();
             }
         }
+    }
+
+    /** The plate of oil under the whole ring round {@code x, y} ({@code r0} its inside): the thing behind shows through
+     * it a little. The canvas is left clear. */
+    private static void plate(GuiGraphics g, int x, int y, int r0, double a) {
+        CANVAS.clear();
+        for (int dy = -r0 - 4; dy <= r0 + 3; dy++) {
+            for (int dx = -r0 - 4; dx <= r0 + 3; dx++) {
+                double ox = dx + 0.5, oy = dy + 0.5;
+                if (ox * ox + oy * oy < (r0 + 3.5) * (r0 + 3.5)) {
+                    CANVAS.put(x + dx, y + dy, OIL2, 0);
+                }
+            }
+        }
+        CANVAS.flush(g, a * 0.62);
+        CANVAS.clear();
+    }
+
+    /**
+     * A small mouse, its left button pressed (the owner, 2026-12-06: «мини мышку с кликом по нужной клавише»), in
+     * vanilla's greys lit from the top left, the button in the ring's lit flesh (O oil, H light, S grey, D shade, L the
+     * button, M its lower edge).
+     */
+    private static final String[] MOUSE = {
+            ".OOOOOOO.",
+            "OLLLOHHSO",
+            "OLLLOHSSO",
+            "OLLMOSSSO",
+            "OOOOOOOOO",
+            "OHSSSSSSO",
+            "OHSSSSSSO",
+            "OSSSSSSDO",
+            "OSSSSSSDO",
+            "OSSSSSDDO",
+            ".OSSSDDO.",
+            "..OOOOO.."};
+
+    /**
+     * The hint of a key held, not struck ({@link SpotHints.Spot#mouse}: the first meeting with the Depth's oil, time
+     * standing till the lamp is held), its middle at {@code x, y}, pointing at the spot {@code sx, sy}: the ring of one,
+     * lit as the moment to do it (it reads on the black oil, the dark one did not) and steady (no throb, no blink), the
+     * tool in it, and the small mouse beside it on the right (over the ring its lit button was lost in the ring's own
+     * colour), risen in from below as it eases in ({@code a}).
+     */
+    static void held(GuiGraphics g, int x, int y, int sx, int sy, ItemStack tool, double a) {
+        plate(g, x, y, R0, a);
+        ring(x, y, R0, 1, 1, 0, false, a, true);
+        tail(x, y, sx, sy, R0 + 3, a);
+        int size = MOUSE.length, from = size - (int) Math.round(size * a);
+        for (int j = Math.max(0, from); j < size; j++) {
+            for (int i = 0; i < MOUSE[j].length(); i++) {
+                int c = switch (MOUSE[j].charAt(i)) {
+                    case 'O' -> OIL;
+                    case 'H' -> 0xECECEC;
+                    case 'S' -> 0xC0C0C0;
+                    case 'D' -> 0x8A8A8A;
+                    case 'L' -> LIT2;
+                    case 'M' -> LIT;
+                    default -> -1;
+                };
+                if (c >= 0) {
+                    CANVAS.put(x + R1 + 2 + i, y - 6 + j, c, 3); // beside the ring, a pixel clear of its outline
+                }
+            }
+        }
+        CANVAS.flush(g, a);
+        icon(g, tool, x - 8, y - 8, a);
     }
 
     /**
@@ -192,17 +248,6 @@ final class HintDraw {
                 if (across <= wide) {
                     CANVAS.put(x + dx, y + dy, across <= wide - 1 && along <= out ? LIT2 : OIL, 1);
                 }
-            }
-        }
-    }
-
-    /** A key cap for a name {@code tw} pixels wide, its middle at {@code x, y}: oil, a lit edge along its top. */
-    private static void cap(int x, int y, int tw) {
-        int left = x - (tw + 1) / 2 - 2, right = left + tw + 3, top = y - 5, bottom = y + 6;
-        for (int j = top; j <= bottom; j++) {
-            for (int i = left; i <= right; i++) {
-                boolean edge = i == left || i == right || j == top || j == bottom;
-                CANVAS.put(i, j, edge ? OIL : j == top + 1 ? MID : OIL2, 3);
             }
         }
     }

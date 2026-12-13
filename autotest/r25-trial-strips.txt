@@ -1,0 +1,154 @@
+# The 2.5.0 review, trial: the wasteland's ground looked over strip by strip as the player runs (the owner, 2026-12-12:
+# «Да, как советуешь»), proved the same. The run of r25-render-trial.txt (seed 3, the autopilot dodging, the wave
+# behind): every scan by strips checked against one from scratch of the same cylinder, its terrain read afresh (the
+# log's "zone strips:" lines must all say "the same, in the same order" on the terrain it read and "the same points"
+# on the world now, but where the way out is being laid out, read afresh by both); and three times the game held
+# still (its ticks frozen, so the blocks' moving textures stand still too) and the frame shot ahead and behind: a, the
+# ground as the last scan made it (probe strips-status in the report says whether by strips); c, 8 s later, nothing
+# else done (what moves of itself with the game held); b, the ground then scanned from scratch on the spot (what the
+# old way draws there and then); d, scanned from scratch once more. a against b must differ no more than a against c
+# and b against d do.
+# The view's shake (the game's distortion effects) must be off (screenEffectScale:0.0 in the run's options.txt), and
+# the haze has eased to its aim 15 s into the stillness: else they move between shots.
+#   bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=r25-trial-strips.txt -Ptremor_autotest_timeout=1500
+#     -Ptremor_autotest_world=r25t -Ptremor_autotest_fresh=true
+cmd tremor status on
+render 12
+fps 260
+hud off
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamerule naturalRegeneration true
+cmd gamerule doDaylightCycle false
+cmd time set noon
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd tremor depth quiet off
+cmd difficulty normal
+config client:render.quality HIGH
+probe strips-check-on
+log --- the wasteland, seed 3, the run past the sleeping hills, by strips, each checked
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot dodge
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+# Each still after 5 s of the run: from a scan from scratch just before (its time the game's own, which after a
+# frozen spell can stand a tick behind the one a scan took in it, and then the next is from scratch), the next by
+# strips.
+probe strips-rescan
+wait 100
+log --- still 1
+cmd tick freeze
+wait 20
+still on
+look -64 6
+wait 300
+probe strips-status
+screenshot strips-1-ahead-a
+look 116 2
+wait 60
+screenshot strips-1-back-a
+wait 160
+screenshot strips-1-back-c
+look -64 6
+wait 60
+screenshot strips-1-ahead-c
+probe strips-rescan
+wait 160
+probe strips-status
+screenshot strips-1-ahead-b
+look 116 2
+wait 60
+screenshot strips-1-back-b
+probe strips-rescan
+wait 160
+screenshot strips-1-back-d
+look -64 6
+wait 60
+screenshot strips-1-ahead-d
+still off
+wait 4
+cmd tick unfreeze
+wait 4
+probe strips-rescan
+wait 96
+log --- still 2
+cmd tick freeze
+wait 20
+still on
+look -64 6
+wait 300
+probe strips-status
+screenshot strips-2-ahead-a
+look 116 2
+wait 60
+screenshot strips-2-back-a
+wait 160
+screenshot strips-2-back-c
+look -64 6
+wait 60
+screenshot strips-2-ahead-c
+probe strips-rescan
+wait 160
+probe strips-status
+screenshot strips-2-ahead-b
+look 116 2
+wait 60
+screenshot strips-2-back-b
+probe strips-rescan
+wait 160
+screenshot strips-2-back-d
+look -64 6
+wait 60
+screenshot strips-2-ahead-d
+still off
+wait 4
+cmd tick unfreeze
+wait 4
+probe strips-rescan
+wait 96
+log --- still 3
+cmd tick freeze
+wait 20
+still on
+look -64 6
+wait 300
+probe strips-status
+screenshot strips-3-ahead-a
+look 116 2
+wait 60
+screenshot strips-3-back-a
+wait 160
+screenshot strips-3-back-c
+look -64 6
+wait 60
+screenshot strips-3-ahead-c
+probe strips-rescan
+wait 160
+probe strips-status
+screenshot strips-3-ahead-b
+look 116 2
+wait 60
+screenshot strips-3-back-b
+probe strips-rescan
+wait 160
+screenshot strips-3-back-d
+look -64 6
+wait 60
+screenshot strips-3-ahead-d
+still off
+wait 4
+cmd tick unfreeze
+# On to the oil or the wave (the stills let the player gain on it: the end may come before the wait does).
+wait 400
+cmd tremor wasteland leave
+cmd tremor depth autopilot off
+probe strips-check-off
+wait 100
+quit

@@ -130,13 +130,14 @@ public final class WebTexels {
         for (int e = 0; e < 4; e++) {
             int[] axis = e < 2 ? a : b, along = e < 2 ? b : a;
             int sign = e % 2 == 0 ? 1 : -1;
-            crease[e] = !cells.open(ax + sign * axis[0], ay + sign * axis[1], az + sign * axis[2]);
-            if (!crease[e]) {
-                continue;
-            }
             int other = 0;
             while (DX[other] != -sign * axis[0] || DY[other] != -sign * axis[1] || DZ[other] != -sign * axis[2]) {
                 other++;
+            }
+            // A wall there: the block beside full on its side toward the open cell (not a bamboo stalk, a carpet).
+            crease[e] = (cells.shape(ax + sign * axis[0], ay + sign * axis[1], az + sign * axis[2]) >> other & 1) != 0;
+            if (!crease[e]) {
+                continue;
             }
             int side = dir < other ? 1 : -1;
             double across = e % 2 == 0 ? 1 : 0;

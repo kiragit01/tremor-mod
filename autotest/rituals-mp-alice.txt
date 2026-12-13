@@ -1,0 +1,177 @@
+# Rituals and frenzies in parallel (proto/catches, 2026-12-11), Alice (the owner, 2026-12-10: «обряд может сделать
+# любой игрок параллельно чуть неподалеку даже»). Two real players on a dev server: tools/neo-server.sh
+# run-mp/catch-srv 25591 (its config/tremor-common.toml: spawn.baseChance 0, ambush.enabled false, awakening.lethal
+# false, trial.realDeath false, the hollow level's grace 120 s; written by an older build, it still says
+# hollow.maxEvents = 8: /tremor hollow status here must say max 100), then
+# tools/neo-mp.sh rituals-mp-alice.txt rituals-mp-bob.txt 127.0.0.1:25591 (see rituals-mp-bob.txt).
+# A. Near: both throw 8 shards into one spot, 4 blocks apart (within the 4 blocks a giving gathers in), then stand 28
+#    apart: each has a ritual of their own (not one of 16 for the last thrower), each multitude closes, each huge one
+#    takes its own player, each into a trial of their own (two runs, slots 0 and 1). She faces north.
+# B. Far: 260 blocks apart, both throw 8 at once: two rituals, two runs.
+# C. Two frenzies: one tremor 40 blocks north of both; she throws a shard, he one a second later: hers takes that
+#    tremor, his finds it hers and a new one rises for him; each is reached and taken into a hollow of their own.
+# Chat marks: each said only once the other side waits for it (or said twice). Frames a_####, f_####, c_####; the
+# server's tick times by /neoforge tps; the tick probe (if built in) in the server log.
+waitchunks
+waitfor 6000 MARK b-joined
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule sendCommandFeedback true
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor status on
+cmd tremor despawn all
+cmd tremor awaken stop @a
+cmd tremor ritual stop
+cmd tremor hollow status
+cmd effect clear @s
+cmd clear @s
+cmd gamemode creative
+cmd forceload add 1920 1920 2080 2080
+cmd forceload add 2170 1920 2330 2080
+cmd tp @s 2000.5 120 2000.5 0 30
+wait 100
+waitchunks
+cmd fill 1920 60 1920 2080 69 2080 minecraft:stone
+cmd fill 1920 70 1920 2080 70 2080 minecraft:grass_block
+cmd fill 1920 71 1920 2080 150 2080 minecraft:air
+cmd fill 2170 60 1920 2330 69 2080 minecraft:stone
+cmd fill 2170 70 1920 2330 70 2080 minecraft:grass_block
+cmd fill 2170 71 1920 2330 150 2080 minecraft:air
+cmd tremor lair clear
+cmd kill @e[type=!player]
+wait 40
+cmd say MARK a-arena
+
+log --- A. near: 8 shards each into one spot, 4 blocks apart
+cmd tp @s 1998.5 71 2000.5 -90 40
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd item replace entity @s weapon.mainhand with tremor:tremor_shard 8
+waitfor 2400 MARK b-placed
+wait 120
+cmd say MARK a-ready
+waitfor 2400 MARK b-ready
+wait 20
+cmd say MARK go
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+wait 6
+log --- A. now 28 blocks apart, she faces north
+cmd tp @s 1986.5 71 2000.5 180 8
+hud off
+every 5 a_
+waitfor 600 ritual: STILL
+cmd neoforge tps
+waitfor 600 ritual: RISING
+wait 100
+cmd neoforge tps
+waitfor 1200 ritual: GATHERING
+cmd neoforge tps
+waitfor 1200 ritual: TAKING
+cmd neoforge tps
+waitfor 1200 wasteland: CALM
+wait 40
+every 0 -
+hud on
+screenshot a10_her_wasteland
+cmd tremor wasteland status
+wait 600
+cmd tremor wasteland status
+screenshot a11_both_in
+cmd tremor wasteland leave
+wait 100
+cmd tremor despawn all
+cmd tremor lair clear
+cmd kill @e[type=item]
+cmd say MARK a-out
+
+log --- B. far: 260 blocks apart, 8 shards each at once
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tp @s 1990.5 71 2000.5 180 40
+cmd item replace entity @s weapon.mainhand with tremor:tremor_shard 8
+waitfor 2400 MARK b-placed2
+wait 120
+cmd say MARK a-ready2
+waitfor 2400 MARK b-ready2
+wait 20
+cmd say MARK go2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+every 20 f_
+waitfor 600 ritual: STILL
+cmd neoforge tps
+waitfor 600 ritual: RISING
+wait 100
+cmd neoforge tps
+waitfor 1200 ritual: GATHERING
+cmd neoforge tps
+waitfor 1200 ritual: TAKING
+cmd neoforge tps
+waitfor 1200 wasteland: CALM
+wait 40
+every 0 -
+screenshot a20_her_wasteland_far
+cmd tremor wasteland status
+wait 600
+cmd tremor wasteland status
+cmd tremor wasteland leave
+wait 100
+cmd tremor despawn all
+cmd tremor lair clear
+cmd kill @e[type=item]
+cmd say MARK a-out2
+
+log --- C. two frenzies: one tremor 40 blocks north of both; her shard first, his a second later
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tp @s 1994.5 71 2000.5 180 40
+cmd item replace entity @s weapon.mainhand with tremor:tremor_shard 1
+waitfor 2400 MARK b-placed3
+# No marks, or the hollows are the nightmare that kills whatever awakening.lethal says (run 1 lost both that way).
+cmd tremor marks Alice set 0
+cmd tremor marks Bob set 0
+cmd tremor spawn 2000 70 1960
+wait 120
+cmd tremor info
+cmd say MARK a-ready3
+waitfor 2400 MARK b-ready3
+wait 20
+cmd say MARK go3
+hold drop 2
+cmd tp @s 1994.5 71 2000.5 180 10
+hud off
+every 5 c_
+wait 300
+cmd execute in minecraft:overworld run tremor info
+wait 300
+every 0 -
+hud on
+screenshot a30_her_hollow
+cmd execute in minecraft:overworld run tremor info
+cmd tremor hollow status
+wait 200
+cmd tremor hollow status
+cmd tremor awaken stop @a
+wait 200
+cmd say MARK a-done
+wait 100
+quit

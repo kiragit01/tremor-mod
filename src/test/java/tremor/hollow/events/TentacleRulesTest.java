@@ -22,34 +22,38 @@ class TentacleRulesTest {
     }
 
     @Test
-    void tornInThreeStrikesAtOnePlaceWithABladeOrShearsAndEightWithAnythingElse() {
-        assertEquals(3, TentacleRules.strikes(true));
-        assertEquals(8, TentacleRules.strikes(false));
+    void tornByTheBlowsDamageAnIronSwordAtOneSwingAWoodenAtTwoAHandAtFive() {
+        assertEquals(1, TentacleRules.blows(6), "an iron sword, shears");
+        assertEquals(1, TentacleRules.blows(5), "a stone sword");
+        assertEquals(2, TentacleRules.blows(4), "a wooden or a golden sword");
+        assertEquals(1, TentacleRules.blows(9), "an iron axe");
+        assertEquals(5, TentacleRules.blows(1), "a bare hand");
+        assertEquals(3, TentacleRules.blows(tremor.core.lair.NestDrag.blow(6, 0, 0.44, false)), "a sword clicked at four a second");
     }
 
     @Test
     void strokesNearOnePlaceAddUpAndOneElsewhereOpensAWoundOfItsOwn() {
-        int[] w = TentacleRules.wound(new int[0], 0.3, true, 10, 2.5);
-        w = TentacleRules.wound(w, 0.35, true, 20, 2.5); // an eighth of a block off: the same wound
+        int[] w = TentacleRules.wound(new int[0], 0.3, 2, 10, 2.5); // a sword's blows, the swing not come back
+        w = TentacleRules.wound(w, 0.35, 2, 20, 2.5); // an eighth of a block off: the same wound
         assertEquals(3, w.length);
         assertEquals(20, w[2]);
         assertEquals(-1, TentacleRules.torn(w), 1e-9);
-        w = TentacleRules.wound(w, 0.8, true, 30, 2.5); // over a block off: its own
+        w = TentacleRules.wound(w, 0.8, 2, 30, 2.5); // over a block off: its own
         assertEquals(6, w.length);
-        w = TentacleRules.wound(w, 0.8, true, 40, 2.5);
-        assertEquals(-1, TentacleRules.torn(w), 1e-9, "two strokes at each of two places: not torn");
-        w = TentacleRules.wound(w, 0.31, true, 50, 2.5);
-        assertEquals(0.3, TentacleRules.torn(w), 1e-9, "the third stroke at the first place tears it there");
+        w = TentacleRules.wound(w, 0.8, 2, 40, 2.5);
+        assertEquals(-1, TentacleRules.torn(w), 1e-9, "two blows at each of two places: not torn");
+        w = TentacleRules.wound(w, 0.31, 2, 50, 2.5);
+        assertEquals(0.3, TentacleRules.torn(w), 1e-9, "the third blow at the first place tears it there");
         int[] hand = new int[0];
-        for (int k = 0; k < 7; k++) {
-            hand = TentacleRules.wound(hand, 0.5, false, k, 2.5);
+        for (int k = 0; k < 4; k++) {
+            hand = TentacleRules.wound(hand, 0.5, 1, k, 2.5);
         }
         assertEquals(-1, TentacleRules.torn(hand), 1e-9);
-        assertEquals(0.5, TentacleRules.torn(TentacleRules.wound(hand, 0.5, false, 8, 2.5)), 1e-9);
+        assertEquals(0.5, TentacleRules.torn(TentacleRules.wound(hand, 0.5, 1, 8, 2.5)), 1e-9);
         // No more than so many wounds: one more stroke deepens the nearest.
         int[] many = new int[0];
         for (int k = 0; k <= TentacleRules.WOUNDS; k++) {
-            many = TentacleRules.wound(many, k / (double) TentacleRules.WOUNDS, false, k, 20);
+            many = TentacleRules.wound(many, k / (double) TentacleRules.WOUNDS, 1, k, 20);
         }
         assertEquals(3 * TentacleRules.WOUNDS, many.length);
     }

@@ -52,7 +52,7 @@ import java.util.function.Predicate;
  * the players spread over that time, the first check {@code graceSeconds} after the player entered the level
  * ({@link CheckSchedule}). A check rolls only for a living player in survival or adventure mode, outside peaceful
  * difficulty (unless allowed), with no entity within {@code spawn.distanceBetween} (horizontally; the level may have several,
- * one for each part of the world where players are), fewer than {@code spawn.maxEntities} in the level, no Awakening
+ * one for each part of the world where players are), fewer than {@code spawn.tremorsAtOnce} in the level, no Awakening
  * running within the spacing ({@link AwakeningManager#runsNear}: it would take a new entity at once), and past the
  * pauses around the player ({@link #pauseLeft}): the cooldown after a natural one left within the spacing and the long
  * pause after an Awakening ended within it. With the
@@ -381,7 +381,7 @@ public final class NaturalSpawner {
         }
         int most = tremor.config.Difficulty.current().maxTremors(config.maxEntities.get());
         if (runtimes.size() >= most) {
-            return String.format(Locale.ROOT, "%d tremors in the dimension (at most %d: spawn.maxEntities %d and the "
+            return String.format(Locale.ROOT, "%d tremors in the dimension (at most %d: spawn.tremorsAtOnce %d and the "
                     + "difficulty)", runtimes.size(), most, config.maxEntities.get());
         }
         if (AwakeningManager.runsNear(level, player.getX(), player.getZ(), spacing)) {

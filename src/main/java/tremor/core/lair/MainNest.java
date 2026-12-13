@@ -44,8 +44,6 @@ public final class MainNest {
      * быстро».
      */
     public static final double OUT_SPEED = 0.15, OUT_ANGRY = 0.4, BACK_SPEED = 0.025;
-    /** Its heart struck while it stands ajar, its strands out hurry back this fast (blocks a tick: 4 a second). */
-    public static final double HURRY = 0.2;
 
     /** How fast the strand of a nest {@code anger} angry (0..1) creeps out (blocks a tick). */
     public static double outSpeed(double anger) {
@@ -59,15 +57,29 @@ public final class MainNest {
 
     /**
      * A sneaking player's steps and landings make no sound to the mod's hearing; a nest hears them only this near its
-     * middle (blocks), calm, and out to this far at its full anger. The owner, 2026-12-05, on the lead's «a calm nest
-     * does not hear a sneaking player beyond a couple of blocks, an angry one hears as now; then nobody runs past, but
-     * one can go quietly round the edge»: «делай так».
+     * middle (blocks), however angry: up against its petals or a block or so off them. The owner, 2026-12-08 (an angry
+     * one heard them out to 7): «гнездо не будет хватать когда чел близко к гнезду просто так без звука, только если он
+     * решил прям упереться вплотную или условно расстояние в блок».
      */
-    public static final double SNEAK_CALM = 2, SNEAK_ANGRY = 7;
+    public static final double SNEAK = 2.5;
 
-    /** How near its middle a nest {@code anger} angry (0..1) hears a sneaking player's step (blocks). */
-    public static double sneakHeard(double anger) {
-        return SNEAK_CALM + (SNEAK_ANGRY - SNEAK_CALM) * Math.max(0, Math.min(1, anger));
+    /**
+     * Whether a sneaking player's step {@code sneak} blocks from a nest's middle is heard at its breath {@code breath}
+     * ({@link NestBreath#breath}): only within {@link #SNEAK}, and only on the in-breath, its petals clenched and
+     * listening; on the out-breath it hears no sneaking step up against it. The owner took the lead's «На выдохе
+     * лепестки расходятся, видно сердце, и вплотную оно тебя не слышит» (2026-12-10: «ну окей давай на выдохе и оглушить»).
+     */
+    public static boolean heard(double sneak, double breath) {
+        return sneak <= SNEAK && breath < 0.5;
+    }
+
+    /** Its anger falls once it has been angered by nothing this long (ticks), by this much a tick (full to calm in some 33 s more). */
+    public static final int QUIET = 100;
+    public static final double CALMS = 0.0015;
+
+    /** How angry a nest angered to {@code anger} (0..1) at game time {@code at} is at {@code now}, fallen back since. */
+    public static double anger(double anger, long at, double now) {
+        return Math.max(0, anger - CALMS * Math.max(0, now - at - QUIET));
     }
     /** It is this long at most (blocks of way from the nest), and is sent on to so many sounds at most before it is back. */
     public static final double LONGEST = 20;
@@ -87,6 +99,43 @@ public final class MainNest {
         }
         int y = shape.floorNear(c.x, c.floorAt(c.x, c.z), c.z); // the way may have cut the floor a step lower there
         return new int[]{c.x, y == Integer.MIN_VALUE ? c.y : y, c.z};
+    }
+
+    /**
+     * Whether a main nest stands in cell {@code x, y, z} (the lair's): its own cell on the floor, where no block is put
+     * (the owner, 2026-12-13: «предметы чтобы нельзя было ставить на гнезда»). Its shut tulip reaches no more than a few
+     * texels past that cell ({@code tremor.client.lair.NestTulip#REACH}): a block goes right beside it.
+     */
+    public static boolean standsIn(LairShape shape, int x, int y, int z) {
+        for (int c = 0; c < shape.chambers.size(); c++) {
+            int[] at = shape.chambers.get(c).heart ? null : at(shape, c);
+            if (at != null && at[0] == x && at[1] == y && at[2] == z) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The floor this far across from a main nest's middle column (blocks: its petals open so far) is under it. */
+    public static final int UNDER = 2;
+
+    /**
+     * Whether the cell is of the floor under a main nest, which the world's side mends as the heart's cave's own
+     * ({@code tremor.lair.LairMend}; the owner, 2026-12-06: «под гнездом нельзя ломать блоки, там тоже должно быть
+     * восстановление»): not of the lair's air, the lair's air right over it, within {@link #UNDER} across of a nest's
+     * middle column and a step of the level it sits on (one block deep: the floor its tulip and strands lie on).
+     */
+    public static boolean under(LairShape shape, int x, int y, int z) {
+        if (shape.air(x, y, z) || !shape.air(x, y + 1, z)) {
+            return false;
+        }
+        for (int c = 0; c < shape.chambers.size(); c++) {
+            int[] at = shape.chambers.get(c).heart ? null : at(shape, c);
+            if (at != null && Math.abs(x - at[0]) <= UNDER && Math.abs(z - at[2]) <= UNDER && Math.abs(y + 1 - at[1]) <= 1) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The seed of the main nest of cave {@code cave} of the lair seeded {@code seed}: its look and its strands'. */

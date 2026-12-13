@@ -81,8 +81,12 @@ public final class LairConfig {
         bigMass = b.comment("A full-grown lair has a big tremor of this mass that keeps to its middle and does not",
                         "divide while it is there (4 is a huge one: its hill 5 blocks high and 11 across). 0 = none")
                 .translation(KEY + ".bigMass").defineInRange("bigMass", 4, 0, 9);
-        maxLairs = b.comment("How many lairs a world may hold at once, in all its dimensions")
-                .translation(KEY + ".maxLairs").defineInRange("maxLairs", 3, 0, 64);
+        // Named maxLairs (3, 0 to 64) before: a config file an older build wrote keeps a line of that name, which the
+        // game drops as unknown, so the 3 written there does not hold here (NeoForge clamps a value out of range to
+        // the range's end rather than to the default). The owner, 2026-12-11: «можно вообще убирать эти ограничения
+        // по стандарту либо увеличивать тоже 100+».
+        maxLairs = b.comment("How many lairs a world may hold at once, in all its dimensions (0: none)")
+                .translation(KEY + ".lairsAtOnce").defineInRange("lairsAtOnce", 100, 0, 1000);
         pastLimit = b.comment("What a death does once the world holds that many. NO_NEW: no new lair, that pool just",
                         "draws back into the ground. REPLACE_OLDEST: the oldest lair ends (its black draws back, its",
                         "tremors scatter, its crater stays) and the new one begins")

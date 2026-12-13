@@ -122,6 +122,8 @@ public final class WorldLairs {
         final List<MiniTremor> minis = new ArrayList<>();
         /** Where each sleeper lies as a knot of the web, by its place in the shape's list. */
         tremor.core.lair.Knot[] knots;
+        /** The knots' lumps as their clients lay them, by sleeper, worked out once a block is put near one ({@link #flesh}). */
+        final Map<Integer, tremor.client.lair.KnotMesh> crowns = new HashMap<>();
         /** When the heart beats next, and how fast (its stage), as the clients are told. */
         long nextBeat;
         int stage;
@@ -254,6 +256,7 @@ public final class WorldLairs {
 
     public static void register(IEventBus game) {
         game.addListener(WorldLairs::onServerTick);
+        game.addListener(WorldLairs::onFinalizeSpawn);
         // The whole tick, from the first thing in it to the last ({@code worldlair cost}): vanilla's own count of a
         // tick (tick query) ends before ServerTickEvent.Post, so it never sees the lairs.
         game.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGHEST, false, TickEvent.ServerTickEvent.class,
@@ -280,6 +283,7 @@ public final class WorldLairs {
         game.addListener(WorldLairs::onDrops);
         LairMend.register(game);
         MainNests.register(game);
+        game.addListener(WorldLairs::onPlace);
         // Lowest priority: a placing is the player's once everyone else let it be.
         game.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, false, BlockEvent.EntityPlaceEvent.class,
                 WorldLairs::onPlaced);
@@ -368,6 +372,66 @@ public final class WorldLairs {
                     if (at(lair, c[0], c[1], c[2]).equals(pos)) {
                         return true;
                     }
+                }
+            }
+        }
+        return false;
+    }
+
+    // ---- no blocks into the flesh ----
+
+    /**
+     * A player puts no block into the creature's flesh where its clients draw it standing up from the rock (the owner,
+     * 2026-12-13: «предметы чтобы нельзя было ставить на гнезда и вот там где щупальца, а то странно выглядит»): a block
+     * of a placing that would go there ({@link #flesh}) is refused, and the item stays with the player; right beside it
+     * goes. The vine is put down as ever (a carpet). The client holds back the same ({@code tremor.client.lair.FleshHold}).
+     */
+    private static void onPlace(BlockEvent.EntityPlaceEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof ServerPlayer player)
+                || LIVE.getOrDefault(level.dimension(), Map.of()).isEmpty()) {
+            return;
+        }
+        List<net.minecraftforge.common.util.BlockSnapshot> placed = event instanceof BlockEvent.EntityMultiPlaceEvent multi
+                ? multi.getReplacedBlockSnapshots() : List.of(event.getBlockSnapshot());
+        for (net.minecraftforge.common.util.BlockSnapshot snapshot : placed) {
+            if (!level.getBlockState(snapshot.getPos()).is(TremorBlocks.LAIR_VINE.get()) && flesh(level, snapshot.getPos())) {
+                event.setCanceled(true);
+                player.containerMenu.sendAllDataToRemote();
+                Tremor.LOGGER.info("World lair: {} put {} into the flesh at {} {} {}: refused", player.getGameProfile().getName(),
+                        event.getPlacedBlock().getBlock(), snapshot.getPos().getX(), snapshot.getPos().getY(), snapshot.getPos().getZ());
+                return;
+            }
+        }
+    }
+
+    /**
+     * Whether the creature's flesh stands in cell {@code pos} of a lair a player is near: a cave's main nest
+     * ({@link tremor.core.lair.MainNest#standsIn}), a tentacle of the grip on the heart or a root of it, a stone claw
+     * till it crumbles ({@link Grip#standsIn}), the knot of a sleeper lying there now (the cells its lumps stand in,
+     * {@code KnotMesh#cells}). The web, the oil and the vine lie flat on the rock: a block goes onto them as onto a carpet.
+     */
+    static boolean flesh(ServerLevel level, BlockPos pos) {
+        for (Live live : LIVE.getOrDefault(level.dimension(), Map.of()).values()) {
+            Lair lair = live.shape == null ? null : lair(level, live.id);
+            LairShape shape = live.shape;
+            int x = pos.getX() - (lair == null ? 0 : lair.x), y = pos.getY() - (lair == null ? 0 : lair.y);
+            int z = pos.getZ() - (lair == null ? 0 : lair.z);
+            if (lair == null || x < shape.min[0] || y < shape.min[1] || z < shape.min[2] || x > shape.max[0]
+                    || y > shape.max[1] || z > shape.max[2]) {
+                continue;
+            }
+            if (tremor.core.lair.MainNest.standsIn(shape, x, y, z)
+                    || Grip.standsIn(live.fingers, f -> (lair.crumbled >> f & 1) != 0, x, y, z)) {
+                return true;
+            }
+            List<SleeperEntity> all = new ArrayList<>(live.sleepers);
+            all.addAll(live.sentries.values());
+            for (SleeperEntity s : all) {
+                tremor.core.lair.Knot k = s.isRemoved() || s.mass() <= 0 || s.index < 0 ? null : live.knots[s.index];
+                if (k != null && Math.abs(x + 0.5 - k.mx) < 3 && Math.abs(y + 0.5 - k.my) < 3 && Math.abs(z + 0.5 - k.mz) < 3
+                        && live.crowns.computeIfAbsent(s.index, i -> tremor.client.lair.KnotMesh.build(shape, i, lair.seed))
+                        .cells().contains(LairShape.key(x, y, z))) {
+                    return true;
                 }
             }
         }
@@ -662,7 +726,7 @@ public final class WorldLairs {
             }
             return;
         }
-        BlockState now = seal(f.level, pos, was, shape(f.lair), f.lair.seed, c, f.zones[i], i >= f.seal);
+        BlockState now = seal(f.level, pos, was, shape(f.lair), f.lair.seed, c, f.zones[i], i >= f.seal, false);
         if (now != null) {
             f.level.setBlock(pos, now, FLAGS);
             f.carved++;
@@ -692,16 +756,18 @@ public final class WorldLairs {
      * the walls themselves, what would flow or fall in and the floor under its air are sealed with oiled stone, and the
      * rest is the ground as it was, black where the oil has soaked it. With {@link #blots} on, no oiled stone: what is
      * sealed is the ground's own rock, the soaked rock stays as it was, and the clients paint the oil over it. Never what
-     * the player made, nor a thing that holds things (not {@link #natural}). {@code LairStructure} carves by the same rule.
+     * the player made, nor a thing that holds things (not {@link #natural}). {@code LairStructure} carves by the same rule,
+     * {@code built} (at the world's generation, where nothing is a player's yet): what else the generation put there (a
+     * mineshaft's rails and fences, a structure's corridor) counts as the ground's, so its openings are shut too.
      */
     static BlockState seal(net.minecraft.world.level.LevelReader level, BlockPos pos, BlockState was, LairShape shape,
-                           long seed, int[] c, int zone, boolean wall) {
+                           long seed, int[] c, int zone, boolean wall, boolean built) {
         boolean wet = !was.getFluidState().isEmpty();
         boolean loose = !wet && !was.isCollisionShapeFullBlock(level, pos); // air, or a thing not a whole block
         boolean falling = was.getBlock() instanceof net.minecraft.world.level.block.FallingBlock;
         boolean under = c[1] < 0;
         BlockState oiled = TremorBlocks.OILED_STONE.get().defaultBlockState();
-        if (!wet && !was.isAir() && !natural(was) && !(loose && plant(was))) {
+        if (!built && !wet && !was.isAir() && !natural(was) && !(loose && plant(was))) {
             return null;
         }
         if (!wall) {
@@ -731,6 +797,9 @@ public final class WorldLairs {
      */
     static BlockState ground(net.minecraft.world.level.LevelReader level, BlockPos pos) {
         for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+            if (!level.hasChunkAt(pos.relative(d))) {
+                continue; // a chunk not loaded whole beside a lair's chunk shut as it loads (LairStructure.Piece#shut)
+            }
             BlockState there = level.getBlockState(pos.relative(d));
             if (there.is(BlockTags.BASE_STONE_OVERWORLD)) {
                 return there;
@@ -1276,7 +1345,11 @@ public final class WorldLairs {
                 }
             }
         }
-        MainNests.tellHearts(level, lair, live, now); // its main nests' hearts, for whoever came near since
+        if (live.told <= 0 || now % STAIN_EVERY == lair.id % STAIN_EVERY) {
+            // Its main nests' hearts, for whoever came near since: now and then, not with every tick's word of the closing's
+            // front (each changed heart is told by MainNests as it changes).
+            MainNests.tellHearts(level, lair, live, now);
+        }
     }
 
     /** No player near any more: its sleepers go (nobody sees), what it was doing is dropped. */
@@ -3515,6 +3588,28 @@ public final class WorldLairs {
         return false;
     }
 
+    /**
+     * No mob of the game's own comes to be in a lair ({@link #inLair}) by the world's spawning, a spawner or a zombie's
+     * call for help: the owner, 2026-12-08: «в логове пусть мобы не будут спавниться, это вообще пиздец когда уже обычные
+     * мобы мешают». The mod's own creatures and what a player summons, breeds or hatches come as ever. Main thread only:
+     * the spawns of a chunk being generated are let be.
+     */
+    private static void onFinalizeSpawn(net.minecraftforge.event.entity.living.MobSpawnEvent.FinalizeSpawn event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || event.getSpawnType() == null
+                || Tremor.MODID.equals(net.minecraft.world.entity.EntityType.getKey(event.getEntity().getType()).getNamespace())) {
+            return;
+        }
+        switch (event.getSpawnType()) {
+            case NATURAL, SPAWNER, STRUCTURE, PATROL, REINFORCEMENT, JOCKEY -> { // 1.20.1 has no trial spawner
+                if (inLair(level, event.getX(), event.getY(), event.getZ())) {
+                    event.setSpawnCancelled(true);
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
     /** How far round a raiding lair's box the other tremors yield (blocks across). */
     static final double RAID_CALM = 48;
 
@@ -3981,6 +4076,11 @@ public final class WorldLairs {
 
     // ---- what the rest of the mod asks ----
 
+    /** The mouths of the living lairs known round {@code x, z}, within about {@code reach} blocks ({@link FarBeat#living}). */
+    public static List<BlockPos> livingMouths(ServerLevel level, double x, double z, int reach) {
+        return FarBeat.living(level, x, z, reach).stream().map(FarBeat.Found::mouth).toList();
+    }
+
     /** Whether a tremor may rise by itself at {@code x, z}: not at a lair's mouth or heart, nor near one its raid cleansed. */
     public static boolean mayRise(ServerLevel level, double x, double z) {
         if (raiding(level, x, z)) {
@@ -4144,9 +4244,11 @@ public final class WorldLairs {
     private static int cost(CommandContext<CommandSourceStack> ctx) {
         int n = Math.max(1, ticksCounted);
         String text = String.format(Locale.ROOT, "Server ticks %d: whole %.2f ms mean, %.2f ms longest; the lairs' part "
-                + "%.2f ms mean, %.2f ms longest", ticksCounted, tickSum / 1e6 / n, tickMost / 1e6, lairSum / 1e6 / n,
-                lairMost / 1e6);
+                + "%.2f ms mean, %.2f ms longest; the home lairs' part %.3f ms mean, %.2f ms longest", ticksCounted,
+                tickSum / 1e6 / n, tickMost / 1e6, lairSum / 1e6 / n, lairMost / 1e6, Lairs.costSum / 1e6 / n,
+                Lairs.costMost / 1e6);
         tickSum = tickMost = lairSum = lairMost = 0;
+        Lairs.costSum = Lairs.costMost = 0;
         ticksCounted = 0;
         Tremor.LOGGER.info(text);
         ctx.getSource().sendSuccess(() -> Component.literal(text), false);

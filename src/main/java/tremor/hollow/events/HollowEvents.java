@@ -78,6 +78,8 @@ public final class HollowEvents {
                                         .getInteger(ctx, "back")))))));
         var face = net.minecraft.commands.Commands.literal("face").then(net.minecraft.commands.Commands.argument("n", n)
                 .then(net.minecraft.commands.Commands.argument("point", name).executes(ctx -> say(ctx, turn(ctx, 180)))
+                        // Test only (autotest/noplace-hollow.txt): the floor's top right under the point, where a use puts a block.
+                        .then(net.minecraft.commands.Commands.literal("floor").executes(ctx -> say(ctx, turn(ctx, -1))))
                         .then(net.minecraft.commands.Commands.argument("most",
                                         com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 180))
                                 .executes(ctx -> say(ctx, turn(ctx, com.mojang.brigadier.arguments.IntegerArgumentType
@@ -177,9 +179,9 @@ public final class HollowEvents {
                                         .executes(ctx -> say(ctx, glideTo(ctx)))))))
                 .then(net.minecraft.commands.Commands.literal("glide").then(net.minecraft.commands.Commands.argument("n", n)
                         .then(net.minecraft.commands.Commands.argument("from",
-                                        com.mojang.brigadier.arguments.IntegerArgumentType.integer(-40, 40))
+                                        com.mojang.brigadier.arguments.IntegerArgumentType.integer(-200, 200))
                                 .then(net.minecraft.commands.Commands.argument("to",
-                                                com.mojang.brigadier.arguments.IntegerArgumentType.integer(-40, 40))
+                                                com.mojang.brigadier.arguments.IntegerArgumentType.integer(-200, 200))
                                         .executes(ctx -> say(ctx, glide(ctx)))))));
     }
 
@@ -256,6 +258,14 @@ public final class HollowEvents {
         }
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         Vec3 at = (Vec3) aim[1], eye = player.getEyePosition();
+        if (most < 0) { // the floor under the point
+            BlockPos.MutableBlockPos down = BlockPos.containing(at).mutable();
+            for (int k = 0; k < 8 && player.level().getBlockState(down).getCollisionShape(player.level(), down).isEmpty(); k++) {
+                down.move(0, -1, 0);
+            }
+            at = new Vec3(at.x, down.getY() + 1.0, at.z);
+            most = 180;
+        }
         double dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
         float yaw = net.minecraft.util.Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-dx, dz)) - player.getYRot());
         float pitch = (float) Math.toDegrees(-Math.atan2(dy, Math.hypot(dx, dz))) - player.getXRot();
@@ -269,7 +279,8 @@ public final class HollowEvents {
      * {@code events glide <n> <from> <to>}: moves the player along the event's way from step {@code from} to step
      * {@code to} of it (counted from the step of its sense; negative: before it), at a walk's pace, a little each tick,
      * facing on along the way: a film's walk on a way that winds and steps, where a walk by the keys toward a point ran
-     * into the walls (runs 20261127-173745 and on). Test only.
+     * into the walls (runs 20261127-173745 and on); at its end the player is told "Glide done" (a script waits on it).
+     * Test only.
      */
     private static String glide(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
@@ -396,6 +407,7 @@ public final class HollowEvents {
                         player.getXRot());
                 if (left >= length && i + 2 == points.size()) {
                     GLIDES.remove(player.getUUID());
+                    player.sendSystemMessage(net.minecraft.network.chat.Component.literal("Glide done"));
                 }
                 return;
             }
@@ -472,6 +484,7 @@ public final class HollowEvents {
         return switch (kind) {
             case OVERGROWN -> Overgrown.lay(ways, w);
             case SEAM -> Seam.lay(ways, w);
+            case SEAM_ACROSS -> Seam.across(ways, w);
             case PLATE -> Trap.tied(ways, w);
             case THROAT -> Throat.lay(ways, w);
             case KNOT -> Knot.lay(ways, w);
@@ -490,7 +503,7 @@ public final class HollowEvents {
 
     /** The seconds the events laid add to the clock. */
     public double seconds() {
-        return placed.stream().mapToDouble(event -> event.kind.seconds).sum();
+        return placed.stream().mapToDouble(Placed::seconds).sum();
     }
 
     public void tick(ServerLevel level, ServerPlayer player, long now) {

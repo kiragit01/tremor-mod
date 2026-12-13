@@ -94,7 +94,9 @@ public final class SpotHints {
         /** The tunnels' air pockets, to one short of air in their first trial. */
         AIR(-1, -1, 16),
         /** The stairs up out of the cave after the tunnels, to one who has stood in the cave a while. */
-        STAIRS(-1, -1, 40);
+        STAIRS(-1, -1, 40),
+        /** The hole in the wall at the open water's end, to one who has been by the wall a while without going in. */
+        HOLE(-1, -1, 24);
 
         final int first, idle;
         final double reach;
@@ -139,10 +141,19 @@ public final class SpotHints {
         public String key = "";
         /** Its ring lit only while {@link #open} (the moment to strike), else dark, with no segment blinking. */
         public boolean timed, open;
+        /** A key held, not struck: a small mouse with its left button pressed by the tool, the ring lit and steady ({@link HintDraw#held}). */
+        public boolean mouse;
 
         private long fed = Long.MIN_VALUE, metAt = Long.MIN_VALUE, nearAt = Long.MIN_VALUE, movedAt = Long.MIN_VALUE;
         private double was = -1, struckAt = -1e9, shown, focus, tx = 1, ty, ax, ay, far;
-        private boolean showing, anchorOk, flipped;
+        /**
+         * Its hint round its spot: the way it wants to be from it, the way it is drawn now (radians, the screen's y
+         * down), going round toward that; which way round it last went to clear something ({@link #clear}), whether
+         * it had to; when the crosshair last rested on one of its points (game time).
+         */
+        private double want, angle, aimedAt = -1e9;
+        private int turn = 1;
+        private boolean showing, anchorOk, gave, placed;
         private double[] smooth, spotAt;
         private float[] sx = new float[0], sy = new float[0];
         private boolean[] ok = new boolean[0];
@@ -191,6 +202,17 @@ public final class SpotHints {
     private static final double SMOOTH = 2.5, FADE = 8;
     /** From the spot to the middle of the hint (GUI pixels): its ring's edge, the tail, a gap left over the spot. */
     static final int OFFSET = 22;
+    /** A hint moved more than this beside its spot in one frame (GUI pixels) jumped: logged, for the films' count. */
+    private static final double JUMP = 8;
+    /**
+     * A hint goes round its spot toward where it wants to be over about {@link #TURN} ticks, never faster than
+     * {@link #SPIN} radians a tick (half a turn in some 9 ticks): it glides, never jumps. To clear the crosshair, the
+     * hotbar or the screen's edge it goes round in steps of {@link #STEP}, at most {@link #STEPS} of them either way.
+     */
+    private static final double TURN = 2, SPIN = 0.35, STEP = Math.PI / 18;
+    private static final int STEPS = 18;
+    /** The crosshair slipped off a thing's points, its hint stays on the point it rested on this long (ticks). */
+    private static final double AIM_HOLD = 10;
 
     private static final Map<Key, Spot> SPOTS = new HashMap<>();
     private static final Matrix4f VIEW = new Matrix4f();
@@ -337,7 +359,7 @@ public final class SpotHints {
                 s.sx[i] = P.x;
                 s.sy[i] = P.y;
             }
-            place(s, follow, player.getBlockReach(), w, h);
+            place(s, follow, player.getBlockReach(), w, h, now, dt);
             boolean inView = s.anchorOk && s.ax > -8 && s.ax < w + 8 && s.ay > -8 && s.ay < h + 8;
             s.shown = clamp(s.shown + (s.showing && inView ? dt : -dt) / FADE);
             if (s.showing && inView) {
@@ -355,6 +377,11 @@ public final class SpotHints {
         for (Spot s : SPOTS.values()) {
             s.focus = clamp(s.focus + (s == focus ? dt : -dt) / FADE);
             double a = ease(s.shown) * ease(s.focus);
+            if (s.mouse && a > 0.01 && s.px != Integer.MIN_VALUE) {
+                HintDraw.held(g, s.px + s.dx, s.py + s.dy, s.px, s.py, s.tool, a);
+                drawn = true;
+                continue;
+            }
             if (a > 0.01 && s.px != Integer.MIN_VALUE) {
                 HintDraw.hint(g, s.px + s.dx, s.py + s.dy, s.px, s.py, s.icon, s.tool, s.items, Math.max(1, s.strikes),
                         s.timed ? s.open || s.done >= 1 ? 1 : 0 : Math.min(1, s.done), now,
@@ -376,11 +403,14 @@ public final class SpotHints {
     }
 
     /**
-     * Where the hint of {@code s} sits: its spot (the point the crosshair rests on, else its anchor), smoothed, in whole
-     * pixels; and the hint beside it, across the thing's way on the screen (above a single point), on the side with
-     * room, kept there till the other has much more.
+     * Where the hint of {@code s} sits: its spot (the point the crosshair rests on, kept {@link #AIM_HOLD} ticks after it
+     * slips off, else its anchor), smoothed, in whole pixels; and the hint beside it, across the thing's way on the screen
+     * (above a single point), on the side with room, kept there till the other has much more. It never jumps: it goes
+     * round its spot to where it wants to be ({@link #SPIN}), and where that would cover the crosshair, the hotbar or the
+     * screen's edge, the least way round to a clear place ({@link #clear}). The owner, 2026-12-06: «подсказки иногда
+     * может теребить в разные стороны типа иногда справа иногда слева ... просто местами прям жестко теребит подсказку».
      */
-    private static void place(Spot s, double follow, double reach, int w, int h) {
+    private static void place(Spot s, double follow, double reach, int w, int h, double now, double dt) {
         int n = s.count(), target = Math.min(s.anchor, n - 1);
         if (s.aim != null) {
             int near = -1;
@@ -392,8 +422,13 @@ public final class SpotHints {
                     near = i;
                 }
             }
-            s.aimed = near;
-            target = near >= 0 ? near : target;
+            if (near >= 0) {
+                s.aimed = near;
+                s.aimedAt = now;
+            } else if (now - s.aimedAt > AIM_HOLD || s.aimed >= n) {
+                s.aimed = -1; // grazed off a moment, it stays: a swaying thing under the crosshair does not toss it about
+            }
+            target = s.aimed >= 0 ? s.aimed : target;
         }
         double x = s.smooth[3 * target], y = s.smooth[3 * target + 1], z = s.smooth[3 * target + 2];
         if (s.spotAt == null) {
@@ -431,34 +466,72 @@ public final class SpotHints {
                 way = true;
             }
         }
-        // Across its way, the side up and toward the screen's middle; above a single point (below at the screen's top).
+        // Across its way, the side up and toward the screen's middle; above a single point (below at the screen's top);
+        // a thing seen end on a moment (no way on the screen): where it wanted to be.
         double ux, uy;
         if (way) {
             double ox = -s.ty, oy = s.tx; // one side across; the other is its negative
             double toward = (w / 2.0 - s.px) * ox + (h / 2.0 - s.py) * oy;
-            double score = -oy * 40 + toward * 0.3, kept = s.dx * ox + s.dy * oy;
+            double score = -oy * 40 + toward * 0.3, kept = Math.cos(s.want) * ox + Math.sin(s.want) * oy;
             boolean side = kept >= 0 ? score > -30 : score > 30; // keep the side it is on till the other is much better
             ux = side ? ox : -ox;
             uy = side ? oy : -oy;
+        } else if (s.placed && n > 1) {
+            ux = Math.cos(s.want);
+            uy = Math.sin(s.want);
         } else {
             ux = 0;
             uy = s.py < OFFSET + 18 ? 1 : -1;
         }
-        int nx = (int) Math.round(ux * OFFSET), ny = (int) Math.round(uy * OFFSET);
-        // On the screen, clear of the hotbar and its bars, and off the crosshair; else the other side, kept there
-        // till this one is well clear.
-        if (s.flipped ? covers(s.px + nx, s.py + ny, w, h, 4) : covers(s.px + nx, s.py + ny, w, h, 0)
-                && !covers(s.px - nx, s.py - ny, w, h, 0)) {
-            nx = -nx;
-            ny = -ny;
-            s.flipped = true;
-        } else {
-            s.flipped = false;
+        s.want = Math.atan2(uy, ux);
+        double to = clear(s, s.want, w, h);
+        if (first || !s.placed) {
+            s.angle = to;
+            s.placed = true;
+        } else { // round its spot toward there, eased and no faster than SPIN
+            double d = Math.IEEEremainder(to - s.angle, 2 * Math.PI) * (1 - Math.exp(-dt / TURN));
+            s.angle += Math.max(-SPIN * dt, Math.min(SPIN * dt, d));
         }
+        int nx = (int) Math.round(Math.cos(s.angle) * OFFSET), ny = (int) Math.round(Math.sin(s.angle) * OFFSET);
         if (first || Math.abs(nx - s.dx) + Math.abs(ny - s.dy) > 1) {
+            if (!first && Math.hypot(nx - s.dx, ny - s.dy) > JUMP) {
+                Tremor.LOGGER.info("Spot hints: {} hint jumped from {} {} to {} {} beside its spot", s.thing.name()
+                        .toLowerCase(Locale.ROOT), s.dx, s.dy, nx, ny);
+            }
             s.dx = nx;
             s.dy = ny;
         }
+    }
+
+    /**
+     * The way round its spot (radians, the screen's y down) nearest {@code want} where the hint of {@code s} covers
+     * nothing ({@link #covers}): {@code want} itself if it is clear (by a margin once it had to give way, so it does not
+     * go back and forth on the edge); else the first clear one going round in steps of {@link #STEP}, the way it went
+     * round last unless the other way is much nearer; {@code want} if none is.
+     */
+    private static double clear(Spot s, double want, int w, int h) {
+        if (!covers(s, want, w, h, s.gave ? 4 : 0)) {
+            s.gave = false;
+            return want;
+        }
+        int kept = 0, other = 0;
+        for (int k = 1; k <= STEPS && (kept == 0 || other == 0); k++) {
+            kept = kept == 0 && !covers(s, want + s.turn * k * STEP, w, h, 0) ? k : kept;
+            other = other == 0 && !covers(s, want - s.turn * k * STEP, w, h, 0) ? k : other;
+        }
+        if (kept == 0 && other == 0) {
+            return want;
+        }
+        if (kept == 0 || other != 0 && other + 3 < kept) {
+            s.turn = -s.turn;
+            kept = other;
+        }
+        s.gave = true;
+        return want + s.turn * kept * STEP;
+    }
+
+    private static boolean covers(Spot s, double a, int w, int h, int margin) {
+        return covers(s.px + (int) Math.round(Math.cos(a) * OFFSET), s.py + (int) Math.round(Math.sin(a) * OFFSET), w, h, margin);
     }
 
     /** Whether a hint with its middle at {@code x, y} would cover the crosshair or the hotbar, or leave the screen. */
@@ -566,6 +639,11 @@ public final class SpotHints {
     }
 
     // ---- small things ----
+
+    /** The name of {@code mapping}'s key as keyboards print it, in any language ({@link HintRules#keyName}). */
+    public static String keyName(net.minecraft.client.KeyMapping mapping) {
+        return HintRules.keyName(mapping.getKey().getName(), mapping.getTranslatedKeyMessage().getString());
+    }
 
     /**
      * The fitting thing {@code fits} nearest the hand: held, else the hotbar's nearest the slot held, else anywhere

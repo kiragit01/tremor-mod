@@ -5,8 +5,11 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import tremor.hollow.cut.Membrane;
 import tremor.hollow.cut.Membranes;
 import tremor.hollow.parts.HollowParts;
 
@@ -25,9 +28,16 @@ final class Seam extends Placed {
     static final int SAVES = 8, MOST_ROCK = 8, LEAST_ROCK = 1;
 
     private int membrane = -1;
+    /** The seconds it gives, if its own ({@link SeamRules#seconds}: across the way, by its width); else its kind's. */
+    private double seconds = -1;
 
-    private Seam() {
-        super(EventKind.SEAM);
+    private Seam(EventKind kind) {
+        super(kind);
+    }
+
+    @Override
+    double seconds() {
+        return seconds >= 0 ? seconds : super.seconds();
     }
 
     static Seam lay(Ways ways, int w) {
@@ -55,7 +65,7 @@ final class Seam extends Placed {
                     // In the mouth of the short way, level with the long one, seen from it.
                     BlockPos mouth = tunnel.get(0);
                     Direction through = Ways.step(a, mouth);
-                    Seam event = new Seam();
+                    Seam event = new Seam(EventKind.SEAM);
                     event.membrane = Membranes.lay(level, mouth, through, ways.seed ^ mouth.asLong());
                     if (event.membrane < 0) {
                         continue; // cannot be: the cells were just opened
@@ -85,6 +95,119 @@ final class Seam extends Placed {
         ways.miss("no short way");
         return null;
     }
+
+    /**
+     * Event 7b, the seam across the way itself ({@link SeamRules}): where the way runs straight through a tunnel no
+     * wider than {@value SeamRules#MOST_WIDE} and no higher than {@value SeamRules#MOST_HIGH}, walkable past it, a
+     * membrane of flesh fills the tunnel's section and shuts the way the player must go. Anything tears it (a fist in 7,
+     * 13 or 20 blows by its width); the time a fist takes is laid into the clock. Seen coming: the longest straight
+     * stretch first ({@link Ways#candidates}).
+     */
+    static Seam across(Ways ways, int w) {
+        List<BlockPos> path = ways.path(w);
+        ServerLevel level = ways.level;
+        List<int[]> cells = path.stream().map(p -> new int[]{p.getX(), p.getY(), p.getZ()}).toList();
+        Membrane.Free free = (x, y, z) -> Membranes.free(level, new BlockPos(x, y, z));
+        for (int i : ways.candidates(w, 1, SeamRules.PAST, 0x5EA7)) {
+            Direction heading = Ways.straight(path, i);
+            if (heading == null) {
+                ways.miss("not straight");
+                continue;
+            }
+            BlockPos at = path.get(i);
+            List<int[]> section = Membranes.section(level, at, heading);
+            if (section == null) {
+                ways.miss("no tunnel across");
+                continue;
+            }
+            boolean alongX = heading.getAxis() == Direction.Axis.Z;
+            int[] size = SeamRules.size(section, alongX);
+            if (!SeamRules.fits(size)) {
+                ways.miss("too wide or high across");
+                continue;
+            }
+            if (!SeamRules.passable(cells, i - 1, i + SeamRules.PAST, free)) {
+                ways.miss("not walkable past it");
+                continue;
+            }
+            // All of it within the crosshair's clear reach from the step before it, where it is cut from: a way stepping
+            // down into a wider tunnel hid its far half behind the rock, and a fist's cut stopped there (runs
+            // 20261206-201550, 20261207-102647); a plant in it took the blows.
+            if (!struck(level, path.get(i - 1), section, alongX)) {
+                ways.miss("not all in reach");
+                continue;
+            }
+            Seam event = new Seam(EventKind.SEAM_ACROSS);
+            event.membrane = Membranes.lay(level, at, heading, ways.seed ^ at.asLong());
+            if (event.membrane < 0) {
+                continue; // cannot be: its section was just found
+            }
+            event.seconds = SeamRules.seconds(size[0]);
+            // The rock round it is held: no moving wall takes the frame its flesh is grown into.
+            Direction aside = heading.getClockWise();
+            for (int[] c : section) {
+                BlockPos cell = new BlockPos(c[0], c[1], c[2]);
+                for (Direction side : new Direction[]{aside, aside.getOpposite(), Direction.UP, Direction.DOWN}) {
+                    event.held.add(cell.relative(side).asLong());
+                }
+            }
+            // Its points: its middle, and along its row at chest height its two edges and its middle (a film's blows).
+            int minA = Integer.MAX_VALUE, maxA = Integer.MIN_VALUE;
+            double sx = 0, sy = 0, sz = 0;
+            for (int[] c : section) {
+                sx += c[0] + 0.5;
+                sy += c[1] + 0.5;
+                sz += c[2] + 0.5;
+                if (c[1] == at.getY() + 1) {
+                    minA = Math.min(minA, alongX ? c[0] : c[2]);
+                    maxA = Math.max(maxA, alongX ? c[0] : c[2]);
+                }
+            }
+            event.path = path;
+            event.senseStep = event.answerStep = i;
+            event.sense = event.answer = new Vec3(sx / section.size(), sy / section.size(), sz / section.size());
+            double plane = alongX ? at.getZ() + 0.5 : at.getX() + 0.5, y = at.getY() + 1.1, wide = maxA + 1 - minA;
+            double[] along = {minA + 0.25, minA + 0.55 * wide, maxA + 1 - 0.3};
+            String[] names = {"left", "mid", "right"};
+            for (int k = 0; k < names.length; k++) {
+                event.points.put(names[k], alongX ? new Vec3(along[k], y, plane) : new Vec3(plane, y, along[k]));
+            }
+            event.points.put("through", Vec3.atBottomCenterOf(path.get(i + 1)).add(0, 0.6, 0));
+            event.where = String.format(java.util.Locale.ROOT, "across the way at %s (step %d of %d), %d wide and %d high, "
+                    + "%.1f s", text(at), i, path.size(), size[0], size[1], event.seconds);
+            ways.take(w, i - 1, i + 1);
+            return event;
+        }
+        ways.miss("no tunnel to shut");
+        return null;
+    }
+
+    /**
+     * Whether a player standing in {@code stand} can strike every part of a membrane over {@code section} (across a way
+     * along z, {@code alongX}, or x): each cell empty air, and a clear line of the crosshair (the blocks' outlines, as
+     * the game's own) from the eyes to near each corner of each cell in its plane, within a stroke's reach.
+     */
+    private static boolean struck(ServerLevel level, BlockPos stand, List<int[]> section, boolean alongX) {
+        Vec3 eye = Vec3.atBottomCenterOf(stand).add(0, Ways.EYE, 0);
+        for (int[] c : section) {
+            if (!level.getBlockState(new BlockPos(c[0], c[1], c[2])).isAir()) {
+                return false;
+            }
+            for (double u : new double[]{0.2, 0.8}) {
+                for (double v : new double[]{0.2, 0.8}) {
+                    Vec3 at = alongX ? new Vec3(c[0] + u, c[1] + v, c[2] + 0.5) : new Vec3(c[0] + 0.5, c[1] + v, c[2] + u);
+                    if (eye.distanceToSqr(at) > STROKE * STROKE || level.clip(new ClipContext(eye, at, ClipContext.Block.OUTLINE,
+                            ClipContext.Fluid.NONE, (net.minecraft.world.entity.Entity) null)).getType() != HitResult.Type.MISS) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    /** A player's stroke reaches this far (blocks): the game's own block reach. */
+    private static final double STROKE = 4.5;
 
     /**
      * The cells from {@code a} to {@code b} (neither among them) along x and then z, or z and then x: the first level

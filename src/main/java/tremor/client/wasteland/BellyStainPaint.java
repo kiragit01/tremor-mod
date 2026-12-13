@@ -27,7 +27,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import tremor.Tremor;
 import tremor.core.shape.SwallowBlots;
 import tremor.client.render.DeformationRenderer;
-import tremor.core.shape.StainRun;
 import tremor.core.shape.SwallowStain;
 import tremor.network.TremorBellyStainPayload;
 
@@ -57,14 +56,9 @@ public final class BellyStainPaint {
     private static final double PLANT_PULL = 0.01;
     /** A plant's dark copy comes in as the eye rises this far over the top of its block (blocks). */
     private static final double EYE_CLEAR = 0.5;
-    /** Whether a lifted stained top runs off down the sides it bares ({@link StainRun}); a dev switch (probe runoff-off). */
-    public static boolean runOff = true;
-    /** Whether the stain rides the copies that lift its ground; a dev switch (probe ride-off: the old look, for stills). */
-    public static boolean ride = true;
-
-    /** The copy the block at (x, y, z) rides in this frame ({@link DeformationRenderer#copy}), or null. */
+    /** The copy the block at (x, y, z) rides in this frame ({@link tremor.client.render.OilRide#copy}), or null. */
     private static DeformationRenderer.Copy copyOf(int x, int y, int z) {
-        return ride ? DeformationRenderer.copy(x, y, z) : null;
+        return tremor.client.render.OilRide.copy(x, y, z);
     }
 
     /**
@@ -93,7 +87,7 @@ public final class BellyStainPaint {
     private static final int AT_ONCE = 16;
 
     private static final Map<Integer, Stain> STAINS = new HashMap<>();
-    private static final int[] rows = new int[16], rects = new int[4 * 256], topRows = new int[16];
+    private static final int[] rows = new int[16], rects = new int[4 * 256];
     private static final float[] shade = new float[6];
 
     private BellyStainPaint() {
@@ -238,14 +232,6 @@ public final class BellyStainPaint {
                         sprite, pos, Double.NaN, missing);
                 if (covered > 0) {
                     DeformationRenderer.Copy copy = copyOf(x, y, z);
-                    if (runOff && copy != null && copy.axis() == Direction.UP && top - y > 1 - 1e-6) {
-                        // The top lifted: the oil runs off it down the sides it bares, a few texels, ragged.
-                        for (Direction d : Direction.Plane.HORIZONTAL) {
-                            if (StainRun.side(topRows, 0, d.ordinal(), x, y, z, copy.h(), rows, 0) > 0) {
-                                emit(out, m, level, x, y, z, d, 1, cam, sprite, pos, copy);
-                            }
-                        }
-                    }
                     for (int up = 1; up <= 2; up++) {
                         plant(buffers, m, level, pos.set(x, y + up, z), cam, covered / 256.0, copy);
                     }
@@ -327,7 +313,6 @@ public final class BellyStainPaint {
                 }
             }
         }
-        System.arraycopy(rows, 0, topRows, 0, 16); // the ink as it is, for the run-off: emit clears the rows
         emit(out, m, level, x, y, z, d, height, cam, sprite, pos, copyOf(x, y, z));
         return inked;
     }
@@ -335,7 +320,8 @@ public final class BellyStainPaint {
     /**
      * Draws {@link #rows} on face {@code d} of voxel (x, y, z) (the top lowered to {@code height}) where the block is
      * seen: on its copy if the ground lifts it ({@code copy}; null: on the block), moved and grown as the copy is, so
-     * its texels lie on the copy's face as they lay on the block's.
+     * its texels lie on the copy's face as they lay on the block's, with the runs down the sides the copy bares
+     * ({@link tremor.client.render.OilRide#runs}; not from a top lowered to a layer).
      */
     private static void emit(VertexConsumer out, Matrix4f m, ClientLevel level, int x, int y, int z, Direction d,
                              double height, Vec3 cam, TextureAtlasSprite sprite, BlockPos.MutableBlockPos pos,
@@ -358,6 +344,10 @@ public final class BellyStainPaint {
         int g = Math.min(255, Math.round(255 * shade[f]));
         int colour = 0xFF000000 | g << 16 | g << 8 | g;
         float nx = d.getStepX(), ny = d.getStepY(), nz = d.getStepZ();
+        if (copy != null && (d != Direction.UP || height > 1 - 1e-6)) {
+            tremor.client.render.OilRide.runs(out, m, rows, 0, x, y, z, f, copy, x - cam.x, y - cam.y, z - cam.z, lift,
+                    255, sprite, light);
+        }
         int count = SwallowBlots.rects(rows, 0, rects);
         for (int k = 0; k < count; k++) {
             int u0 = rects[4 * k], r0 = rects[4 * k + 1], u1 = rects[4 * k + 2], r1 = rects[4 * k + 3];
@@ -473,7 +463,7 @@ public final class BellyStainPaint {
      * below: the top of a block that has a shape (a layer, the oil's bed, a full block) with none over it, or NaN. The
      * nearest, not the highest: in a tunnel the floor the stain spreads on, not the ground over its roof.
      */
-    private static double surface(ClientLevel level, int x, int y, int z, double near, BlockPos.MutableBlockPos pos) {
+    public static double surface(ClientLevel level, int x, int y, int z, double near, BlockPos.MutableBlockPos pos) {
         double best = Double.NaN;
         boolean open = Double.isNaN(top(level, x, y + UP + 1, z, pos));
         for (int at = y + UP; at >= y - DOWN; at--) {

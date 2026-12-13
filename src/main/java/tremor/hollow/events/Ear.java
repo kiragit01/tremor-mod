@@ -36,6 +36,8 @@ public final class Ear {
     /** Its feelers cut ({@link FeelerRules}), and till when the cut is no noise to it (game time). */
     private int feelers;
     private long cutQuietUntil = Long.MIN_VALUE;
+    /** When a blow at its feelers last counted (game time). */
+    private long struckAt = Long.MIN_VALUE / 2;
     /** The cut is no noise to the ear cut (ticks): a noise this soon after a blow at its feelers is not heard. */
     static final int CUT_QUIET = 10;
 
@@ -91,15 +93,21 @@ public final class Ear {
     }
 
     /**
-     * A blow at its feelers by {@code player}: shears snip one off, a sword or an axe cuts one a stage further
-     * ({@link FeelerRules}); what struck wears as vanilla's does. Not a noise to it. Whether a feeler was struck.
+     * A blow at its feelers by {@code player}: shears snip one off, any other blow cuts one by its damage
+     * ({@link FeelerRules}, {@link tremor.item.Blows#struck}; blows {@link tremor.core.lair.NestDrag#GAP} ticks apart at the
+     * closest); what struck wears as vanilla's does. Not a noise to it. Whether a feeler was struck.
      */
     boolean cut(ServerLevel level, net.minecraft.server.level.ServerPlayer player, boolean shears, long now) {
         int f = FeelerRules.pick(feelers, Math.atan2(player.getZ() - (block.getZ() + 0.5), player.getX() - (block.getX() + 0.5)));
-        if (f < 0 || !alive(level)) {
+        if (f < 0 || !alive(level) || !shears && now - struckAt < tremor.core.lair.NestDrag.GAP) {
             return false;
         }
-        feelers = FeelerRules.cut(feelers, f, shears);
+        double damage = 0;
+        if (!shears) {
+            struckAt = now;
+            damage = tremor.item.Blows.struck(player, FeelerRules.LIFE, FeelerRules.HAND, FeelerRules.SHEARS); // before the wear
+        }
+        feelers = shears ? FeelerRules.snip(feelers, f) : FeelerRules.strike(feelers, f, damage);
         cord.feelers(feelers);
         cutQuietUntil = now + CUT_QUIET;
         boolean off = FeelerRules.stage(feelers, f) == FeelerRules.OFF;
@@ -110,9 +118,11 @@ public final class Ear {
         } else {
             tremor.item.ToolWear.strike(player);
         }
-        tremor.Tremor.LOGGER.info("Hollow events: the ear at {}: feeler {} {} by {}{}", Placed.text(block), f,
+        tremor.Tremor.LOGGER.info("Hollow events: the ear at {}: feeler {} {} ({} of {}) by {}{}", Placed.text(block), f,
                 off ? "cut off" : FeelerRules.stage(feelers, f) == FeelerRules.NOTCHED ? "notched" : "hanging by a thread",
-                shears ? "shears" : "a blade", FeelerRules.deaf(feelers) ? ": none left, it is deaf" : "");
+                FeelerRules.hits(feelers, f), tremor.core.lair.NestDrag.THROUGH,
+                shears ? "shears" : String.format(java.util.Locale.ROOT, "a blow of %.1f damage", damage),
+                FeelerRules.deaf(feelers) ? ": none left, it is deaf" : "");
         return true;
     }
 
@@ -121,16 +131,14 @@ public final class Ear {
         return HollowEvents.earAt(player, pos);
     }
 
-    /** A sword or an axe struck at an ear's block: a feeler of it cut a stage (breaking it goes on as ever). */
+    /** A blow at an ear's block, whatever is in hand: a feeler of it cut by its damage (breaking it goes on as ever). */
     public static void onLeftClickBlock(net.minecraftforge.event.entity.player.PlayerInteractEvent.LeftClickBlock event) {
         if (event.getAction() != net.minecraftforge.event.entity.player.PlayerInteractEvent.LeftClickBlock.Action.START
                 || !(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)
                 || !(event.getLevel() instanceof ServerLevel level) || !level.getBlockState(event.getPos()).is(EAR.get())) {
             return;
         }
-        net.minecraft.world.item.Item item = player.getMainHandItem().getItem();
-        Ear ear = item instanceof net.minecraft.world.item.SwordItem || item instanceof net.minecraft.world.item.AxeItem
-                ? at(player, event.getPos()) : null;
+        Ear ear = at(player, event.getPos());
         if (ear != null) {
             ear.cut(level, player, false, level.getGameTime());
         }

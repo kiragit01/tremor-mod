@@ -37,6 +37,7 @@ import tremor.core.VoxelView;
 import tremor.core.behavior.Stage;
 import tremor.core.graph.Graph;
 import tremor.core.graph.SurfaceGraph;
+import tremor.core.behavior.Growth;
 import tremor.core.hearing.Hearing;
 import tremor.core.hearing.HearingParams;
 import tremor.core.math.Vec3;
@@ -115,9 +116,10 @@ public final class StalactiteCrawlers {
     static final double NODE_RADIUS = 2;
     static final double SUNK = 0.05;
     static final double TICK_SECONDS = 0.05;
-    /** Every attempt of a crawler one more stalactite falls (the user: the third time three), at most this many... */
-    static final int MAX_AT_ONCE = 5;
-    /** ...within this far of the first (blocks). */
+    /**
+     * Every attempt of a crawler one more stalactite falls (the user: the third time three), up to five, more by the
+     * growth of the player it heard ({@link Growth#crawlerDrop}), the others within this far of the first (blocks).
+     */
     static final int EXTRA_RADIUS = 3;
     /** A stalactite knocks what it strikes away this hard (as a knockback's strength). */
     static final double KNOCK = 1.2;
@@ -131,7 +133,7 @@ public final class StalactiteCrawlers {
     private enum State { HANG, CREEP, CRACKLE, RECOVER, SINK }
 
     /** A stalactite falling: its pieces from the top down; the last one is the tip, which strikes. */
-    private record Stalactite(List<FallingBlockEntity> pieces, double fromY) {
+    private record Stalactite(List<FallingBlockEntity> pieces, double fromY, int grown) {
         FallingBlockEntity tip() {
             return pieces.get(pieces.size() - 1);
         }
@@ -142,7 +144,7 @@ public final class StalactiteCrawlers {
      * (the clients' bump {@code phantom}) grows down from the ceiling over it to that length: it is drawn out of the
      * ceiling, not out of nothing (the user).
      */
-    private record Due(BlockPos at, int length, long when, long growFrom, int phantom) {
+    private record Due(BlockPos at, int length, long when, long growFrom, int phantom, int grown) {
     }
 
     /** The columns grow this long before their stalactite comes off (ticks): about a second... */
@@ -233,7 +235,7 @@ public final class StalactiteCrawlers {
         if (creatures == null) {
             return false;
         }
-        double range = TremorConfig.COMMON.stalactites.hearingRange.get();
+        double range = Growth.crawlerRangeMost(TremorConfig.COMMON.stalactites.hearingRange.get());
         for (Creature c : creatures) {
             Vec3 p = c.crawler.position();
             if (pos.distanceToSqr(p.x(), p.y(), p.z()) <= range * range) {
@@ -246,16 +248,18 @@ public final class StalactiteCrawlers {
     /**
      * A vibration in {@code level}: each crawler within its hearing range hears it over the live level as a tremor
      * would ({@link Hearing#perceived}), {@code hearingFactor} times better; the loudest it heard since its last tick
-     * is what it goes for. Mobs it lets be.
+     * is what it goes for. Mobs it lets be. A {@code player}'s sound reaches as far as their growth level lets it
+     * ({@link Growth#crawlerRange}), and what it drops for it is grown by that level too; anything else's, level 0.
      */
-    public static void vibration(ServerLevel level, Vibration vibration) {
+    public static void vibration(ServerLevel level, Vibration vibration, ServerPlayer player) {
         List<Creature> creatures = CRAWLERS.get(level);
         if (creatures == null || creatures.isEmpty() || vibration.mob()) {
             return;
         }
         TremorConfig.Stalactites config = TremorConfig.COMMON.stalactites;
         HearingParams params = TremorConfig.COMMON.hearingParams();
-        double range = config.hearingRange.get();
+        int grown = player == null ? 0 : GrowthLevels.of(player);
+        double range = Growth.crawlerRange(config.hearingRange.get(), grown);
         LevelVoxelView view = null;
         for (Creature c : creatures) {
             Vec3 at = c.crawler.position();
@@ -270,6 +274,7 @@ public final class StalactiteCrawlers {
             if (perceived >= params.threshold() && perceived > c.soundLoudness) {
                 c.sound = vibration.source();
                 c.soundLoudness = perceived;
+                c.grown = grown;
             }
         }
     }
@@ -566,6 +571,8 @@ public final class StalactiteCrawlers {
         int crackleTicks;
         /** Its attempts so far: each drops one more stalactite. */
         int attempts;
+        /** The growth level of the player it heard last ({@link Growth}): what it drops is grown by it. */
+        int grown;
         /** The players that have its shape (within the sync range at the last sync). */
         Set<UUID> told = new HashSet<>();
 
@@ -638,8 +645,8 @@ public final class StalactiteCrawlers {
                         // Its last snap as the stalactites come off (the user: the first drop had no sound).
                         play(level, dropAt, tremor.sound.TremorSounds.CRAWLER_CRACKLE.get(), 1.1f,
                                 Mth.clamp(CRACKLE_SNAP_SECONDS * 20f / crackleTicks, 0.7f, 1.4f));
-                        int count = Math.min(MAX_AT_ONCE, ++attempts);
-                        drop(level, dropAt, random, count, level.getGameTime() + crackleTicks);
+                        int count = Growth.crawlerDrop(grown, attempts++);
+                        drop(level, dropAt, random, count, level.getGameTime() + crackleTicks, grown);
                         Tremor.LOGGER.info("Stalactite crawler #{} in {} drops {} stalactites over {} {} {}", instance,
                                 level.dimension().location(), count, dropAt.getX(), dropAt.getY(), dropAt.getZ());
                     } else if (ticks > GIVE_UP_TICKS) {
@@ -800,8 +807,8 @@ public final class StalactiteCrawlers {
      * {@value #EXTRA_RADIUS} blocks a moment later each, where the ceiling lets them: each 1 to 3 pieces long, never two
      * alike, each drawn out of the ceiling first ({@link Due}).
      */
-    private static void drop(ServerLevel level, BlockPos at, RandomSource random, int count, long when) {
-        due(level, at, 1 + random.nextInt(3), when, false); // under it its own bump hangs already
+    private static void drop(ServerLevel level, BlockPos at, RandomSource random, int count, long when, int grown) {
+        due(level, at, 1 + random.nextInt(3), when, false, grown); // under it its own bump hangs already
         for (int i = 1; i < count; i++) {
             BlockPos side = at.offset(random.nextInt(2 * EXTRA_RADIUS + 1) - EXTRA_RADIUS, 0,
                     random.nextInt(2 * EXTRA_RADIUS + 1) - EXTRA_RADIUS);
@@ -809,7 +816,7 @@ public final class StalactiteCrawlers {
                 BlockPos from = side.above(dy);
                 if (!from.equals(at) && level.getBlockState(from).isAir()
                         && !level.getBlockState(from.above()).getCollisionShape(level, from.above()).isEmpty()) {
-                    due(level, from, 1 + random.nextInt(3), when + random.nextInt(9), true);
+                    due(level, from, 1 + random.nextInt(3), when + random.nextInt(9), true, grown);
                     break;
                 }
             }
@@ -820,10 +827,10 @@ public final class StalactiteCrawlers {
      * A stalactite due at {@code when}; with a {@code column} growing for {@value #GROW_TICKS} ticks before (not the one
      * under the crawler: its bump and the column made a long tongue, the user).
      */
-    private static void due(ServerLevel level, BlockPos at, int length, long when, boolean column) {
+    private static void due(ServerLevel level, BlockPos at, int length, long when, boolean column, int grown) {
         int phantom = column ? MinorIds.next() : 0;
         long growFrom = column ? Math.max(level.getGameTime(), when - GROW_TICKS) : when;
-        DUE.computeIfAbsent(level, l -> new ArrayList<>()).add(new Due(at, length, when, growFrom, phantom));
+        DUE.computeIfAbsent(level, l -> new ArrayList<>()).add(new Due(at, length, when, growFrom, phantom, grown));
         if (!column) {
             return;
         }
@@ -860,7 +867,7 @@ public final class StalactiteCrawlers {
         }
     }
 
-    private static void dropOne(ServerLevel level, BlockPos at, int length) {
+    private static void dropOne(ServerLevel level, BlockPos at, int length, int grown) {
         int open = 0;
         while (open < MAX_DROP && level.getBlockState(at.below(open)).isAir()) {
             open++;
@@ -883,7 +890,7 @@ public final class StalactiteCrawlers {
             falling.add(piece);
         }
         play(level, at, SoundEvents.POINTED_DRIPSTONE_FALL, 1.2f, 0.7f + level.getRandom().nextFloat() * 0.3f);
-        FALLING.computeIfAbsent(level, l -> new ArrayList<>()).add(new Stalactite(falling, at.getY()));
+        FALLING.computeIfAbsent(level, l -> new ArrayList<>()).add(new Stalactite(falling, at.getY(), grown));
     }
 
     /** Drops the ones due; strikes what a tip falls on (once, and it breaks); breaks where it lands. */
@@ -901,7 +908,7 @@ public final class StalactiteCrawlers {
                 if (d.phantom() != 0) {
                     SHRINKING.computeIfAbsent(level, l -> new ArrayList<>()).add(d); // its mound draws back
                 }
-                dropOne(level, d.at(), d.length()); // it comes off where its column hung
+                dropOne(level, d.at(), d.length(), d.grown()); // it comes off where its column hung
                 return true;
             });
         }
@@ -934,7 +941,7 @@ public final class StalactiteCrawlers {
             if (tip.getRemovalReason() == net.minecraft.world.entity.Entity.RemovalReason.DISCARDED
                     && level.isLoaded(tip.blockPosition())) {
                 shatter(level, tip);
-                smash(level, tip.blockPosition());
+                smash(level, tip.blockPosition(), Growth.crawlerSmash(s.grown()));
             }
             return true;
         }
@@ -943,7 +950,8 @@ public final class StalactiteCrawlers {
         if (struck.isEmpty()) {
             return false;
         }
-        float damage = (float) Difficulty.current().damage(TremorConfig.COMMON.stalactites.damage.get());
+        float damage = (float) Difficulty.current().damage(Growth.crawlerDamage(
+                TremorConfig.COMMON.stalactites.damage.get(), s.grown()));
         for (LivingEntity e : struck) {
             if (damage > 0) {
                 e.hurt(level.damageSources().fallingStalactite(tip), damage);
@@ -975,16 +983,16 @@ public final class StalactiteCrawlers {
     }
 
     /**
-     * Where one lands it breaks through the block under it, and at {@value #SMASH_DEEPER} the one under that (the
-     * user: through a block or two), dropping them as a pickaxe would; never one that cannot be broken, a fluid or one
-     * of {@code #tremor:protected}.
+     * Where one lands it breaks through the {@code least} blocks under it, and at {@value #SMASH_DEEPER} one more (the
+     * user: through a block or two; grown, two or three, {@link Growth#crawlerSmash}), dropping them as a pickaxe
+     * would; never one that cannot be broken, a fluid or one of {@code #tremor:protected}.
      */
-    private static void smash(ServerLevel level, BlockPos landed) {
+    private static void smash(ServerLevel level, BlockPos landed, int least) {
         if (HollowDimension.is(level)) {
             return; // the hollow's ways are its own: a pit knocked in one could shut a player in
         }
         BlockPos p = landed.below();
-        for (int i = 0; i < 2; i++, p = p.below()) {
+        for (int i = 0; i <= least; i++, p = p.below()) {
             BlockState state = level.getBlockState(p);
             if (state.isAir() || !state.getFluidState().isEmpty() || state.getDestroySpeed(level, p) < 0
                     || state.is(tremor.world.TremorTags.PROTECTED) || !level.getWorldBorder().isWithinBounds(p)
@@ -997,7 +1005,7 @@ public final class StalactiteCrawlers {
                 return;
             }
             level.destroyBlock(p, true);
-            if (level.getRandom().nextDouble() >= SMASH_DEEPER) {
+            if (i + 1 >= least && level.getRandom().nextDouble() >= SMASH_DEEPER) {
                 return;
             }
         }

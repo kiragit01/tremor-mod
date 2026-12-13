@@ -193,6 +193,24 @@ public final class KnotMesh {
                 knot.mz + B[2] * x + N[2] * h + A[2] * z};
     }
 
+    private java.util.Set<Long> cells;
+
+    /**
+     * The cells its lumps stand in at rest, each the one its middle is in ({@link LairShape#key}s, the lair's): no block
+     * is put there ({@code tremor.lair.WorldLairs#flesh}; the server builds knots too for it, so this class stays plain
+     * Java). Its strands lie flat on the rock, as the web does.
+     */
+    public java.util.Set<Long> cells() {
+        if (cells == null) {
+            cells = new java.util.HashSet<>();
+            for (Lump lump : lumps) {
+                double[] p = point(lump.x, lump.floor + lump.y, lump.z);
+                cells.add(LairShape.key((int) Math.floor(p[0]), (int) Math.floor(p[1]), (int) Math.floor(p[2])));
+            }
+        }
+        return cells;
+    }
+
     // ---- a texel, packed ----
 
     public static int u(int t) {

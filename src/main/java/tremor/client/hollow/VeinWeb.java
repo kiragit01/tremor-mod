@@ -36,6 +36,8 @@ public final class VeinWeb {
         public final int[] texels, rects;
         /** {@link HollowWeb}'s: game time it came, and went (NaN while it stays): it grows in and fades texel by texel. */
         double born = Double.NaN, gone = Double.NaN;
+        /** How far above the face its web lies (blocks): on the top of a carpet over a floor ({@link #raise}). */
+        float raise;
         /** {@link HollowWeb}'s: its open cell's {@link #ways} as of the maps' version {@link #waysVersion}. */
         public float[] ways;
         int waysVersion = Integer.MIN_VALUE;
@@ -128,9 +130,18 @@ public final class VeinWeb {
         for (int y = y0; y < y1; y++) {
             for (int z = z0; z < z1; z++) {
                 for (int x = x0; x < x1; x++) {
-                    // A heart's or a cache's own cell too: the rock it touches carries the web under it, so that no clean
-                    // outline of the block is left where it stood once it is broken or taken (the owner, 2026-11-28).
-                    if (!cells.open(x, y, z) && !bare.contains(VeinTrace.key(x, y, z)) || !reached(maps, x, y, z)) {
+                    // Air, or a block not full every way (a bamboo stalk, a carpet): the faces round it may show.
+                    int shape = cells.shape(x, y, z);
+                    if ((shape & PathMap.FULL) == PathMap.FULL) {
+                        // A heart's or a cache's own cell too: the rock it touches carries the web under it, so that no
+                        // clean outline of the block is left where it stood once it is broken or taken (the owner,
+                        // 2026-11-28).
+                        if (!bare.contains(VeinTrace.key(x, y, z))) {
+                            continue;
+                        }
+                        shape = 0;
+                    }
+                    if (!reached(maps, x, y, z)) {
                         continue;
                     }
                     for (int k = 0; k < 6; k++) {
@@ -138,6 +149,14 @@ public final class VeinWeb {
                         if (nx < x0 || ny < y0 || nz < z0 || nx >= x1 || ny >= y1 || nz >= z1
                                 || cells.open(nx, ny, nz) || bare.contains(VeinTrace.key(nx, ny, nz))) {
                             continue; // air, beyond what was read, or a heart or a cache
+                        }
+                        // Only a face the block really has there (none on a bamboo stalk's or a fence's sides in the
+                        // air: the owner, 2026-12-06, «с бамбуком ведет себя косячно»), and not under this cell's block,
+                        // but for the floor under a low one: on that one's top (raised, see face), «не ложиться на
+                        // настилы».
+                        if ((cells.shape(nx, ny, nz) >> (k ^ 1) & 1) == 0
+                                || (shape >> k & 1) != 0 && (k != 0 || shape >> PathMap.LOW == 0)) {
+                            continue;
                         }
                         long key = key(nx, ny, nz, k ^ 1);
                         seen.add(key);
@@ -179,11 +198,14 @@ public final class VeinWeb {
     private static boolean creasesChanged(PathMap.Cells before, PathMap.Cells now, long key) {
         int dir = dir(key), ax = x(key) + DX[dir], ay = y(key) + DY[dir], az = z(key) + DZ[dir];
         int[] a = SwallowBlots.AXIS_U[dir], b = SwallowBlots.AXIS_V[dir];
+        if (before.shape(ax, ay, az) != now.shape(ax, ay, az)) {
+            return true; // a carpet laid on it or taken off: the web up or down
+        }
         for (int e = 0; e < 4; e++) {
             int[] axis = e < 2 ? a : b;
             int sign = e % 2 == 0 ? 1 : -1;
             int cx = ax + sign * axis[0], cy = ay + sign * axis[1], cz = az + sign * axis[2];
-            if (before.open(cx, cy, cz) != now.open(cx, cy, cz)) {
+            if (before.open(cx, cy, cz) != now.open(cx, cy, cz) || before.shape(cx, cy, cz) != now.shape(cx, cy, cz)) {
                 return true;
             }
         }
@@ -202,7 +224,14 @@ public final class VeinWeb {
 
     /** As above, thickened at least as much as {@code least} of a heart's own place does, however far from one. */
     public static Face face(PathMap.Cells cells, long key, List<PathMap> maps, double share, double least) {
-        return new Face(key, WebTexels.texels(cells, x(key), y(key), z(key), dir(key), maps, share, least));
+        Face f = new Face(key, WebTexels.texels(cells, x(key), y(key), z(key), dir(key), maps, share, least));
+        f.raise = raise(cells, key);
+        return f;
+    }
+
+    /** How far above its block's top a floor face's web lies: on the top of the low block over it (blocks), else 0. */
+    static float raise(PathMap.Cells cells, long key) {
+        return dir(key) != 1 ? 0 : (cells.shape(x(key), y(key) + 1, z(key)) >> PathMap.LOW) / 16f;
     }
 
     /** 0..1: how near a heart a place this many blocks of way from it is, for the web's thickening. */
