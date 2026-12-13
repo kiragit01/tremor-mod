@@ -95,12 +95,17 @@ public final class TentacleLooks {
     private TentacleLooks() {
     }
 
-    /** Out of the world: nothing of it is kept. */
+    /**
+     * Out of the world, or out of the level the strands were stepped in: nothing of it is kept (it held the old level
+     * in memory), and the click's game times go (in a world whose time is behind the last stroke's, no click counted).
+     */
     static void forget() {
         BODIES.clear();
         stepping = null;
         steppingLevel = null;
         own = null;
+        upAt = 0;
+        blowAt = -1;
     }
 
     /** A strand on this client: its rope, its lumps, what of the server's telling it has taken in. */
@@ -231,6 +236,9 @@ public final class TentacleLooks {
         }
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = player.clientLevel;
+        if (steppingLevel != null && steppingLevel != level) {
+            forget();
+        }
         long now = level.getGameTime();
         if (!mc.options.keyAttack.isDown()) {
             upAt = now;
