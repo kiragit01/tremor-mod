@@ -41,6 +41,7 @@ public final class FleshHold {
                 : standsIn(level, pos);
         if (flesh) {
             event.setUseItem(TriState.FALSE);
+            tremor.Tremor.LOGGER.info("Flesh: {} held back at {} {} {}", item.getBlock(), pos.getX(), pos.getY(), pos.getZ());
         }
     }
 

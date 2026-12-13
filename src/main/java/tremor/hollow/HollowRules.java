@@ -230,6 +230,8 @@ public final class HollowRules {
                     || tremor.hollow.parts.PartFlesh.standsIn(level, at) || tremor.hollow.cut.Membranes.standsIn(level, at))) {
                 event.setCanceled(true);
                 player.containerMenu.sendAllDataToRemote();
+                Tremor.LOGGER.info("Hollow: {} put {} {} the flesh at {} {} {}: refused", player.getGameProfile().getName(),
+                        event.getPlacedBlock().getBlock(), against ? "against" : "into", at.getX(), at.getY(), at.getZ());
                 return;
             }
         }

@@ -78,6 +78,8 @@ public final class HollowEvents {
                                         .getInteger(ctx, "back")))))));
         var face = net.minecraft.commands.Commands.literal("face").then(net.minecraft.commands.Commands.argument("n", n)
                 .then(net.minecraft.commands.Commands.argument("point", name).executes(ctx -> say(ctx, turn(ctx, 180)))
+                        // Test only (autotest/noplace-hollow.txt): the floor's top right under the point, where a use puts a block.
+                        .then(net.minecraft.commands.Commands.literal("floor").executes(ctx -> say(ctx, turn(ctx, -1))))
                         .then(net.minecraft.commands.Commands.argument("most",
                                         com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 180))
                                 .executes(ctx -> say(ctx, turn(ctx, com.mojang.brigadier.arguments.IntegerArgumentType
@@ -256,6 +258,14 @@ public final class HollowEvents {
         }
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         Vec3 at = (Vec3) aim[1], eye = player.getEyePosition();
+        if (most < 0) { // the floor under the point
+            BlockPos.MutableBlockPos down = BlockPos.containing(at).mutable();
+            for (int k = 0; k < 8 && player.level().getBlockState(down).getCollisionShape(player.level(), down).isEmpty(); k++) {
+                down.move(0, -1, 0);
+            }
+            at = new Vec3(at.x, down.getY() + 1.0, at.z);
+            most = 180;
+        }
         double dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
         float yaw = net.minecraft.util.Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-dx, dz)) - player.getYRot());
         float pitch = (float) Math.toDegrees(-Math.atan2(dy, Math.hypot(dx, dz))) - player.getXRot();

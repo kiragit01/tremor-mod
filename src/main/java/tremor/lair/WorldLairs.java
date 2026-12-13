@@ -384,6 +384,8 @@ public final class WorldLairs {
             if (!level.getBlockState(snapshot.getPos()).is(TremorBlocks.LAIR_VINE.get()) && flesh(level, snapshot.getPos())) {
                 event.setCanceled(true);
                 player.containerMenu.sendAllDataToRemote();
+                Tremor.LOGGER.info("World lair: {} put {} into the flesh at {} {} {}: refused", player.getGameProfile().getName(),
+                        event.getPlacedBlock().getBlock(), snapshot.getPos().getX(), snapshot.getPos().getY(), snapshot.getPos().getZ());
                 return;
             }
         }
