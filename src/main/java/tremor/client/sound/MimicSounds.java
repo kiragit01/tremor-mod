@@ -89,7 +89,11 @@ public final class MimicSounds {
     private static int source(Channel channel) {
         try {
             if (source == null) {
-                source = Channel.class.getDeclaredField("source");
+                try {
+                    source = Channel.class.getDeclaredField("source");
+                } catch (NoSuchFieldException e) {
+                    source = Channel.class.getDeclaredField("f_83642_"); // a release's SRG name
+                }
                 source.setAccessible(true);
             }
             return source.getInt(channel);
