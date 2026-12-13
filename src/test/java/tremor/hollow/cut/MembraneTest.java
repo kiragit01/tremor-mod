@@ -345,4 +345,20 @@ class MembraneTest {
             assertNull(Membrane.aim(corner, alongX, eye, new double[] {-look[0], -look[1], -look[2]}));
         }
     }
+
+    @Test
+    void noBlockGoesIntoTheCellsAMembraneStandsAcross() {
+        // Three wide, two high along x at z 5, from (10, 64, 5); the top right cell left out (rock there).
+        long cells = 0b011_111;
+        assertTrue(Membrane.covers(10, 64, 5, true, 3, 2, cells, 10, 64, 5));
+        assertTrue(Membrane.covers(10, 64, 5, true, 3, 2, cells, 12, 64, 5));
+        assertTrue(Membrane.covers(10, 64, 5, true, 3, 2, cells, 11, 65, 5));
+        assertFalse(Membrane.covers(10, 64, 5, true, 3, 2, cells, 12, 65, 5), "a cell not of it");
+        assertFalse(Membrane.covers(10, 64, 5, true, 3, 2, cells, 11, 64, 6), "beside it along the way");
+        assertFalse(Membrane.covers(10, 64, 5, true, 3, 2, cells, 13, 64, 5), "past its side");
+        assertFalse(Membrane.covers(10, 64, 5, true, 3, 2, cells, 11, 66, 5), "over it");
+        // The same along z at x 7.
+        assertTrue(Membrane.covers(7, 64, 3, false, 3, 2, cells, 7, 65, 4));
+        assertFalse(Membrane.covers(7, 64, 3, false, 3, 2, cells, 8, 65, 4));
+    }
 }

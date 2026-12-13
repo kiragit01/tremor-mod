@@ -219,6 +219,17 @@ public final class Membranes {
         }
     }
 
+    /** Whether a whole membrane stands across cell {@code pos} ({@link Membrane#covers}): no block is put there. */
+    public static boolean standsIn(net.minecraft.world.level.Level level, BlockPos pos) {
+        for (Laid laid : LAID) {
+            if (laid.level == level && !laid.flesh.torn() && Membrane.covers(laid.corner.getX(), laid.corner.getY(),
+                    laid.corner.getZ(), laid.alongX, laid.wide, laid.high, laid.cells, pos.getX(), pos.getY(), pos.getZ())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Whether membrane {@code id} has been torn open (or is gone). */
     public static boolean torn(int id) {
         for (Laid laid : LAID) {

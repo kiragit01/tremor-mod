@@ -266,6 +266,16 @@ public final class Membrane {
         return tornAt;
     }
 
+    /**
+     * Whether cell {@code x, y, z} is one of a membrane's across the way, where no block is put while it is whole: its
+     * least corner {@code cx, cy, cz}, along x (else z), so many cells wide and high, a bit a cell (across + up * wide).
+     */
+    public static boolean covers(int cx, int cy, int cz, boolean alongX, int wide, int high, long cells, int x, int y, int z) {
+        int across = alongX ? x - cx : z - cz, up = y - cy;
+        return (alongX ? z == cz : x == cx) && across >= 0 && up >= 0 && across < wide && up < high
+                && (cells >>> (across + up * wide) & 1) != 0;
+    }
+
     public boolean torn() {
         return tornAt != NEVER;
     }

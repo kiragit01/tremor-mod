@@ -88,6 +88,7 @@ public final class LairClient {
         game.addListener(LairNests::onRenderLevelStage); // the caves' main nests
         game.addListener(LairNests::onPlayerTickPost); // their clumps keep the player off
         game.addListener(LairNests::onRightClickBlock); // shears cutting a strand are not followed by the other hand
+        game.addListener(FleshHold::onRightClickBlock); // no block into the flesh drawn here (the server refuses it)
         // A main nest's strand takes a player as a film: their body drawn in it, moved along it, its camera, the strikes.
         // Last of all: a mod cancelling the drawing of a player after it had moved the body would leave the pose pushed
         // with no Post to pop it (the game stops on a pose stack not empty).

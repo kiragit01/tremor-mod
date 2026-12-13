@@ -152,6 +152,16 @@ public final class StrandRope {
         }
     }
 
+    /** Whether it hangs through cell {@code x, y, z}: a point of it lies there (a block is not put into it). */
+    public boolean passes(int x, int y, int z) {
+        for (int i = 0; i < n; i++) {
+            if (Math.floor(this.x[i]) == x && Math.floor(this.y[i]) == y && Math.floor(this.z[i]) == z) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** It is torn through between points {@code i} and {@code i + 1}: each half hangs from its own end from now on. */
     public void tear(int i) {
         torn = Math.max(1, Math.min(n - 3, i));

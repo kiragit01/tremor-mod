@@ -57,6 +57,35 @@ class KnotMeshTest {
     }
 
     @Test
+    void noBlockGoesWhereItsLumpsStandButBesideThemItMay() {
+        int checked = 0, sizes = 0;
+        for (long seed = 1; seed <= 4; seed++) {
+            LairShape shape = new LairShape(seed, 5, 5, 2, 3);
+            for (int i = 0; i < shape.sleepers.size(); i++) {
+                KnotMesh knot = KnotMesh.build(shape, i, seed);
+                Knot k = knot.knot;
+                double[] middle = knot.point(0, 0.1, 0);
+                assertTrue(knot.cells().contains(LairShape.key((int) Math.floor(middle[0]), (int) Math.floor(middle[1]),
+                        (int) Math.floor(middle[2]))), "the cell over its middle");
+                for (long key : knot.cells()) {
+                    int[] c = LairShape.cell(key);
+                    assertTrue(shape.air(c[0], c[1], c[2]), "in the lair's air");
+                    int out = (c[0] - k.x) * Knot.DX[k.side] + (c[1] - k.y) * Knot.DY[k.side] + (c[2] - k.z) * Knot.DZ[k.side];
+                    assertTrue(out >= 0 && out <= 2, "the layer over its rock (a step up at most): " + out);
+                    double across = Math.sqrt(sq(c[0] + 0.5 - middle[0]) + sq(c[1] + 0.5 - middle[1]) + sq(c[2] + 0.5 - middle[2]));
+                    assertTrue(across < 1.9, "round its middle, the cells its crown stands in: " + across);
+                }
+                // A crown up to some two blocks across (less on uneven rock, its lumps pulled in): its middle's cell and
+                // a few round it, never the whole ring of eight.
+                assertTrue(knot.cells().size() <= 7, "seed " + seed + " sleeper " + i + ": " + knot.cells().size());
+                sizes += knot.cells().size();
+                checked++;
+            }
+        }
+        assertTrue(checked > 8 && sizes > 2 * checked, "knots looked at: " + checked + ", their cells: " + sizes);
+    }
+
+    @Test
     void aBeatComesInAlongEachStrandToTheKnot() {
         LairShape shape = new LairShape(21, 5, 5, 2, 3);
         VeinMesh web = VeinMesh.build(shape, 21);

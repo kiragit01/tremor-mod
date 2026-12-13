@@ -125,6 +125,8 @@ public final class WorldLairs {
         final List<MiniTremor> minis = new ArrayList<>();
         /** Where each sleeper lies as a knot of the web, by its place in the shape's list. */
         tremor.core.lair.Knot[] knots;
+        /** The knots' lumps as their clients lay them, by sleeper, worked out once a block is put near one ({@link #flesh}). */
+        final Map<Integer, tremor.client.lair.KnotMesh> crowns = new HashMap<>();
         /** When the heart beats next, and how fast (its stage), as the clients are told. */
         long nextBeat;
         int stage;
@@ -277,6 +279,7 @@ public final class WorldLairs {
         game.addListener(WorldLairs::onDrops);
         LairMend.register(game);
         MainNests.register(game);
+        game.addListener(WorldLairs::onPlace);
         // Lowest priority: a placing is the player's once everyone else let it be.
         game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, BlockEvent.EntityPlaceEvent.class,
                 WorldLairs::onPlaced);
@@ -356,6 +359,66 @@ public final class WorldLairs {
                     if (at(lair, c[0], c[1], c[2]).equals(pos)) {
                         return true;
                     }
+                }
+            }
+        }
+        return false;
+    }
+
+    // ---- no blocks into the flesh ----
+
+    /**
+     * A player puts no block into the creature's flesh where its clients draw it standing up from the rock (the owner,
+     * 2026-12-13: «предметы чтобы нельзя было ставить на гнезда и вот там где щупальца, а то странно выглядит»): a block
+     * of a placing that would go there ({@link #flesh}) is refused, and the item stays with the player; right beside it
+     * goes. The vine is put down as ever (a carpet). The client holds back the same ({@code tremor.client.lair.FleshHold}).
+     */
+    private static void onPlace(BlockEvent.EntityPlaceEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof ServerPlayer player)
+                || LIVE.getOrDefault(level.dimension(), Map.of()).isEmpty()) {
+            return;
+        }
+        List<net.neoforged.neoforge.common.util.BlockSnapshot> placed = event instanceof BlockEvent.EntityMultiPlaceEvent multi
+                ? multi.getReplacedBlockSnapshots() : List.of(event.getBlockSnapshot());
+        for (net.neoforged.neoforge.common.util.BlockSnapshot snapshot : placed) {
+            if (!level.getBlockState(snapshot.getPos()).is(TremorBlocks.LAIR_VINE.get()) && flesh(level, snapshot.getPos())) {
+                event.setCanceled(true);
+                player.containerMenu.sendAllDataToRemote();
+                Tremor.LOGGER.info("World lair: {} put {} into the flesh at {} {} {}: refused", player.getGameProfile().getName(),
+                        event.getPlacedBlock().getBlock(), snapshot.getPos().getX(), snapshot.getPos().getY(), snapshot.getPos().getZ());
+                return;
+            }
+        }
+    }
+
+    /**
+     * Whether the creature's flesh stands in cell {@code pos} of a lair a player is near: a cave's main nest
+     * ({@link tremor.core.lair.MainNest#standsIn}), a tentacle of the grip on the heart or a root of it, a stone claw
+     * till it crumbles ({@link Grip#standsIn}), the knot of a sleeper lying there now (the cells its lumps stand in,
+     * {@code KnotMesh#cells}). The web, the oil and the vine lie flat on the rock: a block goes onto them as onto a carpet.
+     */
+    static boolean flesh(ServerLevel level, BlockPos pos) {
+        for (Live live : LIVE.getOrDefault(level.dimension(), Map.of()).values()) {
+            Lair lair = live.shape == null ? null : lair(level, live.id);
+            LairShape shape = live.shape;
+            int x = pos.getX() - (lair == null ? 0 : lair.x), y = pos.getY() - (lair == null ? 0 : lair.y);
+            int z = pos.getZ() - (lair == null ? 0 : lair.z);
+            if (lair == null || x < shape.min[0] || y < shape.min[1] || z < shape.min[2] || x > shape.max[0]
+                    || y > shape.max[1] || z > shape.max[2]) {
+                continue;
+            }
+            if (tremor.core.lair.MainNest.standsIn(shape, x, y, z)
+                    || Grip.standsIn(live.fingers, f -> (lair.crumbled >> f & 1) != 0, x, y, z)) {
+                return true;
+            }
+            List<SleeperEntity> all = new ArrayList<>(live.sleepers);
+            all.addAll(live.sentries.values());
+            for (SleeperEntity s : all) {
+                tremor.core.lair.Knot k = s.isRemoved() || s.mass() <= 0 || s.index < 0 ? null : live.knots[s.index];
+                if (k != null && Math.abs(x + 0.5 - k.mx) < 3 && Math.abs(y + 0.5 - k.my) < 3 && Math.abs(z + 0.5 - k.mz) < 3
+                        && live.crowns.computeIfAbsent(s.index, i -> tremor.client.lair.KnotMesh.build(shape, i, lair.seed))
+                        .cells().contains(LairShape.key(x, y, z))) {
+                    return true;
                 }
             }
         }
