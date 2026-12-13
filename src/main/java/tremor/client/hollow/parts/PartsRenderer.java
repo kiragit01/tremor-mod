@@ -114,6 +114,7 @@ public final class PartsRenderer {
         SEEN.clear();
         BUILT.clear();
         TentacleLooks.forget();
+        EventLooks.forget();
         scannedLevel = null;
     }
 

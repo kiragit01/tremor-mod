@@ -17,8 +17,9 @@ public final class DepthFilm {
      * The creature drawn as it was before its renderer's frame-time pass: every face and every copy of it, those the
      * camera cannot see too, and the light looked up block by block; and a world lair's web at rest drawn on the CPU
      * every frame, as before it was kept on the GPU; and the oil in the tunnels, every copy over its body (those outside
-     * the view too); and the route's first shelter made out of the world anew every frame. For shots that show the
-     * picture is the same either way (the autotest's {@code whole}).
+     * the view too); and the route's first shelter made out of the world anew every frame; and the hollow's parts with
+     * every face of their blocks handed on. For shots that show the picture is the same either way (the autotest's
+     * {@code whole}).
      */
     public static volatile boolean whole;
     /**
