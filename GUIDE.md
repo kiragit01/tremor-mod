@@ -167,6 +167,8 @@ The hollow doesn't just let you walk to the heart. There's one thing on the way 
 
 A sword or a tool you strike the hollow's boils, the ear's feelers, the strands or a seam with wears as on a mob.
 
+Nothing goes into the creature's flesh: a torch or a block won't stand in a plug, a boil, a strand, a membrane or a mouth, or on an ear, nor in a lair on a nest or in a tentacle by the heart, only beside them.
+
 From the second mark there are also sleepers in the walls: a bulge of the wall breathing slowly, dust trickling off it. A walking step 4 to 7 blocks away makes it flinch (a jerk, a dry click, a puff of dust: start sneaking), a step within 4 blocks or anything loud (a landing, a broken block) wakes it, and it swells across the way, shutting it for about 4 seconds. Then it sinks back and stays deaf for 3 seconds, so you can walk past. Sneaking is never heard. Asleep, it gives way under your shoulder when you brush past.
 
 From the first mark there are side pockets off the way with things from the creature's belly (one pocket, two from the third mark), and from the fourth, the dark closes in around you when you make noise and draws back when you're quiet.
