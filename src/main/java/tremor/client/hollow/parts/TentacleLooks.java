@@ -90,7 +90,6 @@ public final class TentacleLooks {
     private static long upAt, blowAt = -1;
     /** What the steps cost: nanoseconds, strands stepped and ticks, told in the log now and then. */
     private static long stepNanos, stepped, stepTicks;
-    private static final boolean TRACE = false;
 
     private TentacleLooks() {
     }
@@ -403,11 +402,6 @@ public final class TentacleLooks {
         }
         v = v.add(pull.x, Math.min(0.06, pull.y), pull.z); // never lifted off the floor
         player.setDeltaMovement(v);
-        if (TRACE) {
-            tremor.Tremor.LOGGER.info("Hollow strands: holds the player at {}: pulled {} of {} longer, pushed back {} a tick", String.format(
-                    java.util.Locale.ROOT, "%.2f %.2f %.2f", player.getX(), player.getY(), player.getZ()), String.format(java.util.Locale.ROOT,
-                    "%.3f", taut), FEEL, String.format(java.util.Locale.ROOT, "%.3f", pull.length()));
-        }
     }
 
     // ---- a stroke at it ----
