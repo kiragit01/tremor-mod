@@ -133,6 +133,8 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     private final org.joml.Vector3f corner = new org.joml.Vector3f(), axisU = new org.joml.Vector3f(),
             axisV = new org.joml.Vector3f(), n = new org.joml.Vector3f();
     private float over;
+    /** Its texels where the face is there ({@link VineTendrils.Face#there}). */
+    private boolean[] there;
 
     public VineCarpets(BlockEntityRendererProvider.Context context) {
     }
@@ -450,11 +452,6 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         int holdsFor = -1;
 
         /**
-         * On a low block's top ({@link VineTendrils.Face#raise}), how far its strands run down its side at each edge
-         * (-u, +u, -v, +v; blocks): to the floor beyond, or to its own block's top where nothing is beyond.
-         */
-        final float[] drop = new float[4];
-        /**
          * Its block; whether it lies on that block's panel or post ({@link #thin}), and whether it goes with the block as
          * it moves ({@link #moves}: drawn each frame as the block stands).
          */
@@ -512,16 +509,6 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             face.thin = thin;
             face.moves = moves(block);
             look.moves |= face.moves;
-            for (int e = 0; e < 4 && f.raise > 0; e++) {
-                int[] axis = e < 2 ? SwallowBlots.AXIS_U[1] : SwallowBlots.AXIS_V[1];
-                int sign = e % 2 == 0 ? -1 : 1, ox = sign * axis[0], oz = sign * axis[2];
-                int over = shape(level, cell.set(f.x + ox, f.y + 1, f.z + oz));
-                boolean floor = (shape(level, cell.set(f.x + ox, f.y, f.z + oz)) >> 1 & 1) != 0;
-                int toward = ox > 0 ? 4 : ox < 0 ? 5 : oz > 0 ? 2 : 3;
-                // Not over the face of a block standing beside it (its strands are its own).
-                face.drop[e] = (over >> toward & 1) != 0 ? 0
-                        : f.raise - (floor ? (over >> tremor.core.path.PathMap.LOW & 15) / 16f : 0);
-            }
             look.faces.add(face);
             look.far = Math.max(look.far, face.far);
         }
@@ -541,9 +528,12 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                 : thin(state) ? tremor.core.path.PathMap.THIN : tremor.client.hollow.HollowPaths.shape(state, level, at);
     }
 
-    /** Where a face's light is taken: in the cell before it; on a door's panel or a fence's post, in that block's own cell. */
+    /**
+     * Where a face's light is taken: in the cell before it; on a door's panel or a fence's post, or inside its block's
+     * cell (a low block's top, a stair's step), in that block's own cell.
+     */
     private static BlockPos lit(VineTendrils.Face f, boolean thin, BlockPos.MutableBlockPos cell) {
-        return thin ? cell.set(f.x, f.y, f.z)
+        return thin || f.inset > 0 ? cell.set(f.x, f.y, f.z)
                 : cell.set(f.x + WebTexels.DX[f.side], f.y + WebTexels.DY[f.side], f.z + WebTexels.DZ[f.side]);
     }
 
@@ -603,10 +593,13 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                     zone = new AABB(core.minX, 0, core.minZ, core.maxX, core.maxY, core.maxZ).inflate(1.5 / 16);
                 }
                 int[] o = SwallowBlots.ORIGIN[f.side], a = SwallowBlots.AXIS_U[f.side], b = SwallowBlots.AXIS_V[f.side];
+                double ix = WebTexels.DX[f.side] * f.inset, iy = WebTexels.DY[f.side] * f.inset;
+                double iz = WebTexels.DZ[f.side] * f.inset; // where the face lies within its block
                 for (int i = 0; i < f.texels.length; i++) {
                     double fu = (WebTexels.u(f.texels[i]) + 0.5) / 16, fv = (WebTexels.v(f.texels[i]) + 0.5) / 16;
-                    double px = f.x + o[0] + a[0] * fu + b[0] * fv - tx, py = f.y + o[1] + a[1] * fu + b[1] * fv - ty;
-                    double pz = f.z + o[2] + a[2] * fu + b[2] * fv - tz;
+                    double px = f.x + o[0] + a[0] * fu + b[0] * fv - ix - tx, py = f.y + o[1] + a[1] * fu + b[1] * fv
+                            - iy - ty;
+                    double pz = f.z + o[2] + a[2] * fu + b[2] * fv - iz - tz;
                     if (!zone.contains(px, py, pz)) {
                         continue;
                     }
@@ -841,8 +834,6 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
                 for (int i = 0; i < face.dark.length; i += 4) {
                     quad(out, face.dark, i, face.light, dark, flesh);
                 }
-                risers(out, pose.last(), face, face.bright, bright, flesh);
-                risers(out, pose.last(), face, face.dark, dark, flesh);
             }
             if (signal != null) {
                 beat(out, pose.last(), face, fx, fy, fz, signal, fill, now, front, off, kept,
@@ -882,9 +873,10 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     private static float off(Face face, BlockPos at, float tx, float ty, float tz,
                              net.minecraft.client.renderer.culling.Frustum frustum, float lift) {
         int s = face.web.side;
-        float cx = tx + face.web.x - at.getX() + 0.5f + 0.5f * WebTexels.DX[s];
-        float cy = ty + face.web.y - at.getY() + 0.5f + 0.5f * WebTexels.DY[s] + face.web.raise;
-        float cz = tz + face.web.z - at.getZ() + 0.5f + 0.5f * WebTexels.DZ[s];
+        float out = 0.5f - face.web.inset; // the face's middle from its block's: within it where the face lies inside
+        float cx = tx + face.web.x - at.getX() + 0.5f + out * WebTexels.DX[s];
+        float cy = ty + face.web.y - at.getY() + 0.5f + out * WebTexels.DY[s];
+        float cz = tz + face.web.z - at.getZ() + 0.5f + out * WebTexels.DZ[s];
         if (!face.thin && cx * WebTexels.DX[s] + cy * WebTexels.DY[s] + cz * WebTexels.DZ[s] > 0.01f
                 || frustum != null && !frustum.isVisible(face.box)) {
             return Float.NaN;
@@ -918,8 +910,6 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             for (int i = 0; i < dark.length; i += 4) {
                 quad(out, dark, i, face.light, colour(s, RIM * tone), flesh);
             }
-            risers(out, pose, face, bright, colour(s, tone), flesh);
-            risers(out, pose, face, dark, colour(s, RIM * tone), flesh);
         }
     }
 
@@ -1081,8 +1071,6 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             for (int i = 0; i < face.dark.length; i += 4) {
                 quad(buffer, face.dark, i, face.light, dark, flesh);
             }
-            risers(buffer, still, face, face.bright, bright, flesh);
-            risers(buffer, still, face, face.dark, dark, flesh);
         }
         look.rest = upload(buffer.build(), look.rest);
         buffer = new BufferBuilder(building, VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
@@ -1269,45 +1257,6 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     }
 
     /**
-     * The rectangles {@code r} of {@code face} (on a low block's top, {@link #plane} set for it) where they reach its
-     * edges, on down its side by {@link Face#drop} (the owner, 2026-12-07: «на ступеньки, полублоки»): no strand breaks
-     * off at a slab's or a carpet's edge to go on below. Both ways round, so seen from either side.
-     */
-    private void risers(VertexConsumer out, PoseStack.Pose pose, Face face, int[] r, int colour,
-                        TextureAtlasSprite sprite) {
-        if (face.web.raise == 0) {
-            return;
-        }
-        org.joml.Vector3f c = corner, a = axisU, b = axisV;
-        for (int e = 0; e < 4; e++) {
-            float drop = face.drop[e];
-            if (drop < 0.01f) {
-                continue;
-            }
-            int[] axis = e < 2 ? SwallowBlots.AXIS_U[1] : SwallowBlots.AXIS_V[1];
-            int sign = e % 2 == 0 ? -1 : 1;
-            pose.normal().transform(sign * axis[0], 0, sign * axis[2], side);
-            pose.pose().transformDirection(0, -drop, 0, down);
-            for (int i = 0; i < r.length; i += 4) {
-                if (e == 0 ? r[i] != 0 : e == 1 ? r[i + 2] != 16 : e == 2 ? r[i + 1] != 0 : r[i + 3] != 16) {
-                    continue;
-                }
-                float u0 = (e == 1 ? 16 : e == 0 ? 0 : r[i]) / 16f, u1 = (e == 1 ? 16 : e == 0 ? 0 : r[i + 2]) / 16f;
-                float v0 = (e == 3 ? 16 : e == 2 ? 0 : r[i + 1]) / 16f, v1 = (e == 3 ? 16 : e == 2 ? 0 : r[i + 3]) / 16f;
-                for (int k = 0; k < 8; k++) {
-                    int j = k < 4 ? k : 7 - k; // the second time the other way round
-                    float u = j == 1 || j == 2 ? u1 : u0, v = j == 1 || j == 2 ? v1 : v0, dn = j >= 2 ? 1 : 0;
-                    out.addVertex(c.x + a.x * u + b.x * v + down.x * dn, c.y + a.y * u + b.y * v + down.y * dn,
-                            c.z + a.z * u + b.z * v + down.z * dn, colour, sprite.getU(u), sprite.getV(v),
-                            OverlayTexture.NO_OVERLAY, face.light, side.x, side.y, side.z);
-                }
-            }
-        }
-    }
-
-    private final org.joml.Vector3f side = new org.joml.Vector3f(), down = new org.joml.Vector3f();
-
-    /**
      * The face of the block at {@code fx, fy, fz} (from the carpet's) looking along {@code side}, {@code off} off it, as
      * {@code pose} sets it: its corner, its two axes and its normal there, for {@link #quad} (once a face, not a vertex).
      */
@@ -1316,7 +1265,8 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
         float nx = WebTexels.DX[side], ny = WebTexels.DY[side], nz = WebTexels.DZ[side];
         Matrix4f m = pose.pose();
         Matrix4f map = face.thin ? panel(face) : null;
-        float in = face.web.inset; // on a panel's or a post's own face, within its block
+        float in = face.web.inset; // within its block: a panel's or a post's own face, a low block's top, a step's
+        there = face.web.there;
         if (map != null) {
             // On a door's or a trapdoor's panel: laid on it shut, turned with it as it stands.
             map.transformPosition(o[0] - nx * in, o[1] - ny * in, o[2] - nz * in, corner);
@@ -1331,8 +1281,8 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
             over = off + 0.001f;
             return;
         }
-        m.transformPosition(fx + o[0] + nx * (off - in), fy + o[1] + ny * (off - in) + face.web.raise,
-                fz + o[2] + nz * (off - in), corner);
+        m.transformPosition(fx + o[0] + nx * (off - in), fy + o[1] + ny * (off - in), fz + o[2] + nz * (off - in),
+                corner);
         m.transformDirection(a[0], a[1], a[2], axisU);
         m.transformDirection(b[0], b[1], b[2], axisV);
         pose.normal().transform(nx, ny, nz, n);
@@ -1348,14 +1298,21 @@ public final class VineCarpets implements BlockEntityRenderer<VineCarpetBlockEnt
     /**
      * The texels {@code r[i]..r[i + 3]} ({u0, v0, u1, v1} on the face's grid as {@link SwallowBlots} lays it) of the
      * face {@link #plane} last set, in the flesh's own pixels there of {@code sprite}, in {@code colour}; as
-     * {@link LairVeins} lays a lair's, a rectangle on the face's edge drawn out past it by the lift and a hair.
+     * {@link LairVeins} lays a lair's, a rectangle on the face's edge drawn out past it by the lift and a hair: its
+     * block's edge, or where the face ends within it (a low block's top edge on its side, a step's).
      */
     private void quad(VertexConsumer out, int[] r, int i, int light, int colour, TextureAtlasSprite sprite) {
         org.joml.Vector3f c = corner, a = axisU, b = axisV;
+        boolean[] in = there;
+        int u0 = r[i], v0 = r[i + 1], u1 = r[i + 2], v1 = r[i + 3];
+        float ou0 = u0 == 0 || in != null && !in[16 * v0 + u0 - 1] ? -over : 0;
+        float ou1 = u1 == 16 || in != null && !in[16 * v0 + u1] ? over : 0;
+        float ov0 = v0 == 0 || in != null && !in[16 * (v0 - 1) + u0] ? -over : 0;
+        float ov1 = v1 == 16 || in != null && !in[16 * v1 + u0] ? over : 0;
         for (int j = 0; j < 4; j++) {
-            int ru = j == 1 || j == 2 ? r[i + 2] : r[i], rv = j >= 2 ? r[i + 3] : r[i + 1];
-            float u = ru / 16f, v = rv / 16f;
-            float pu = u + (ru == 0 ? -over : ru == 16 ? over : 0), pv = v + (rv == 0 ? -over : rv == 16 ? over : 0);
+            boolean hiU = j == 1 || j == 2, hiV = j >= 2;
+            float u = (hiU ? u1 : u0) / 16f, v = (hiV ? v1 : v0) / 16f;
+            float pu = u + (hiU ? ou1 : ou0), pv = v + (hiV ? ov1 : ov0);
             out.addVertex(c.x + a.x * pu + b.x * pv, c.y + a.y * pu + b.y * pv, c.z + a.z * pu + b.z * pv, colour,
                     sprite.getU(u), sprite.getV(v), OverlayTexture.NO_OVERLAY, light, n.x, n.y, n.z);
         }

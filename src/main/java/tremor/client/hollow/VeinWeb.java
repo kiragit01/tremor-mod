@@ -151,11 +151,12 @@ public final class VeinWeb {
                             continue; // air, beyond what was read, or a heart or a cache
                         }
                         // Only a face the block really has there (none on a bamboo stalk's or a fence's sides in the
-                        // air: the owner, 2026-12-06, «с бамбуком ведет себя косячно»), and not under this cell's block,
-                        // but for the floor under a low one: on that one's top (raised, see face), «не ложиться на
-                        // настилы».
-                        if ((cells.shape(nx, ny, nz) >> (k ^ 1) & 1) == 0
-                                || (shape >> k & 1) != 0 && (k != 0 || shape >> PathMap.LOW == 0)) {
+                        // air: the owner, 2026-12-06, «с бамбуком ведет себя косячно»), or a stair's top over its
+                        // step's quarters (see face), and not under this cell's block, but for the floor under a low
+                        // one: on that one's top (raised, see face), «не ложиться на настилы».
+                        int beside = cells.shape(nx, ny, nz);
+                        if ((beside >> (k ^ 1) & 1) == 0 && (k != 0 || steps(beside) == 0)
+                                || (shape >> k & 1) != 0 && (k != 0 || (shape >> PathMap.LOW & 15) == 0)) {
                             continue;
                         }
                         long key = key(nx, ny, nz, k ^ 1);
@@ -224,14 +225,30 @@ public final class VeinWeb {
 
     /** As above, thickened at least as much as {@code least} of a heart's own place does, however far from one. */
     public static Face face(PathMap.Cells cells, long key, List<PathMap> maps, double share, double least) {
-        Face f = new Face(key, WebTexels.texels(cells, x(key), y(key), z(key), dir(key), maps, share, least));
+        int[] texels = WebTexels.texels(cells, x(key), y(key), z(key), dir(key), maps, share, least);
+        if (dir(key) == 1) {
+            // A stair read as it stands (the owner, 2026-12-13: «тот же баг с лестницами»): on its top over its
+            // step's quarters, and on the floor under it (raised onto its lower step) off them.
+            int own = steps(cells.shape(x(key), y(key), z(key))), over = steps(cells.shape(x(key), y(key) + 1, z(key)));
+            int keep = own != 0 ? own : over != 0 ? ~over & 15 : 15;
+            if (keep != 15) {
+                // On a floor's face u runs along z, v along x: the quarter of a texel is x + 2 z by the cell's halves.
+                texels = Arrays.stream(texels).filter(t -> (keep >> (v(t) >> 3 | u(t) >> 3 << 1) & 1) != 0).toArray();
+            }
+        }
+        Face f = new Face(key, texels);
         f.raise = raise(cells, key);
         return f;
     }
 
+    /** The quarters of a stair's step standing up to its cell's top ({@link PathMap#STAIR}; 0: none, or upside down). */
+    private static int steps(int shape) {
+        return (shape & PathMap.HANG) != 0 ? 0 : shape >> PathMap.STAIR & 15;
+    }
+
     /** How far above its block's top a floor face's web lies: on the top of the low block over it (blocks), else 0. */
     static float raise(PathMap.Cells cells, long key) {
-        return dir(key) != 1 ? 0 : (cells.shape(x(key), y(key) + 1, z(key)) >> PathMap.LOW) / 16f;
+        return dir(key) != 1 ? 0 : (cells.shape(x(key), y(key) + 1, z(key)) >> PathMap.LOW & 15) / 16f;
     }
 
     /** 0..1: how near a heart a place this many blocks of way from it is, for the web's thickening. */
