@@ -420,12 +420,26 @@ final class VertexList implements VertexConsumer {
 
     /**
      * One whole vertex through the bulk method ({@link #vertex}): 1.21.1's {@code addVertex} with an ARGB colour and no
-     * overlay.
+     * overlay. Its colour is kept whole on the way into a builder written straight ({@link #write}) and through the
+     * creature's turning consumers ({@link Whole}), as 1.21.1 keeps it: the bulk method of 1.20.1 takes four floats,
+     * which the builder turns back into the same four bytes (each of the 256 values of a channel comes back itself).
      */
     static void put(VertexConsumer out, float x, float y, float z, int argb, float u, float v, int light,
                             float normalX, float normalY, float normalZ) {
-        vertex(out, x, y, z, (argb >> 16 & 0xFF) / 255f, (argb >> 8 & 0xFF) / 255f, (argb & 0xFF) / 255f,
-                (argb >>> 24) / 255f, u, v, OverlayTexture.NO_OVERLAY, light, normalX, normalY, normalZ);
+        BufferBuilder b = straight(out);
+        if (b != null) {
+            write(b, x, y, z, argb, u, v, light, normalX, normalY, normalZ);
+        } else if (out instanceof Whole whole && straight()) {
+            whole.put(x, y, z, argb, u, v, light, normalX, normalY, normalZ);
+        } else {
+            out.vertex(x, y, z, (argb >> 16 & 0xFF) / 255f, (argb >> 8 & 0xFF) / 255f, (argb & 0xFF) / 255f,
+                    (argb >>> 24) / 255f, u, v, OverlayTexture.NO_OVERLAY, light, normalX, normalY, normalZ);
+        }
+    }
+
+    /** A consumer that takes a vertex with its colour whole (ARGB), as 1.21.1's {@code addVertex} does. */
+    interface Whole {
+        void put(float x, float y, float z, int argb, float u, float v, int light, float nx, float ny, float nz);
     }
 
     /** Measuring only (probe raw-on|raw-off): off, every vertex goes through the builder's own call, as before. */
@@ -443,22 +457,40 @@ final class VertexList implements VertexConsumer {
      */
     static void vertex(VertexConsumer out, float x, float y, float z, float red, float green, float blue, float alpha,
                        float u, float v, int overlay, int light, float nx, float ny, float nz) {
-        // The class itself, not a kind of it, whose own vertex call might do more.
-        if (out.getClass() != BufferBuilder.class || !raw || NEXT == null || tremor.core.depth.DepthFilm.whole
-                || (VertexFormat) FORMAT.get((BufferBuilder) out) != DefaultVertexFormat.BLOCK) {
+        BufferBuilder b = straight(out);
+        if (b == null) {
             out.vertex(x, y, z, red, green, blue, alpha, u, v, overlay, light, nx, ny, nz);
             return;
         }
-        BufferBuilder b = (BufferBuilder) out;
+        // Each channel's byte as the builder's fast path makes it of the float: the low eight bits of (int) (f * 255).
+        write(b, x, y, z, (int) (alpha * 255.0F) << 24 | ((int) (red * 255.0F) & 0xFF) << 16
+                | ((int) (green * 255.0F) & 0xFF) << 8 | (int) (blue * 255.0F) & 0xFF, u, v, light, nx, ny, nz);
+    }
+
+    /** Whether vertices are written straight at all now (not measuring the old way, nor a film's check). */
+    private static boolean straight() {
+        return raw && NEXT != null && !tremor.core.depth.DepthFilm.whole;
+    }
+
+    /** {@code out} if a vertex can be written straight into it ({@link #vertex}), else null. */
+    private static BufferBuilder straight(VertexConsumer out) {
+        // The class itself, not a kind of it, whose own vertex call might do more.
+        return out.getClass() == BufferBuilder.class && straight()
+                && (VertexFormat) FORMAT.get((BufferBuilder) out) == DefaultVertexFormat.BLOCK ? (BufferBuilder) out : null;
+    }
+
+    /** One vertex of the block format written into {@code b}'s memory, its colour's bytes those of {@code argb}. */
+    private static void write(BufferBuilder b, float x, float y, float z, int argb, float u, float v, int light,
+                              float nx, float ny, float nz) {
         int at = (int) NEXT.get(b);
         long p = MemoryUtil.memAddress0((ByteBuffer) BUFFER.get(b)) + at;
         MemoryUtil.memPutFloat(p, x);
         MemoryUtil.memPutFloat(p + 4, y);
         MemoryUtil.memPutFloat(p + 8, z);
-        MemoryUtil.memPutByte(p + 12, (byte) (int) (red * 255.0F));
-        MemoryUtil.memPutByte(p + 13, (byte) (int) (green * 255.0F));
-        MemoryUtil.memPutByte(p + 14, (byte) (int) (blue * 255.0F));
-        MemoryUtil.memPutByte(p + 15, (byte) (int) (alpha * 255.0F));
+        MemoryUtil.memPutByte(p + 12, (byte) (argb >> 16));
+        MemoryUtil.memPutByte(p + 13, (byte) (argb >> 8));
+        MemoryUtil.memPutByte(p + 14, (byte) argb);
+        MemoryUtil.memPutByte(p + 15, (byte) (argb >>> 24));
         MemoryUtil.memPutFloat(p + 16, u);
         MemoryUtil.memPutFloat(p + 20, v);
         MemoryUtil.memPutShort(p + 24, (short) (light & 0xFFFF));
