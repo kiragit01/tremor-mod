@@ -115,7 +115,7 @@ public class VineFace {
                                                      float far) {
         Map<Long, F> was = new HashMap<>();
         for (F f : old) {
-            was.put(VineTendrils.key(f.web.x, f.web.y, f.web.z, f.web.side), f);
+            was.put(VineTendrils.key(f.web), f);
         }
         // Of each face, old or new, which texels are on both; of each strand from the source, where its run changed.
         Map<VineFace, boolean[]> same = new IdentityHashMap<>();
@@ -126,7 +126,7 @@ public class VineFace {
             VineTendrils.Face w = f.web;
             boolean[] kept = new boolean[w.texels.length];
             same.put(f, kept);
-            F o = was.get(VineTendrils.key(w.x, w.y, w.z, w.side));
+            F o = was.get(VineTendrils.key(w));
             if (o == null) {
                 continue;
             }

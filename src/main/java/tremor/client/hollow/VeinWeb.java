@@ -155,7 +155,7 @@ public final class VeinWeb {
                         // but for the floor under a low one: on that one's top (raised, see face), «не ложиться на
                         // настилы».
                         if ((cells.shape(nx, ny, nz) >> (k ^ 1) & 1) == 0
-                                || (shape >> k & 1) != 0 && (k != 0 || shape >> PathMap.LOW == 0)) {
+                                || (shape >> k & 1) != 0 && (k != 0 || (shape >> PathMap.LOW & 15) == 0)) {
                             continue;
                         }
                         long key = key(nx, ny, nz, k ^ 1);
@@ -231,7 +231,7 @@ public final class VeinWeb {
 
     /** How far above its block's top a floor face's web lies: on the top of the low block over it (blocks), else 0. */
     static float raise(PathMap.Cells cells, long key) {
-        return dir(key) != 1 ? 0 : (cells.shape(x(key), y(key) + 1, z(key)) >> PathMap.LOW) / 16f;
+        return dir(key) != 1 ? 0 : (cells.shape(x(key), y(key) + 1, z(key)) >> PathMap.LOW & 15) / 16f;
     }
 
     /** 0..1: how near a heart a place this many blocks of way from it is, for the web's thickening. */

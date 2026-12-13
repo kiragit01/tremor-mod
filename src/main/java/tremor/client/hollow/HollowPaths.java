@@ -48,7 +48,7 @@ public final class HollowPaths {
     /** The blocks being read for the next walk (open cells), or null; the next layer to read, and the box. */
     private static boolean[] reading;
     /** The shapes of the cells being read, as {@link PathMap.Cells#shape} gives them. */
-    private static short[] readShapes;
+    private static int[] readShapes;
     /** The highest a low block may stand a texel or two in from its cell's sides and still be lain on (texels). */
     private static final int RIMMED = 2;
     /** {@link #shape} of each block state met (-1: not yet). */
@@ -157,7 +157,7 @@ public final class HollowPaths {
             sz = 2 * r + 1;
             sy = Math.min(level.getMaxBuildHeight() - 1, cy + above) - minY + 1;
             reading = new boolean[sx * sy * sz];
-            readShapes = new short[sx * sy * sz];
+            readShapes = new int[sx * sy * sz];
             readLayer = 0;
             readNanos = 0;
             readMost = 0;
@@ -182,7 +182,7 @@ public final class HollowPaths {
                     if (!block.isAir()) {
                         int shape = shape(block, level, pos);
                         // An open cell's block covers no face (a cobweb): only a low one lifts the web (a snow layer).
-                        readShapes[base + z * sx + x] = (short) (open ? shape & ~PathMap.FULL : shape);
+                        readShapes[base + z * sx + x] = open ? shape & ~PathMap.FULL : shape;
                     }
                     if (block.is(tremor.block.TremorBlocks.RUBBLE_CACHE.get())) {
                         readCaches.add(new int[]{minX + x, y, minZ + z});
@@ -198,7 +198,7 @@ public final class HollowPaths {
             return;
         }
         boolean[] open = reading;
-        short[] shapes = readShapes;
+        int[] shapes = readShapes;
         int x0 = minX, y0 = minY, z0 = minZ, wx = sx, wy = sy, wz = sz;
         List<BlockPos> walkNodes = readNodes;
         reading = null;
@@ -232,8 +232,10 @@ public final class HollowPaths {
     /**
      * The block's shape for {@link PathMap.Cells#shape}, by its outline: the sides it is full on (vanilla's face-full
      * test), and the height of a low block lying flat over the floor of its cell, all of it (a carpet, moss carpet, a
-     * snow layer, a bottom slab) or, no higher than {@link #RIMMED} texels, all but a rim of a texel or two (a pressure
-     * plate, a lily pad), or all of it up to some height with something on it (a stair's step). Kept by block state. A
+     * snow layer, a bottom slab) or, no higher than {@link #RIMMED} texels, all but a rim of a texel (a pressure plate, a
+     * lily pad: {@link PathMap#RIM}), or all of it up to some height with something on it (a lectern's foot); a stair by
+     * the eighths of its cell it fills, its step's quarters as it faces and turns a corner, upside down too
+     * ({@link PathMap#STAIR}, {@link PathMap#HANG}); a top slab by its upper half. Kept by block state. A
      * plant (tall grass, a tall flower, a large fern, a crop, an azalea: a bush to the game) is none: its box is a whole
      * block or a layer over the floor though nothing of it is there to lie on, so the strands go on along the ground
      * under it (the owner, 2026-12-13: «на большую траву ложиться лоза. и наверное на другие подобные растения тоже»).
@@ -266,8 +268,35 @@ public final class HollowPaths {
             int top = (int) Math.round(box.maxY * 16);
             double least = top <= RIMMED ? 0.875 : 0.999; // a rim only on a plate: a chest is a texel in, and none
             low = box.minY == 0 && top < 16 && box.getXsize() >= least && box.getZsize() >= least ? top : 0;
+            shape |= low > 0 && box.getXsize() < 0.999 ? PathMap.RIM : 0;
         }
-        // Or the floor of the cell all covered up to some height, something on it (the step of a stair).
+        if (low == 0 && !outline.isEmpty()) {
+            // A stair as it stands, of eighths of the cell: its lower half and the quarters of its step over it, or
+            // upside down its upper half and the quarters of its step under it (the owner, 2026-12-13: «тот же баг с
+            // лестницами там не учитывается из разное состояние верхней части и он будто полублок»); a top slab.
+            int lower = 0, upper = 0;
+            for (int k = 0; k < 8 && lower >= 0; k++) {
+                double x = (k & 1) / 2.0, z = (k >> 1 & 1) / 2.0, y = (k >> 2) / 2.0;
+                net.minecraft.world.phys.shapes.VoxelShape eighth = net.minecraft.world.phys.shapes.Shapes.box(x, y, z,
+                        x + 0.5, y + 0.5, z + 0.5);
+                boolean all = !net.minecraft.world.phys.shapes.Shapes.joinIsNotEmpty(eighth, outline,
+                        net.minecraft.world.phys.shapes.BooleanOp.ONLY_FIRST);
+                if (all) {
+                    upper |= (k >> 2) << (k & 3);
+                    lower |= (1 - (k >> 2)) << (k & 3);
+                } else if (net.minecraft.world.phys.shapes.Shapes.joinIsNotEmpty(eighth, outline,
+                        net.minecraft.world.phys.shapes.BooleanOp.AND)) {
+                    lower = -1; // a part of an eighth: no stair
+                }
+            }
+            if (lower == 15 && upper != 15) {
+                low = 8;
+                shape |= upper << PathMap.STAIR;
+            } else if (upper == 15 && lower >= 0 && lower != 15) {
+                shape |= PathMap.HANG | lower << PathMap.STAIR;
+            }
+        }
+        // Or the floor of the cell all covered up to some height, something on it (a lectern's foot).
         for (int h = 15; low == 0 && h > 0 && (shape & 3) == 1; h--) {
             if (!net.minecraft.world.phys.shapes.Shapes.joinIsNotEmpty(net.minecraft.world.phys.shapes.Shapes.box(0, 0, 0,
                     1, h / 16.0, 1), outline, net.minecraft.world.phys.shapes.BooleanOp.ONLY_FIRST)) {

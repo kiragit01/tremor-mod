@@ -1,0 +1,201 @@
+# The placed lair vine's strands over low blocks and stairs, close (the owner, 2026-12-13, on the sheet of a plate, a
+# slab, snow and a daylight detector: «так ты ведь видишь что там проблемы и текстура растянута у боковых граней, и тот
+# же баг с лестницами там не учитывается из разное состояние верхней части и он будто полублок и тоже с багом»). On a
+# grass field, grown whole, the vine between each two blocks and a row before them; one shot a block, close: l_ a stone
+# pressure plate, a white carpet, a bottom slab, snow of two, four and seven layers, a daylight detector, a closed oak
+# trapdoor, a stonecutter, an enchanting table, farmland and a dirt path; s_ stairs: facing south, east and north, an
+# inner and an outer corner facing south, an inner and an outer corner facing west, the row; u_ upside down: facing
+# south and east, an inner and an outer corner, and a top slab; p_ a film of the snow of seven laid down to three under
+# the grown strands. The corner stairs are cloned in from pairs built apart, so they keep their shape. The camera's eye
+# is 1.62 over the teleport's y, and it looks from there (anchored eyes).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-steps.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule randomTickSpeed 0
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 607.5 110 590.5
+cmd forceload add 590 585 635 640
+cmd gamerule commandModificationBlockLimit 2147483647
+wait 60
+waitchunks
+cmd fill 592 95 586 630 98 636 minecraft:dirt
+cmd fill 592 99 586 630 99 636 minecraft:grass_block
+cmd fill 592 100 586 630 120 636 minecraft:air
+cmd kill @e[type=item]
+log --- the corner stairs built apart, in pairs (the second stair gives the first its shape)
+cmd setblock 600 100 630 minecraft:oak_stairs[facing=south,half=bottom]
+cmd setblock 600 100 629 minecraft:oak_stairs[facing=east,half=bottom]
+cmd setblock 604 100 630 minecraft:oak_stairs[facing=south,half=bottom]
+cmd setblock 604 100 631 minecraft:oak_stairs[facing=east,half=bottom]
+cmd setblock 608 100 630 minecraft:oak_stairs[facing=west,half=bottom]
+cmd setblock 609 100 630 minecraft:oak_stairs[facing=north,half=bottom]
+cmd setblock 614 100 630 minecraft:oak_stairs[facing=west,half=bottom]
+cmd setblock 613 100 630 minecraft:oak_stairs[facing=north,half=bottom]
+cmd setblock 618 100 630 minecraft:oak_stairs[facing=south,half=top]
+cmd setblock 618 100 629 minecraft:oak_stairs[facing=east,half=top]
+cmd setblock 622 100 630 minecraft:oak_stairs[facing=south,half=top]
+cmd setblock 622 100 631 minecraft:oak_stairs[facing=east,half=top]
+log --- the vine: between the blocks and a row before each row
+cmd fill 599 100 599 623 100 599 tremor:lair_vine[down=true]
+cmd fill 599 100 605 615 100 605 tremor:lair_vine[down=true]
+cmd fill 599 100 611 611 100 611 tremor:lair_vine[down=true]
+cmd setblock 601 100 600 tremor:lair_vine[down=true]
+cmd setblock 603 100 600 tremor:lair_vine[down=true]
+cmd setblock 605 100 600 tremor:lair_vine[down=true]
+cmd setblock 607 100 600 tremor:lair_vine[down=true]
+cmd setblock 609 100 600 tremor:lair_vine[down=true]
+cmd setblock 611 100 600 tremor:lair_vine[down=true]
+cmd setblock 613 100 600 tremor:lair_vine[down=true]
+cmd setblock 615 100 600 tremor:lair_vine[down=true]
+cmd setblock 617 100 600 tremor:lair_vine[down=true]
+cmd setblock 619 100 600 tremor:lair_vine[down=true]
+cmd setblock 621 100 600 tremor:lair_vine[down=true]
+cmd setblock 623 100 600 tremor:lair_vine[down=true]
+cmd setblock 601 100 606 tremor:lair_vine[down=true]
+cmd setblock 603 100 606 tremor:lair_vine[down=true]
+cmd setblock 605 100 606 tremor:lair_vine[down=true]
+cmd setblock 607 100 606 tremor:lair_vine[down=true]
+cmd setblock 609 100 606 tremor:lair_vine[down=true]
+cmd setblock 611 100 606 tremor:lair_vine[down=true]
+cmd setblock 613 100 606 tremor:lair_vine[down=true]
+cmd setblock 615 100 606 tremor:lair_vine[down=true]
+cmd setblock 601 100 612 tremor:lair_vine[down=true]
+cmd setblock 603 100 612 tremor:lair_vine[down=true]
+cmd setblock 605 100 612 tremor:lair_vine[down=true]
+cmd setblock 607 100 612 tremor:lair_vine[down=true]
+cmd setblock 609 100 612 tremor:lair_vine[down=true]
+cmd setblock 611 100 612 tremor:lair_vine[down=true]
+log --- l: the low blocks
+cmd setblock 600 100 600 minecraft:stone_pressure_plate
+cmd setblock 602 100 600 minecraft:white_carpet
+cmd setblock 604 100 600 minecraft:oak_slab[type=bottom]
+cmd setblock 606 100 600 minecraft:snow[layers=2]
+cmd setblock 608 100 600 minecraft:snow[layers=4]
+cmd setblock 610 100 600 minecraft:snow[layers=7]
+cmd setblock 612 100 600 minecraft:daylight_detector
+cmd setblock 614 100 600 minecraft:oak_trapdoor[half=bottom,open=false,facing=north]
+cmd setblock 616 100 600 minecraft:stonecutter[facing=north]
+cmd setblock 618 100 600 minecraft:enchanting_table
+cmd setblock 620 100 600 minecraft:farmland
+cmd setblock 622 100 600 minecraft:dirt_path
+log --- s: stairs
+cmd setblock 600 100 606 minecraft:oak_stairs[facing=south,half=bottom]
+cmd setblock 602 100 606 minecraft:oak_stairs[facing=east,half=bottom]
+cmd setblock 604 100 606 minecraft:oak_stairs[facing=north,half=bottom]
+cmd clone 600 100 630 600 100 630 606 100 606
+cmd clone 604 100 630 604 100 630 608 100 606
+cmd clone 608 100 630 608 100 630 610 100 606
+cmd clone 614 100 630 614 100 630 612 100 606
+log --- u: upside down
+cmd setblock 600 100 612 minecraft:oak_stairs[facing=south,half=top]
+cmd setblock 602 100 612 minecraft:oak_stairs[facing=east,half=top]
+cmd clone 618 100 630 618 100 630 604 100 612
+cmd clone 622 100 630 622 100 630 606 100 612
+cmd setblock 608 100 612 minecraft:oak_slab[type=top]
+log --- their shapes
+cmd execute if block 606 100 606 minecraft:oak_stairs[shape=inner_left] run say s inner left facing south: yes
+cmd execute if block 608 100 606 minecraft:oak_stairs[shape=outer_left] run say s outer left facing south: yes
+cmd execute if block 610 100 606 minecraft:oak_stairs[shape=inner_right] run say s inner right facing west: yes
+cmd execute if block 612 100 606 minecraft:oak_stairs[shape=outer_right] run say s outer right facing west: yes
+cmd execute if block 604 100 612 minecraft:oak_stairs[shape=inner_left,half=top] run say u inner left: yes
+cmd execute if block 606 100 612 minecraft:oak_stairs[shape=outer_left,half=top] run say u outer left: yes
+hud off
+wait 20
+# Grown whole: VineFace.GROW is 1200 ticks.
+cmd tick sprint 1500
+waitfor 6000 Sprint completed
+wait 40
+log --- l: the low blocks, one by one, from the north-east
+cmd execute anchored eyes run tp @s 601.80 99.68 598.90 facing 600.50 100.30 600.50
+wait 30
+screenshot l01_plate
+cmd execute anchored eyes run tp @s 603.80 99.68 598.90 facing 602.50 100.30 600.50
+wait 30
+screenshot l02_carpet
+cmd execute anchored eyes run tp @s 605.80 99.68 598.90 facing 604.50 100.30 600.50
+wait 30
+screenshot l03_slab
+cmd execute anchored eyes run tp @s 607.80 99.68 598.90 facing 606.50 100.30 600.50
+wait 30
+screenshot l04_snow2
+cmd execute anchored eyes run tp @s 609.80 99.68 598.90 facing 608.50 100.30 600.50
+wait 30
+screenshot l05_snow4
+cmd execute anchored eyes run tp @s 611.80 99.68 598.90 facing 610.50 100.30 600.50
+wait 30
+screenshot l06_snow7
+cmd execute anchored eyes run tp @s 613.80 99.68 598.90 facing 612.50 100.30 600.50
+wait 30
+screenshot l07_detector
+cmd execute anchored eyes run tp @s 615.80 99.68 598.90 facing 614.50 100.30 600.50
+wait 30
+screenshot l08_trapdoor
+cmd execute anchored eyes run tp @s 617.80 99.68 598.90 facing 616.50 100.30 600.50
+wait 30
+screenshot l09_stonecutter
+cmd execute anchored eyes run tp @s 619.80 99.68 598.90 facing 618.50 100.30 600.50
+wait 30
+screenshot l10_table
+cmd execute anchored eyes run tp @s 621.80 99.68 598.90 facing 620.50 100.30 600.50
+wait 30
+screenshot l11_farmland
+cmd execute anchored eyes run tp @s 623.80 99.68 598.90 facing 622.50 100.30 600.50
+wait 30
+screenshot l12_path
+log --- s: stairs, each from where its steps show
+cmd execute anchored eyes run tp @s 601.80 99.83 604.90 facing 600.50 100.45 606.50
+wait 30
+screenshot s1_south
+cmd execute anchored eyes run tp @s 601.20 99.83 604.90 facing 602.50 100.45 606.50
+wait 30
+screenshot s2_east
+cmd execute anchored eyes run tp @s 605.80 99.83 608.10 facing 604.50 100.45 606.50
+wait 30
+screenshot s3_north
+cmd execute anchored eyes run tp @s 605.20 99.83 604.90 facing 606.50 100.45 606.50
+wait 30
+screenshot s4_inner_south
+cmd execute anchored eyes run tp @s 607.20 99.83 604.90 facing 608.50 100.45 606.50
+wait 30
+screenshot s5_outer_south
+cmd execute anchored eyes run tp @s 611.80 99.83 608.10 facing 610.50 100.45 606.50
+wait 30
+screenshot s6_inner_west
+cmd execute anchored eyes run tp @s 613.80 99.83 608.10 facing 612.50 100.45 606.50
+wait 30
+screenshot s7_outer_west
+cmd execute anchored eyes run tp @s 606.50 102.38 602.00 facing 606.50 100.50 606.50
+wait 30
+screenshot s8_row
+log --- u: upside down, low, to see under them
+cmd execute anchored eyes run tp @s 601.80 99.43 610.80 facing 600.50 100.50 612.50
+wait 30
+screenshot u1_south
+cmd execute anchored eyes run tp @s 601.20 99.43 610.80 facing 602.50 100.50 612.50
+wait 30
+screenshot u2_east
+cmd execute anchored eyes run tp @s 603.20 99.43 610.80 facing 604.50 100.50 612.50
+wait 30
+screenshot u3_inner
+cmd execute anchored eyes run tp @s 605.20 99.43 610.80 facing 606.50 100.50 612.50
+wait 30
+screenshot u4_outer
+cmd execute anchored eyes run tp @s 609.80 99.43 610.80 facing 608.50 100.50 612.50
+wait 30
+screenshot u5_top_slab
+log --- p: the snow of seven laid down to three under grown strands, filmed: they change as they did
+cmd execute anchored eyes run tp @s 611.80 99.68 598.90 facing 610.50 100.30 600.50
+wait 30
+every 4 p_
+wait 2
+cmd setblock 610 100 600 minecraft:snow[layers=3]
+wait 46
+every 0 -
+quit
