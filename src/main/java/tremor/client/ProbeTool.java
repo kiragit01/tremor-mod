@@ -337,6 +337,9 @@ public final class ProbeTool {
             case "copies-pack-ground", "copies-pack-creatures" -> { // the copies under a pack drawn as the ground was
                 return tremor.client.render.DeformationRenderer.copiesUnderPack(what.endsWith("creatures"));
             }
+            case "raw-on", "raw-off" -> { // the copies' and the creature's vertices written straight or as before (measuring)
+                return tremor.client.render.DeformationRenderer.rawVertices(what.endsWith("on"));
+            }
             case "states-count" -> { // the tremors' states this client receives, counted from now (the traffic)
                 return ClientTremor.countStates();
             }
@@ -391,6 +394,9 @@ public final class ProbeTool {
                 }
                 if (what.startsWith("hints-")) { // the hints at the spot: all to learn again (films), or all learnt
                     return tremor.client.hint.SpotHints.dev(what.substring("hints-".length()));
+                }
+                if (what.startsWith("stain-")) { // a lair stain's looks at its ground: as before, or counted (measuring)
+                    return tremor.client.lair.LairPaint.dev(what.substring("stain-".length()));
                 }
                 if (what.startsWith("nestgrab-")) { // a camera standing still a few blocks off for the film of the vine's grab
                     return tremor.client.lair.NestHold.dev(what.substring("nestgrab-".length()));

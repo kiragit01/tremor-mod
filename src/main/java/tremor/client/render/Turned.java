@@ -7,7 +7,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
  * creature is worked out in its own axes round the camera and turned into the world's here, whole, so its blocks stay
  * cubes that fit together however it faces.
  */
-final class Turned implements VertexConsumer {
+final class Turned implements VertexConsumer, VertexList.Whole {
     private VertexConsumer to;
     /** The columns: where the body's x, y and z axes point in the world. */
     private float ax, ay, az, bx, by, bz, cx, cy, cz;
@@ -48,9 +48,22 @@ final class Turned implements VertexConsumer {
             y = my + (y - my) * s;
             z = mz + (z - mz) * s;
         }
-        to.vertex(x * ax + y * bx + z * cx, x * ay + y * by + z * cy, x * az + y * bz + z * cz, red, green, blue, alpha,
-                u, v, packedOverlay, packedLight, nx * ax + ny * bx + nz * cx, nx * ay + ny * by + nz * cy,
+        // Into the game's builder straight, if it builds the block format (VertexList.vertex).
+        VertexList.vertex(to, x * ax + y * bx + z * cx, x * ay + y * by + z * cy, x * az + y * bz + z * cz, red, green,
+                blue, alpha, u, v, packedOverlay, packedLight, nx * ax + ny * bx + nz * cx, nx * ay + ny * by + nz * cy,
                 nx * az + ny * bz + nz * cz);
+    }
+
+    /** {@link #vertex} with its colour whole (VertexList.put): turned the same way. */
+    @Override
+    public void put(float x, float y, float z, int argb, float u, float v, int light, float nx, float ny, float nz) {
+        if (s != 1) {
+            x = mx + (x - mx) * s;
+            y = my + (y - my) * s;
+            z = mz + (z - mz) * s;
+        }
+        VertexList.put(to, x * ax + y * bx + z * cx, x * ay + y * by + z * cy, x * az + y * bz + z * cz, argb, u, v,
+                light, nx * ax + ny * bx + nz * cx, nx * ay + ny * by + nz * cy, nx * az + ny * bz + nz * cz);
     }
 
     @Override

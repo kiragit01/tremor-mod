@@ -1,9 +1,17 @@
 package tremor.client.render;
 
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferVertexConsumer;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
+import org.lwjgl.system.MemoryUtil;
 
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
+import java.nio.ByteBuffer;
 import java.util.Arrays;
 
 /**
@@ -411,14 +419,108 @@ final class VertexList implements VertexConsumer {
     }
 
     /**
-     * One whole vertex through the bulk method (the fast path of a {@code BufferBuilder} in the block format): 1.21.1's
-     * {@code addVertex} with an ARGB colour and no overlay.
+     * One whole vertex through the bulk method ({@link #vertex}): 1.21.1's {@code addVertex} with an ARGB colour and no
+     * overlay. Its colour is kept whole on the way into a builder written straight ({@link #write}) and through the
+     * creature's turning consumers ({@link Whole}), as 1.21.1 keeps it: the bulk method of 1.20.1 takes four floats,
+     * which the builder turns back into the same four bytes (each of the 256 values of a channel comes back itself).
      */
     static void put(VertexConsumer out, float x, float y, float z, int argb, float u, float v, int light,
                             float normalX, float normalY, float normalZ) {
-        out.vertex(x, y, z, (argb >> 16 & 0xFF) / 255f, (argb >> 8 & 0xFF) / 255f, (argb & 0xFF) / 255f,
-                (argb >>> 24) / 255f, u, v, OverlayTexture.NO_OVERLAY, light, normalX, normalY, normalZ);
+        BufferBuilder b = straight(out);
+        if (b != null) {
+            write(b, x, y, z, argb, u, v, light, normalX, normalY, normalZ);
+        } else if (out instanceof Whole whole && straight()) {
+            whole.put(x, y, z, argb, u, v, light, normalX, normalY, normalZ);
+        } else {
+            out.vertex(x, y, z, (argb >> 16 & 0xFF) / 255f, (argb >> 8 & 0xFF) / 255f, (argb & 0xFF) / 255f,
+                    (argb >>> 24) / 255f, u, v, OverlayTexture.NO_OVERLAY, light, normalX, normalY, normalZ);
+        }
     }
+
+    /** A consumer that takes a vertex with its colour whole (ARGB), as 1.21.1's {@code addVertex} does. */
+    interface Whole {
+        void put(float x, float y, float z, int argb, float u, float v, int light, float nx, float ny, float nz);
+    }
+
+    /** Measuring only (probe raw-on|raw-off): off, every vertex goes through the builder's own call, as before. */
+    static boolean raw = true;
+
+    /**
+     * One whole vertex as 1.20.1's bulk method takes it. A {@code BufferBuilder} building the game's block format (the
+     * copies' layers, the Depth creature's) has it written straight into its memory: the very bytes its own fast path
+     * writes there (the padding byte left as that path leaves it), then the builder's own end of a vertex, as that path
+     * ends one. That path takes each of the fifteen elements through a write checked against the buffer's bounds;
+     * 1.21.1 writes them unchecked, and that was what made the same copies and the creature's maw (some 62 000 vertices a
+     * frame) dearer on Forge than on NeoForge. Anything else takes the builder's own call, as before: another consumer,
+     * a builder in another format (a shader pack's, with elements of its own to work out), a film's check
+     * ({@code DepthFilm.whole}). The vine's strands are laid raw the same way ({@code VineCarpets.quad}).
+     */
+    static void vertex(VertexConsumer out, float x, float y, float z, float red, float green, float blue, float alpha,
+                       float u, float v, int overlay, int light, float nx, float ny, float nz) {
+        BufferBuilder b = straight(out);
+        if (b == null) {
+            out.vertex(x, y, z, red, green, blue, alpha, u, v, overlay, light, nx, ny, nz);
+            return;
+        }
+        // Each channel's byte as the builder's fast path makes it of the float: the low eight bits of (int) (f * 255).
+        write(b, x, y, z, (int) (alpha * 255.0F) << 24 | ((int) (red * 255.0F) & 0xFF) << 16
+                | ((int) (green * 255.0F) & 0xFF) << 8 | (int) (blue * 255.0F) & 0xFF, u, v, light, nx, ny, nz);
+    }
+
+    /** Whether vertices are written straight at all now (not measuring the old way, nor a film's check). */
+    private static boolean straight() {
+        return raw && NEXT != null && !tremor.core.depth.DepthFilm.whole;
+    }
+
+    /** {@code out} if a vertex can be written straight into it ({@link #vertex}), else null. */
+    private static BufferBuilder straight(VertexConsumer out) {
+        // The class itself, not a kind of it, whose own vertex call might do more.
+        return out.getClass() == BufferBuilder.class && straight()
+                && (VertexFormat) FORMAT.get((BufferBuilder) out) == DefaultVertexFormat.BLOCK ? (BufferBuilder) out : null;
+    }
+
+    /** One vertex of the block format written into {@code b}'s memory, its colour's bytes those of {@code argb}. */
+    private static void write(BufferBuilder b, float x, float y, float z, int argb, float u, float v, int light,
+                              float nx, float ny, float nz) {
+        int at = (int) NEXT.get(b);
+        long p = MemoryUtil.memAddress0((ByteBuffer) BUFFER.get(b)) + at;
+        MemoryUtil.memPutFloat(p, x);
+        MemoryUtil.memPutFloat(p + 4, y);
+        MemoryUtil.memPutFloat(p + 8, z);
+        MemoryUtil.memPutByte(p + 12, (byte) (argb >> 16));
+        MemoryUtil.memPutByte(p + 13, (byte) (argb >> 8));
+        MemoryUtil.memPutByte(p + 14, (byte) argb);
+        MemoryUtil.memPutByte(p + 15, (byte) (argb >>> 24));
+        MemoryUtil.memPutFloat(p + 16, u);
+        MemoryUtil.memPutFloat(p + 20, v);
+        MemoryUtil.memPutShort(p + 24, (short) (light & 0xFFFF));
+        MemoryUtil.memPutShort(p + 26, (short) (light >> 16 & 0xFFFF));
+        MemoryUtil.memPutByte(p + 28, BufferVertexConsumer.normalIntValue(nx));
+        MemoryUtil.memPutByte(p + 29, BufferVertexConsumer.normalIntValue(ny));
+        MemoryUtil.memPutByte(p + 30, BufferVertexConsumer.normalIntValue(nz));
+        NEXT.set(b, at + 32); // the block format's 32 bytes; endVertex counts the vertex and keeps room for the next
+        b.endVertex();
+    }
+
+    /**
+     * A builder's private field (its format, its memory, where its next vertex goes) by its name in the dev game, then
+     * in the players' (SRG); null if out of reach, and then every vertex goes through the builder's own call.
+     */
+    private static VarHandle field(Class<?> type, String... names) {
+        for (String name : names) {
+            try {
+                return MethodHandles.privateLookupIn(BufferBuilder.class, MethodHandles.lookup())
+                        .findVarHandle(BufferBuilder.class, name, type);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                // the other name
+            }
+        }
+        return null;
+    }
+
+    private static final VarHandle FORMAT = field(VertexFormat.class, "format", "f_85658_"),
+            BUFFER = field(ByteBuffer.class, "buffer", "f_85648_"),
+            NEXT = FORMAT == null || BUFFER == null ? null : field(int.class, "nextElementByte", "f_85652_");
 
     // ---- recording ----
 

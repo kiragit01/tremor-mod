@@ -71,7 +71,8 @@ public final class LairClient {
         game.addListener(LairClient::onMovementInput);
         game.addListener(LairPaint::onRenderLevelStage);
         // 1.20.1 has no event for a section of blocks built again (NeoForge's AddSectionGeometryEvent): a stain's ground
-        // is looked at again every few frames as before 2.5.0 (LairPaint.SCAN_EVERY), and when a chunk comes or goes.
+        // is looked at again when a block the client sees changes (a client-only mixin, LairPaint.onBlockChanged), and
+        // when a chunk comes or goes.
         game.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL, false,
                 net.minecraftforge.event.level.ChunkEvent.Load.class, LairPaint::onChunk);
         game.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL, false,

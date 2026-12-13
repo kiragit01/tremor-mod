@@ -1,0 +1,283 @@
+# forgeperf's measure on Forge (the owner, 2026-12-13: «"Чинится только отдельной работой" так а чего не делаешь то?»):
+# each of the two costs Forge paid beyond NeoForge benched its old way and its new way by turns in one run, the scene
+# held still (still on) the while, so that whatever else runs on the machine weighs on both ways alike.
+#   stain  a home lair at its last stage seen from its rim (r25-lair-world's view): its ground looked at again every 12
+#          frames as before (probe stain-every-12) or only when something in it changes (stain-every-0); after each
+#          bench probe stain-looks logs how many looks it took and their time
+#   zone   an Awakening's breathing zone round the player on a flat field, seen from behind the player, and
+#   hills  16 hills crawling over a flat field, seen from above: the copies' vertices written straight into the game's
+#          buffer (probe raw-on) or each through the builder's own call (raw-off)
+#   maw    the Depth creature 140 ticks into the chase (seed 7), its maw twice as wide (probe maw-2) and none (maw-0),
+#          the same two ways
+# Run alone (mc-client.sh exclusive):
+#   bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=forgeperf-ab.txt -Ptremor_autotest_timeout=1500 -Ptremor_autotest_world=forgeperf-ab -Ptremor_autotest_fresh=true
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamemode spectator
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor worldlair clear
+cmd tremor lair clear
+cmd kill @e[type=!player]
+config marks.enabled false
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+config lair.stages 1
+config lair.tremors 0
+config lair.bigMass 0
+config client:render.quality HIGH
+render 12
+hud off
+fps 260
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:saturation 99999 0 true
+log --- stain: a home lair at its last stage
+cmd execute in minecraft:overworld run tp @s 690.5 112 690.5
+cmd forceload add 640 640 740 740
+wait 60
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 640 97 640 740 99 740 minecraft:dirt
+cmd fill 640 100 640 740 100 740 minecraft:grass_block
+cmd fill 640 101 640 740 126 740 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd execute positioned 690.5 101 690.5 run tremor lair make 7
+wait 20
+cmd execute positioned 690.5 101 690.5 run tremor lair grow
+waitfor 600 lair: OIL
+wait 200
+cmd kill @e[type=item]
+cmd tp @s 690.5 105 664.5 facing 690.5 96 688.5
+wait 100
+still on
+wait 5
+probe stain-looks
+probe stain-every-12
+bench stain-12a 100
+probe stain-looks
+probe stain-every-0
+bench stain-0a 100
+probe stain-looks
+probe stain-every-12
+bench stain-12b 100
+probe stain-looks
+probe stain-every-0
+bench stain-0b 100
+probe stain-looks
+screenshot stain
+still off
+cmd tremor lair clear
+cmd forceload remove all
+log --- zone: an Awakening on a flat field
+cmd tp @s 860.5 215.0 270.5 0 25
+wait 40
+waitchunks
+cmd fill 830 188 270 890 193 330 minecraft:stone
+cmd fill 830 194 270 890 199 330 minecraft:dirt
+cmd fill 830 200 270 890 200 330 minecraft:grass_block
+cmd fill 830 201 270 890 216 330 minecraft:air
+cmd fill 830 217 270 890 232 330 minecraft:air
+cmd fill 830 233 270 890 248 330 minecraft:air
+cmd fill 830 249 270 890 264 330 minecraft:air
+cmd fill 830 265 270 890 280 330 minecraft:air
+cmd fill 830 281 270 890 289 330 minecraft:air
+cmd kill @e[type=item]
+wait 40
+config awakening.buildupSeconds 25
+cmd tp @s 860.5 201.0 300.5 0 30
+cmd gamemode survival
+cmd effect give @s minecraft:resistance 600 4 true
+cmd tremor spawn 860 200 318
+wait 20
+cmd tremor awaken
+wait 150
+view back
+wait 5
+still on
+wait 5
+probe raw-on
+bench zone-raw-a 80
+probe raw-off
+bench zone-old-a 80
+probe raw-on
+bench zone-raw-b 80
+probe raw-off
+bench zone-old-b 80
+probe raw-on
+screenshot zone
+still off
+view first
+cmd tremor awaken stop
+cmd tremor despawn all
+config awakening.buildupSeconds 20
+cmd gamemode spectator
+log --- hills: 16 hills crawling
+cmd tp @s 1100.5 270.0 1060.5 0 55
+wait 40
+waitchunks
+cmd forceload add 1020 1020 1180 1180
+wait 60
+waitchunks
+cmd fill 1020 190 1020 1180 199 1180 minecraft:stone
+cmd fill 1020 200 1020 1180 200 1180 minecraft:grass_block
+cmd fill 1020 201 1020 1180 240 1180 minecraft:air
+cmd fill 1020 241 1020 1180 280 1180 minecraft:air
+cmd kill @e[type=minecraft:item]
+config spawn.tremorsAtOnce 64
+config spawn.distanceBetween 0
+wait 40
+cmd tremor spawn 1068 200 1070
+cmd execute positioned 1068 201 1070 run tremor ai off
+cmd execute positioned 1068 201 1070 run tremor stage hunting
+cmd execute positioned 1068 201 1070 run tremor hold
+cmd tremor spawn 1068 200 1077
+cmd execute positioned 1068 201 1077 run tremor ai off
+cmd execute positioned 1068 201 1077 run tremor stage hunting
+cmd execute positioned 1068 201 1077 run tremor hold
+cmd tremor spawn 1068 200 1084
+cmd execute positioned 1068 201 1084 run tremor ai off
+cmd execute positioned 1068 201 1084 run tremor stage hunting
+cmd execute positioned 1068 201 1084 run tremor hold
+cmd tremor spawn 1068 200 1091
+cmd execute positioned 1068 201 1091 run tremor ai off
+cmd execute positioned 1068 201 1091 run tremor stage hunting
+cmd execute positioned 1068 201 1091 run tremor hold
+cmd tremor spawn 1077 200 1070
+cmd execute positioned 1077 201 1070 run tremor ai off
+cmd execute positioned 1077 201 1070 run tremor stage hunting
+cmd execute positioned 1077 201 1070 run tremor hold
+cmd tremor spawn 1077 200 1077
+cmd execute positioned 1077 201 1077 run tremor ai off
+cmd execute positioned 1077 201 1077 run tremor stage hunting
+cmd execute positioned 1077 201 1077 run tremor hold
+cmd tremor spawn 1077 200 1084
+cmd execute positioned 1077 201 1084 run tremor ai off
+cmd execute positioned 1077 201 1084 run tremor stage hunting
+cmd execute positioned 1077 201 1084 run tremor hold
+cmd tremor spawn 1077 200 1091
+cmd execute positioned 1077 201 1091 run tremor ai off
+cmd execute positioned 1077 201 1091 run tremor stage hunting
+cmd execute positioned 1077 201 1091 run tremor hold
+cmd tremor spawn 1086 200 1070
+cmd execute positioned 1086 201 1070 run tremor ai off
+cmd execute positioned 1086 201 1070 run tremor stage hunting
+cmd execute positioned 1086 201 1070 run tremor hold
+cmd tremor spawn 1086 200 1077
+cmd execute positioned 1086 201 1077 run tremor ai off
+cmd execute positioned 1086 201 1077 run tremor stage hunting
+cmd execute positioned 1086 201 1077 run tremor hold
+cmd tremor spawn 1086 200 1084
+cmd execute positioned 1086 201 1084 run tremor ai off
+cmd execute positioned 1086 201 1084 run tremor stage hunting
+cmd execute positioned 1086 201 1084 run tremor hold
+cmd tremor spawn 1086 200 1091
+cmd execute positioned 1086 201 1091 run tremor ai off
+cmd execute positioned 1086 201 1091 run tremor stage hunting
+cmd execute positioned 1086 201 1091 run tremor hold
+cmd tremor spawn 1095 200 1070
+cmd execute positioned 1095 201 1070 run tremor ai off
+cmd execute positioned 1095 201 1070 run tremor stage hunting
+cmd execute positioned 1095 201 1070 run tremor hold
+cmd tremor spawn 1095 200 1077
+cmd execute positioned 1095 201 1077 run tremor ai off
+cmd execute positioned 1095 201 1077 run tremor stage hunting
+cmd execute positioned 1095 201 1077 run tremor hold
+cmd tremor spawn 1095 200 1084
+cmd execute positioned 1095 201 1084 run tremor ai off
+cmd execute positioned 1095 201 1084 run tremor stage hunting
+cmd execute positioned 1095 201 1084 run tremor hold
+cmd tremor spawn 1095 200 1091
+cmd execute positioned 1095 201 1091 run tremor ai off
+cmd execute positioned 1095 201 1091 run tremor stage hunting
+cmd execute positioned 1095 201 1091 run tremor hold
+wait 40
+cmd execute positioned 1068 201 1070 run tremor goto 1068 200 1140
+cmd execute positioned 1068 201 1077 run tremor goto 1068 200 1147
+cmd execute positioned 1068 201 1084 run tremor goto 1068 200 1154
+cmd execute positioned 1068 201 1091 run tremor goto 1068 200 1161
+cmd execute positioned 1077 201 1070 run tremor goto 1077 200 1140
+cmd execute positioned 1077 201 1077 run tremor goto 1077 200 1147
+cmd execute positioned 1077 201 1084 run tremor goto 1077 200 1154
+cmd execute positioned 1077 201 1091 run tremor goto 1077 200 1161
+cmd execute positioned 1086 201 1070 run tremor goto 1086 200 1140
+cmd execute positioned 1086 201 1077 run tremor goto 1086 200 1147
+cmd execute positioned 1086 201 1084 run tremor goto 1086 200 1154
+cmd execute positioned 1086 201 1091 run tremor goto 1086 200 1161
+cmd execute positioned 1095 201 1070 run tremor goto 1095 200 1140
+cmd execute positioned 1095 201 1077 run tremor goto 1095 200 1147
+cmd execute positioned 1095 201 1084 run tremor goto 1095 200 1154
+cmd execute positioned 1095 201 1091 run tremor goto 1095 200 1161
+wait 60
+still on
+wait 5
+probe raw-on
+bench hills-raw-a 80
+probe raw-off
+bench hills-old-a 80
+probe raw-on
+bench hills-raw-b 80
+probe raw-off
+bench hills-old-b 80
+probe raw-on
+screenshot hills
+still off
+cmd tremor despawn all
+cmd forceload remove 1020 1020 1180 1180
+config spawn.tremorsAtOnce 8
+log --- maw: the Depth creature's chase
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode creative
+cmd effect clear @s
+cmd clear @s
+cmd tremor depth autopilot off
+cmd tremor depth film pops off
+cmd tremor depth seed 7
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd item replace entity @s weapon.offhand with tremor:lamp
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd tremor depth breathe 600
+wait 200
+lookat 4.2 110.9 15.0
+cmd tremor depth chase 0.00
+wait 139
+lookat depth
+wait 1
+still on
+wait 5
+probe maw-0
+probe raw-on
+bench maw0-raw 80
+probe raw-off
+bench maw0-old 80
+probe maw-2
+probe raw-on
+bench maw2-raw-a 80
+probe raw-off
+bench maw2-old-a 80
+probe raw-on
+bench maw2-raw-b 80
+probe raw-off
+bench maw2-old-b 80
+probe raw-on
+screenshot maw
+probe maw-own
+still off
+wait 20
+cmd tremor depth leave
+wait 60
+quit

@@ -83,6 +83,16 @@ legacyForge {
     }
 }
 
+// One mixin, applied on the client only (src/main/resources/tremor.mixins.json): a lair's stain on the ground hears of
+// every block the client sees change, which Forge 47 has no event for. No refmap: the mixin names its target by both
+// its names, the dev game's and the players' (SRG). The dev runs get the config as an argument, the jar in its manifest.
+mixin {
+    config 'tremor.mixins.json'
+}
+tasks.named('jar', Jar).configure {
+    manifest.attributes('MixinConfigs': 'tremor.mixins.json')
+}
+
 // -Ptremor_shaders=true runs the scripted client with a shader mod (on Forge 1.20.1: Oculus, with Embeddium) and a
 // shader pack, to see the mod's drawing under one; without it the same script runs plain. Nothing is downloaded: the
 // jars are put by hand into run-forge-autotest/shader-mods (never tracked), the pack into

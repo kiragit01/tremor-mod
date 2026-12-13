@@ -946,6 +946,12 @@ public final class DeformationRenderer {
         return "probe: the copies under a pack drawn as " + (creatures ? "creatures" : "the ground");
     }
 
+    /** A probe (measuring): the copies' and the creature's vertices written straight into the buffer, or as before. */
+    public static String rawVertices(boolean on) {
+        VertexList.raw = on;
+        return "probe: vertices " + (on ? "written straight into the buffer" : "through the builder's own call");
+    }
+
     /**
      * A probe: the wasteland's ground scanned by strips as the player runs or from scratch at every move ({@code on},
      * {@code off}); each strip checked against a scan from scratch ({@code check-on}, {@code check-off}); or the ground

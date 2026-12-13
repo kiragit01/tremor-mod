@@ -39,8 +39,8 @@ import java.util.stream.Collectors;
  *                              copy, those the camera cannot see too, the light looked up block by block, its route's
  *                              first shelter made out of the world anew every frame; and a world lair's web at rest on
  *                              the CPU every frame, not from its cells kept on the GPU; and each vertex of the vine's
- *                              beat through the game's builder (the picture must be the same
- *                              either way)
+ *                              beat, of the copies and of the Depth's creature through the game's builder (the picture
+ *                              must be the same either way)
  * view &lt;first|back|front&gt; [distance]  camera: first person, third person from behind or from the front (F5), in
  *                              third person this many blocks away (default 4, vanilla's)
  * look &lt;yaw&gt; &lt;pitch&gt;          set the camera rotation, pitch in [-90, 90]

@@ -532,7 +532,7 @@ final class DepthEyes {
     }
 
     /** Passes vertices on turned about a middle (the emitted space's), normals with them. */
-    private static final class Spun implements VertexConsumer {
+    private static final class Spun implements VertexConsumer, VertexList.Whole {
         private VertexConsumer to;
         private float cx, cy, cz;
         private double[][] m;
@@ -559,6 +559,17 @@ final class DepthEyes {
                     cz + (float) (m[2][0] * px + m[2][1] * py + m[2][2] * pz), red, green, blue, alpha, u, v, overlay,
                     light, (float) (m[0][0] * nx + m[0][1] * ny + m[0][2] * nz),
                     (float) (m[1][0] * nx + m[1][1] * ny + m[1][2] * nz), (float) (m[2][0] * nx + m[2][1] * ny + m[2][2] * nz));
+        }
+
+        /** {@link #vertex} with its colour whole (VertexList.put): turned the same way. */
+        @Override
+        public void put(float x, float y, float z, int argb, float u, float v, int light, float nx, float ny, float nz) {
+            float px = x - cx, py = y - cy, pz = z - cz;
+            VertexList.put(to, cx + (float) (m[0][0] * px + m[0][1] * py + m[0][2] * pz),
+                    cy + (float) (m[1][0] * px + m[1][1] * py + m[1][2] * pz),
+                    cz + (float) (m[2][0] * px + m[2][1] * py + m[2][2] * pz), argb, u, v, light,
+                    (float) (m[0][0] * nx + m[0][1] * ny + m[0][2] * nz), (float) (m[1][0] * nx + m[1][1] * ny + m[1][2] * nz),
+                    (float) (m[2][0] * nx + m[2][1] * ny + m[2][2] * nz));
         }
 
         @Override
