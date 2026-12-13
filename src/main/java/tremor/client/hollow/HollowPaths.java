@@ -231,12 +231,18 @@ public final class HollowPaths {
      * The block's shape for {@link PathMap.Cells#shape}, by its outline: the sides it is full on (vanilla's face-full
      * test), and the height of a low block lying flat over the floor of its cell, all of it or all but a rim of a texel
      * or two (a carpet, moss carpet, a snow layer, a pressure plate, a bottom slab), or all of it up to some height with
-     * something on it (a stair's step). Kept by block state.
+     * something on it (a stair's step). Kept by block state. A plant (tall grass, a tall flower, a large fern, a crop, an
+     * azalea: a bush to the game) is none: its box is a whole block or a layer over the floor though nothing of it is
+     * there to lie on, so the strands go on along the ground under it (the owner, 2026-12-13: «на большую траву
+     * ложиться лоза. и наверное на другие подобные растения тоже»).
      */
     public static int shape(net.minecraft.world.level.block.state.BlockState block, net.minecraft.world.level.BlockGetter level,
                             BlockPos pos) {
         if (block.isSolidRender(level, pos)) {
             return PathMap.FULL; // most of them, at once (the game keeps it)
+        }
+        if (block.getBlock() instanceof net.minecraft.world.level.block.BushBlock) {
+            return 0;
         }
         int shape = SHAPES.getInt(block);
         if (shape >= 0) {
