@@ -79,6 +79,9 @@ public final class TremorClient {
         game.addListener(tremor.client.hollow.parts.HollowWatch::onCameraAngles); // a film's still camera (test only)
         game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, tremor.client.hollow.parts.HollowWatch::onCameraDistance);
         game.addListener(tremor.client.DebugScramble::onDebugText);
+        // No overworld rain or thunder in the mod's own dimensions.
+        game.addListener(tremor.client.NoWeather::onClientTick);
+        game.addListener(tremor.client.NoWeather::onRenderFrame);
         game.addListener(ClientTremor::onLoggingOut);
         game.addListener(tremor.client.DebugProbeHud::onLoggingOut);
         game.addListener(tremor.client.ProbeTool::onClientTick);
