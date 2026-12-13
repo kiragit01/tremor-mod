@@ -74,6 +74,21 @@ public final class LairClient {
         game.addListener(MendVines::onRenderLevelStage); // a block mended, over the web
         game.addListener(LairBar::onBossBar);
         game.addListener(LairKnots::onRenderLevelStage);
+        game.addListener(LairNests::onRenderLevelStage); // the caves' main nests
+        game.addListener(LairNests::onPlayerTickPost); // their clumps keep the player off
+        // A main nest's strand takes a player as a film: their body drawn in it, moved along it, its camera, the strikes.
+        java.util.Objects.requireNonNull(NestHold.HELD); // 1.20.1: its arm pose made now, before any model is drawn
+        game.addListener(NestHold::onRenderPlayerPre);
+        game.addListener(NestHold::onRenderPlayerPost);
+        game.addListener(NestHold::onMovementInput);
+        game.addListener(NestHold::onClientTick);
+        game.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGH, NestHold::onCameraAngles); // others' shakes on top
+        // After the autotest's distance, before DetachedCamera's (TremorClient registers it after this).
+        game.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, NestHold::onCameraDistance);
+        game.addListener(NestHold::onRenderLevelStage);
+        game.addListener(NestHold::onInteraction);
+        game.addListener(NestHold::onRenderHand);
+        game.addListener(LairHints::onClientTick); // the hints of the strands and the heart's lit point
         game.addListener(AvalancheClient::onClientTick);
         game.addListener(AvalancheClient::onCameraAngles);
         game.addListener(GripTouch::onPlayerTickPost);
@@ -114,6 +129,7 @@ public final class LairClient {
         WorldLairClient.forget();
         AvalancheClient.forget();
         MendVines.forget();
+        NestHold.reset();
         sinking = false;
     }
 

@@ -187,6 +187,8 @@ public final class WorldLairs {
         /** The grip as its players were last told of it ({@link Grip#pack}); its cells set to it since it came near. */
         long gripTold = -1;
         boolean gripSet;
+        /** The main nests of its caves and their strands, while it sleeps ({@link MainNests}). */
+        MainNests.Nest[] nests;
 
         Live(ResourceKey<Level> level, int id) {
             this.level = level;
@@ -277,7 +279,7 @@ public final class WorldLairs {
         game.addListener(WorldLairs::onLoggedOut);
         game.addListener(WorldLairs::onDrops);
         LairMend.register(game);
-        VineScrape.register(game);
+        MainNests.register(game);
         // Lowest priority: a placing is the player's once everyone else let it be.
         game.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, false, BlockEvent.EntityPlaceEvent.class,
                 WorldLairs::onPlaced);
@@ -1039,7 +1041,7 @@ public final class WorldLairs {
                         failed(level, lair, "everyone went far from it"); // stronger for its next raid
                     }
                     unwait(level, lair, live); // nobody near to see them slide
-                    forget(live);
+                    forget(level, live);
                     lives.remove(lair.id);
                     continue;
                 }
@@ -1106,6 +1108,7 @@ public final class WorldLairs {
             case ASLEEP -> {
                 sleepers(level, lair, live);
                 live.minis.removeIf(MiniTremor::isRemoved);
+                MainNests.tick(level, lair, live, now);
                 if (now >= live.nextBeat) {
                     beat(level, lair, live, 0, false);
                     live.nextBeat = now + TrapRules.beatTicks(0);
@@ -1126,8 +1129,12 @@ public final class WorldLairs {
             case LOOSE, ESCAPE -> {
                 finale(level, lair, live, now);
                 eat(level, lair, live, now);
+                MainNests.tick(level, lair, live, now); // its living nests' strands cling in the avalanche
             }
-            case CLOSING -> closing(level, lair, live, now);
+            case CLOSING -> {
+                closing(level, lair, live, now);
+                MainNests.tick(level, lair, live, now);
+            }
             default -> {
             }
         }
@@ -1269,10 +1276,12 @@ public final class WorldLairs {
                 }
             }
         }
+        MainNests.tellHearts(level, lair, live, now); // its main nests' hearts, for whoever came near since
     }
 
     /** No player near any more: its sleepers go (nobody sees), what it was doing is dropped. */
-    private static void forget(Live live) {
+    private static void forget(ServerLevel level, Live live) {
+        MainNests.drop(level, live); // whoever a strand held let go
         if (live.bar != null) {
             live.bar.removeAllPlayers();
             live.bar = null;
@@ -1314,7 +1323,7 @@ public final class WorldLairs {
     static final double ASLEEP_NEAR = 24;
 
     /** Whether a sleeping lair may let one more small one out at {@code player} ({@link #ASLEEP_MINIS}). */
-    private static boolean roomFor(Live live, ServerPlayer player) {
+    static boolean roomFor(Live live, ServerPlayer player) {
         live.minis.removeIf(MiniTremor::isRemoved);
         long near = live.minis.stream().filter(m -> m.distanceToSqr(player) < ASLEEP_NEAR * ASLEEP_NEAR).count();
         return near < ASLEEP_MINIS && live.minis.size() < ASLEEP_MOST;
@@ -1340,6 +1349,7 @@ public final class WorldLairs {
         if (tremor.TremorSwitch.peaceful(level)) {
             return; // no raid begins on peaceful
         }
+        MainNests.drop(level, live); // its nests' strands let go and lie still (they belong to its sleep)
         live.phase = Phase.RAID;
         live.runner = player.getUUID();
         live.start = now;
@@ -1829,7 +1839,7 @@ public final class WorldLairs {
         status(level, "worldlair: ASLEEP");
     }
 
-    private static void status(ServerLevel level, String text) {
+    static void status(ServerLevel level, String text) {
         for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
             tremor.command.ScriptStatus.bar(player, text);
         }
@@ -3371,7 +3381,7 @@ public final class WorldLairs {
                 }
             }
             unwait(level, lair, live);
-            forget(live);
+            forget(level, live);
             Tremor.LOGGER.info("Lair #{}: shut and spent", lair.id);
         }
     }
@@ -3748,7 +3758,7 @@ public final class WorldLairs {
     public static boolean listens(ServerLevel level) {
         Map<Integer, Live> lives = LIVE.get(level.dimension());
         return lives != null && lives.values().stream().anyMatch(l -> l.phase == Phase.ASLEEP
-                && !(l.sleepers.isEmpty() && l.sentries.isEmpty()));
+                && !(l.sleepers.isEmpty() && l.sentries.isEmpty()) || MainNests.listens(l));
     }
 
     /** Whether a sound at {@code pos} is near enough a listening lair. */
@@ -3759,8 +3769,8 @@ public final class WorldLairs {
         }
         for (Live live : lives.values()) {
             Lair lair = lair(level, live.id);
-            if (lair != null && live.phase == Phase.ASLEEP && !(live.sleepers.isEmpty() && live.sentries.isEmpty())
-                    && about(lair, pos.x, pos.z, 16) && pos.y <= lair.y + 16) {
+            if (lair != null && (live.phase == Phase.ASLEEP && !(live.sleepers.isEmpty() && live.sentries.isEmpty())
+                    || MainNests.listens(live)) && about(lair, pos.x, pos.z, 16) && pos.y <= lair.y + 16) {
                 return true;
             }
         }
@@ -3773,7 +3783,8 @@ public final class WorldLairs {
      */
     public static void vibration(ServerLevel level, tremor.hearing.Vibration vibration, ServerPlayer player) {
         Map<Integer, Live> lives = LIVE.get(level.dimension());
-        if (lives == null || player == null || vibration.mob() || player.isSpectator() || player.isCreative()) {
+        if (lives == null || vibration.mob() || player != null && (player.isSpectator() || player.isCreative()
+                || MainNests.holds(level, player))) {
             return;
         }
         long now = level.getGameTime();
@@ -3781,8 +3792,18 @@ public final class WorldLairs {
         tremor.world.LevelVoxelView view = null;
         for (Live live : lives.values()) {
             Lair lair = lair(level, live.id);
-            if (lair == null || live.phase != Phase.ASLEEP) {
+            if (lair == null || live.phase != Phase.ASLEEP && !MainNests.closing(live)) {
                 continue;
+            }
+            // Its main nests hear whatever made it, a thing thrown or an arrow too, not the player's own sounds alone.
+            if (about(lair, vibration.source().x(), vibration.source().z(), MainNests.HEARS)) {
+                if (view == null) {
+                    view = new tremor.world.LevelVoxelView(level);
+                }
+                MainNests.heard(level, lair, live, vibration, view, params, now, player);
+            }
+            if (player == null || live.phase != Phase.ASLEEP) {
+                continue; // a sleeper answers a player's sounds alone, and only while the lair sleeps
             }
             List<SleeperEntity> asleep = new ArrayList<>(live.sleepers);
             asleep.addAll(live.sentries.values());
@@ -3880,7 +3901,8 @@ public final class WorldLairs {
      * sooner again than {@link #STIR_AGAIN}, no more than {@link #ASLEEP_MINIS} out, only while the lair sleeps.
      * Sneaking steps over the web with care and it carries nothing (the owner, 2026-11-27: «на шифте пусть от лозы
      * спасает.. ты типа перешагиваешь аккуратно»); a knot stood on answers all the same. The web carries one player's
-     * step no sooner again than {@link #VEIN_AGAIN} (a step onto another texel, not standing on one).
+     * step no sooner again than {@link #VEIN_AGAIN} (a step onto another texel, not standing on one). A body a main nest
+     * drags or hangs is carried to them only while another player is in the lair ({@link MainNests#company}).
      */
     private static void veinStep(ServerLevel level, Lair lair, Live live, long now) {
         if (live.phase != Phase.ASLEEP) {
@@ -3895,8 +3917,9 @@ public final class WorldLairs {
         for (ServerPlayer player : level.players()) {
             double x = player.getX() - lair.x, y = player.getY() - lair.y, z = player.getZ() - lair.z;
             int fx = (int) Math.floor(x), fy = (int) Math.floor(y + 0.1), fz = (int) Math.floor(z);
-            if (player.isSpectator() || player.isCreative() || !player.onGround() || !live.shape.air(fx, fy, fz)) {
-                continue;
+            if (player.isSpectator() || player.isCreative() || !player.onGround() || !live.shape.air(fx, fy, fz)
+                    || MainNests.holds(level, player) && !MainNests.company(level, lair, live, player)) {
+                continue; // a body a nest drags or hangs, alone in the lair, wakes nothing: its tentacles and snakes deal with it
             }
             SleeperEntity nearest = null;
             double least = VEIN_REACH * VEIN_REACH;
@@ -3940,6 +3963,11 @@ public final class WorldLairs {
                 (int) Math.floor(player.getY() + 0.1), (int) Math.floor(player.getZ()), (int) Math.floor(sleeper.homeX),
                 (int) Math.round(sleeper.homeY), (int) Math.floor(sleeper.homeZ));
         status(level, status);
+    }
+
+    /** The lairs of {@code level} a player is near. */
+    static java.util.Collection<Live> lives(ServerLevel level) {
+        return LIVE.getOrDefault(level.dimension(), Map.of()).values();
     }
 
     static Lair lair(ServerLevel level, int id) {
@@ -3991,6 +4019,11 @@ public final class WorldLairs {
                         .then(Commands.literal("far").executes(ctx -> go(ctx, "far", 0)))
                         .then(Commands.literal("cave").then(Commands.argument("n", IntegerArgumentType.integer(1, 8))
                                 .executes(ctx -> go(ctx, "cave", IntegerArgumentType.getInteger(ctx, "n")))))
+                        .then(Commands.literal("nest").then(Commands.argument("n", IntegerArgumentType.integer(1, 8))
+                                .executes(ctx -> go(ctx, "nest", IntegerArgumentType.getInteger(ctx, "n")))
+                                .then(Commands.argument("far", IntegerArgumentType.integer(2, 12)) // blocks before it
+                                        .executes(ctx -> go(ctx, "nest", IntegerArgumentType.getInteger(ctx, "n")
+                                                + 100 * IntegerArgumentType.getInteger(ctx, "far"))))))
                         .then(Commands.literal("cache").then(Commands.argument("n", IntegerArgumentType.integer(1, 8))
                                 .executes(ctx -> go(ctx, "cache", IntegerArgumentType.getInteger(ctx, "n")))))
                         .then(Commands.literal("knot").then(Commands.argument("n", IntegerArgumentType.integer(1, 64))
@@ -3999,6 +4032,20 @@ public final class WorldLairs {
                                 .executes(ctx -> go(ctx, "way", IntegerArgumentType.getInteger(ctx, "point")))
                                 .then(Commands.literal("in").executes(ctx -> go(ctx, "way in",
                                         IntegerArgumentType.getInteger(ctx, "point")))))))
+                .then(Commands.literal("nest").then(Commands.argument("n", IntegerArgumentType.integer(1, 8))
+                        // For tests: cave n's main nest at so much of its full anger, its catch let go, its strand at rest.
+                        .then(Commands.literal("anger").then(Commands.argument("percent", IntegerArgumentType.integer(0, 100))
+                                .executes(WorldLairs::nestAnger)))
+                        // For tests: cave n's main nest's heart at so much of its whole life (0: it dies).
+                        .then(Commands.literal("heart").then(Commands.argument("percent", IntegerArgumentType.integer(0, 100))
+                                .executes(WorldLairs::nestHeart)))
+                        // For tests: cave n's main nest deaf for so many ticks, its strands as they are (a filmed player by
+                        // its cup is not taken while its snakes are filmed).
+                        .then(Commands.literal("deaf").then(Commands.argument("ticks", IntegerArgumentType.integer(0, 72000))
+                                .executes(WorldLairs::nestDeaf)))
+                        // For tests: cave n's killed main nest grows back so many ticks from now.
+                        .then(Commands.literal("back").then(Commands.argument("ticks", IntegerArgumentType.integer(0, 72000))
+                                .executes(WorldLairs::nestBack)))))
                 .then(Commands.literal("raid").executes(WorldLairs::raidCommand))
                 .then(Commands.literal("crack").executes(WorldLairs::crackCommand))
                 .then(Commands.literal("skip").executes(ctx -> skip(ctx, 1))
@@ -4239,6 +4286,38 @@ public final class WorldLairs {
                 ly = lair.y + cave.y + 1;
                 lz = lair.z + cave.z + 0.5;
             }
+            case "nest" -> {
+                // On the way into cave n, the point of it nearest 3 blocks (or far: n's hundreds) before its main nest,
+                // facing the nest.
+                int far = n >= 100 ? n / 100 : 3;
+                n %= 100;
+                LairShape.Chamber cave = shape.chambers.get(Math.min(n, shape.chambers.size()) - 1);
+                int[] nest = tremor.core.lair.MainNest.at(shape, Math.min(n, shape.chambers.size()) - 1);
+                if (nest == null) {
+                    ctx.getSource().sendFailure(Component.literal("The heart's cave has no main nest"));
+                    return 0;
+                }
+                double[] p = shape.route.get(cave.first);
+                for (int i = cave.first; i <= cave.last; i++) {
+                    double[] q = shape.route.get(i);
+                    if (Math.abs(Math.hypot(q[0] - nest[0], q[2] - nest[2]) - far) < Math.abs(Math.hypot(p[0] - nest[0], p[2] - nest[2]) - far)) {
+                        p = q;
+                    }
+                    if (Math.hypot(q[0] - nest[0], q[2] - nest[2]) < 1.5) {
+                        break; // the near side only
+                    }
+                }
+                int bx = (int) Math.floor(p[0] + 0.5), bz = (int) Math.floor(p[2] + 0.5);
+                int floor = shape.floorNear(bx, (int) Math.round(p[1]), bz);
+                x = lair.x + bx + 0.5;
+                y = lair.y + (floor == Integer.MIN_VALUE ? Math.round(p[1]) : floor);
+                z = lair.z + bz + 0.5;
+                lx = lair.x + nest[0] + 0.5;
+                ly = lair.y + nest[1] + 0.4;
+                lz = lair.z + nest[2] + 0.5;
+                Tremor.LOGGER.info("Lair #{}: the main nest of cave {} at {} {} {}, the player put at {} {} {}", lair.id, n,
+                        lair.x + nest[0], lair.y + nest[1], lair.z + nest[2], x, y, z);
+            }
             case "cache" -> {
                 if (shape.caches.isEmpty()) {
                     ctx.getSource().sendFailure(Component.literal("That lair has no cache"));
@@ -4341,6 +4420,74 @@ public final class WorldLairs {
         }
         found[0] = lair;
         return live;
+    }
+
+    /** For tests: the main nest of cave n of the nearest lair at so much of its full anger (MainNests#anger). */
+    private static int nestAnger(CommandContext<CommandSourceStack> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        Lair[] lair = new Lair[1];
+        Live live = nearestLive(ctx, player, lair);
+        if (live == null) {
+            return 0;
+        }
+        int n = IntegerArgumentType.getInteger(ctx, "n"), percent = IntegerArgumentType.getInteger(ctx, "percent");
+        if (!MainNests.anger(player.serverLevel(), lair[0], live, n - 1, percent)) {
+            ctx.getSource().sendFailure(Component.literal("No main nest in cave " + n));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal("Cave " + n + "'s main nest at anger " + percent), false);
+        return 1;
+    }
+
+    /** For tests: the heart of the main nest of cave n of the nearest lair at so much of its whole life (MainNests#heartTo). */
+    private static int nestHeart(CommandContext<CommandSourceStack> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        Lair[] lair = new Lair[1];
+        Live live = nearestLive(ctx, player, lair);
+        if (live == null) {
+            return 0;
+        }
+        int n = IntegerArgumentType.getInteger(ctx, "n"), percent = IntegerArgumentType.getInteger(ctx, "percent");
+        if (!MainNests.heartTo(player.serverLevel(), lair[0], live, n - 1, percent)) {
+            ctx.getSource().sendFailure(Component.literal("No main nest in cave " + n));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal("Cave " + n + "'s main nest's heart at " + percent + "%"), false);
+        return 1;
+    }
+
+    /** For tests: the main nest of cave n of the nearest lair deaf for so many ticks (MainNests#deaf). */
+    private static int nestDeaf(CommandContext<CommandSourceStack> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        Lair[] lair = new Lair[1];
+        Live live = nearestLive(ctx, player, lair);
+        if (live == null) {
+            return 0;
+        }
+        int n = IntegerArgumentType.getInteger(ctx, "n"), ticks = IntegerArgumentType.getInteger(ctx, "ticks");
+        if (!MainNests.deaf(player.serverLevel(), lair[0], live, n - 1, ticks)) {
+            ctx.getSource().sendFailure(Component.literal("No main nest in cave " + n));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal("Cave " + n + "'s main nest deaf for " + ticks + " ticks"), false);
+        return 1;
+    }
+
+    /** For tests: the killed main nest of cave n of the nearest lair grows back so many ticks from now (MainNests#back). */
+    private static int nestBack(CommandContext<CommandSourceStack> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        Lair[] lair = new Lair[1];
+        Live live = nearestLive(ctx, player, lair);
+        if (live == null) {
+            return 0;
+        }
+        int n = IntegerArgumentType.getInteger(ctx, "n"), ticks = IntegerArgumentType.getInteger(ctx, "ticks");
+        if (!MainNests.back(player.serverLevel(), lair[0], live, n - 1, ticks)) {
+            ctx.getSource().sendFailure(Component.literal("No killed main nest in cave " + n));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal("Cave " + n + "'s main nest grows back in " + ticks + " ticks"), false);
+        return 1;
     }
 
     /** The raid of the nearest lair begins with the player's, as their touch would begin it. */
@@ -4544,7 +4691,7 @@ public final class WorldLairs {
             }
         }
         socket(level, lair, live.shape, new Random(SeedMix.of(lair.seed, 0xCA7E)));
-        forget(live);
+        forget(level, live);
         unglow(level, live);
         lair.failed = 0; // alive again: the strength its failed raids gave it went with its heart (and its claws now)
         regrip(level, lair, live); // every finger standing again
@@ -4663,7 +4810,7 @@ public final class WorldLairs {
         ServerLevel level = ctx.getSource().getLevel();
         Map<Integer, Live> lives = LIVE.remove(level.dimension());
         if (lives != null) {
-            lives.values().forEach(WorldLairs::forget);
+            lives.values().forEach(live -> forget(level, live));
         }
         WAITING.removeIf(w -> w.level == level);
         FORMING.removeIf(f -> {

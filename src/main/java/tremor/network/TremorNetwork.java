@@ -24,8 +24,23 @@ public final class TremorNetwork {
     // walls and roofs too); 54: a membrane's look may carry the seam's old test look (Membrane.STEPPED); 55: one sleuths'
     // word a tick to each player for all of them, packed small (Compact); 56: the lair payload's MEND kind, a block a
     // world lair mends (the clients draw its vines); 57: the faces of a won world lair's web the shears took off (vine);
-    // 58: the oil splashes round the living lairs near a player and the spots broken clean (TremorSplashPayload)
-    private static final String PROTOCOL = "58";
+    // 58 on main: the oil splashes round the living lairs near a player and the spots broken clean (TremorSplashPayload)
+    // 58 to 67 on proto/nests. 58: the strand of a lair cave's main nest (nest); 59: who it holds, its tentacles struck (nest), a stroke at one
+    // (nest_strike); 60: where along the strand hauling someone a stroke went (nest_strike) and it was struck last (nest);
+    // 61: the anger a nest's strand was sent at with each sound, and the nest's anger now (nest)
+    // 62: a strand that only clings in a lair's closing (nest: phase 5, the player it clings to)
+    // 63: each sound a strand is sent to tells how far it had grown back (nest legs, six numbers)
+    // 64: a nest's strands, up to three (nest and nest_strike: which strand; nest: where it hangs whoever it holds)
+    // 65: a nest's heart (nest_heart: its life and most, its healing, when struck); 66: its tulip's snakes (nest_heart);
+    // 67: when a nest died (nest_heart)
+    // 68: main's 58 and proto/nests' 67 together
+    // 69: the push of a hit on a hung body (nest); 70: a snake parried and cut (nest_heart, nest_strike)
+    // 71: a nest's tulip's roots, loose or drawn back, each in the rock, pulled out or tied (nest_heart)
+    // 72: a root pulled: how far drawn out, toward where, when it jerked back (nest_heart); a hold on one (nest_strike)
+    // 73: a root tied: how far the vine is wound round it, when the last was tied (nest_heart)
+    // 69 on proto/hollowtentacles: a stroke at a strand across the hollow's way, where along it (strand_strike)
+    // 74: the nests line's 73 and proto/hollowtentacles' 69 together (the test build proto/alltest)
+    private static final String PROTOCOL = "74";
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(Tremor.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
@@ -78,6 +93,18 @@ public final class TremorNetwork {
                 payload -> tremor.client.lair.LairClient.accept(payload));
         clientbound(id++, TremorVinePayload.class, TremorVinePayload::read,
                 payload -> tremor.client.lair.WorldLairClient.acceptScraped(payload));
+        clientbound(id++, TremorNestPayload.class, TremorNestPayload::read,
+                payload -> tremor.client.lair.LairNests.accept(payload));
+        clientbound(id++, TremorNestHeartPayload.class, TremorNestHeartPayload::read,
+                payload -> tremor.client.lair.LairNests.acceptHeart(payload));
+        serverbound(id++, TremorNestStrikePayload.class, TremorNestStrikePayload::read,
+                (payload, player) -> tremor.lair.MainNests.strike(player, payload.id(), payload.cave(), payload.strand(),
+                        payload.tentacle(), payload.at()));
+        serverbound(id++, TremorStrandPayload.class, TremorStrandPayload::read, (payload, player) -> {
+            if (player.level().getEntity(payload.id()) instanceof tremor.hollow.parts.HollowPart part) {
+                part.cut(player, payload.at());
+            }
+        });
         clientbound(id++, TremorCuePayload.class, TremorCuePayload::read,
                 payload -> tremor.client.sound.TrialSounds.accept(payload));
         clientbound(id++, TremorDebugPayload.class, TremorDebugPayload::read,

@@ -355,6 +355,21 @@ public final class ProbeTool {
                     tremor.client.lair.WorldLairClient.layVeinsAgain();
                     return "probe: the web over the faces' edges " + (what.endsWith("off") ? "off" : "on");
                 }
+                if (what.startsWith("hints-")) { // the hints at the spot: all to learn again (films), or all learnt
+                    return tremor.client.hint.SpotHints.dev(what.substring("hints-".length()));
+                }
+                if (what.startsWith("nestgrab-")) { // a camera standing still a few blocks off for the film of the vine's grab
+                    return tremor.client.lair.NestHold.dev(what.substring("nestgrab-".length()));
+                }
+                if (what.startsWith("hollowcam-")) { // a still camera in the hollow for a film of its tentacles
+                    return tremor.client.hollow.parts.HollowWatch.dev(what.substring("hollowcam-".length()));
+                }
+                if (what.startsWith("strand-")) { // a film's look at a strand across the hollow's way
+                    return tremor.client.hollow.parts.TentacleLooks.dev(what.substring("strand-".length()));
+                }
+                if (what.startsWith("nest-")) { // the caves' main nests drawn or not
+                    return tremor.client.lair.LairNests.dev(what.substring("nest-".length()));
+                }
                 if (what.startsWith("vine-")) { // the web's rare stir, its variants (both by default)
                     return tremor.client.lair.VineStir.dev(what.substring("vine-".length()));
                 }

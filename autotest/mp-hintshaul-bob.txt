@@ -1,0 +1,58 @@
+# proto/hints, point 3 of briefs/hintsC.md, Bob (tools/mp-test.sh mp-hintshaul-alice.txt mp-hintshaul-bob.txt): another
+# player beside Alice's way to the nest with an iron axe, in creative (no strand takes him as he comes: in
+# mp-hints-bob.txt the nest took him first), nothing learnt (probe hints-forget): as the strand hauls her its hint comes
+# to him (met the first time) and his strikes fill its ring (b1_, his own eyes, a frame a tick at /tick rate 4).
+cmd tremor status on
+waitchunks
+wait 1200
+cmd gamemode creative
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd clear @s
+probe hints-forget
+cmd item replace entity @s weapon.mainhand with minecraft:iron_axe
+cmd execute at Alice rotated as Alice run tp @s ^2.5 ^ ^2.2
+wait 20
+waitchunks
+cmd execute at @s run tp @s ~ ~ ~ facing entity Alice feet
+view first
+hud on
+wait 20
+cmd say MARK bob-ready
+every 1 b1_
+waitfor 1200 worldlair: NEST HOLD
+cmd tremor despawn all
+wait 12
+probe nestgrab-aim-haul
+wait 2
+hold attack 1
+wait 4
+probe nestgrab-aim-haul
+wait 2
+hold attack 1
+wait 4
+probe nestgrab-aim-haul
+wait 2
+hold attack 1
+wait 4
+probe nestgrab-aim-haul
+wait 2
+hold attack 1
+wait 4
+probe nestgrab-aim-haul
+wait 2
+hold attack 1
+wait 4
+probe nestgrab-aim-haul
+wait 2
+hold attack 1
+wait 4
+probe nestgrab-aim-haul
+wait 2
+hold attack 1
+wait 4
+wait 60
+every 0 b1_
+waitfor 1200 MARK alice-cut
+wait 40
+quit

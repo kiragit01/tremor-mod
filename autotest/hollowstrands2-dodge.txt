@@ -1,0 +1,822 @@
+# proto/hollowtentacles, the strands' second part (briefs/hollowstrands2.md), run A2: a jump over a low strand and a crouch under a high one, and the server leaving a body be. The event laid by the events' pool in a real hollow (the default world, entered on the surface at 38.5 64 43.5; the way differs from run to run there), forced to lay only it, three hearts (three ways to find its place on: one run of one heart found none). At its end four more hollows asked for a section with a step across its floor (events tentacles section step; run B2 found one wide and three wide, no step; where none can be hung there the log draws the section). No chat over the takes: what the tests tell goes to the log.
+# Take D (d_ own eyes, e_ a still camera on the far side): all torn but the strand lowest where a body crosses it (events tear 1 low, from 1.1 to 1.7 blocks before it there): walking into it (held), glided back, a walk and a jump over it.
+# Take F (f_ own eyes, g_ the still camera): all torn but one a crouching player passes under and a standing one runs into (events tear 1 high): upright into it, glided back, crouching under it.
+# Last, the server leaving a body be: all whole again, the player moved by commands 0.9 blocks a tick straight through them (the client cannot hold back a command's move): the log tells "went through a strand left whole ... (left be)", the status where the player is after.
+# At /tick rate 5 for the takes. Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowstrands2-dodge.txt -Ptremor_autotest_timeout=1800
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 0
+config hollow.level.graceSeconds 600
+config hollow.level.closeSpeed 0
+config hollow.level.noiseFactor 0
+hud on
+cmd tp @s 38.5 64.0 43.5
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd tremor hollow events force tentacles
+cmd tremor hollow events tentacles 2
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+wait 240
+log --- 1. take D: all torn but the lowest, held by it, then a jump over it
+cmd tremor hollow events tear 1 low
+wait 100
+cmd tremor hollow events go 1 answer 3
+wait 20
+pitch 35
+cmd tick rate 5
+every 1 d_
+wait 4
+cmd tremor hollow events slide 1 from
+wait 12
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+wait 4
+hold forward 16
+wait 12
+hold back 9
+wait 4
+cmd tremor hollow events slide 1 from
+wait 12
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+wait 4
+press forward
+wait 3
+press jump
+wait 2
+release
+press forward
+wait 8
+release
+wait 18
+every 0 -
+cmd tick rate 20
+pitch off
+log --- 2. take E: the same from a still camera
+cmd tremor hollow events tear 1 low
+wait 100
+cmd tremor hollow events go 1 answer 1
+cmd tremor hollow events face 1 to
+wait 10
+probe hollowcam-6.5,-0.5,0
+cmd tremor hollow events go 1 answer 3
+wait 20
+cmd tick rate 5
+every 1 e_
+wait 4
+cmd tremor hollow events slide 1 from
+wait 12
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+wait 4
+hold forward 16
+wait 12
+hold back 9
+wait 4
+cmd tremor hollow events slide 1 from
+wait 12
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+wait 4
+press forward
+wait 3
+press jump
+wait 2
+release
+press forward
+wait 8
+release
+wait 18
+every 0 -
+cmd tick rate 20
+probe hollowcam-off
+log --- 3. take F: all torn but a high one, held by it upright, then crouching under it
+cmd tremor hollow events tear 1 high
+wait 100
+cmd tremor hollow events go 1 answer 3
+wait 20
+pitch -12
+cmd tick rate 5
+every 1 f_
+wait 4
+cmd tremor hollow events slide 1 from
+wait 12
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+wait 4
+hold forward 16
+wait 12
+hold back 9
+wait 4
+cmd tremor hollow events slide 1 from
+wait 12
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+wait 4
+press forward+sneak
+wait 62
+release
+wait 10
+every 0 -
+cmd tick rate 20
+pitch off
+log --- 4. take G: the same from the still camera
+cmd tremor hollow events tear 1 high
+wait 100
+cmd tremor hollow events go 1 answer 1
+cmd tremor hollow events face 1 to
+wait 10
+probe hollowcam-6.5,-0.5,0
+cmd tremor hollow events go 1 answer 3
+wait 20
+cmd tick rate 5
+every 1 g_
+wait 4
+cmd tremor hollow events slide 1 from
+wait 12
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+wait 4
+hold forward 16
+wait 12
+hold back 9
+wait 4
+cmd tremor hollow events slide 1 from
+wait 12
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+cmd tremor hollow events face 1 to 15
+wait 1
+wait 4
+press forward+sneak
+wait 62
+release
+wait 10
+every 0 -
+cmd tick rate 20
+probe hollowcam-off
+log --- 5. the server leaves a body be
+cmd tremor hollow events mend 1
+cmd tremor hollow events go 1 answer 1
+cmd tremor hollow events face 1 beyond
+wait 40
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow status
+cmd execute rotated ~ 0 run tp @s ^ ^ ^0.9
+wait 1
+cmd execute rotated ~ 0 run tp @s ^ ^ ^0.9
+wait 1
+cmd execute rotated ~ 0 run tp @s ^ ^ ^0.9
+wait 1
+cmd execute rotated ~ 0 run tp @s ^ ^ ^0.9
+wait 1
+cmd execute rotated ~ 0 run tp @s ^ ^ ^0.9
+wait 1
+cmd tremor hollow status
+wait 20
+cmd tremor hollow status
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+cmd tremor hollow events tentacles section step
+wait 100
+waitchunks
+log --- 6. at 238.5 -156.5: the event asked into a section one or three wide or with a step
+cmd spreadplayers 238.5 -156.5 0 1 false @s
+wait 40
+waitchunks
+cmd tremor hollow events force tentacles
+cmd tremor hollow events tentacles 2
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+wait 100
+cmd tremor hollow events go 1 answer 2
+wait 70
+screenshot p_far
+cmd tremor hollow events go 1 answer 1
+wait 70
+screenshot p_near
+cmd tremor hollow events go 1 answer 1
+cmd tremor hollow events face 1 beyond
+wait 10
+probe hollowcam-3.4,0.15,0
+wait 60
+screenshot p_cam
+probe hollowcam-off
+cmd tremor hollow events go 1 answer 4
+wait 40
+cmd tick rate 5
+every 1 p_
+wait 6
+cmd tremor hollow events slide 1 lean
+wait 14
+cmd tremor hollow events face 1 into 15
+wait 1
+cmd tremor hollow events face 1 into 15
+wait 1
+cmd tremor hollow events face 1 into 15
+wait 1
+cmd tremor hollow events face 1 into 15
+wait 1
+cmd tremor hollow events face 1 into 15
+wait 1
+cmd tremor hollow events face 1 into 15
+wait 1
+hold forward 30
+wait 26
+hold back 6
+wait 16
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+wait 2
+probe strand-1,0.5
+hold attack 1
+wait 7
+probe strand-1,0.5
+hold attack 1
+wait 7
+probe strand-1,0.5
+hold attack 1
+wait 7
+wait 20
+probe strand-2,0.5
+wait 1
+probe strand-2,0.5
+wait 1
+probe strand-2,0.5
+wait 1
+probe strand-2,0.5
+wait 1
+probe strand-2,0.5
+wait 1
+probe strand-2,0.5
+wait 1
+wait 2
+probe strand-2,0.5
+hold attack 1
+wait 7
+probe strand-2,0.5
+hold attack 1
+wait 7
+probe strand-2,0.5
+hold attack 1
+wait 7
+wait 30
+cmd tremor hollow events slide 1 front
+wait 12
+cmd tremor hollow events face 1 beyond 15
+wait 1
+cmd tremor hollow events face 1 beyond 15
+wait 1
+cmd tremor hollow events face 1 beyond 15
+wait 1
+cmd tremor hollow events face 1 beyond 15
+wait 1
+cmd tremor hollow events face 1 beyond 15
+wait 1
+cmd tremor hollow events face 1 beyond 15
+wait 1
+wait 2
+hold forward 24
+wait 30
+every 0 -
+cmd tick rate 20
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 100
+waitchunks
+log --- 7. at -161.5 243.5: the event asked into a section one or three wide or with a step
+cmd spreadplayers -161.5 243.5 0 1 false @s
+wait 40
+waitchunks
+cmd tremor hollow events force tentacles
+cmd tremor hollow events tentacles 2
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+wait 100
+cmd tremor hollow events go 1 answer 2
+wait 70
+screenshot q_far
+cmd tremor hollow events go 1 answer 1
+wait 70
+screenshot q_near
+cmd tremor hollow events go 1 answer 1
+cmd tremor hollow events face 1 beyond
+wait 10
+probe hollowcam-3.4,0.15,0
+wait 60
+screenshot q_cam
+probe hollowcam-off
+cmd tremor hollow events go 1 answer 4
+wait 40
+cmd tick rate 5
+every 1 q_
+wait 6
+cmd tremor hollow events slide 1 lean
+wait 14
+cmd tremor hollow events face 1 into 15
+wait 1
+cmd tremor hollow events face 1 into 15
+wait 1
+cmd tremor hollow events face 1 into 15
+wait 1
+cmd tremor hollow events face 1 into 15
+wait 1
+cmd tremor hollow events face 1 into 15
+wait 1
+cmd tremor hollow events face 1 into 15
+wait 1
+hold forward 30
+wait 26
+hold back 6
+wait 16
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+wait 2
+probe strand-1,0.5
+hold attack 1
+wait 7
+probe strand-1,0.5
+hold attack 1
+wait 7
+probe strand-1,0.5
+hold attack 1
+wait 7
+wait 20
+probe strand-2,0.5
+wait 1
+probe strand-2,0.5
+wait 1
+probe strand-2,0.5
+wait 1
+probe strand-2,0.5
+wait 1
+probe strand-2,0.5
+wait 1
+probe strand-2,0.5
+wait 1
+wait 2
+probe strand-2,0.5
+hold attack 1
+wait 7
+probe strand-2,0.5
+hold attack 1
+wait 7
+probe strand-2,0.5
+hold attack 1
+wait 7
+wait 30
+cmd tremor hollow events slide 1 front
+wait 12
+cmd tremor hollow events face 1 beyond 15
+wait 1
+cmd tremor hollow events face 1 beyond 15
+wait 1
+cmd tremor hollow events face 1 beyond 15
+wait 1
+cmd tremor hollow events face 1 beyond 15
+wait 1
+cmd tremor hollow events face 1 beyond 15
+wait 1
+cmd tremor hollow events face 1 beyond 15
+wait 1
+wait 2
+hold forward 24
+wait 30
+every 0 -
+cmd tick rate 20
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 100
+waitchunks
+log --- 8. at 438.5 243.5: the event asked into a section one or three wide or with a step
+cmd spreadplayers 438.5 243.5 0 1 false @s
+wait 40
+waitchunks
+cmd tremor hollow events force tentacles
+cmd tremor hollow events tentacles 2
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+wait 100
+cmd tremor hollow events go 1 answer 2
+wait 70
+screenshot r_far
+cmd tremor hollow events go 1 answer 1
+wait 70
+screenshot r_near
+cmd tremor hollow events go 1 answer 1
+cmd tremor hollow events face 1 beyond
+wait 10
+probe hollowcam-3.4,0.15,0
+wait 60
+screenshot r_cam
+probe hollowcam-off
+cmd tremor hollow events go 1 answer 4
+wait 40
+cmd tick rate 5
+every 1 r_
+wait 6
+cmd tremor hollow events slide 1 lean
+wait 14
+cmd tremor hollow events face 1 into 15
+wait 1
+cmd tremor hollow events face 1 into 15
+wait 1
+cmd tremor hollow events face 1 into 15
+wait 1
+cmd tremor hollow events face 1 into 15
+wait 1
+cmd tremor hollow events face 1 into 15
+wait 1
+cmd tremor hollow events face 1 into 15
+wait 1
+hold forward 30
+wait 26
+hold back 6
+wait 16
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+wait 2
+probe strand-1,0.5
+hold attack 1
+wait 7
+probe strand-1,0.5
+hold attack 1
+wait 7
+probe strand-1,0.5
+hold attack 1
+wait 7
+wait 20
+probe strand-2,0.5
+wait 1
+probe strand-2,0.5
+wait 1
+probe strand-2,0.5
+wait 1
+probe strand-2,0.5
+wait 1
+probe strand-2,0.5
+wait 1
+probe strand-2,0.5
+wait 1
+wait 2
+probe strand-2,0.5
+hold attack 1
+wait 7
+probe strand-2,0.5
+hold attack 1
+wait 7
+probe strand-2,0.5
+hold attack 1
+wait 7
+wait 30
+cmd tremor hollow events slide 1 front
+wait 12
+cmd tremor hollow events face 1 beyond 15
+wait 1
+cmd tremor hollow events face 1 beyond 15
+wait 1
+cmd tremor hollow events face 1 beyond 15
+wait 1
+cmd tremor hollow events face 1 beyond 15
+wait 1
+cmd tremor hollow events face 1 beyond 15
+wait 1
+cmd tremor hollow events face 1 beyond 15
+wait 1
+wait 2
+hold forward 24
+wait 30
+every 0 -
+cmd tick rate 20
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 100
+waitchunks
+log --- 9. at 438.5 -156.5: the event asked into a section one or three wide or with a step
+cmd spreadplayers 438.5 -156.5 0 1 false @s
+wait 40
+waitchunks
+cmd tremor hollow events force tentacles
+cmd tremor hollow events tentacles 2
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+wait 100
+cmd tremor hollow events go 1 answer 2
+wait 70
+screenshot t_far
+cmd tremor hollow events go 1 answer 1
+wait 70
+screenshot t_near
+cmd tremor hollow events go 1 answer 1
+cmd tremor hollow events face 1 beyond
+wait 10
+probe hollowcam-3.4,0.15,0
+wait 60
+screenshot t_cam
+probe hollowcam-off
+cmd tremor hollow events go 1 answer 4
+wait 40
+cmd tick rate 5
+every 1 t_
+wait 6
+cmd tremor hollow events slide 1 lean
+wait 14
+cmd tremor hollow events face 1 into 15
+wait 1
+cmd tremor hollow events face 1 into 15
+wait 1
+cmd tremor hollow events face 1 into 15
+wait 1
+cmd tremor hollow events face 1 into 15
+wait 1
+cmd tremor hollow events face 1 into 15
+wait 1
+cmd tremor hollow events face 1 into 15
+wait 1
+hold forward 30
+wait 26
+hold back 6
+wait 16
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+probe strand-1,0.5
+wait 1
+wait 2
+probe strand-1,0.5
+hold attack 1
+wait 7
+probe strand-1,0.5
+hold attack 1
+wait 7
+probe strand-1,0.5
+hold attack 1
+wait 7
+wait 20
+probe strand-2,0.5
+wait 1
+probe strand-2,0.5
+wait 1
+probe strand-2,0.5
+wait 1
+probe strand-2,0.5
+wait 1
+probe strand-2,0.5
+wait 1
+probe strand-2,0.5
+wait 1
+wait 2
+probe strand-2,0.5
+hold attack 1
+wait 7
+probe strand-2,0.5
+hold attack 1
+wait 7
+probe strand-2,0.5
+hold attack 1
+wait 7
+wait 30
+cmd tremor hollow events slide 1 front
+wait 12
+cmd tremor hollow events face 1 beyond 15
+wait 1
+cmd tremor hollow events face 1 beyond 15
+wait 1
+cmd tremor hollow events face 1 beyond 15
+wait 1
+cmd tremor hollow events face 1 beyond 15
+wait 1
+cmd tremor hollow events face 1 beyond 15
+wait 1
+cmd tremor hollow events face 1 beyond 15
+wait 1
+wait 2
+hold forward 24
+wait 30
+every 0 -
+cmd tick rate 20
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 100
+waitchunks
+cmd tremor hollow events tentacles draw
+cmd tremor hollow events force draw

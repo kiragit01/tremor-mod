@@ -1,0 +1,113 @@
+# Point 5 of briefs/nestfollow.md, Alice (tools/mp-test.sh mp-quiet-alice.txt mp-quiet-bob.txt): a quiet kill. The main
+# nest of cave 1 of the lair of nestdrag-film.txt (558 73 564). First, calm: a stone dropped 10 blocks of way off, by
+# the way to the heart (565 74 561), sends a strand out; it lies there and draws back calm (the overlay's NEST OUT, LIE,
+# BACK, REST: how long). Then Alice, sneaking, an iron sword in her hand, stands 3 blocks east of it on the side that
+# strand goes out (561.4 565.2: some 15 degrees off where it leaves the tulip, 2.7 blocks off its way), unheard for 12 s;
+# the stone again: the strand out, the tulip stands ajar with its heart risen into the gap over it; the strand lying,
+# she strikes the heart through the gap: the first stroke, sneaking and unnoticed, three times as much; the nest angers
+# and the strand hurries back; she strikes on, a full swing each, till the tulip shuts (q_, her own eyes, every 2
+# ticks). Bob watches from the cave's south (his report). Resistance and regeneration: no harm. In creative till the
+# passes (no landing of hers heard).
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud off
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:regeneration infinite 3 true
+hud off
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd clear @s
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+cmd tp @s 556.5 73 567.5 facing 558.5 74 564.5
+view first
+wait 40
+cmd tremor despawn all
+cmd say MARK alice-ready
+waitfor 3000 MARK bob-ready
+log --- calm: a stone 10 blocks of way off: its strand out, lying there, back calm
+cmd tremor worldlair nest 1 anger 0
+cmd gamemode survival
+cmd kill @e[type=tremor:mini_tremor]
+wait 80
+cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 200 worldlair: NEST OUT
+waitfor 400 worldlair: NEST LIE
+cmd kill @e[type=item]
+waitfor 600 worldlair: NEST BACK
+waitfor 1200 worldlair: NEST REST
+log --- quiet: sneaking 3 blocks east of it, unheard; the stone again; the strand lying, she strikes the heart through the gap
+cmd tremor worldlair nest 1 anger 0
+press sneak
+cmd tp @s 561.4 73 565.2 facing 558.5 73.9 564.5
+cmd kill @e[type=tremor:mini_tremor]
+wait 240
+cmd say MARK alice-quiet
+cmd summon item 565.5 77.5 561.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 200 worldlair: NEST OUT
+every 2 q_
+waitfor 400 worldlair: NEST LIE
+cmd kill @e[type=item]
+wait 10
+probe nestgrab-aim-heart
+wait 6
+hold attack 1
+press sneak
+wait 7
+probe nestgrab-aim-heart
+wait 6
+hold attack 1
+press sneak
+wait 7
+probe nestgrab-aim-heart
+wait 6
+hold attack 1
+press sneak
+wait 7
+probe nestgrab-aim-heart
+wait 6
+hold attack 1
+press sneak
+wait 7
+probe nestgrab-aim-heart
+wait 6
+hold attack 1
+press sneak
+wait 60
+every 0 q_
+screenshot q_end
+release
+cmd say MARK alice-done
+wait 40
+quit

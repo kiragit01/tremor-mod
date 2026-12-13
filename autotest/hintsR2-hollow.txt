@@ -1,0 +1,177 @@
+# proto/hints, the second round (the owner's answers of 2026-12-05), the hollow's new hints from the player's own eyes
+# (the default world, seed 1337, real terrain; the HUD on; probe hints-forget first), a hollow for each:
+# th_: the throat (event 3): a jump three steps before it, it shuts; the player's own sneak key on a key cap; quiet, it
+#      opens: learnt, gone.
+# g_:  the boils of the tentacles holding a heart (grip): the ring of 3 on one, its three blows fill it.
+# o_:  the boils of an overgrown way (two boils): a ring on the first, its blows fill it.
+# tw_: the twins: the heart node's pickaxe ring, the heart mined; then the mark on the other heart while its count runs.
+# ca_: a rubble cache: the shovel's ring, broken with one; pu_: a cache pulled carefully (the mock, its autopilot): the
+#      ring at its knot, a segment a stage.
+# t_:  everything learnt (probe hints-learn): the trap's ring after 5 s by it with nothing done, its things in turn and
+#      no arrow; a stick thrown springs it.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hintsR2-hollow.txt -Ptremor_autotest_timeout=2400
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud on
+probe hints-forget
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:resistance 3000 4 true
+cmd tremor belly clear
+log --- th: the throat
+cmd tremor hollow events force throat
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 40
+cmd tremor hollow events go 1 root 3
+cmd tremor hollow events face 1 root
+wait 20
+every 2 th_
+hold jump 2
+wait 30
+hold jump 2
+wait 120
+every 0 th_
+cmd tremor hollow leave
+wait 40
+log --- g: the grip's boils
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+cmd tremor hollow events force grip
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 40
+cmd tremor hollow events go 1 boil1 1
+cmd tremor hollow events face 1 boil1
+every 2 g_
+wait 40
+hold attack 1
+wait 10
+cmd tremor hollow events face 1 boil1
+hold attack 1
+wait 10
+cmd tremor hollow events face 1 boil1
+hold attack 1
+wait 30
+every 0 g_
+cmd tremor hollow leave
+wait 40
+log --- o: the overgrown way's boils
+cmd tremor hollow events force overgrown
+cmd tremor hollow events boils 2
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 120
+cmd tremor hollow events glideto 1 boil1 0
+cmd tremor hollow events face 1 boil1
+every 2 o_
+wait 40
+hold attack 2
+wait 10
+cmd tremor hollow events face 1 boil1
+hold attack 2
+wait 30
+every 0 o_
+cmd tremor hollow leave
+wait 40
+log --- tw: the twins
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+cmd tremor hollow events force twins
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 40
+cmd tremor hollow events go 1 sense 2
+cmd tremor hollow events face 1 sense
+every 2 tw_
+wait 40
+hold attack 30
+wait 30
+probe hints-look
+wait 60
+probe hints-look
+wait 200
+every 0 tw_
+cmd tremor hollow leave
+wait 40
+log --- ca, pu: a rubble cache broken, then one pulled carefully
+cmd tremor hollow complication caches off
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow cache here
+cmd execute at @s run tp @s ~ ~ ~-2.5
+wait 10
+cmd item replace entity @s weapon.mainhand with minecraft:iron_shovel
+probe hints-look
+every 2 ca_
+wait 40
+probe hints-look
+hold attack 20
+wait 30
+every 0 ca_
+cmd tremor hollow caches careful autopilot
+cmd tremor hollow cache here
+cmd execute at @s run tp @s ~ ~ ~-2.5
+wait 10
+probe hints-look
+every 2 pu_
+hold attack 200
+wait 20
+every 0 pu_
+cmd tremor hollow caches careful off
+cmd tremor hollow leave
+wait 40
+log --- t: everything learnt; the trap after 5 s by it
+probe hints-learn
+cmd clear @s
+cmd give @s minecraft:stick 4
+cmd give @s minecraft:cobblestone 12
+cmd give @s minecraft:torch 6
+cmd give @s minecraft:bread 3
+cmd give @s minecraft:iron_sword
+cmd tremor hollow events force trap
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 40
+cmd tremor hollow events go 1 sense 1
+cmd tremor hollow events face 1 sense
+every 2 t_
+wait 160
+hold drop 1
+wait 60
+every 0 t_
+cmd tremor hollow leave
+wait 40
+quit

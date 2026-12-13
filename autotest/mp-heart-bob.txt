@@ -1,0 +1,51 @@
+# Point 3, Bob (tools/mp-test.sh mp-heart-alice.txt mp-heart-bob.txt): in creative (no strand takes him as he jumps),
+# with an iron sword. Once Alice hangs from the tulip of cave 1, he stands a step off its cup on the west side and strikes
+# its heart (b_, every tick at /tick rate 4): four strikes with the swing back each time, then a critical one, jumping.
+cmd tremor status on
+waitchunks
+wait 1200
+cmd gamemode creative
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd clear @s
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+cmd tp @s 552.5 74 564.5 facing 558.5 74.5 564.5
+wait 20
+waitchunks
+cmd tp @s 552.5 74 564.5 facing 558.5 74.5 564.5
+view first
+hud off
+wait 20
+cmd say MARK bob-ready
+waitfor 1600 MARK alice-hung
+cmd tp @s 555.6 73 564.5 facing 558.5 74.0 564.5
+wait 10
+every 1 b_
+probe nestgrab-aim-heart
+wait 6
+hold attack 1
+wait 16
+probe nestgrab-aim-heart
+wait 4
+hold attack 1
+wait 16
+probe nestgrab-aim-heart
+wait 4
+hold attack 1
+wait 16
+probe nestgrab-aim-heart
+wait 4
+hold attack 1
+wait 16
+log --- a critical strike: jumping, struck falling (the look kept on the heart as he rises and falls)
+probe nestgrab-aim-heart
+wait 4
+hold jump 1
+wait 8
+hold attack 1
+wait 30
+every 0 b_
+screenshot b_struck
+cmd say MARK bob-struck
+waitfor 3000 MARK alice-done
+wait 40
+quit

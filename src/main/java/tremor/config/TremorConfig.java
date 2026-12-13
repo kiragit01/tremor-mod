@@ -1327,8 +1327,9 @@ public final class TremorConfig {
         public final ForgeConfigSpec.BooleanValue hollowWave;
         public final ForgeConfigSpec.BooleanValue hollowVein;
         public final ForgeConfigSpec.BooleanValue seamCubic;
+        public final ForgeConfigSpec.BooleanValue hangUpsideDown;
         public final ForgeConfigSpec.BooleanValue hints;
-        public final ForgeConfigSpec.BooleanValue seamHint;
+        public final ForgeConfigSpec.BooleanValue spotHints;
         public final ForgeConfigSpec.BooleanValue skipButton;
         public final ForgeConfigSpec.EnumValue<GripEnding> gripEnding;
         public final ForgeConfigSpec.BooleanValue packWaterFog;
@@ -1480,10 +1481,12 @@ public final class TremorConfig {
             hints = b.comment("Short hints over the hotbar the first time in a game one meets the hollow, a lair's raid and",
                             "its escape, for a player who has read nothing about the mod")
                     .translation(KEY + "effects.hints").define("hints", false);
-            seamHint = b.comment("The first time one stands 5 s at a membrane of flesh across a way in the hollow without",
-                            "cutting it, a hint in the air at its edge says what cuts it. It turns itself off once shown",
-                            "(or once one cuts a membrane); turn it on to see it again")
-                    .translation(KEY + "effects.seamHint").define("seamHint", true);
+            spotHints = b.comment("Hints at the very spot: where to strike and with what (the tool you carry nearest to hand",
+                            "in a ring of a segment a strike), where to throw a thing, where to go. Shown the first time",
+                            "you meet a thing that needs it, and again when you stay by it a while without doing it",
+                            "(remembered for each player in config/tremor-hints.properties: a thing once done no longer",
+                            "shows at first sight)")
+                    .translation(KEY + "effects.spotHints").define("spotHints", true);
             skipButton = b.comment("Show the button of the key that skips the Depth's first frame (shown two seconds as the",
                             "skip becomes there, and while the key is held); off, the key still skips")
                     .translation(KEY + "effects.skipButton").define("skipButton", true);
@@ -1495,6 +1498,10 @@ public final class TremorConfig {
                             "texel square (the owner, 2026-11-29: the cubic seam by default, the other one a choice in the",
                             "settings); off: a smooth flat sheet. Only the drawing changes")
                     .translation(KEY + "effects.seamCubic").define("seamCubic", true);
+            hangUpsideDown = b.comment("Hung head down by a main nest's vine, one's own first person view turns upside down with",
+                            "the body, eased in and out (the owner, 2026-12-03); the mouse works as always, so against the",
+                            "screen up and down and left and right go the other way. Off: the view stays upright")
+                    .translation(KEY + "effects.hangUpsideDown").define("hangUpsideDown", true);
             gripEnding = b.comment("How a tentacle of the grip on a world lair's heart ends once it is broken away: petrify:",
                             "it dies into the cave's own stone where it stands, its light going out, its tip snapping off",
                             "the heart, and the stone claw stays; recoil (a spare): it convulses, lets go of the heart,",

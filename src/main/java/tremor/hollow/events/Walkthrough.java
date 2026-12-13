@@ -69,6 +69,10 @@ final class Walkthrough {
         return "Walking way " + w + " (" + path.size() + " steps, " + on.size() + " events)";
     }
 
+    static boolean walking(ServerPlayer player) {
+        return WALKING.containsKey(player.getUUID());
+    }
+
     /** One tick of {@code player}'s walk, if any. */
     static void tick(ServerLevel level, ServerPlayer player) {
         Walkthrough walk = WALKING.get(player.getUUID());
@@ -153,6 +157,16 @@ final class Walkthrough {
                         part.skipAttackInteraction(player); // as the player's own stroke: HollowPart's door for it
                     });
                 }
+            } else if (part.kind() == HollowPart.TENTACLE && event instanceof Tentacles thicket && thicket.toCut(part)) {
+                // The fewest that open a gap, each torn at its middle as the hand strikes it.
+                for (int k = 0; k < TentacleRules.strikes(false); k++) {
+                    doing.add(() -> {
+                        if (!part.gone()) {
+                            face(player, thicket.at(part, 0.5));
+                            part.cut(player, 0.5);
+                        }
+                    });
+                }
             } else if (part.kind() == HollowPart.HOLD) {
                 holding = part;
             } else if (part.kind() == HollowPart.PLATE) {
@@ -168,6 +182,9 @@ final class Walkthrough {
         if (!doing.isEmpty()) {
             doing.add(() -> {
             }); // a beat to see it
+        }
+        if (event instanceof Tentacles thicket) {
+            doing.add(() -> note("its tentacles " + (thicket.opened() ? "cut open" : "still shut")));
         }
         note(event.kind.id() + " met at step " + stepOf(event) + (doing.isEmpty() ? " (nothing to do)" : ""));
     }
@@ -201,7 +218,8 @@ final class Walkthrough {
         }
         AABB box = new AABB(cell).expandTowards(0, 1, 0).deflate(0.2, 0, 0.2);
         for (HollowPart part : level.getEntitiesOfClass(HollowPart.class, box.inflate(0.5))) {
-            if (part.canBeCollidedWith() && part.getBoundingBox().intersects(box)) {
+            // Tentacles are passed through the gap cut, not along the way's middle: whether it opened is noted at them.
+            if (part.canBeCollidedWith() && part.kind() != HollowPart.TENTACLE && part.getBoundingBox().intersects(box)) {
                 return "a part of kind " + part.kind();
             }
         }

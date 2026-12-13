@@ -27,7 +27,8 @@ public final class EventPool {
             EventKind.TEETH,
             EventKind.GRIP,
             EventKind.TWINS,
-            EventKind.TRAP);
+            EventKind.TRAP,
+            EventKind.TENTACLES);
     /** The marks give an event each, up to this many. */
     public static final int MOST_BY_MARKS = 5;
 

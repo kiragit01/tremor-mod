@@ -1,0 +1,20 @@
+{
+  "parent": "tremor:lair",
+  "display": {
+    "icon": {
+      "item": "tremor:lair_vine"
+    },
+    "title": {
+      "translate": "advancements.tremor.nest_tied.title"
+    },
+    "description": {
+      "translate": "advancements.tremor.nest_tied.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "nest_tied": {
+      "trigger": "tremor:nest_tied"
+    }
+  }
+}
