@@ -111,7 +111,6 @@ hud off
 wait 20
 # Grown whole: VineFace.GROW is 1200 ticks.
 wait 1300
-waitfor 6000 Sprint completed
 wait 40
 log --- l: the low blocks, one by one, from the north-east
 cmd execute anchored eyes run tp @s 601.80 99.68 598.90 facing 600.50 100.30 600.50
