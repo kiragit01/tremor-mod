@@ -48,8 +48,9 @@ final class Turned implements VertexConsumer {
             y = my + (y - my) * s;
             z = mz + (z - mz) * s;
         }
-        to.vertex(x * ax + y * bx + z * cx, x * ay + y * by + z * cy, x * az + y * bz + z * cz, red, green, blue, alpha,
-                u, v, packedOverlay, packedLight, nx * ax + ny * bx + nz * cx, nx * ay + ny * by + nz * cy,
+        // Into the game's builder straight, if it builds the block format (VertexList.vertex).
+        VertexList.vertex(to, x * ax + y * bx + z * cx, x * ay + y * by + z * cy, x * az + y * bz + z * cz, red, green,
+                blue, alpha, u, v, packedOverlay, packedLight, nx * ax + ny * bx + nz * cx, nx * ay + ny * by + nz * cy,
                 nx * az + ny * bz + nz * cz);
     }
 
