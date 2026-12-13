@@ -395,6 +395,9 @@ public final class ProbeTool {
                 if (what.startsWith("hints-")) { // the hints at the spot: all to learn again (films), or all learnt
                     return tremor.client.hint.SpotHints.dev(what.substring("hints-".length()));
                 }
+                if (what.startsWith("stain-")) { // a lair stain's looks at its ground: as before, or counted (measuring)
+                    return tremor.client.lair.LairPaint.dev(what.substring("stain-".length()));
+                }
                 if (what.startsWith("nestgrab-")) { // a camera standing still a few blocks off for the film of the vine's grab
                     return tremor.client.lair.NestHold.dev(what.substring("nestgrab-".length()));
                 }

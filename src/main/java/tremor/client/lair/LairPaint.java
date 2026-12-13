@@ -92,11 +92,12 @@ public final class LairPaint {
      */
     private static final int DIG_EVERY = 2, SHRUNK = 2;
     /**
-     * On Forge 1.20.1, which tells nothing of a section of blocks built again (NeoForge's AddSectionGeometryEvent), the
-     * ground is looked at again every this many frames all the same, and one wholly out of the view every this many, as
-     * before 2.5.0: a block broken or put on the ground is found so.
+     * Measuring only ({@code probe stain-every-<n>}): the ground in the view looked at again every this many frames all
+     * the same, as Forge did before its stains heard of the blocks that change (0, as now: never); and the looks taken
+     * since last asked, and their time ({@code probe stain-looks}).
      */
-    private static final int SCAN_EVERY = 12, OUT_OF_VIEW = 120;
+    private static int every, looks;
+    private static long lookNanos;
     /**
      * A face an edge crosses is cut again when the stain has moved a texel, or after this long (seconds: the rim's
      * drift is slow); such faces are spread over this many turns, so that they do not all come due in one frame.
@@ -324,9 +325,12 @@ public final class LairPaint {
             k.faces.put(r.key, new Face(r.face, Math.floorMod(r.key * 31 >> 7, TURNS)));
         }
         boolean digging = (seen.p.flags() & TremorLairPayload.DIGGING) != 0;
-        if (k.half < 0 || k.changed || frame - k.scanned >= (digging ? DIG_EVERY : SCAN_EVERY) || radius + MORE > k.scannedReach
-                || radius + MORE + 1.5 < k.scannedReach - SHRUNK) {
-            scan(level, seen, radius + MORE + 1.5); // (NeoForge's frame trace times it; Forge has none)
+        if (k.half < 0 || k.changed || digging && frame - k.scanned >= DIG_EVERY || radius + MORE > k.scannedReach
+                || radius + MORE + 1.5 < k.scannedReach - SHRUNK || every > 0 && frame - k.scanned >= every) {
+            long start = System.nanoTime(); // (NeoForge's frame trace times it; Forge has none: the probe's count)
+            scan(level, seen, radius + MORE + 1.5);
+            lookNanos += System.nanoTime() - start;
+            looks++;
         }
         if (k.faces.size() > 16000) {
             k.faces.clear(); // the ground has changed many times over (a crater dug): what is still there is asked again
@@ -730,8 +734,7 @@ public final class LairPaint {
      */
     private static boolean within(LairClient.Seen seen, double radius, Vec3 cam) {
         Kept k = seen.kept;
-        if (k.half < 0 || k.changed || radius + MORE > k.scannedReach || (seen.p.flags() & TremorLairPayload.DIGGING) != 0
-                || frame - k.scanned >= OUT_OF_VIEW) {
+        if (k.half < 0 || k.changed || radius + MORE > k.scannedReach || (seen.p.flags() & TremorLairPayload.DIGGING) != 0) {
             return true;
         }
         // Two blocks wider: a hill's copy of a block of it stands a little out of its place (OilRide).
@@ -791,6 +794,32 @@ public final class LairPaint {
     }
 
     // ---- what changes the ground ----
+
+    /**
+     * A block the client sees become another (the server's word of one or of many, or the player's own guess): the
+     * stains whose ground it may touch, its neighbours' faces with it, look at their ground again. Forge 47 tells
+     * nothing of a section of blocks built again (NeoForge's AddSectionGeometryEvent, which NeoForge hears this by): a
+     * client-only mixin calls this from the client level's own word of a changed block ({@code ClientLevelMixin}).
+     * Asked from another thread, it is passed over.
+     */
+    public static void onBlockChanged(ClientLevel level, BlockPos pos) {
+        if (Minecraft.getInstance().isSameThread()) {
+            changed(level, pos.getX() - 1, pos.getY() - 1, pos.getZ() - 1, pos.getX() + 1, pos.getY() + 1, pos.getZ() + 1);
+        }
+    }
+
+    /** Measuring only: {@code every-<n>} ({@link #every}), or the looks since last asked and their time. */
+    public static String dev(String what) {
+        if (what.startsWith("every-")) {
+            every = Integer.parseInt(what.substring("every-".length()));
+            return "probe: a stain's ground looked at again " + (every > 0 ? "every " + every + " frames" : "only on a change");
+        }
+        String said = String.format(java.util.Locale.ROOT, "probe: stain looks %d, %.3f ms each, %.2f ms in all", looks,
+                looks == 0 ? 0 : lookNanos / 1e6 / looks, lookNanos / 1e6);
+        looks = 0;
+        lookNanos = 0;
+        return said;
+    }
 
     /** A chunk came to the client or went: the stains over it look at their ground again (a gone one's bare). */
     static void onChunk(net.minecraftforge.event.level.ChunkEvent event) {
