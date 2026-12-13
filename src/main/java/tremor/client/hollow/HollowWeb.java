@@ -595,7 +595,7 @@ public final class HollowWeb {
                         }
                     }
                     double way = VeinWeb.way(f, h, t);
-                    int level = VeinWeb.level((out ? front - way : way - front) / tail, VeinWeb.n(t), share);
+                    int level = VeinWeb.level((out ? front - way : way - front) / tail, t, share); // its shade's pair looked up
                     int at = VeinWeb.v(t) * 16 + VeinWeb.u(t);
                     if (level > lit[at]) {
                         lit[at] = (byte) level;
