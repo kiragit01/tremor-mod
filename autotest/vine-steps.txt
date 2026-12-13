@@ -5,9 +5,10 @@
 # pressure plate, a white carpet, a bottom slab, snow of two, four and seven layers, a daylight detector, a closed oak
 # trapdoor, a stonecutter, an enchanting table, farmland and a dirt path; s_ stairs: facing south, east and north, an
 # inner and an outer corner facing south, an inner and an outer corner facing west, the row; u_ upside down: facing
-# south and east, an inner and an outer corner, and a top slab; p_ a film of the snow of seven laid down to three under
-# the grown strands. The corner stairs are cloned in from pairs built apart, so they keep their shape. The camera's eye
-# is 1.62 over the teleport's y, and it looks from there (anchored eyes).
+# south and east, an inner and an outer corner, and a top slab; v_ two of them from below; p_ a film of the snow of
+# seven laid down to three under the grown strands; then the frame cost with the vine and without it (run it alone:
+# mc-client.sh exclusive). The corner stairs are cloned in from pairs built apart, so they keep their shape. The
+# camera's eye is 1.62 over the teleport's y, and it looks from there (anchored eyes).
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-steps.txt -Ptremor_autotest_timeout=900
 cmd tremor status on
 waitchunks
@@ -190,6 +191,13 @@ screenshot u4_outer
 cmd execute anchored eyes run tp @s 609.80 99.43 610.80 facing 608.50 100.50 612.50
 wait 30
 screenshot u5_top_slab
+log --- v: under the upside-down stair facing south and the outer corner, from below their tops' undersides
+cmd execute anchored eyes run tp @s 601.40 98.63 610.90 facing 600.50 100.50 612.25
+wait 30
+screenshot v1_under_south
+cmd execute anchored eyes run tp @s 607.40 98.63 610.90 facing 606.50 100.50 612.40
+wait 30
+screenshot v2_under_outer
 log --- p: the snow of seven laid down to three under grown strands, filmed: they change as they did
 cmd execute anchored eyes run tp @s 611.80 99.68 598.90 facing 610.50 100.30 600.50
 wait 30
@@ -198,4 +206,12 @@ wait 2
 cmd setblock 610 100 600 minecraft:snow[layers=3]
 wait 46
 every 0 -
+log --- the frame cost: the whole field from above, then the same with the vine taken away (mc-client.sh exclusive)
+cmd execute anchored eyes run tp @s 610.50 104.38 594.00 facing 610.50 100.50 604.00
+fps 260
+wait 60
+bench vine 300
+cmd fill 599 100 599 623 100 612 minecraft:air replace tremor:lair_vine
+wait 80
+bench bare 300
 quit
