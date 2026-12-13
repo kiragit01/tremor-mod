@@ -1,0 +1,90 @@
+# Dive depth by level (proto/tremorgrowth, 2026-12-10; the owner: «с первого уровня тварь сможет нырять только на 2
+# блока вглубь, в остальных ситуациях если она слышит звук она до него копается если нет маршрута. ну и дальше от
+# уровня её способность нырять тоже растет»). A sealed room (7 by 7, 3 high) under 4 blocks of ground, its floor 7
+# blocks under the grass; the player (survival, night vision) in it walks a few steps and looks up at the ceiling (the
+# hill's copies tinted red); the tremor hunts on the surface 10 blocks off, nothing steers it. Level 1 (it dives 2):
+# no way in, it digs down to them (its log: "gnaws its way to Dev"). Level 4 (it dives 5): it dives through the 4
+# blocks into the room. Frames d1_ and d4_. Its ambush is off here (a player walking toward it unseen made it lie in
+# wait instead of going for the sound).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=growth-dive.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd execute in minecraft:overworld run tp @s 4150.5 240 4150.5
+cmd gamemode spectator
+wait 20
+waitchunks
+cmd fill 4095 226 4095 4205 245 4150 minecraft:air
+cmd fill 4095 226 4151 4205 245 4205 minecraft:air
+cmd fill 4100 226 4100 4200 230 4150 minecraft:grass_block
+cmd fill 4100 226 4151 4200 230 4200 minecraft:grass_block
+cmd fill 4130 214 4130 4170 225 4170 minecraft:stone
+cmd fill 4147 224 4147 4153 226 4153 minecraft:air
+cmd kill @e[type=!player]
+cmd effect give @s minecraft:night_vision infinite 0 true
+config ambush.enabled false
+hud off
+tint on
+
+log --- level 1: it dives 2, the room is 4 blocks down: it digs
+cmd tremor growth @s set 1
+cmd gamemode survival
+cmd tp @s 4150.5 224 4150.5 0 -72
+cmd tremor spawn 4150 230 4160
+wait 40
+cmd tremor stage hunting
+cmd tremor info
+hold forward 8
+hold back 8
+cmd tp @s 4150.5 224 4150.5 0 -72
+every 6 d1_
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
+wait 200
+cmd tremor info
+every 0 -
+cmd tremor awaken stop
+cmd tremor despawn all
+wait 40
+
+log --- level 4: it dives 5: through the 4 blocks
+cmd gamemode spectator
+cmd fill 4130 226 4130 4170 230 4170 minecraft:grass_block
+cmd fill 4130 214 4130 4170 225 4170 minecraft:stone
+cmd fill 4147 224 4147 4153 226 4153 minecraft:air
+cmd kill @e[type=!player]
+cmd tremor growth @s set 4
+cmd gamemode survival
+cmd tp @s 4150.5 224 4150.5 0 -72
+cmd tremor spawn 4150 230 4160
+wait 40
+cmd tremor stage hunting
+cmd tremor info
+hold forward 8
+hold back 8
+cmd tp @s 4150.5 224 4150.5 0 -72
+every 3 d4_
+wait 100
+cmd tremor info
+wait 100
+cmd tremor info
+wait 100
+cmd tremor info
+every 0 -
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd tremor growth @s days
+cmd effect clear @s
+tint off
+cmd gamemode creative
+hud on
+quit

@@ -1,0 +1,40 @@
+# depthmeet: the first meeting once more with the sound on, for the game's own log of the sounds slowed and hushed as
+# time stood and put back as it ran again (normal, seed 6, a first trial; the runs are otherwise muted).
+# Run: TREMOR_AUTOTEST_SOUND=1 tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depthmeet-sound.txt
+render 6
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd tremor depth quiet off
+cmd tremor depth hold
+cmd effect give @s minecraft:resistance infinite 2 true
+hud on
+cmd difficulty normal
+config difficulty NORMAL
+cmd tremor depth newcomer
+cmd tremor depth tunnels 6
+waitfor 300 depth: ROUTE
+waitchunks
+wait 10
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth breathe 300
+cmd tremor depth way 13
+look -90 0
+wait 40
+press forward+sprint
+wait 40
+release
+wait 60
+press attack
+wait 40
+release
+press forward+sprint
+wait 30
+release
+cmd tremor depth leave
+wait 60
+cmd tremor depth hold
+quit

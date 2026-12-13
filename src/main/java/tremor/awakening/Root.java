@@ -55,7 +55,7 @@ import java.util.List;
  * no fall damage ({@link #holds}, {@link AwakeningManager#onLivingFall}), and the fall distance is reset every tick,
  * so none of the fall is left for after the release. Server thread only.
  */
-final class Root {
+public final class Root {
     /** The player is put back once this far (blocks) from the anchor sideways, or this far above (or below) it. */
     static final double TOLERANCE = 0.3;
     /** A player is pulled down through water this fast (blocks per tick) ({@link #pullDown})... */
@@ -347,7 +347,7 @@ final class Root {
      * stops walking, jumping and steering in the air as for a root ({@code tremor.client.awakening.ClientRoot}, which
      * knows the modifier), and nothing the server does moves them.
      */
-    static void grip(ServerPlayer player, boolean on) {
+    public static void grip(ServerPlayer player, boolean on) {
         AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed == null || speed.hasModifier(ID) == on) {
             return;

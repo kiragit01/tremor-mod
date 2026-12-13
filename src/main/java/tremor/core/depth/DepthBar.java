@@ -6,61 +6,90 @@ import java.util.List;
 /**
  * An oil that bars a crossing ({@link DepthTunnels.Crossing}): it does not hunt. It lies back in its side way until the
  * player comes within {@value #AWAKE} cells of the crossing (so that it is out before they can see that far), then
- * wells out of its side way at {@value #WELL} cells a second and fills the junction. The ultraviolet drives it back as
- * it drives the pursuer ({@link DepthOil.Recoil}): lit, it draws back into its side way, no further than
- * {@value #BACK} cells behind the mouth, and holds only while lit; let go, it wavers {@value #WAVER} seconds (far
- * longer than the pursuer) and wells out again, behind the player who swam straight past it. Touching it is being caught.
+ * wells out of its side way at {@value #WELL} cells a second into the junction and on along the way toward the player,
+ * up to {@value #PLUG} cells as far as they are seen from {@value #SEEN} cells off: the passage ahead shut wall to wall.
+ * It shuts the way and never closes on the player: it does not come out into a cell whose middle is nearer them than
+ * {@value #SPARE} blocks, but waits there (so it takes only whoever swims into it). The ultraviolet drives it back as
+ * it drives the pursuer ({@link DepthOil.Recoil}): lit, it draws back toward its side way, no further than
+ * {@value #BACK} cells behind the mouth, and holds only while lit, the beam on it or on the crossing it shuts (its
+ * junction and its plug's cells, empty or not: the light at its mouth keeps it in its side way). Let go, it wavers
+ * {@value #WAVER} of a second, as the pursuer does, and comes out again: the light must stay on the crossing until the
+ * player is at the junction, where it cannot come out on them, and so through it. Touching it is being caught.
  * <p>
- * Its body lies along one line of cells: the way's cell before the junction, the junction, the way's cell after it
- * (all three filled when it is out), then the side way's cells from the mouth inward. Positions along that line: the
- * side way's {@code i}-th cell (from 1 at the mouth) at {@code 0.5 - i}, the junction at {@code 0.5}, the way's
- * cells beside it at {@code 1.5}. Its front is a position; it fills every cell whose middle lies behind the front and
- * within {@value #LENGTH} cells of it.
+ * The owner, 2026-12-05: «мазут просто сбоку стены не заполнил проход перед игроком и можно спокойно проплыть,
+ * перезарядка вообще какая-то бесполезная выходит». It filled the junction alone, and a glimpse of the light (0.7 of a
+ * second on average, five passes in six under a second over two hundred simulated runs) sent it back into its side
+ * way for a waver of 4.75 seconds, the way open and its walls black, while the player swam on six cells to it and
+ * past it unlit.
+ * <p>
+ * Its body lies along one line of cells: the way's cells before the junction (the plug's), the junction, then the side
+ * way's cells from the mouth inward. Positions along that line: the side way's {@code i}-th cell (from 1 at the mouth)
+ * at {@code 0.5 - i}, the junction at {@code 0.5}, the way's {@code n}-th cell before it at {@code 0.5 + n}. Its front is
+ * a position; it fills its side way whole and every cell of the passage whose middle lies behind the front.
  */
 public final class DepthBar {
     /** How near (cells along the way) the player comes before it wells out. */
     public static final int AWAKE = 18;
     /** How fast it wells out, cells a second. */
     public static final double WELL = 2;
-    /** Its front lying back in its side way, fully out (the junction filled, the way either side of it clear: lit,
-     * it is out of the way at once), and the furthest the light drives it back. Its side way it always fills whole, to
-     * its mouth (the owner, 2026-11-22: driven back two cells in, it left them open to swim into, a dead end). */
-    public static final double REST = 0, OUT = 1, BACK = 0;
-    /** How many cells long its body is behind its front. */
-    public static final double LENGTH = 4;
-    /** Whoever comes within this of a cell it fills is caught (blocks, from the cell's middle). */
+    /** How many of the way's cells before the junction it fills besides, at the most. */
+    public static final int PLUG = 3;
+    /**
+     * The plug reaches toward the player only over cells in one line with the junction, and only as far as its face is
+     * seen along a clear line from the way's cell this many before it: never just round a bend, on top of a swimmer.
+     */
+    public static final int SEEN = 5;
+    /** Its front lying back in its side way, and the furthest the light drives it back. Its side way it always fills
+     * whole, to its mouth (the owner, 2026-11-22: driven back two cells in, it left them open to swim into, a dead end). */
+    public static final double REST = 0, BACK = 0;
+    /** Whoever comes within this of a cell it fills in the passage is caught (blocks, from the cell's middle). */
     public static final double TOUCH = 0.9;
+    /** It never comes out into a cell of the passage whose middle is nearer the player than this (blocks). */
+    public static final double SPARE = 1.6;
+    /** Let go, it wavers this long (seconds) before it comes out again. */
+    public static final double WAVER = DepthOil.Recoil.WAVER;
+    /**
+     * In a loop (its side way comes back into the way a few cells on) it stops this many cells short of where the loop
+     * comes back, and the world walls that mouth up ({@link #walled}): filled to it, it lay beside the way there, black,
+     * shutting nothing (the owner, 2026-12-06: «когда по ровному туннелю плывешь, а сбоку просто черные блоки
+     * мазутные какие-то»). Two, so the wall is no cell of its own side and no stain of it reaches the wall.
+     */
+    public static final int LOOP_SHORT = 2;
+
+    /** The cell that walls up the far mouth of a barred loop (its side way's last, by the way), or null for a fork. */
+    public static int[] walled(DepthTunnels.Crossing crossing) {
+        return crossing.loop() ? crossing.side().get(crossing.side().size() - 1) : null;
+    }
 
     private final DepthTunnels.Crossing crossing;
     private final List<long[]> line = new ArrayList<>();
-    /**
-     * Let go, it wavers this long before it wells out again: time for one who lit it from as far as the beam pushes
-     * and swims straight on to be past the junction (the light leaves it as soon as it is back in its side way, out of
-     * sight; 3.5 seconds is the least that lets a brisk swimmer by at every crossing of sixty seeds, this a little more,
-     * and a second more since it no longer draws back two cells in: as long as before till the junction fills again).
-     */
-    public static final double WAVER = 4.75;
-    private final DepthOil.Recoil recoil = new DepthOil.Recoil(WAVER);
-    /**
-     * Lit from far off, it holds back besides for as long as one who was that many cells short when the light left
-     * needs to reach the junction and get clear past it at {@value #PASS} cells a second (a little under the brisk swim: corners, steps), if
-     * that is longer than its waver: in the game on hard the pilot lit it eleven cells short, the light left as it went
-     * back into its side way, and its waver ran out a cell or two before the junction.
-     */
-    public static final double PASS = 2.5;
-    private double extra;
-    private boolean wasLit;
-    private double front = REST;
-    private boolean awake;
+    /** Its front fully out (past the plug's last cell), and that cell: its face toward the player. */
+    private final double out;
+    private final long face;
+    private double front = REST, wavering;
+    private boolean awake, lit;
 
-    public DepthBar(DepthTunnels.Crossing crossing, List<int[]> way) {
+    public DepthBar(DepthTunnels tunnels, DepthTunnels.Crossing crossing) {
         this.crossing = crossing;
-        int j = crossing.at();
-        add(way.get(j - 1), 1.5);
-        add(way.get(j + 1), 1.5);
+        List<int[]> way = tunnels.way();
+        int j = crossing.at(), plug = 0;
+        for (int q = 1; q <= PLUG && j - q - SEEN >= 0 && tunnels.straight(j - q, j); q++) {
+            int[] f = way.get(j - q), from = way.get(j - q - SEEN);
+            if (!DepthSight.clear(tunnels.cells(), DepthSight.middle(DepthTunnels.key(from[0], from[1], from[2])),
+                    DepthSight.middle(DepthTunnels.key(f[0], f[1], f[2])))) {
+                break;
+            }
+            plug = q;
+        }
+        for (int n = 1; n <= plug; n++) {
+            add(way.get(j - n), 0.5 + n);
+        }
+        out = plug + 1;
+        int[] f = way.get(j - plug);
+        face = DepthTunnels.key(f[0], f[1], f[2]);
         add(way.get(j), 0.5);
         List<int[]> side = crossing.side();
-        for (int i = 0; i < side.size(); i++) {
+        for (int i = 0; i < side.size() - (crossing.loop() ? LOOP_SHORT : 0); i++) {
             add(side.get(i), -0.5 - i);
         }
     }
@@ -74,31 +103,58 @@ public final class DepthBar {
     }
 
     /**
-     * One step: {@code near} how many cells along the way the player is from the junction (any way), {@code lit}
-     * whether the ultraviolet falls on it, {@code inReach} whether its front is still inside the beam's reach, and
-     * {@code retreat} how fast the light drives it back (cells a second).
+     * One step: {@code near} how many cells along the way the player is from the junction (any way), {@code player}
+     * their middle (cells), {@code lit} whether the ultraviolet falls on it, {@code inReach} whether its front is still
+     * inside the beam's reach, and {@code retreat} how fast the light drives it back (cells a second).
      */
-    public void step(double dt, int near, boolean lit, boolean inReach, double retreat) {
+    public void step(double dt, int near, double[] player, boolean lit, boolean inReach, double retreat) {
         awake |= near <= AWAKE;
-        if (wasLit && !lit) {
-            extra = Math.max(0, (near + 1.5) / PASS - WAVER); // to the junction and clear past it
+        this.lit = lit;
+        if (lit) {
+            wavering = WAVER;
+            if (inReach && front > BACK) {
+                front = Math.max(BACK, front - retreat * dt);
+            }
+            return;
         }
-        wasLit = lit;
-        int way = recoil.step(dt, lit, inReach && front > BACK);
-        if (way > 0 && extra > 0) {
-            extra = Math.max(0, extra - dt);
-            way = 0;
+        if (wavering > 0) {
+            wavering = Math.max(0, wavering - dt);
+            return;
         }
-        if (way < 0) {
-            front = Math.max(BACK, front - retreat * dt);
-        } else if (way > 0 && awake) {
-            front = Math.min(OUT, front + WELL * dt);
+        if (!awake) {
+            return;
         }
+        // Out as far as it goes, but not into a cell by the player: it waits for them to go by.
+        double to = Math.min(out, front + WELL * dt);
+        for (long[] c : line) {
+            double at = Double.longBitsToDouble(c[1]);
+            if (at >= front && at < to && dist(player, c[0]) < SPARE) {
+                to = at;
+            }
+        }
+        front = Math.max(front, to);
     }
 
-    /** Whether it fills a cell at {@code at} along its line now: its side way whole, the crossing as far as its front. */
+    private static double dist(double[] p, long c) {
+        double da = p[0] - DepthTunnels.a(c) - 0.5, db = p[1] - DepthTunnels.b(c) - 0.5, dk = p[2] - DepthTunnels.k(c) - 0.5;
+        return Math.sqrt(da * da + db * db + dk * dk);
+    }
+
+    /** Whether it fills a cell at {@code at} along its line now: its side way whole, the passage as far as its front. */
     private boolean fills(double at) {
-        return at < front && (at < 0 || at > front - LENGTH);
+        return at < 0 || at < front;
+    }
+
+    /** The cells of the passage it shuts fully out, filled now or not: its junction and its plug's (the light on any of
+     * them holds it). */
+    public List<Long> passage() {
+        List<Long> out = new ArrayList<>();
+        for (long[] c : line) {
+            if (Double.longBitsToDouble(c[1]) > 0) {
+                out.add(c[0]);
+            }
+        }
+        return out;
     }
 
     /** The cells it fills now. */
@@ -118,9 +174,14 @@ public final class DepthBar {
         return front <= 0.5;
     }
 
+    /** Whether it is fully out: the passage shut as far as it goes. */
+    public boolean shut() {
+        return front >= out;
+    }
+
     /** Whether the light holds it now. */
     public boolean lit() {
-        return recoil.lit();
+        return lit;
     }
 
     /** Whether it has woken (the player came near). */
@@ -131,6 +192,11 @@ public final class DepthBar {
     /** Its front's position along its line (see the class's comment). */
     public double front() {
         return front;
+    }
+
+    /** Its front's position fully out. */
+    public double out() {
+        return out;
     }
 
     /** The cell at its front (the foremost it fills), or {@link DepthOil#NONE} if it fills none. */
@@ -147,10 +213,15 @@ public final class DepthBar {
         return best;
     }
 
+    /** The cell of the passage nearest the player that it fills fully out: the plug's face (the junction if none). */
+    public long faceCell() {
+        return face;
+    }
+
     /**
-     * Whether a point (cells, fractional) touches it: within {@link #TOUCH} where it fills the crossing itself (the
-     * junction or the way beside it). Back in its side way it does not reach out (in the game a player swimming past
-     * the junction a little off its middle came within reach of the side way's first cell and was caught by an oil
+     * Whether a point (cells, fractional) touches it: within {@link #TOUCH} where it fills the passage itself (the
+     * junction or the way's cells before it). Back in its side way it does not reach out (in the game a player swimming
+     * past the junction a little off its middle came within reach of the side way's first cell and was caught by an oil
      * already driven out of the way); there it takes only whoever is in a cell it fills, swum into it.
      */
     public boolean touches(double a, double b, double k) {

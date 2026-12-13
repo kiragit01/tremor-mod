@@ -191,6 +191,9 @@ final class AutoTestRunner {
     private volatile int shotSaved;
     /** {@code lookat lair}: the camera is kept turned along the nearest lair's way, inward (1) or out (-1); 0: not. */
     private int steer;
+    /** {@code lookat path}: the points ({x, z} each) the camera is kept turned toward in turn (steer 3), the next one. */
+    private double[][] path;
+    private int pathAt;
     /** Ticks the lair's walker has been walking into something; over 100: making for the way's next point, so long. */
     private int pinned;
     /** {@code pitch}: the camera's pitch held every frame, or NaN. */
@@ -823,8 +826,19 @@ final class AutoTestRunner {
             if (pinned == 8) {
                 pinned = 115;
             }
-            double[] to = steer == 2 ? null : tremor.client.lair.WorldLairClient.ahead(mc.level, mc.player.getX(),
+            double[] to = steer >= 2 ? null : tremor.client.lair.WorldLairClient.ahead(mc.level, mc.player.getX(),
                     mc.player.getY(), mc.player.getZ(), steer > 0, pinned > 100 ? 1 : 4);
+            if (steer == 3) { // lookat path: toward its points in turn, each passed within 0.6 blocks across
+                while (pathAt < path.length && Math.hypot(path[pathAt][0] - mc.player.getX(), path[pathAt][1] - mc.player.getZ()) < 0.6) {
+                    pathAt++;
+                }
+                if (pathAt >= path.length) {
+                    steer = 0;
+                    report.line("lookat path: past its last point at " + position(mc.player));
+                } else {
+                    to = new double[]{path[pathAt][0], mc.player.getEyeY() - 0.6, path[pathAt][1]};
+                }
+            }
             if (pinned > 100 && --pinned == 100) {
                 pinned = 0;
             }
@@ -844,7 +858,7 @@ final class AutoTestRunner {
                 float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
                 float pitch = (float) Math.toDegrees(-Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
                 float turn = net.minecraft.util.Mth.wrapDegrees(yaw - mc.player.getYRot());
-                look(mc.player, mc.player.getYRot() + net.minecraft.util.Mth.clamp(turn, -14, 14),
+                look(mc.player, mc.player.getYRot() + net.minecraft.util.Mth.clamp(turn, steer == 3 ? -30 : -14, steer == 3 ? 30 : 14),
                         mc.player.getXRot() + net.minecraft.util.Mth.clamp((steer == 2 ? pitch : pitch * 0.7f)
                                 - mc.player.getXRot(), -6, 6));
                 if (steer != 2 && mc.player.horizontalCollision && mc.player.onGround()) {
@@ -935,6 +949,18 @@ final class AutoTestRunner {
             case PITCH -> heldPitch = step.text().equals("off") ? Float.NaN : step.pitch();
             case LOOKAT -> {
                 String[] xyz = step.text().split(" ");
+                if (step.text().startsWith("path ")) {
+                    String[] points = step.text().substring(5).split(" ");
+                    path = new double[points.length][];
+                    for (int i = 0; i < points.length; i++) {
+                        String[] xz = points[i].split(",");
+                        path[i] = new double[]{Double.parseDouble(xz[0]), Double.parseDouble(xz[1])};
+                    }
+                    pathAt = 0;
+                    steer = 3;
+                    report.line("lookat path of " + points.length + " points from " + position(player));
+                    break;
+                }
                 if (step.text().startsWith("lair ")) {
                     steer = step.text().endsWith(" in") ? 1 : step.text().endsWith("out") ? -1
                             : step.text().endsWith("mini") ? 2 : 0;

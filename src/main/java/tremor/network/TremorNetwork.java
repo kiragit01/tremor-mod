@@ -13,8 +13,37 @@ public final class TremorNetwork {
     // walls and roofs too); 54: a membrane's look may carry the seam's old test look (Membrane.STEPPED); 55: one sleuths'
     // word a tick to each player for all of them, packed small (Compact); 56: the lair payload's MEND kind, a block a
     // world lair mends (the clients draw its vines); 57: the faces of a won world lair's web the shears took off (vine);
-    // 58: the oil splashes round the living lairs near a player and the spots broken clean (TremorSplashPayload)
-    private static final String PROTOCOL = "58";
+    // 58 on main: the oil splashes round the living lairs near a player and the spots broken clean (TremorSplashPayload)
+    // 58 to 67 on proto/nests. 58: the strand of a lair cave's main nest (nest); 59: who it holds, its tentacles struck (nest), a stroke at one
+    // (nest_strike); 60: where along the strand hauling someone a stroke went (nest_strike) and it was struck last (nest);
+    // 61: the anger a nest's strand was sent at with each sound, and the nest's anger now (nest)
+    // 62: a strand that only clings in a lair's closing (nest: phase 5, the player it clings to)
+    // 63: each sound a strand is sent to tells how far it had grown back (nest legs, six numbers)
+    // 64: a nest's strands, up to three (nest and nest_strike: which strand; nest: where it hangs whoever it holds)
+    // 65: a nest's heart (nest_heart: its life and most, its healing, when struck); 66: its tulip's snakes (nest_heart);
+    // 67: when a nest died (nest_heart)
+    // 68: main's 58 and proto/nests' 67 together
+    // 69: the push of a hit on a hung body (nest); 70: a snake parried and cut (nest_heart, nest_strike)
+    // 71: a nest's tulip's roots, loose or drawn back, each in the rock, pulled out or tied (nest_heart)
+    // 72: a root pulled: how far drawn out, toward where, when it jerked back (nest_heart); a hold on one (nest_strike)
+    // 73: a root tied: how far the vine is wound round it, when the last was tied (nest_heart)
+    // 69 on proto/hollowtentacles: a stroke at a strand across the hollow's way, where along it (strand_strike)
+    // 74: the nests line's 73 and proto/hollowtentacles' 69 together (the test build proto/alltest)
+    // 59 on proto/depthoil: how far the player's run's time stands at the first meeting with the Depth's oil
+    // (TremorOilPayload.stopped)
+    // 75: 74 and proto/depthoil's 59 together (the test build proto/alltest)
+    // 76 on proto/fixnests: a nest's flinch, the one it held just cut free (nest_heart); when it last squeezed the
+    // body it hangs (nest)
+    // 76 on proto/depthmeet: whether a Depth run is its player's first trial (TremorDepthPayload.first)
+    // 77: proto/fixnests' 76 and proto/depthmeet's 76 together (the test build proto/alltest)
+    // 79 on proto/tremorgrowth: how far a grown tremor's hill is drawn out toward its prey, and who that is
+    // (TremorStatePayload.stretch, prey)
+    // 80 on proto/nestkill: a nest's breath, how it died, when a horn or a bell flared it open (nest_heart)
+    // 81 on proto/nestkill: the nest's heart at the bottom of its cup; its roots, the horn's flare gone (nest_heart)
+    // 83 on proto/rare: the mimic's sound played back from under the ground, muffled (mimic)
+    // 84 on proto/r25-creature: how far apart a tremor's states come, a calm one's slowly (TremorStatePayload.next)
+
+    private static final String PROTOCOL = "84";
 
     private TremorNetwork() {
     }
@@ -48,6 +77,8 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.wasteland.BellyEndingClient.accept(payload));
         registrar.playToClient(TremorBellyStainPayload.TYPE, TremorBellyStainPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.wasteland.BellyStainPaint.accept(payload));
+        registrar.playToClient(TremorSwallowRingPayload.TYPE, TremorSwallowRingPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.awakening.SwallowRingPaint.accept(payload));
         registrar.playToClient(TremorShaftPayload.TYPE, TremorShaftPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.lair.ShaftBlots.accept(payload));
         registrar.playToClient(TremorDepthPayload.TYPE, TremorDepthPayload.STREAM_CODEC,
@@ -64,8 +95,22 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.lair.LairClient.accept(payload));
         registrar.playToClient(TremorVinePayload.TYPE, TremorVinePayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.lair.WorldLairClient.acceptScraped(payload));
+        registrar.playToClient(TremorNestPayload.TYPE, TremorNestPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.lair.LairNests.accept(payload));
+        registrar.playToClient(TremorNestHeartPayload.TYPE, TremorNestHeartPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.lair.LairNests.acceptHeart(payload));
+        registrar.playToServer(TremorNestStrikePayload.TYPE, TremorNestStrikePayload.STREAM_CODEC,
+                (payload, context) -> tremor.lair.MainNests.strike((net.minecraft.server.level.ServerPlayer) context.player(),
+                        payload.id(), payload.cave(), payload.strand(), payload.tentacle(), payload.at()));
+        registrar.playToServer(TremorStrandPayload.TYPE, TremorStrandPayload.STREAM_CODEC, (payload, context) -> {
+            if (context.player().level().getEntity(payload.id()) instanceof tremor.hollow.parts.HollowPart part) {
+                part.cut(context.player(), payload.at());
+            }
+        });
         registrar.playToClient(TremorCuePayload.TYPE, TremorCuePayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.sound.TrialSounds.accept(payload));
+        registrar.playToClient(TremorMimicPayload.TYPE, TremorMimicPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.sound.MimicSounds.accept(payload));
         registrar.playToClient(TremorDebugPayload.TYPE, TremorDebugPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.DebugProbeHud.accept(payload));
         registrar.playToServer(TremorUvPayload.TYPE, TremorUvPayload.STREAM_CODEC,

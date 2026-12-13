@@ -1,0 +1,103 @@
+# proto/hints, the second round (the owner's answers of 2026-12-05), the hollow's new hints from the player's own eyes
+# (the default world, seed 1337, real terrain; the HUD on; probe hints-forget first), a hollow for each:
+# th_: the throat (event 3): jumps three steps before it, it shuts; the player's own sneak key on a key cap; quiet, it
+#      opens: learnt, gone.
+# o_:  the boils of an overgrown way (two boils): a ring on the first, its blows fill it.
+# ca_: a rubble cache: the shovel's ring, broken with one; pu_: a cache pulled carefully (the mock, its autopilot): the
+#      ring at its knot, a segment a stage. (The rest of the round's hollow is hintsR2-hollow.txt.)
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hintsR2-hollow2.txt -Ptremor_autotest_timeout=1800
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud on
+probe hints-forget
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:resistance 3000 4 true
+cmd tremor belly clear
+log --- th: the throat
+cmd tremor hollow events force throat
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 40
+cmd tremor hollow events go 1 answer 3
+cmd tremor hollow events face 1 answer
+wait 20
+every 2 th_
+hold jump 14
+wait 10
+hold jump 14
+wait 140
+every 0 th_
+cmd tremor hollow leave
+wait 40
+log --- o: the overgrown way's boils
+cmd tremor hollow events force overgrown
+cmd tremor hollow events boils 2
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 120
+cmd tremor hollow events glideto 1 boil1 0
+cmd tremor hollow events face 1 boil1
+every 2 o_
+wait 40
+hold attack 2
+wait 10
+cmd tremor hollow events face 1 boil1
+hold attack 2
+wait 30
+every 0 o_
+cmd tremor hollow leave
+wait 40
+log --- ca, pu: a rubble cache broken, then one pulled carefully
+cmd tremor hollow complication caches off
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow cache here
+cmd execute at @s run tp @s ~ ~ ~-1
+wait 10
+cmd item replace entity @s weapon.mainhand with minecraft:iron_shovel
+probe hints-look
+every 2 ca_
+wait 40
+probe hints-look
+hold attack 20
+wait 30
+every 0 ca_
+cmd tremor hollow caches careful autopilot
+cmd tremor hollow cache here
+cmd execute at @s run tp @s ~ ~ ~-1
+wait 10
+probe hints-look
+every 2 pu_
+hold attack 200
+wait 20
+every 0 pu_
+cmd tremor hollow caches careful off
+cmd tremor hollow leave
+wait 40
+quit

@@ -1,6 +1,9 @@
 package tremor.core.depth;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayDeque;
@@ -49,6 +52,37 @@ class DepthTunnelsTest {
                     assertTrue(kind >= 0, "seed " + seed + ": an open cell beside nothing built");
                 }
             }
+        }
+    }
+
+    @Test
+    void aFirstTrialMeetsItsFirstOilOnTheSameStretchEveryTime() {
+        assertNull(DepthTunnels.of(3).meeting(), "not a first trial's tunnels: no meeting");
+        for (long seed = 0; seed < 30; seed++) {
+            DepthTunnels t = DepthTunnels.of(seed, true);
+            DepthTunnels.Crossing m = t.meeting();
+            assertEquals(DepthTunnels.MEET, m.at(), "seed " + seed);
+            assertEquals(1, m.side().size());
+            assertArrayEquals(new int[]{1, -1, DepthTunnels.MEET - 1}, m.side().get(0), "its notch a cell aside");
+            // Out of the lamp room's hole straight and level, one cell high, no dent in its walls, on past the fork.
+            for (int i = DepthTunnels.ROOM_END; i <= DepthTunnels.MEET + 4; i++) {
+                assertArrayEquals(new int[]{0, -1, i - 1}, t.way().get(i), "seed " + seed + ", cell " + i);
+            }
+            for (int i = DepthTunnels.ROOM_END + 1; i <= DepthTunnels.MEET + 3; i++) {
+                int k = i - 1;
+                assertEquals(DepthTunnels.ROCK, t.kind(0, 0, k), "seed " + seed + ": the roof over cell " + i);
+                assertEquals(DepthTunnels.ROCK, t.kind(0, -2, k), "seed " + seed + ": the floor under cell " + i);
+                assertEquals(DepthTunnels.ROCK, t.kind(-1, -1, k), "seed " + seed + ": a wall of cell " + i);
+                assertEquals(i == DepthTunnels.MEET ? DepthTunnels.WATER : DepthTunnels.ROCK, t.kind(1, -1, k),
+                        "seed " + seed + ": the other wall of cell " + i);
+            }
+            // Its oil the first barred, on every difficulty, and as many barred as ever; its plug three cells long.
+            for (DepthAct act : new DepthAct[]{DepthAct.EASY, DepthAct.NORMAL, DepthAct.HARD}) {
+                List<DepthTunnels.Crossing> barred = t.barred(act);
+                assertSame(m, barred.get(0), "seed " + seed);
+                assertTrue(barred.size() <= act.barred());
+            }
+            assertEquals(DepthTunnels.key(0, -1, DepthTunnels.MEET - 4), new DepthBar(t, m).faceCell());
         }
     }
 

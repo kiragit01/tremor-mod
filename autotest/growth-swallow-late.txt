@@ -1,0 +1,112 @@
+# The swallow's circle and a player who comes in late (proto/tremorgrowth, 2026-12-10; the owner: «учитывать всех
+# игроков в круге даже если чел после случайно зашел, то там время для него сначала начинается типа для поглощения
+# игрока а тварь если замечает что в кругу никого нет может быстрее его завершать»). Level 3 (8 blocks). Steered
+# (its ai off, sent by /tremor goto to a cow), so that it swallows at the same place every time; a command block says
+# "devoured" while a taken mob sinks (the moment it swallows). Its log: "swallows round it", "swallow takes Dev, who
+# stepped into it", "Ambush ... ended (escaped)", "swallow closes: nobody in it".
+# A: the player 11 blocks from where it swallows (outside): the circle opens empty, the band round it; he walks in at
+#    once (inside within a second): taken, his own 4 s from then; he walks back out.
+# B: the same, but he waits 3 s: the empty circle has closed (2 s), he walks in and nothing happens.
+# C: the player inside when it swallows walks out, then straight back in: taken again, a new 4 s; out again.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=growth-swallow-late.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd execute in minecraft:overworld run tp @s 4150.5 240 4150.5
+cmd gamemode spectator
+wait 20
+waitchunks
+cmd fill 4095 226 4095 4205 245 4150 minecraft:air
+cmd fill 4095 226 4151 4205 245 4205 minecraft:air
+cmd fill 4100 226 4100 4200 230 4150 minecraft:grass_block
+cmd fill 4100 226 4151 4200 230 4200 minecraft:grass_block
+cmd kill @e[type=!player]
+cmd setblock 4150 222 4120 minecraft:repeating_command_block{Command:"execute if entity @e[tag=tremor_devoured,type=!minecraft:player] run say devoured",auto:1b}
+cmd tremor growth @s set 3
+cmd gamemode survival
+view back 10
+
+log --- A: walks in at once
+cmd tp @s 4150.5 231 4146.5 0 30
+cmd tremor spawn 4150 230 4168
+wait 40
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor hold on
+cmd summon minecraft:cow 4150.5 231 4155.5 {NoAI:1b}
+cmd summon minecraft:sheep 4153.5 231 4158.5 {NoAI:1b}
+hold forward 8
+hold back 8
+cmd tp @s 4150.5 231 4146.5 0 30
+cmd tremor goto 4150 230 4155
+waitfor 400 devoured
+screenshot late-a-empty
+hold forward 20
+screenshot late-a-in
+wait 20
+hold back 40
+cmd tremor info
+wait 60
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+wait 60
+
+log --- B: walks in 3 s later
+cmd tp @s 4150.5 231 4146.5 0 30
+cmd tremor spawn 4150 230 4168
+wait 40
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor hold on
+cmd summon minecraft:cow 4150.5 231 4155.5 {NoAI:1b}
+cmd summon minecraft:sheep 4153.5 231 4158.5 {NoAI:1b}
+hold forward 8
+hold back 8
+cmd tp @s 4150.5 231 4146.5 0 30
+cmd tremor goto 4150 230 4155
+waitfor 400 devoured
+wait 60
+hold forward 20
+screenshot late-b-in
+wait 40
+cmd tremor info
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+wait 60
+
+log --- C: out and straight back in
+cmd tp @s 4150.5 231 4151.5 0 30
+cmd tremor spawn 4150 230 4168
+wait 40
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor hold on
+cmd summon minecraft:cow 4150.5 231 4155.5 {NoAI:1b}
+cmd summon minecraft:sheep 4153.5 231 4158.5 {NoAI:1b}
+hold forward 8
+hold back 8
+cmd tp @s 4150.5 231 4151.5 0 30
+cmd tremor goto 4150 230 4155
+waitfor 400 devoured
+wait 10
+hold back 18
+wait 4
+hold forward 10
+screenshot late-c-back-in
+wait 10
+hold back 40
+cmd tremor info
+wait 60
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd setblock 4150 222 4120 minecraft:air
+cmd tremor growth @s days
+cmd gamemode creative
+view first
+quit

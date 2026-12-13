@@ -1,0 +1,87 @@
+# Rare situations, 2 (briefs/rare.md): the film, with the game's sound laid under (recorded and lined up as
+# rare-sounds-film.txt says). The field of that film. h_ (the player's eyes, creative, standing): a herd grazes between
+# the player and a hunting hill (its look held, sent on by goto) that comes from 60 blocks off: the animals leave off
+# and run, past the player, before its rustle is heard (40 blocks).
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set 10000
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doWeatherCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 4330.5 250 4150.5
+wait 20
+waitchunks
+cmd fill 4280 226 4090 4390 255 4145 minecraft:air
+cmd fill 4280 226 4146 4390 255 4200 minecraft:air
+cmd fill 4280 214 4090 4390 225 4145 minecraft:stone
+cmd fill 4280 226 4090 4390 230 4145 minecraft:grass_block
+cmd fill 4280 214 4146 4390 225 4200 minecraft:stone
+cmd fill 4280 226 4146 4390 230 4200 minecraft:grass_block
+cmd kill @e[type=!player]
+config summon.enabled false
+config spawn.enabled false
+hud off
+cmd place template minecraft:village/plains/town_centers/plains_meeting_point_1 4325 230 4140
+cmd place template minecraft:village/plains/houses/plains_small_house_1 4308 230 4138
+cmd place template minecraft:village/plains/houses/plains_small_house_3 4310 230 4122
+cmd place template minecraft:village/plains/houses/plains_small_house_2 4343 230 4134 180
+cmd fill 4300 229 4110 4360 245 4160 minecraft:air replace minecraft:jigsaw
+cmd place feature minecraft:oak 4318 231 4108
+cmd place feature minecraft:oak 4340 231 4104
+cmd place feature minecraft:oak 4352 231 4118
+cmd place feature minecraft:patch_grass 4328 231 4125
+cmd place feature minecraft:patch_grass 4330 231 4112
+cmd place feature minecraft:patch_grass 4350 231 4180
+cmd place feature minecraft:patch_grass 4345 231 4168
+cmd kill @e[type=!player]
+sounds on
+
+
+log --- h: a herd before the player, a hunting hill behind it
+cmd gamemode survival
+cmd gamemode creative
+cmd tp @s 4366.5 231 4176.5 180 3
+cmd summon minecraft:cow 4365.1 231 4161.0 {Tags:["herd"]}
+cmd summon minecraft:cow 4373.6 231 4159.5 {Tags:["herd"]}
+cmd summon minecraft:cow 4366.1 231 4161.4 {Tags:["herd"]}
+cmd summon minecraft:cow 4360.3 231 4160.2 {Tags:["herd"]}
+cmd summon minecraft:cow 4368.3 231 4164.7 {Tags:["herd"]}
+cmd summon minecraft:cow 4358.7 231 4156.9 {Tags:["herd"]}
+cmd summon minecraft:cow 4358.6 231 4165.0 {Tags:["herd"]}
+cmd summon minecraft:cow 4369.5 231 4152.7 {Tags:["herd"]}
+cmd summon minecraft:sheep 4374.7 231 4167.4 {Tags:["herd"]}
+cmd summon minecraft:sheep 4368.8 231 4161.8 {Tags:["herd"]}
+cmd summon minecraft:sheep 4359.8 231 4152.2 {Tags:["herd"]}
+cmd summon minecraft:sheep 4366.5 231 4153.0 {Tags:["herd"]}
+cmd summon minecraft:sheep 4360.4 231 4155.9 {Tags:["herd"]}
+cmd summon minecraft:pig 4357.5 231 4159.4 {Tags:["herd"]}
+cmd summon minecraft:pig 4364.9 231 4165.5 {Tags:["herd"]}
+cmd summon minecraft:pig 4366.3 231 4162.2 {Tags:["herd"]}
+cmd summon minecraft:pig 4366.0 231 4162.6 {Tags:["herd"]}
+cmd summon minecraft:horse 4365.2 231 4156.5 {Tags:["herd"]}
+cmd summon minecraft:horse 4375.0 231 4167.9 {Tags:["herd"]}
+cmd summon minecraft:chicken 4372.1 231 4163.3 {Tags:["herd"]}
+cmd summon minecraft:chicken 4362.7 231 4155.7 {Tags:["herd"]}
+cmd summon minecraft:chicken 4362.2 231 4153.1 {Tags:["herd"]}
+wait 60
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 2
+wait 20
+every 1 h_
+wait 40
+cmd tremor spawn 4368 230 4104
+wait 4
+cmd tremor stage hunting
+cmd tremor hold on
+cmd tremor goto 4367 230 4170
+wait 340
+every 0 -
+cmd tremor info
+cmd tremor despawn all
+cmd kill @e[tag=herd]
+sounds off

@@ -1,0 +1,56 @@
+# The 2.5.0 review, lair: no new pool on a living lair's ground (the owner, 2026-12-12). A home lair grown to its last
+# stage (its stain 28 blocks at most, lair.stainRadius); the player is taken into the trial 31 blocks from its middle,
+# past its stain but on its ground grown (28 + 7): they must be taken through it (Lair #1), no pool #2 made there.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=r25-lair-nopool.txt -Ptremor_autotest_timeout=1200
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule sendCommandFeedback true
+cmd gamemode spectator
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor worldlair clear
+cmd tremor lair clear
+cmd kill @e[type=!player]
+config marks.enabled false
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+config lair.stages 1
+config lair.tremors 0
+config lair.bigMass 0
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd execute in minecraft:overworld run tp @s 690.5 112 690.5
+cmd forceload add 640 640 740 740
+wait 60
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 640 97 640 740 99 740 minecraft:dirt
+cmd fill 640 100 640 740 100 740 minecraft:grass_block
+cmd fill 640 101 640 740 126 740 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd execute positioned 690.5 101 690.5 run tremor lair make 7
+wait 20
+cmd execute positioned 690.5 101 690.5 run tremor lair grow
+waitfor 600 lair: OIL
+wait 200
+cmd kill @e[type=item]
+cmd tremor lair list
+log --- taken 31 blocks from its middle (past its stain, on its ground grown)
+cmd gamemode survival
+cmd tp @s 690.5 101 659.5
+wait 20
+cmd tremor wasteland enter depth
+wait 40
+cmd tremor lair list
+wait 40
+cmd tremor lair clear
+cmd forceload remove all
+wait 20
+quit

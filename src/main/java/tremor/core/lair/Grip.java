@@ -84,6 +84,22 @@ public final class Grip {
         }
     }
 
+    /**
+     * Whether a tentacle of the grip stands in cell {@code x, y, z} (the lair's), or a root of it on the floor: one of
+     * its cells ({@link Finger#cells}), where no block is put (the owner, 2026-12-13: «вот там где щупальца»); a stone
+     * claw too, until it has crumbled away ({@code crumbled}, by finger).
+     */
+    public static boolean standsIn(List<Finger> fingers, java.util.function.IntPredicate crumbled, int x, int y, int z) {
+        for (int f = 0; f < fingers.size(); f++) {
+            for (int[] c : crumbled.test(f) ? List.<int[]>of() : fingers.get(f).cells()) {
+                if (c[0] == x && c[1] == y && c[2] == z) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** How thick a finger is at {@code t} along it (blocks): thickest at its foot, thinnest at its tip. */
     public static double thickness(double t) {
         return 0.6 + (0.27 - 0.6) * t;

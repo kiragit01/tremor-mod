@@ -53,6 +53,29 @@ final class Column {
     /** Block-local model of the voxel itself and of a plant/snow layer sitting on it (offset by {@link #axis}). */
     final Map<RenderType, VertexList> meshes = new IdentityHashMap<>(2);
     final Map<RenderType, VertexList> decoMeshes = new IdentityHashMap<>(2);
+    /**
+     * The layers {@link #meshes} and {@link #decoMeshes} hold, as bits of {@link #layerBit} (set as they are baked):
+     * a layer's pass over the drawn columns skips the others without looking into their maps.
+     */
+    int layers;
+
+    /** A chunk layer's bit for {@link #layers}; 0 for any other render type (then nothing is skipped by it). */
+    static int layerBit(RenderType layer) {
+        int i = RenderType.chunkBufferLayers().indexOf(layer);
+        return i < 0 ? 0 : 1 << i;
+    }
+
+    /** {@link #layers} worked out again from the maps. */
+    void layersBaked() {
+        int bits = 0;
+        for (RenderType type : meshes.keySet()) {
+            bits |= layerBit(type);
+        }
+        for (RenderType type : decoMeshes.keySet()) {
+            bits |= layerBit(type);
+        }
+        layers = bits;
+    }
     /** Whether the meshes were baked; columns start unbaked and are baked once they rise above the threshold. */
     boolean baked;
     /** Its block is a whole opaque block: its copies hide what lies behind their faces ({@code DeformationRenderer}). */

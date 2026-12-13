@@ -21,13 +21,15 @@ public final class EventPool {
     public static final List<EventKind> POOL = List.of(
             EventKind.OVERGROWN,
             EventKind.SEAM,
+            EventKind.SEAM_ACROSS,
             EventKind.PLATE,
             EventKind.THROAT,
             EventKind.KNOT,
             EventKind.TEETH,
             EventKind.GRIP,
             EventKind.TWINS,
-            EventKind.TRAP);
+            EventKind.TRAP,
+            EventKind.TENTACLES);
     /** The marks give an event each, up to this many. */
     public static final int MOST_BY_MARKS = 5;
 

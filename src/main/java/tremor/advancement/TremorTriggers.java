@@ -46,7 +46,6 @@ public final class TremorTriggers {
     public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> DEPTH = moment("depth");
     /** The player arrives on the belly's shore. */
     public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> SHORE = moment("shore");
-
     private TremorTriggers() {
     }
 

@@ -23,13 +23,14 @@ public final class TremorClient {
         modBus.addListener(DeformationRenderer::onModelBakingCompleted);
         modBus.addListener(tremor.client.render.SleuthRenderer::onModelBakingCompleted);
         modBus.addListener(tremor.client.sound.ResonanceDaze::onEngineLoaded); // a mod bus event
+        modBus.addListener(tremor.client.sound.MimicSounds::onEngineLoaded);
         modBus.addListener(tremor.client.SeismographNeedle::onClientSetup);
         modBus.addListener(tremor.client.hollow.SinkOverlay::onRegisterGuiLayers);
         modBus.addListener(tremor.client.wasteland.ArrivalPetals::onRegisterGuiLayers);
         modBus.addListener(tremor.client.hollow.HollowTimeBar::onRegisterGuiLayers);
         modBus.addListener(tremor.client.MarksCounter::onRegisterGuiLayers);
-        modBus.addListener(tremor.client.hollow.cut.MembraneClient::onRegisterGuiLayers); // the hint at the seam
         modBus.addListener(tremor.client.depth.SkipButton::onRegisterGuiLayers);
+        modBus.addListener(tremor.client.hint.SpotHints::onRegisterGuiLayers); // the hints at the spot
         modBus.addListener(tremor.client.depth.SkipButton::onRegisterKeys);
         tremor.client.depth.SkipButton.init();
         modBus.addListener(tremor.client.DebugProbeHud::onRegisterGuiLayers);
@@ -65,7 +66,18 @@ public final class TremorClient {
         game.addListener(tremor.client.hollow.cut.MembraneClient::onInteraction);
         game.addListener(tremor.client.hollow.cut.MembraneClient::onHighlight);
         game.addListener(tremor.client.hollow.cut.MembraneClient::onPlayerTickPost);
+        // The hints at the spot: the view they are placed by, when each shows, and the places that tell their things.
+        game.addListener(tremor.client.hint.SpotHints::onRenderLevelStage);
+        game.addListener(tremor.client.hint.SpotHints::onClientTick);
+        game.addListener(tremor.client.hint.SpotHints::onLoggingOut);
+        game.addListener(tremor.client.hollow.parts.PartHints::onClientTick);
+        game.addListener(tremor.client.depth.DepthHints::onClientTick);
+        game.addListener(tremor.client.hint.BlockHints::onClientTick);
         game.addListener(tremor.client.hollow.parts.PartsTouch::onPlayerTickPost); // the grip's tentacles, door cords
+        game.addListener(tremor.client.hollow.parts.TentacleLooks::onPlayerTickPost); // the strands across the way
+        game.addListener(tremor.client.hollow.parts.TentacleLooks::onInteraction);
+        game.addListener(tremor.client.hollow.parts.HollowWatch::onCameraAngles); // a film's still camera (test only)
+        game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, tremor.client.hollow.parts.HollowWatch::onCameraDistance);
         game.addListener(tremor.client.DebugScramble::onDebugText);
         game.addListener(ClientTremor::onLoggingOut);
         game.addListener(tremor.client.DebugProbeHud::onLoggingOut);
@@ -126,6 +138,8 @@ public final class TremorClient {
         game.addListener(tremor.client.wasteland.BellyEndingClient::onLoggingOut);
         tremor.client.render.RenderStats.stage(game, "belly stain", tremor.client.wasteland.BellyStainPaint::onRenderLevelStage);
         game.addListener(tremor.client.wasteland.BellyStainPaint::onLoggingOut);
+        tremor.client.render.RenderStats.stage(game, "swallow ring", tremor.client.awakening.SwallowRingPaint::onRenderLevelStage);
+        game.addListener(tremor.client.awakening.SwallowRingPaint::onLoggingOut);
         tremor.client.render.RenderStats.stage(game, "hill stain", tremor.client.wasteland.HillReachPaint::onRenderLevelStage);
         tremor.client.lair.LairClient.register(game);
         game.addListener(tremor.client.wasteland.AbyssLight::onClientTick);
@@ -150,6 +164,10 @@ public final class TremorClient {
         game.addListener(tremor.client.depth.DepthClient::onCameraDistance);
         game.addListener(tremor.client.depth.DepthClient::onPlayerTickPre);
         game.addListener(tremor.client.depth.DepthClient::onMovementInput);
+        game.addListener(tremor.client.depth.DepthStop::onMovementInput);
+        game.addListener(tremor.client.depth.DepthStop::onPlayerTickPre);
+        game.addListener(tremor.client.depth.DepthStop::onRenderFrame);
+        game.addListener(tremor.client.depth.DepthStop::onClientTick);
         game.addListener(tremor.client.depth.DepthClient::onLoggingOut);
         tremor.client.render.RenderStats.stage(game, "depth creature", tremor.client.render.DepthRenderer::onRenderLevelStage);
         // The quiet stretches' small events, after the creature (a lantern to falter is picked as it draws them).
@@ -183,9 +201,15 @@ public final class TremorClient {
         // Fired on the sound engine's thread.
         game.addListener(tremor.client.sound.WorldSilence::onSoundStarted);
         game.addListener(tremor.client.sound.WorldSilence::onStreamStarted);
+        // The Depth's first meeting: every sound slows and hushes with its run's time (after the silence, which it sets).
+        game.addListener(tremor.client.sound.StillSounds::onClientTick);
+        game.addListener(tremor.client.sound.StillSounds::onSoundStarted);
+        game.addListener(tremor.client.sound.StillSounds::onStreamStarted);
         game.addListener(tremor.client.sound.ResonanceDaze::onClientTick);
         game.addListener(tremor.client.sound.ResonanceDaze::onSoundStarted);
         game.addListener(tremor.client.sound.ResonanceDaze::onStreamStarted);
+        game.addListener(tremor.client.sound.MimicSounds::onSoundStarted); // the sound thread
+        game.addListener(tremor.client.sound.MimicSounds::onStreamStarted);
 
         // Dev-only scripted run (gradlew runClientAutotest); inert unless -Dtremor.autotest is set.
         if (AutoTest.isEnabled()) {

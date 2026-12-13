@@ -129,12 +129,16 @@ public final class DepthClient {
         if (payload.active() && !state.active()) {
             anchor = new tremor.core.depth.DepthAnchor(payload.x(), payload.y(), payload.z());
         }
-        if (payload.active() && payload.play() && (tunnelsAhead == null || aheadSeed != payload.seed())) {
-            // The tunnels hang on the seed alone and take 50 to 700 ms to work out: off the render thread, from the
-            // run's first word, long before the player swims into the hole (where it was a frame that long).
+        if (payload.active() && payload.play() && (tunnelsAhead == null || aheadSeed != payload.seed()
+                || aheadFirst != payload.first())) {
+            // The tunnels hang on the seed alone (and whether it is a first trial) and take 50 to 700 ms to work out:
+            // off the render thread, from the run's first word, long before the player swims into the hole (where it
+            // was a frame that long).
             long seed = payload.seed();
+            boolean first = payload.first();
             aheadSeed = seed;
-            tunnelsAhead = java.util.concurrent.CompletableFuture.supplyAsync(() -> tremor.core.depth.DepthTunnels.of(seed));
+            aheadFirst = first;
+            tunnelsAhead = java.util.concurrent.CompletableFuture.supplyAsync(() -> tremor.core.depth.DepthTunnels.of(seed, first));
         }
         state = payload;
         if (!payload.active()) {
@@ -324,19 +328,24 @@ public final class DepthClient {
 
     private static tremor.core.depth.DepthTunnels tunnels;
     private static long tunnelsSeed;
-    /** The tunnels being worked out ahead ({@link #accept}), and for which seed. */
+    private static boolean tunnelsFirst;
+    /** The tunnels being worked out ahead ({@link #accept}), and for which seed (and whether a first trial's). */
     private static java.util.concurrent.CompletableFuture<tremor.core.depth.DepthTunnels> tunnelsAhead;
     private static long aheadSeed;
+    private static boolean aheadFirst;
 
     /** This run's tunnels behind the wall's hole, or null if the scene does not go on into play. */
     public static tremor.core.depth.DepthTunnels tunnels() {
         if (route() == null) {
             return null;
         }
-        if (tunnels == null || tunnelsSeed != state.seed()) {
+        if (tunnels == null || tunnelsSeed != state.seed() || tunnelsFirst != state.first()) {
             long seed = state.seed();
-            tunnels = tunnelsAhead != null && aheadSeed == seed ? tunnelsAhead.join() : tremor.core.depth.DepthTunnels.of(seed);
+            boolean first = state.first();
+            tunnels = tunnelsAhead != null && aheadSeed == seed && aheadFirst == first ? tunnelsAhead.join()
+                    : tremor.core.depth.DepthTunnels.of(seed, first);
             tunnelsSeed = seed;
+            tunnelsFirst = first;
         }
         return tunnels;
     }
@@ -513,7 +522,11 @@ public final class DepthClient {
         }
         Vec3 c = mc.gameRenderer.getMainCamera().getPosition();
         RandomSource random = mc.level.random;
-        for (int n = 0; n < (tremor.core.depth.DepthFilm.snow ? SNOW_PER_TICK : 0); n++) {
+        // Fewer new specks as the first meeting slows time, none once it stands (DepthStop).
+        double pace = DepthStop.pace();
+        int snow = !tremor.core.depth.DepthFilm.snow ? 0
+                : pace >= 1 ? SNOW_PER_TICK : (int) Math.floor(SNOW_PER_TICK * pace + random.nextDouble());
+        for (int n = 0; n < snow; n++) {
             double x, y, z;
             do {
                 x = random.nextDouble() * 2 - 1;
@@ -534,7 +547,7 @@ public final class DepthClient {
             var who = tremor.client.Subject.of(mc);
             Vec3 eye = who != null ? who.getEyePosition() : c;
             Vec3 look = who != null ? who.getViewVector(1) : new Vec3(mc.gameRenderer.getMainCamera().getLookVector());
-            for (int n = (int) (streamThick * STREAM_SNOW + random.nextDouble()); n > 0; n--) {
+            for (int n = (int) (streamThick * STREAM_SNOW * pace + random.nextDouble()); n > 0; n--) {
                 double reach = STREAM_NEAR + (STREAM_REACH - STREAM_NEAR) * random.nextDouble();
                 double up = STREAM_UP * random.nextDouble() / streamSpeed;
                 double px = eye.x + look.x * reach + (random.nextDouble() * 2 - 1) * STREAM_WIDE - streamX * up,
@@ -547,7 +560,8 @@ public final class DepthClient {
         }
         // Thicker round a plain lamp floating lit (as specks gather to a light), so its light stands as a halo of lit
         // specks in the dark and the lamp is found by sight: one every few ticks within a couple of blocks of it.
-        if (mc.player.tickCount % 3 == 0 && tremor.core.depth.DepthFilm.snow) {
+        if (mc.player.tickCount % 3 == 0 && tremor.core.depth.DepthFilm.snow
+                && (pace >= 1 || random.nextDouble() < pace)) {
             for (var item : mc.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
                     new net.minecraft.world.phys.AABB(c, c).inflate(SNOW_RADIUS * 2),
                     i -> i.getItem().is(tremor.item.TremorItems.LAMP.get()))) {
@@ -564,6 +578,8 @@ public final class DepthClient {
             }
         }
         pocketBubbles(mc, c);
+        meetBubbles(mc, c);
+        holeSnow(mc, c);
         double lunge = lungeTime(0);
         pull = lunge >= 0 ? DepthLunge.dread(lunge) : 0;
         uvMotes(mc);
@@ -603,9 +619,74 @@ public final class DepthClient {
                 if (camera.distanceToSqr(w[0], w[1], w[2]) > BUBBLES_NEAR * BUBBLES_NEAR) {
                     continue;
                 }
-                if (mc.level.random.nextDouble() < BUBBLE_CHANCE) {
-                    mc.particleEngine.add(new Bubble(mc.level, w[0], w[1], w[2], mc.level.random));
+                if (mc.level.random.nextDouble() < BUBBLE_CHANCE * DepthStop.pace()) {
+                    mc.particleEngine.add(new Bubble(mc.level, w[0], w[1], w[2], mc.level.random, 200));
                 }
+            }
+        }
+    }
+
+    /** The tunnels the first meeting's oil's face was found in, and that face (its plug's cell nearest the player). */
+    private static tremor.core.depth.DepthTunnels meetOf;
+    private static long meetFace;
+
+    /**
+     * The first meeting's oil lets out a bubble now and then off its face, in the lamp's light, so that its stop is seen
+     * (nothing else that moves is in sight there: the specks fade out within five blocks, the plug is black and still):
+     * they hang still with time and rise on as it comes back. Each swells out of the oil and shrinks away under the roof;
+     * fewer as time slows, none once it stands; none once the oil has drawn back from its face.
+     */
+    private static void meetBubbles(Minecraft mc, Vec3 camera) {
+        tremor.core.depth.DepthTunnels t = state.tunnels() >= 0 ? tunnels() : null;
+        RandomSource r = mc.level.random;
+        if (t == null || t.meeting() == null || !(r.nextDouble() < 0.25 * DepthStop.pace())) {
+            return;
+        }
+        if (meetOf != t) {
+            meetOf = t;
+            meetFace = new tremor.core.depth.DepthBar(t, t.meeting()).faceCell();
+        }
+        int a = tremor.core.depth.DepthTunnels.a(meetFace), b = tremor.core.depth.DepthTunnels.b(meetFace),
+                k = tremor.core.depth.DepthTunnels.k(meetFace);
+        double[] mid = tunnelPoint(a + 0.5, b + 0.5, k + 0.5);
+        long cell = net.minecraft.core.BlockPos.containing(mid[0], mid[1], mid[2]).asLong();
+        if (camera.distanceToSqr(mid[0], mid[1], mid[2]) > 16 * 16 || java.util.Arrays.stream(oil.body()).noneMatch(c -> c == cell)) {
+            return;
+        }
+        // On its face toward the player (the meeting's stretch runs on along k), low on it, just out of the oil.
+        double[] p = tunnelPoint(a + 0.15 + 0.7 * r.nextDouble(), b + 0.05 + 0.5 * r.nextDouble(), k - 0.06);
+        mc.particleEngine.add(new Bubble(mc.level, p[0], p[1], p[2], r, 16 + r.nextInt(12)));
+    }
+
+    /** How near the camera the wall's hole must be for its specks (blocks), and how far out before it they start. */
+    private static final double HOLE_NEAR = 20, HOLE_OUT = 3;
+
+    /**
+     * The wall's hole at the open water's end read as the way on, by anyone there before going in (the owner,
+     * 2026-12-06: «может сделать снег водный чтоб из дыры или в дыру лез»): the water's own specks drawn into its mouth
+     * from the water before the wall, now and then one or two, from anywhere out to {@value #HOLE_OUT} blocks, each on
+     * its own line at its own pace, through the rock round the mouth as through water (none sticks), on into the hole.
+     */
+    private static void holeSnow(Minecraft mc, Vec3 camera) {
+        DepthRoute route = route();
+        RandomSource r = mc.level.random;
+        if (route == null || state.tunnels() >= 0 || route.count() < 2) {
+            return;
+        }
+        int h = route.hole();
+        int[] n = tremor.core.depth.DepthWall.facing(route);
+        Vec3 mouth = Vec3.atCenterOf(net.minecraft.core.BlockPos.containing(route.x(h), route.y(h), route.z(h)));
+        if (camera.distanceToSqr(mouth) > HOLE_NEAR * HOLE_NEAR) {
+            return;
+        }
+        for (int i = r.nextDouble() < 0.7 ? r.nextDouble() < 0.35 ? 2 : 1 : 0; i > 0; i--) {
+            double d = 0.8 + HOLE_OUT * r.nextDouble(), spread = 0.2 + 0.4 * d;
+            double across = (r.nextDouble() * 2 - 1) * spread, up = (r.nextDouble() * 2 - 1) * spread;
+            Vec3 p = mouth.add(-n[0] * d - n[1] * across, up, -n[1] * d + n[0] * across);
+            if (mc.level.getFluidState(net.minecraft.core.BlockPos.containing(p)).is(net.minecraft.tags.FluidTags.WATER)) {
+                Vec3 to = mouth.add(n[0] * 1.5, (r.nextDouble() - 0.5) * 0.4, n[1] * 1.5);
+                mc.particleEngine.add(new Snow(mc.level, p.x, p.y, p.z, r, true, true)
+                        .drift(to.subtract(p).normalize().scale(0.03 + 0.03 * r.nextDouble())));
             }
         }
     }
@@ -649,13 +730,53 @@ public final class DepthClient {
     }
 
     /**
-     * A pocket's bubble: the game's own bubble, rising as a bubble column's does, but swelling from nothing over its
-     * first ticks as it leaves the rock, so none pops up in the water; it ends in the air as the game's own does.
+     * A particle of the Depth that slows with its run's time ({@link DepthStop}, the first meeting): it moves by the
+     * pace's share of its speed each tick and ages by as much, so it slows to a stop and goes on from there; at the full
+     * pace its tick is the game's own.
      */
-    private static final class Bubble extends TextureSheetParticle {
+    private abstract static class Slowed extends TextureSheetParticle {
+        private double aged;
+
+        Slowed(ClientLevel level, double x, double y, double z) {
+            super(level, x, y, z);
+        }
+
+        /** The game's own tick of a particle, at the pace of time now. */
+        void slowTick() {
+            double pace = DepthStop.pace();
+            if (pace >= 1) {
+                super.tick();
+                return;
+            }
+            xo = x;
+            yo = y;
+            zo = z;
+            aged += pace;
+            if (aged >= 1) {
+                aged -= 1;
+                if (age++ >= lifetime) {
+                    remove();
+                    return;
+                }
+            }
+            yd -= 0.04 * gravity * pace;
+            move(xd * pace, yd * pace, zd * pace);
+            double f = Math.pow(friction, pace);
+            xd *= f;
+            yd *= f;
+            zd *= f;
+        }
+    }
+
+    /**
+     * A pocket's bubble: the game's own bubble, rising as a bubble column's does, but swelling from nothing over its
+     * first ticks as it leaves the rock, so none pops up in the water; it ends in the air as the game's own does, or,
+     * kept under rock, shrinks away over its last ticks of {@code life}.
+     */
+    private static final class Bubble extends Slowed {
         private final float full;
 
-        Bubble(ClientLevel level, double x, double y, double z, RandomSource random) {
+        Bubble(ClientLevel level, double x, double y, double z, RandomSource random, int life) {
             super(level, x, y, z);
             setSprite(((TextureAtlas) Minecraft.getInstance().getTextureManager()
                     .getTexture(TextureAtlas.LOCATION_PARTICLES))
@@ -667,12 +788,12 @@ public final class DepthClient {
             xd = (random.nextDouble() * 2 - 1) * 0.02;
             yd = (random.nextDouble() * 2 - 1) * 0.02;
             zd = (random.nextDouble() * 2 - 1) * 0.02;
-            lifetime = 200; // long enough to reach the air
+            lifetime = life; // a pocket's: long enough to reach the air
         }
 
         @Override
         public void tick() {
-            super.tick();
+            slowTick();
             if (!removed && !level.getFluidState(net.minecraft.core.BlockPos.containing(x, y, z))
                     .is(net.minecraft.tags.FluidTags.WATER)) {
                 remove();
@@ -681,7 +802,8 @@ public final class DepthClient {
 
         @Override
         public float getQuadSize(float partialTick) {
-            return full * Math.min(1, (age + partialTick) / 10f);
+            float t = age + partialTick * (float) DepthStop.pace();
+            return full * Math.min(1, t / 10f) * Math.max(0, Math.min(1, (lifetime - t) / 6f));
         }
 
         @Override
@@ -691,7 +813,7 @@ public final class DepthClient {
     }
 
     /** A mote of the ultraviolet: a tiny violet glint, at full brightness, there and gone within a second. */
-    private static final class Mote extends TextureSheetParticle {
+    private static final class Mote extends Slowed {
         private final float peak;
 
         Mote(ClientLevel level, double x, double y, double z, RandomSource random) {
@@ -714,7 +836,7 @@ public final class DepthClient {
 
         @Override
         public void tick() {
-            super.tick();
+            slowTick();
             alpha = peak * Math.min(1, Math.min(age / 4f, (lifetime - age) / 6f));
         }
 
@@ -938,7 +1060,7 @@ public final class DepthClient {
      * A speck of marine snow: a pale dot drifting slowly, sinking a little, coming and going softly, lit by the light
      * where it is (the lantern finds it) and never quite black.
      */
-    private static final class Snow extends TextureSheetParticle {
+    private static final class Snow extends Slowed {
         private final float peak, size;
         /** One of a floating lamp's halo: lit up close, so it may come nearer the camera before it fades. */
         private final boolean halo;
@@ -974,10 +1096,18 @@ public final class DepthClient {
             hasPhysics = false;
         }
 
+        /** Drifting its own way at its own pace (blocks a tick): drawn into the wall's hole ({@link #holeSnow}). */
+        Snow drift(Vec3 v) {
+            xd = driftX = v.x;
+            yd = driftY = v.y;
+            zd = driftZ = v.z;
+            return this;
+        }
+
         @Override
         public void tick() {
             // Drawn down toward what comes up from below.
-            driftY -= 0.006 * pull;
+            driftY -= 0.006 * pull * DepthStop.pace();
             xd = driftX;
             yd = driftY;
             zd = driftZ;
@@ -992,7 +1122,7 @@ public final class DepthClient {
                 yd += streamY * light + bend * (streamA[1] * a + streamB[1] * b);
                 zd += streamZ * light + bend * (streamA[2] * a + streamB[2] * b);
             }
-            super.tick();
+            slowTick();
             // Faded by its distance from the camera too, which moves: nothing drifts up close.
             Vec3 c = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             double d = Math.sqrt(c.distanceToSqr(x, y, z));

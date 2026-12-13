@@ -35,6 +35,7 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import tremor.Tremor;
 import tremor.client.render.DeformationRenderer;
+import tremor.client.render.OilRide;
 import tremor.core.shape.HillReach;
 import tremor.core.shape.SwallowBlots;
 import tremor.core.shape.WaveHills;
@@ -412,9 +413,12 @@ public final class HillReachPaint {
         return quads;
     }
 
+    private static final int[] RUN_ROWS = new int[16];
+
     /**
      * The faces under a hill's foot whose ground a copy lifts a little this frame (no more than {@link #CLIMB}), drawn
-     * on the copies, moved and grown as each copy is (the kept stain under them is hidden by them); quads drawn.
+     * on the copies, moved and grown as each copy is (the kept stain under them is hidden by them), with ragged runs
+     * down the sides each bares ({@link OilRide}); quads drawn.
      */
     private static int drawFoot(List<Stain> drawn, Matrix4f view, Vec3 cam, TextureAtlasSprite[] sprites) {
         Matrix4fStack stack = RenderSystem.getModelViewStack();
@@ -430,12 +434,20 @@ public final class HillReachPaint {
                 continue;
             }
             for (Face f : s.foot) {
-                DeformationRenderer.Copy copy = DeformationRenderer.copy(f.x, f.topY, f.z);
+                DeformationRenderer.Copy copy = OilRide.copy(f.x, f.topY, f.z);
                 if (copy == null || copy.h() > CLIMB || f.count[0] + f.count[1] + f.count[2] == 0) {
                     continue; // on the ground (the kept stain), or a hill's body stands here: its own look
                 }
                 float ox = (float) (f.x - cam.x), oy = (float) (f.y - cam.y), oz = (float) (f.z - cam.z);
                 float lift = LIFT * Math.max(1f, (float) Math.sqrt(ox * ox + oy * oy + oz * oz) / LIFT_DISTANCE);
+                if (f.height > 1 - 1e-6 || f.side != Direction.UP.ordinal()) { // the runs down the sides it bares
+                    for (int t = 0; t < 3; t++) {
+                        java.util.Arrays.fill(RUN_ROWS, 0);
+                        OilRide.rows(f.rects[t], 0, f.count[t], RUN_ROWS, 0);
+                        quads += OilRide.runs(to, view, RUN_ROWS, 0, f.x, f.y, f.z, f.side, copy, ox, oy, oz, lift, 255,
+                                sprites[t], f.light);
+                    }
+                }
                 quads += emit(to, view, f, ox, oy, oz, lift, sprites, copy);
             }
         }

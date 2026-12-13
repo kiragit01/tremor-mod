@@ -57,15 +57,25 @@ final class ChunkCoverage {
      * loaded here): terrain has arrived since then. Chunks that went away do not count.
      */
     boolean gainedSince(ChunkCoverage earlier) {
-        if (earlier == null) {
-            return count > 0;
-        }
-        int width = maxChunkX - minChunkX + 1;
-        for (int i = loaded.nextSetBit(0); i >= 0; i = loaded.nextSetBit(i + 1)) {
-            if (!earlier.has(minChunkX + i % width, minChunkZ + i / width)) {
-                return true;
+        return gained(earlier, true).length > 0;
+    }
+
+    /**
+     * The chunks loaded here that were not in {@code earlier} (all loaded here if it is null), packed as
+     * {@code chunkX << 32 | chunkZ}; at most one if {@code any}.
+     */
+    long[] gained(ChunkCoverage earlier, boolean any) {
+        int width = maxChunkX - minChunkX + 1, n = 0;
+        long[] out = new long[0];
+        for (int i = loaded.nextSetBit(0); i >= 0 && !(any && n > 0); i = loaded.nextSetBit(i + 1)) {
+            int x = minChunkX + i % width, z = minChunkZ + i / width;
+            if (earlier == null || !earlier.has(x, z)) {
+                if (n == out.length) {
+                    out = java.util.Arrays.copyOf(out, Math.max(4, 2 * n));
+                }
+                out[n++] = (long) x << 32 | z & 0xFFFFFFFFL;
             }
         }
-        return false;
+        return java.util.Arrays.copyOf(out, n);
     }
 }

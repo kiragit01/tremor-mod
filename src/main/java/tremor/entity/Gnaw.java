@@ -31,6 +31,7 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import tremor.Tremor;
 import tremor.awakening.AwakeningManager;
 import tremor.config.TremorConfig;
+import tremor.core.behavior.Growth;
 import tremor.core.behavior.Stage;
 import tremor.core.math.Vec3;
 import tremor.core.math.VoxelPos;
@@ -56,7 +57,8 @@ import tremor.world.TremorTags;
  * outside the world border); a container's contents, the container as silk touch takes it, and whatever falls off
  * what it eats go to the {@link Belly}. A server switches it off ({@code behavior.contact.eatBlocks}: none of this
  * starts, the brain goes on as at bedrock) or keeps what holds things out of it ({@code eatContainers}: a block entity
- * stands as bedrock does). Not saved; server thread only.
+ * stands as bedrock does). With no player heard for a while, hunting or seeking, a loud mob is a prey too
+ * ({@link GnawRules#digsToMob}): it digs to where it heard it. Not saved; server thread only.
  */
 public final class Gnaw {
     /** A player it heard longer ago than this (ticks), or this far (blocks) from there since, is nobody it gnaws toward. */
@@ -95,9 +97,13 @@ public final class Gnaw {
     private final ServerLevel level;
     private final TremorEntity entity;
     private final Random random = new Random();
-    private UUID prey;
+    private UUID preyId;
     private Vec3 heardWhere;
-    private long heardAt = Long.MIN_VALUE;
+    private long heardAt = Long.MIN_VALUE / 2;
+    /** Where it heard a loud mob last ({@link GnawRules#digsToMob}), when, and whether that is its prey now. */
+    private Vec3 mobAt;
+    private long mobHeardAt = Long.MIN_VALUE / 2;
+    private boolean onMob;
     /** Ticks its bump has stood with the prey near and something between. */
     private int still;
     private boolean gnawing;
@@ -122,6 +128,10 @@ public final class Gnaw {
     private final List<Bitten> bite = new ArrayList<>();
     /** Blocks eaten on their way down into the hill: their displays. */
     private final List<Drawn> drawn = new ArrayList<>();
+
+    /** What it gnaws toward: a player where they stand, or where it heard a loud mob ({@code mob}). */
+    private record Prey(Vec3 feet, double height, String name, boolean mob) {
+    }
 
     private static final class Bitten {
         final BlockPos pos;
@@ -170,9 +180,20 @@ public final class Gnaw {
 
     /** {@code player} made a sound the entity heard at {@code at}. */
     void heard(UUID player, Vec3 at, long now) {
-        prey = player;
+        preyId = player;
         heardWhere = at;
         heardAt = now;
+    }
+
+    /**
+     * A mob made a sound the entity heard at {@code at}, {@code perceived} loud: a loud one it may dig to. Gnawing or
+     * going in for one, it keeps to where it began: another's steps (three pigs in there) do not turn it aside.
+     */
+    void heardMob(Vec3 at, double perceived, long now) {
+        if (GnawRules.loudMob(perceived) && !(onMob && (gnawing || now < approachUntil))) {
+            mobAt = at;
+            mobHeardAt = now;
+        }
     }
 
     /** Whether it gnaws now, or goes up to the wall or in for the player: its brain waits, its anger holds. */
@@ -201,19 +222,20 @@ public final class Gnaw {
         if (!drawn.isEmpty()) {
             tickDrawn();
         }
-        ServerPlayer player = held ? null : preyNear(now, stage);
-        long block = player == null ? GnawRules.NONE : blocking(player);
-        if (block != GnawRules.NONE && high(player) && !bringsDown(block, player)) {
-            player = null; // eaten from under, a pillar of ordinary blocks just hangs there: a frenzy builds instead
+        Prey prey = held ? null : preyNear(now, stage);
+        onMob = prey != null && prey.mob();
+        long block = prey == null ? GnawRules.NONE : blocking(prey);
+        if (block != GnawRules.NONE && high(prey) && !bringsDown(block, prey)) {
+            prey = null; // eaten from under, a pillar of ordinary blocks just hangs there: a frenzy builds instead
             block = GnawRules.NONE;
         }
-        presses = player != null && (block != GnawRules.NONE || !bite.isEmpty());
+        presses = prey != null && (block != GnawRules.NONE || !bite.isEmpty());
         if (block == GnawRules.NONE && bite.isEmpty()) {
-            if (gnawing && player != null) {
+            if (gnawing && prey != null) {
                 approachUntil = now + APPROACH_TICKS; // through: nothing between it and them now
                 approachTo = null;
                 nextApproach = now + 2; // once the graph has the hole
-                stop(now, "through to " + player.getGameProfile().getName());
+                stop(now, "through to " + prey.name());
             } else if (gnawing) {
                 stop(now, "the prey is gone or out of reach");
             } else if (approachTo != null) {
@@ -222,17 +244,17 @@ public final class Gnaw {
             }
             still = 0;
             settling = false;
-        } else if (player == null) {
+        } else if (prey == null) {
             stop(now, "the prey is gone or out of reach");
             settling = false;
         }
-        approaching = player != null && now < approachUntil && !gnawing && !entity.frenzy();
+        approaching = prey != null && now < approachUntil && !gnawing && !entity.frenzy();
         if (approaching && now >= nextApproach) {
             nextApproach = now + APPROACH_EVERY;
-            runtime.brainGo(entity, approachTo != null ? approachTo
-                    : new Vec3(player.getX(), player.getY(), player.getZ()), TremorEntity.TargetKind.ROAM, 0, false);
+            runtime.brainGo(entity, approachTo != null ? approachTo : prey.feet(), TremorEntity.TargetKind.ROAM, 0,
+                    false);
         }
-        if (player == null || block == GnawRules.NONE && bite.isEmpty()) {
+        if (prey == null || block == GnawRules.NONE && bite.isEmpty()) {
             return;
         }
         if (!gnawing) {
@@ -243,15 +265,21 @@ public final class Gnaw {
                 settling = true; // the brain waits from here: no search leg takes it off the wall
                 runtime.dropTarget(entity);
             }
-            boolean stuck = still >= (entity.frenzy() ? FRENZY_SETTLE_TICKS : SETTLE_TICKS);
+            // Grown, it starts sooner and every block gives sooner (Growth#gnawTicks).
+            boolean stuck = still >= Growth.gnawTicks(entity.frenzy() ? FRENZY_SETTLE_TICKS : SETTLE_TICKS,
+                    runtime.growth());
             Vec3 at = entity.crawler().position();
-            if (Math.hypot(player.getX() - at.x(), player.getZ() - at.z()) > GnawRules.range(entity.frenzy())) {
+            Vec3 feet = prey.feet();
+            if (Math.hypot(feet.x() - at.x(), feet.z() - at.z()) > GnawRules.range(entity.frenzy())) {
                 if ((stuck || still >= 5 && runtime.bodyIdle(entity)) && !approaching) {
-                    // Too far to gnaw from: first up to the wall, beside the block in the way on its side.
+                    // Too far to gnaw from: first up to the wall, beside the block in the way on its side; deep under
+                    // it (no way to their sound), over them: it digs down from there.
                     still = 0;
                     Vec3 c = VoxelPos.center(block);
                     double dx = at.x() - c.x(), dz = at.z() - c.z(), d = Math.max(1e-6, Math.hypot(dx, dz));
-                    approachTo = new Vec3(c.x() + dx / d * 1.2, c.y(), c.z() + dz / d * 1.2);
+                    approachTo = feet.y() - at.y() < -GnawRules.HEIGHT
+                            ? new Vec3(feet.x(), at.y(), feet.z())
+                            : new Vec3(c.x() + dx / d * 1.2, c.y(), c.z() + dz / d * 1.2);
                     approachUntil = now + APPROACH_TICKS;
                     nextApproach = now;
                 }
@@ -272,14 +300,14 @@ public final class Gnaw {
             }
             Tremor.LOGGER.info(String.format(Locale.ROOT, "Tremor #%d (mass %d%s) gnaws its way to %s, %.1f blocks "
                             + "off", entity.instance(), entity.mass(), entity.frenzy() ? ", frenzy" : "",
-                    player.getGameProfile().getName(), Math.sqrt(player.distanceToSqr(at.x(), at.y(), at.z()))));
+                    prey.name(), feet.distance(at)));
         }
         if (now - since > MAX_TICKS) {
             stop(now, "it gave up");
             restUntil = now + REST_TICKS;
             return;
         }
-        if (bite.isEmpty() && !startBite(now, block, player)) {
+        if (bite.isEmpty() && !startBite(now, block, prey)) {
             return;
         }
         work(now);
@@ -314,10 +342,11 @@ public final class Gnaw {
     // ---- the prey ----
 
     /**
-     * The player it gnaws toward, if any now: heard lately (a frenzy's own), still near where it heard them, who can be
-     * taken, within {@link GnawRules#SEEK} (it goes up to the wall from there).
+     * What it gnaws toward, if anything now: the player heard lately (a frenzy's own), still near where it heard them,
+     * who can be taken; else, no player heard for a while, a loud mob where it heard it ({@link GnawRules#digsToMob});
+     * within {@link GnawRules#SEEK} (it goes up to the wall from there).
      */
-    private ServerPlayer preyNear(long now, Stage stage) {
+    private Prey preyNear(long now, Stage stage) {
         boolean frenzy = entity.frenzy();
         Crawler crawler = entity.crawler();
         if (!TremorConfig.COMMON.eatBlocks.get() || entity.leaving() || entity.absorbed() || crawler.diving()
@@ -326,39 +355,56 @@ public final class Gnaw {
             return null;
         }
         // At them already, it keeps feeling where they are (a player gone quiet in there is not forgotten).
+        boolean at = gnawing || now < approachUntil;
         UUID id = frenzy ? Frenzy.playerOf(level, entity)
-                : gnawing || now < approachUntil || now - heardAt <= RECENT_TICKS ? prey : null;
+                : at && !onMob || now - heardAt <= RECENT_TICKS ? preyId : null;
         ServerPlayer player = id == null ? null : level.getServer().getPlayerList().getPlayer(id);
-        if (player == null || player.level() != level || !AwakeningManager.takeable(player)
-                || !frenzy && !gnawing && now >= approachUntil && heardWhere != null
-                && heardWhere.distance(new Vec3(player.getX(), player.getY(), player.getZ())) > MOVED) {
-            return null; // got quietly away from where it heard them: it does not know where they are
+        // Still near where it heard them: one who got quietly away it does not know where to find.
+        if (player != null && player.level() == level && AwakeningManager.takeable(player)
+                && (frenzy || at && !onMob || heardWhere == null
+                || heardWhere.distance(new Vec3(player.getX(), player.getY(), player.getZ())) <= MOVED)) {
+            Prey prey = new Prey(new Vec3(player.getX(), player.getY(), player.getZ()), player.getBbHeight(),
+                    player.getGameProfile().getName(), false);
+            if (near(prey, frenzy)) {
+                return prey;
+            }
         }
-        Vec3 at = crawler.position();
-        double up = player.getY() - at.y();
-        return Math.hypot(player.getX() - at.x(), player.getZ() - at.z()) <= Math.max(GnawRules.SEEK,
-                GnawRules.range(frenzy)) && up <= GnawRules.height(frenzy) && up >= -GnawRules.HEIGHT ? player : null;
+        if (frenzy || mobAt == null || !GnawRules.digsToMob(now - heardAt, now - mobHeardAt, at && onMob)) {
+            return null;
+        }
+        // A mob is heard on the block it stands on: its feet on top of that.
+        Prey mob = new Prey(mobAt.add(0, 0.5, 0), 1, "a mob", true);
+        return near(mob, false) ? mob : null;
     }
 
-    /** Where it aims at the player: their body's middle; for one higher up than a strike reaches, under their feet. */
-    private Vec3 aim(ServerPlayer player) {
-        return new Vec3(player.getX(), high(player) ? player.getY() - 0.5 : player.getY() + player.getBbHeight() / 2,
-                player.getZ());
+    /** Whether {@code prey} is near enough to gnaw toward: no way to its sound (deeper than it dives), it digs down. */
+    private boolean near(Prey prey, boolean frenzy) {
+        Vec3 at = entity.crawler().position();
+        double up = prey.feet().y() - at.y();
+        return Math.hypot(prey.feet().x() - at.x(), prey.feet().z() - at.z()) <= Math.max(GnawRules.SEEK,
+                GnawRules.range(frenzy)) && up <= GnawRules.height(frenzy)
+                && up >= -GnawRules.depth(gnawing || runtime.soundCut());
     }
 
-    /** Whether the player is higher up than a strike reaches (only a frenzy's prey may be: {@link #preyNear}). */
-    private boolean high(ServerPlayer player) {
-        return player.getY() - entity.crawler().position().y() > GnawRules.HEIGHT;
+    /** Where it aims at the prey: its body's middle; for a player higher up than a strike reaches, under their feet. */
+    private Vec3 aim(Prey prey) {
+        Vec3 feet = prey.feet();
+        return new Vec3(feet.x(), high(prey) ? feet.y() - 0.5 : feet.y() + prey.height() / 2, feet.z());
+    }
+
+    /** Whether the prey is higher up than a strike reaches (only a frenzy's player may be: {@link #preyNear}). */
+    private boolean high(Prey prey) {
+        return prey.feet().y() - entity.crawler().position().y() > GnawRules.HEIGHT;
     }
 
     /**
      * Whether eating {@code block} brings the player down ({@link GnawRules#bringsDown}): a block of the column under
      * their feet with nothing but blocks that fall over it up to them (sand, gravel, concrete powder).
      */
-    private boolean bringsDown(long block, ServerPlayer player) {
+    private boolean bringsDown(long block, Prey prey) {
         int x = VoxelPos.x(block), z = VoxelPos.z(block);
-        return x == (int) Math.floor(player.getX()) && z == (int) Math.floor(player.getZ())
-                && GnawRules.bringsDown(VoxelPos.y(block), (int) Math.floor(player.getY() - 0.5),
+        return x == (int) Math.floor(prey.feet().x()) && z == (int) Math.floor(prey.feet().z())
+                && GnawRules.bringsDown(VoxelPos.y(block), (int) Math.floor(prey.feet().y() - 0.5),
                 y -> level.getBlockState(new BlockPos(x, y, z)).getBlock() instanceof FallingBlock);
     }
 
@@ -366,17 +412,17 @@ public final class Gnaw {
      * The first solid block on the line from inside its bump (where a strike looks from) to where it aims at the player
      * ({@link #aim}: a frenzy's prey high over it has the ground eaten from under them).
      */
-    private long blocking(ServerPlayer player) {
+    private long blocking(Prey prey) {
         Crawler crawler = entity.crawler();
         Vec3 at = crawler.position();
         Vec3 from = at.add(crawler.normal().normalize().scale(0.75)); // as ContactZone's line of sight starts
-        return GnawRules.firstSolid(runtime.liveView(), from, aim(player), VoxelPos.containing(at));
+        return GnawRules.firstSolid(runtime.liveView(), from, aim(prey), VoxelPos.containing(at));
     }
 
     // ---- the gnawing ----
 
     /** A new bite around the first block in its way; false (and it stops) if that is one it cannot eat. */
-    private boolean startBite(long now, long block, ServerPlayer player) {
+    private boolean startBite(long now, long block, Prey prey) {
         BlockPos first = pos(block);
         if (!eatable(first)) {
             stop(now, "a block it cannot eat in the way at " + first.toShortString());
@@ -385,12 +431,12 @@ public final class Gnaw {
         }
         boolean frenzy = entity.frenzy();
         double mass = entity.shownMass();
-        List<Long> cells = GnawRules.bite(block, aim(player), GnawRules.biteSize(mass, frenzy, random), frenzy, random,
+        List<Long> cells = GnawRules.bite(block, aim(prey), GnawRules.biteSize(mass, frenzy, random), frenzy, random,
                 v -> runtime.liveView().isSolid(VoxelPos.x(v), VoxelPos.y(v), VoxelPos.z(v)) && eatable(pos(v)));
         for (int i = 0; i < cells.size(); i++) {
             BlockPos p = pos(cells.get(i));
-            long need = Math.max(1, Math.round(20 * GnawRules.blockSeconds(level.getBlockState(p)
-                    .getDestroySpeed(level, p), mass, frenzy, random.nextDouble())));
+            long need = Growth.gnawTicks(Math.max(1, Math.round(20 * GnawRules.blockSeconds(level.getBlockState(p)
+                    .getDestroySpeed(level, p), mass, frenzy, random.nextDouble()))), runtime.growth());
             long from = now + (i == 0 ? 0 : Math.round(random.nextDouble() * GnawRules.LATE * need));
             bite.add(new Bitten(p, BREAKER - entity.instance() * 16 - i, from, from + need));
         }
@@ -522,6 +568,19 @@ public final class Gnaw {
      * and its border, out of the spawn protection, in a loaded chunk.
      */
     private boolean eatable(BlockPos p) {
+        return eatable(level, p);
+    }
+
+    /**
+     * Whether a tremor may break the block at {@code p} by itself at all (a jukebox at its disc's end, a block that
+     * sounded by itself, {@link Jukeboxes#crack}): the server lets it eat blocks ({@code eatBlocks}) and it is one it
+     * would eat on its way.
+     */
+    static boolean breaks(ServerLevel level, BlockPos p) {
+        return TremorConfig.COMMON.eatBlocks.get() && eatable(level, p);
+    }
+
+    private static boolean eatable(ServerLevel level, BlockPos p) {
         if (level.isOutsideBuildHeight(p.getY()) || !level.getWorldBorder().isWithinBounds(p)
                 || level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) {
             return false;

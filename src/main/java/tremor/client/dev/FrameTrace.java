@@ -17,8 +17,8 @@ import tremor.client.render.RenderStats;
  */
 final class FrameTrace {
     static final boolean ON = Boolean.getBoolean("tremor.autotest.frames");
-    private static final String[] DEPTH = {"prepare", "skin", "eye blocks", "maw", "tail", "upload and draw",
-            "eye texels", "pop counter", "route", "eye rehearsal"};
+    private static final String[] DEPTH = {"prepare", "skin", "eye blocks", "maw throat", "maw whirl", "maw teeth",
+            "tail", "upload and draw", "eye texels", "pop counter", "route", "eye rehearsal"};
     private static String[] columns;
     private static PrintWriter out;
     private static long start, last, drawn;
@@ -37,7 +37,9 @@ final class FrameTrace {
                 out = new PrintWriter(Files.newBufferedWriter(file));
                 java.util.List<String> all = new java.util.ArrayList<>(java.util.List.of(DEPTH));
                 all.addAll(RenderStats.STAGES);
+                all.add("collect"); // the ground's own lap: its bumps' collections and its zone's scan
                 all.add("lair tentacles");
+                all.add("lair stain scan");
                 all.add("vine carpets beat");
                 all.add("oil cells");
                 all.add("oil ink");

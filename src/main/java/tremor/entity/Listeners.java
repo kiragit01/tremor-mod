@@ -166,7 +166,8 @@ public final class Listeners {
 
     /**
      * {@code runtime}'s entity lost the one it hunted around {@code where} (its search ran out): it leaves 1 to
-     * {@code listeners.count} listeners on the floor around there, the oldest of its own going beyond that many.
+     * {@code listeners.count} listeners on the floor around there (more as it grows, {@code Growth#listeners}), the
+     * oldest of its own going beyond that many.
      */
     static void lost(TremorRuntime runtime, Vec3 where) {
         TremorConfig.Listeners config = TremorConfig.COMMON.listeners;
@@ -176,7 +177,8 @@ public final class Listeners {
             return;
         }
         RandomSource random = level.getRandom();
-        int count = 1 + random.nextInt(config.count.get());
+        int most = tremor.core.behavior.Growth.listeners(config.count.get(), runtime.growth()); // grown, more ears
+        int count = 1 + random.nextInt(most);
         int placed = 0;
         for (int i = 0; i < count; i++) {
             if (place(runtime, where, random, "lost the player") != null) {
@@ -187,7 +189,7 @@ public final class Listeners {
             List<Listener> all = LISTENERS.get(level);
             long own = all.stream().filter(l -> l.owner == runtime && !l.sinking).count();
             for (Listener l : all) {
-                if (own <= config.count.get()) {
+                if (own <= most) {
                     break;
                 }
                 if (l.owner == runtime && !l.sinking) {
@@ -479,7 +481,7 @@ public final class Listeners {
 
     private static boolean ownerGone(TremorRuntime owner) {
         TremorEntity entity = owner.entity();
-        return entity == null || entity.absorbed() || !TremorManager.runtimes(owner.level()).contains(owner);
+        return entity == null || entity.absorbed() || !TremorManager.runs(owner.level(), owner);
     }
 
     /** {@code l} goes: it sinks back into the ground ({@link #SINK_RATE}) with a last puff of dust and an exhale. */

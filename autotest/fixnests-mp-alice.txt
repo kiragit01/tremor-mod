@@ -1,0 +1,65 @@
+# proto/fixnests, point 8 (briefs/fixes-nests.md), Alice (tools/mp-test.sh fixnests-mp-alice.txt fixnests-mp-bob.txt): the
+# held one. The lair of nestdrag-film.txt; she drops a thing at her feet six blocks east of the nest of cave 1, is taken
+# and hung (regenerating, so the snakes' lashes leave her standing); then the nest is made deaf (Bob is not taken too)
+# and Bob strikes its heart four times: each blow squeezes her for half a heart, the tentacles tightening (the log tells
+# her health). Her own eyes (a_ every 2 ticks).
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+config awakening.lethal false
+cmd gamemode creative
+hud off
+cmd gamerule sendCommandFeedback false
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:regeneration infinite 1 true
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd tp @s 564.5 74 564.5 facing 558.5 74.5 564.5
+view first
+wait 40
+cmd tremor despawn all
+cmd say MARK alice-ready
+waitfor 3000 MARK bob-ready
+cmd gamemode survival
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 1200 worldlair: NEST HOLD
+cmd kill @e[type=item]
+waitfor 600 worldlair: NEST HUNG
+cmd tremor worldlair nest 1 deaf 4000
+cmd say MARK alice-hung
+every 2 a_
+waitfor 1200 MARK bob-done
+wait 20
+every 0 a_
+screenshot a_end
+cmd gamemode creative
+wait 40
+quit

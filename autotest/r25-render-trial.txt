@@ -1,0 +1,83 @@
+# The 2.5.0 review, render (briefs/review25.md): what the trial's scenes cost a frame, before and after the review's
+# changes, as r25-render-world.txt does for the overworld's: the wasteland's run past the sleeping hills with the wave
+# behind (seed 3, the autopilot dodging, review-wasteland-perf.txt's A), and the Depth: the creature coming up in the
+# dark and its eye open (seed 5, perf-scenes-depth1.txt's), its chase with the maw open behind the player (seed 7).
+# Run alone (mc-client.sh exclusive), on a world made anew every run:
+#   bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=r25-render-trial.txt -Ptremor_autotest_timeout=1500
+#     -Ptremor_autotest_frames=true -Ptremor_autotest_world=r25t -Ptremor_autotest_fresh=true
+cmd tremor status on
+render 12
+fps 260
+hud off
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamerule naturalRegeneration true
+cmd gamerule doDaylightCycle false
+cmd time set noon
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd tremor depth quiet off
+cmd difficulty normal
+config client:render.quality HIGH
+log --- the wasteland, seed 3, the run past the sleeping hills
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot dodge
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+wait 40
+log --- trace: wasteland run
+bench wasteland-run 200
+log --- trace: end
+waitfor 600 wasteland: (SINKING|CAUGHT)
+wait 160
+cmd tremor wasteland leave
+cmd tremor depth autopilot off
+wait 200
+log --- the Depth, seed 5, the creature coming up and its eye open
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd tremor depth film pops off
+render 10
+cmd tremor depth seed 5
+cmd tremor depth enter
+waitfor 200 depth: VOID
+look 180 0
+waitfor 900 depth: APPROACH
+waitfor 900 depth: STILL
+log --- trace: depth eye
+bench depth-eye 100
+log --- trace: end
+waitfor 900 depth: LEAVE
+wait 60
+cmd tremor depth leave
+wait 80
+log --- the Depth, seed 7, the chase with the maw open
+cmd tremor depth seed 7
+cmd tremor depth enter
+waitfor 200 depth: VOID
+waitchunks
+cmd item replace entity @s weapon.offhand with tremor:lamp
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd effect give @s minecraft:water_breathing 600 0 true
+wait 100
+lookat 4.2 110.9 15.0
+cmd tremor depth chase 0.00
+wait 20
+log --- trace: depth chase
+bench depth-chase 160
+log --- trace: end
+wait 40
+cmd tremor depth leave
+wait 80
+quit

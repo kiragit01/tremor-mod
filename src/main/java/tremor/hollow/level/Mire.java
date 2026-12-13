@@ -292,7 +292,7 @@ final class Mire {
                 }
                 cell.softness = want[layer];
                 if (level.getBlockEntity(pos) instanceof QuicksandBlockEntity entity) {
-                    entity.set(cell.original, want[layer]); // seen as the block it was: the blot over it is the mire
+                    entity.set(cell.original, want[layer], false); // seen as the block it was: the blot over it is the mire
                 }
             }
         }

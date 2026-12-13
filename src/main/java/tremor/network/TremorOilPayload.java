@@ -26,21 +26,24 @@ import tremor.Tremor;
  *                 wisps; {@code Long.MIN_VALUE} if none
  * @param falter   how much the plain lamp's beam is dimmed this tick as the oil closes in, 0..1
  *                 ({@link tremor.core.depth.DepthLampFalter}): its lens flickers and its sputter sounds by it
+ * @param stopped  how far the player's run's time stands, 0 as ever to 1 stood still (the first meeting with the oil
+ *                 that shuts the way, {@code tremor.depth.Depth#firstMeeting}): what the client draws of the run slows by
+ *                 it, and the player is held ({@code tremor.client.depth.DepthStop})
  * @param same     whether the body and the stains are as last told (the server sends them only when they change, with
  *                 a word of the scene and once a second besides): {@code body} and {@code stains} come empty and the
  *                 client keeps its last ({@link #withPartsOf})
  */
 public record TremorOilPayload(boolean on, double x, double y, double z, boolean inRock, boolean uv, boolean held,
                                float charge, long collapse, long[] body, boolean pilot, long[] stains, boolean slow,
-                               long searAt, float falter, boolean same)
+                               long searAt, float falter, float stopped, boolean same)
         implements CustomPacketPayload {
     public static final TremorOilPayload NONE = new TremorOilPayload(false, 0, 0, 0, false, false, false, 1, -1,
-            new long[0], false, new long[0], false, Long.MIN_VALUE, 0f, false);
+            new long[0], false, new long[0], false, Long.MIN_VALUE, 0f, 0f, false);
 
     /** This word with the body and the stains of {@code last}, the word before it, in place of its own (empty, same). */
     public TremorOilPayload withPartsOf(TremorOilPayload last) {
         return new TremorOilPayload(on, x, y, z, inRock, uv, held, charge, collapse, last.body, pilot, last.stains, slow,
-                searAt, falter, false);
+                searAt, falter, stopped, false);
     }
 
     public static final Type<TremorOilPayload> TYPE =
@@ -65,13 +68,15 @@ public record TremorOilPayload(boolean on, double x, double y, double z, boolean
         buf.writeBoolean(slow);
         buf.writeLong(searAt);
         buf.writeFloat(falter);
+        buf.writeFloat(stopped);
         buf.writeBoolean(same);
     }
 
     private static TremorOilPayload read(FriendlyByteBuf buf) {
         return new TremorOilPayload(buf.readBoolean(), buf.readDouble(), buf.readDouble(), buf.readDouble(),
                 buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readFloat(), buf.readLong(), buf.readLongArray(),
-                buf.readBoolean(), buf.readLongArray(), buf.readBoolean(), buf.readLong(), buf.readFloat(), buf.readBoolean());
+                buf.readBoolean(), buf.readLongArray(), buf.readBoolean(), buf.readLong(), buf.readFloat(), buf.readFloat(),
+                buf.readBoolean());
     }
 
     @Override

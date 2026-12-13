@@ -1,0 +1,160 @@
+# The out-breath's tell in the cave's dark (the lead's offer, the owner: «Да, покажи»): the heart's red light on the
+# petals' inner faces on the out-breath (probe nest-glow-on), against none (nest-glow-off). The nest of cave 1 of the
+# lair of nestdrag-film.txt (558 73 564), its mouth 1.0, from a still camera at a standing eye 6 and 3 blocks east,
+# its breath held on the in-breath (0.25) and at the out-breath fullest (0.73): in the cave's own dark (no night vision),
+# then in light (night vision); and angered (its mouth shut: no light). The player out of sight behind the camera.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nestcup-glow.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud off
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd clear @s
+view first
+cmd tp @s 566.5 73 564.5 facing 558.5 73.9 564.5
+lookat 558.5 73.95 564.5
+wait 60
+cmd tremor despawn all
+cmd tremor worldlair nest 1 anger 0
+wait 40
+log --- dark
+cmd effect clear @s minecraft:night_vision
+probe nest-glow-off
+probe nest-breath-at-0.25
+wait 8
+probe nestgrab-cam-at-564.5,74.62,564.5,558.5,73.4,564.5
+wait 4
+screenshot dark_off_in_6
+probe nestgrab-cam-at-561.5,74.62,564.5,558.5,73.4,564.5
+wait 4
+screenshot dark_off_in_3
+probe nest-breath-at-0.73
+wait 8
+probe nestgrab-cam-at-564.5,74.62,564.5,558.5,73.4,564.5
+wait 4
+screenshot dark_off_out_6
+probe nestgrab-cam-at-561.5,74.62,564.5,558.5,73.4,564.5
+wait 4
+screenshot dark_off_out_3
+probe nest-glow-on
+probe nest-breath-at-0.25
+wait 8
+probe nestgrab-cam-at-564.5,74.62,564.5,558.5,73.4,564.5
+wait 4
+screenshot dark_on_in_6
+probe nestgrab-cam-at-561.5,74.62,564.5,558.5,73.4,564.5
+wait 4
+screenshot dark_on_in_3
+probe nest-breath-at-0.73
+wait 8
+probe nestgrab-cam-at-564.5,74.62,564.5,558.5,73.4,564.5
+wait 4
+screenshot dark_on_out_6
+probe nestgrab-cam-at-561.5,74.62,564.5,558.5,73.4,564.5
+wait 4
+screenshot dark_on_out_3
+cmd tremor worldlair nest 1 anger 100
+probe nest-breath-at-0.73
+wait 30
+probe nest-glow-off
+wait 4
+probe nestgrab-cam-at-561.5,74.62,564.5,558.5,73.4,564.5
+wait 4
+screenshot dark_off_angry_3
+probe nest-glow-on
+wait 4
+probe nestgrab-cam-at-561.5,74.62,564.5,558.5,73.4,564.5
+wait 4
+screenshot dark_on_angry_3
+cmd tremor worldlair nest 1 anger 0
+wait 10
+log --- lit
+cmd effect give @s minecraft:night_vision infinite 0 true
+probe nest-glow-off
+probe nest-breath-at-0.25
+wait 8
+probe nestgrab-cam-at-564.5,74.62,564.5,558.5,73.4,564.5
+wait 4
+screenshot lit_off_in_6
+probe nestgrab-cam-at-561.5,74.62,564.5,558.5,73.4,564.5
+wait 4
+screenshot lit_off_in_3
+probe nest-breath-at-0.73
+wait 8
+probe nestgrab-cam-at-564.5,74.62,564.5,558.5,73.4,564.5
+wait 4
+screenshot lit_off_out_6
+probe nestgrab-cam-at-561.5,74.62,564.5,558.5,73.4,564.5
+wait 4
+screenshot lit_off_out_3
+probe nest-glow-on
+probe nest-breath-at-0.25
+wait 8
+probe nestgrab-cam-at-564.5,74.62,564.5,558.5,73.4,564.5
+wait 4
+screenshot lit_on_in_6
+probe nestgrab-cam-at-561.5,74.62,564.5,558.5,73.4,564.5
+wait 4
+screenshot lit_on_in_3
+probe nest-breath-at-0.73
+wait 8
+probe nestgrab-cam-at-564.5,74.62,564.5,558.5,73.4,564.5
+wait 4
+screenshot lit_on_out_6
+probe nestgrab-cam-at-561.5,74.62,564.5,558.5,73.4,564.5
+wait 4
+screenshot lit_on_out_3
+cmd tremor worldlair nest 1 anger 100
+probe nest-breath-at-0.73
+wait 30
+probe nest-glow-off
+wait 4
+probe nestgrab-cam-at-561.5,74.62,564.5,558.5,73.4,564.5
+wait 4
+screenshot lit_off_angry_3
+probe nest-glow-on
+wait 4
+probe nestgrab-cam-at-561.5,74.62,564.5,558.5,73.4,564.5
+wait 4
+screenshot lit_on_angry_3
+cmd tremor worldlair nest 1 anger 0
+wait 10
+probe nest-glow-off
+probe nestgrab-cam-off
+probe nest-breath-live
+wait 20
+quit

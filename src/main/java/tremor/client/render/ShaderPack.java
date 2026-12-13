@@ -23,6 +23,21 @@ public final class ShaderPack {
         return call(IN_USE);
     }
 
+    /** Iris's pack switched on or off as its own key does (a probe for tests); says what was done. */
+    public static String enable(boolean on) {
+        try {
+            Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+            Object config = api.getMethod("getConfig").invoke(api.getMethod("getInstance").invoke(null));
+            Class.forName("net.irisshaders.iris.api.v0.IrisApiConfig").getMethod("setShadersEnabledAndApply", boolean.class)
+                    .invoke(config, on);
+            net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
+            return "probe: shaders " + (on ? "on" : "off") + (level == null ? ""
+                    : ", an east face's shading now " + level.getShade(net.minecraft.core.Direction.EAST, true));
+        } catch (Throwable t) {
+            return "probe: shaders not switched (" + t + ")";
+        }
+    }
+
     private static boolean call(MethodHandle handle) {
         if (handle == null) {
             return false;

@@ -1,0 +1,78 @@
+# The 2.5.0 review, trial: the route's first shelter made out of the world once and drawn again from what was made,
+# instead of anew every frame, proved the same. The chase of review-depth-same.txt's teeth pair (seed 7, the route laid
+# at 0.5 110.9 0.5 looking at yaw 160), but looking along the route at the first shelter, frozen: shot as drawn now
+# (shelter_cut) and as drawn before (shelter_whole: made out of the world anew every frame, the light block by block);
+# the two must be the same pixel for pixel: python tools/same-frames.py <report>. Then once more nearer, from where
+# the shelter fills the view (shelter2).
+#   bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=r25-trial-shelter-same.txt
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tp @s 500.5 101 500.5 160 0
+cmd difficulty normal
+wait 500
+hud off
+whole off
+cmd tremor depth autopilot off
+cmd tremor depth film pops off
+cmd tremor depth film clock 0
+cmd tremor depth film snow off
+cmd tremor depth film light 0
+log --- the chase, looking along the route at the first shelter
+cmd tremor depth seed 7
+cmd tremor status on
+cmd tremor depth enter
+waitfor 200 depth: VOID
+waitchunks
+cmd item replace entity @s weapon.offhand with tremor:lamp
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd tremor status off
+cmd effect give @s minecraft:water_breathing 600 0 true
+wait 100
+look 160 4
+cmd tremor depth chase 0.00
+wait 120
+cmd tick freeze
+wait 20
+still on
+wait 200
+screenshot shelter_cut
+whole on
+wait 10
+screenshot shelter_whole
+whole off
+wait 4
+still off
+wait 4
+cmd tick unfreeze
+log --- nearer
+cmd gamemode spectator
+cmd tp @s ~ ~ ~ 160 4
+wait 2
+cmd tp @s ^ ^ ^24
+wait 40
+cmd tick freeze
+wait 20
+still on
+wait 200
+screenshot shelter2_cut
+whole on
+wait 10
+screenshot shelter2_whole
+whole off
+wait 4
+still off
+wait 4
+cmd tick unfreeze
+cmd tremor depth leave
+wait 60
+quit

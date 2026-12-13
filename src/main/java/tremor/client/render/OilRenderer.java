@@ -190,7 +190,9 @@ public final class OilRenderer {
         }
         float pt = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         Vec3 cam = event.getCamera().getPosition();
-        double time = (mc.level.getGameTime() + pt) / 20.0;
+        // The run's own time (the first meeting stops it, tremor.client.depth.DepthStop); the stains by the game's.
+        double time = tremor.client.depth.DepthStop.ticks(mc.level, pt) / 20.0;
+        double stainTime = tremor.client.depth.DepthStop.gameTicks(mc.level, pt);
         view.set(clip.set(event.getProjectionMatrix()).mul(event.getModelViewMatrix()));
         if (!oil.on() && oil.body().length > 0) {
             // No pursuer yet, but the oils barring crossings: their cells, black, swelling in and sinking away.
@@ -202,7 +204,7 @@ public final class OilRenderer {
             MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
             VertexConsumer out = buffers.getBuffer(RenderType.solid());
             cells(out, oil.body(), cam, time);
-            dabs(out, oil.stains(), cam, cam, mc.level.getGameTime() + pt);
+            dabs(out, oil.stains(), cam, cam, stainTime);
             buffers.endBatch(RenderType.solid());
             return;
         }
@@ -251,7 +253,7 @@ public final class OilRenderer {
             black(out, at.x - cam.x, at.y - cam.y, at.z - cam.z, grow, 8 + n);
         }
         long inked = System.nanoTime();
-        dabs(out, oil.stains(), cam, head, (mc.level.getGameTime() + pt));
+        dabs(out, oil.stains(), cam, head, stainTime);
         long drawn = System.nanoTime();
         buffers.endBatch(RenderType.solid());
         RenderStats.part("oil ink", drawn - inked);
@@ -352,7 +354,10 @@ public final class OilRenderer {
             // From nothing when the stain was first told of (the server may tell of it later than the window before
             // its time), so nothing comes at once.
             double span = Math.min(20 * DAB_WINDOW, due - stainSeen.get(key));
-            double progress = span <= 0 ? 1 : 1 - (due - ticks) / span;
+            // Set black the light is burning off is told by how far it is gone (Depth#sear), not by a time.
+            double progress = due >= tremor.core.depth.DepthLook.BURNING
+                    ? Math.min(1, 1 - (due - tremor.core.depth.DepthLook.BURNING) / 1000.0)
+                    : span <= 0 ? 1 : 1 - (due - ticks) / span;
             double far2 = cam.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5);
             if (!blotted) {
                 if (progress > 0 && far2 < DAB_NEAR * DAB_NEAR) {

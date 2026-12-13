@@ -1,0 +1,71 @@
+# Rare situations, 3 (briefs/rare.md): the jukebox takes of rare-sounds-film.txt alone, with the game's sound.
+# j1_: a disc put into a jukebox 12 blocks from a calm hill, it comes; j2_: the last 6 s of the disc, then the jukebox
+# cracks and breaks. Recorded and lined up as rare-sounds-film.txt says.
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set 10000
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doWeatherCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 4330.5 250 4150.5
+wait 20
+waitchunks
+cmd fill 4280 226 4090 4390 255 4145 minecraft:air
+cmd fill 4280 226 4146 4390 255 4200 minecraft:air
+cmd fill 4280 214 4090 4390 225 4145 minecraft:stone
+cmd fill 4280 226 4090 4390 230 4145 minecraft:grass_block
+cmd fill 4280 214 4146 4390 225 4200 minecraft:stone
+cmd fill 4280 226 4146 4390 230 4200 minecraft:grass_block
+cmd kill @e[type=!player]
+config summon.enabled false
+config spawn.enabled false
+hud off
+cmd place template minecraft:village/plains/town_centers/plains_meeting_point_1 4325 230 4140
+cmd place template minecraft:village/plains/houses/plains_small_house_1 4308 230 4138
+cmd place template minecraft:village/plains/houses/plains_small_house_3 4310 230 4122
+cmd place template minecraft:village/plains/houses/plains_small_house_2 4343 230 4134 180
+cmd fill 4300 229 4110 4360 245 4160 minecraft:air replace minecraft:jigsaw
+cmd place feature minecraft:oak 4318 231 4108
+cmd place feature minecraft:oak 4340 231 4104
+cmd place feature minecraft:oak 4352 231 4118
+cmd place feature minecraft:patch_grass 4328 231 4125
+cmd place feature minecraft:patch_grass 4330 231 4112
+cmd place feature minecraft:patch_grass 4350 231 4180
+cmd place feature minecraft:patch_grass 4345 231 4168
+cmd kill @e[type=!player]
+sounds on
+
+log --- j: the jukebox
+cmd gamemode survival
+cmd gamemode creative
+cmd setblock 4345 231 4172 minecraft:jukebox
+cmd tremor spawn 4345 230 4160
+wait 60
+cmd tremor anger 0
+cmd tp @s 4352 231 4177.5 facing 4345.2 231 4169.5
+wait 30
+screenshot probe_j
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 2
+wait 20
+every 1 j1_
+wait 15
+cmd item replace block 4345 231 4172 container.0 with minecraft:music_disc_11
+wait 200
+every 0 -
+log disc at 200
+wait 1070
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 2
+wait 20
+every 1 j2_
+wait 260
+every 0 -
+cmd tremor info
+cmd execute if block 4345 231 4172 minecraft:jukebox
+cmd tremor despawn all
+sounds off

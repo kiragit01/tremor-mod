@@ -1,0 +1,55 @@
+# proto/fixnests, point 3 (briefs/fixes-nests.md): the second lair of fixnests-gen-find.txt (seed 1337, structures on, fresh;
+# its start at 720 208, found from 1500 0), where on the old carving a geode of the chunks beside it lay in the heart's
+# cave (its shell, 67 blocks, in the cave's air about 806 27 102) and four cells of a wall stood open into a dungeon's
+# room, its chest seen through (728 38..41 130..131).
+# The player, a spectator with night vision, stood in the lair's air by each (lairgen look), the HUD off: o_ the wall
+# by the dungeon, g_ the geode's shell; lairgen check tells the counts.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=fixnests-gen-lair2.txt -Ptremor_autotest_world=fixgen
+#      -Ptremor_autotest_fresh=true -Ptremor_autotest_structures=true -Ptremor_autotest_timeout=900
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd gamemode spectator
+render 12
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tp @s 1500 200 0
+wait 40
+cmd tremor lairgen go
+wait 100
+waitchunks 1200
+wait 100
+waitchunks 600
+cmd tremor lairgen check
+cmd tremor lairgen look 728 40 131
+wait 40
+waitchunks 300
+wait 20
+hud off
+wait 5
+screenshot o_wall
+hud on
+cmd tremor lairgen look 728 38 130
+wait 30
+hud off
+wait 5
+screenshot o_wall2
+hud on
+cmd tremor lairgen look 806 27 102
+wait 40
+waitchunks 300
+wait 20
+hud off
+wait 5
+screenshot g_geode
+hud on
+cmd tremor lairgen look 809 27 102
+wait 30
+hud off
+wait 5
+screenshot g_geode2
+hud on
+quit

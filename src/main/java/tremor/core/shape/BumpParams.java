@@ -1,5 +1,7 @@
 package tremor.core.shape;
 
+import tremor.core.math.Vec3;
+
 /**
  * Shape parameters of the travelling bump (SPEC 6.1). Lengths are in blocks.
  *
@@ -15,9 +17,13 @@ package tremor.core.shape;
  *                   pulled into tongues and bays and its body cut by hollows, clefts and the grit of each block
  *                   ({@link BumpShape}); for a hill of great mass, which is many blocks across and came out as a neat
  *                   stepped pyramid without it
+ * @param reach      the way its near side is drawn out toward a player it reaches for, in the world: a grown tremor's
+ *                   ({@code tremor.core.behavior.Growth#stretch}), its length the stretch less 1 (0.67: that side 1.67
+ *                   times as long), what of it lies along the normal not counting ({@link BumpShape}); null: none
  */
 public record BumpParams(double amplitude, double sigmaFront, double sigmaBack, double sigmaSide,
-                         double trailLag, double trailSigma, double trailDepth, double jitter, double ragged) {
+                         double trailLag, double trailSigma, double trailDepth, double jitter, double ragged,
+                         Vec3 reach) {
 
     private static final BumpParams DEFAULTS = new BumpParams(2.0, 1.6, 2.6, 2.2, 4.0, 3.0, 0.3, 0.06);
 
@@ -36,6 +42,15 @@ public record BumpParams(double amplitude, double sigmaFront, double sigmaBack, 
         if (!(ragged >= 0 && ragged <= 1)) {
             throw new IllegalArgumentException("ragged must be in 0..1: " + ragged);
         }
+        if (reach != null && (!reach.isFinite() || reach.isNearZero())) {
+            reach = null;
+        }
+    }
+
+    /** A hill drawn out toward nobody. */
+    public BumpParams(double amplitude, double sigmaFront, double sigmaBack, double sigmaSide,
+                      double trailLag, double trailSigma, double trailDepth, double jitter, double ragged) {
+        this(amplitude, sigmaFront, sigmaBack, sigmaSide, trailLag, trailSigma, trailDepth, jitter, ragged, null);
     }
 
     /** A smooth hill ({@code ragged} 0): every hill but one of great mass. */
@@ -52,17 +67,29 @@ public record BumpParams(double amplitude, double sigmaFront, double sigmaBack, 
     /**
      * Distance from the centre beyond which the deterministic part of the shape is negligible:
      * {@code max(3·max(σfront, σback, σside), k > 0 ? L + 3·σt : 0)}, and as much farther as a torn hill's outline is
-     * pulled out ({@link BumpShape#warpReach}).
+     * pulled out ({@link BumpShape#warpReach}), the main part as many times as far as it is drawn out ({@link #stretch}).
      */
     public double influenceRadius() {
-        double main = 3.0 * Math.max(sigmaFront, Math.max(sigmaBack, sigmaSide)) + BumpShape.warpReach(this);
+        double main = (3.0 * Math.max(sigmaFront, Math.max(sigmaBack, sigmaSide)) + BumpShape.warpReach(this))
+                * stretch();
         double trail = trailDepth > 0 ? trailLag + 3.0 * trailSigma : 0.0;
         return Math.max(main, trail);
     }
 
     public BumpParams withAmplitude(double amplitude) {
         return new BumpParams(amplitude, sigmaFront, sigmaBack, sigmaSide, trailLag, trailSigma, trailDepth, jitter,
-                ragged);
+                ragged, reach);
+    }
+
+    /** The same hill drawn out toward {@code reach} ({@link #reach}; null: toward nobody). */
+    public BumpParams withReach(Vec3 reach) {
+        return new BumpParams(amplitude, sigmaFront, sigmaBack, sigmaSide, trailLag, trailSigma, trailDepth, jitter,
+                ragged, reach);
+    }
+
+    /** How many times as long its side toward {@link #reach} is at most: 1 with none. */
+    public double stretch() {
+        return reach == null ? 1 : 1 + reach.length();
     }
 
     /**
@@ -78,7 +105,7 @@ public record BumpParams(double amplitude, double sigmaFront, double sigmaBack, 
         return new BumpParams(mix(amplitude, to.amplitude, t), mix(sigmaFront, to.sigmaFront, t),
                 mix(sigmaBack, to.sigmaBack, t), mix(sigmaSide, to.sigmaSide, t), mix(trailLag, to.trailLag, t),
                 mix(trailSigma, to.trailSigma, t), mix(trailDepth, to.trailDepth, t), mix(jitter, to.jitter, t),
-                mix(ragged, to.ragged, t));
+                mix(ragged, to.ragged, t), to.reach);
     }
 
     private static double mix(double from, double to, double t) {
@@ -89,7 +116,7 @@ public record BumpParams(double amplitude, double sigmaFront, double sigmaBack, 
 
     public BumpParams withRagged(double ragged) {
         return new BumpParams(amplitude, sigmaFront, sigmaBack, sigmaSide, trailLag, trailSigma, trailDepth, jitter,
-                Math.max(0, Math.min(1, ragged)));
+                Math.max(0, Math.min(1, ragged)), reach);
     }
 
     /**
@@ -101,7 +128,7 @@ public record BumpParams(double amplitude, double sigmaFront, double sigmaBack, 
     public BumpParams scaled(double sizeFactor) {
         requirePositive("sizeFactor", sizeFactor);
         return new BumpParams(amplitude, sigmaFront * sizeFactor, sigmaBack * sizeFactor, sigmaSide * sizeFactor,
-                trailLag * sizeFactor, trailSigma * sizeFactor, trailDepth, jitter, ragged);
+                trailLag * sizeFactor, trailSigma * sizeFactor, trailDepth, jitter, ragged, reach);
     }
 
     /**
@@ -119,7 +146,7 @@ public record BumpParams(double amplitude, double sigmaFront, double sigmaBack, 
         double s = Math.min(1, share);
         double round = Math.max(sigmaFront, Math.max(sigmaBack, sigmaSide)) * spread;
         return new BumpParams(amplitude, sigmaFront + (round - sigmaFront) * s, sigmaBack + (round - sigmaBack) * s,
-                sigmaSide + (round - sigmaSide) * s, trailLag, trailSigma, trailDepth * (1 - s), jitter, ragged);
+                sigmaSide + (round - sigmaSide) * s, trailLag, trailSigma, trailDepth * (1 - s), jitter, ragged, reach);
 
     }
 

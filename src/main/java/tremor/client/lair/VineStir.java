@@ -52,6 +52,22 @@ public final class VineStir {
     private VineStir() {
     }
 
+    /**
+     * Leaving a world: the stir under way and the time of the next are of its clock. Kept, a world joined next whose
+     * clock stood earlier had no stir till its own came up to that time.
+     */
+    static void forget() {
+        face = null;
+        cell = null;
+        extras = hiddens = null;
+        when = null;
+        step = 0;
+        offers = 0;
+        due = Long.MIN_VALUE;
+        java.util.Arrays.fill(offered, null);
+        java.util.Arrays.fill(offeredCell, null);
+    }
+
     /** The dev switch: {@code a}, {@code b}, {@code ab}, {@code off} or {@code now}. */
     public static String dev(String what) {
         switch (what) {

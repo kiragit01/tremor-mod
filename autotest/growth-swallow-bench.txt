@@ -1,0 +1,63 @@
+# The frame cost of the swallow and its edge (proto/tremorgrowth, 2026-12-10). Run alone (mc-client.sh exclusive).
+# Frozen (/tick freeze) a second into a level-4 swallow, the player inside it looking at its middle (here steered: ai
+# off, goto, so that it is the same every time), then the same field with none.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=growth-swallow-bench.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd execute in minecraft:overworld run tp @s 4150.5 240 4150.5
+cmd gamemode spectator
+wait 20
+waitchunks
+cmd fill 4095 226 4095 4205 245 4150 minecraft:air
+cmd fill 4095 226 4151 4205 245 4205 minecraft:air
+cmd fill 4100 226 4100 4200 230 4150 minecraft:grass_block
+cmd fill 4100 226 4151 4200 230 4200 minecraft:grass_block
+cmd kill @e[type=!player]
+cmd setblock 4150 222 4120 minecraft:repeating_command_block{Command:"execute if entity @e[tag=tremor_devoured,type=!minecraft:player] run say devoured",auto:1b}
+cmd gamemode survival
+hud off
+
+cmd tremor growth @s set 4
+cmd tp @s 4150.5 231 4151.5 0 30
+cmd tremor spawn 4150 230 4168
+wait 40
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor hold on
+cmd summon minecraft:sheep 4145.5 231 4157.5 {NoAI:1b}
+cmd summon minecraft:cow 4155.5 231 4155.5 {NoAI:1b}
+cmd summon minecraft:sheep 4146.5 231 4152.5 {NoAI:1b}
+cmd summon minecraft:cow 4139.5 231 4154.5 {NoAI:1b}
+cmd summon minecraft:sheep 4161.5 231 4152.5 {NoAI:1b}
+cmd summon minecraft:cow 4150.5 231 4155.5 {NoAI:1b}
+hold forward 10
+hold back 10
+cmd tp @s 4150.5 231 4151.5 0 30
+cmd tremor goto 4150 230 4155
+waitfor 900 devoured
+wait 20
+cmd tick freeze
+fps 260
+screenshot bench-swallow
+bench swallow 200
+cmd tick unfreeze
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd kill @e[type=!player]
+cmd setblock 4150 222 4120 minecraft:air
+wait 80
+cmd tp @s 4150.5 231 4151.5 0 30
+wait 20
+cmd tick freeze
+screenshot bench-none
+bench none 200
+cmd tick unfreeze
+fps 120
+cmd tremor growth @s days
+cmd gamemode creative
+hud on
+quit

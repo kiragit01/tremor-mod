@@ -185,6 +185,9 @@ public final class HollowManager {
      * at most (a huge one's too, when it swallows into the hollow), or one with {@code hollow.heartsByMass} off; one
      * of three or four is copied wider ({@link tremor.hollow.level.HeartClock#radius}).
      */
+    /** A test's seed for the next event made ({@code /tremor hollow enter hearts <n> seed <seed>}); null: none. */
+    static Long testSeed;
+
     public static HollowEvent enter(ServerPlayer player, Origin origin, int mass) throws Refusal {
         State s = require(player.server);
         if (HollowDimension.is(player.level())) {
@@ -195,7 +198,7 @@ public final class HollowManager {
         }
         TremorConfig.Hollow config = TremorConfig.COMMON.hollow;
         if (s.data.activeCount() >= config.maxEvents.get()) {
-            throw new Refusal("Already " + s.data.activeCount() + " hollow events (hollow.maxEvents)");
+            throw new Refusal("Already " + s.data.activeCount() + " hollow events (hollow.maxHollows)");
         }
         BlockPos at = origin.blockPos();
         ServerLevel level = player.serverLevel();
@@ -217,8 +220,10 @@ public final class HollowManager {
         if (slot < 0) {
             throw new Refusal("No free slot in the hollow (inside the world border)");
         }
+        // Its start time seeds its layout (EventLevel, the vault): a bench's own seed lays the same hollow every run.
         HollowEvent event = new HollowEvent(player.getUUID(), player.getGameProfile().getName(), origin, slot, box,
-                dx.applyAsInt(slot), dz.applyAsInt(slot), level.getGameTime(), HollowEvent.Phase.COPYING);
+                dx.applyAsInt(slot), dz.applyAsInt(slot), testSeed != null ? testSeed : level.getGameTime(),
+                HollowEvent.Phase.COPYING);
         event.phaseStartTick = s.server.getTickCount();
         event.setHearts(hearts);
         s.data.add(event);

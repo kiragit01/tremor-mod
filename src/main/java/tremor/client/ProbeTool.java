@@ -309,12 +309,12 @@ public final class ProbeTool {
                 return "probe: report asked for";
             }
             case "runoff-on", "runoff-off" -> {
-                tremor.client.wasteland.BellyStainPaint.runOff = what.endsWith("on");
-                return "probe: the stain's run-off " + (what.endsWith("on") ? "on" : "off");
+                tremor.client.render.OilRide.runOff = what.endsWith("on");
+                return "probe: the oil's run-off " + (what.endsWith("on") ? "on" : "off");
             }
             case "ride-on", "ride-off" -> {
-                tremor.client.wasteland.BellyStainPaint.ride = what.endsWith("on");
-                return "probe: the stain rides the copies " + (what.endsWith("on") ? "on" : "off");
+                tremor.client.render.OilRide.ride = what.endsWith("on");
+                return "probe: the oil rides the copies " + (what.endsWith("on") ? "on" : "off");
             }
             case "reload" -> { // the game's resources reloaded, as F3+T or a change of resource packs does
                 mc.reloadResourcePacks();
@@ -327,6 +327,31 @@ public final class ProbeTool {
             case "blots-hide", "blots-show" -> { // the painted oil not drawn, to tell what else a frame shows
                 tremor.client.lair.LairBlots.hidden = what.endsWith("hide");
                 return "probe: the painted oil " + (what.endsWith("hide") ? "hidden" : "shown");
+            }
+            case "shaders-on", "shaders-off" -> { // what a switch of the pack mid-game leaves behind
+                return tremor.client.render.ShaderPack.enable(what.endsWith("on"));
+            }
+            case "copies-pack-ground", "copies-pack-creatures" -> { // the copies under a pack drawn as the ground was
+                return tremor.client.render.DeformationRenderer.copiesUnderPack(what.endsWith("creatures"));
+            }
+            case "states-count" -> { // the tremors' states this client receives, counted from now (the traffic)
+                return ClientTremor.countStates();
+            }
+            case "states" -> {
+                return ClientTremor.statesCounted();
+            }
+            case "strips-on", "strips-off", "strips-check-on", "strips-check-off", "strips-rescan", "strips-status",
+                 "strips-log-on", "strips-log-off" -> {
+                return tremor.client.render.DeformationRenderer.strips(what.substring("strips-".length()));
+            }
+            case "skin-memo-on", "skin-memo-off" -> { // the skin check by state, or block by block as before (measuring)
+                tremor.world.LevelVoxelView.skinMemo = what.endsWith("on");
+                return "probe: skin " + (tremor.world.LevelVoxelView.skinMemo ? "by state" : "block by block");
+            }
+            case "skin-check" -> {
+                BlockPos at = mc.player.blockPosition();
+                return "probe: skin check: " + new tremor.world.LevelVoxelView(mc.level).checkSkin(at, at.offset(37, -21, -53),
+                        at.offset(-301, 9, 117));
             }
             case "peaceful-on", "peaceful-off" -> { // the peaceful rule, off in autotests (TremorSwitch.keptOnPeaceful)
                 tremor.TremorSwitch.keptOnPeaceful = what.endsWith("off");
@@ -344,6 +369,15 @@ public final class ProbeTool {
                 if (what.equals("skip-press")) { // the Depth's first frame skipped as if its key were held through
                     return tremor.client.depth.SkipButton.press();
                 }
+                if (what.startsWith("maw-")) { // the Depth creature's maw at a size, none (0) or its own (own), for a bench
+                    String size = what.substring("maw-".length());
+                    tremor.core.depth.DepthFilm.maw = size.equals("own") ? -1 : Math.max(0, Math.min(3, Double.parseDouble(size)));
+                    if (tremor.core.depth.DepthFilm.maw > 0 && tremor.core.depth.DepthFilm.maw < 1) {
+                        tremor.core.depth.DepthFilm.maw = 1;
+                    }
+                    return "probe: the Depth's maw " + (size.equals("own") ? "its own" : "drawn " + tremor.core.depth.DepthFilm.maw
+                            + " times its old opening");
+                }
                 if (what.startsWith("skip-")) { // the skip button held still at a fill, for stills
                     return tremor.client.depth.SkipButton.dev(what.substring("skip-".length()));
                 }
@@ -351,6 +385,21 @@ public final class ProbeTool {
                     tremor.client.lair.LairVeins.edgeless = what.endsWith("off");
                     tremor.client.lair.WorldLairClient.layVeinsAgain();
                     return "probe: the web over the faces' edges " + (what.endsWith("off") ? "off" : "on");
+                }
+                if (what.startsWith("hints-")) { // the hints at the spot: all to learn again (films), or all learnt
+                    return tremor.client.hint.SpotHints.dev(what.substring("hints-".length()));
+                }
+                if (what.startsWith("nestgrab-")) { // a camera standing still a few blocks off for the film of the vine's grab
+                    return tremor.client.lair.NestHold.dev(what.substring("nestgrab-".length()));
+                }
+                if (what.startsWith("hollowcam-")) { // a still camera in the hollow for a film of its tentacles
+                    return tremor.client.hollow.parts.HollowWatch.dev(what.substring("hollowcam-".length()));
+                }
+                if (what.startsWith("strand-")) { // a film's look at a strand across the hollow's way
+                    return tremor.client.hollow.parts.TentacleLooks.dev(what.substring("strand-".length()));
+                }
+                if (what.startsWith("nest-")) { // the caves' main nests drawn or not
+                    return tremor.client.lair.LairNests.dev(what.substring("nest-".length()));
                 }
                 if (what.startsWith("vine-")) { // the web's rare stir, its variants (both by default)
                     return tremor.client.lair.VineStir.dev(what.substring("vine-".length()));

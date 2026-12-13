@@ -51,6 +51,19 @@ final class EventLooks {
     private static final double APART = 0.4;
     private static final PoseStack POSE = new PoseStack();
     private static final RandomSource RANDOM = RandomSource.create(42);
+    /** A block's cube as its model gives it, its faces by side (6: those facing no side). */
+    private record Faces(BakedModel model, List<BakedQuad>[] sides) {
+    }
+
+    /** Each block's cube, asked of its model once, not seven times a lump a frame (the cube is the same every time). */
+    private static final java.util.Map<BlockState, Faces> FACES = new java.util.HashMap<>();
+    /**
+     * The eye stands this far off the camera's point at the most (blocks): the view's bob shifts it (GameRenderer's
+     * bobView: half a tenth across, a tenth down at a walk's full bob). A face turned away from the camera's point by
+     * more is turned away from the eye too, and the game culls it ({@link #away}).
+     */
+    private static final float EYE_SHIFT = 0.12f;
+    private static final org.joml.Vector3f MIDDLE = new org.joml.Vector3f(), FACING = new org.joml.Vector3f();
     /** The turn that lays a lump's own up along each side's way out of its rock. */
     private static final Quaternionf[] ONTO = new Quaternionf[6];
     private static BlockState flesh, lit, dim, dark, hot;
@@ -67,6 +80,11 @@ final class EventLooks {
     }
 
     private EventLooks() {
+    }
+
+    /** Out of the world: the cubes asked of the models go. */
+    static void forget() {
+        FACES.clear();
     }
 
     /** What the lumps are drawn into from now on, whether this is the pass of what is lit from within, the sides' shade. */
@@ -106,6 +124,11 @@ final class EventLooks {
             }
             case HollowPart.EAR -> ear(level, part, now, cam);
             case HollowPart.PLATE -> trap(level, part, now, cam);
+            case HollowPart.TENTACLE -> {
+                if (!glow) { // nothing of it is lit from within
+                    quads += TentacleLooks.draw(out, shade, level, part, built, now, cam);
+                }
+            }
             default -> {
             }
         }
@@ -254,7 +277,7 @@ final class EventLooks {
             double r = (0.15 + 0.05 * random.nextDouble()) * scale * (1 + 1.6 * burst);
             double size = (0.17 + 0.08 * random.nextDouble()) * scale * grown * (1 + 0.06 * Math.sin(now / 23 + i * 2.3));
             float lean = (random.nextFloat() - 0.5f) * 0.9f, yaw = random.nextFloat() * 6.283f;
-            BlockState state = i < part.hits() || burst > 0 ? lit : i % 3 == 0 ? dark : i % 3 == 1 ? dim : flesh;
+            BlockState state = i < part.strokes() || burst > 0 ? lit : i % 3 == 0 ? dark : i % 3 == 1 ? dim : flesh;
             lump(state, px - cam.x, py - cam.y, pz - cam.z, side, r * Math.cos(angle), 0.4 * size, r * Math.sin(angle),
                     size, size, size, yaw, lean, light);
         }
@@ -617,7 +640,7 @@ final class EventLooks {
         if (!state.is(TremorBlocks.HEART_NODE.get())) {
             return;
         }
-        BakedModel model = Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
+        List<BakedQuad>[] faces = faces(state);
         POSE.pushPose();
         POSE.translate(at.getX() - cam.x, at.getY() - cam.y, at.getZ() - cam.z);
         PoseStack.Pose last = POSE.last();
@@ -626,9 +649,8 @@ final class EventLooks {
             if (level.getBlockState(next.setWithOffset(at, side)).isSolidRender(level, next)) {
                 continue;
             }
-            RANDOM.setSeed(42);
             float tone = shade[side.get3DDataValue()];
-            for (BakedQuad quad : model.getQuads(state, side, RANDOM, ModelData.EMPTY, null)) {
+            for (BakedQuad quad : faces[side.get3DDataValue()]) {
                 out.putBulkData(last, quad, tone, tone, tone, 1, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
                 quads++;
             }
@@ -657,18 +679,56 @@ final class EventLooks {
         POSE.mulPose(Axis.XP.rotation(tilt));
         POSE.scale((float) w, (float) h, (float) l);
         POSE.translate(-0.5, -0.5, -0.5);
-        BakedModel model = Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
+        List<BakedQuad>[] faces = faces(state);
         PoseStack.Pose last = POSE.last();
         for (int f = 0; f <= 6; f++) {
-            RANDOM.setSeed(42);
+            if (f < 6 && away(last, f)) {
+                continue;
+            }
             float tone = glow ? 1 : f == 6 ? 1 : 0.55f + 0.45f * shade[f];
-            for (BakedQuad quad : model.getQuads(state, f < 6 ? Direction.from3DDataValue(f) : null, RANDOM, ModelData.EMPTY,
-                    null)) { // any layer: a rock's own blocks too
+            for (BakedQuad quad : faces[f]) {
                 out.putBulkData(last, quad, tone, tone, tone, 1, glow ? LightTexture.FULL_BRIGHT : light, OverlayTexture.NO_OVERLAY);
                 quads++;
             }
         }
         POSE.popPose();
+    }
+
+    /**
+     * {@code state}'s cube as its model gives it, by side (6: the faces facing none), any layer (a rock's own blocks too);
+     * asked again of a new model (the resources reloaded: the old faces hold the old atlas's places).
+     */
+    static List<BakedQuad>[] faces(BlockState state) {
+        BakedModel model = Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
+        Faces faces = FACES.get(state);
+        if (faces == null || faces.model() != model) {
+            @SuppressWarnings("unchecked")
+            List<BakedQuad>[] sides = new List[7];
+            for (int f = 0; f <= 6; f++) {
+                RANDOM.setSeed(42); // a model of several turns of a block (the lair's veins) takes the same one each time
+                sides[f] = List.copyOf(model.getQuads(state, f < 6 ? Direction.from3DDataValue(f) : null, RANDOM,
+                        ModelData.EMPTY, null));
+            }
+            faces = new Faces(model, sides);
+            FACES.put(state, faces);
+        }
+        return faces.sides();
+    }
+
+    /**
+     * Whether side {@code f} of the unit cube posed by {@code last} (from the camera) is turned away from the eye
+     * wherever the view's bob puts it ({@link #EYE_SHIFT}): the game would cull it, so it is not handed on (about half
+     * of a cube's faces, the same pixels). Every face is while {@code DepthFilm.whole} (a check's: as before).
+     */
+    static boolean away(PoseStack.Pose last, int f) {
+        if (tremor.core.depth.DepthFilm.whole) {
+            return false;
+        }
+        Direction d = Direction.from3DDataValue(f);
+        last.pose().transformPosition(0.5f + 0.5f * d.getStepX(), 0.5f + 0.5f * d.getStepY(), 0.5f + 0.5f * d.getStepZ(),
+                MIDDLE);
+        last.normal().transform(d.getStepX(), d.getStepY(), d.getStepZ(), FACING);
+        return MIDDLE.dot(FACING) > EYE_SHIFT * FACING.length();
     }
 
     /** The place's light at a point, never under the parts' floor ({@link PartsRenderer#LIGHT_FLOOR}). */

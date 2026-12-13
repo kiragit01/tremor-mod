@@ -1,0 +1,84 @@
+# The careful kill of nestcup-kill.txt with a bare hand (the owner, 2026-12-13: «Удар рукой пусть убивает гнездо тоже,
+# то не логично»): sneaking in on the out-breaths of the nest of cave 1, up to its rim, the stroke down its open mouth
+# with nothing in hand: it dies at once (the log says "with a bare hand").
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nestcup-fist.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud off
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd clear @s
+view first
+log --- f_: the careful way with a bare hand (survival, own eyes)
+cmd tp @s 562.8 73 564.5 facing 558.5 73.2 564.5
+lookat 558.5 73.3 564.5
+wait 30
+cmd gamemode survival
+wait 30
+cmd tremor despawn all
+cmd kill @e[type=tremor:mini_tremor]
+cmd tremor worldlair nest 1 anger 0
+wait 60
+press sneak
+waitfor 300 worldlair: NEST 1 BREATHES OUT
+wait 3
+hold forward+sneak 22
+press sneak
+waitfor 300 worldlair: NEST 1 BREATHES OUT
+wait 3
+hold forward+sneak 22
+press sneak
+waitfor 300 worldlair: NEST 1 BREATHES OUT
+wait 3
+hold forward+sneak 22
+release
+wait 4
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+wait 8
+probe nestgrab-aim-heart
+wait 3
+screenshot f1_rim_bare_hand
+hold attack 2
+# The stroke lands within the held attack, before a waitfor would start: the log line says it ("with a bare hand: it
+# dies at once") and the overlay NEST DIES DOWN ITS MOUTH shows in the report (run 20261213-141842).
+wait 20
+screenshot f2_dead
+wait 40
+screenshot f3_after
+release
+quit

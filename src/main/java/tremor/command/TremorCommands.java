@@ -75,7 +75,8 @@ import java.util.function.Supplier;
  *   {@code ai toggle}; {@code ambush [stop]}: the nearest tremor lies in wait where it is (see
  *   {@link tremor.core.behavior.Ambush}), or no longer.</li>
  *   <li>{@code hollow <enter|leave|status>} and {@code restore}: the hollow, see {@link HollowCommands}.</li>
- *   <li>{@code awaken [player]} and {@code awaken stop}: the Awakening, see {@link AwakeningCommands}.</li>
+ *   <li>{@code awaken [player]}, {@code awaken stop [targets]} and {@code awaken swallow [targets]}: the Awakenings,
+ *   see {@link AwakeningCommands}.</li>
  *   <li>{@code hollow outcome <victory|edge|defeat>}: ends the level inside the hollow for the player, see
  *   {@link AwakeningCommands}.</li>
  *   <li>{@code crater [pos]}: digs a crater there without an event, see {@link AwakeningCommands}.</li>
@@ -136,6 +137,19 @@ public final class TremorCommands {
                                         .executes(ctx -> marks(ctx, net.minecraft.commands.arguments.EntityArgument
                                                 .getPlayer(ctx, "player"), com.mojang.brigadier.arguments
                                                 .IntegerArgumentType.getInteger(ctx, "count")))))))
+                .then(Commands.literal("growth")
+                        .executes(ctx -> growth(ctx, ctx.getSource().getPlayerOrException(), false, null))
+                        .then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
+                                .executes(ctx -> growth(ctx, net.minecraft.commands.arguments.EntityArgument
+                                        .getPlayer(ctx, "player"), false, null))
+                                .then(Commands.literal("days").executes(ctx -> growth(ctx, net.minecraft.commands
+                                        .arguments.EntityArgument.getPlayer(ctx, "player"), true, null)))
+                                .then(Commands.literal("set").then(Commands.argument("level",
+                                        com.mojang.brigadier.arguments.IntegerArgumentType.integer(0,
+                                                tremor.core.behavior.Growth.MAX))
+                                        .executes(ctx -> growth(ctx, net.minecraft.commands.arguments.EntityArgument
+                                                .getPlayer(ctx, "player"), true, com.mojang.brigadier.arguments
+                                                .IntegerArgumentType.getInteger(ctx, "level")))))))
                 .then(Commands.literal("listener")
                         .then(Commands.literal("spawn")
                                 .executes(ctx -> spawnListener(ctx, null))
@@ -176,6 +190,12 @@ public final class TremorCommands {
                 .then(route())
                 .then(probe())
                 .then(hold())
+                .then(trait())
+                .then(Commands.literal("procession").executes(ctx -> procession(ctx, Double.NaN, Double.NaN))
+                        .then(Commands.argument("x", DoubleArgumentType.doubleArg())
+                                .then(Commands.argument("z", DoubleArgumentType.doubleArg())
+                                        .executes(ctx -> procession(ctx, DoubleArgumentType.getDouble(ctx, "x"),
+                                                DoubleArgumentType.getDouble(ctx, "z"))))))
                 .then(difficulty())
                 .then(Commands.literal("voice")
                         .then(Commands.argument("db", DoubleArgumentType.doubleArg(-100, 0))
@@ -198,17 +218,19 @@ public final class TremorCommands {
                                 net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3()).executes(ctx -> ritual(
                                 ctx, net.minecraft.commands.arguments.coordinates.Vec3Argument.getVec3(ctx, "pos")))))
                         .then(Commands.literal("stop").executes(ctx -> {
-                            boolean stopped = tremor.entity.Ritual.stop(ctx.getSource().getLevel(),
+                            int stopped = tremor.entity.Ritual.stop(ctx.getSource().getLevel(),
                                     "stopped by a command");
-                            answer(ctx.getSource(), () -> Component.literal(stopped ? "The ritual is over"
-                                    : "No ritual here"));
-                            return stopped ? 1 : 0;
+                            answer(ctx.getSource(), () -> Component.literal(stopped == 0 ? "No ritual here"
+                                    : stopped == 1 ? "The ritual is over" : stopped + " rituals are over"));
+                            return stopped;
                         }))
                         .then(Commands.literal("mass").then(Commands.argument("mass",
                                 com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 64)).executes(ctx ->
                                 ritualMass(ctx, com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx,
                                         "mass"))))))
                 .then(tremor.entity.Police.command())
+                .then(tremor.entity.Packs.command())
+                .then(tremor.debug.Runners.command())
                 .then(tremor.entity.Sleuths.command())
                 .then(tremor.awakening.Carry.command())
                 .then(Commands.literal("mass")
@@ -363,7 +385,7 @@ public final class TremorCommands {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         if (!tremor.entity.Ritual.start(player, focus, shards)) {
             ctx.getSource().sendFailure(Component.literal(tremor.depth.TrialRules.busy(player)
-                    ? "The trial cannot take you now" : "A ritual runs here already"));
+                    ? "The trial cannot take you now" : "Your ritual runs already"));
             return 0;
         }
         answer(ctx.getSource(), () -> Component.literal("The ground falls still"));
@@ -374,7 +396,7 @@ public final class TremorCommands {
     private static int frenzy(CommandContext<CommandSourceStack> ctx, int shards) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         if (!tremor.entity.Frenzy.begin(player.serverLevel(), player, shards)) {
-            ctx.getSource().sendFailure(Component.literal("No frenzy: one runs here already, or no tremor can come"));
+            ctx.getSource().sendFailure(Component.literal("No frenzy: yours runs already, or no tremor can come"));
             return 0;
         }
         answer(ctx.getSource(), () -> Component.literal("A frenzy over " + shards + " shard(s)"));
@@ -552,6 +574,38 @@ public final class TremorCommands {
     }
 
     /** {@code /tremor hold [on|off]}: the look of the nearest tremor (its anger) stays as it is, or not. */
+    /**
+     * {@code /tremor procession [<x> <z>]}: a procession near the player now, rising at {@code x z} if given (tests and
+     * films), else where it would at dusk.
+     */
+    private static int procession(CommandContext<CommandSourceStack> ctx, double x, double z)
+            throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        String what = tremor.entity.Processions.start(player.serverLevel(), player, x, z);
+        if (what == null) {
+            ctx.getSource().sendFailure(Component.literal("No procession fits here: it wants the open sky over you, a "
+                    + "living lair 40 to 160 blocks off and open ground 64 to 96 blocks off"));
+            return 0;
+        }
+        answer(ctx.getSource(), () -> Component.literal("Now " + what));
+        return 1;
+    }
+
+    /** {@code /tremor trait <none|mimic|patient>}: for tests, the tremor has that trait until it is unloaded. */
+    private static LiteralArgumentBuilder<CommandSourceStack> trait() {
+        LiteralArgumentBuilder<CommandSourceStack> node = Commands.literal("trait");
+        for (tremor.core.behavior.Trait trait : tremor.core.behavior.Trait.values()) {
+            node.then(Commands.literal(trait.name().toLowerCase(Locale.ROOT)).executes(ctx -> {
+                TremorRuntime runtime = requireRuntime(ctx.getSource());
+                runtime.entity().setTrait(trait);
+                answer(ctx.getSource(), () -> Component.literal("Tremor #" + runtime.entity().instance() + ": trait "
+                        + trait.name().toLowerCase(Locale.ROOT) + " (until it is unloaded)"));
+                return 1;
+            }));
+        }
+        return node;
+    }
+
     private static LiteralArgumentBuilder<CommandSourceStack> hold() {
         return Commands.literal("hold")
                 .executes(ctx -> hold(ctx, null))
@@ -735,6 +789,28 @@ public final class TremorCommands {
         return count;
     }
 
+    /**
+     * {@code /tremor growth [player] [set <level>|days]}: the growth level of a player ({@link tremor.core.behavior
+     * .Growth}): by the days they played, or set for a test until the server stops ({@code days} goes back to the
+     * days).
+     */
+    private static int growth(CommandContext<CommandSourceStack> ctx, ServerPlayer player, boolean change,
+                              Integer level) {
+        if (change) {
+            tremor.entity.GrowthLevels.set(player, level);
+        }
+        long played = tremor.entity.GrowthLevels.played(player);
+        Integer set = tremor.entity.GrowthLevels.set(player);
+        int now = tremor.entity.GrowthLevels.of(player);
+        String why = !tremor.entity.GrowthLevels.on() ? "growth is off (growth.enabled)"
+                : set != null ? "set by a command" + (set != now ? " to " + set + ", held at " + now
+                + " on the calm difficulty" : "")
+                : String.format(Locale.ROOT, "by %.1f played days", played / (double) tremor.core.behavior.Growth.DAY_TICKS);
+        answer(ctx.getSource(), () -> Component.literal(String.format(Locale.ROOT, "%s: growth level %d (%s)",
+                player.getGameProfile().getName(), now, why)));
+        return now;
+    }
+
     /** {@code /tremor listener clear}: removes every listener of the dimension. */
     private static int clearListeners(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack source = ctx.getSource();
@@ -901,7 +977,15 @@ public final class TremorCommands {
                 runtime.isPaused() ? " (paused: its chunk is not loaded)" : ""));
         text.append(String.format(Locale.ROOT, "\nAnger %.1f of %.0f; last heard: %s", entity.anger(),
                 TremorEntity.MAX_ANGER, heard(entity.lastHeard(), source.getLevel().getGameTime())));
+        text.append(String.format(Locale.ROOT, "\nGrowth level %d, reach %.2f blocks, dives %d blocks deep",
+                runtime.growth(), runtime.reach(), runtime.graph().maxDiveDepth()));
         text.append("\nBehaviour: ").append(runtime.behavior()).append(entity.aiEnabled() ? "" : " (ai off)");
+        text.append("\nTrait: ").append(switch (entity.trait()) {
+            case NONE -> "none";
+            case MIMIC -> "the mimic: plays back sounds it heard, from under the ground (keeps "
+                    + tremor.entity.Mimic.kept(entity) + ")";
+            case PATIENT -> "the patient one: having lost the player, waits under the last sound";
+        });
         if (entity.natural()) {
             DespawnClock clock = entity.despawnClock();
             text.append(String.format(Locale.ROOT, "\nNatural%s%s; no player near for %.0f of %.0f s, nothing "

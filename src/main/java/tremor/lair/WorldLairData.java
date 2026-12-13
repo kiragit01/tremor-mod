@@ -56,6 +56,30 @@ public final class WorldLairData extends SavedData {
         final it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet scraped = new it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet();
         /** How many raids on it failed, nobody left at its heart, since its heart was last taken: it grows stronger. */
         int failed;
+        /**
+         * When each of its main nests was killed, by their cave ({@code MainNests}; game time, Long.MIN_VALUE: alive;
+         * null: none ever was): a killed nest grows back {@link tremor.core.lair.NestHeart#REGROWS} after it died, by the
+         * world's time, through the lair's raids and its closing, its being let go and a restart.
+         */
+        long[] nestDied;
+
+        /** When the main nest of {@code cave} was killed (Long.MIN_VALUE: it lives). */
+        long nestDied(int cave) {
+            return nestDied == null || cave < 0 || cave >= nestDied.length ? Long.MIN_VALUE : nestDied[cave];
+        }
+
+        /** The main nest of {@code cave} killed at {@code when} (Long.MIN_VALUE: alive again). */
+        void nestDied(int cave, long when) {
+            if (nestDied == null || cave >= nestDied.length) {
+                long[] more = new long[Math.max(cave + 1, nestDied == null ? 0 : nestDied.length)];
+                java.util.Arrays.fill(more, Long.MIN_VALUE);
+                if (nestDied != null) {
+                    System.arraycopy(nestDied, 0, more, 0, nestDied.length);
+                }
+                nestDied = more;
+            }
+            nestDied[cave] = when;
+        }
         /** The fingers of its grip broken away, a bit each by their place in {@code Grip.fingers}: its stone claws. */
         int gone;
         /** Of those, the stone claws that have crumbled away in it spent (struck, or the floor dug from under them). */
@@ -153,6 +177,9 @@ public final class WorldLairData extends SavedData {
             t.putLong("since", l.since);
             t.putInt("gone", l.gone);
             t.putInt("crumbled", l.crumbled);
+            if (l.nestDied != null && java.util.Arrays.stream(l.nestDied).anyMatch(d -> d != Long.MIN_VALUE)) {
+                t.putLongArray("nestDied", l.nestDied);
+            }
             t.putBoolean("gripRead", l.gripRead);
             if (l.outline != null) {
                 t.putIntArray("outline", l.outline);
@@ -210,6 +237,7 @@ public final class WorldLairData extends SavedData {
             l.since = t.getLong("since");
             l.gone = t.getInt("gone");
             l.crumbled = t.getInt("crumbled");
+            l.nestDied = t.contains("nestDied") ? t.getLongArray("nestDied") : null;
             l.gripRead = t.getBoolean("gripRead");
             int[] outline = t.getIntArray("outline");
             l.outline = outline.length == WorldLairs.OUTLINE ? outline : null;

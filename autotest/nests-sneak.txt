@@ -1,0 +1,251 @@
+# Point 1 of briefs/nestfollow.md (the owner, 2026-12-05, on «a calm nest does not hear a sneaking player beyond a
+# couple of blocks, an angry one hears as now; then nobody runs past, but one can go quietly round the edge»: «делай
+# так»). The nest of cave 1 of the lair of nestdrag-film.txt (558 73 564). Round the edge: from the cave's south-west
+# along its west side to its north-west (558 568 -> 556.5 566 -> 555.5 564..562), 2.2 blocks from the nest's middle at
+# the closest (by the middle of the block underfoot, where the hearing puts a step), clear of the sleepers' knots (one
+# stood on wakes its sleeper, sneaking or not). Passes: calm, sneaking round the edge (o_, a still camera in the cave's
+# south-west: another player's eyes); calm, sneaking sideways along the west side looking at the nest (e_, the
+# player's own eyes); calm, sneaking past it 1.4 blocks off (heard within 2); calm, sprint-jumping and sprinting in
+# along the lair's way, which passes it 1.5 blocks off, three times each (j_: the second sprint-jump, a camera beside
+# the way; d_: the first sprint, the player's own eyes, held on till the strand has them), after a run out while it is
+# deaf, as in nests-anger.txt; calm, walking and sprinting round the edge, twice each; angry, sneaking round the edge
+# (g_, own eyes: heard within 7). Its strand "takes" the player in the log. Small ones are cleared after each pass
+# (resistance: no harm; saturation: sprinting).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nests-sneak.txt -Ptremor_autotest_timeout=1700
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud off
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd effect give @s minecraft:saturation infinite 0 true
+view first
+cmd tremor worldlair go nest 1 12
+wait 40
+log --- pass A: calm, sneaking round the edge (closest 2.2 blocks), from a still camera in the cave's south-west
+cmd tremor worldlair nest 1 anger 0
+cmd tp @s 558.0 73 568.5 facing 555.5 73.5 566.5
+press sneak
+wait 70
+cmd kill @e[type=tremor:mini_tremor]
+probe nestgrab-cam-at-554.5,75.6,569.5
+every 2 o_
+lookat path 556.5,567.5 556.5,566.0 556.0,565.3 555.5,564.5 555.5,563.0 555.5,562.2
+press forward+sneak
+wait 200
+lookat lair off
+release
+press sneak
+wait 30
+every 0 o_
+probe nestgrab-cam-off
+release
+cmd kill @e[type=tremor:mini_tremor]
+log --- pass A2: calm, sneaking sideways along its west side, looking at the nest (the player's own eyes)
+cmd tremor worldlair nest 1 anger 0
+cmd tp @s 555.5 73 565.6 facing 558.5 74.0 564.5
+press sneak
+wait 70
+every 2 e_
+press left+sneak
+wait 150
+release
+press sneak
+wait 20
+every 0 e_
+release
+cmd kill @e[type=tremor:mini_tremor]
+log --- pass B: calm, sneaking past it 1.4 blocks off
+cmd tremor worldlair nest 1 anger 0
+cmd tp @s 561.5 73 562.5 facing 559.5 73.5 565.5
+press sneak
+wait 70
+lookat path 560.5,563.5 559.5,565.6 559.5,567.5 559.5,568.6
+press forward+sneak
+wait 200
+lookat lair off
+release
+press sneak
+wait 60
+release
+cmd kill @e[type=tremor:mini_tremor]
+log --- pass C1: calm, sprint-jumping in along the way past it
+cmd tremor worldlair nest 1 anger 0
+cmd tremor worldlair nest 1 deaf 100
+cmd tremor worldlair go nest 1 12
+lookat lair out
+hold forward+sprint 50
+lookat lair off
+wait 22
+lookat lair in
+hold forward+sprint+jump 90
+lookat lair off
+wait 40
+cmd kill @e[type=tremor:mini_tremor]
+log --- pass C2: calm, sprint-jumping in along the way past it, from a camera beside the way
+cmd tremor worldlair nest 1 anger 0
+cmd tremor worldlair nest 1 deaf 100
+cmd tremor worldlair go nest 1 12
+lookat lair out
+hold forward+sprint 50
+lookat lair off
+wait 22
+cmd kill @e[type=tremor:mini_tremor]
+probe nestgrab-cam-other
+every 2 j_
+lookat lair in
+hold forward+sprint+jump 90
+lookat lair off
+wait 50
+every 0 j_
+probe nestgrab-cam-off
+cmd kill @e[type=tremor:mini_tremor]
+log --- pass C3: calm, sprint-jumping in along the way past it
+cmd tremor worldlair nest 1 anger 0
+cmd tremor worldlair nest 1 deaf 100
+cmd tremor worldlair go nest 1 12
+lookat lair out
+hold forward+sprint 50
+lookat lair off
+wait 22
+lookat lair in
+hold forward+sprint+jump 90
+lookat lair off
+wait 40
+cmd kill @e[type=tremor:mini_tremor]
+log --- pass D1: calm, sprinting in along the way past it, held on till the strand has the player (own eyes)
+cmd tremor worldlair nest 1 anger 0
+cmd tremor worldlair nest 1 deaf 100
+cmd tremor worldlair go nest 1 12
+lookat lair out
+hold forward+sprint 50
+lookat lair off
+wait 22
+cmd kill @e[type=tremor:mini_tremor]
+every 2 d_
+lookat lair in
+hold forward+sprint 90
+lookat lair off
+wait 220
+every 0 d_
+cmd kill @e[type=tremor:mini_tremor]
+log --- pass D2: calm, sprinting in along the way past it
+cmd tremor worldlair nest 1 anger 0
+cmd tremor worldlair nest 1 deaf 100
+cmd tremor worldlair go nest 1 12
+lookat lair out
+hold forward+sprint 50
+lookat lair off
+wait 22
+lookat lair in
+hold forward+sprint 90
+lookat lair off
+wait 40
+cmd kill @e[type=tremor:mini_tremor]
+log --- pass D3: calm, sprinting in along the way past it
+cmd tremor worldlair nest 1 anger 0
+cmd tremor worldlair nest 1 deaf 100
+cmd tremor worldlair go nest 1 12
+lookat lair out
+hold forward+sprint 50
+lookat lair off
+wait 22
+lookat lair in
+hold forward+sprint 90
+lookat lair off
+wait 40
+cmd kill @e[type=tremor:mini_tremor]
+log --- pass E1: calm, walking round the edge
+cmd tremor worldlair nest 1 anger 0
+cmd tp @s 558.0 73 568.5 facing 555.5 73.5 566.5
+wait 70
+lookat path 556.5,567.5 556.5,566.0 556.0,565.3 555.5,564.5 555.5,563.0 555.5,562.2
+press forward
+wait 80
+lookat lair off
+release
+wait 50
+cmd kill @e[type=tremor:mini_tremor]
+log --- pass E2: calm, walking round the edge
+cmd tremor worldlair nest 1 anger 0
+cmd tp @s 558.0 73 568.5 facing 555.5 73.5 566.5
+wait 70
+lookat path 556.5,567.5 556.5,566.0 556.0,565.3 555.5,564.5 555.5,563.0 555.5,562.2
+press forward
+wait 80
+lookat lair off
+release
+wait 50
+cmd kill @e[type=tremor:mini_tremor]
+log --- pass F1: calm, sprinting round the edge
+cmd tremor worldlair nest 1 anger 0
+cmd tp @s 558.0 73 568.5 facing 555.5 73.5 566.5
+wait 70
+lookat path 556.5,567.5 556.5,566.0 556.0,565.3 555.5,564.5 555.5,563.0 555.5,562.2
+press forward+sprint
+wait 60
+lookat lair off
+release
+wait 50
+cmd kill @e[type=tremor:mini_tremor]
+log --- pass F2: calm, sprinting round the edge
+cmd tremor worldlair nest 1 anger 0
+cmd tp @s 558.0 73 568.5 facing 555.5 73.5 566.5
+wait 70
+lookat path 556.5,567.5 556.5,566.0 556.0,565.3 555.5,564.5 555.5,563.0 555.5,562.2
+press forward+sprint
+wait 60
+lookat lair off
+release
+wait 50
+cmd kill @e[type=tremor:mini_tremor]
+log --- pass G: angry, sneaking round the edge
+cmd tremor worldlair nest 1 anger 100
+cmd tp @s 558.0 73 568.5 facing 555.5 73.5 566.5
+press sneak
+wait 62
+every 2 g_
+lookat path 556.5,567.5 556.5,566.0 556.0,565.3 555.5,564.5 555.5,563.0 555.5,562.2
+press forward+sneak
+wait 200
+lookat lair off
+release
+wait 40
+every 0 g_
+cmd kill @e[type=tremor:mini_tremor]
+cmd tremor worldlair nest 1 anger 0
+wait 20
+quit

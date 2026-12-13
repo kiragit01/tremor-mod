@@ -1,0 +1,149 @@
+# Point 3 of briefs/nesttulip.md, Alice (tools/mp-test.sh mp-heart-alice.txt mp-heart-bob.txt): the main nest of cave 1
+# of the lair of nestdrag-film.txt. A stone at her feet east of it (564 74 564): a strand takes her, drags her to the
+# tulip and hangs her outside its open cup. Her own eyes (a_, every tick at /tick rate 4): Bob (creative, so no strand
+# takes him as he jumps) strikes the heart in the cup with an iron sword, the swing back each time, then once critical
+# (jumping): its wounds show as the game's cracks; she strikes it once herself, hung. Then she cuts herself free (shears),
+# the tulip shuts and the heart heals while she is away up on the grass; a minute on, back by it (the nest left deaf for
+# 3 s after her teleport), a stone at her feet again: hung again, the heart whole (h_).
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud off
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+hud off
+cmd give @s minecraft:shears
+cmd tp @s 564.5 74 564.5 facing 558.5 74.5 564.5
+view first
+wait 40
+cmd tremor despawn all
+cmd say MARK alice-ready
+waitfor 3000 MARK bob-ready
+log --- a stone at her feet: taken and hung outside the cup
+cmd tremor despawn all
+cmd tick rate 4
+every 1 a_
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 400 worldlair: NEST HOLD
+probe nestgrab-body-0,-90,300
+cmd kill @e[type=item]
+waitfor 600 worldlair: NEST HUNG
+probe nestgrab-aim-heart
+wait 30
+cmd say MARK alice-hung
+waitfor 1600 MARK bob-struck
+log --- she strikes the heart once, hung
+probe nestgrab-aim-heart
+wait 8
+hold attack 1
+wait 30
+every 0 a_
+screenshot a_struck
+cmd tick rate 20
+log --- she cuts herself free (twice round her three tentacles: one crossing another may take a stroke); the tulip shuts and its heart heals
+probe nestgrab-aim-0
+wait 8
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+probe nestgrab-aim-1
+wait 8
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+probe nestgrab-aim-2
+wait 8
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+probe nestgrab-aim-0
+wait 8
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+probe nestgrab-aim-1
+wait 8
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+probe nestgrab-aim-2
+wait 8
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+wait 80
+log --- away out of the lair while the heart heals (nothing there hears her), then back by the tulip
+cmd tremor despawn all
+cmd tp @s 600.5 101 640.5
+wait 1300
+cmd tp @s 564.5 74 564.5 facing 558.5 74.5 564.5
+cmd tremor despawn all
+cmd tremor worldlair nest 1 anger 0
+wait 80
+log --- a minute on: taken again, the heart whole
+cmd tremor despawn all
+cmd tick rate 4
+every 1 h_
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 400 worldlair: NEST HOLD
+cmd kill @e[type=item]
+waitfor 600 worldlair: NEST HUNG
+probe nestgrab-aim-heart
+wait 50
+every 0 h_
+screenshot h_whole
+cmd tick rate 20
+cmd say MARK alice-done
+wait 100
+quit

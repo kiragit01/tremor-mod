@@ -1,0 +1,283 @@
+# The 2.5.0 review, lair (briefs/review25.md): a world holding a hundred home lairs at once (lair.lairsAtOnce is 100 now;
+# it was 3), each at its last stage (lair.stages 1: grown at once, its crater dug, its oil laid; no tremors of its own),
+# 32 blocks apart in a 10 x 10 grid on ground made flat high over the world (x and z 3005 to 3293). Then: from the
+# field's edge, looking over it (the frame and the server with every lair loaded); 1500 blocks off with nothing of them
+# loaded (the server's idle cost of the hundred; `worldlair cost` gives the home lairs' own part of the tick); the heap
+# after the walk (what the client keeps of lairs far off). Run alone (mc-client.sh exclusive), on a world made anew:
+#   bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=r25-lair-many.txt -Ptremor_autotest_timeout=1500
+#     -Ptremor_autotest_frames=true -Ptremor_autotest_world=r25m -Ptremor_autotest_fresh=true
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamemode spectator
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor worldlair clear
+cmd tremor lair clear
+cmd kill @e[type=!player]
+config marks.enabled false
+config spawn.baseChance 0
+config ambush.enabled false
+config worldLair.enabled false
+config lair.stages 1
+config lair.tremors 0
+config lair.bigMass 0
+config client:render.quality HIGH
+render 12
+hud off
+fps 260
+log --- the field
+cmd tp @s 3150.5 260 3150.5 0 60
+cmd forceload add 2960 2960 3119 3343
+cmd forceload add 3120 2960 3279 3343
+cmd forceload add 3280 2960 3343 3343
+wait 100
+waitchunks
+cmd fill 2990 188 2990 3310 199 3310 minecraft:stone
+cmd fill 2990 200 2990 3310 200 3310 minecraft:grass_block
+cmd fill 2990 201 2990 3310 240 3310 minecraft:air
+cmd kill @e[type=!player]
+wait 40
+log --- a hundred lairs
+cmd execute positioned 3005.5 201 3005.5 run tremor lair make 1000
+cmd execute positioned 3005.5 201 3005.5 run tremor lair grow
+cmd execute positioned 3005.5 201 3037.5 run tremor lair make 1001
+cmd execute positioned 3005.5 201 3037.5 run tremor lair grow
+cmd execute positioned 3005.5 201 3069.5 run tremor lair make 1002
+cmd execute positioned 3005.5 201 3069.5 run tremor lair grow
+cmd execute positioned 3005.5 201 3101.5 run tremor lair make 1003
+cmd execute positioned 3005.5 201 3101.5 run tremor lair grow
+cmd execute positioned 3005.5 201 3133.5 run tremor lair make 1004
+cmd execute positioned 3005.5 201 3133.5 run tremor lair grow
+cmd execute positioned 3005.5 201 3165.5 run tremor lair make 1005
+cmd execute positioned 3005.5 201 3165.5 run tremor lair grow
+cmd execute positioned 3005.5 201 3197.5 run tremor lair make 1006
+cmd execute positioned 3005.5 201 3197.5 run tremor lair grow
+cmd execute positioned 3005.5 201 3229.5 run tremor lair make 1007
+cmd execute positioned 3005.5 201 3229.5 run tremor lair grow
+cmd execute positioned 3005.5 201 3261.5 run tremor lair make 1008
+cmd execute positioned 3005.5 201 3261.5 run tremor lair grow
+cmd execute positioned 3005.5 201 3293.5 run tremor lair make 1009
+cmd execute positioned 3005.5 201 3293.5 run tremor lair grow
+wait 100
+cmd execute positioned 3037.5 201 3005.5 run tremor lair make 1010
+cmd execute positioned 3037.5 201 3005.5 run tremor lair grow
+cmd execute positioned 3037.5 201 3037.5 run tremor lair make 1011
+cmd execute positioned 3037.5 201 3037.5 run tremor lair grow
+cmd execute positioned 3037.5 201 3069.5 run tremor lair make 1012
+cmd execute positioned 3037.5 201 3069.5 run tremor lair grow
+cmd execute positioned 3037.5 201 3101.5 run tremor lair make 1013
+cmd execute positioned 3037.5 201 3101.5 run tremor lair grow
+cmd execute positioned 3037.5 201 3133.5 run tremor lair make 1014
+cmd execute positioned 3037.5 201 3133.5 run tremor lair grow
+cmd execute positioned 3037.5 201 3165.5 run tremor lair make 1015
+cmd execute positioned 3037.5 201 3165.5 run tremor lair grow
+cmd execute positioned 3037.5 201 3197.5 run tremor lair make 1016
+cmd execute positioned 3037.5 201 3197.5 run tremor lair grow
+cmd execute positioned 3037.5 201 3229.5 run tremor lair make 1017
+cmd execute positioned 3037.5 201 3229.5 run tremor lair grow
+cmd execute positioned 3037.5 201 3261.5 run tremor lair make 1018
+cmd execute positioned 3037.5 201 3261.5 run tremor lair grow
+cmd execute positioned 3037.5 201 3293.5 run tremor lair make 1019
+cmd execute positioned 3037.5 201 3293.5 run tremor lair grow
+wait 100
+cmd execute positioned 3069.5 201 3005.5 run tremor lair make 1020
+cmd execute positioned 3069.5 201 3005.5 run tremor lair grow
+cmd execute positioned 3069.5 201 3037.5 run tremor lair make 1021
+cmd execute positioned 3069.5 201 3037.5 run tremor lair grow
+cmd execute positioned 3069.5 201 3069.5 run tremor lair make 1022
+cmd execute positioned 3069.5 201 3069.5 run tremor lair grow
+cmd execute positioned 3069.5 201 3101.5 run tremor lair make 1023
+cmd execute positioned 3069.5 201 3101.5 run tremor lair grow
+cmd execute positioned 3069.5 201 3133.5 run tremor lair make 1024
+cmd execute positioned 3069.5 201 3133.5 run tremor lair grow
+cmd execute positioned 3069.5 201 3165.5 run tremor lair make 1025
+cmd execute positioned 3069.5 201 3165.5 run tremor lair grow
+cmd execute positioned 3069.5 201 3197.5 run tremor lair make 1026
+cmd execute positioned 3069.5 201 3197.5 run tremor lair grow
+cmd execute positioned 3069.5 201 3229.5 run tremor lair make 1027
+cmd execute positioned 3069.5 201 3229.5 run tremor lair grow
+cmd execute positioned 3069.5 201 3261.5 run tremor lair make 1028
+cmd execute positioned 3069.5 201 3261.5 run tremor lair grow
+cmd execute positioned 3069.5 201 3293.5 run tremor lair make 1029
+cmd execute positioned 3069.5 201 3293.5 run tremor lair grow
+wait 100
+cmd execute positioned 3101.5 201 3005.5 run tremor lair make 1030
+cmd execute positioned 3101.5 201 3005.5 run tremor lair grow
+cmd execute positioned 3101.5 201 3037.5 run tremor lair make 1031
+cmd execute positioned 3101.5 201 3037.5 run tremor lair grow
+cmd execute positioned 3101.5 201 3069.5 run tremor lair make 1032
+cmd execute positioned 3101.5 201 3069.5 run tremor lair grow
+cmd execute positioned 3101.5 201 3101.5 run tremor lair make 1033
+cmd execute positioned 3101.5 201 3101.5 run tremor lair grow
+cmd execute positioned 3101.5 201 3133.5 run tremor lair make 1034
+cmd execute positioned 3101.5 201 3133.5 run tremor lair grow
+cmd execute positioned 3101.5 201 3165.5 run tremor lair make 1035
+cmd execute positioned 3101.5 201 3165.5 run tremor lair grow
+cmd execute positioned 3101.5 201 3197.5 run tremor lair make 1036
+cmd execute positioned 3101.5 201 3197.5 run tremor lair grow
+cmd execute positioned 3101.5 201 3229.5 run tremor lair make 1037
+cmd execute positioned 3101.5 201 3229.5 run tremor lair grow
+cmd execute positioned 3101.5 201 3261.5 run tremor lair make 1038
+cmd execute positioned 3101.5 201 3261.5 run tremor lair grow
+cmd execute positioned 3101.5 201 3293.5 run tremor lair make 1039
+cmd execute positioned 3101.5 201 3293.5 run tremor lair grow
+wait 100
+cmd execute positioned 3133.5 201 3005.5 run tremor lair make 1040
+cmd execute positioned 3133.5 201 3005.5 run tremor lair grow
+cmd execute positioned 3133.5 201 3037.5 run tremor lair make 1041
+cmd execute positioned 3133.5 201 3037.5 run tremor lair grow
+cmd execute positioned 3133.5 201 3069.5 run tremor lair make 1042
+cmd execute positioned 3133.5 201 3069.5 run tremor lair grow
+cmd execute positioned 3133.5 201 3101.5 run tremor lair make 1043
+cmd execute positioned 3133.5 201 3101.5 run tremor lair grow
+cmd execute positioned 3133.5 201 3133.5 run tremor lair make 1044
+cmd execute positioned 3133.5 201 3133.5 run tremor lair grow
+cmd execute positioned 3133.5 201 3165.5 run tremor lair make 1045
+cmd execute positioned 3133.5 201 3165.5 run tremor lair grow
+cmd execute positioned 3133.5 201 3197.5 run tremor lair make 1046
+cmd execute positioned 3133.5 201 3197.5 run tremor lair grow
+cmd execute positioned 3133.5 201 3229.5 run tremor lair make 1047
+cmd execute positioned 3133.5 201 3229.5 run tremor lair grow
+cmd execute positioned 3133.5 201 3261.5 run tremor lair make 1048
+cmd execute positioned 3133.5 201 3261.5 run tremor lair grow
+cmd execute positioned 3133.5 201 3293.5 run tremor lair make 1049
+cmd execute positioned 3133.5 201 3293.5 run tremor lair grow
+wait 100
+cmd execute positioned 3165.5 201 3005.5 run tremor lair make 1050
+cmd execute positioned 3165.5 201 3005.5 run tremor lair grow
+cmd execute positioned 3165.5 201 3037.5 run tremor lair make 1051
+cmd execute positioned 3165.5 201 3037.5 run tremor lair grow
+cmd execute positioned 3165.5 201 3069.5 run tremor lair make 1052
+cmd execute positioned 3165.5 201 3069.5 run tremor lair grow
+cmd execute positioned 3165.5 201 3101.5 run tremor lair make 1053
+cmd execute positioned 3165.5 201 3101.5 run tremor lair grow
+cmd execute positioned 3165.5 201 3133.5 run tremor lair make 1054
+cmd execute positioned 3165.5 201 3133.5 run tremor lair grow
+cmd execute positioned 3165.5 201 3165.5 run tremor lair make 1055
+cmd execute positioned 3165.5 201 3165.5 run tremor lair grow
+cmd execute positioned 3165.5 201 3197.5 run tremor lair make 1056
+cmd execute positioned 3165.5 201 3197.5 run tremor lair grow
+cmd execute positioned 3165.5 201 3229.5 run tremor lair make 1057
+cmd execute positioned 3165.5 201 3229.5 run tremor lair grow
+cmd execute positioned 3165.5 201 3261.5 run tremor lair make 1058
+cmd execute positioned 3165.5 201 3261.5 run tremor lair grow
+cmd execute positioned 3165.5 201 3293.5 run tremor lair make 1059
+cmd execute positioned 3165.5 201 3293.5 run tremor lair grow
+wait 100
+cmd execute positioned 3197.5 201 3005.5 run tremor lair make 1060
+cmd execute positioned 3197.5 201 3005.5 run tremor lair grow
+cmd execute positioned 3197.5 201 3037.5 run tremor lair make 1061
+cmd execute positioned 3197.5 201 3037.5 run tremor lair grow
+cmd execute positioned 3197.5 201 3069.5 run tremor lair make 1062
+cmd execute positioned 3197.5 201 3069.5 run tremor lair grow
+cmd execute positioned 3197.5 201 3101.5 run tremor lair make 1063
+cmd execute positioned 3197.5 201 3101.5 run tremor lair grow
+cmd execute positioned 3197.5 201 3133.5 run tremor lair make 1064
+cmd execute positioned 3197.5 201 3133.5 run tremor lair grow
+cmd execute positioned 3197.5 201 3165.5 run tremor lair make 1065
+cmd execute positioned 3197.5 201 3165.5 run tremor lair grow
+cmd execute positioned 3197.5 201 3197.5 run tremor lair make 1066
+cmd execute positioned 3197.5 201 3197.5 run tremor lair grow
+cmd execute positioned 3197.5 201 3229.5 run tremor lair make 1067
+cmd execute positioned 3197.5 201 3229.5 run tremor lair grow
+cmd execute positioned 3197.5 201 3261.5 run tremor lair make 1068
+cmd execute positioned 3197.5 201 3261.5 run tremor lair grow
+cmd execute positioned 3197.5 201 3293.5 run tremor lair make 1069
+cmd execute positioned 3197.5 201 3293.5 run tremor lair grow
+wait 100
+cmd execute positioned 3229.5 201 3005.5 run tremor lair make 1070
+cmd execute positioned 3229.5 201 3005.5 run tremor lair grow
+cmd execute positioned 3229.5 201 3037.5 run tremor lair make 1071
+cmd execute positioned 3229.5 201 3037.5 run tremor lair grow
+cmd execute positioned 3229.5 201 3069.5 run tremor lair make 1072
+cmd execute positioned 3229.5 201 3069.5 run tremor lair grow
+cmd execute positioned 3229.5 201 3101.5 run tremor lair make 1073
+cmd execute positioned 3229.5 201 3101.5 run tremor lair grow
+cmd execute positioned 3229.5 201 3133.5 run tremor lair make 1074
+cmd execute positioned 3229.5 201 3133.5 run tremor lair grow
+cmd execute positioned 3229.5 201 3165.5 run tremor lair make 1075
+cmd execute positioned 3229.5 201 3165.5 run tremor lair grow
+cmd execute positioned 3229.5 201 3197.5 run tremor lair make 1076
+cmd execute positioned 3229.5 201 3197.5 run tremor lair grow
+cmd execute positioned 3229.5 201 3229.5 run tremor lair make 1077
+cmd execute positioned 3229.5 201 3229.5 run tremor lair grow
+cmd execute positioned 3229.5 201 3261.5 run tremor lair make 1078
+cmd execute positioned 3229.5 201 3261.5 run tremor lair grow
+cmd execute positioned 3229.5 201 3293.5 run tremor lair make 1079
+cmd execute positioned 3229.5 201 3293.5 run tremor lair grow
+wait 100
+cmd execute positioned 3261.5 201 3005.5 run tremor lair make 1080
+cmd execute positioned 3261.5 201 3005.5 run tremor lair grow
+cmd execute positioned 3261.5 201 3037.5 run tremor lair make 1081
+cmd execute positioned 3261.5 201 3037.5 run tremor lair grow
+cmd execute positioned 3261.5 201 3069.5 run tremor lair make 1082
+cmd execute positioned 3261.5 201 3069.5 run tremor lair grow
+cmd execute positioned 3261.5 201 3101.5 run tremor lair make 1083
+cmd execute positioned 3261.5 201 3101.5 run tremor lair grow
+cmd execute positioned 3261.5 201 3133.5 run tremor lair make 1084
+cmd execute positioned 3261.5 201 3133.5 run tremor lair grow
+cmd execute positioned 3261.5 201 3165.5 run tremor lair make 1085
+cmd execute positioned 3261.5 201 3165.5 run tremor lair grow
+cmd execute positioned 3261.5 201 3197.5 run tremor lair make 1086
+cmd execute positioned 3261.5 201 3197.5 run tremor lair grow
+cmd execute positioned 3261.5 201 3229.5 run tremor lair make 1087
+cmd execute positioned 3261.5 201 3229.5 run tremor lair grow
+cmd execute positioned 3261.5 201 3261.5 run tremor lair make 1088
+cmd execute positioned 3261.5 201 3261.5 run tremor lair grow
+cmd execute positioned 3261.5 201 3293.5 run tremor lair make 1089
+cmd execute positioned 3261.5 201 3293.5 run tremor lair grow
+wait 100
+cmd execute positioned 3293.5 201 3005.5 run tremor lair make 1090
+cmd execute positioned 3293.5 201 3005.5 run tremor lair grow
+cmd execute positioned 3293.5 201 3037.5 run tremor lair make 1091
+cmd execute positioned 3293.5 201 3037.5 run tremor lair grow
+cmd execute positioned 3293.5 201 3069.5 run tremor lair make 1092
+cmd execute positioned 3293.5 201 3069.5 run tremor lair grow
+cmd execute positioned 3293.5 201 3101.5 run tremor lair make 1093
+cmd execute positioned 3293.5 201 3101.5 run tremor lair grow
+cmd execute positioned 3293.5 201 3133.5 run tremor lair make 1094
+cmd execute positioned 3293.5 201 3133.5 run tremor lair grow
+cmd execute positioned 3293.5 201 3165.5 run tremor lair make 1095
+cmd execute positioned 3293.5 201 3165.5 run tremor lair grow
+cmd execute positioned 3293.5 201 3197.5 run tremor lair make 1096
+cmd execute positioned 3293.5 201 3197.5 run tremor lair grow
+cmd execute positioned 3293.5 201 3229.5 run tremor lair make 1097
+cmd execute positioned 3293.5 201 3229.5 run tremor lair grow
+cmd execute positioned 3293.5 201 3261.5 run tremor lair make 1098
+cmd execute positioned 3293.5 201 3261.5 run tremor lair grow
+cmd execute positioned 3293.5 201 3293.5 run tremor lair make 1099
+cmd execute positioned 3293.5 201 3293.5 run tremor lair grow
+wait 100
+wait 600
+cmd kill @e[type=!player]
+cmd tremor lair list
+log --- trace: among the lairs
+cmd tp @s 3150.5 214 2975.5 facing 3150.5 200 3060.5
+wait 200
+cmd tremor worldlair cost
+bench among-lairs 200
+cmd tremor worldlair cost
+log --- trace: end
+screenshot among_lairs
+cmd tremor worldlair heap
+log --- far off, nothing of them loaded
+cmd forceload remove all
+cmd tp @s 3150.5 230 4650.5 0 30
+wait 200
+waitchunks
+wait 600
+cmd tremor worldlair heap
+cmd tremor worldlair cost
+log --- trace: far
+bench far-idle 400
+cmd tremor worldlair cost
+log --- trace: end
+quit

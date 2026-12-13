@@ -30,21 +30,27 @@ import tremor.network.TremorAwakeningPayload;
 import tremor.spawn.NaturalSpawner;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
- * Runs the Awakenings (SPEC 9; stage 4b: the real-world part), each an {@link Awakening}: at most one per level that
- * is no ambush, and an ambush for every player an entity lying in wait has caught ({@link #ambush}). Event handlers
- * are registered by {@link tremor.Tremor}; server thread only.
+ * Runs the Awakenings (SPEC 9; stage 4b: the real-world part), each an {@link Awakening}: any number at once in a
+ * level, one for each player taken (by a tremor that reached them, a police's carry, a frenzy, a command), and an
+ * ambush for every player an entity lying in wait has caught ({@link #ambush}); each taken player goes into a hollow
+ * of their own (the owner, 2026-12-10: «я вообще рассчитывал что нет никаких ограничений ни по испытанию, ни по
+ * изнанке»). Each catch has its own zone around its own player, as a lone one has; zones near each other may overlap
+ * (a step there rings out in each of them). Event handlers are registered by {@link tremor.Tremor}; server thread only.
  * <ul>
  *   <li><b>Start by itself</b> (SPEC 8 AWAKENING, 9 phase 1): in AWAKENING an entity seeks a player (it goes
  *   for the sounds it hears, faster than hunting, {@link tremor.core.behavior.Seeking}). Each tick after its move,
- *   while it seeks (not leaving, no Awakening running, not in the hollow), the Awakening starts once its bump has
- *   reached a player ({@link AwakeningRules#reaches}: within {@code awakening.catchDistance} horizontally and
+ *   while it seeks (not leaving, not taken, not in the hollow), the Awakening starts once its bump has
+ *   reached a player ({@link AwakeningRules#reaches}: within {@code awakening.catchDistance}, a merged one's and a grown one's
+ *   farther ({@code TremorRuntime#reach}), horizontally and
  *   {@link AwakeningRules#REACH_HEIGHT} vertically of the feet) who can be taken: alive, in survival mode (not
  *   adventure: the level in the hollow cannot be won without breaking blocks) and in no event of the hollow. Of
  *   several, the one it heard last ({@link #vibration}) if reached, else the nearest
@@ -53,11 +59,11 @@ import java.util.UUID;
  *   lets it pass (it searches only {@code awakening.searchRadius} around the last sound, and its roam keeps away from
  *   every player it could take, {@link #takeable}).</li>
  *   <li><b>By command</b> ({@link #start(ServerPlayer)}, {@code /tremor awaken [player]}, SPEC 14.1): for any living
- *   player who is not a spectator (also in adventure mode), with or without an entity; {@code /tremor awaken stop}
- *   ({@link #stop}) calls it off and gets a swallowed target out of the hollow again (a defeat decided there takes
- *   nobody then, {@link Outcomes}).</li>
- *   <li><b>The entity</b>: a level may have several (one for each part of the world where players are), and runs one
- *   Awakening at a time; another entity that reaches its player meanwhile seeks on until it calms down. An Awakening
+ *   player who is not a spectator (also in adventure mode), with or without an entity; {@code /tremor awaken stop
+ *   [targets]} ({@link #stop}) calls it off and gets a swallowed target out of the hollow again (a defeat decided there
+ *   takes nobody then, {@link Outcomes}).</li>
+ *   <li><b>The entity</b>: a level may have several (one for each part of the world where players are, and a pack's),
+ *   each Awakening its own: another entity that reaches another player meanwhile takes that one. An Awakening
  *   takes its own entity ({@link TremorRuntime#absorb}): the one that reached the target, or for a command's the
  *   nearest within {@link TremorManager#REGION} of the target, also one that comes there meanwhile (a command's spawn;
  *   natural spawns wait near it, {@link #runsNear}): it is the whole area now, not a bump. Every end makes it go deep
@@ -90,13 +96,38 @@ public final class AwakeningManager {
     /** What is kept for a level: its Awakenings and whom each of its entities heard last. */
     private static final class LevelState {
         final ServerLevel level;
-        /** The running Awakenings, oldest first: at most one that is no ambush, and the ambushes. */
+        /** The running Awakenings, oldest first: one for each player taken. */
         final List<Awakening> awakenings = new ArrayList<>();
         /** The player whose vibration each entity heard last, by its instance. */
         final Map<Integer, UUID> lastHeard = new HashMap<>();
+        /** The swallows' circles still open. */
+        final List<Circle> circles = new ArrayList<>();
 
         LevelState(ServerLevel level) {
             this.level = level;
+        }
+    }
+
+    /**
+     * A swallow's circle while it is open: whoever steps into it is taken by it too, their own time from then
+     * ({@link #catchMore}); it closes once nobody in it has been pulled for a moment
+     * ({@link tremor.core.behavior.Growth#swallowOpen}).
+     */
+    private static final class Circle {
+        final Quicksand quicksand;
+        final Vec3 center;
+        final double radius;
+        /** Its entity's instance, and the growth level it swallowed at. */
+        final int entity, growth;
+        /** Game time nobody in it was pulled any more, or -1 while somebody is. */
+        long emptySince = -1;
+
+        Circle(Quicksand quicksand, Vec3 center, double radius, int entity, int growth) {
+            this.quicksand = quicksand;
+            this.center = center;
+            this.radius = radius;
+            this.entity = entity;
+            this.growth = growth;
         }
     }
 
@@ -116,8 +147,7 @@ public final class AwakeningManager {
      * {@code /tremor awaken [player]}: starts an Awakening for {@code target} where the target stands, with or without
      * an entity in the level (one there is taken; one in a lower stage is raised to AWAKENING with its sound).
      *
-     * @throws Refusal if the target is dead, a spectator, in the hollow or in an event of it, or an Awakening runs in
-     *                 the target's level already
+     * @throws Refusal if the target is dead, a spectator, in the hollow or in an event of it, or taken already
      */
     static Awakening start(ServerPlayer target) throws Refusal {
         ServerLevel level = target.serverLevel();
@@ -144,52 +174,72 @@ public final class AwakeningManager {
         if (taken != null) {
             throw new Refusal(name + " is being taken by Awakening #" + taken.id + " already");
         }
-        Awakening running = running(level);
-        if (running != null) {
-            throw new Refusal("Awakening #" + running.id + " for " + running.targetName + " runs in "
-                    + level.dimension().location() + " already");
-        }
         return start(level, target, false, nearest(level, target.getX(), target.getZ()));
     }
 
-    /** The build-up of the Awakening here (or of {@code executor}) ends at once; null if none is building up. */
-    static Awakening hurry(ServerLevel level, ServerPlayer executor) {
-        Awakening awakening = running(level);
-        if (awakening == null && executor != null) {
-            awakening = targetOf(executor.getUUID());
+    /**
+     * {@code /tremor awaken swallow [targets]}: the build-up of the {@code targets}' Awakenings ends at once (the next
+     * tick swallows them); without targets, of the one {@code executor} is the target of, else of the one building up
+     * nearest to them here. Returns those hurried.
+     */
+    static List<Awakening> hurry(ServerLevel level, ServerPlayer executor, Collection<ServerPlayer> targets) {
+        List<Awakening> hurried = new ArrayList<>();
+        for (Awakening awakening : chosen(level, executor, targets,
+                a -> a.phase() == TremorAwakeningPayload.Phase.BUILDUP)) {
+            if (awakening.hurry(awakening.level.getGameTime())) {
+                hurried.add(awakening);
+            }
         }
-        return awakening != null && awakening.hurry(level.getGameTime()) ? awakening : null;
+        return hurried;
     }
 
     /**
-     * {@code /tremor awaken stop}: ends the Awakening of {@code level}, else the one {@code executor} is the target of
-     * (when run from inside the hollow), as cancelled; a target being swallowed or in the hollow is brought back out
-     * ({@link #cancel}). Returns it, or null if there is none.
+     * {@code /tremor awaken stop [targets]}: ends the {@code targets}' Awakenings ({@code @a}: all), without targets the
+     * one {@code executor} is the target of (also run from inside the hollow), else the one nearest to them here, as
+     * cancelled; a target being swallowed or in the hollow is brought back out ({@link #cancel}). Returns those stopped.
      *
      * @param executor the player running the command, or null
      */
-    static Awakening stop(ServerLevel level, ServerPlayer executor) {
-        Awakening awakening = running(level);
-        if (awakening == null && executor != null) {
-            awakening = targetOf(executor.getUUID());
+    static List<Awakening> stop(ServerLevel level, ServerPlayer executor, Collection<ServerPlayer> targets) {
+        List<Awakening> stopped = chosen(level, executor, targets, a -> true);
+        for (Awakening awakening : stopped) {
+            cancel(awakening, awakening.player(), "stopped by a command");
         }
-        if (awakening == null) {
-            // An ambush of the level: the one nearest to whoever runs the command.
-            double best = Double.POSITIVE_INFINITY;
-            for (Awakening ambush : awakenings(level)) {
-                double away = executor == null ? 0 : Math.hypot(ambush.center.x() - executor.getX(),
-                        ambush.center.z() - executor.getZ());
-                if (away < best) {
-                    best = away;
-                    awakening = ambush;
+        return stopped;
+    }
+
+    /**
+     * The Awakenings a command acts on: those of the {@code targets} (null: none named) that {@code fits}; else the one
+     * {@code executor} is the target of; else the one of {@code level} that {@code fits} nearest to the executor
+     * (horizontally; the oldest for the console).
+     */
+    private static List<Awakening> chosen(ServerLevel level, ServerPlayer executor, Collection<ServerPlayer> targets,
+                                          Predicate<Awakening> fits) {
+        List<Awakening> chosen = new ArrayList<>();
+        if (targets != null) {
+            for (ServerPlayer target : targets) {
+                Awakening awakening = targetOf(target.getUUID());
+                if (awakening != null && fits.test(awakening)) {
+                    chosen.add(awakening);
                 }
             }
+            return chosen;
         }
-        if (awakening == null) {
-            return null;
+        Awakening own = executor == null ? null : targetOf(executor.getUUID());
+        if (own != null) {
+            return fits.test(own) ? List.of(own) : List.of();
         }
-        cancel(awakening, awakening.player(), "stopped by a command");
-        return awakening;
+        Awakening nearest = null;
+        double best = Double.POSITIVE_INFINITY;
+        for (Awakening awakening : awakenings(level)) {
+            double away = executor == null ? 0 : Math.hypot(awakening.center.x() - executor.getX(),
+                    awakening.center.z() - executor.getZ());
+            if (fits.test(awakening) && away < best) {
+                best = away;
+                nearest = awakening;
+            }
+        }
+        return nearest == null ? List.of() : List.of(nearest);
     }
 
     /**
@@ -200,11 +250,6 @@ public final class AwakeningManager {
         for (Awakening awakening : awakenings(level)) {
             cancel(awakening, awakening.player(), why);
         }
-    }
-
-    /** Whether an Awakening runs in the level. */
-    public static boolean runs(ServerLevel level) {
-        return !awakenings(level).isEmpty();
     }
 
     /**
@@ -319,13 +364,15 @@ public final class AwakeningManager {
             awakening.tick(level.getGameTime());
         }
         catchMore(level);
-        if (running(level) == null && !HollowDimension.is(level)) {
+        if (!HollowDimension.is(level)) {
             for (TremorRuntime runtime : TremorManager.runtimes(level)) {
                 TremorEntity entity = runtime.entity();
-                if (entity != null && entity.stage() == Stage.AWAKENING && !entity.leaving() && !entity.absorbed()
-                        && (tremor.entity.Police.parent(runtime) != null ? grab(level, runtime)
-                        : awakenBy(level, runtime, entity))) {
-                    break; // one at a time
+                if (entity != null && entity.stage() == Stage.AWAKENING && !entity.leaving() && !entity.absorbed()) {
+                    if (tremor.entity.Police.parent(runtime) != null) {
+                        grab(level, runtime);
+                    } else {
+                        awakenBy(level, runtime, entity);
+                    }
                 }
             }
         }
@@ -568,15 +615,15 @@ public final class AwakeningManager {
     }
 
     /**
-     * An entity seeks in AWAKENING without an Awakening in the level: once its bump has reached a player who can be
-     * taken ({@link AwakeningRules#chooseTarget}), the Awakening starts for that player with it. Returns whether it
-     * did.
+     * An entity seeks in AWAKENING: once its bump has reached a player who can be taken
+     * ({@link AwakeningRules#chooseTarget}: one taken by another Awakening is not), the Awakening starts for that player
+     * with it, whatever other Awakenings run in the level. Returns whether it did.
      */
     private static boolean awakenBy(ServerLevel level, TremorRuntime runtime, TremorEntity entity) {
         Vec3 bump = entity.crawler().position();
-        // Its hill's reach: a merged one's as much farther as its hill is wider.
-        double reach = TremorConfig.COMMON.awakening.catchDistance.get()
-                * tremor.core.behavior.Mass.lengthScale(entity.shownMass());
+        // Its hill's reach: a merged one's as much farther as its hill is wider, a grown one's farther (its hill drawn
+        // out toward the player meanwhile, so that it never catches from nowhere).
+        double reach = runtime.reach();
         List<AwakeningRules.Candidate> candidates = new ArrayList<>();
         for (ServerPlayer player : level.players()) {
             Vec3 feet = new Vec3(player.getX(), player.getY(), player.getZ());
@@ -603,9 +650,8 @@ public final class AwakeningManager {
     }
 
     /**
-     * A police seeks in AWAKENING without an Awakening in the level: once its bump has come over a player who can be
-     * taken ({@link Carry#grabs}), it grabs them and carries them to its huge tremor instead of an Awakening
-     * ({@link Carry}). Returns whether it did.
+     * A police seeks in AWAKENING: once its bump has come over a player who can be taken ({@link Carry#grabs}), it grabs
+     * them and carries them to its huge tremor instead of an Awakening ({@link Carry}). Returns whether it did.
      */
     private static boolean grab(ServerLevel level, TremorRuntime police) {
         if (Carry.grabbing(police)) {
@@ -629,10 +675,10 @@ public final class AwakeningManager {
 
     /**
      * The carry brought {@code target} to the huge {@code entity}, which ran over them ({@link Carry}): an Awakening
-     * starts with it, its build-up skipped. Null (nothing starts) while another runs in the level.
+     * starts with it, its build-up skipped. Null (nothing starts) if another has the target already.
      */
     static Awakening carried(ServerLevel level, ServerPlayer target, TremorRuntime entity) {
-        if (running(level) != null || targetOf(target.getUUID()) != null) {
+        if (targetOf(target.getUUID()) != null) {
             return null;
         }
         Awakening awakening = start(level, target, true, 1, entity);
@@ -690,22 +736,49 @@ public final class AwakeningManager {
      */
     public static int ambush(ServerLevel level, TremorRuntime runtime, Vec3 center, double radius,
                              List<ServerPlayer> targets) {
+        return ambush(level, runtime, new Quicksand(level, center, radius), center, radius, targets);
+    }
+
+    /**
+     * A grown entity swallows round it ({@code tremor.entity.TremorMind#swallow}) at its {@code growth} level: as an
+     * ambush sprung at {@code center}, {@code radius} wide, but its mud does not hold a walker ({@link Quicksand#loose})
+     * and the {@code targets} may walk out of it for {@code escapeSeconds}; one still in it then is held and taken as by
+     * an ambush. Its circle opens, its band round it, with nobody in it too: whoever steps in while it is open is taken
+     * as well ({@link #catchMore}). Returns how many it took now.
+     */
+    public static int swallow(ServerLevel level, TremorRuntime runtime, Vec3 center, double radius,
+                              double escapeSeconds, int growth, List<ServerPlayer> targets) {
         TremorEntity entity = runtime.entity();
         if (HollowDimension.is(level) || entity == null || entity.absorbed()) {
             return 0;
         }
-        int started = 0;
         Quicksand quicksand = new Quicksand(level, center, radius);
+        quicksand.loose = true;
+        quicksand.escapeSeconds = escapeSeconds;
+        quicksand.open = true;
+        quicksand.ring(level.getGameTime());
+        state(level, true).circles.add(new Circle(quicksand, center, radius, entity.instance(), growth));
+        return ambush(level, runtime, quicksand, center, radius, targets);
+    }
+
+    private static int ambush(ServerLevel level, TremorRuntime runtime, Quicksand quicksand, Vec3 center,
+                              double radius, List<ServerPlayer> targets) {
+        TremorEntity entity = runtime.entity();
+        if (HollowDimension.is(level) || entity == null || entity.absorbed()) {
+            return 0;
+        }
+        List<ServerPlayer> started = new ArrayList<>();
         for (ServerPlayer target : targets) {
             if (target.level() == level && takeable(target)) {
                 startAmbush(level, target, center, radius, entity.instance(), quicksand);
-                started++;
+                started.add(target);
             }
         }
-        if (started > 0) {
+        if (!started.isEmpty()) {
+            tremor.entity.Packs.spend(runtime, started); // with others about, the rest of it hunts on
             runtime.absorb();
         }
-        return started;
+        return started.size();
     }
 
     /** Whether an ambush that took the entity {@code instance} still pulls its target in. */
@@ -720,7 +793,10 @@ public final class AwakeningManager {
 
     private static void startAmbush(ServerLevel level, ServerPlayer target, Vec3 center, double radius,
                                     int entity, Quicksand quicksand) {
-        int ticks = (int) Math.max(1, Math.round(TremorConfig.COMMON.ambush.quicksandSeconds.get() * 20));
+        // A swallow lets them walk out for longer; the pull after is as long as an ambush's.
+        double seconds = TremorConfig.COMMON.ambush.quicksandSeconds.get() + quicksand.escapeSeconds()
+                - TremorConfig.COMMON.ambush.escapeSeconds.get();
+        int ticks = (int) Math.max(1, Math.round(seconds * 20));
         Awakening awakening = new Awakening(nextId++, level, target, center, radius, ticks, quicksand);
         awakening.entity = entity;
         state(level, true).awakenings.add(awakening);
@@ -747,6 +823,47 @@ public final class AwakeningManager {
                 }
             }
         }
+        catchInCircles(level);
+    }
+
+    /**
+     * A swallow's circle stays open while somebody in it is pulled, and a moment after nobody is (from the start, if
+     * nobody was in it): whoever steps in meanwhile is taken by it too, their own time from then, and its entity goes
+     * with them, lying low; then it closes, its band drawing back.
+     */
+    private static void catchInCircles(ServerLevel level) {
+        LevelState state = state(level, false);
+        if (state == null || state.circles.isEmpty()) {
+            return;
+        }
+        long now = level.getGameTime();
+        for (java.util.Iterator<Circle> it = state.circles.iterator(); it.hasNext(); ) {
+            Circle circle = it.next();
+            TremorRuntime runtime = TremorManager.byInstance(level, circle.entity);
+            boolean there = runtime != null && runtime.entity() != null && !runtime.entity().leaving();
+            boolean took = false;
+            for (ServerPlayer player : there ? level.players() : List.<ServerPlayer>of()) {
+                if (takeable(player) && Ambush.steppedIn(circle.center, new Vec3(player.getX(), player.getY(),
+                        player.getZ()), circle.radius)) {
+                    startAmbush(level, player, circle.center, circle.radius, circle.entity, circle.quicksand);
+                    runtime.absorbLow();
+                    took = true;
+                    Tremor.LOGGER.info("Tremor #{}'s swallow takes {}, who stepped into it",
+                            circle.entity, player.getGameProfile().getName());
+                }
+            }
+            if (took || circle.quicksand.pulls()) {
+                circle.emptySince = -1;
+            } else if (circle.emptySince < 0) {
+                circle.emptySince = now;
+            }
+            if (!there || !tremor.core.behavior.Growth.swallowOpen(circle.growth, circle.emptySince, now)) {
+                it.remove();
+                circle.quicksand.shut();
+                Tremor.LOGGER.info("Tremor #{}'s swallow closes: {}", circle.entity, there ? "nobody in it"
+                        : "it is gone");
+            }
+        }
     }
 
     /**
@@ -754,19 +871,21 @@ public final class AwakeningManager {
      * AWAKENING, if it was not there yet, sounds: a roar). The start sounds at the centre: the pull.
      */
     private static Awakening start(ServerLevel level, ServerPlayer target, boolean natural, TremorRuntime entity) {
-        return start(level, target, natural,
-                Difficulty.current().buildupTicks(TremorConfig.COMMON.awakening.buildupSeconds.get()), entity);
+        // Grown, it closes sooner: by the player's own level, on the calm difficulty too (GrowthLevels.real).
+        return start(level, target, natural, tremor.core.behavior.Growth.buildupTicks(
+                Difficulty.current().buildupTicks(TremorConfig.COMMON.awakening.buildupSeconds.get()),
+                tremor.entity.GrowthLevels.real(target)), entity);
     }
 
     /**
      * The frenzy over a dropped shard reached the player who dropped it ({@code tremor.entity.Frenzy}): an Awakening
      * starts for them with a build-up of only {@code items.frenzyBuildupTicks}, there is no running from it. False if
-     * it cannot start (the target dead, a spectator, in the hollow, or an Awakening already runs in the level).
+     * it cannot start (the target dead, a spectator, in the hollow, taken already or in a lair's raid).
      */
     public static boolean frenzy(ServerPlayer target, TremorRuntime entity) {
         ServerLevel level = target.serverLevel();
         if (!target.isAlive() || target.isSpectator() || HollowManager.event(target) != null
-                || HollowDimension.is(level) || running(level) != null || targetOf(target.getUUID()) != null
+                || HollowDimension.is(level) || targetOf(target.getUUID()) != null
                 || tremor.lair.WorldLairs.raiding(level, target.getX(), target.getZ())) {
             return false;
         }
@@ -782,20 +901,13 @@ public final class AwakeningManager {
         state(level, true).awakenings.add(awakening);
         if (entity != null && entity.entity() != null) {
             awakening.entity = entity.entity().instance();
+            if (natural) {
+                tremor.entity.Packs.spend(entity, List.of(target)); // with others about, the rest of it hunts on
+            }
             entity.absorb();
         }
         awakening.begin();
         return awakening;
-    }
-
-    /** The level's running Awakening that is no ambush, or null. */
-    private static Awakening running(ServerLevel level) {
-        for (Awakening awakening : awakenings(level)) {
-            if (!awakening.ambush) {
-                return awakening;
-            }
-        }
-        return null;
     }
 
     /** The level's running Awakenings, oldest first (a copy). */

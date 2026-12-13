@@ -87,6 +87,8 @@ public final class PartsRenderer {
         /** The twins' skin on the floor between them, and how far apart they stand (blocks). */
         List<Tile> skin = List.of();
         double span;
+        /** A tentacle standing across the way: its lumps at rest and the piece cut off it ({@link TentacleLooks}). */
+        TentacleLooks.Kept tentacle;
     }
 
     static final Map<Integer, Built> BUILT = new HashMap<>();
@@ -111,6 +113,8 @@ public final class PartsRenderer {
     public static void forget() {
         SEEN.clear();
         BUILT.clear();
+        TentacleLooks.forget();
+        EventLooks.forget();
         scannedLevel = null;
     }
 
@@ -217,6 +221,7 @@ public final class PartsRenderer {
         built.skin = List.of();
         built.span = 0;
         built.chain = null;
+        built.tentacle = null;
         long seed = geom.getLong("seed");
         int kind = part.kind();
         boolean self = geom.getBoolean("self");
@@ -335,7 +340,9 @@ public final class PartsRenderer {
             smear(level, built, part.geom(), (long) now);
             for (Tile tile : built.smear.values()) {
                 if (far(tile, cam) <= seenFar) {
-                    Poses.smear(tile, built.family, tile.nowHigh, tile.nowLook);
+                    if (tremor.core.depth.DepthFilm.whole) { // a check's: posed every frame, as before (it is still)
+                        Poses.smear(tile, built.family, tile.nowHigh, tile.nowLook);
+                    }
                     emit(out, level, tile, cam, false, -0.5f, skin); // over the web, under a cord
                 }
             }
@@ -349,7 +356,7 @@ public final class PartsRenderer {
                 // The burrow's flesh dries once its tick is out and away.
                 Poses.pit(tile, now, gone < 0 ? -1 : gone - PartRules.BURST_TICKS - 14, false, tile.nowHigh, tile.nowLook);
             } else if (kind == HollowPart.BUD) {
-                Poses.bud(tile, built.family, built.reach, now, part.getId(), part.hits(), part.sinceHit(now), gone,
+                Poses.bud(tile, built.family, built.reach, now, part.getId(), part.strokes(), part.sinceHit(now), gone,
                         tile.nowHigh, tile.nowLook);
             } else if (kind == HollowPart.PLATE) {
                 Poses.pit(tile, now, -1, part.since(), tile.nowHigh, tile.nowLook);
@@ -446,7 +453,11 @@ public final class PartsRenderer {
             Map<WallSmear.Face, Tile> now = new java.util.IdentityHashMap<>();
             for (WallSmear.Face face : built.kept.faces()) {
                 Tile tile = built.smear.get(face);
-                now.put(face, tile != null ? tile : Looks.smear(face));
+                if (tile == null) {
+                    tile = Looks.smear(face);
+                    Poses.smear(tile, built.family, tile.nowHigh, tile.nowLook); // still: posed once
+                }
+                now.put(face, tile);
             }
             built.smear = now;
         }
@@ -457,7 +468,8 @@ public final class PartsRenderer {
      * Drawn once the parts are, under the same matrix.
      */
     private static void outline(MultiBufferSource.BufferSource buffers, Vec3 cam) {
-        if (!(Minecraft.getInstance().crosshairPickEntity instanceof HollowPart part) || !part.isPickable()) {
+        if (!(Minecraft.getInstance().crosshairPickEntity instanceof HollowPart part) || !part.isPickable()
+                || part.kind() == HollowPart.TENTACLE) { // a tentacle shows no box, as the vine's grab's show none
             return;
         }
         AABB box = part.getBoundingBox().move(-cam.x, -cam.y, -cam.z);
@@ -507,7 +519,8 @@ public final class PartsRenderer {
         if (nx * (ox + 0.5 * (a[0] + b[0])) + ny * (oy + 0.5 * (a[1] + b[1])) + nz * (oz + 0.5 * (a[2] + b[2])) > 0.5) {
             return;
         }
-        if (!any(tile.nowLook, lit)) {
+        int pass = lit ? 1 : 0, count = rects(tile, pass);
+        if (count == 0) {
             return; // nothing of it in this pass (most faces in the pass of what is lit from within): no rock looked up
         }
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -544,46 +557,34 @@ public final class PartsRenderer {
         int light = lit ? LightTexture.FULL_BRIGHT
                 : LightTexture.pack(Math.max(LightTexture.block(packed), LIGHT_FLOOR), LightTexture.sky(packed));
         float lift = (LIFT + 0.0015f * order) * Math.max(1f, (float) far / LIFT_DISTANCE);
-        int[] looks = tile.nowLook;
+        int[] looks = tile.nowLook, rects = tile.rects[pass];
         // Flat on its face, every texel (the owner's look rule, 2026-11-28: pixels only as flat overlays; no little
-        // cubes stepping out of the rock): what stands out of the rock is EventLooks' blocks.
-        for (int c = 0; c < 256; c++) {
-            DONE[c] = looks[c] < 0 || Poses.GLOWS[looks[c]] != lit;
-        }
-        // The tops: all texels of one look and height at once.
-        for (int c = 0; c < 256; c++) {
-            if (DONE[c]) {
-                continue;
+        // cubes stepping out of the rock): what stands out of the rock is EventLooks' blocks. The tops: all texels of
+        // one look at once, a look's rectangles in a row.
+        int was = -1, tint = 0;
+        TextureAtlasSprite top = null;
+        for (int r = 0; r < count; r++) {
+            int u0 = rects[5 * r], v0 = rects[5 * r + 1], u1 = rects[5 * r + 2], v1 = rects[5 * r + 3], look = rects[5 * r + 4];
+            if (look != was) {
+                was = look;
+                top = Poses.SPRITE[look] < 0 ? rock : sprites[Poses.SPRITE[look]];
+                // Flesh as the hollow's web is drawn: by its texture and the place's light alone, with no shade of its
+                // face (shaded, it was all but black there); the rock's own surface takes its face's shade, as the rock
+                // beside it.
+                tint = tone(Poses.SPRITE[look] < 0 ? Poses.TONE[look] * shade[side] : Poses.TONE[look]);
             }
-            int look = looks[c];
-            java.util.Arrays.fill(ROWS, 0);
-            for (int k = c; k < 256; k++) {
-                if (!DONE[k] && looks[k] == look) {
-                    ROWS[k >> 4] |= 1 << (k & 15);
-                    DONE[k] = true;
-                }
+            for (int j = 0; j < 4; j++) {
+                // Corners in order: (u0, v0), (u1, v0), (u1, v1), (u0, v1).
+                float u = (j == 1 || j == 2 ? u1 : u0) / 16f, v = (j >= 2 ? v1 : v0) / 16f;
+                vertex(out, ox, oy, oz, a, b, nx, ny, nz, u, v, lift, grown, tint, top.getU(u), top.getV(v), light,
+                        nx, ny, nz);
             }
-            int count = SwallowBlots.rects(ROWS, 0, RECTS);
-            float h = lift;
-            TextureAtlasSprite sprite = Poses.SPRITE[look] < 0 ? rock : sprites[Poses.SPRITE[look]];
-            // Flesh as the hollow's web is drawn: by its texture and the place's light alone, with no shade of its face
-            // (shaded, it was all but black there); the rock's own surface takes its face's shade, as the rock beside it.
-            int colour = tone(Poses.SPRITE[look] < 0 ? Poses.TONE[look] * shade[side] : Poses.TONE[look]);
-            for (int r = 0; r < count; r++) {
-                int u0 = RECTS[4 * r], v0 = RECTS[4 * r + 1], u1 = RECTS[4 * r + 2], v1 = RECTS[4 * r + 3];
-                for (int j = 0; j < 4; j++) {
-                    // Corners in order: (u0, v0), (u1, v0), (u1, v1), (u0, v1).
-                    float u = (j == 1 || j == 2 ? u1 : u0) / 16f, v = (j >= 2 ? v1 : v0) / 16f;
-                    vertex(out, ox, oy, oz, a, b, nx, ny, nz, u, v, h, grown, colour, sprite.getU(u), sprite.getV(v), light,
-                            nx, ny, nz);
-                }
-                quads++;
-            }
+            quads++;
         }
         // At the tile's edge on a copy standing out past the block beside it, down past the face to that block's
         // (the owner, 2026-11-27: gaps in the flesh where the blocks breathe): a flat strip a texel long.
-        for (int c = 0; proud != null && c < 256; c++) {
-            int look = looks[c];
+        for (int k = 0; proud != null && k < EDGE.length; k++) {
+            int c = EDGE[k], look = looks[c];
             if (look < 0 || Poses.GLOWS[look] != lit) {
                 continue;
             }
@@ -612,15 +613,56 @@ public final class PartsRenderer {
         }
     }
 
-    /** Whether any texel of {@code looks} is drawn in the pass of what is lit from within ({@code lit}) or the other. */
-    private static boolean any(int[] looks, boolean lit) {
-        for (int look : looks) {
-            if (look >= 0 && Poses.GLOWS[look] == lit) {
-                return true;
+    /**
+     * How many rectangles {@code tile}'s texels drawn in {@code pass} (1: those lit from within) make as they stand
+     * now, into its {@link Tile#rects}: all texels of one look at once, the looks in the order of their first texels.
+     * Worked out again only once its looks changed (most stand still most frames), every time while
+     * {@code DepthFilm.whole} (a check's: as before).
+     */
+    private static int rects(Tile tile, int pass) {
+        int[] looks = tile.nowLook;
+        if (tremor.core.depth.DepthFilm.whole || !java.util.Arrays.equals(looks, tile.rectLook)) {
+            System.arraycopy(looks, 0, tile.rectLook, 0, 256);
+            tile.rectsMade = 0;
+        }
+        if ((tile.rectsMade & 1 << pass) != 0) {
+            return tile.rectCount[pass];
+        }
+        boolean lit = pass == 1;
+        for (int c = 0; c < 256; c++) {
+            DONE[c] = looks[c] < 0 || Poses.GLOWS[looks[c]] != lit;
+        }
+        int[] rects = tile.rects[pass];
+        int n = 0;
+        for (int c = 0; c < 256; c++) {
+            if (DONE[c]) {
+                continue;
+            }
+            int look = looks[c];
+            java.util.Arrays.fill(ROWS, 0);
+            for (int k = c; k < 256; k++) {
+                if (!DONE[k] && looks[k] == look) {
+                    ROWS[k >> 4] |= 1 << (k & 15);
+                    DONE[k] = true;
+                }
+            }
+            int count = SwallowBlots.rects(ROWS, 0, RECTS);
+            if (rects.length < 5 * (n + count)) {
+                rects = tile.rects[pass] = java.util.Arrays.copyOf(rects, 5 * (n + count) + 20);
+            }
+            for (int r = 0; r < count; r++, n++) {
+                System.arraycopy(RECTS, 4 * r, rects, 5 * n, 4);
+                rects[5 * n + 4] = look;
             }
         }
-        return false;
+        tile.rectCount[pass] = n;
+        tile.rectsMade |= 1 << pass;
+        return n;
     }
+
+    /** The texels at a tile's edges, in the order of their cells (an edge's strip comes only from these). */
+    private static final int[] EDGE = java.util.stream.IntStream.range(0, 256)
+            .filter(c -> (c & 15) == 0 || (c & 15) == 15 || c >> 4 == 0 || c >> 4 == 15).toArray();
 
     /** How far the middle of {@code tile}'s face is from the eye (blocks). */
     private static double far(Tile tile, Vec3 cam) {

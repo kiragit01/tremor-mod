@@ -1,0 +1,172 @@
+# proto/r25-noplace (briefs/noplace.md): no block into the creature's flesh in a world lair, from the player's own eyes
+# (the owner, 2026-12-13: «предметы чтобы нельзя было ставить на гнезда и вот там где щупальца»). The lair of
+# nestdrag-film.txt (seed 21 at 545 101 610): the main nest of cave 1 at 558 73 564; the knot of sleeper 1 on the floor
+# of the heart's cave, its lumps in 650 52 623 and 649 52 623 (stood at 649 52 626: the lines of sight clear); the grip on the heart (651 54 632): a tentacle's foot
+# at 652 52 633, its roots at 653 52 633 and 654 52 633 (a click resting on the grip is a stroke at it: GripTouch). At each a torch is put into it (refused: nothing shows, the log says held back and
+# refused), then right beside it (put), then a cobblestone the same way; a still after each (n_, k_, g_), the film f_
+# of the torch refused at the nest and put beside it. Each try says PUT or NONE in the chat.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=noplace-lair.txt -Ptremor_autotest_timeout=2400
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+# Creative: in survival the lair's small ones come out at the player and their bites knock the aim off.
+cmd gamemode creative
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd tremor worldlair nest 1 deaf 72000
+cmd tremor worldlair nest 2 deaf 72000
+cmd tremor worldlair nest 3 deaf 72000
+cmd tremor worldlair nest 4 deaf 72000
+hud on
+view first
+log --- N: the main nest of cave 1, a torch into it and beside it
+cmd tp @s 558.5 73 567.5
+cmd item replace entity @s weapon.mainhand with minecraft:torch 64
+cmd gamerule sendCommandFeedback false
+wait 60
+waitchunks
+lookat 558.5 73.0 564.5
+# The chat fades first: the film shows the nest and the torches in hand only.
+wait 220
+every 2 f_
+wait 10
+hold use 1
+wait 20
+lookat 559.5 73.0 564.5
+wait 10
+hold use 1
+wait 20
+every 0 f_
+cmd execute if block 558 73 564 minecraft:torch run say PUT a torch into the nest
+cmd execute unless block 558 73 564 minecraft:torch run say NONE in the nest
+cmd execute if block 559 73 564 minecraft:torch run say PUT a torch beside the nest
+cmd execute unless block 559 73 564 minecraft:torch run say NONE beside the nest
+lookat 558.5 73.3 564.5
+wait 10
+screenshot n1_torch
+log --- N: a cobblestone into it and beside it
+cmd item replace entity @s weapon.mainhand with minecraft:cobblestone 64
+lookat 558.5 73.0 564.5
+wait 10
+hold use 1
+wait 10
+lookat 557.5 73.0 564.5
+wait 10
+hold use 1
+wait 20
+cmd execute if block 558 73 564 minecraft:cobblestone run say PUT a cobblestone into the nest
+cmd execute unless block 558 73 564 minecraft:cobblestone run say NONE in the nest
+cmd execute if block 557 73 564 minecraft:cobblestone run say PUT a cobblestone beside the nest
+cmd execute unless block 557 73 564 minecraft:cobblestone run say NONE beside the nest
+lookat 558.5 73.3 564.5
+wait 10
+screenshot n2_cobble
+log --- K: the knot of sleeper 1 on the floor of the heart's cave (its lumps in 650 52 623 and 649 52 623)
+cmd tp @s 649.5 52 626.5
+cmd item replace entity @s weapon.mainhand with minecraft:torch 64
+wait 40
+lookat 649.5 52.0 623.5
+wait 10
+hold use 1
+wait 10
+lookat 648.5 52.0 623.5
+wait 10
+hold use 1
+wait 20
+cmd execute if block 649 52 623 minecraft:torch run say PUT a torch into the knot
+cmd execute unless block 649 52 623 minecraft:torch run say NONE in the knot
+cmd execute if block 648 52 623 minecraft:torch run say PUT a torch beside the knot
+cmd execute unless block 648 52 623 minecraft:torch run say NONE beside the knot
+lookat 649.5 52.3 623.5
+wait 10
+screenshot k1_torch
+log --- K: a cobblestone into it and beside it
+cmd item replace entity @s weapon.mainhand with minecraft:cobblestone 64
+lookat 649.5 52.0 623.5
+wait 10
+hold use 1
+wait 10
+lookat 649.5 52.0 624.5
+wait 10
+hold use 1
+wait 20
+cmd execute if block 649 52 623 minecraft:cobblestone run say PUT a cobblestone into the knot
+cmd execute unless block 649 52 623 minecraft:cobblestone run say NONE in the knot
+cmd execute if block 649 52 624 minecraft:cobblestone run say PUT a cobblestone beside the knot
+cmd execute unless block 649 52 624 minecraft:cobblestone run say NONE beside the knot
+lookat 649.5 52.3 623.5
+wait 10
+screenshot k2_cobble
+log --- G: the grip's tentacle at the corner 652 633, a torch into its root and its foot, and beside them
+cmd tp @s 654.5 52 630.5
+cmd item replace entity @s weapon.mainhand with minecraft:torch 64
+wait 40
+lookat 654.5 52.0 633.5
+wait 10
+hold use 1
+wait 10
+lookat 652.5 52.0 633.5
+wait 10
+hold use 1
+wait 10
+lookat 655.5 52.0 634.5
+wait 10
+hold use 1
+wait 20
+cmd execute if block 654 52 633 minecraft:torch run say PUT a torch into the root
+cmd execute unless block 654 52 633 minecraft:torch run say NONE in the root
+cmd execute if block 652 52 633 minecraft:torch run say PUT a torch into the tentacle's foot
+cmd execute unless block 652 52 633 minecraft:torch run say NONE in the tentacle's foot
+cmd execute if block 655 52 634 minecraft:torch run say PUT a torch beside the root
+cmd execute unless block 655 52 634 minecraft:torch run say NONE beside the root
+lookat 653 52.5 633.5
+wait 10
+screenshot g1_torch
+log --- G: a cobblestone into the root and beside it
+cmd item replace entity @s weapon.mainhand with minecraft:cobblestone 64
+lookat 653.5 52.0 633.5
+wait 10
+hold use 1
+wait 10
+lookat 655.5 52.0 633.5
+wait 10
+hold use 1
+wait 20
+cmd execute if block 653 52 633 minecraft:cobblestone run say PUT a cobblestone into the root
+cmd execute unless block 653 52 633 minecraft:cobblestone run say NONE in the root
+cmd execute if block 655 52 633 minecraft:cobblestone run say PUT a cobblestone beside the root
+cmd execute unless block 655 52 633 minecraft:cobblestone run say NONE beside the root
+lookat 653 52.5 633.5
+wait 10
+screenshot g2_cobble
+quit

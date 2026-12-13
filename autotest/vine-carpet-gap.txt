@@ -1,0 +1,109 @@
+# The gap in the placed lair vine's strands where carpets lie (the owner, 2026-12-08, with a screenshot of a pink floor,
+# the break in the strands circled: «во первых можно ли сделать также чтоб текстура рисовалась ровно на полу там где
+# настил. то вот есть баг с пустым местом.»). Five bays on a pink wool floor (white carpet on stone in g4), a vine on
+# the bare floor in each, grown whole, seen from a standing player's eye: g1 carpets all round the vine's cell (a hole
+# in them); g2 carpets on some cells round it, bare floor on the others; g3 no carpets; g4 as g2, white carpets on
+# stone; g5 two vines side by side among carpets, a step of a block up behind them with carpets on it.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-carpet-gap.txt
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule randomTickSpeed 0
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+config client:effects.vineReach 4
+cmd execute in minecraft:overworld run tp @s 615.5 110 590.5
+cmd forceload add 590 590 645 624
+wait 60
+waitchunks
+cmd fill 592 90 592 645 99 620 minecraft:stone
+cmd fill 592 100 592 645 120 620 minecraft:air
+cmd kill @e[type=item]
+log --- g1: carpets all round the vine's cell
+cmd fill 596 99 596 604 99 604 minecraft:pink_wool
+cmd fill 597 100 597 603 100 603 minecraft:pink_carpet
+cmd setblock 600 100 600 minecraft:air
+cmd setblock 600 100 600 tremor:lair_vine[down=true]
+log --- g2: carpets on some cells round it
+cmd fill 606 99 596 614 99 604 minecraft:pink_wool
+cmd setblock 608 100 598 minecraft:pink_carpet
+cmd setblock 610 100 598 minecraft:pink_carpet
+cmd setblock 611 100 598 minecraft:pink_carpet
+cmd setblock 609 100 599 minecraft:pink_carpet
+cmd setblock 610 100 599 minecraft:pink_carpet
+cmd setblock 612 100 599 minecraft:pink_carpet
+cmd setblock 608 100 600 minecraft:pink_carpet
+cmd setblock 609 100 600 minecraft:pink_carpet
+cmd setblock 612 100 600 minecraft:pink_carpet
+cmd setblock 608 100 601 minecraft:pink_carpet
+cmd setblock 611 100 601 minecraft:pink_carpet
+cmd setblock 612 100 601 minecraft:pink_carpet
+cmd setblock 609 100 602 minecraft:pink_carpet
+cmd setblock 610 100 602 minecraft:pink_carpet
+cmd setblock 611 100 602 minecraft:pink_carpet
+cmd setblock 610 100 600 tremor:lair_vine[down=true]
+log --- g3: no carpets
+cmd fill 616 99 596 624 99 604 minecraft:pink_wool
+cmd setblock 620 100 600 tremor:lair_vine[down=true]
+log --- g4: as g2, white carpets on stone
+cmd setblock 628 100 598 minecraft:white_carpet
+cmd setblock 630 100 598 minecraft:white_carpet
+cmd setblock 631 100 598 minecraft:white_carpet
+cmd setblock 629 100 599 minecraft:white_carpet
+cmd setblock 630 100 599 minecraft:white_carpet
+cmd setblock 632 100 599 minecraft:white_carpet
+cmd setblock 628 100 600 minecraft:white_carpet
+cmd setblock 629 100 600 minecraft:white_carpet
+cmd setblock 632 100 600 minecraft:white_carpet
+cmd setblock 628 100 601 minecraft:white_carpet
+cmd setblock 631 100 601 minecraft:white_carpet
+cmd setblock 632 100 601 minecraft:white_carpet
+cmd setblock 629 100 602 minecraft:white_carpet
+cmd setblock 630 100 602 minecraft:white_carpet
+cmd setblock 631 100 602 minecraft:white_carpet
+cmd setblock 630 100 600 tremor:lair_vine[down=true]
+log --- g5: two vines side by side among carpets, a step up behind them
+cmd fill 636 99 594 644 99 604 minecraft:pink_wool
+cmd fill 636 100 603 644 100 604 minecraft:pink_wool
+cmd fill 637 101 603 643 101 604 minecraft:pink_carpet
+cmd fill 637 100 598 643 100 602 minecraft:pink_carpet
+cmd setblock 639 100 600 minecraft:air
+cmd setblock 640 100 600 minecraft:air
+cmd setblock 639 100 600 tremor:lair_vine[down=true]
+cmd setblock 640 100 600 tremor:lair_vine[down=true]
+hud off
+wait 20
+cmd tick sprint 1500
+waitfor 6000 Sprint completed
+cmd tp @s 600.5 100.0 597.6 facing 600.5 100 600.6
+wait 40
+screenshot g1_eye
+cmd tp @s 600.5 103.5 597.0 facing 600.5 100 600.5
+wait 20
+screenshot g1_above
+cmd tp @s 610.5 100.0 597.6 facing 610.5 100 600.6
+wait 40
+screenshot g2_eye
+cmd tp @s 610.5 103.5 597.0 facing 610.5 100 600.5
+wait 20
+screenshot g2_above
+cmd tp @s 620.5 100.0 597.6 facing 620.5 100 600.6
+wait 40
+screenshot g3_eye
+cmd tp @s 630.5 100.0 597.6 facing 630.5 100 600.6
+wait 40
+screenshot g4_eye
+cmd tp @s 630.5 103.5 597.0 facing 630.5 100 600.5
+wait 20
+screenshot g4_above
+cmd tp @s 640.0 100.0 597.4 facing 640.0 100 600.6
+wait 40
+screenshot g5_eye
+cmd tp @s 640.0 103.5 596.5 facing 640.0 100.5 601.0
+wait 20
+screenshot g5_above
+quit

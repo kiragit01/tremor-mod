@@ -310,6 +310,8 @@ public final class DeformationRenderer {
 
     private static ClientLevel boundLevel;
     private static boolean modelsChanged;
+    /** An east face's shading the copies were baked with; NaN before the first frame. */
+    private static float bakedShade = Float.NaN;
     private static long nextValidateTick;
     private static long nextLightTick;
     /** Where the next {@link #validate} of a large drawn set starts. */
@@ -320,6 +322,15 @@ public final class DeformationRenderer {
 
     // per-frame state, prepared in the first pass and reused by the translucent passes of the same frame
     private static boolean frameReady;
+    /** The layers any column drawn this frame has something in ({@link Column#layers}). */
+    private static int frameLayers;
+    /** The box (least and most block, inclusive) of the columns drawn this frame: a block outside it has no copy. */
+    private static int drawnMinX, drawnMinY, drawnMinZ, drawnMaxX = -1, drawnMaxY = -1, drawnMaxZ = -1;
+
+    /** Whether block (x, y, z) lies outside the box of this frame's drawn columns ({@link #copy}, {@link #seams}). */
+    private static boolean outsideDrawn(int x, int y, int z) {
+        return x < drawnMinX || x > drawnMaxX || y < drawnMinY || y > drawnMaxY || z < drawnMinZ || z > drawnMaxZ;
+    }
     /** Number of the frame, for {@link Column#stamp}. */
     private static int frameStamp;
     /** Copies grow by their {@link Column#grow} out to this far from the camera, and in proportion beyond (blocks). */
@@ -680,7 +691,7 @@ public final class DeformationRenderer {
      * breathing walls showed them bare, grey boxes and gaps in the flesh). Empty if none.
      */
     public static List<Copy> seams(int x, int y, int z) {
-        if (!frameReady || frameWarp) {
+        if (!frameReady || frameWarp || outsideDrawn(x, y, z)) {
             return List.of();
         }
         Column col = columns.get(VoxelPos.pack(x, y, z));
@@ -735,8 +746,8 @@ public final class DeformationRenderer {
      * A web's strip down a side ({@link #skirt}) reaches this far down it at most (blocks: two texels): its threads over
      * the edge and no farther. Down a side standing far out (a tick's hill out of a wall of the hollow's web) the edge's
      * texels drawn all the way down streaked the whole side (the owner, 2026-12-01: «баг наслоения иногда вот боковых
-     * граней когда выдвигаются ... там баг был из-за лозы на стене»). The oil's stains go all the way down: a black
-     * side, as the stain it comes from (cut short, the hill's sides showed bare rock in lines round every block).
+     * граней когда выдвигаются ... там баг был из-за лозы на стене»). The oil runs down them in ragged runs of
+     * its own ({@link OilRide}).
      */
     public static final float SKIRT_MOST = 2 / 16f;
 
@@ -776,6 +787,9 @@ public final class DeformationRenderer {
     public static Copy copy(int x, int y, int z) {
         if (!frameReady || frameWarp) {
             return null; // shortcut: the warp style bends its copies, paint stays on the still ground; rarely used
+        }
+        if (outsideDrawn(x, y, z)) {
+            return null; // every painter asks for every face it paints, mostly far from any copy
         }
         Column col = columns.get(VoxelPos.pack(x, y, z));
         if (col == null || col.fill || col.drawnStamp != frameStamp || col.meshes.isEmpty()) {
@@ -926,6 +940,34 @@ public final class DeformationRenderer {
         chaosPool = null; // baked anew when next asked for, by the Depth's creature too (which may ask first)
     }
 
+    /** A probe: the copies under a shader pack drawn as creatures ({@link CopyType}) or as the ground was. */
+    public static String copiesUnderPack(boolean creatures) {
+        CopyType.asCreatures = creatures;
+        return "probe: the copies under a pack drawn as " + (creatures ? "creatures" : "the ground");
+    }
+
+    /**
+     * A probe: the wasteland's ground scanned by strips as the player runs or from scratch at every move ({@code on},
+     * {@code off}); each strip checked against a scan from scratch ({@code check-on}, {@code check-off}); or the ground
+     * scanned from scratch now ({@code rescan}: the frames before and after it must be the same).
+     */
+    public static String strips(String how) {
+        switch (how) {
+            case "on", "off" -> ZoneColumns.strips = how.equals("on");
+            case "check-on", "check-off" -> ZoneColumns.checkStrips = how.equals("check-on");
+            case "log-on", "log-off" -> ZoneColumns.logScans = how.equals("log-on");
+            case "rescan" -> zone.rescanNow(Minecraft.getInstance().level == null ? 0
+                    : Minecraft.getInstance().level.getGameTime());
+            case "status" -> {
+                return "probe: the ground drawn now came from " + zone.drawnFrom();
+            }
+            default -> {
+                return "probe: strips on|off|check-on|check-off|log-on|log-off|rescan|status, not " + how;
+            }
+        }
+        return "probe: the wasteland's scan strips " + how;
+    }
+
     /** Drops everything that references the old level. */
     public static void reset() {
         groundShownAt = Long.MIN_VALUE / 2; // a new level's ground is not shown yet
@@ -1007,6 +1049,14 @@ public final class DeformationRenderer {
         if (level == null) {
             return false;
         }
+        // Shaders switched on or off (Iris's packs take the faces' shading away): the copies keep the shading they were
+        // baked with, flat or doubled, and so does every hill that comes again where one stood (the copies are kept by
+        // place). The owner, 2026-12-12: «твари у меня стали без каких либо теней»; so all bake again.
+        float shade = level.getShade(Direction.EAST, true);
+        if (shade != bakedShade) {
+            bakedShade = shade;
+            invalidate();
+        }
         if (modelsChanged) {
             modelsChanged = false;
             shared.clear();
@@ -1031,7 +1081,8 @@ public final class DeformationRenderer {
         long part = System.nanoTime();
         bumps(level, partialTick, tick);
         GroundField ground = ground(level, (double) tick + partialTick, partialTick, tick);
-        part = lap("ground", part);
+        // Not "ground": that names this renderer's whole stage (RenderStats#stage), which would count this twice.
+        part = lap("collect", part);
         frameSwallowing = AwakeningGround.swallowing(ground);
         frameWall = ground instanceof tremor.core.shape.FrontField;
         frameFront = frameWall ? (tremor.core.shape.FrontField) ground : null;
@@ -1206,8 +1257,18 @@ public final class DeformationRenderer {
         }
         part = lap("trim", part);
         LevelVoxelView seams = source.begin(level);
+        frameLayers = 0;
+        drawnMinX = drawnMinY = drawnMinZ = Integer.MAX_VALUE;
+        drawnMaxX = drawnMaxY = drawnMaxZ = Integer.MIN_VALUE;
         for (int i = 0, n = drawn.size(); i < n; i++) {
             Column col = drawn.get(i);
+            frameLayers |= col.layers;
+            drawnMinX = Math.min(drawnMinX, col.x);
+            drawnMinY = Math.min(drawnMinY, col.y);
+            drawnMinZ = Math.min(drawnMinZ, col.z);
+            drawnMaxX = Math.max(drawnMaxX, col.x);
+            drawnMaxY = Math.max(drawnMaxY, col.y);
+            drawnMaxZ = Math.max(drawnMaxZ, col.z);
             // The wall stands on a flat plain, its stacks covering each other's sides: no seams (they drew its own
             // ground over the body whatever the look, and cost a good part of the frame).
             col.cross = frameWarp || col.fill || frameWall && col.inZone && !col.inBump ? null : seam(seams, col, ground);
@@ -1731,6 +1792,11 @@ public final class DeformationRenderer {
             return null;
         }
         source.begin(level);
+        // The wasteland's way out is laid out and settles from the wave's start, its pool's bed turns to oil under one
+        // sinking: the ground there is no scan's to keep (ZoneColumns#unsettled).
+        var wave = tremor.client.wasteland.WastelandGround.state();
+        zone.unsettled(ground instanceof tremor.core.shape.FrontField && wave.waveStart() >= 0 ? wave.holeX() : Double.NaN,
+                wave.holeZ(), tremor.wasteland.WastelandScene.AREA);
         boolean ready = zone.update(ground, tick, camX, camY, camZ);
         groundShownAt = ready ? tick : groundShownAt;
         return ready ? ground : null;
@@ -2822,7 +2888,7 @@ public final class DeformationRenderer {
             }
             zoneSwellStale = true;
             if (col.inZone) {
-                zone.requestRescan();
+                zone.requestRescan(col.x, col.y, col.z);
             }
         }
     }
@@ -2896,19 +2962,26 @@ public final class DeformationRenderer {
     }
 
     private static void draw(RenderType layer) {
+        int bit = Column.layerBit(layer);
+        if (bit != 0 && (frameLayers & bit) == 0) {
+            return; // no column drawn has anything in this layer (most frames: translucent, tripwire)
+        }
         MultiBufferSource.BufferSource out = buffers();
+        RenderType as = CopyType.of(layer);
         VertexConsumer consumer = null;
         for (int i = 0, n = drawn.size(); i < n; i++) {
             Column col = drawn.get(i);
+            if (bit != 0 && (col.layers & bit) == 0) {
+                continue; // nothing in this layer: as below, without looking into its maps
+            }
             VertexList mesh = col.meshes.get(layer);
             VertexList deco = col.decoMeshes.get(layer);
             if (mesh == null && deco == null) {
                 continue;
             }
             if (consumer == null) {
-                consumer = out.getBuffer(layer);
+                consumer = out.getBuffer(as);
             }
-            VertexList.dim = tremor.client.lair.LairPaint.dim(col.x, col.y, col.z); // a lair's ground is dark, its hills too
             float bx = (float) (col.x - camX);
             float by = (float) (col.y - camY);
             float bz = (float) (col.z - camZ);
@@ -3035,14 +3108,13 @@ public final class DeformationRenderer {
                 frameCopies++;
             }
         }
-        VertexList.dim = 255;
         if (consumer == null) {
             return;
         }
         RenderSystem.enablePolygonOffset();
         RenderSystem.polygonOffset(POLYGON_OFFSET_FACTOR, POLYGON_OFFSET_UNITS);
         long start = System.nanoTime();
-        out.endBatch(layer);
+        out.endBatch(as);
         RenderStats.recordUpload(System.nanoTime() - start);
         RenderSystem.polygonOffset(0f, 0f);
         RenderSystem.disablePolygonOffset();
@@ -3410,6 +3482,9 @@ public final class DeformationRenderer {
         return (h >>> 11) * 0x1.0p-53;
     }
 
+    /** {@link Direction#values()} once: it makes a new array at every call, and {@link #hidden} runs for every copy. */
+    private static final Direction[] DIRECTIONS = Direction.values();
+
     /**
      * The faces of copy {@code k} of the stack of {@code col} (at {@code off} along its axis) that cannot show, as
      * {@link Direction} ordinal bits (the user: draw no phantom hidden by other phantoms); none unless its block is a
@@ -3426,7 +3501,7 @@ public final class DeformationRenderer {
         if (k > 0) {
             hidden |= 1 << a.ordinal();
         }
-        for (Direction d : Direction.values()) {
+        for (Direction d : DIRECTIONS) {
             if (d.getAxis() == a.getAxis()) {
                 continue;
             }
@@ -3489,6 +3564,7 @@ public final class DeformationRenderer {
         col.baked = true;
         col.meshes.clear();
         col.decoMeshes.clear();
+        col.layers = 0;
         BlockPos pos = col.pos, decoPos = col.decoPos, source = col.source;
         BlockState state = view.stateAt(source.getX(), source.getY(), source.getZ());
         BlockState deco = view.stateAt(decoPos.getX(), decoPos.getY(), decoPos.getZ());
@@ -3520,6 +3596,7 @@ public final class DeformationRenderer {
                 && view.isOpen(decoPos.getX(), decoPos.getY(), decoPos.getZ())) {
             bakeInto(dispatcher, level, deco, decoPos, light, col.decoMeshes);
         }
+        col.layersBaked();
         probe.set(null, 0, 0);
     }
 

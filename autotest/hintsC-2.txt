@@ -1,0 +1,277 @@
+# proto/hints, point 2 of briefs/hintsC.md: when a hint shows. The lair of nestdrag-film.txt (seed 21, cave 1), the HUD
+# on, shears in hand. probe hints-forget first: nothing learnt.
+# 1. Hung the first time (w1_ every 4 ticks): the hint comes half a second after the tentacles face the player; their
+#    first strike lands and the tentacles are learnt ("Spot hints: hung learnt" in the log); cut free (twice round the
+#    three tentacles: the tulip's snakes before them take some strokes).
+# 2. Hung again, learnt (w2_ every 4 ticks): no hint at first sight; it comes after 6 s by them without a strike; cut free.
+# 3. Hung again with effects.spotHints off (w3_ every 8 ticks): no hint at all for 8 s; the setting back on, it comes
+#    (6 s later, learnt); cut free.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hintsC-2.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 4 true
+hud on
+view first
+cmd give @s minecraft:shears
+probe hints-forget
+log --- hang 1
+cmd kill @e[type=tremor:mini_tremor]
+cmd gamemode creative
+cmd tremor worldlair go nest 1 6
+wait 40
+cmd gamemode survival
+wait 40
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 1200 worldlair: NEST HOLD
+cmd kill @e[type=item]
+waitfor 600 worldlair: NEST HUNG
+every 4 w1_
+probe nestgrab-aim-1
+wait 60
+probe nestgrab-aim-0
+wait 12
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+wait 6
+probe nestgrab-aim-1
+wait 12
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+wait 6
+probe nestgrab-aim-2
+wait 12
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+wait 6
+probe nestgrab-aim-0
+wait 12
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+wait 6
+probe nestgrab-aim-1
+wait 12
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+wait 6
+probe nestgrab-aim-2
+wait 12
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+wait 6
+waitfor 200 worldlair: NEST FREE
+wait 30
+every 0 w1_
+cmd gamemode creative
+waitfor 900 worldlair: NEST REST
+wait 40
+log --- hang 2
+cmd kill @e[type=tremor:mini_tremor]
+cmd gamemode creative
+cmd tremor worldlair go nest 1 6
+wait 40
+cmd gamemode survival
+wait 40
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 1200 worldlair: NEST HOLD
+cmd kill @e[type=item]
+waitfor 600 worldlair: NEST HUNG
+every 4 w2_
+probe nestgrab-aim-1
+wait 200
+probe nestgrab-aim-0
+wait 12
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+wait 6
+probe nestgrab-aim-1
+wait 12
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+wait 6
+probe nestgrab-aim-2
+wait 12
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+wait 6
+probe nestgrab-aim-0
+wait 12
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+wait 6
+probe nestgrab-aim-1
+wait 12
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+wait 6
+probe nestgrab-aim-2
+wait 12
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+wait 6
+waitfor 200 worldlair: NEST FREE
+wait 30
+every 0 w2_
+cmd gamemode creative
+waitfor 900 worldlair: NEST REST
+wait 40
+log --- hang 3
+cmd kill @e[type=tremor:mini_tremor]
+cmd gamemode creative
+cmd tremor worldlair go nest 1 6
+wait 40
+cmd gamemode survival
+wait 40
+config client:effects.spotHints false
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 1200 worldlair: NEST HOLD
+cmd kill @e[type=item]
+waitfor 600 worldlair: NEST HUNG
+every 8 w3_
+probe nestgrab-aim-1
+wait 200
+config client:effects.spotHints true
+wait 180
+probe nestgrab-aim-0
+wait 12
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+wait 6
+probe nestgrab-aim-1
+wait 12
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+wait 6
+probe nestgrab-aim-2
+wait 12
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+wait 6
+probe nestgrab-aim-0
+wait 12
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+wait 6
+probe nestgrab-aim-1
+wait 12
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+wait 6
+probe nestgrab-aim-2
+wait 12
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+hold attack 1
+wait 7
+wait 6
+waitfor 200 worldlair: NEST FREE
+wait 30
+every 0 w3_
+cmd gamemode creative
+waitfor 900 worldlair: NEST REST
+wait 40
+quit

@@ -1,0 +1,108 @@
+# MOCK stills, do not ship (the owner, 2026-12-03: «как игрока хватает лоза и тянет за ноги и типа он прям видит своё
+# майнкрафт тело и как ноги связаны»; his worry: «лоза на полу рисуется пикселями, а не объемна, и её обхват или поднятия
+# в воздух просто бредово будет работать наверное»; on a mock first: «Да, макет»). The grab of nests-film-grab.txt: a
+# thing dropped at the feet of a player standing still 3 blocks before the nest of cave 1, the strand creeps to them and
+# holds them; the game frozen there (tick freeze, the hold kept). The flat strand as it is (g0_own), then its end lifted
+# off the floor and coiled round both legs in three looks (probe nestgrab-1|2|3: lumps as the heart's fingers, smaller
+# lumps, one thick cord), each from the player's own third person view (_own), from another player's eye three blocks
+# off (_other) and close at the feet (_feet): a camera of the client's own, the player drawn as others see them.
+# Sheet: tools/contact-sheet.py <report> _sheet.png g0_own g1_own g1_other g1_feet g2_own g2_other g2_feet g3_own ...
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nestgrab-mock.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud off
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+hud off
+cmd tremor worldlair go nest 1
+cmd tp @s 561.5 73 563.5 252 30
+view back 2.6
+wait 60
+cmd summon item 561.5 75.5 563.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+waitfor 600 worldlair: NEST HOLD
+cmd tick freeze
+cmd kill @e[type=item]
+cmd tp @e[type=tremor:mini_tremor] 600 140 600
+wait 20
+probe nestgrab-0
+screenshot g0_own
+log --- look 1
+probe nestgrab-1
+view back 2.6
+wait 10
+screenshot g1_own
+probe nestgrab-cam-other
+view first
+wait 30
+screenshot g1_other
+probe nestgrab-cam-feet
+wait 30
+screenshot g1_feet
+probe nestgrab-cam-off
+view back 2.6
+wait 30
+log --- look 2
+probe nestgrab-2
+view back 2.6
+wait 10
+screenshot g2_own
+probe nestgrab-cam-other
+view first
+wait 30
+screenshot g2_other
+probe nestgrab-cam-feet
+wait 30
+screenshot g2_feet
+probe nestgrab-cam-off
+view back 2.6
+wait 30
+log --- look 3
+probe nestgrab-3
+view back 2.6
+wait 10
+screenshot g3_own
+probe nestgrab-cam-other
+view first
+wait 30
+screenshot g3_other
+probe nestgrab-cam-feet
+wait 30
+screenshot g3_feet
+probe nestgrab-cam-off
+view back 2.6
+wait 30
+cmd tick unfreeze
+quit

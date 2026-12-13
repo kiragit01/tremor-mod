@@ -35,7 +35,8 @@ public final class LairClient {
         TremorLairPayload p;
         final ClientLevel level;
         final LairStain stain;
-        final LairPaint.Kept kept = new LairPaint.Kept();
+        /** Let go far off ({@link #FORGET}), worked out again on the way back as on first sight. */
+        LairPaint.Kept kept = new LairPaint.Kept();
 
         Seen(TremorLairPayload p, ClientLevel level) {
             this.p = p;
@@ -50,6 +51,12 @@ public final class LairClient {
     }
 
     static final Map<Integer, Seen> LAIRS = new HashMap<>();
+    /**
+     * A stain's painter lets go of what it worked out of it (the ground followed, every face's needs: some megabytes a
+     * grown lair) once the player is this much farther off than it is drawn from ({@link LairPaint#FAR} past its radius).
+     * Kept till the player left the level, a session among the world's many lairs (up to 100 now) held all it had met.
+     */
+    private static final double FORGET = 64;
     private static boolean sinking;
     private static int sinkTicks;
     /** The level the sinking began in: it is over once the player is anywhere else. */
@@ -64,6 +71,9 @@ public final class LairClient {
         game.addListener(LairClient::onPlayerTickPre);
         game.addListener(LairClient::onMovementInput);
         tremor.client.render.RenderStats.stage(game, "lair stain", LairPaint::onRenderLevelStage);
+        game.addListener(LairPaint::onSectionBuilt); // what changes a stain's ground: it is looked at again
+        game.addListener(net.neoforged.neoforge.event.level.ChunkEvent.Load.class, LairPaint::onChunk);
+        game.addListener(net.neoforged.neoforge.event.level.ChunkEvent.Unload.class, LairPaint::onChunk);
         game.addListener(OilSplashes::onRenderLevelStage); // the oil splashes drawn out toward a living lair
         game.addListener(OilSplashes::onLoggingOut);
         game.addListener(WorldLairClient::onClientTick);
@@ -75,6 +85,24 @@ public final class LairClient {
         tremor.client.render.RenderStats.stage(game, "mend vines", MendVines::onRenderLevelStage); // a block mended, over the web
         game.addListener(LairBar::onBossBar);
         tremor.client.render.RenderStats.stage(game, "lair knots", LairKnots::onRenderLevelStage);
+        game.addListener(LairNests::onRenderLevelStage); // the caves' main nests
+        game.addListener(LairNests::onPlayerTickPost); // their clumps keep the player off
+        game.addListener(LairNests::onRightClickBlock); // shears cutting a strand are not followed by the other hand
+        game.addListener(FleshHold::onRightClickBlock); // no block into the flesh drawn here (the server refuses it)
+        // A main nest's strand takes a player as a film: their body drawn in it, moved along it, its camera, the strikes.
+        // Last of all: a mod cancelling the drawing of a player after it had moved the body would leave the pose pushed
+        // with no Post to pop it (the game stops on a pose stack not empty).
+        game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, NestHold::onRenderPlayerPre);
+        game.addListener(NestHold::onRenderPlayerPost);
+        game.addListener(NestHold::onMovementInput);
+        game.addListener(NestHold::onClientTick);
+        game.addListener(net.neoforged.bus.api.EventPriority.HIGH, NestHold::onCameraAngles); // others' shakes on top
+        game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, NestHold::onCameraDistance); // after the autotest's
+        game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, NestHold::onComputeFov); // the film's eyes
+        game.addListener(NestHold::onRenderLevelStage);
+        game.addListener(NestHold::onInteraction);
+        game.addListener(NestHold::onRenderHand);
+        game.addListener(LairHints::onClientTick); // the hints of the strands and the heart's lit point
         game.addListener(AvalancheClient::onClientTick);
         game.addListener(AvalancheClient::onCameraAngles);
         game.addListener(GripTouch::onPlayerTickPost);
@@ -90,6 +118,9 @@ public final class LairClient {
                 Seen old = LAIRS.get(p.id());
                 if (old != null && old.level == level && old.p.seed() == p.seed() && old.p.x() == p.x()
                         && old.p.z() == p.z()) {
+                    if (old.p.y() != p.y()) {
+                        old.kept.changed = true; // its middle's ground looked for from another height
+                    }
                     old.p = p; // the same one: what its painter has worked out of it stays
                 } else if (level != null) {
                     LAIRS.put(p.id(), new Seen(p, level));
@@ -115,6 +146,9 @@ public final class LairClient {
         WorldLairClient.forget();
         AvalancheClient.forget();
         MendVines.forget();
+        NestHold.reset();
+        LairNests.forget();
+        VineStir.forget();
         sinking = false;
     }
 
@@ -126,6 +160,10 @@ public final class LairClient {
         }
         LAIRS.values().removeIf(seen -> seen.level != mc.level);
         for (Seen seen : LAIRS.values()) {
+            if (mc.player != null && seen.kept.half >= 0 && Math.hypot(mc.player.getX() - seen.p.x(), mc.player.getZ()
+                    - seen.p.z()) > LairPaint.FAR + Math.max(seen.p.r0(), seen.p.r1()) + FORGET) {
+                seen.kept = new LairPaint.Kept();
+            }
             // Heard breathing as its stain is seen to.
             double breath = seen.stain.breath(mc.level.getGameTime() / 20.0) / LairStain.BREATH;
             tremor.client.sound.TrialSoundscape.lair(seen.p, seen.radius(mc.level.getGameTime()), breath);

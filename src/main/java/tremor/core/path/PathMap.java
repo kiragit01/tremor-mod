@@ -14,7 +14,23 @@ public final class PathMap {
     public interface Cells {
         /** Whether the cell at {@code x, y, z} (inside the box) is open: air goes through it. */
         boolean open(int x, int y, int z);
+
+        /**
+         * The block's shape in the cell, for what lies on its faces: bit d (a Direction ordinal) set where it is full
+         * on that side ({@link #FULL} every way), and from bit {@link #LOW} up the height in sixteenths of a low block
+         * lying flat over the whole floor of the cell (a carpet, a snow layer), 0 for none. By default an open cell is
+         * none of these and any other is full every way.
+         */
+        default int shape(int x, int y, int z) {
+            return open(x, y, z) ? 0 : FULL;
+        }
     }
+
+    /**
+     * {@link Cells#shape}: full every way, and where the low block's height starts (4 bits); a block a vine's strands go
+     * by as through air but climb onto at its hinge or its post ({@code VineTendrils#climb}: a door, a fence).
+     */
+    public static final int FULL = 63, LOW = 6, THIN = 1 << 10;
 
     private static final int STEP = 5;
     private static final int SLANT = 7;

@@ -1,0 +1,179 @@
+# proto/hollowtentacles, the strands' second part, one more point (the owner, 2026-12-05): the hollow's draught, the dust drawn into the mouth of the escape tunnel (the narrow way to the edge), gathered into one neat straight line («просто все частицы в такую ровную линию собираются, и это не так круто»). A real hollow (the default world entered on the surface at 38.5 64 43.5, as the strands' films; the way differs from run to run there), the hollow's own fog and dark, survival, no HUD. The hollow's clock and closing off.
+# Before the change (run 20261205-150611) one hollow with these takes and in_ (from two steps out walking into the tunnel, then facing out); after it the takes in three hollows one after another (the mouth may open on open ground or start in a closed dug way, it differs from hollow to hollow), prefixes 1 to 3, entered at 38.5 43.5, 238.5 43.5 and 38.5 243.5:
+# farN_: own eyes five steps out of the mouth, facing it (8 s). nearN_: two steps out, facing it (6 s). backN_: one step out, facing away from it, the dust coming at the eyes (6 s). camN_: a still camera two blocks behind the player three steps out and a little up, looking at the player and on to the mouth (6 s).
+# At /tick rate 5 for the takes (a shot a tick). Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowstrands2-draught.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 0
+config hollow.level.graceSeconds 600
+config hollow.level.closeSpeed 0
+config hollow.level.noiseFactor 0
+hud off
+cmd tp @s 38.5 64.0 43.5
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow totunnel out 5
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+wait 60
+log --- hollow 1, far: five steps out, facing the mouth
+cmd tick rate 5
+every 1 far1_
+wait 160
+every 0 -
+cmd tick rate 20
+log --- hollow 1, near: two steps out, facing the mouth
+cmd tremor hollow totunnel out 2
+wait 40
+cmd tick rate 5
+every 1 near1_
+wait 120
+every 0 -
+cmd tick rate 20
+log --- hollow 1, back: one step out, facing away from the mouth
+cmd tremor hollow totunnel out 1
+cmd tp @s ~ ~ ~ ~180 0
+wait 40
+cmd tick rate 5
+every 1 back1_
+wait 120
+every 0 -
+cmd tick rate 20
+log --- hollow 1, cam: a still camera behind the player three steps out
+cmd tremor hollow totunnel out 3
+wait 30
+probe hollowcam--2.0,0.6,0
+wait 20
+cmd tick rate 5
+every 1 cam1_
+wait 120
+every 0 -
+cmd tick rate 20
+probe hollowcam-off
+cmd tremor hollow leave
+wait 80
+waitchunks
+cmd spreadplayers 238.5 43.5 0 1 false @s
+wait 40
+waitchunks
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow totunnel out 5
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+wait 60
+log --- hollow 2, far: five steps out, facing the mouth
+cmd tick rate 5
+every 1 far2_
+wait 160
+every 0 -
+cmd tick rate 20
+log --- hollow 2, near: two steps out, facing the mouth
+cmd tremor hollow totunnel out 2
+wait 40
+cmd tick rate 5
+every 1 near2_
+wait 120
+every 0 -
+cmd tick rate 20
+log --- hollow 2, back: one step out, facing away from the mouth
+cmd tremor hollow totunnel out 1
+cmd tp @s ~ ~ ~ ~180 0
+wait 40
+cmd tick rate 5
+every 1 back2_
+wait 120
+every 0 -
+cmd tick rate 20
+log --- hollow 2, cam: a still camera behind the player three steps out
+cmd tremor hollow totunnel out 3
+wait 30
+probe hollowcam--2.0,0.6,0
+wait 20
+cmd tick rate 5
+every 1 cam2_
+wait 120
+every 0 -
+cmd tick rate 20
+probe hollowcam-off
+cmd tremor hollow leave
+wait 80
+waitchunks
+cmd spreadplayers 38.5 243.5 0 1 false @s
+wait 40
+waitchunks
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow totunnel out 5
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+wait 60
+log --- hollow 3, far: five steps out, facing the mouth
+cmd tick rate 5
+every 1 far3_
+wait 160
+every 0 -
+cmd tick rate 20
+log --- hollow 3, near: two steps out, facing the mouth
+cmd tremor hollow totunnel out 2
+wait 40
+cmd tick rate 5
+every 1 near3_
+wait 120
+every 0 -
+cmd tick rate 20
+log --- hollow 3, back: one step out, facing away from the mouth
+cmd tremor hollow totunnel out 1
+cmd tp @s ~ ~ ~ ~180 0
+wait 40
+cmd tick rate 5
+every 1 back3_
+wait 120
+every 0 -
+cmd tick rate 20
+log --- hollow 3, cam: a still camera behind the player three steps out
+cmd tremor hollow totunnel out 3
+wait 30
+probe hollowcam--2.0,0.6,0
+wait 20
+cmd tick rate 5
+every 1 cam3_
+wait 120
+every 0 -
+cmd tick rate 20
+probe hollowcam-off
+cmd tremor hollow leave
+wait 80
+waitchunks

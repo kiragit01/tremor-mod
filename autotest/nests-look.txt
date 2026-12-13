@@ -1,0 +1,61 @@
+# The main nests of a lair's caves as they look now, the tulip of flesh (the three looks first mocked here, a heap, a
+# pod and a crown, gave way to it: the tulip of nesttulip; their probes are gone). The lair of lair-sound.txt (seed 21,
+# mouth 545 101 610); the nest of cave 1 and of cave 3 from 3 blocks before it at the eyes, as the cave is lit and with
+# night vision (_nv); then a close one (_close) and a breath (_breath: 2 s on). Creative: nothing hears the camera.
+# Sheet: tools/contact-sheet.py <report> _sheet.png t1 t1_nv t3 t3_nv t3_close t3_breath
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nests-look.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud off
+log --- the tulip
+cmd tremor worldlair go nest 1
+wait 60
+screenshot t1
+cmd effect give @s minecraft:night_vision infinite 0 true
+wait 10
+screenshot t1_nv
+cmd effect clear @s
+cmd tremor worldlair go nest 3
+wait 60
+screenshot t3
+cmd effect give @s minecraft:night_vision infinite 0 true
+wait 10
+screenshot t3_nv
+log --- close, and a breath on
+cmd tp @s ^ ^ ^1.2
+wait 20
+screenshot t3_close
+wait 40
+screenshot t3_breath
+quit

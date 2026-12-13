@@ -23,6 +23,8 @@ import tremor.hollow.level.SinkTracker;
 public final class QuicksandBlockEntity extends BlockEntity {
     private BlockState original = Blocks.AIR.defaultBlockState();
     private int softness;
+    /** A swallow's: it does not hold a walker ({@link QuicksandBlock#entityInside}). */
+    private boolean loose;
 
     public QuicksandBlockEntity(BlockPos pos, BlockState state) {
         super(TremorBlocks.QUICKSAND_ENTITY.get(), pos, state);
@@ -38,14 +40,23 @@ public final class QuicksandBlockEntity extends BlockEntity {
         return softness;
     }
 
-    /** Sets the block it was and how much of it has given way, and sends both to the clients near. */
-    public void set(BlockState original, int softness) {
+    /** Whether it lets a walker through at their own pace (a swallow's). */
+    public boolean loose() {
+        return loose;
+    }
+
+    /**
+     * Sets the block it was, how much of it has given way and whether it holds a walker ({@code loose}: not), and sends
+     * them to the clients near.
+     */
+    public void set(BlockState original, int softness, boolean loose) {
         int soft = Math.max(0, Math.min(SinkTracker.MAX_SOFTNESS, softness));
-        if (original.equals(this.original) && soft == this.softness) {
+        if (original.equals(this.original) && soft == this.softness && loose == this.loose) {
             return;
         }
         this.original = original;
         this.softness = soft;
+        this.loose = loose;
         setChanged();
         if (level != null && !level.isClientSide()) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
@@ -57,6 +68,7 @@ public final class QuicksandBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         original = NbtUtils.readBlockState(registries.lookupOrThrow(Registries.BLOCK), tag.getCompound("original"));
         softness = Math.max(0, Math.min(SinkTracker.MAX_SOFTNESS, tag.getInt("softness")));
+        loose = tag.getBoolean("loose");
     }
 
     @Override
@@ -64,6 +76,7 @@ public final class QuicksandBlockEntity extends BlockEntity {
         super.saveAdditional(tag, registries);
         tag.put("original", NbtUtils.writeBlockState(original));
         tag.putInt("softness", softness);
+        tag.putBoolean("loose", loose);
     }
 
     @Override

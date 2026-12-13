@@ -76,6 +76,21 @@ public final class ClientTremor {
     public static final double MAX_LEAP = 16;
     private static final double MAX_LEAP_DISTANCE = 64;
     private static long lastStatesNanos;
+    /**
+     * How a grown tremor's hill is drawn out toward its prey (the server's {@code stretch} and {@code prey}), and the way
+     * it is drawn out now ({@link BumpParams#reach}), by instance: the way follows the prey as the client sees it, and
+     * swings or grows toward a new one over {@link #REACH_EASE} seconds, so nothing jumps.
+     */
+    private static final class Reach {
+        double stretch = 1;
+        int prey = -1;
+        Vec3 shown = Vec3.ZERO;
+    }
+
+    private static final Map<Integer, Reach> reaches = new HashMap<>();
+    private static final double REACH_EASE = 0.15;
+    /** The partial tick of the latest frame, for where the prey is drawn. */
+    private static float framePartial;
 
     /**
      * How a leap is drawn: the leap, how far the hill has poured over (0..1, from the tremor's way through it), the
@@ -95,11 +110,47 @@ public final class ClientTremor {
     private ClientTremor() {
     }
 
+    /** Autotests only: the tremors' states received since {@link #countStates} (-1: not counting), their bytes. */
+    private static long statesCounted = -1, statesBytes, statesSince, slowStates;
+    private static final net.minecraft.network.FriendlyByteBuf SIZE = new net.minecraft.network.FriendlyByteBuf(
+            io.netty.buffer.Unpooled.buffer());
+
+    /** Autotests only ({@code probe states-count}): counts the states received from now on. */
+    public static String countStates() {
+        statesCounted = 0;
+        statesBytes = 0;
+        slowStates = 0;
+        statesSince = System.nanoTime();
+        return "probe: the tremors' states counted from now";
+    }
+
+    /** Autotests only ({@code probe states}): what came since {@link #countStates}, a second's worth. */
+    public static String statesCounted() {
+        double seconds = (System.nanoTime() - statesSince) / 1e9;
+        if (statesCounted < 0 || seconds <= 0) {
+            return "probe: the tremors' states are not counted";
+        }
+        // A custom payload's frame: the length, the packet's id, the payload's id ("tremor:state").
+        long framed = statesBytes + statesCounted * (2 + 1 + 1 + "tremor:state".length());
+        return String.format(java.util.Locale.ROOT, "probe: tremor states %.1f s: %d (%.0f a second, %.0f%% told slow),"
+                        + " %.1f KB/s of payload, %.1f KB/s with the packets' frames", seconds, statesCounted,
+                statesCounted / seconds, 100.0 * slowStates / Math.max(1, statesCounted), statesBytes / seconds / 1024,
+                framed / seconds / 1024);
+    }
+
     public static void acceptState(TremorStatePayload payload) {
         long now = System.nanoTime();
+        if (statesCounted >= 0) {
+            statesCounted++;
+            slowStates += payload.next() > 2 ? 1 : 0;
+            SIZE.clear();
+            TremorStatePayload.STREAM_CODEC.encode(SIZE, payload);
+            statesBytes += SIZE.readableBytes();
+        }
         adopt(Minecraft.getInstance().level);
         if (!payload.present()) {
             playbacks.remove(payload.instance());
+            reaches.remove(payload.instance());
             shapes.remove(payload.instance());
             shapesBefore.remove(payload.instance());
             shapesSince.remove(payload.instance());
@@ -115,7 +166,14 @@ public final class ClientTremor {
                 payload.stage(), rippleStart, payload.lurk());
         if (snap != null) {
             playbacks.computeIfAbsent(payload.instance(), instance -> new SnapshotPlayback())
-                    .accept(payload.instance(), snap, now);
+                    .accept(payload.instance(), snap, now, payload.next());
+            if (payload.stretch() > 1 && Float.isFinite(payload.stretch()) || reaches.containsKey(payload.instance())) {
+                Reach reach = reaches.computeIfAbsent(payload.instance(), i -> new Reach());
+                reach.stretch = Float.isFinite(payload.stretch()) ? Math.min(2, payload.stretch()) : 1;
+                if (payload.prey() >= 0) {
+                    reach.prey = payload.prey();
+                }
+            }
             if (sane(payload.leap(), payload.position())) {
                 leapsTold.put(payload.instance(), payload.leap());
             } else {
@@ -166,6 +224,7 @@ public final class ClientTremor {
             return List.of();
         }
         adopt(level);
+        framePartial = partialTick;
         TickRateManager rates = level.tickRateManager();
         boolean running = rates.runsNormally() && !Minecraft.getInstance().isPaused();
         // The sum in doubles: a long and a float add as floats, which hold whole ticks only from 8.4 million on (a
@@ -195,6 +254,7 @@ public final class ClientTremor {
             SnapshotPlayback.Sample sample = entry.getValue().sample(gameTime, nanos, tickRate, running);
             if (sample == null) {
                 if (entry.getValue().isEmpty()) {
+                    reaches.remove(entry.getKey());
                     leapsTold.remove(entry.getKey());
                     leaps.remove(entry.getKey());
                     it.remove(); // gone stale: out of the sync range, or gone without word
@@ -211,7 +271,8 @@ public final class ClientTremor {
             if (shape != null) {
                 // Lying in wait it is round, wide, low and breathing (core Ambush), more so as it settles in.
                 BumpParams drawn = shape.lurking(sample.lurk(), tremor.core.behavior.Ambush.SPREAD).withAmplitude(
-                        sample.amplitude() * tremor.core.behavior.Ambush.breath(gameTime / 20.0, sample.lurk()));
+                        sample.amplitude() * tremor.core.behavior.Ambush.breath(gameTime / 20.0, sample.lurk()))
+                        .withReach(reach(entry.getKey(), sample.frame(), dt));
                 RenderState state = new RenderState(sample.frame(), drawn, shape.amplitude(), sample.phase(),
                         entry.getKey(), sample.stage(), sample.rippleAge(), null);
                 for (RenderState part : pour(state, dt)) {
@@ -340,6 +401,33 @@ public final class ClientTremor {
                 instance, own.stage(), instance == own.instance() ? own.rippleAgeSeconds() : Double.NaN, null);
     }
 
+    /**
+     * The way the hill of {@code instance} is drawn out toward its prey this frame ({@link BumpParams#reach}), or null:
+     * toward where the prey is drawn, in the hill's plane, as long as the server's stretch less 1; eased from the way it
+     * was drawn out last frame ({@code dt} seconds ago). Gone once it is back to nothing and the server says none.
+     */
+    private static Vec3 reach(int instance, BumpFrame frame, double dt) {
+        Reach reach = reaches.get(instance);
+        if (reach == null) {
+            return null;
+        }
+        Vec3 target = Vec3.ZERO;
+        net.minecraft.world.entity.Entity prey = reach.stretch > 1 && owner != null ? owner.getEntity(reach.prey) : null;
+        if (prey != null) {
+            net.minecraft.world.phys.Vec3 at = prey.getPosition(framePartial);
+            Vec3 toward = new Vec3(at.x, at.y, at.z).sub(frame.center()).projectOnPlane(frame.normal());
+            if (toward.length() > 0.25) {
+                target = toward.normalize().scale(reach.stretch - 1);
+            }
+        }
+        reach.shown = reach.shown.lerp(target, 1 - Math.exp(-dt / REACH_EASE));
+        if (reach.stretch <= 1 && reach.shown.length() < 1e-3) {
+            reaches.remove(instance);
+            return null;
+        }
+        return reach.shown;
+    }
+
     /** Whether a leap the server tells is one to draw: finite, at most {@link #MAX_LEAP} long, near the entity. */
     private static boolean sane(TremorStatePayload.Leap leap, Vec3 position) {
         return leap != null && leap.from().isFinite() && leap.to().isFinite() && leap.fromNormal().isFinite()
@@ -379,6 +467,7 @@ public final class ClientTremor {
 
         leapsTold.clear();
         leaps.clear();
+        reaches.clear();
         owner = null;
         presence = null;
         lastStates = List.of();

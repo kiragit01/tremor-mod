@@ -1,0 +1,129 @@
+# Point 1 of briefs/nestfollow.md, the lead's check (no new rule): a plain walk on wool carpet beside a calm nest against
+# sneaking on its stone. The nest of cave 1 of the lair of nestdrag-film.txt (558 73 564). Two lines along its west
+# side, north to south: x 556 (2.0 blocks from its middle at the closest, by the middle of the block underfoot, which is
+# where the hearing puts a step) and x 557 (1.0, the tulip pushing the walker out to some 1.3). Passes, the nest calm
+# (anger 0) each time: walking on white carpet laid along each line; then the carpet gone, sneaking on the stone along
+# each; then walking on the stone along x 556. The log says what it hears and how far off ("hears step (.. heard, ..
+# its threshold) .. blocks off", the distance from just over its middle); its strand "takes" the player.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nests-carpet.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud off
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd effect give @s minecraft:saturation infinite 0 true
+view first
+cmd tremor worldlair go nest 1 12
+wait 40
+cmd fill 556 73 562 557 73 567 minecraft:white_carpet
+log --- carpet 1: calm, walking on carpet along x 556 (2.0 blocks off at the closest)
+cmd tremor worldlair nest 1 anger 0
+cmd tp @s 556.5 73.1 567.4 facing 556.5 74 562.0
+wait 70
+screenshot k_carpet
+lookat path 556.5,562.3
+press forward
+wait 40
+lookat lair off
+release
+wait 60
+cmd kill @e[type=tremor:mini_tremor]
+log --- carpet 2: calm, walking on carpet along x 557 (1.0 off, pushed out to some 1.3)
+cmd tremor worldlair nest 1 anger 0
+cmd tp @s 557.5 73.1 567.4 facing 557.5 74 562.0
+wait 70
+lookat path 557.5,562.3
+press forward
+wait 40
+lookat lair off
+release
+wait 60
+cmd kill @e[type=tremor:mini_tremor]
+log --- carpet 3: again along x 556
+cmd tremor worldlair nest 1 anger 0
+cmd tp @s 556.5 73.1 567.4 facing 556.5 74 562.0
+wait 70
+lookat path 556.5,562.3
+press forward
+wait 40
+lookat lair off
+release
+wait 60
+cmd kill @e[type=tremor:mini_tremor]
+cmd fill 556 73 562 557 73 567 minecraft:air
+log --- stone 1: calm, sneaking on the stone along x 556 (2.0 off)
+cmd tremor worldlair nest 1 anger 0
+cmd tp @s 556.5 73 567.4 facing 556.5 74 562.0
+press sneak
+wait 70
+lookat path 556.5,562.3
+press forward+sneak
+wait 110
+lookat lair off
+release
+press sneak
+wait 60
+release
+cmd kill @e[type=tremor:mini_tremor]
+log --- stone 2: calm, sneaking on the stone along x 557 (1.0 off, pushed out to some 1.3)
+cmd tremor worldlair nest 1 anger 0
+cmd tp @s 557.5 73 567.4 facing 557.5 74 562.0
+press sneak
+wait 70
+lookat path 557.5,562.3
+press forward+sneak
+wait 110
+lookat lair off
+release
+press sneak
+wait 60
+release
+cmd kill @e[type=tremor:mini_tremor]
+log --- stone 3: calm, walking on the stone along x 556 (as a plain step is heard)
+cmd tremor worldlair nest 1 anger 0
+cmd tp @s 556.5 73 567.4 facing 556.5 74 562.0
+wait 70
+lookat path 556.5,562.3
+press forward
+wait 40
+lookat lair off
+release
+wait 60
+cmd kill @e[type=tremor:mini_tremor]
+cmd tremor worldlair nest 1 anger 0
+wait 20
+quit

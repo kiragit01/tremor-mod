@@ -159,6 +159,7 @@ public final class CachePullClient {
             off = 0;
             return;
         }
+        hint(player, p, now);
         if (p.autopilot()) {
             steer(player, now);
             // A test client never grabs the mouse, so vanilla tells the server mining stopped at once, and the
@@ -194,6 +195,24 @@ public final class CachePullClient {
             mc.level.playLocalSound(x + 0.5, y + 0.5, z + 0.5, SoundEvents.CROSSBOW_LOADING_MIDDLE.value(),
                     SoundSource.BLOCKS, 0.7f, 0.6f + 0.13f * off, false);
         }
+    }
+
+    /**
+     * The pull's hint ({@link tremor.client.hint.SpotHints}): at its knot, the thing in hand, a segment a stage (the
+     * owner, 2026-12-05: «допустим»).
+     */
+    private static void hint(LocalPlayer player, TremorCachePullPayload p, long now) {
+        if (!tremor.client.hint.SpotHints.on()) {
+            return;
+        }
+        double share = Mth.clamp((now - p.stageStart()) / (double) Seam.STAGE_TICKS, 0, 1);
+        double[] head = Seam.head(Seam.rows(p.seed(), p.stage()), p.stage(), share);
+        double[] at = Seam.point(p.pos().getX(), p.pos().getY(), p.pos().getZ(), p.face(), head[0], head[1], 0.02);
+        tremor.client.hint.SpotHints.Spot s = tremor.client.hint.SpotHints.spot(tremor.client.hint.SpotHints.Thing.PULL, p.pos(), 0);
+        s.point(at[0], at[1], at[2]);
+        s.tool = player.getMainHandItem().copyWithCount(1);
+        s.strikes = Seam.STAGES;
+        s.done = p.stage() / (double) Seam.STAGES;
     }
 
     // shortcut: careful mode is read from the integrated server's flag, so only single player sees idle seams; a

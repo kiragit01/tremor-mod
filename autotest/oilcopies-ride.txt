@@ -1,0 +1,41 @@
+# proto/oilcopies: the motion itself: a tremor driven right through a pool of oil and out of it (ai off, goto), from its
+# side and above, a frame every 2 ticks (q_*): the oil must rise with the ground, run down the sides it bares and sink
+# back, nothing popping in or out.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=oilcopies-ride.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+render 10
+waitchunks
+cmd gamerule sendCommandFeedback true
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd weather clear
+config ambush.enabled false
+config spawn.baseChance 0
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 300.5 210 -899.5 0 10
+wait 100
+waitchunks
+cmd fill 256 186 -944 344 199 -856 minecraft:stone
+cmd fill 256 200 -944 344 200 -856 minecraft:grass_block
+cmd fill 256 201 -944 344 215 -856 minecraft:air
+cmd kill @e[type=!player,distance=..150]
+hud off
+cmd tp @s 300.5 201 -910.5
+cmd tremor lair make 11
+wait 80
+cmd tp @s 300.5 205 -917 facing 300.5 200 -911
+cmd tremor spawn 291 201 -910
+cmd tremor ai off
+wait 20
+cmd tremor goto 312 201 -910
+every 2 q_
+wait 300
+every 0 -
+cmd tremor despawn all
+cmd tremor lair clear
+quit

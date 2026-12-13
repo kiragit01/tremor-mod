@@ -1,0 +1,91 @@
+# Films of the pack (proto/pack, 2026-12-10), from above so the hills read. The second player's noise: /tremor runner
+# (a NeoForge fake player the server moves as it moves a real one: its steps and landings are the game's own
+# vibrations; a named armour stand in a diamond chestplate shows where it is). The old call by time is put off
+# (summon.afterSeconds 600) so that its ring does not cross these films.
+# 1. Alice and Bob run 42 blocks apart, a tremor hunts by Alice: it stands, its ring goes out, a second one rises and
+#    goes to scout where Bob is, each after its own.
+# 2. Alice walks, Bob runs and jumps: when the scouting is over the two close on Bob and flow into one.
+# 3. The player, facing Bob, who runs 32 blocks ahead, is caught by a tremor of mass 4 coming from the side (it hears
+#    Bob while it grows, its ai off, then comes, its ai on): three go with the player (a hollow of 3 hearts), one grows
+#    out of it and goes on toward Bob.
+# Frames: f1_####, f2_####, f3_#### (every 2 client ticks, 20 a second: a GIF at 100 ms a frame is as fast as the game).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=pack-films.txt
+waitchunks
+config spawn.baseChance 0
+config summon.afterSeconds 600
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor runner clear
+cmd kill @e[type=!player]
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 4153.5 247 4176.5 180 38
+wait 20
+waitchunks
+cmd fill 4095 226 4095 4205 245 4150 minecraft:air
+cmd fill 4095 226 4151 4205 245 4205 minecraft:air
+cmd fill 4100 226 4100 4200 229 4150 minecraft:dirt
+cmd fill 4100 226 4151 4200 229 4200 minecraft:dirt
+cmd fill 4100 230 4100 4200 230 4150 minecraft:grass_block
+cmd fill 4100 230 4151 4200 230 4200 minecraft:grass_block
+cmd kill @e[type=!player]
+cmd tremor pack watch on
+hud off
+
+log --- 1: two far noises: the call by ear, a scout for Bob
+cmd tremor runner add Alice 4128.5 231 4150.5 4136.5 231 4150.5 run
+cmd tremor runner add Bob 4170.5 231 4150.5 4178.5 231 4150.5 run
+wait 40
+cmd tp @s 4153.5 247 4176.5 180 38
+every 2 f1_
+cmd tremor spawn 4130 230 4160
+wait 30
+cmd tremor stage hunting
+waitfor 400 scouts where Bob was
+wait 240
+every 0 -
+cmd tremor pack
+
+log --- 2: Alice walks, Bob runs and jumps: they close on Bob
+cmd tremor runner pace Alice walk
+cmd tremor runner pace Bob jump
+waitfor 800 closes on Bob
+every 2 f2_
+wait 260
+every 0 -
+cmd tremor pack
+cmd tremor despawn all
+cmd tremor runner clear
+wait 40
+
+log --- 3: a catch with Bob about: three go, one hunts on
+cmd tremor runner add Bob 4146.5 231 4178.5 4154.5 231 4178.5 run
+cmd gamemode survival
+cmd tp @s 4150.5 231 4146.5 0 35
+view back 12
+cmd tremor spawn 4139 230 4150
+wait 20
+cmd tremor mass 4
+cmd tremor ai off
+cmd tremor stage awakening
+cmd tremor hold on
+wait 80
+cmd tremor pack
+cmd tp @s 4150.5 231 4146.5 0 35
+every 2 f3_
+wait 10
+cmd tremor ai on
+cmd tremor goto 4150 230 4146
+waitfor 400 spends
+wait 120
+every 0 -
+cmd execute in minecraft:overworld run tremor pack
+cmd tremor awaken stop
+wait 60
+cmd execute in minecraft:overworld run tremor despawn all
+cmd execute in minecraft:overworld run tremor runner clear
+view first
+hud on
+quit

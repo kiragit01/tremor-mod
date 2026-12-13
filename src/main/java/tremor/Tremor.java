@@ -101,6 +101,8 @@ public final class Tremor {
         game.addListener(tremor.entity.Frenzy::onServerStopped);
         game.addListener(tremor.entity.Ritual::onLevelTick);
         game.addListener(tremor.entity.Ritual::onServerStopped);
+        // Highest priority: the multitude is let go before the Awakenings' mud goes back and TremorManager drops its runtimes.
+        game.addListener(EventPriority.HIGHEST, ServerStoppingEvent.class, tremor.entity.Ritual::onServerStopping);
         game.addListener(tremor.entity.StalactiteCrawlers::onLevelTick);
         game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, tremor.entity.StalactiteCrawlers::onBlockBreak); // a cancel wins
         game.addListener(tremor.entity.StalactiteCrawlers::onServerStopped);
@@ -112,12 +114,20 @@ public final class Tremor {
         game.addListener(tremor.entity.ResonanceArrows::onImpact);
         game.addListener(tremor.entity.ResonanceArrows::onUseItem);
         game.addListener(tremor.hollow.Marks::onClone);
+        game.addListener(tremor.depth.Depth::onClone);
         game.addListener(tremor.entity.ResonanceArrows::onServerStopped);
         game.addListener(tremor.entity.Traps::onLevelTick);
         game.addListener(tremor.entity.Traps::onPlayerTick);
         game.addListener(tremor.entity.Traps::onLivingDeath);
         game.addListener(EventPriority.LOWEST, tremor.entity.Traps::onItemExpire); // after any that gives it more time
         game.addListener(tremor.entity.Traps::onServerStopped);
+        game.addListener(tremor.entity.Jukeboxes::onLevelTick);
+        game.addListener(net.neoforged.neoforge.event.PlayLevelSoundEvent.AtPosition.class, tremor.entity.Mimic::onSound);
+        game.addListener(net.neoforged.neoforge.event.PlayLevelSoundEvent.AtEntity.class, tremor.entity.Mimic::onSound);
+        game.addListener(tremor.entity.Herds::onLevelTick);
+        game.addListener(tremor.entity.Processions::onLevelTick);
+        game.addListener(tremor.entity.Processions::onServerStopped);
+        game.addListener(tremor.entity.Jukeboxes::onServerStopped);
         tremor.lair.WorldLairs.register(game);
         tremor.lair.LairGen.registerGame(game);
         tremor.lair.FarBeat.register(game);
