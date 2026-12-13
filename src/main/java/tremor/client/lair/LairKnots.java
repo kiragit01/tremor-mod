@@ -200,6 +200,22 @@ public final class LairKnots {
         return null;
     }
 
+    /**
+     * Whether a knot drawn now stands in cell {@code pos}: one of the cells its lumps stand in ({@link KnotMesh#cells}),
+     * as the server rules it ({@code tremor.lair.WorldLairs#flesh}); unknown while its mesh is being worked out.
+     */
+    static boolean standsIn(ClientLevel level, BlockPos pos) {
+        for (SleeperEntity s : level.getEntitiesOfClass(SleeperEntity.class, new AABB(pos).inflate(4))) {
+            Placed placed = s.isRemoved() || s.shownMass < 0.01 ? null : placed(s);
+            KnotMesh knot = placed == null ? null : placed.mesh();
+            if (knot != null && knot.cells().contains(tremor.core.lair.LairShape.key(pos.getX() - placed.known.x,
+                    pos.getY() - placed.known.y, pos.getZ() - placed.known.z))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Where {@code s}'s knot is and its mesh (worked out off the render thread once), or null while unknown. */
     private static Placed placed(SleeperEntity s) {
         Placed placed = PLACED.get(s.getId());

@@ -101,6 +101,21 @@ public final class MainNest {
         return new int[]{c.x, y == Integer.MIN_VALUE ? c.y : y, c.z};
     }
 
+    /**
+     * Whether a main nest stands in cell {@code x, y, z} (the lair's): its own cell on the floor, where no block is put
+     * (the owner, 2026-12-13: «предметы чтобы нельзя было ставить на гнезда»). Its shut tulip reaches no more than a few
+     * texels past that cell ({@code tremor.client.lair.NestTulip#REACH}): a block goes right beside it.
+     */
+    public static boolean standsIn(LairShape shape, int x, int y, int z) {
+        for (int c = 0; c < shape.chambers.size(); c++) {
+            int[] at = shape.chambers.get(c).heart ? null : at(shape, c);
+            if (at != null && at[0] == x && at[1] == y && at[2] == z) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** The floor this far across from a main nest's middle column (blocks: its petals open so far) is under it. */
     public static final int UNDER = 2;
 

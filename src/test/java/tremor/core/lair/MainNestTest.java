@@ -9,6 +9,26 @@ import tremor.core.shape.NestStrand;
 
 class MainNestTest {
     @Test
+    void noBlockGoesIntoANestsOwnCellButRightBesideItItMay() {
+        for (long seed = 1; seed <= 10; seed++) {
+            LairShape shape = new LairShape(seed, 5, 5, 2, 3);
+            int nests = 0;
+            for (int c = 0; c < shape.chambers.size(); c++) {
+                int[] at = MainNest.at(shape, c);
+                if (at == null) {
+                    continue; // the heart's cave has none
+                }
+                nests++;
+                assertTrue(MainNest.standsIn(shape, at[0], at[1], at[2]), "seed " + seed + " cave " + c);
+                for (int[] d : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {1, 0, 1}}) {
+                    assertTrue(!MainNest.standsIn(shape, at[0] + d[0], at[1] + d[1], at[2] + d[2]), "beside it: seed " + seed);
+                }
+            }
+            assertTrue(nests > 0, "seed " + seed);
+        }
+    }
+
+    @Test
     void aStrandCutOffGivesAVineForEveryThreeAndAHalfBlocksOfIt() {
         assertEquals(0, MainNest.vine(0.3));
         assertEquals(1, MainNest.vine(0.5));

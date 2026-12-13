@@ -429,6 +429,17 @@ public final class MembraneClient {
         return found;
     }
 
+    /** Whether a whole membrane shown in {@code level} stands across cell {@code pos} (as the server rules it: no block there). */
+    public static boolean standsIn(ClientLevel level, BlockPos pos) {
+        for (Shown s : SHOWN.values()) {
+            if (s.level == level && !s.flesh.torn() && Membrane.covers(s.corner.getX(), s.corner.getY(), s.corner.getZ(),
+                    s.alongX, s.wide, s.high, s.cells, pos.getX(), pos.getY(), pos.getZ())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Whether the crosshair rests on a membrane first (the autotest's held attack mines nothing behind it). */
     public static boolean aimed() {
         return aim(Minecraft.getInstance(), 1.0F) != null;
