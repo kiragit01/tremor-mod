@@ -1,0 +1,21 @@
+{
+  "parent": "tremor:trap",
+  "display": {
+    "icon": {
+      "item": "tremor:node",
+      "nbt": "{Enchantments:[{}]}"
+    },
+    "title": {
+      "translate": "advancements.tremor.burst.title"
+    },
+    "description": {
+      "translate": "advancements.tremor.burst.description"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "burst": {
+      "trigger": "tremor:burst"
+    }
+  }
+}

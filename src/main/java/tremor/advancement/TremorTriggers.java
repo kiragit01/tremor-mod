@@ -39,6 +39,9 @@ public final class TremorTriggers {
     public static final PlayerTrigger OUT = moment("out");
     /** A node under a thumper catches a tremor with the player by it ({@code tremor.entity.Traps}). */
     public static final PlayerTrigger TRAP = moment("trap");
+    /** A full node takes one more and bursts into its rift with the player about: the mod's end for now (the owner,
+     *  2026-12-14). */
+    public static final PlayerTrigger BURST = moment("burst");
     /** A lair closed on the player and the trial takes them. */
     public static final PlayerTrigger CAUGHT = moment("caught");
     /** The trial takes the player, any way, into the wasteland. */

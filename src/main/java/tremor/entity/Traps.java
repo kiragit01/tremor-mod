@@ -196,6 +196,11 @@ public final class Traps {
         if (outcome == TrapRules.Catch.SPILL) {
             release(level, at, 1, 0, null);
         } else if (outcome == TrapRules.Catch.BURST) {
+            for (ServerPlayer player : level.players()) { // whoever is as near as the rift is long, the safe ones too
+                if (player.blockPosition().closerThan(at, TrapRules.riftLength(held, capacity))) {
+                    tremor.advancement.TremorTriggers.fire(tremor.advancement.TremorTriggers.BURST, player);
+                }
+            }
             level.destroyBlock(at, false); // its removal bursts it with all it holds (NodeBlock.onRemove)
         }
     }

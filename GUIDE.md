@@ -411,6 +411,7 @@ Besides the geophone, the thumper and the node (above), these are the blocks you
 - The Wasteland: the trial takes you, any way.
 - Down into the Depth: reach the Depth.
 - The Ebb: reach the Ebb.
+- The Ninth Wave: be within 150 blocks of a full node when it pulls in a ninth creature and bursts. This is the end of the mod, for now.
 
 ## Difficulty
 
