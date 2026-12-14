@@ -1,0 +1,13 @@
+# A full node after logging in again, part 2 of 2 (run node-relog-1.txt first): its oil and its cracks lie round it
+# again as they did before the world was left (b_after_relog against a_before_quit).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=node-relog-2.txt
+waitchunks
+cmd gamemode spectator
+cmd effect clear @s
+cmd execute in minecraft:overworld run tp @s 300.5 104 293.5 facing 300.5 100 300.5
+hud off
+wait 40
+screenshot b_after_relog_early
+wait 200
+screenshot b_after_relog
+quit

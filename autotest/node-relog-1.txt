@@ -1,0 +1,33 @@
+# A full node after logging in again, part 1 of 2 (the owner, 2026-12-14: «при перезаходах не показывается что узел
+# заполнен вокруг, только лоза это видит»): a node holding 8 of 8 in a meadow, a thumper on it, the lair's vine by it. The oil
+# and the cracks lie round it (a_before_quit); then the world is left. Then node-relog-2.txt, in the same world.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=node-relog-1.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd time set noon
+cmd weather clear
+cmd effect clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+config spawn.baseChance 0
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 300.5 104 293.5 facing 300.5 100 300.5
+wait 60
+waitchunks
+cmd fill 280 96 280 320 99 320 minecraft:dirt
+cmd fill 280 100 280 320 100 320 minecraft:grass_block
+cmd fill 280 101 280 320 125 320 minecraft:air
+cmd kill @e[type=!player]
+cmd setblock 300 100 300 tremor:node
+cmd setblock 300 101 300 tremor:thumper
+cmd setblock 302 101 301 tremor:lair_vine[down=true]
+cmd setblock 298 101 302 tremor:lair_vine[down=true]
+wait 20
+cmd tremor trap fill 300 100 300 8
+hud off
+wait 200
+screenshot a_before_quit
+quit

@@ -48,7 +48,9 @@ public final class NodeBlockEntity extends BlockEntity implements Clearable {
     /** How far its oil reaches: from {@code r0} at {@code t0} to {@code r1} at {@code t1}. Not saved. */
     private double r0, r1;
     private long t0, t1;
-    private long refreshedAt = Long.MIN_VALUE, heardAt = Long.MIN_VALUE;
+    /** Halved, so that "now less it" does not overflow: a node just loaded shows its oil and cracks on its first beat. */
+    private long refreshedAt = Long.MIN_VALUE / 2;
+    private long heardAt = Long.MIN_VALUE;
     /** Which blocks round it the clients were told are cracked ({@link #CRACK_SPAN} squared of them). */
     private final java.util.BitSet cracked = new java.util.BitSet();
 
