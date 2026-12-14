@@ -30,6 +30,8 @@
   "advancements.tremor.out.description": "The lair is shut for good and the land around it is cleansed for a while.",
   "advancements.tremor.trap.title": "The Hunter Hunted",
   "advancements.tremor.trap.description": "Your first tremor caught in a node. A redstone-powered thumper standing on a node pulls in a tremor pressed against it; an overfull node bursts.",
+  "advancements.tremor.burst.title": "The Ninth Wave",
+  "advancements.tremor.burst.description": "The ninth tremor did not fit: the node burst, the ground split, and everything you had caught came out at once. The road ends here, for now.",
   "advancements.tremor.caught.title": "The Lair Closes",
   "advancements.tremor.caught.description": "The trial takes you. If you carried the node and you get out, it is yours again at home.",
   "advancements.tremor.wasteland.title": "The Wasteland",
