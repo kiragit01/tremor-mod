@@ -1,0 +1,23 @@
+{
+  "parent": "tremor:trap",
+  "display": {
+    "icon": {
+      "id": "tremor:node",
+      "components": {
+        "minecraft:enchantment_glint_override": true
+      }
+    },
+    "title": {
+      "translate": "advancements.tremor.burst.title"
+    },
+    "description": {
+      "translate": "advancements.tremor.burst.description"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "burst": {
+      "trigger": "tremor:burst"
+    }
+  }
+}
