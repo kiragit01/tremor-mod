@@ -121,6 +121,8 @@ public final class TremorSounds {
     public static final RegistryObject<SoundEvent> FAR_BEAT = register("ambient.tremor.far_beat");
     /** A trap's node beating, the fuller the faster: the warden's heartbeat under a subtitle of its own. */
     public static final RegistryObject<SoundEvent> NODE_BEAT = register("block.tremor.node.beat");
+    /** A lair's heart beating in its sleep: the warden's heartbeat under a subtitle of its own. */
+    public static final RegistryObject<SoundEvent> LAIR_HEART_BEAT = register("block.tremor.lair_heart.beat");
 
     public static void register(IEventBus modBus) {
         SOUNDS.register(modBus);

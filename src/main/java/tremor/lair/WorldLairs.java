@@ -1305,7 +1305,8 @@ public final class WorldLairs {
             level.playSound(null, heart, tremor.sound.TremorSounds.THUMP.get(), SoundSource.HOSTILE,
                     1.2F + 0.35F * stage, 0.55F + 0.05F * stage);
         } else {
-            level.playSound(null, heart, SoundEvents.WARDEN_HEARTBEAT, SoundSource.HOSTILE, 0.8F, 0.55F);
+            level.playSound(null, heart, tremor.sound.TremorSounds.LAIR_HEART_BEAT.get(), SoundSource.HOSTILE, 0.8F,
+                    0.55F);
         }
         for (int[] s : live.shape.socket) {
             LairVeinBlock.pulse(level, at(lair, s[0], s[1], s[2]));
