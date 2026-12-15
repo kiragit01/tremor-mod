@@ -1,0 +1,32 @@
+# The node's heartbeat (the owner, 2026-12-15: «Включай»): it was never heard, "now less heardAt" overflowed from
+# Long.MIN_VALUE. Shown by subtitles, so turn them on in run-autotest/options.txt (showSubtitles:true) first: a node
+# holding 1 of 8 (a_stage1: "Warden's heart beats" in the subtitles), then 8 of 8 (b_full).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=node-heartbeat.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd time set noon
+cmd weather clear
+cmd effect clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+config spawn.baseChance 0
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 300.5 103 295.5 facing 300.5 100 300.5
+wait 60
+waitchunks
+cmd fill 280 96 280 320 99 320 minecraft:dirt
+cmd fill 280 100 280 320 100 320 minecraft:grass_block
+cmd fill 280 101 280 320 125 320 minecraft:air
+cmd kill @e[type=!player]
+cmd setblock 300 100 300 tremor:node
+wait 20
+cmd tremor trap fill 300 100 300 1
+wait 100
+screenshot a_stage1
+cmd tremor trap fill 300 100 300 8
+wait 100
+screenshot b_full
+quit

@@ -108,4 +108,5 @@ Everything made since 2.0.0 in one update: the creature grows along with you, ma
 - In the Depth with shaders the small pale fish and the sinking debris grow in and fade out smoothly, and the Depth's creature no longer comes into sight piece by piece: its far edge melts into the fog.
 - The overworld's rain and thunder no longer reach the hollow, the wasteland and the Depth: with shaders a storm turned the Depth nearly black and the wasteland dark and murky; now they always look as in clear weather.
 - The oil and cracks round a trap's node come back when you re-enter the world. They used to stay gone until it caught its next tremor.
+- A trap's node can be heard beating: the fuller it is, the faster, louder and higher. It used to make no sound at all.
 - Forge: ticks, sleepers and the hollow's event parts no longer vanish or go astray with EntityCulling, and the mod draws with its own buffers past ImmediatelyFast, which broke the picture.
