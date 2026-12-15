@@ -31,9 +31,15 @@ What waits inside is yours to find out. Find its heart before the ground closes 
 - It grows along with you too: the more days you have played, the farther it catches you from and the faster it hunts, the better it tells you from the mobs, it digs its way down to you, and later it learns to swallow the ground round itself.
 - With several of you about it hunts as a pack: it calls more to each one running far from the others, and spends only part of itself on whoever it catches.
 
+![Two of them flow together into one](https://raw.githubusercontent.com/kiragit01/tremor-mod/media/curseforge/merge.gif)
+
+![The wasteland: a wave of everything it swallowed](https://raw.githubusercontent.com/kiragit01/tremor-mod/media/curseforge/wasteland.gif)
+
 ## Lairs
 
 Deep under the ground lie its lairs: a string of dark caves, nests of ticks on every wall, and in the last cave a heart held by tentacles. Sneak in. Tear the heart free. Then run, because the lair closes behind you.
+
+![A lair's heart, held by tentacles](https://raw.githubusercontent.com/kiragit01/tremor-mod/media/curseforge/heart.gif)
 
 In the middle of the caves breathe the main nests, tulips of flesh. Their strands creep to sounds, take you by the legs and hang you head down. Sneak up on the out-breath, and one blow is enough. A strand cut from them becomes a vine you can lay anywhere.
 
@@ -42,6 +48,8 @@ In the middle of the caves breathe the main nests, tulips of flesh. Their strand
 ## Things made from the creature
 
 Survive, and you may carry a piece of it out. Its shards make tools to sense it: a seismograph whose needle points at it, a geophone that wakes your redstone when it comes near, boots that muffle your steps, and a helmet for the lairs. The node from a lair becomes a trap.
+
+![The Ninth Wave: a full node pulls in a ninth and bursts](https://raw.githubusercontent.com/kiragit01/tremor-mod/media/curseforge/ninth-wave.gif)
 
 And never, ever throw a shard on the ground.
 
