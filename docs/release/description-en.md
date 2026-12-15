@@ -4,6 +4,8 @@
 
 Something vast lives beneath the surface of your world. You will never see it, only the ground it moves: a mound that crawls through grass, stone and the walls of caves, rising and falling as it follows every vibration you make.
 
+![A mound crawls through the grass after your steps](https://raw.githubusercontent.com/kiragit01/tremor-mod/media/curseforge/hunt.gif)
+
 ## It hears you through the earth
 
 - Every step, jump, mined block and landing arrow sends a vibration through the ground. Stone carries it far, sand and gravel less, wool and carpets almost not at all. Leaves rustle.
@@ -19,6 +21,8 @@ If it reaches you at the peak of its anger, the whole area around you becomes th
 
 What waits inside is yours to find out. Find its heart before the ground closes in, or the world will be left with a crater where you stood.
 
+![The Awakening: the ground breathes and closes in](https://raw.githubusercontent.com/kiragit01/tremor-mod/media/curseforge/awakening.gif)
+
 ## It grows
 
 - Hunt long enough without catching you and it calls another. They flow together into one, bigger and reaching farther.
@@ -32,6 +36,8 @@ What waits inside is yours to find out. Find its heart before the ground closes 
 Deep under the ground lie its lairs: a string of dark caves, nests of ticks on every wall, and in the last cave a heart held by tentacles. Sneak in. Tear the heart free. Then run, because the lair closes behind you.
 
 In the middle of the caves breathe the main nests, tulips of flesh. Their strands creep to sounds, take you by the legs and hang you head down. Sneak up on the out-breath, and one blow is enough. A strand cut from them becomes a vine you can lay anywhere.
+
+![A main nest takes you by the legs](https://raw.githubusercontent.com/kiragit01/tremor-mod/media/curseforge/nest.gif)
 
 ## Things made from the creature
 
