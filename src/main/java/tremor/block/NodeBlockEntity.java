@@ -6,7 +6,6 @@ import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Clearable;
@@ -17,6 +16,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.core.behavior.TrapRules;
 import tremor.core.lair.LairRules;
 import tremor.network.TremorLairPayload;
+import tremor.sound.TremorSounds;
 
 /**
  * What a {@link NodeBlock} holds: how many tremors, by mass ({@value #HELD}, saved with the chunk and carried by its
@@ -114,7 +114,7 @@ public final class NodeBlockEntity extends BlockEntity implements Clearable {
         int fill = TrapRules.stage(held, NodeBlock.capacity());
         if (fill > 0 && now - heardAt >= HEARTBEAT_TICKS) {
             heardAt = now;
-            level.playSound(null, worldPosition, SoundEvents.WARDEN_HEARTBEAT, SoundSource.BLOCKS, 0.35f + 0.12f * fill,
+            level.playSound(null, worldPosition, TremorSounds.NODE_BEAT.get(), SoundSource.BLOCKS, 0.35f + 0.12f * fill,
                     0.6f + 0.08f * fill);
         }
         for (int i = 0; i < fill; i++) {

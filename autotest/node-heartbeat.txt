@@ -1,6 +1,6 @@
 # The node's heartbeat (the owner, 2026-12-15: «Включай»): it was never heard, "now less heardAt" overflowed from
 # Long.MIN_VALUE. Shown by subtitles, so turn them on in run-autotest/options.txt (showSubtitles:true) first: a node
-# holding 1 of 8 (a_stage1: "Warden's heart beats" in the subtitles), then 8 of 8 (b_full).
+# holding 1 of 8 (a_stage1: "Node beats" in the subtitles), then 8 of 8 (b_full).
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=node-heartbeat.txt
 waitchunks
 cmd gamerule commandModificationBlockLimit 2147483647
