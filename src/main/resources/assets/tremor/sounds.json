@@ -43,6 +43,24 @@
       {"name": "minecraft:mob/warden/heartbeat_4", "pitch": 0.5}
     ]
   },
+  "block.tremor.node.beat": {
+    "subtitle": "subtitles.tremor.node_beat",
+    "sounds": [
+      "minecraft:mob/warden/heartbeat_1",
+      "minecraft:mob/warden/heartbeat_2",
+      "minecraft:mob/warden/heartbeat_3",
+      "minecraft:mob/warden/heartbeat_4"
+    ]
+  },
+  "block.tremor.lair_heart.beat": {
+    "subtitle": "subtitles.tremor.lair_heart_beat",
+    "sounds": [
+      "minecraft:mob/warden/heartbeat_1",
+      "minecraft:mob/warden/heartbeat_2",
+      "minecraft:mob/warden/heartbeat_3",
+      "minecraft:mob/warden/heartbeat_4"
+    ]
+  },
   "entity.tremor.pulse": {
     "subtitle": "subtitles.tremor.pulse",
     "sounds": [
