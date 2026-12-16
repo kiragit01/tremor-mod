@@ -15,9 +15,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -582,6 +585,88 @@ public final class NestHold {
             arm.yRot = out * headDown * headYaw;
             arm.zRot = Mth.lerp(out, arm.zRot, 0);
         }
+        posedOf = entity.getId(); // the second arm's call leaves the whole pose
+        ModelPart[] parts = parts(model);
+        for (int i = 0; i < parts.length; i++) {
+            POSED[i] = parts[i].storePose();
+        }
+    }
+
+    // ---- a mod that poses the body anew after the game did ----
+
+    /**
+     * The pose {@link #posed} left, of the body {@link #posedOf} (-1: none) being drawn now: its head, body, arms and legs
+     * ({@link #parts}). Punchy Moves (the owner, 2026-12-16: «когда тентакли хватают или держат тебя будто визуально
+     * багается») poses a player's body over the game's own once the game has set it up, its arms held out before it as
+     * a walker's: the held body's arms over the head were lost, and from the player's own eyes their arms filled the
+     * view. With it loaded a held body is drawn again with this pose put back on just before it is drawn
+     * ({@link #onRenderPlayerFirst}).
+     */
+    private static final PartPose[] POSED = new PartPose[6];
+    private static int posedOf = -1;
+    /** Drawing a held body again ({@link #onRenderPlayerFirst}); whether a mod that poses it anew is loaded. */
+    private static boolean redrawing;
+    private static Boolean reposed;
+
+    private static ModelPart[] parts(HumanoidModel<?> m) {
+        return new ModelPart[]{m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg};
+    }
+
+    /**
+     * First of all: a held body, with Punchy Moves loaded, is not drawn as it was asked but drawn again here with the
+     * game's buffers handed out through one that first puts {@link #posed}'s pose back on the model, since the body is
+     * drawn only after the model was set up. Cancelled first, before another mod moved anything for this drawing.
+     */
+    static void onRenderPlayerFirst(RenderPlayerEvent.Pre event) {
+        if (redrawing || !reposed()) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || (WorldLairClient.KNOWN.isEmpty() && RELEASED.isEmpty())
+                || !(event.getEntity() instanceof AbstractClientPlayer e) || e.isDeadOrDying()) {
+            return;
+        }
+        float pt = event.getPartialTick();
+        if (pose(e, mc.level.getGameTime() + pt, pt, true) == null) {
+            return;
+        }
+        event.setCanceled(true);
+        PlayerModel<?> m = event.getRenderer().getModel();
+        MultiBufferSource buffers = event.getMultiBufferSource();
+        redrawing = true;
+        try {
+            event.getRenderer().render(e, Mth.lerp(pt, e.yRotO, e.getYRot()), pt, event.getPoseStack(), type -> {
+                repose(m, e.getId());
+                return buffers.getBuffer(type);
+            }, event.getPackedLight());
+        } finally {
+            redrawing = false;
+        }
+    }
+
+    /** {@link #posed}'s pose put back on {@code m}, with what the game copies from it (the hat, sleeves, trousers, jacket). */
+    private static void repose(PlayerModel<?> m, int entity) {
+        if (posedOf != entity) {
+            return; // its arms not ours this frame (standing up, or before it tipped): the other mod's pose stays
+        }
+        ModelPart[] parts = parts(m);
+        for (int i = 0; i < parts.length; i++) {
+            parts[i].loadPose(POSED[i]);
+        }
+        m.hat.copyFrom(m.head);
+        m.jacket.copyFrom(m.body);
+        m.rightSleeve.copyFrom(m.rightArm);
+        m.leftSleeve.copyFrom(m.leftArm);
+        m.rightPants.copyFrom(m.rightLeg);
+        m.leftPants.copyFrom(m.leftLeg);
+    }
+
+    /** Whether a mod that poses the player's body anew after the game set it up is loaded (Punchy Moves). */
+    private static boolean reposed() {
+        if (reposed == null) {
+            reposed = net.neoforged.fml.ModList.get().isLoaded("punchy_moves");
+        }
+        return reposed;
     }
 
     private static final java.util.Set<Integer> PUSHED = new java.util.HashSet<>();
@@ -590,7 +675,7 @@ public final class NestHold {
         if (PUSHED.remove(event.getEntity().getId())) {
             event.getPoseStack().popPose();
         }
-        armsOf = -1;
+        armsOf = posedOf = -1;
     }
 
     private static Vec3 vec(double[] p) {
