@@ -96,6 +96,7 @@ public final class LairClient {
         java.util.Objects.requireNonNull(NestHold.HELD); // 1.20.1: its arm pose made now, before any model is drawn
         // Last of all: a mod cancelling the drawing of a player after it had moved the body would leave the pose pushed
         // with no Post to pop it (the game stops on a pose stack not empty).
+        game.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGHEST, NestHold::onRenderPlayerFirst); // Punchy Moves
         game.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, NestHold::onRenderPlayerPre);
         game.addListener(NestHold::onRenderPlayerPost);
         game.addListener(NestHold::onMovementInput);
