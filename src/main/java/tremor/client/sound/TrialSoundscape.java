@@ -66,7 +66,7 @@ public final class TrialSoundscape {
     /** In air the water round the pocket is heard this much. */
     private static final double WATER_FROM_AIR = 0.25;
     /** The first frame's calls: when (seconds into the scene), and its bed's share while the eye stares. */
-    private static final double FAR_CALL = 14, NEAR_CALL = 38.5, PASS_AFTER = 0.5, PASS_SWELL = 1.5, STARE_BED = 0.45;
+    private static final double FAR_CALL = 7, NEAR_CALL = 18.5, PASS_AFTER = 0.5, PASS_SWELL = 1.5, STARE_BED = 0.45;
     /**
      * The body going by is heard from much farther than the hunting head (its distance counted at this share): the
      * moray's flank passes tens of blocks off, and at the hunt's own law the pass was heard only for a moment (the

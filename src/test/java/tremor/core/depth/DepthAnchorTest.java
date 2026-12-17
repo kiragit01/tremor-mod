@@ -25,7 +25,7 @@ class DepthAnchorTest {
         for (double[] w : ways) {
             DepthAnchor a = new DepthAnchor(0.5, 110, 0.5);
             double px = 0.5, py = 110, pz = 0.5, worst = 0;
-            for (int tick = 0; tick < 77 * 20; tick++) {
+            for (int tick = 0; tick < DepthMotion.END * 20; tick++) {
                 px += w[0] * DepthRoute.SWIM / 20;
                 py += w[1] * DepthRoute.SWIM / 20;
                 pz += w[2] * DepthRoute.SWIM / 20;

@@ -10,10 +10,9 @@ class DepthQuietTest {
     @Test
     void quietOnlyWhereNothingIsScripted() {
         assertFalse(DepthQuiet.quiet(2, true, true, false), "just out of the black");
-        assertTrue(DepthQuiet.quiet(6, true, true, false));
-        assertFalse(DepthQuiet.quiet(14, true, true, false), "the far call");
-        assertTrue(DepthQuiet.quiet(25, true, true, false));
-        for (double t = 35; t < DepthMotion.END + 5; t += 0.5) {
+        assertFalse(DepthQuiet.quiet(7, true, true, false), "the far call");
+        assertTrue(DepthQuiet.quiet(12, true, true, false));
+        for (double t = 15; t < DepthMotion.END + 5; t += 0.5) {
             assertFalse(DepthQuiet.quiet(t, true, true, false), "the creature comes, stares and goes, the route lit: " + t);
         }
         assertTrue(DepthQuiet.quiet(90, true, true, false), "the route before it sets off");
@@ -52,8 +51,9 @@ class DepthQuietTest {
                 firstFrame += t < DepthMotion.END ? 1 : 0;
                 lastEnd = t + DepthQuiet.LASTS[k];
             }
-            assertTrue(count >= 2 && count <= 4, "a run's events: " + count);
-            assertEquals(1, firstFrame, "one in the dark before the creature comes, every run");
+            assertTrue(count >= 1 && count <= 3, "a run's events (the route's alone now): " + count);
+            // The owner, 2026-12-16: the creature comes 20 seconds sooner; no event has room in the dark before it.
+            assertEquals(0, firstFrame, "none in the short dark before the creature comes");
         }
         int all = 0;
         for (int k = 0; k < seen.length; k++) {
@@ -80,7 +80,7 @@ class DepthQuietTest {
                 assertFalse(k == DepthQuiet.Kind.VISITOR.ordinal(), "no light to come to: " + t);
                 count += k >= 0 ? 1 : 0;
             }
-            assertTrue(count >= 2, "a run still has its events: " + count);
+            assertTrue(count >= 1, "a run still has its events (the route's): " + count);
         }
     }
 

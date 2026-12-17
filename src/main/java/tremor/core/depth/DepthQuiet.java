@@ -37,13 +37,13 @@ public final class DepthQuiet {
     public static final double[] LASTS = {6, 14, 6, 3, 12, 5, 5, 9.5, 9, 9, 9};
     /** Out of the black this long before anything (seconds). */
     static final double SETTLE = 4;
-    /** The first frame's call from the dark at 14 seconds ({@code TrialSoundscape}): nothing from here to there. */
-    static final double CALL_FROM = 10, CALL_TO = 18;
+    /** The first frame's call from the dark at 7 seconds ({@code TrialSoundscape}): nothing from here to there. */
+    static final double CALL_FROM = 3, CALL_TO = 11;
     /**
-     * Swimming up, the creature comes into sight at about 37.6 seconds at the visibility of 48 (as {@link DepthMotion}
+     * Swimming up, the creature comes into sight at about 17.6 seconds at the visibility of 48 (as {@link DepthMotion}
      * has it): quiet until here. The old first frame's body drifts in from its {@link DepthMotion#VOID_END}.
      */
-    static final double UP_QUIET_TO = 34;
+    static final double UP_QUIET_TO = 14;
     /** In play the route comes out of the dark over 3 seconds after the first frame: quiet from this long after it. */
     static final double ROUTE_AFTER = 5;
     /** The first of a stretch this long after it opened, the next this long after the last one ended (at random). */
