@@ -658,6 +658,31 @@ public final class NestHold {
         m.leftPants.copyFrom(m.leftLeg);
     }
 
+    /**
+     * Punchy draws its own first-person arms past the hand's drawing that {@link #onRenderHand} sinks and cancels (the
+     * owner, 2026-12-16, with a picture: «чет с джарником панчи всё равно есть баг и руки от панчи»): with it loaded the
+     * game's whole hand pass is turned off while the hand is out of the view in the film, and on again as it comes
+     * back. Asked each frame before the hand pass; left on whenever there is no film (a world left mid-film included).
+     */
+    private static void handsOff(Minecraft mc, double pt) {
+        boolean off = mc.player != null && mc.level != null && punchy()
+                && handOut(mc, mc.level.getGameTime() + pt) >= 1;
+        if (off != handsOff) {
+            handsOff = off;
+            mc.gameRenderer.setRenderHand(!off);
+        }
+    }
+
+    private static boolean handsOff;
+    private static Boolean punchy;
+
+    private static boolean punchy() {
+        if (punchy == null) {
+            punchy = net.minecraftforge.fml.ModList.get().isLoaded("punchy");
+        }
+        return punchy;
+    }
+
     /** Whether a mod that poses the player's body anew after the game set it up is loaded (Punchy Moves). */
     private static boolean reposed() {
         if (reposed == null) {
@@ -896,6 +921,7 @@ public final class NestHold {
     static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
         camAt = null;
         Minecraft mc = Minecraft.getInstance();
+        handsOff(mc, event.getPartialTick());
         LocalPlayer player = mc.player;
         if (player == null || mc.level == null || event.getCamera().getEntity() != player) {
             return;
