@@ -121,12 +121,12 @@ class DepthBodyTest {
             lastX = x;
             lastGap = gap;
         }
-        assertEquals(vis + DepthMotion.BEYOND, DepthMotion.gap(5, vis), 1e-9);
-        assertEquals(DepthMotion.WALL_GAP, DepthMotion.gap(40, vis), 1e-9);
-        assertEquals(px, DepthMotion.headX(53, px) - DepthBody.EYE_U, 1e-9);
-        assertEquals(0, DepthMotion.eyeLid(50), 1e-9);
+        assertEquals(vis + DepthMotion.BEYOND, DepthMotion.gap(DepthMotion.VOID_END, vis), 1e-9);
+        assertEquals(DepthMotion.WALL_GAP, DepthMotion.gap(DepthMotion.DRIFT_END + 10, vis), 1e-9);
+        assertEquals(px, DepthMotion.headX(DepthMotion.OPEN_AT + 2, px) - DepthBody.EYE_U, 1e-9);
+        assertEquals(0, DepthMotion.eyeLid(DepthMotion.OPEN_AT - 1), 1e-9);
         double quiver = 0;
-        for (double t = 50.5; t < DepthMotion.OPEN_AT; t += 0.01) {
+        for (double t = DepthMotion.OPEN_AT - 0.5; t < DepthMotion.OPEN_AT; t += 0.01) {
             quiver = Math.max(quiver, DepthMotion.eyeLid(t));
         }
         assertTrue(quiver > 0.05 && quiver <= DepthMotion.QUIVER + 1e-9, "quiver " + quiver);

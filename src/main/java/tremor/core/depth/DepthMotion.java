@@ -5,6 +5,10 @@ package tremor.core.depth;
  * the player came out of the black, round the place they arrived at {@code (px, py, pz)}. The body lies along the
  * world's x axis, its head toward +x (a cell at {@code u} lies at {@code x = headX - u}), on the +z side of the player.
  * <p>
+ * The owner, 2026-12-16 («большая тварь из глубины ну очень долго не появляется перед игроком? может всё таки уменьшить
+ * время ожидания пустого?»): the whole scene 20 seconds earlier than it was, the creature swimming up into sight at
+ * about 17.6 seconds rather than 37.6; the old frame's body drifts in at once.
+ * <p>
  * The scene: for {@value #VOID_END} seconds nothing (the body lies just beyond sight); it drifts nearer until its side
  * is {@value #WALL_GAP} blocks from the player (a wall); after a while it slides back along its length, slowly, until
  * the eye near its head is level with the player, and stops; the eye opens and follows the player; then the body
@@ -13,8 +17,8 @@ package tremor.core.depth;
  * drifts and sways.
  */
 public final class DepthMotion {
-    public static final double VOID_END = 20, DRIFT_END = 30, SLIDE_START = 36, SLIDE_END = 50;
-    public static final double OPEN_AT = 51, LEAVE_AT = 56.5;
+    public static final double VOID_END = 0, DRIFT_END = 10, SLIDE_START = 16, SLIDE_END = 30;
+    public static final double OPEN_AT = 31, LEAVE_AT = 36.5;
     /** How far each lid draws back in the eye's middle when open (blocks), and the quiver's before it opens. */
     public static final double LID_OPEN = 3.5, QUIVER = 0.1, QUIVER_SECONDS = 0.5;
     /**
@@ -37,7 +41,7 @@ public final class DepthMotion {
         BLINKS = at;
     }
     /** The end of the scene: the screen goes black from here. */
-    public static final double END = 77;
+    public static final double END = 57;
     /** How far the side lies from the player as a wall, and how far beyond sight before it comes. */
     public static final double WALL_GAP = 12, BEYOND = 12;
     /** How far it slides back to bring its eye to the player. */
@@ -60,14 +64,14 @@ public final class DepthMotion {
      * one the long body and the tail go by along, and the tail's loose blocks come off where its end is drawn; it slows
      * to a stop with its eye on the player, then goes on the same way as before, the long body going by.
      */
-    public static final double APPROACH_START = 30, APPROACH = 110, APPROACH_GAP = 14, APPROACH_CLOSED = 37;
+    public static final double APPROACH_START = 10, APPROACH = 110, APPROACH_GAP = 14, APPROACH_CLOSED = 17;
     /**
      * When the way it swims up is chosen, from the way the player faces then: as late as it can be, a second and a half
-     * before its hide first comes into sight (at the visibility of 48 it is 58 blocks off here and 48 at 37.6 seconds),
+     * before its hide first comes into sight (at the visibility of 48 it is 58 blocks off here and 48 at 17.6 seconds),
      * so that it comes out of the dark in front of where they look when it comes, wherever they looked before. From
      * here on it has a flank ({@link DepthAnchor}).
      */
-    public static final double WAY_AT = 36;
+    public static final double WAY_AT = 16;
 
     private DepthMotion() {
     }
