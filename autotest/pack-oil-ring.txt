@@ -1,0 +1,46 @@
+# The oil's wet ring round a home lair's pool under a shader pack (the owner, 2026-12-18, with Photon and BSL: «фотон
+# слегка косячно отображает полупрозрачный мазут»; his shot: the ring round the black pale and yellow-green). A home
+# lair's pool on a flat test bed seen from above at three distances, at noon; run once per pack (iris.properties).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_shaders=true -Ptremor_autotest_script=pack-oil-ring.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd execute in minecraft:overworld run tp @s 700.5 110 700.5
+wait 60
+waitchunks
+cmd fill 670 90 670 730 99 730 minecraft:stone
+cmd fill 670 100 670 730 100 730 minecraft:grass_block
+cmd fill 670 101 670 730 115 730 minecraft:air
+cmd gamemode creative
+cmd tp @s 700.5 101 700.5 0 0
+wait 10
+cmd tremor lair make 11
+wait 40
+cmd tremor lair grow
+wait 40
+cmd tremor lair grow
+wait 100
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+hud off
+cmd tp @s 708.5 106 708.5 facing 700.5 100 700.5
+wait 60
+screenshot o_near
+cmd tp @s 712.5 109 700.5 facing 700.5 100 700.5
+wait 40
+screenshot o_side
+cmd tp @s 700.5 116 714.5 facing 700.5 100 700.5
+wait 40
+screenshot o_far
+cmd tp @s 703.5 103 703.5 facing 700.5 100 699.5
+wait 40
+screenshot o_low
+quit
