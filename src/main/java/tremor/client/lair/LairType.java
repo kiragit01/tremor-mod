@@ -1,12 +1,13 @@
 package tremor.client.lair;
 
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
 import tremor.client.render.ShaderPack;
 
@@ -38,45 +39,72 @@ final class LairType extends RenderType {
      * away from the sun, where its light shafts leave their strength, so the wet rings were gone but for a small dark
      * disc there (the owner's, 2026-12-08); on its lowest settings every texel kept, opaque; on its highest kept,
      * opaque and a mirror. So under a pack it is drawn as the cracks on a block being broken are, through the pack's
-     * program for marks on blocks, which writes the colour alone: what is under it, lit already, is taken down by the
-     * strength, carried in the colour ({@link #into}); no depth, nothing the pack would read as the block's own. Pulled
-     * toward the camera as the cracks are: Complementary shifts the solid blocks by a part of a pixel each frame (to
-     * smooth their edges), the marks not.
+     * program for marks on blocks: no depth, nothing the pack would read as the block's own. Pulled toward the camera as
+     * the cracks are: Complementary shifts the solid blocks by a part of a pixel each frame (to smooth their edges), the
+     * marks not. And just as the game's cracks are, as a grey that doubled times what is under it gives what shows
+     * ({@link #RAMP}): Photon and BSL take the mark's texture alone, no colour of its vertices, and Photon blends it with
+     * the block's own colour (twice the two) whatever blending is asked for, so the strength carried in the colour under
+     * a white texture brightened the ground under Photon, the ring round a lair's pool pale yellow-green on grass (the
+     * owner, 2026-12-18: «фотон слегка косячно отображает полупрозрачный мазут»), and blackened it outright under BSL.
      */
     static final RenderType DARKENING_PACK = create("tremor_lair_darkening_pack", DefaultVertexFormat.BLOCK,
             VertexFormat.Mode.QUADS, 786432, false, false, CompositeState.builder()
                     .setShaderState(RENDERTYPE_CRUMBLING_SHADER)
-                    .setTextureState(new TextureStateShard(
-                            ResourceLocation.fromNamespaceAndPath("neoforge", "textures/white.png"), false, false))
-                    .setTransparencyState(new TransparencyStateShard("tremor_shade", () -> {
-                        RenderSystem.enableBlend();
-                        // What is there times one less the colour: the colour is the strength (alpha left as it was).
-                        RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ZERO,
-                                GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR, GlStateManager.SourceFactor.ZERO,
-                                GlStateManager.DestFactor.ONE);
-                    }, () -> {
-                        RenderSystem.disableBlend();
-                        RenderSystem.defaultBlendFunc();
-                    }))
+                    .setTextureState(new TextureStateShard(rampName(LairType.LEVELS), false, false))
+                    .setTransparencyState(CRUMBLING_TRANSPARENCY)
                     .setWriteMaskState(COLOR_WRITE)
                     .setLayeringState(POLYGON_OFFSET_LAYERING)
                     .createCompositeState(false));
 
     /** The darkening's kind this frame. */
     static RenderType darkening() {
-        return ShaderPack.active() ? DARKENING_PACK : DARKENING;
+        if (ShaderPack.active()) {
+            ramp(1);
+            return DARKENING_PACK;
+        }
+        return DARKENING;
+    }
+
+    /**
+     * The texture of {@link #DARKENING_PACK}: a row of 256 greys, the one at {@code i} half of {@code 1 - i / 255}, so a
+     * strength {@code i / 255} leaves {@code 1 - i / 255} of what is under it (the game's cracks blend twice the two).
+     * Kept runs fading in or out ({@link LairBlots}) take a row of the strengths times how much shows, one of LEVELS:
+     * Photon and BSL take no colour from the game, so the fade cannot ride in it.
+     */
+    static final int RAMP = 256, LEVELS = 32;
+    private static ResourceLocation[] ramps;
+
+    /** The row of greys for a darkening shown {@code shown} of its strength ({@link #RAMP}); all of them made at first. */
+    static ResourceLocation ramp(float shown) {
+        if (ramps == null) {
+            ramps = new ResourceLocation[LEVELS + 1];
+            for (int k = 0; k <= LEVELS; k++) {
+                NativeImage image = new NativeImage(RAMP, 1, false);
+                for (int i = 0; i < RAMP; i++) {
+                    int g = (int) ((255 - i * k / (float) LEVELS) / 2);
+                    image.setPixelRGBA(i, 0, 0xFF000000 | g << 16 | g << 8 | g);
+                }
+                ramps[k] = rampName(k);
+                Minecraft.getInstance().getTextureManager().register(ramps[k], new DynamicTexture(image));
+            }
+        }
+        return ramps[Math.round(Math.max(0, Math.min(1, shown)) * LEVELS)];
+    }
+
+    private static ResourceLocation rampName(int level) {
+        return ResourceLocation.fromNamespaceAndPath("tremor", "lair_darkening_" + level);
     }
 
     /**
      * Where what is drawn as {@code type} goes: for {@link #DARKENING_PACK} the strength each vertex is given as its
-     * alpha (how much of the oil covers what is under it) is put in its colour, which that kind multiplies by.
+     * alpha (how much of the oil covers what is under it) picks its grey in {@link #RAMP}, its colour white.
      */
     static VertexConsumer into(MultiBufferSource buffers, RenderType type) {
         VertexConsumer out = buffers.getBuffer(type);
         return type == DARKENING_PACK ? new Shade(out) : out;
     }
 
-    /** Passes vertices on with their alpha as their colour, opaque ({@link #into}). */
+    /** Passes vertices on with their alpha as their place in {@link #RAMP}, white and opaque ({@link #into}). */
     record Shade(VertexConsumer to) implements VertexConsumer {
         @Override
         public VertexConsumer addVertex(float x, float y, float z) {
@@ -86,13 +114,14 @@ final class LairType extends RenderType {
 
         @Override
         public VertexConsumer setColor(int r, int g, int b, int a) {
-            to.setColor(a, a, a, 255);
+            to.setColor(255, 255, 255, 255);
+            to.setUv((a + 0.5f) / RAMP, 0.5f);
             return this;
         }
 
+        /** Its own texture's place is left alone: the strength has set it ({@link #setColor}). */
         @Override
         public VertexConsumer setUv(float u, float v) {
-            to.setUv(u, v);
             return this;
         }
 
