@@ -624,10 +624,10 @@ public final class LairBlots {
         return quads;
     }
 
-    /** How much of what is drawn as {@code state} shows: in the alpha, or in the colour {@link LairType#DARKENING_PACK} takes. */
+    /** How much of what is drawn as {@code state} shows: in the alpha, or in the row of greys {@link LairType#DARKENING_PACK} takes. */
     private static void showing(RenderType state, float shown) {
         if (state == LairType.DARKENING_PACK) {
-            RenderSystem.setShaderColor(shown, shown, shown, 1);
+            RenderSystem.setShaderTexture(0, LairType.ramp(shown));
         } else {
             RenderSystem.setShaderColor(1, 1, 1, shown);
         }
