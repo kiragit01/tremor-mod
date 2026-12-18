@@ -25,7 +25,7 @@ class DepthHuntFeelTest {
     /** What one run gave. */
     static final class Feel {
         boolean reached;
-        double turnSum, turnTicks, turnMost, reachTurnSum, reachTicks, holdTurnSum, holdTicks, stillSlowest = 99;
+        double turnSum, turnTicks, turnMost, reachTurnSum, reachTicks, offSum, offTicks, holdTurnSum, holdTicks, stillSlowest = 99;
         final java.util.List<Double> turns = new java.util.ArrayList<>();
         double stillTotal, stillLongest, stillStart = -1;
         int stills;
@@ -129,8 +129,7 @@ class DepthHuntFeelTest {
             }
             boolean lurking = making > 0 && zone == making && due > t;
             double[] ahead = making > 0 && !eaten[making] ? DepthHunt.ahead(Math.floor(r.x(making)) + 1, Math.floor(r.y(making)) + 1,
-                    Math.floor(r.z(making)) + 1, r.x(making + 1) - r.x(making), r.z(making + 1) - r.z(making), due - t,
-                    zone == making) : null;
+                    Math.floor(r.z(making)) + 1, due - t) : null;
             hunt.step(DT, tuning, DepthRoute.SWIM, p[0], p[1], p[2], ahead);
             for (int i = 1; i <= n; i++) {
                 eaten[i] |= hunt.touches(Math.floor(r.x(i)) + 1, Math.floor(r.y(i)) + 1, Math.floor(r.z(i)) + 1, 1.5);
@@ -138,6 +137,11 @@ class DepthHuntFeelTest {
             double[] f = hunt.heading();
             double behind = hunt.behind(p[0], p[1], p[2]);
             boolean seen = behind + DepthChase.CATCH < VIS;
+            if (behind + DepthChase.CATCH < DepthChase.MAW_NEAR) {
+                double[] o = hunt.pose().body(p[0], p[1], p[2]);
+                feel.offSum += Math.hypot(o[1], o[2]);
+                feel.offTicks++;
+            }
             if (before != null && seen) {
                 double turn = Math.toDegrees(Math.acos(Math.min(1, f[0] * before[0] + f[1] * before[1] + f[2] * before[2]))) / DT;
                 feel.turnSum += turn;
@@ -148,7 +152,7 @@ class DepthHuntFeelTest {
                 if (lurking) {
                     feel.holdTurnSum += turn;
                     feel.holdTicks++;
-                } else if (Math.hypot(b[1], b[2]) < DepthHunt.MAW_REACH && behind + DepthChase.CATCH < DepthChase.MAW_NEAR) {
+                } else if (Math.hypot(b[1], b[2]) < DepthChase.MAW_RIM && behind + DepthChase.CATCH < DepthChase.MAW_NEAR) {
                     feel.reachTurnSum += turn;
                     feel.reachTicks++;
                 }
@@ -234,7 +238,7 @@ class DepthHuntFeelTest {
         for (int d = 0; d < 2; d++) {
             for (boolean weave : new boolean[]{false, true}) {
                 int reached = 0, runs = 200, stills = 0;
-                double turnSum = 0, turnTicks = 0, reachSum = 0, reachTicks = 0, most = 0, stillTotal = 0, longest = 0,
+                double turnSum = 0, turnTicks = 0, reachSum = 0, reachTicks = 0, offSum = 0, offTicks = 0, most = 0, stillTotal = 0, longest = 0,
                         seconds = 0, lurkTicks = 0, lurkSpeed = 0, holdSum = 0, holdTicks = 0, slowest = 99;
                 java.util.List<Double> all = new java.util.ArrayList<>();
                 java.util.Map<String, Integer> where = new java.util.TreeMap<>();
@@ -245,6 +249,8 @@ class DepthHuntFeelTest {
                     turnTicks += f.turnTicks;
                     reachSum += f.reachTurnSum;
                     reachTicks += f.reachTicks;
+                    offSum += f.offSum;
+                    offTicks += f.offTicks;
                     most = Math.max(most, f.turnMost);
                     all.addAll(f.turns);
                     stills += f.stills;
@@ -265,9 +271,14 @@ class DepthHuntFeelTest {
                 if (!weave) {
                     assertEquals(runs, reached, names[d] + " flawless reached " + reached);
                 }
-                // Within its maw's reach it only leans, heavily, toward one well above or below it.
-                assertTrue(reachSum / Math.max(1, reachTicks) < Math.toDegrees(DepthHunt.TURN * DepthHunt.LEAN),
+                // Near the middle of its maw it turns but softly after them: a third of its rate on average.
+                assertTrue(reachSum / Math.max(1, reachTicks) < Math.toDegrees(DepthHunt.TURN) / 3,
                         "turning within the maw's reach " + reachSum / Math.max(1, reachTicks));
+                // It holds a straight swimmer near the middle of its maw (the owner, 2026-12-18: «держать его примерно в
+                // центре своей пасти»): within half its rim on average while it is near (6 blocks on paper).
+                if (!weave) {
+                    assertTrue(offSum / Math.max(1, offTicks) < DepthChase.MAW_RIM / 2, "off its middle " + offSum / Math.max(1, offTicks));
+                }
                 assertTrue(most <= Math.toDegrees(DepthHunt.TURN) + 1e-3, "never faster than its rate: " + most);
                 // It never stops: never under a block a second while it can be seen.
                 assertEquals(0, stills, names[d] + ": it stood " + stills + " times, the longest " + longest + " s");
@@ -277,12 +288,12 @@ class DepthHuntFeelTest {
                                 + " chasing within the maw's reach %.2f deg/s mean (%.0f%% of the time in sight), waiting at a shelter"
                                 + " %.2f; standing (< %.0f b/s in sight) %.1f times a run, %.1f s a run, longest %.1f s, slowest"
                                 + " %.2f b/s, the longest of each run began %s; waiting at a shelter %.1f s a run at %.2f b/s on average;"
-                                + " %.0f s a run",
+                                + " %.0f s a run; off the middle of its maw while near %.1f blocks on average",
                         names[d], weave ? "weaving" : "straight", reached, runs, turnSum / Math.max(1, turnTicks), p95, most,
                         reachSum / Math.max(1, reachTicks), 100 * reachTicks / Math.max(1, turnTicks),
                         holdSum / Math.max(1, holdTicks), STILL, stills / (double) runs, stillTotal / runs, longest,
                         slowest > 98 ? 0 : slowest, where, lurkTicks * DT / runs,
-                        lurkSpeed / Math.max(1, lurkTicks), seconds / runs));
+                        lurkSpeed / Math.max(1, lurkTicks), seconds / runs, offSum / Math.max(1, offTicks)));
             }
         }
     }

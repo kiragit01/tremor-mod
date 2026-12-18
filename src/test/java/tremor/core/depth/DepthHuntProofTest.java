@@ -110,8 +110,7 @@ class DepthHuntProofTest {
             }
             boolean lurking = making > 0 && zone == making && due > t;
             double[] ahead = making > 0 && !eaten[making] ? DepthHunt.ahead(Math.floor(r.x(making)) + 1, Math.floor(r.y(making)) + 1,
-                    Math.floor(r.z(making)) + 1, r.x(making + 1) - r.x(making), r.z(making + 1) - r.z(making), due - t,
-                    zone == making) : null;
+                    Math.floor(r.z(making)) + 1, due - t) : null;
             hunt.step(DT, tuning, DepthRoute.SWIM, p[0], p[1], p[2], ahead);
             for (int i = 1; i <= n; i++) {
                 double ox = Math.floor(r.x(i)) + 1, oy = Math.floor(r.y(i)) + 1, oz = Math.floor(r.z(i)) + 1;
