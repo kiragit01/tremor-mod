@@ -67,6 +67,8 @@ public final class DepthRenderer {
     private static final int[][] STEP = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {1, 0, 0}, {-1, 0, 0}};
     /** Where the body lies this frame, and the world's axis it moves along most (0 x, 1 y, 2 z). */
     private static DepthChase.Pose pose;
+    /** Where the body lay in the last frame it was drawn, bent as {@link DepthClient#bendV} says; null if it was not. */
+    private static DepthChase.Pose shown;
     private static int slideAxis;
     private static long tick;
 
@@ -79,6 +81,7 @@ public final class DepthRenderer {
         }
         float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         double t = DepthClient.time(partialTick);
+        shown = null;
         if (!(t >= 0)) {
             funnelAt = Double.NaN;
             return;
@@ -112,6 +115,7 @@ public final class DepthRenderer {
         pose = DepthClient.pose(t, partialTick);
         // The body bends through the head's past path and swims (DepthSpine): each slice slides across by its offset.
         DepthClient.bend(pose, t);
+        shown = pose;
         double[] bendV = DepthClient.bendV(), bendW = DepthClient.bendW();
         double[] camera = pose.body(camX, camY, camZ);
         cu = camera[0];
@@ -970,6 +974,11 @@ public final class DepthRenderer {
 
     private static double dot(Vector3f a, double[] b) {
         return a.x() * b[0] + a.y() * b[1] + a.z() * b[2];
+    }
+
+    /** Where the body lay in the last frame it was drawn ({@link DepthShadow}), or null. */
+    static DepthChase.Pose shown() {
+        return shown;
     }
 
     /** A consumer that turns what it is given from the body's axes into the world's. */

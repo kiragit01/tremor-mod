@@ -1,0 +1,45 @@
+# The Depth's creature's shadow under a pack (the owner, 2026-12-19: «большая тварь не отбрасывает тень под
+# комплементари, типа лучи сквозь неё проходят»): the first frame to the eye (the creature right beside the player), the
+# autopilot held, then the view turned round: down, along, away and up (frames s_*). Run with a pack, before and after.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_shaders=true -Ptremor_autotest_script=shadow-look.txt
+cmd tremor status on
+render 10
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd difficulty normal
+cmd effect clear @s
+hud on
+cmd tremor depth seed 7
+cmd tremor depth autopilot flawless
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks
+look 180 0
+cmd tremor depth at 26
+wait 160
+wait 160
+wait 140
+wait 50
+cmd tick freeze
+hud off
+look 180 0
+wait 10
+screenshot s_eye
+look 180 60
+wait 10
+screenshot s_down
+look 90 20
+wait 10
+screenshot s_side_a
+look 270 20
+wait 10
+screenshot s_side_b
+look 0 0
+wait 10
+screenshot s_away
+look 180 -60
+wait 10
+screenshot s_up
+cmd tick unfreeze
+quit
