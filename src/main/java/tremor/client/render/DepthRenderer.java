@@ -1003,7 +1003,7 @@ public final class DepthRenderer {
     }
 
     /** Where the body lay in the last frame it was drawn ({@link DepthShadow}), or null. */
-    static DepthChase.Pose shown() {
+    public static DepthChase.Pose shown() {
         return shown;
     }
 

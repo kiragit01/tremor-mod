@@ -1,0 +1,98 @@
+# The Depth's creature's shadow under a pack with the sun behind it (the owner, 2026-12-19: «чет как-то оно не по
+# размеру твари и верхняя часть просвечивается»): the moment of shadow-look.txt (the creature beside the player, its
+# body to the west), held; then the sun set low in the west, overhead and low in the east, and the view turned toward
+# it and up (frames sun_*); first, at noon, the player put just under its belly 120 and 300 blocks back from its tip,
+# looking up and round (frames under*). Run with a pack, before and after.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_shaders=true -Ptremor_autotest_script=shadow-sun.txt
+cmd tremor status on
+render 10
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd difficulty normal
+cmd effect clear @s
+hud on
+cmd tremor depth seed 7
+cmd tremor depth autopilot flawless
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks
+look 180 0
+cmd tremor depth at 26
+wait 160
+wait 160
+wait 140
+wait 50
+cmd tick freeze
+hud off
+cmd time set 6000
+wait 10
+lookat under 120 6
+wait 20
+look 180 -89
+wait 10
+screenshot under120_0
+look 180 -50
+wait 10
+screenshot under120_1
+look 0 -50
+wait 10
+screenshot under120_2
+look 90 -50
+wait 10
+screenshot under120_3
+look 270 -50
+wait 10
+screenshot under120_4
+lookat under 300 6
+wait 20
+look 180 -89
+wait 10
+screenshot under300_0
+look 180 -50
+wait 10
+screenshot under300_1
+look 0 -50
+wait 10
+screenshot under300_2
+look 90 -50
+wait 10
+screenshot under300_3
+look 270 -50
+wait 10
+screenshot under300_4
+cmd time set 11000
+wait 10
+look 90 -15
+wait 10
+screenshot sun_west_0
+look 90 -40
+wait 10
+screenshot sun_west_1
+look 60 -30
+wait 10
+screenshot sun_west_2
+look 120 -30
+wait 10
+screenshot sun_west_3
+cmd time set 6000
+wait 10
+look 180 -89
+wait 10
+screenshot sun_noon_0
+look 180 -50
+wait 10
+screenshot sun_noon_1
+look 0 -50
+wait 10
+screenshot sun_noon_2
+cmd time set 1000
+wait 10
+look 270 -15
+wait 10
+screenshot sun_east_0
+look 270 -40
+wait 10
+screenshot sun_east_1
+cmd tick unfreeze
+quit
