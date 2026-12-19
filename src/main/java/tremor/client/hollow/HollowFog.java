@@ -48,10 +48,6 @@ public final class HollowFog {
     /** The light of the way out as the fog shows it now, 0..1, eased. */
     private static double exit;
     private static long exitNanos;
-    /** Where the fog ended in the last frame (blocks): the pack's dark is matched to it ({@link #onRenderFrame}). */
-    private static float lastFar = 5;
-    /** A pack's dark of blindness 1 ends about here (blocks): Complementary's is 89 % at 5 / blindness. */
-    private static final float PACK_BLIND_FAR = 5;
     /** The night vision given on the client under a pack in the hollow (this very instance: only it is taken away). */
     private static net.minecraft.world.effect.MobEffectInstance packLight;
 
@@ -59,10 +55,15 @@ public final class HollowFog {
     }
 
     /**
-     * Under a shader pack the hollow is dark by its own blindness ({@code HollowDigging}), which the pack reads where it
-     * reads none of this fog, and Iris gives it as the effect's ticks left / 20: so before each frame the client's copy
-     * of it is shortened to end the pack's dark where this fog ends, and standing still and the light of the way out
-     * open it as they open the fog without a pack. The server's effect is untouched; nothing changes without a pack.
+     * Under a shader pack the hollow's dark is this very fog laid over the pack's frame ({@code PackFog}), as far as
+     * without a pack. The pack reads none of this fog, but it reads the hollow's own blindness ({@code HollowDigging}),
+     * which Iris gives it as the effect's ticks left / 20, and each pack makes its own dark of it: Complementary's ends
+     * at 5 / blindness blocks, but BSL's is nothing under a half and Photon's never darker than the blindness, so with
+     * the client's copy of it shortened to end the pack's dark where this fog ends (the way it was) the hollow was
+     * hardly dark under those two, and not at all with the eyes open (the owner, 2026-12-19: «проблемки снова с
+     * видимостью в изнанке под шейдерами bsl и фотона. типа там оно снова практически не учитывается»). So before each
+     * frame the client's copy is cut to its least, a tick: a dark of nothing under every pack, while the effect stays
+     * on (no sprinting in the hollow, with a pack or without). The server's effect is untouched.
      * <p>
      * A pack does not read the hollow's own dim light either (its dimension's ambient light), so within the fog it was
      * nearly black: the client is given night vision there, the one light Iris tells a pack of (Complementary lifts its
@@ -95,16 +96,14 @@ public final class HollowFog {
         if (!pack || !tremor.hollow.HollowDigging.ownBlindness(player)) {
             return;
         }
-        // Whole ticks only: the pack's dark moves in steps of 1/20 as the fog opens.
-        int ticks = Math.max(1, Math.min(20, Math.round(20 * PACK_BLIND_FAR / lastFar)));
         player.getActiveEffectsMap().put(net.minecraft.world.effect.MobEffects.BLINDNESS,
-                new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.BLINDNESS, ticks,
+                new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.BLINDNESS, 1,
                         0, true, false, false));
     }
 
-    /** Whether the light of the way out shows through the fog now (a pack is shown its haze by {@code PackFog}). */
-    public static boolean wayOutShows() {
-        return inFog(Minecraft.getInstance()) && exit > 0.01;
+    /** Whether the hollow's fog is on now: a pack is shown it, its dark and the haze of the way out, by {@code PackFog}. */
+    public static boolean fogged() {
+        return inFog(Minecraft.getInstance());
     }
 
     /** The light of the way out as the fog shows it this frame: the state's, followed smoothly. */
@@ -133,7 +132,6 @@ public final class HollowFog {
         float far = (float) Math.min(far() + (EXIT_FAR - far()) * light,
                 own ? mc.gameRenderer.getRenderDistance() : event.getFarPlaneDistance());
         double near = FogCurve.near(far, own ? Double.NaN : event.getNearPlaneDistance());
-        lastFar = far;
         event.setFarPlaneDistance(far);
         event.setNearPlaneDistance((float) (near + (far * EXIT_NEAR_SHARE - near) * light));
         event.setFogShape(FogShape.SPHERE);

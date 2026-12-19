@@ -1430,8 +1430,7 @@ public final class Depth {
         }
         double left = (e.breathEnds - now) / 20.0;
         e.hunt.step(0.05, tuning, DepthRoute.SWIM, c.x, c.y, c.z, making > 0 ? tremor.core.depth.DepthHunt.ahead(shelter[0],
-                shelter[1], shelter[2], e.route.x(making + 1) - e.route.x(making), e.route.z(making + 1) - e.route.z(making),
-                left, at == making) : null);
+                shelter[1], shelter[2], left) : null);
         // Near the mouth of the shelter they are at: a film waits on this to leave in time.
         boolean near = at > 0 && at == making && e.hunt.toShelter(shelter[0], shelter[1], shelter[2])
                 < tremor.core.depth.DepthHunt.STOP + NEAR;
