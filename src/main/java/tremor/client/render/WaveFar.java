@@ -48,9 +48,13 @@ public final class WaveFar {
     }
 
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
-            return;
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES && WastelandGround.far() != null) {
+            // On 1.20.1 the camera's turn is in the event's pose stack.
+            DeformationRenderer.withCamera(event, WaveFar::render);
         }
+    }
+
+    private static void render(RenderLevelStageEvent event) {
         FrontField far = WastelandGround.far();
         Minecraft mc = Minecraft.getInstance();
         if (far == null || mc.level == null || mc.player == null) {
