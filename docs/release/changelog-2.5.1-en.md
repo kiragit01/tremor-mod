@@ -1,7 +1,14 @@
 # Tremor 2.5.1
 
-Fixes. For NeoForge 1.21.1 and Forge 1.20.1. Update the server and the players together.
+Fixes and improvements. For NeoForge 1.21.1 and Forge 1.20.1. Update the server and the players together.
 
 - The Depth's creature shows itself 20 seconds sooner. The far call now comes at 7 seconds, the creature swims out of the dark at about 18 seconds instead of 38, and its eye opens at 31. The scene itself is the same.
 - With Punchy Moves, a player caught by a main nest's tentacle is no longer posed by its animations: dragged, their arms stay over their head; hung, they hang toward the floor. In first person two huge arms no longer cover half the view.
 - With Punchy, while a tentacle holds the player, Punchy's hand with the held item no longer shows in first person. It comes back once the player is let go.
+- The Depth's creature no longer falls far behind: however fast you swim, it stays about a breath's swim from you. A good swimmer still gets away.
+- The Depth's creature aims its maw at you and keeps you near its middle. Small moves up and down no longer jerk it about; when you swim far off its middle it comes round slowly and heavily. It no longer breaks air pockets with its flank.
+- With a shader pack the Depth's creature casts a shadow from the sun, the shape of what you see of it, coming in with it out of the fog (Complementary and BSL; Photon on its high and ultra settings). Not on the mod's LOW quality.
+- With Photon and BSL the oil's wet ring round a lair darkens the ground as without a pack (under Photon it lit up pale yellow, under BSL it went black).
+- With BSL and Photon the hollow is as dark as without a pack again.
+- The wasteland's wave is seen from afar even at a short render distance, so you know what to run from.
+- After the tunnels, the blocks closing the way no longer close on a player who jumps into them: no more getting stuck there.
