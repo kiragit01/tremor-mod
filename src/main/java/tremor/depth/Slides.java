@@ -31,7 +31,7 @@ import tremor.entity.PerchBuild;
  * turned, so nothing of it shows at first; it swells out into its cell, most of the way fast, then settling; there its
  * block is laid under it and the display is kept over it a few ticks, a hair bigger (a client draws the block once its
  * section is rebuilt), then goes. A closing block is never laid where a player stands, nor within {@link #ROOM} of
- * them: it goes back into its wall, and its cell is free to be closed again. A block broken is held by a barrier at once (nobody falls into its hole
+ * them (a spectator, who goes through blocks, is no matter): it goes back into its wall, and its cell is free to be closed again. A block broken is held by a barrier at once (nobody falls into its hole
  * or steps into it), and comes back in one of two looks for the owner to compare ({@code /tremor depth refill}):
  * {@link Look#SMOOTH} slides it back; {@link Look#HUNT} slides it back running through other blocks' looks, quick at
  * first and slowing until it finds its own.
@@ -259,7 +259,8 @@ public final class Slides {
         }
         if (s.t == 1 + s.ticks) {
             BlockState here = s.level.getBlockState(s.pos);
-            boolean free = s.level.getEntitiesOfClass(ServerPlayer.class, new AABB(s.pos).inflate(ROOM)).isEmpty();
+            boolean free = s.level.getEntitiesOfClass(ServerPlayer.class, new AABB(s.pos).inflate(ROOM),
+                    p -> !p.isSpectator()).isEmpty();
             if (s.refill && here.is(Blocks.BARRIER)) {
                 s.level.setBlock(s.pos, s.state, FLAGS); // the barrier kept everyone out of it
             } else if (!s.refill && free && open(here)) {
