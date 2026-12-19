@@ -12,18 +12,24 @@ class DepthHuntTest {
     private static final ChasePace.Tuning[] ALL = {ChasePace.EASY, ChasePace.NORMAL, ChasePace.HARD};
 
     @Test
-    void itComesOnAtOnePaceSoASprintSwimmerGainsAndOneWhoStopsIsCaught() {
+    void aSprintSwimmerIsKeptWithinABreathsSwimButNotCaughtAndOneWhoStopsIsCaught() {
+        // The owner, 2026-12-18: it fell some 50 blocks behind a sprint-swimmer and was no fear; it is held within a
+        // breath's sprint-swim of them, at its own pace there, closing in faster only beyond it.
         for (ChasePace.Tuning t : ALL) {
             DepthHunt h = DepthHunt.behind(0, 100, 0, 0, 1, 48, 0);
-            double pz = 0, before = h.behind(0, 100, 0);
-            for (int n = 0; n < 20 * 60; n++) {
+            double pz = 0, leash = DepthHunt.breath(t) * PACE;
+            for (int n = 0; n < 20 * 90; n++) {
                 pz -= PACE * DT;
                 h.step(DT, t, PACE, 0, 100, pz, null);
-                if (n > 20 * 5) {
-                    assertEquals(DepthHunt.pace(t) * PACE, h.speed(), 1e-6, "one pace, whatever the swimmer does");
+                double behind = h.behind(0, 100, pz);
+                assertFalse(h.pose().catches(0, 100, pz), "a sprint-swimmer is not caught");
+                if (n > 20 * 60) {
+                    assertTrue(behind > leash - 1 && behind < leash + DepthHunt.LEASH_RAMP, "held near the leash: " + behind);
+                }
+                if (n > 20 * 5 && behind < leash - 0.5) {
+                    assertEquals(DepthHunt.pace(t) * PACE, h.speed(), 0.2, "its own pace within the leash");
                 }
             }
-            assertTrue(h.behind(0, 100, pz) > before + 20, "a sprint-swimmer gains on it: " + h.behind(0, 100, pz));
             int n = 0;
             while (!h.pose().catches(0, 100, pz) && n < 20 * 120) {
                 h.step(DT, t, PACE, 0, 100, pz, null);

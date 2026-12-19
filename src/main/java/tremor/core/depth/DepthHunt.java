@@ -90,6 +90,15 @@ public final class DepthHunt {
     public static final double GRACE = 0.75, LEAST_GRACE = 4;
     /** How fast its speed may change (blocks a second, each second): nothing in it starts or stops at once. */
     public static final double ACCEL = 2.5;
+    /**
+     * It is never let fall farther behind than a breath's sprint-swim ({@link #breath} seconds of it: 23.5, 17.6 and
+     * 15.7 blocks from being caught on calm, normal and hard): beyond that it closes in faster, up to CATCH_UP of the
+     * sprint-swim LEASH_RAMP blocks past it, and keeps its own pace within it (the owner, 2026-12-18: «я всё ещё могу
+     * плыть спокойно не переживая что она меня догонит и иногда стою смотрю на неё. либо ей всё таки дать лимит
+     * дальности дистанции типа который бы учитывал вот несколько секунд на воздушный карман но как расстояние до
+     * игрока»; a flawless swimmer had it some 50 blocks behind on the way, at the edge of sight, and 22 at its nearest).
+     */
+    public static final double CATCH_UP = 1.25, LEASH_RAMP = 10;
     /** It sets off this far beyond the visibility from the player: never seen arriving. */
     public static final double SPAWN_BEYOND = 15;
     /** Its heading never pitches steeper than this (the sine): its pose needs an up. */
@@ -143,10 +152,15 @@ public final class DepthHunt {
             turn(f[0] * LEAN_AHEAD + up[0] * lean, f[1] * LEAN_AHEAD + up[1] * lean, f[2] * LEAN_AHEAD + up[2] * lean, dt, LEAN);
         }
         double full = pace(tuning) * pace, s = full;
+        // Fallen farther behind than a breath's sprint-swim, it closes in faster, up to CATCH_UP of the sprint-swim.
+        double over = DepthChase.toCatch(b) - breath(tuning) * pace;
+        if (over > 0) {
+            s = full + (CATCH_UP * pace - full) * smooth(over / LEASH_RAMP);
+        }
         if (giving) {
             // It never stops: it slows early, while they still swim to the shelter, to come to its mouth only as the
             // breath there runs out (a speed it then keeps, slowing no more), and swims on all the while.
-            s = Math.max(LEAST * full, Math.min(full, Math.max(0, toShelter(ahead[0], ahead[1], ahead[2]) - STOP) / ahead[5]));
+            s = Math.max(LEAST * full, Math.min(s, Math.max(0, toShelter(ahead[0], ahead[1], ahead[2]) - STOP) / ahead[5]));
         }
         s = Math.max(s, wanted - EASE * dt);
         wanted = s;
