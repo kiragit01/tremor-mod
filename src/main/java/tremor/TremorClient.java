@@ -173,6 +173,10 @@ public final class TremorClient {
         game.addListener(tremor.client.depth.DepthStop::onClientTick);
         game.addListener(tremor.client.depth.DepthClient::onLoggingOut);
         tremor.client.render.RenderStats.stage(game, "depth creature", tremor.client.render.DepthRenderer::onRenderLevelStage);
+        // The wasteland's wave beyond the terrain loaded (a short render distance).
+        tremor.client.render.RenderStats.stage(game, "wave far", tremor.client.render.WaveFar::onRenderLevelStage);
+        // Under a shader pack, its stand-in in the pack's shadow pass, drawn there with the local player.
+        game.addListener(tremor.client.render.DepthShadow::onRenderPlayer);
         // The quiet stretches' small events, after the creature (a lantern to falter is picked as it draws them).
         game.addListener(tremor.client.render.DepthQuietRenderer::onClientTick);
         tremor.client.render.RenderStats.stage(game, "depth quiet", tremor.client.render.DepthQuietRenderer::onRenderLevelStage);

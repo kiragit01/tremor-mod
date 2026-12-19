@@ -198,7 +198,7 @@ public final class FrontField implements GroundField {
     private final double holeX, holeZ, poolPhase, watchX, watchZ, watch, ridge;
     /** Whether the front has gone so far past the pool that every part of the ring has risen. */
     private final boolean ringRisen;
-    private final boolean carpet, clear;
+    private final boolean carpet, clear, edge;
     /** The sleeping hills on the way this frame, or null. */
     private final WaveHills.Frame hills;
     /** How much of the hold round the viewer is on this frame ({@link #CLEAR_NEAR}); NaN until first asked. */
@@ -220,6 +220,14 @@ public final class FrontField implements GroundField {
                 scanRadius, clear, null);
     }
 
+    /** As the next constructor, faded out toward the edge of the view. */
+    public FrontField(double originX, double originZ, double dirX, double dirZ, double travelled, long seed,
+                      double ageSeconds, double holeX, double holeZ, boolean carpet, Vec3 scanCenter, Vec3 viewer,
+                      double scanRadius, boolean clear, WaveHills.Frame hills) {
+        this(originX, originZ, dirX, dirZ, travelled, seed, ageSeconds, holeX, holeZ, carpet, scanCenter, viewer,
+                scanRadius, clear, hills, false);
+    }
+
     /**
      * @param originX    where the front line crosses its axis when the wave starts
      * @param dirX       direction the front moves in (horizontal; normalised here)
@@ -237,10 +245,14 @@ public final class FrontField implements GroundField {
      * @param clear      whether the ground is held down round the viewer ({@link #CLEAR_NEAR}): looks only
      * @param hills      the sleeping hills on the way this frame ({@link WaveHills}), swallowed here as the front comes;
      *                   null for none
+     * @param edge       whether it stands whole up to the edge of the view and stops there, rather than fading out over
+     *                   {@link #VIEW_BAND} before it: what lies beyond is drawn by other means (the client's far wave,
+     *                   where the terrain the client has loaded ends nearer than the wave is drawn)
      */
     public FrontField(double originX, double originZ, double dirX, double dirZ, double travelled, long seed,
                       double ageSeconds, double holeX, double holeZ, boolean carpet, Vec3 scanCenter, Vec3 viewer,
-                      double scanRadius, boolean clear, WaveHills.Frame hills) {
+                      double scanRadius, boolean clear, WaveHills.Frame hills, boolean edge) {
+        this.edge = edge;
         this.carpet = carpet;
         this.hills = hills;
         this.clear = clear && viewer != null;
@@ -628,7 +640,7 @@ public final class FrontField implements GroundField {
             if (seen >= viewFar * viewFar) {
                 return 0;
             }
-            if (seen > viewNear * viewNear) {
+            if (seen > viewNear * viewNear && !edge) {
                 double v = (viewFar - Math.sqrt(seen)) / (viewFar - viewNear);
                 view = v * v * (3 - 2 * v);
             }
@@ -969,6 +981,11 @@ public final class FrontField implements GroundField {
     @Override
     public double scanRadius() {
         return scanRadius;
+    }
+
+    /** How far from the viewer the wave is drawn (blocks): past it, nothing. */
+    public double viewFar() {
+        return viewFar;
     }
 
     @Override

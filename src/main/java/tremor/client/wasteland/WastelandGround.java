@@ -43,6 +43,12 @@ public final class WastelandGround {
      * rises nearly as fast as the pop check allows.
      */
     private static final double CATCH_UP = 1.04;
+    /**
+     * The wave as far as it is drawn whole where the terrain the client has loaded ends nearer (a short render
+     * distance): the part past {@link #farFrom} is drawn by {@code tremor.client.render.WaveFar}; null otherwise.
+     */
+    private static FrontField far;
+    private static double farFrom;
     /** Where the wave is drawn, eased after the server's reports. */
     private static final FrontTrajectory.Follower follower = new FrontTrajectory.Follower();
     /** The sleeping hills of the scene, and the scene they were placed for (its seed and hole). */
@@ -63,6 +69,16 @@ public final class WastelandGround {
     private static boolean shove;
 
     private WastelandGround() {
+    }
+
+    /** The wave past {@link #farFrom()} where the terrain loaded ends nearer than it is drawn, or null. */
+    public static FrontField far() {
+        return far;
+    }
+
+    /** From how far round the player {@link #far()} is drawn (blocks): nearer, the ground's copies show it. */
+    public static double farFrom() {
+        return farFrom;
     }
 
     /** The sleeping hills as last drawn (the wave swallowing them told), or null. */
@@ -99,6 +115,7 @@ public final class WastelandGround {
     public static FrontField frame(double gameTime, float partialTick) {
         Minecraft mc = Minecraft.getInstance();
         TremorWastelandPayload s = state;
+        far = null;
         if (!s.waving() || mc.player == null || mc.level == null || mc.level.dimension() != Wasteland.KEY) {
             anchor = null;
             clock = Double.NaN;
@@ -112,16 +129,29 @@ public final class WastelandGround {
             anchor = here;
         }
         // Nearer on a lower quality (the client config), never so near that the field's fading has no room.
-        double radius = Math.max(FrontField.FOLLOW + FrontField.VIEW_BAND + 4, tremor.config.TremorConfig.CLIENT
-                .wastelandReach(Math.min(FrontField.MAX_SCAN_RADIUS, mc.options.getEffectiveRenderDistance() * 16 - SCAN_MARGIN)));
+        double reach = tremor.config.TremorConfig.CLIENT.wastelandReach(FrontField.MAX_SCAN_RADIUS);
+        double radius = Math.max(FrontField.FOLLOW + FrontField.VIEW_BAND + 4, Math.min(reach,
+                mc.options.getEffectiveRenderDistance() * 16 - SCAN_MARGIN));
+        // The terrain loaded ends nearer than the wave is drawn (a short render distance): the ground's copies stand
+        // whole up to their edge and the rest is drawn beyond it, so the wave is seen coming from as far as with the
+        // terrain loaded (the owner, 2026-12-19: «я попробовал поиграть с меньшей прорисовкой чанков, и понял что в
+        // пустоши эта лавина вообще нормально не рисуется и не понятно от чего убегать пока она совсем близко не
+        // подойдет»: it rose out of the plain only some 80 blocks off at 8 chunks).
+        boolean beyond = radius < reach - 1;
         // Before the wave starts the field is there with nothing raised, so its region is scanned by the time it comes.
         double time = clock(gameTime);
         double age = s.waveStart() < 0 ? -1 : (time - s.waveStart()) / 20.0;
         double travelled = s.waveStart() < 0 ? 0 : follower.at(time / 20.0);
         double holeX = s.waveStart() < 0 ? Double.NaN : s.holeX(), holeZ = s.waveStart() < 0 ? Double.NaN : s.holeZ();
+        tremor.core.shape.WaveHills.Frame hillsFrame = hills(s, age);
         FrontField field = new FrontField(s.originX(), s.originZ(), s.dirX(), s.dirZ(), travelled, s.seed(), age, holeX,
-                holeZ, s.look() == TremorWastelandPayload.LOOK_CHAOS, anchor, here, radius, true, hills(s, age));
+                holeZ, s.look() == TremorWastelandPayload.LOOK_CHAOS, anchor, here, radius, true, hillsFrame, beyond);
         hillsNow = field.hills();
+        if (beyond && s.waveStart() >= 0) {
+            far = new FrontField(s.originX(), s.originZ(), s.dirX(), s.dirZ(), travelled, s.seed(), age, holeX, holeZ,
+                    s.look() == TremorWastelandPayload.LOOK_CHAOS, anchor, here, reach, true, hillsFrame);
+            farFrom = field.viewFar();
+        }
         if (s.waveStart() >= 0) {
             WaveDread.frame(field, p.x, p.z, travelled);
         }
