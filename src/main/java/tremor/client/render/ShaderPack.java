@@ -13,7 +13,7 @@ import java.lang.invoke.MethodType;
  * Bound by reflection once: the mod is built and runs without Iris.
  */
 public final class ShaderPack {
-    private static final MethodHandle IN_USE = bind("isShaderPackInUse");
+    private static final MethodHandle IN_USE = bind("isShaderPackInUse"), SHADOW_PASS = bind("isRenderingShadowPass");
 
     private ShaderPack() {
     }
@@ -21,6 +21,11 @@ public final class ShaderPack {
     /** A pack is drawing the world now (false without Iris, with its shaders switched off, and outside a world). */
     public static boolean active() {
         return call(IN_USE);
+    }
+
+    /** The pack is drawing the world from the sun now, for its shadows (false without Iris). */
+    public static boolean shadowPass() {
+        return call(SHADOW_PASS);
     }
 
     /** Iris's pack switched on or off as its own key does (a probe for tests); says what was done. */

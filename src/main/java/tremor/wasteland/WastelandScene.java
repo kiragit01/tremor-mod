@@ -35,7 +35,7 @@ import tremor.core.shape.PoolEdge;
  */
 public final class WastelandScene {
     /** The plain's top block. */
-    static final int TOP = 63;
+    public static final int TOP = 63;
     /** The shaft's floor: almost the bottom of the world, never seen. */
     static final int SHAFT_FLOOR = 2;
     /** The pool of oil reaches this far from the hole, its edge wandering in and out by up to POOL_RAGGED (blocks). */
@@ -80,7 +80,7 @@ public final class WastelandScene {
      * them dithered block by block over a band of a few blocks, so one patch frays into the other. Fixed, the same on
      * every visit.
      */
-    static boolean pale(int x, int z) {
+    public static boolean pale(int x, int z) {
         double n = PerlinNoise.noise(x / PATCH_PERIOD + 0.37, z / PATCH_PERIOD + 0.61, 13.7);
         long h = (x * 0x9E3779B97F4A7C15L) ^ (z * 0xC2B2AE3D27D4EB4FL);
         h = (h ^ (h >>> 31)) * 0xBF58476D1CE4E5B9L;
@@ -107,7 +107,7 @@ public final class WastelandScene {
      * {@value #RELIEF_MAX} blocks, some 70 blocks from crest to crest) with a little finer variation, gentle enough
      * that neighbouring columns differ by a layer or two. The pool levels its own ground as it spreads.
      */
-    static int relief(int x, int z) {
+    public static int relief(int x, int z) {
         double n = 0.5 + 0.6 * PerlinNoise.noise(x / 70.0 + 0.13, z / 70.0 + 0.71, 41.3)
                 + 0.15 * PerlinNoise.noise(x / 21.0 + 0.57, z / 21.0 + 0.29, 77.9);
         double h = RELIEF_MAX * Math.max(0, Math.min(1, n));

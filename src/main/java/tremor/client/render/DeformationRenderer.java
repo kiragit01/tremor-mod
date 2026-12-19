@@ -3444,6 +3444,14 @@ public final class DeformationRenderer {
     }
 
     /**
+     * The block of the chaos pool copy {@code k} (from the top) of column {@code (x, z)} is this frame, for the wave
+     * beyond the terrain loaded ({@link WaveFar}); null unless the wave is drawn in its chaos look.
+     */
+    static VertexList chaosBlock(int x, int z, int k, double churn) {
+        return frameChaos && chaosPool != null && !chaosPool.isEmpty() ? chaosPool.get(chaosPick(x, z, k, churn)) : null;
+    }
+
+    /**
      * Which block of the chaos pool copy {@code k} (from the top) of a column is now: every copy has its own period,
      * half to one and a half times the chosen one, and its own phase, so they never all change in one tick.
      */
