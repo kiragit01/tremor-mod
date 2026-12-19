@@ -30,8 +30,8 @@ import tremor.entity.PerchBuild;
  * way swallows their digging). A slide's display starts whole inside the wall it comes out of, smaller and a little
  * turned, so nothing of it shows at first; it swells out into its cell, most of the way fast, then settling; there its
  * block is laid under it and the display is kept over it a few ticks, a hair bigger (a client draws the block once its
- * section is rebuilt), then goes. A closing block is never laid where a player stands: it goes back into its wall,
- * and its cell is free to be closed again. A block broken is held by a barrier at once (nobody falls into its hole
+ * section is rebuilt), then goes. A closing block is never laid where a player stands, nor within {@link #ROOM} of
+ * them: it goes back into its wall, and its cell is free to be closed again. A block broken is held by a barrier at once (nobody falls into its hole
  * or steps into it), and comes back in one of two looks for the owner to compare ({@code /tremor depth refill}):
  * {@link Look#SMOOTH} slides it back; {@link Look#HUNT} slides it back running through other blocks' looks, quick at
  * first and slowing until it finds its own.
@@ -48,6 +48,14 @@ public final class Slides {
     static final int SMOOTH_TICKS = 12, HUNT_TICKS = 26;
     /** In the hunt, its own block is found this far into the slide (ticks); before, another look every 1, 2, 3... */
     static final int FOUND = 19;
+    /**
+     * A closing block is not laid within this much of a player (blocks): the client moves its player a tick or two
+     * before the server hears of it, so one who jumped or ran into a block still swelling in was inside it on their
+     * screen while the server had them just outside, and it was laid into them (the owner, 2026-12-19: «когда ты
+     * запрыгиваешь в блоки в момент анимации поставки ... блок который спереди уже начал проигрывать анимацию -
+     * ставиться»); a sprint-jump goes some 0.3 a tick across and 0.4 up.
+     */
+    static final double ROOM = 0.6;
     /** Flags of a block laid: told to the clients, no neighbour's shape changed for it. */
     static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
@@ -251,7 +259,7 @@ public final class Slides {
         }
         if (s.t == 1 + s.ticks) {
             BlockState here = s.level.getBlockState(s.pos);
-            boolean free = s.level.getEntitiesOfClass(ServerPlayer.class, new AABB(s.pos)).isEmpty();
+            boolean free = s.level.getEntitiesOfClass(ServerPlayer.class, new AABB(s.pos).inflate(ROOM)).isEmpty();
             if (s.refill && here.is(Blocks.BARRIER)) {
                 s.level.setBlock(s.pos, s.state, FLAGS); // the barrier kept everyone out of it
             } else if (!s.refill && free && open(here)) {
