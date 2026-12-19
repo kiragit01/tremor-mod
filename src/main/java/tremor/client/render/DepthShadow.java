@@ -29,7 +29,10 @@ import java.util.concurrent.CompletableFuture;
  * as it comes out of the fog, and is the shape of what is seen of it. A smooth tube of the whole body cast a shadow
  * the body's length at once as it began to show, and none of its lumps (the owner, 2026-12-19: «ну будто снова слегка
  * не по форме твари, а ещё при появление твари, точнее при её плавном проявлении, тень как раз таки очень резко уже
- * образуется»). Each tile both ways round (whichever the pack culls); a few thousand in the shadow pass.
+ * образуется»). The tiles not culled (whichever way round they lie to the sun); a few thousand in the shadow pass,
+ * some 0.2 ms of the frame's work (some 0.4 drawn both ways round). Not on the LOW quality: a weaker computer's
+ * frame is spared it there (the owner, 2026-12-19: «если сильно грузит то лучше наверное на меньшей настройке не
+ * рендерить»).
  */
 public final class DepthShadow {
     /** Between the corners along the body and round it at its widest (blocks). */
@@ -48,9 +51,16 @@ public final class DepthShadow {
     public static void onRenderPlayer(RenderPlayerEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         DepthChase.Pose pose = DepthRenderer.shown();
-        if (pose == null || event.getEntity() != mc.player || !ShaderPack.shadowPass()) {
+        if (pose == null || event.getEntity() != mc.player || !ShaderPack.shadowPass()
+                || tremor.config.TremorConfig.CLIENT.quality.get() == tremor.config.TremorConfig.Quality.LOW) {
             return;
         }
+        long start = System.nanoTime();
+        draw(event, pose);
+        RenderStats.part("depth shadow", System.nanoTime() - start);
+    }
+
+    private static void draw(RenderPlayerEvent.Post event, DepthChase.Pose pose) {
         if (skin == null) {
             // Some 20 ms of the body's surface: worked out aside, the shadow beginning a few frames late (in the fog).
             skin = CompletableFuture.supplyAsync(DepthShadow::build);
@@ -91,7 +101,9 @@ public final class DepthShadow {
             off[n - from] = d;
         }
         PoseStack.Pose matrix = event.getPoseStack().last();
-        VertexConsumer out = event.getMultiBufferSource().getBuffer(RenderType.entitySolid(WHITE));
+        // Not culled: whichever way round a tile lies to the sun it is in the way (a pack culling the faces turned away
+        // let the light through the half of the body toward the player); drawn once, not once each way round.
+        VertexConsumer out = event.getMultiBufferSource().getBuffer(RenderType.entityCutoutNoCull(WHITE));
         // As the world's blocks, not as the player it is drawn with: a pack cuts entities' shadows short.
         ShaderPack.asWorld(() -> emit(out, matrix, world, off, reach, fade));
     }
@@ -122,9 +134,6 @@ public final class DepthShadow {
                     }
                 }
                 for (int i = 0; i < 4; i++) {
-                    vertex(out, matrix, q, i);
-                }
-                for (int i = 3; i >= 0; i--) {
                     vertex(out, matrix, q, i);
                 }
             }
