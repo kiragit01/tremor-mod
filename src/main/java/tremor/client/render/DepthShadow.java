@@ -42,7 +42,8 @@ public final class DepthShadow {
         }
         if (rings == null) {
             build();
-            tremor.Tremor.LOGGER.info("depth: the creature's stand-in drawn in the pack's shadow pass, {} rings", rings.length);
+            tremor.Tremor.LOGGER.info("depth: the creature's stand-in drawn in the pack's shadow pass, {} rings, {}", rings.length,
+                    ShaderPack.canTellWorld() ? "as the world's blocks" : "as the player (the pack not told otherwise)");
         }
         float partialTick = event.getPartialTick();
         // The pose stack stands at the player, as the game put them there for this pass.

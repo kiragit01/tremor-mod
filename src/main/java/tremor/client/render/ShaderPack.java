@@ -80,6 +80,11 @@ public final class ShaderPack {
         }
     }
 
+    /** Whether {@link #asWorld} can tell the pack so (Iris or Oculus found as expected). */
+    public static boolean canTellWorld() {
+        return ENTITY != null && SET_ENTITY != null;
+    }
+
     private static MethodHandle state(String name, MethodType type) {
         try {
             Class<?> state = Class.forName("net.irisshaders.iris.uniforms.CapturedRenderingState");
