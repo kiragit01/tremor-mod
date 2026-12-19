@@ -46,7 +46,7 @@ class DepthHuntTest {
         DepthHunt h = new DepthHunt(12, 100, 0, new double[]{-1, 0, 0});
         double breath = DepthHunt.breath(ChasePace.NORMAL), t = 0, slowest = 99;
         while (t < breath - 0.05) {
-            h.step(DT, ChasePace.NORMAL, PACE, 0, 107, 0, DepthHunt.ahead(0, 107, 0, -1, 0, breath - t, true));
+            h.step(DT, ChasePace.NORMAL, PACE, 0, 107, 0, DepthHunt.ahead(0, 107, 0, breath - t));
             t += DT;
             if (t > 1) {
                 slowest = Math.min(slowest, h.speed());
@@ -57,22 +57,25 @@ class DepthHuntTest {
         assertEquals(DepthHunt.STOP, h.toShelter(0, 107, 0), 1.0, "at the mouth as the breath runs out");
         int n = 0;
         while (!h.touches(0, 107, 0, 1.5) && n < 20 * 10) {
-            h.step(DT, ChasePace.NORMAL, PACE, 0, 107, 0, DepthHunt.ahead(0, 107, 0, -1, 0, 0, true));
+            h.step(DT, ChasePace.NORMAL, PACE, 0, 107, 0, DepthHunt.ahead(0, 107, 0, 0));
             n++;
         }
         assertTrue(n < 20 * 2, "then takes it at once: " + n);
     }
 
     @Test
-    void whileTheyBreatheItLinesUpAlongTheWayOn() {
-        // It comes up sixty degrees off the way on: it swings, heavily, to lie along it, so its maw follows them out.
+    void whileTheyBreatheItComesAtThePocketMawFirst() {
+        // It comes up some thirty-five degrees off the pocket they breathe in: it swings, heavily, to bring them to the
+        // middle of its maw, so its maw and not its flank comes to the pocket (the owner, 2026-12-18: «там где был
+        // воздушный карман она вот боком ломала всё»).
         double[] f = {-Math.cos(Math.toRadians(60)), 0, Math.sin(Math.toRadians(60))};
         DepthHunt h = new DepthHunt(60, 100, -30, f);
         for (int n = 0; n < 20 * 40; n++) {
-            h.step(DT, ChasePace.NORMAL, PACE, 0, 107, 0, DepthHunt.ahead(0, 107, 0, -1, 0, 40.05 - n * DT, true));
+            h.step(DT, ChasePace.NORMAL, PACE, 0, 107, 0, DepthHunt.ahead(0, 107, 0, 40.05 - n * DT));
             assertFalse(h.touches(0, 107, 0, 1.5), "never takes the shelter while the breath lasts");
         }
-        assertTrue(h.heading()[0] < -0.95, "lies along the way on: " + h.heading()[0]);
+        double[] b = h.pose().body(0, 107, 0);
+        assertTrue(Math.hypot(b[1], b[2]) < 6, "the pocket near the middle of its maw: " + Math.hypot(b[1], b[2]));
     }
 
     @Test
@@ -100,7 +103,7 @@ class DepthHuntTest {
 
     @Test
     void aStepAsideIsFollowedWithWeight() {
-        // Far off, facing the player, who steps aside some seven degrees.
+        // Far off, facing the player, who steps aside some seven degrees (25 blocks off its axis).
         DepthHunt h = new DepthHunt(200, 100, 0, new double[]{-1, 0, 0});
         double[] before = h.heading();
         for (int n = 0; n < 10; n++) {
@@ -109,12 +112,11 @@ class DepthHuntTest {
         double[] now = h.heading();
         double turned = Math.acos(Math.min(1, before[0] * now[0] + before[1] * now[1] + before[2] * now[2]));
         assertTrue(turned < DepthHunt.TURN * 0.5 / 3, "slow to start: " + Math.toDegrees(turned));
-        for (int n = 0; n < 20 * 6; n++) {
+        for (int n = 0; n < 20 * 12; n++) {
             h.step(DT, ChasePace.NORMAL, PACE, 0, 100, 25, null);
         }
-        double[] f = h.heading(), to = {-h.x(), 0, 25 - h.z()};
-        double off = Math.acos(Math.min(1, (f[0] * to[0] + f[2] * to[2]) / Math.hypot(to[0], to[2])));
-        assertTrue(off < Math.toRadians(1.5), "then faces them: " + Math.toDegrees(off));
+        double[] b = h.pose().body(0, 100, 25);
+        assertTrue(Math.hypot(b[1], b[2]) < 5, "then brings them near the middle of its maw: " + Math.hypot(b[1], b[2]));
     }
 
     @Test
@@ -128,9 +130,10 @@ class DepthHuntTest {
     }
 
     @Test
-    void insideItsMawsReachItKeepsOnStraightThroughEveryDodgeAndNeverRisesOrSinksAfterThem() {
-        // Sixteen blocks behind a player fleeing at full pace who dodges five blocks left and right and bobs three up and
-        // down: its axis never tilts after them and its height never changes.
+    void dodgesNearTheMiddleOfItsMawBarelyMoveIt() {
+        // The owner, 2026-12-18: «простые там движения игрока вниз вверх не должны приводить к тому что тварь за игроком
+        // легко так дергается». Sixteen blocks behind a player fleeing at full pace who dodges five blocks left and right
+        // and bobs three up and down: its axis tilts by less than a degree and its head rises or sinks a fraction of a block.
         DepthHunt h = new DepthHunt(16, 100, 0, new double[]{-1, 0, 0});
         double[] before = h.heading();
         double px = 0;
@@ -138,17 +141,18 @@ class DepthHuntTest {
             double t = n * DT, side = 5 * Math.sin(Math.PI * t), up = 3 * Math.sin(2 * Math.PI * t + 1);
             px -= PACE * DT;
             h.step(DT, ChasePace.NORMAL, PACE, px, 100 + up, side, null);
-            assertEquals(100, h.y(), 1e-9, "never rises or sinks after them");
+            assertEquals(100, h.y(), 0.5, "barely rises or sinks after them");
             assertTrue(h.behind(px, 100 + up, side) > 0, "never caught");
+            double[] now = h.heading();
+            double cos = before[0] * now[0] + before[1] * now[1] + before[2] * now[2];
+            assertTrue(Math.acos(Math.min(1, cos)) < Math.toRadians(1), "its axis barely tilts");
         }
-        double[] now = h.heading();
-        assertEquals(1, before[0] * now[0] + before[1] * now[1] + before[2] * now[2], 1e-12, "its axis never tilted");
     }
 
     @Test
-    void insideItsMawsReachItLeansHeavilyTowardOneWellBelowIt() {
-        // A player twelve blocks under its axis, sixteen before it, keeping ahead of it: it leans down toward them,
-        // never faster than a third of its turning.
+    void oneWellOffTheMiddleOfItsMawBringsItRoundHeavily() {
+        // A player twelve blocks under its axis, sixteen before it, keeping ahead of it: it turns down toward them, never
+        // faster than its rate, and shifts down toward them, so they are nearer its middle.
         DepthHunt h = new DepthHunt(16, 100, 0, new double[]{-1, 0, 0});
         double[] before = h.heading();
         double px = 0;
@@ -157,10 +161,12 @@ class DepthHuntTest {
             h.step(DT, ChasePace.NORMAL, PACE, px, 88, 0, null);
             double[] now = h.heading();
             double cos = before[0] * now[0] + before[1] * now[1] + before[2] * now[2];
-            assertTrue(Math.acos(Math.min(1, cos)) <= DepthHunt.TURN * DepthHunt.LEAN * DT + 1e-9, "heavily");
+            assertTrue(Math.acos(Math.min(1, cos)) <= DepthHunt.TURN * DT + 1e-9, "heavily");
             before = now;
         }
-        assertTrue(h.heading()[1] < -0.02, "leans down toward them: " + h.heading()[1]);
+        assertTrue(h.heading()[1] < -0.02, "turns down toward them: " + h.heading()[1]);
+        double[] b = h.pose().body(px, 88, 0);
+        assertTrue(Math.hypot(b[1], b[2]) < 8, "nearer its middle: " + Math.hypot(b[1], b[2]));
     }
 
     @Test
