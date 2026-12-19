@@ -340,6 +340,10 @@ record Script(Path path, List<Step> steps) {
                     yield new Step(line, source, Kind.PITCH, "", 0, 0, pitch, Set.of(), "");
                 }
                 case "lookat" -> {
+                    if (args.length == 3 && args[0].equalsIgnoreCase("under")) {
+                        // Not a look: the player put under the Depth's creature (lookat under <u> <gap>).
+                        yield Step.of(line, source, Kind.LOOKAT, "under " + parseFloat(args[1]) + " " + parseFloat(args[2]), 0);
+                    }
                     if (args.length == 1 && (args[0].equalsIgnoreCase("tremor") || args[0].equalsIgnoreCase("mirage")
                             || args[0].equalsIgnoreCase("oil") || args[0].equalsIgnoreCase("depth"))) {
                         yield Step.of(line, source, Kind.LOOKAT, args[0].toLowerCase(Locale.ROOT), 0);

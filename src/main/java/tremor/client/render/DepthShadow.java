@@ -20,7 +20,8 @@ import tremor.core.depth.DepthChase;
  * there itself: a smooth tube along the body, a ring of {@link #SIDES} sides every {@link #STEP} blocks of it, as wide as
  * the body less {@link #INSET} (its own skin toward the sun is not shadowed by it), closed at both ends, lying and bent
  * as the body was in the last frame drawn. Nothing of it in the frame itself; some 2,400 quads in the shadow pass,
- * where the pack draws entities' shadows (Complementary and BSL by default, Photon on high and ultra).
+ * where the pack draws entities' shadows (Complementary and BSL by default, Photon on high and ultra), told to the pack
+ * as the world's blocks ({@link ShaderPack#asWorld}), whose shadows it does not cut short round the player.
  */
 public final class DepthShadow {
     static final int STEP = 8, SIDES = 24;
@@ -64,6 +65,11 @@ public final class DepthShadow {
         }
         PoseStack.Pose matrix = event.getPoseStack().last();
         VertexConsumer out = event.getMultiBufferSource().getBuffer(RenderType.entitySolid(WHITE));
+        // As the world's blocks, not as the player it is drawn with: a pack cuts entities' shadows short.
+        ShaderPack.asWorld(() -> emit(out, matrix, world));
+    }
+
+    private static void emit(VertexConsumer out, PoseStack.Pose matrix, float[][] world) {
         for (int n = 0; n + 1 < world.length; n++) {
             float[] a = world[n], b = world[n + 1];
             for (int c = 0; c < SIDES; c++) {

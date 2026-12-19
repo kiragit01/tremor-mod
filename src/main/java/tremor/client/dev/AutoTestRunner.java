@@ -948,6 +948,10 @@ final class AutoTestRunner {
             case LOOK -> look(player, step.yaw(), step.pitch());
             case PITCH -> heldPitch = step.text().equals("off") ? Float.NaN : step.pitch();
             case LOOKAT -> {
+                if (step.text().startsWith("under ")) {
+                    underDepth(player, step.text());
+                    break;
+                }
                 String[] xyz = step.text().split(" ");
                 if (step.text().startsWith("path ")) {
                     String[] points = step.text().substring(5).split(" ");
@@ -1198,6 +1202,37 @@ final class AutoTestRunner {
                 return true;
             }
         }
+    }
+
+    /**
+     * {@code lookat under <u> <gap>}: the player put {@code gap} blocks straight below the Depth's creature's skin,
+     * under its line {@code u} blocks back from its head's tip, as the body is drawn (the creature between the noon sun
+     * and them, for its shadow).
+     */
+    private void underDepth(net.minecraft.client.player.LocalPlayer player, String text) {
+        var pose = tremor.client.render.DepthRenderer.shown();
+        if (pose == null) {
+            report.line("lookat under: the creature is not drawn");
+            return;
+        }
+        String[] a = text.split(" ");
+        double u = Double.parseDouble(a[1]), gap = Double.parseDouble(a[2]);
+        double[] f = pose.f(), up = pose.up(), side = pose.side();
+        double[] bendV = tremor.client.depth.DepthClient.bendV(), bendW = tremor.client.depth.DepthClient.bendW();
+        double x = pose.x() - u * f[0], y = pose.y() - u * f[1], z = pose.z() - u * f[2];
+        for (int down = 0; down < 400; down++, y -= 1) {
+            double rx = x - pose.x(), ry = y - pose.y(), rz = z - pose.z();
+            double bu = -(rx * f[0] + ry * f[1] + rz * f[2]);
+            int slice = Math.max(0, Math.min(tremor.core.depth.DepthBody.LENGTH - 1, (int) bu));
+            double bv = rx * up[0] + ry * up[1] + rz * up[2] - bendV[slice];
+            double bw = rx * side[0] + ry * side[1] + rz * side[2] - bendW[slice];
+            if (tremor.core.depth.DepthBody.outside(bu, bv, bw) > gap) {
+                break;
+            }
+        }
+        player.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.2f %.2f %.2f", x, y, z));
+        report.line(String.format(Locale.ROOT, "lookat under: put at %.1f %.1f %.1f, %.0f below the skin %.0f back from the tip",
+                x, y, z, gap, u));
     }
 
     private void abortStep() {

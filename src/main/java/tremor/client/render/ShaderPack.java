@@ -14,6 +14,12 @@ import java.lang.invoke.MethodType;
  */
 public final class ShaderPack {
     private static final MethodHandle IN_USE = bind("isShaderPackInUse"), SHADOW_PASS = bind("isRenderingShadowPass");
+    /**
+     * Iris's record of the entity being drawn, which it writes into every vertex as it is made (the pack's
+     * {@code entityId}): read, and set; null without Iris (or Oculus, which has it under the same name).
+     */
+    private static final MethodHandle ENTITY = state("getCurrentRenderedEntity", MethodType.methodType(int.class)),
+            SET_ENTITY = state("setCurrentEntity", MethodType.methodType(void.class, int.class));
 
     private ShaderPack() {
     }
@@ -40,6 +46,46 @@ public final class ShaderPack {
                     : ", an east face's shading now " + level.getShade(net.minecraft.core.Direction.EAST, true));
         } catch (Throwable t) {
             return "probe: shaders not switched (" + t + ")";
+        }
+    }
+
+    /**
+     * Runs {@code draw} with the pack told no entity is being drawn, as for the world's blocks. A pack cuts the
+     * shadows of entities short (Complementary at an eighth of its shadow distance, some 30 blocks off: the Depth's
+     * creature's stand-in, drawn with the player, cast a shadow only that far round them, the owner, 2026-12-19:
+     * «чет как-то оно не по размеру твари и верхняя часть просвечивается»).
+     */
+    public static void asWorld(Runnable draw) {
+        int was = 0;
+        boolean told = false;
+        if (ENTITY != null && SET_ENTITY != null) {
+            try {
+                was = (int) ENTITY.invoke();
+                SET_ENTITY.invoke(0);
+                told = true;
+            } catch (Throwable ignored) {
+                // drawn as the entity it is drawn with
+            }
+        }
+        try {
+            draw.run();
+        } finally {
+            if (told) {
+                try {
+                    SET_ENTITY.invoke(was);
+                } catch (Throwable ignored) {
+                    // nothing more to put back
+                }
+            }
+        }
+    }
+
+    private static MethodHandle state(String name, MethodType type) {
+        try {
+            Class<?> state = Class.forName("net.irisshaders.iris.uniforms.CapturedRenderingState");
+            return MethodHandles.publicLookup().findVirtual(state, name, type).bindTo(state.getField("INSTANCE").get(null));
+        } catch (Throwable t) {
+            return null;
         }
     }
 
