@@ -1,0 +1,114 @@
+# The Ebb's gifts of the config, part 2 of 2: after ebbgifts-first.txt and a restart (this run loads the world it
+# saved), the second and third endings of the same player, the same lists set. First "tremor belly list": the record
+# came through the restart (1 player has had the first-time gifts). Each ending: the gifts' cache opened (a3, b3: only
+# the every-time list lying), walked over (a4, b4: the hotbar), counted: ender_pearl 20, golden_apple 2, and no elytra,
+# diamond or tremor_shard.
+# Run (after part 1): tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=ebbgifts-again.txt
+cmd tremor status on
+cmd gamerule sendCommandFeedback true
+render 12
+cmd gamemode creative
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd difficulty easy
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player,distance=..80]
+wait 40
+cmd kill @e[type=item,distance=..80]
+cmd tp @s 500.5 101 500.5 0 10
+wait 10
+cmd gamemode survival
+config belly.oldCaches 0
+config belly.firstGifts minecraft:elytra,minecraft:diamond*3,tremor:tremor_shard*4,minecraft:no_such_thing,not an item*
+config belly.gifts minecraft:ender_pearl*20,minecraft:golden_apple*2,othermod:nothing*2
+log --- after the restart: expected 1 player has had the first-time gifts
+cmd tremor belly list
+cmd clear @s
+hud off
+log === ending 2: the every-time list only
+cmd tremor belly ending seed 7
+wait 5
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+wait 60
+cmd tremor belly ending status
+cmd tremor belly ending cache near
+wait 10
+screenshot a2-near
+cmd tremor belly ending cache
+wait 140
+screenshot a3-open
+hud on
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 10
+cmd tp @s ~ ~ ~ ~ 60
+wait 10
+screenshot a4-picked
+cmd tremor belly ending status
+cmd tremor belly ending leave
+waitfor 400 belly: HOME
+waitfor 600 belly: DONE
+wait 20
+log --- count 2: expected ender_pearl 20, golden_apple 2, no elytra, diamond or tremor_shard
+cmd clear @s minecraft:elytra 0
+cmd clear @s minecraft:diamond 0
+cmd clear @s tremor:tremor_shard 0
+cmd clear @s minecraft:ender_pearl 0
+cmd clear @s minecraft:golden_apple 0
+cmd tremor belly list
+cmd clear @s
+hud off
+log === ending 3: the every-time list only, again
+cmd tremor belly ending seed 11
+wait 5
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+wait 60
+cmd tremor belly ending status
+cmd tremor belly ending cache near
+wait 10
+screenshot b2-near
+cmd tremor belly ending cache
+wait 140
+screenshot b3-open
+hud on
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 10
+cmd tp @s ~ ~ ~ ~ 60
+wait 10
+screenshot b4-picked
+cmd tremor belly ending status
+cmd tremor belly ending leave
+waitfor 400 belly: HOME
+waitfor 600 belly: DONE
+wait 20
+log --- count 3: expected ender_pearl 20, golden_apple 2, no elytra, diamond or tremor_shard
+cmd clear @s minecraft:elytra 0
+cmd clear @s minecraft:diamond 0
+cmd clear @s tremor:tremor_shard 0
+cmd clear @s minecraft:ender_pearl 0
+cmd clear @s minecraft:golden_apple 0
+cmd tremor belly list
+cmd clear @s
+quit
