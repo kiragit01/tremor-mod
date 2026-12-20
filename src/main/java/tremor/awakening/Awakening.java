@@ -198,7 +198,7 @@ final class Awakening {
     /** How high the run-over's tremor's bump stood when the swallow hill began to rise out of it. */
     private double bump;
     /** KILL: game time the target's screen was told to go black, and the one they died at; {@link #NEVER} before. */
-    private long blackAt = NEVER, killedAt = NEVER;
+    private long gulpAt = NEVER, blackAt = NEVER, killedAt = NEVER;
     private static final long NEVER = Long.MIN_VALUE;
 
     /**
@@ -564,7 +564,7 @@ final class Awakening {
             }
         }
         TremorAwakeningPayload ended = new TremorAwakeningPayload(id, center, (float) radius, Phase.ENDED, now, 0,
-                target, focus, ambush, runOver);
+                target, focus, ambush, runOver, gulpAt == NEVER ? 0 : gulpAt);
         // Got away (or called off): the clients fade the long sound of the start out (ClientAwakening) and no sigh
         // follows, so nothing goes on rumbling after the player is out.
         boolean quiet = why == End.ESCAPED || why == End.CANCELLED;
@@ -749,15 +749,32 @@ final class Awakening {
 
     /**
      * The one ending of {@code awakening.onCatch} KILL, called every tick once the target is wholly inside the hill (or
-     * under an ambush's mud) and held: their screen goes black ({@link AwakeningRules#KILL_FADE_TICKS}), and once it is
+     * under an ambush's mud) and held: the hill gulps, clenching twice over them ({@link AwakeningShape#gulp}; the owner, 2026-12-20:
+     * «по поводу глотка ну хз, можно попробовать окей»), their screen goes black with the second clench
+     * ({@link AwakeningRules#KILL_FADE_TICKS}), and once it is
      * ({@link AwakeningRules#killNow}) the ground kills them (the damage type of a lost hollow, {@link Outcomes#SWALLOWED},
      * whatever the difficulty says of a defeat). Their things are laid where they went under
      * ({@link AwakeningManager#onLivingDrops}); the hill stands on over the body ({@link #killed}). One the damage does
      * not kill (a totem, creative mode) is let go as the hill settles. Another way to kill goes here.
      */
     private void kill(ServerPlayer player, long now) {
+        if (gulpAt == NEVER) {
+            // The gulp: the hill clenches over them, and once more as the screen goes black (an ambush has no hill).
+            gulpAt = ambush ? now - AwakeningRules.GULP_SECOND_TICKS : now;
+            if (!ambush) {
+                thud(0.75f);
+                sync(true);
+                return;
+            }
+        }
         if (blackAt == NEVER) {
+            if (!AwakeningRules.gulpsAgain(now - gulpAt)) {
+                return;
+            }
             blackAt = now;
+            if (!ambush) {
+                thud(0.6f);
+            }
             PacketDistributor.sendToPlayer(player, new tremor.network.TremorBlackoutPayload(true,
                     AwakeningRules.KILL_FADE_TICKS));
             Tremor.LOGGER.info("{} #{}: {} is wholly inside at {}, their screen goes black (awakening.onCatch KILL)",
@@ -776,6 +793,13 @@ final class Awakening {
             killedAt = NEVER;
             AwakeningManager.end(this, End.CANCELLED, targetName + " did not die of it"); // their screen comes back
         }
+    }
+
+    /** A clench of the gulp, heard: a dull thud from inside the hill, and the ground's crack. */
+    private void thud(float pitch) {
+        level.playSound(null, focus.x(), focus.y(), focus.z(), TremorSounds.THUMP, SoundSource.HOSTILE, 1.0f, pitch);
+        level.playSound(null, focus.x(), focus.y(), focus.z(), TremorSounds.CRACK, SoundSource.HOSTILE, 0.5f,
+                pitch * 0.9f);
     }
 
     /** KILL, the target dead: the hill stands on over the body ({@link AwakeningRules#killSettles}), then it ends. */
@@ -1050,7 +1074,7 @@ final class Awakening {
             if (all ? has || near(player, reach) : !has && near(player, reach)) {
                 if (payload == null) {
                     payload = new TremorAwakeningPayload(id, center, (float) radius, phase, clock.start(),
-                            clock.ticks(), target, focus, ambush, runOver);
+                            clock.ticks(), target, focus, ambush, runOver, gulpAt == NEVER ? 0 : gulpAt);
                 }
                 PacketDistributor.sendToPlayer(player, payload);
                 recipients.add(player.getUUID());

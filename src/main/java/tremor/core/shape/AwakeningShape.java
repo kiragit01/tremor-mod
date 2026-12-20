@@ -110,6 +110,55 @@ public final class AwakeningShape {
      * {@code bump·(1 - hillPeak/hillHeight)}, gone at the end. So the two together at their middle go from the bump's
      * height straight to the swallow hill's, never dipping between: one hill to the eye.
      */
+    /** A clench of the gulp: closing in over this many ticks, held shut, let go. */
+    static final double GULP_IN = 4, GULP_HELD = 2, GULP_OUT = 8, GULP_BREATH = 14;
+    /** At a full clench the hill is this much narrower and this much taller. */
+    public static final double GULP_NARROW = 0.3, GULP_TALL = 0.25;
+
+    /**
+     * The gulp of a killing hill ({@code awakening.onCatch} KILL): how far it is clenched (0 slack .. 1 shut tight)
+     * {@code ticks} after the gulp began, the second clench beginning at {@code second}. Twice like a throat
+     * swallowing: in fast, held a moment, let go; after the second it breathes out, a little wider than it was
+     * (down to -0.15), and comes to rest. Continuous, 0 at the start and at the end: nothing jumps.
+     */
+    public static double gulp(double ticks, double second) {
+        if (ticks <= 0) {
+            return 0;
+        }
+        if (ticks < second) {
+            return clench(ticks, Math.min(GULP_OUT, second - GULP_IN - GULP_HELD));
+        }
+        double t = ticks - second;
+        if (t < GULP_IN + GULP_HELD) {
+            return clench(t, GULP_BREATH);
+        }
+        // Breathing out: from shut through slack to a little wide, and back to rest.
+        double out = Math.min(1, (t - GULP_IN - GULP_HELD) / GULP_BREATH);
+        return (1 - smoothstep(Math.min(1, out * 2))) - 0.15 * Math.sin(Math.PI * smoothstep(out));
+    }
+
+    private static double clench(double t, double out) {
+        if (t < GULP_IN) {
+            return smoothstep(t / GULP_IN);
+        }
+        return t < GULP_IN + GULP_HELD ? 1 : 1 - smoothstep(Math.min(1, (t - GULP_IN - GULP_HELD) / out));
+    }
+
+    /**
+     * The params of a hill clenched by {@code clench} ({@link #gulp}): narrower by {@link #GULP_NARROW} of it. Its peak
+     * is to be taken {@link #gulpTall} times higher.
+     */
+    public static AwakeningParams gulped(AwakeningParams p, double clench) {
+        return clench == 0 ? p : new AwakeningParams(p.breathPeriod(), p.breathStart(), p.breathEnd(), p.edgeWidth(),
+                p.verticalReach(), p.verticalFade(), p.hillHeight(), p.hillSigma() * (1 - GULP_NARROW * clench),
+                p.stepRipple(), p.maxStrength(), p.releaseSeconds());
+    }
+
+    /** How many times higher a hill clenched by {@code clench} stands. */
+    public static double gulpTall(double clench) {
+        return 1 + GULP_TALL * clench;
+    }
+
     public static double bumpLeft(AwakeningParams p, double bump, double progress) {
         double risen = p.hillHeight() > 0 ? hillPeak(p, progress) / p.hillHeight() : 1;
         return Math.max(0, bump) * (1 - risen);

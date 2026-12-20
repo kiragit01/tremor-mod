@@ -1,6 +1,7 @@
 package tremor.core.shape;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -198,5 +199,30 @@ class AwakeningShapeTest {
         assertEquals(0, AwakeningShape.bumpLeft(p, -1, 0.5), 0);
         assertEquals(0, AwakeningShape.bumpLeft(p, 2, 7), 0);
         assertEquals(2, AwakeningShape.bumpLeft(p, 2, Double.NaN), 0);
+    }
+
+    @Test
+    void theGulpClenchesTwiceAndComesToRestWithoutAJump() {
+        double second = 16;
+        // Slack before it and at its end, shut tight in each clench, let go between them.
+        assertEquals(0, AwakeningShape.gulp(0, second), 1e-9);
+        assertEquals(1, AwakeningShape.gulp(5, second), 1e-9);
+        assertTrue(AwakeningShape.gulp(15.9, second) < 0.05);
+        assertEquals(1, AwakeningShape.gulp(second + 5, second), 1e-9);
+        assertEquals(0, AwakeningShape.gulp(second + 20, second), 1e-9);
+        assertEquals(0, AwakeningShape.gulp(second + 60, second), 1e-9);
+        // It breathes out a little wide on the way, and never jumps from one tick's quarter to the next.
+        double least = 0;
+        for (double t = 0; t < 40; t += 0.25) {
+            least = Math.min(least, AwakeningShape.gulp(t, second));
+            assertTrue(Math.abs(AwakeningShape.gulp(t + 0.25, second) - AwakeningShape.gulp(t, second)) < 0.2, "at " + t);
+        }
+        assertTrue(least < -0.05 && least >= -0.16);
+        // Clenched it is narrower and taller; slack, as it was.
+        AwakeningParams p = AwakeningParams.defaults();
+        assertSame(p, AwakeningShape.gulped(p, 0));
+        assertTrue(AwakeningShape.gulped(p, 1).hillSigma() < p.hillSigma());
+        assertTrue(AwakeningShape.gulpTall(1) > 1);
+        assertEquals(1, AwakeningShape.gulpTall(0), 1e-9);
     }
 }

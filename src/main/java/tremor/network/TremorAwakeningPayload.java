@@ -25,11 +25,13 @@ import java.util.UUID;
  * @param target      the player the event is about (who is swallowed)
  * @param focus       where the swallow hill rises (the target's position when SWALLOWING started); the centre otherwise
  * @param ambush      an ambush ({@link tremor.core.behavior.Ambush}): no build-up, the swallowing is quicksand
+ * @param gulp        game time a killing hill's gulp began at ({@code awakening.onCatch} KILL: it clenches twice over
+ *                    the player, {@code AwakeningShape.gulp}); 0: none
  * @param runOver     a run-over ({@code awakening.onCatch} SWALLOW or KILL): no zone, nothing breathes and no step
  *                    rings; only the swallow hill, which rises out of the tremor's own
  */
 public record TremorAwakeningPayload(int id, Vec3 center, float radius, Phase phase, long phaseStart, int phaseTicks,
-                                     UUID target, Vec3 focus, boolean ambush, boolean runOver)
+                                     UUID target, Vec3 focus, boolean ambush, boolean runOver, long gulp)
         implements CustomPacketPayload {
 
     /** Phases of an Awakening as the clients see them. */
@@ -75,6 +77,7 @@ public record TremorAwakeningPayload(int id, Vec3 center, float radius, Phase ph
         buf.writeDouble(focus.z());
         buf.writeBoolean(ambush);
         buf.writeBoolean(runOver);
+        buf.writeVarLong(gulp);
     }
 
     private static TremorAwakeningPayload read(FriendlyByteBuf buf) {
@@ -88,7 +91,7 @@ public record TremorAwakeningPayload(int id, Vec3 center, float radius, Phase ph
         Vec3 focus = new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble());
         boolean ambush = buf.readBoolean();
         return new TremorAwakeningPayload(id, center, radius, phase, phaseStart, phaseTicks, target, focus, ambush,
-                buf.readBoolean());
+                buf.readBoolean(), buf.readVarLong());
     }
 
     @Override

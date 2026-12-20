@@ -18,7 +18,7 @@ lookat 1040.5 72.0 1043.5
 cmd say MARK b-placed1
 waitfor 2400 MARK a-ready1
 hud off
-every 2 b1_
+every 1 b1_
 cmd say MARK b-ready1
 waitfor 2400 MARK a-sent1
 wait 270
@@ -47,7 +47,7 @@ lookat 1040.5 72.0 1043.5
 cmd say MARK b-placed2
 waitfor 2400 MARK a-ready2
 hud off
-every 2 b2_
+every 1 b2_
 cmd say MARK b-ready2
 waitfor 2400 MARK a-sent2
 wait 270
@@ -76,7 +76,7 @@ lookat 1015.0 72.2 1040.5
 cmd say MARK b-placed3
 waitfor 2400 MARK a-ready3
 hud off
-every 2 b3_
+every 1 b3_
 cmd say MARK b-ready3
 waitfor 2400 MARK a-sent3
 wait 270
@@ -95,62 +95,5 @@ wait 60
 cmd kill @e[type=minecraft:item]
 cmd say MARK b-out3
 
-log --- 4. he watches: the mock of the ground's maw in the open
-cmd gamemode creative
-cmd tp @s 1034.5 71 1038.5 0 5
-wait 140
-waitchunks
-cmd gamemode survival
-lookat 1040.5 72.2 1040.5
-cmd say MARK b-placed4
-waitfor 2400 MARK a-ready4
-hud off
-every 2 b4_
-cmd say MARK b-ready4
-waitfor 2400 MARK a-sent4
-wait 110
-every 0 -
-hud on
-screenshot b4_after
-cmd execute in minecraft:overworld run tremor info
-cmd data get entity @s Pos
-cmd execute at Alice run data get entity @e[type=minecraft:item,limit=1,sort=nearest,distance=..30] Pos
-cmd execute as @e[type=minecraft:item] run data get entity @s Motion
-waitfor 2400 MARK a-done4
-cmd tremor awaken stop @a
-cmd tremor despawn all
-cmd tremor belly list
-wait 60
-cmd kill @e[type=minecraft:item]
-cmd say MARK b-out4
-
-log --- 5. he watches: the mock of the ground's maw in the tunnel
-cmd gamemode creative
-cmd tp @s 1015.0 71 1035.0 0 5
-wait 140
-waitchunks
-cmd gamemode survival
-lookat 1015.0 72.2 1040.5
-cmd say MARK b-placed5
-waitfor 2400 MARK a-ready5
-hud off
-every 2 b5_
-cmd say MARK b-ready5
-waitfor 2400 MARK a-sent5
-wait 110
-every 0 -
-hud on
-screenshot b5_after
-cmd execute in minecraft:overworld run tremor info
-cmd data get entity @s Pos
-cmd execute at Alice run data get entity @e[type=minecraft:item,limit=1,sort=nearest,distance=..30] Pos
-cmd execute as @e[type=minecraft:item] run data get entity @s Motion
-waitfor 2400 MARK a-done5
-cmd tremor awaken stop @a
-cmd tremor despawn all
-cmd tremor belly list
-wait 60
-cmd kill @e[type=minecraft:item]
-cmd say MARK b-out5
 waitfor 2400 MARK a-end
 quit
