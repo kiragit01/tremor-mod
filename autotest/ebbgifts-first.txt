@@ -1,0 +1,91 @@
+# The Ebb's gifts of the config (belly.firstGifts, belly.gifts), part 1 of 2: the first ending of a player who never
+# had the first-time gifts. The store emptied (which also forgets who had them), no old caches, both lists set (each
+# with an entry that names no item and one that cannot be read: logged and skipped), the pack empty. On the shore the
+# one cache is the gifts': stood by (f1, f2), opened (f3: everything of both lists lying), walked over (f4: the hotbar).
+# Counts by the game ("clear @s <item> 0" counts without taking): elytra 1, diamond 3, tremor_shard 4 (the first time's),
+# ender_pearl 20 (over a stack: two stacks), golden_apple 2 (every time's); "tremor belly list": 1 player has had them,
+# no things left in the store. The world is saved at the quit: part 2 (ebbgifts-again.txt) is the restart.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=ebbgifts-first.txt
+cmd tremor status on
+cmd gamerule sendCommandFeedback true
+render 12
+cmd gamemode creative
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd difficulty easy
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+wait 40
+cmd kill @e[type=item,distance=..80]
+cmd tp @s 500.5 101 500.5 0 10
+wait 10
+cmd gamemode survival
+config belly.oldCaches 0
+config belly.firstGifts minecraft:elytra,minecraft:diamond*3,tremor:tremor_shard*4,minecraft:no_such_thing,not an item*
+config belly.gifts minecraft:ender_pearl*20,minecraft:golden_apple*2,othermod:nothing*2
+cmd tremor belly clear
+cmd clear @s
+cmd tremor belly list
+hud off
+log === ending 1: both lists
+cmd tremor belly ending seed 7
+wait 5
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+wait 60
+cmd tremor belly ending status
+cmd tremor belly ending cache far
+wait 14
+screenshot f1-far
+cmd tremor belly ending cache near
+wait 10
+screenshot f2-near
+cmd tremor belly ending cache
+wait 140
+screenshot f3-open
+hud on
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 10
+cmd tp @s ~ ~ ~ ~ 60
+wait 10
+screenshot f4-picked
+cmd tremor belly ending status
+cmd tremor belly ending leave
+waitfor 400 belly: HOME
+waitfor 600 belly: DONE
+wait 20
+log --- count 1: expected elytra 1, diamond 3, tremor_shard 4, ender_pearl 20, golden_apple 2; 1 player had them, no things in the store
+cmd clear @s minecraft:elytra 0
+cmd clear @s minecraft:diamond 0
+cmd clear @s tremor:tremor_shard 0
+cmd clear @s minecraft:ender_pearl 0
+cmd clear @s minecraft:golden_apple 0
+cmd tremor belly list
+cmd clear @s
+quit

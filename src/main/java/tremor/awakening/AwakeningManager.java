@@ -83,6 +83,11 @@ import java.util.function.Predicate;
  *   ({@link #onPlayerLoggedIn}). A rooted target (and the vehicle it is kept on) takes no fall damage
  *   ({@link #onLivingFall}).</li>
  * </ul>
+ * What a catch does is a setting ({@code awakening.onCatch}, {@link AwakeningRules.OnCatch}): with SWALLOW or KILL a
+ * natural catch, a frenzy's and a command's are run-overs ({@link Awakening#runOver(boolean)}: no zone, no build-up,
+ * the tremor taken only once it is over the held player), and with KILL every swallow, an ambush's and a carry's too,
+ * ends in the player's death in the ground ({@code Awakening#kill}) rather than in the hollow or the trial.
+ * <p>
  * Not while the game is frozen ({@code /tick freeze}): the phases are timed in game time, which stands still then.
  */
 public final class AwakeningManager {
@@ -361,7 +366,7 @@ public final class AwakeningManager {
                 continue; // ended by another's tick
             }
             TremorRuntime own = own(level, awakening);
-            if (own != null) {
+            if (own != null && !awakening.running()) { // a run-over's is taken once it is over the player
                 own.absorb();
             }
             awakening.tick(level.getGameTime());
@@ -370,7 +375,8 @@ public final class AwakeningManager {
         if (!HollowDimension.is(level)) {
             for (TremorRuntime runtime : TremorManager.runtimes(level)) {
                 TremorEntity entity = runtime.entity();
-                if (entity != null && entity.stage() == Stage.AWAKENING && !entity.leaving() && !entity.absorbed()) {
+                if (entity != null && entity.stage() == Stage.AWAKENING && !entity.leaving() && !entity.absorbed()
+                        && !runsOver(level, entity.instance())) { // running over its player: it takes no other
                     if (tremor.entity.Police.parent(runtime) != null) {
                         grab(level, runtime);
                     } else {
@@ -684,7 +690,8 @@ public final class AwakeningManager {
         if (targetOf(target.getUUID()) != null) {
             return null;
         }
-        Awakening awakening = start(level, target, true, 1, entity);
+        // As ever with every awakening.onCatch: the carry skips the build-up already; KILL only changes its ending.
+        Awakening awakening = start(level, target, true, 1, entity, false);
         awakening.hurry(level.getGameTime());
         return awakening;
     }
@@ -784,6 +791,59 @@ public final class AwakeningManager {
         return started.size();
     }
 
+    /** Whether the entity {@code instance} is running over a held player now ({@link Awakening#running}). */
+    private static boolean runsOver(ServerLevel level, int instance) {
+        for (Awakening awakening : awakenings(level)) {
+            if (awakening.entity == instance && awakening.running()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The one place for the things of a player killed by a catch ({@code awakening.onCatch} KILL, {@link
+     * Awakening#kill}), by {@code awakening.killThings}: into the creature's belly (the default, as a death in the
+     * hollow, {@link tremor.hollow.HollowRules#onLivingDrops}), laid where they went under, lying still (vanilla
+     * flings a death's drops about, and these would fly out through the hill), or gone. What was in the crafting
+     * grids and on the cursor goes with the rest. Whether anything drops at all is the game's ({@code keepInventory},
+     * the curse of vanishing); the experience falls where they died, untouched here. Registered by
+     * {@link tremor.Tremor}.
+     */
+    public static void onLivingDrops(net.minecraftforge.event.entity.living.LivingDropsEvent event) {
+        Awakening awakening = event.getEntity() instanceof ServerPlayer player ? targetOf(player.getUUID()) : null;
+        if (awakening != null && awakening.killing()) {
+            ServerPlayer player = (ServerPlayer) event.getEntity();
+            Vec3 at = awakening.focus();
+            net.minecraft.util.RandomSource random = awakening.level.getRandom();
+            java.util.List<net.minecraft.world.item.ItemStack> loose = tremor.hollow.HollowRules.takeLoose(player);
+            if (awakening.level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY)) {
+                loose.forEach(player.getInventory()::placeItemBackInInventory);
+                loose = java.util.List.of();
+            }
+            AwakeningRules.KillThings things = TremorConfig.COMMON.awakening.killThings.get();
+            if (things != AwakeningRules.KillThings.DROP) {
+                if (things == AwakeningRules.KillThings.BELLY) {
+                    java.util.List<net.minecraft.world.item.ItemStack> all = new java.util.ArrayList<>(loose);
+                    event.getDrops().forEach(drop -> all.add(drop.getItem()));
+                    tremor.hollow.HollowRules.toBelly(player, all);
+                }
+                event.setCanceled(true);
+                return;
+            }
+            for (net.minecraft.world.item.ItemStack stack : loose) {
+                event.getDrops().add(new net.minecraft.world.entity.item.ItemEntity(awakening.level, at.x(), at.y(),
+                        at.z(), stack));
+            }
+            for (net.minecraft.world.entity.item.ItemEntity drop : event.getDrops()) {
+                // A ragged handful round the spot, not one neat pile.
+                drop.setPos(at.x() + (random.nextDouble() - 0.5) * 0.9, at.y() + 0.1,
+                        at.z() + (random.nextDouble() - 0.5) * 0.9);
+                drop.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+            }
+        }
+    }
+
     /** Whether an ambush that took the entity {@code instance} still pulls its target in. */
     public static boolean pullingWith(ServerLevel level, int instance) {
         for (Awakening awakening : awakenings(level)) {
@@ -877,7 +937,8 @@ public final class AwakeningManager {
         // Grown, it closes sooner: by the player's own level, on the calm difficulty too (GrowthLevels.real).
         return start(level, target, natural, tremor.core.behavior.Growth.buildupTicks(
                 Difficulty.current().buildupTicks(TremorConfig.COMMON.awakening.buildupSeconds.get()),
-                tremor.entity.GrowthLevels.real(target)), entity);
+                tremor.entity.GrowthLevels.real(target)), entity,
+                TremorConfig.COMMON.awakening.onCatch.get().runsOver());
     }
 
     /**
@@ -893,21 +954,40 @@ public final class AwakeningManager {
             return false;
         }
         tremor.hollow.Nightmare.mark(target.getUUID());
-        start(level, target, false, Math.max(1, TremorConfig.COMMON.frenzyBuildupTicks.get()), entity).frenzy = true;
+        start(level, target, false, Math.max(1, TremorConfig.COMMON.frenzyBuildupTicks.get()), entity,
+                TremorConfig.COMMON.awakening.onCatch.get().runsOver()).frenzy = true;
         return true;
     }
 
+    /**
+     * @param runOver a run-over ({@link AwakeningRules.OnCatch#runsOver}): no zone and no build-up; {@code entity}, if
+     *                near ({@link AwakeningRules#RUN_OVER_REACH}), is not taken yet but sent on over the held target
+     *                at its peak, and taken once it is over them ({@link Awakening#runOver(boolean)})
+     */
     private static Awakening start(ServerLevel level, ServerPlayer target, boolean natural, int buildupTicks,
-                                   TremorRuntime entity) {
+                                   TremorRuntime entity, boolean runOver) {
         TremorConfig.Awakening config = TremorConfig.COMMON.awakening;
         Awakening awakening = new Awakening(nextId++, level, target, natural, config.radius.get(), buildupTicks);
         state(level, true).awakenings.add(awakening);
+        boolean comes = false;
         if (entity != null && entity.entity() != null) {
             awakening.entity = entity.entity().instance();
             if (natural) {
                 tremor.entity.Packs.spend(entity, List.of(target)); // with others about, the rest of it hunts on
             }
-            entity.absorb();
+            comes = runOver && TremorManager.horizontal(entity.entity(), target.getX(), target.getZ())
+                    <= AwakeningRules.RUN_OVER_REACH;
+            if (comes) {
+                if (entity.entity().stage() != Stage.AWAKENING) {
+                    entity.forceStage(Stage.AWAKENING); // a command's: at its peak, with its roar, as when taken
+                }
+                Carry.aim(entity, target);
+            } else {
+                entity.absorb();
+            }
+        }
+        if (runOver) {
+            awakening.runOver(comes);
         }
         awakening.begin();
         return awakening;

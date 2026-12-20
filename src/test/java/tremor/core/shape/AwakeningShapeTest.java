@@ -174,4 +174,29 @@ class AwakeningShapeTest {
             last = r;
         }
     }
+
+    @Test
+    void aBumpSinksIntoTheSwallowHillWithoutADip() {
+        AwakeningParams p = AwakeningParams.defaults();
+        // A lone tremor's bump, a merged one's, one as high as the hill, a huge one's higher than it.
+        for (double bump : new double[] {1.2, 2, 3, 4.5}) {
+            assertEquals(bump, AwakeningShape.bumpLeft(p, bump, 0), 1e-12);
+            assertEquals(0, AwakeningShape.bumpLeft(p, bump, 1), 1e-12);
+            double low = Math.min(bump, p.hillHeight()), high = Math.max(bump, p.hillHeight());
+            double before = bump;
+            for (int i = 1; i <= 100; i++) {
+                double t = i / 100.0;
+                double both = AwakeningShape.bumpLeft(p, bump, t) + AwakeningShape.hillPeak(p, t);
+                // One hill at the middle: from the bump's height straight to the swallow hill's, never between or beyond.
+                assertTrue(both >= low - 1e-9 && both <= high + 1e-9, bump + " at " + t + ": " + both);
+                assertTrue(bump <= p.hillHeight() ? both >= before - 1e-9 : both <= before + 1e-9,
+                        bump + " at " + t + " turns back");
+                before = both;
+            }
+        }
+        // Out of range: nothing negative, nothing left after the end.
+        assertEquals(0, AwakeningShape.bumpLeft(p, -1, 0.5), 0);
+        assertEquals(0, AwakeningShape.bumpLeft(p, 2, 7), 0);
+        assertEquals(2, AwakeningShape.bumpLeft(p, 2, Double.NaN), 0);
+    }
 }

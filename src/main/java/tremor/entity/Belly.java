@@ -98,9 +98,11 @@ public final class Belly extends SavedData {
     /**
      * What players carried when the trial killed them ({@code tremor.depth.TrialRules}): the creature ate it. Kept
      * apart from what the tremors devour and outside {@link BellyRules#MAX_ITEMS}: a player's own things are never
-     * refused for want of room, nor let go to make room for anything else.
+     * refused for want of room, nor let go to make room for anything else. The Ebb's gifts not taken wait here too.
      */
     private final List<KeptItem> things = new ArrayList<>();
+    /** The players who have had the Ebb's first-time gifts (config {@code belly.firstGifts}): each has them once. */
+    private final java.util.Set<UUID> gifted = new java.util.HashSet<>();
 
     /**
      * Entries a cache of the hollow holds right now ({@link #hold}): still in the store (so a restart, which ends every
@@ -184,16 +186,32 @@ public final class Belly extends SavedData {
                 belly.things.stream().filter(i -> player.equals(i.player))).filter(i -> !HELD.contains(i)).toList();
     }
 
-    /** Keeps {@code stacks} as what {@code player} carried when the trial killed them (empty ones are skipped). */
-    public static void keepThings(MinecraftServer server, UUID player, List<ItemStack> stacks) {
+    /**
+     * Keeps {@code stacks} as {@code player}'s own things (empty ones are skipped): what they carried when the trial
+     * killed them, or the Ebb's gifts for them. The entries kept.
+     */
+    public static List<KeptItem> keepThings(MinecraftServer server, UUID player, List<ItemStack> stacks) {
         Belly belly = get(server);
         long now = server.overworld().getGameTime();
+        List<KeptItem> kept = new ArrayList<>();
         for (ItemStack stack : stacks) {
             if (!stack.isEmpty()) {
-                belly.things.add(new KeptItem(stack.copy(), player, now));
+                kept.add(new KeptItem(stack.copy(), player, now));
+                belly.things.add(kept.get(kept.size() - 1));
                 belly.setDirty();
             }
         }
+        return kept;
+    }
+
+    /** True once for {@code player}: the first time they are to have the Ebb's first-time gifts, had from then on. */
+    public static boolean firstGifts(MinecraftServer server, UUID player) {
+        Belly belly = get(server);
+        if (!belly.gifted.add(player)) {
+            return false;
+        }
+        belly.setDirty();
+        return true;
     }
 
     /**
@@ -269,7 +287,8 @@ public final class Belly extends SavedData {
         Belly belly = get(source.getServer());
         long now = source.getServer().overworld().getGameTime();
         source.sendSuccess(() -> Component.literal("Belly: " + belly.mobs.size() + " mobs, " + belly.items.size()
-                + " stacks, " + belly.things.size() + " stacks of players' own things"), false);
+                + " stacks, " + belly.things.size() + " stacks of players' own things; " + belly.gifted.size()
+                + " players have had the first-time gifts"), false);
         int index = 0;
         for (KeptMob mob : belly.mobs) {
             String line = String.format(Locale.ROOT, "%d mob %s%s owner %s, %s ago at %s %.0f %.0f %.0f", index++,
@@ -301,6 +320,7 @@ public final class Belly extends SavedData {
         belly.mobs.clear();
         belly.items.clear();
         belly.things.clear();
+        belly.gifted.clear(); // the first-time gifts are given again
         belly.setDirty();
         ctx.getSource().sendSuccess(() -> Component.literal("Belly cleared: " + count + " entries"), false);
         return count;
@@ -361,9 +381,14 @@ public final class Belly extends SavedData {
         for (KeptItem item : things) {
             thingList.add(item.save());
         }
+        ListTag giftedList = new ListTag();
+        for (UUID player : gifted) {
+            giftedList.add(net.minecraft.nbt.NbtUtils.createUUID(player));
+        }
         tag.put("mobs", mobList);
         tag.put("items", itemList);
         tag.put("things", thingList);
+        tag.put("gifted", giftedList);
         return tag;
     }
 
@@ -380,6 +405,9 @@ public final class Belly extends SavedData {
                     Tremor.LOGGER.error("Dropping an unreadable stack of the belly {}", entry, e); // its mod is gone
                 }
             }
+        }
+        for (Tag entry : tag.getList("gifted", Tag.TAG_INT_ARRAY)) {
+            belly.gifted.add(net.minecraft.nbt.NbtUtils.loadUUID(entry));
         }
         return belly;
     }

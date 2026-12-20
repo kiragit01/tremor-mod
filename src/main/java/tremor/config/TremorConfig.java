@@ -85,6 +85,8 @@ public final class TremorConfig {
         public final ForgeConfigSpec.IntValue frenzyBuildupTicks;
         public final ForgeConfigSpec.IntValue frenzySeconds;
         public final ForgeConfigSpec.IntValue bellyOldCaches;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> bellyFirstGifts;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> bellyGifts;
         public final ForgeConfigSpec.DoubleValue waterFactor;
         public final ForgeConfigSpec.DoubleValue rustlingFactor;
         public final ForgeConfigSpec.DoubleValue conductivityInsulating;
@@ -510,6 +512,23 @@ public final class TremorConfig {
                             "player's own things: stains of the oil with what earlier victims carried in them (invented",
                             "loot, never a real player's things); 0 = none")
                     .translation(KEY + "belly.oldCaches").defineInRange("oldCaches", 3, 0, 8);
+            // Any text is let in: an entry is read at the ending, and one that cannot be read is logged and skipped
+            // there, never dropped from the file.
+            bellyFirstGifts = b.comment("Things each player is given once, on the shore the first time they reach it while this",
+                            "list is set. For a modpack that wants its players to go through the trial: put the items",
+                            "they need to get on in the pack here. They lie in a cache of their own, given up as the",
+                            "player's own things are, and what is not taken waits for the player as their own things do.",
+                            "Item ids, with a count after a * for more than one; a count over a stack lies as several",
+                            "stacks, e.g. [\"minecraft:elytra\", \"minecraft:diamond*3\"]. A pack that sets awakening.onCatch",
+                            "to KILL has no hollow and so no shards: it can give them here (\"tremor:tremor_shard*4\"). An",
+                            "entry that cannot be read, or names no known item, is written to the log and skipped")
+                    .translation(KEY + "belly.firstGifts")
+                    .defineListAllowEmpty(List.of("firstGifts"), List::of, o -> o instanceof String);
+            bellyGifts = b.comment("Things given on the shore every time, the same way (beside the first time's). This list",
+                            "gives exactly what it says; random loot is the old caches' loot table,",
+                            "tremor:chests/belly_cache, which a datapack can change")
+                    .translation(KEY + "belly.gifts")
+                    .defineListAllowEmpty(List.of("gifts"), List::of, o -> o instanceof String);
             b.pop();
 
             spawn = new Spawn(b);
@@ -946,12 +965,37 @@ public final class TremorConfig {
         public final ForgeConfigSpec.IntValue craterSendTicks;
         public final ForgeConfigSpec.BooleanValue lethal;
         public final ForgeConfigSpec.BooleanValue spawnProtection;
+        public final ForgeConfigSpec.EnumValue<tremor.awakening.AwakeningRules.OnCatch> onCatch;
+        public final ForgeConfigSpec.EnumValue<tremor.awakening.AwakeningRules.KillThings> killThings;
 
         Awakening(ForgeConfigSpec.Builder b) {
             b.comment("The Awakening: at the top of its anger the entity seeks a player, and once it has",
                             "reached one it becomes the whole area around that player; the player escapes by leaving",
                             "the zone in time, or the ground swallows the player into the hollow")
                     .translation(KEY + "awakening").push("awakening");
+            onCatch = b.comment("What a tremor does with a player it has caught (reached at the top of its anger, brought",
+                            "to a huge one by its police, run down in a frenzy over a shard, pulled under by one lying",
+                            "in wait). AWAKENING: the Awakening as described here: a zone round the player, time to get",
+                            "out of it, then the ground swallows the player into the hollow. SWALLOW: no Awakening and",
+                            "nothing to run from: the player is held at once, the tremor's hill runs over them and",
+                            "swallows them straight into the hollow (a huge one's into the trial). KILL: no Awakening and",
+                            "no hollow: the player is held, the hill runs over them, takes them in and they die inside",
+                            "it (what becomes of their things: killThings), and the ground settles back as it was, with",
+                            "no crater. With either the tremor then goes deep as after an Awakening (cooldownSeconds).",
+                            "Mind with KILL: with no hollow there are no shards, so the resonant helmet, the geophone,",
+                            "the seismograph, the hush charm and the muffled steps book cannot be crafted; resonance",
+                            "arrows and the thumper still can. The lairs are not changed: their oil, their closing and",
+                            "a node's catch still take players into the trial, where the belly gives their things",
+                            "back. The shards' ritual is not changed either")
+                    .translation(KEY + "awakening.onCatch")
+                    .defineEnum("onCatch", tremor.awakening.AwakeningRules.OnCatch.AWAKENING);
+            killThings = b.comment("With onCatch = KILL, what becomes of the things the killed player carried. BELLY: they",
+                            "go into the creature's belly, as after a death in the hollow, and can be taken back in",
+                            "the trial (a lair still leads there). DROP: they lie where the player died, as after any",
+                            "death. GONE: they are destroyed. keepInventory and the curse of vanishing work as in",
+                            "vanilla, and the experience falls where the player died with every value")
+                    .translation(KEY + "awakening.killThings")
+                    .defineEnum("killThings", tremor.awakening.AwakeningRules.KillThings.BELLY);
             seekSeconds = b.comment("At the top of its anger (AWAKENING) the entity goes for the sounds it hears,",
                             "faster than hunting, its anger held at the top; if it has reached nobody this long after",
                             "it got there, it calms down to HUNTING (halfway between behavior.huntAt and awakenAt) and",

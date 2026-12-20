@@ -1,0 +1,50 @@
+# awakening.onCatch on a Forge dedicated server (the jar as players run it): this client joins and is caught once; the
+# server's config/tremor-common.toml sets awakening.onCatch (KILL in one run, SWALLOW in another) and craterRadius 0,
+# spawn.baseChance 0.0, ambush.enabled false. Dev an op. Frames c_#### from the caught player's eyes.
+#   tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=oncatch-forge-join.txt -Ptremor_autotest_server=127.0.0.1:25565
+cmd gamerule sendCommandFeedback true
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 470 96 470 530 99 530 minecraft:stone
+cmd fill 470 100 470 530 100 530 minecraft:grass_block
+cmd fill 470 101 470 530 115 530 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd spawnpoint @s 500 101 480 0
+cmd tp @s 500.5 101 500.5 0 10
+wait 20
+cmd clear @s
+cmd give @s minecraft:diamond 5
+cmd give @s minecraft:oak_log 20
+cmd tremor belly clear
+cmd gamemode survival
+wait 10
+cmd tremor spawn 500 100 518
+wait 20
+cmd tremor ai off
+cmd tremor stage awakening
+cmd tremor hold on
+wait 20
+hud off
+every 2 c_
+cmd tremor goto 500 100 500
+wait 300
+every 0 -
+hud on
+screenshot c_after
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd attribute @s minecraft:generic.movement_speed get
+cmd data get entity @s Inventory
+cmd tremor belly list
+cmd execute in minecraft:overworld positioned 500 101 500 run data get entity @e[type=minecraft:item,limit=1,sort=nearest,distance=..8] Pos
+cmd tremor awaken stop @a
+wait 60
+quit

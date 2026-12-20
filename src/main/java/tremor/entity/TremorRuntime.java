@@ -587,6 +587,18 @@ public final class TremorRuntime {
         }
     }
 
+    /**
+     * Taken by a catch whose swallow hill rises out of its own (the run-over, {@code awakening.onCatch}): its bump
+     * stands at {@code height} from now on, sinking into that hill as the catch says each tick, rather than sinking
+     * away at once ({@link TremorMind#standAt}). Nothing for one not taken.
+     */
+    public void standAt(double height) {
+        TremorEntity entity = this.entity;
+        if (entity != null && mind(entity).absorbed()) {
+            mind(entity).standAt(height);
+        }
+    }
+
     /** Whether an Awakening took the entity ({@link #absorb}); false if there is none. */
     public boolean absorbed() {
         TremorEntity entity = this.entity;

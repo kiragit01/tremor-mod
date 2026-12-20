@@ -72,6 +72,13 @@ import java.util.UUID;
  * escape, which lets the entity go, hunting, rather than making it go deep), and goes on as any other once the eyes are under the mud ({@link #quicksand(long)}); its zone is where the
  * entity lay in wait. Several ambushes may share their entity and their quicksand (everyone caught by one).
  * <p>
+ * With {@code awakening.onCatch} SWALLOW or KILL ({@link AwakeningRules.OnCatch}) a catch is a run-over instead
+ * ({@link #runOver(boolean)}): no zone and no build-up. The target is held at once, the tremor, not taken yet, runs on
+ * over them ({@link #runsOver}; nothing is sent to the clients meanwhile: they see its hill come), and once its middle
+ * is over them SWALLOWING begins: the swallow hill rises out of its bump while that sinks into it
+ * ({@link AwakeningShape#bumpLeft}), one hill to the eye. KILL then ends every swallow, an ambush's and a carry's too,
+ * in the target's death inside it rather than in the hollow ({@link #kill}).
+ * <p>
  * Sync: every player of the level within {@value #SYNC_MARGIN} blocks of the zone (horizontally) gets the state
  * ({@link TremorAwakeningPayload}) once, players coming that near (also by joining or changing dimension) on the next
  * tick, and everyone who has it gets each phase change and the end. Server thread only.
@@ -95,7 +102,9 @@ final class Awakening {
          */
         CANCELLED,
         /** A huge tremor swallowed the target into the trial ({@link AwakeningManager#intoTrial}): no hollow. */
-        TRIAL;
+        TRIAL,
+        /** {@code awakening.onCatch} KILL: the target died inside the hill (or under the mud); no hollow, no crater. */
+        KILLED;
 
         String id() {
             return name().toLowerCase(Locale.ROOT).replace('_', ' ');
@@ -180,6 +189,17 @@ final class Awakening {
     private final Set<UUID> recipients = new HashSet<>();
     /** Ended ({@link #finish}). */
     private boolean over;
+    /** What a catch does ({@code awakening.onCatch}), as it was set when this one began. */
+    private final AwakeningRules.OnCatch onCatch = TremorConfig.COMMON.awakening.onCatch.get();
+    /** A run-over ({@link #runOver(boolean)}): no zone, no build-up; the swallow hill rises out of its tremor's own. */
+    private boolean runOver;
+    /** The run-over's tremor is still on its way over the held target; the clients are told nothing yet. */
+    private boolean running;
+    /** How high the run-over's tremor's bump stood when the swallow hill began to rise out of it. */
+    private double bump;
+    /** KILL: game time the target's screen was told to go black, and the one they died at; {@link #NEVER} before. */
+    private long blackAt = NEVER, killedAt = NEVER;
+    private static final long NEVER = Long.MIN_VALUE;
 
     /**
      * Starts in BUILDUP around the target's position; nothing is sent before {@link #begin}.
@@ -246,7 +266,7 @@ final class Awakening {
 
     /** Whether vibrations ring out over the ground now: until the target is in the hollow. */
     boolean rippling() {
-        return !ambush && (phase == Phase.BUILDUP || phase == Phase.SWALLOWING);
+        return !ambush && !runOver && (phase == Phase.BUILDUP || phase == Phase.SWALLOWING);
     }
 
     /** Whether the target is (or should be) in the hollow: moved into the copy, or past that. */
@@ -281,6 +301,21 @@ final class Awakening {
                     text(focus), phaseSeconds(), quicksand.escapeSeconds()));
             return;
         }
+        if (runOver) {
+            // Held from this moment; the ground growls low as its hill comes on over them (the mod's own rumble). No
+            // long pull of an Awakening's start: there is no build-up.
+            root.start(instance);
+            level.playSound(null, center.x(), center.y(), center.z(), TremorSounds.RUMBLE.get(), SoundSource.HOSTILE,
+                    TremorConfig.COMMON.transitionVolume.get().floatValue(), 0.6f);
+            Tremor.LOGGER.info(String.format(Locale.ROOT, "Catch #%d in %s (%s, awakening.onCatch %s) for %s at %s: "
+                            + "held, %s", id, level.dimension().location(), natural ? "natural" : "command", onCatch,
+                    targetName, text(center), running ? "tremor #" + entity + " runs over them"
+                            : "no tremor near to run over them"));
+            if (!running) {
+                beginSwallow(instance, startTime);
+            }
+            return;
+        }
         level.playSound(null, center.x(), center.y(), center.z(), TremorSounds.AWAKEN.get(), SoundSource.HOSTILE,
                 TremorConfig.COMMON.transitionVolume.get().floatValue(), 1);
         sync(true);
@@ -310,9 +345,34 @@ final class Awakening {
                 }
             }
         }
-        if (!over) {
+        if (!over && !running) {
             sync(false);
         }
+    }
+
+    /**
+     * Before {@link #begin}: this catch is a run-over ({@link AwakeningRules.OnCatch#runsOver}). {@code comes}: its
+     * tremor is near and runs on over the target first ({@link #runsOver}); else the swallow hill rises at once.
+     */
+    void runOver(boolean comes) {
+        runOver = true;
+        running = comes;
+        phase = Phase.SWALLOWING;
+    }
+
+    /** Whether its tremor is still running over the target: not taken yet ({@link AwakeningManager}). */
+    boolean running() {
+        return running;
+    }
+
+    /** Whether the target is being killed by it or has been ({@link #kill}): their things are laid down, not flung. */
+    boolean killing() {
+        return killedAt != NEVER;
+    }
+
+    /** Where the things of a target it killed are laid: where they went under. */
+    Vec3 focus() {
+        return focus;
     }
 
     /**
@@ -487,7 +547,7 @@ final class Awakening {
         over = true;
         if (quicksand != null) {
             // Gone into the hollow or not: a player still in the mud (called off) is lifted out of it.
-            quicksand.release(this, player(), focus);
+            quicksand.release(this, why == End.KILLED ? null : player(), focus); // the dead are not lifted out
         }
         tremor.hollow.Nightmare.clear(target); // whatever came of it, the next hollow is an ordinary one
         long now = level.getGameTime();
@@ -496,9 +556,15 @@ final class Awakening {
         ServerPlayer player = player();
         if (player != null) {
             undarken(player);
+            if (blackAt != NEVER && killedAt == NEVER) {
+                // KILL called off under its black (a command, a totem): the screen comes back. A dead player's clears
+                // by itself (tremor.client.ClientBlackout).
+                TremorNetwork.sendToPlayer(player, new tremor.network.TremorBlackoutPayload(false,
+                        AwakeningRules.KILL_FADE_TICKS));
+            }
         }
         TremorAwakeningPayload ended = new TremorAwakeningPayload(id, center, (float) radius, Phase.ENDED, now, 0,
-                target, focus, ambush);
+                target, focus, ambush, runOver);
         // Got away (or called off): the clients fade the long sound of the start out (ClientAwakening) and no sigh
         // follows, so nothing goes on rumbling after the player is out.
         boolean quiet = why == End.ESCAPED || why == End.CANCELLED;
@@ -545,7 +611,10 @@ final class Awakening {
             case BUILDUP -> text.append(String.format(Locale.ROOT, "buildup, %.1f of %.1f s left%s",
                     seconds(clock.remaining(now)), phaseSeconds(),
                     clock.elapsed(now) >= AwakeningRules.darknessStart(clock.ticks()) ? ", in the darkness" : ""));
-            case SWALLOWING -> text.append(hollowEvent == null
+            case SWALLOWING -> text.append(running ? "its tremor runs over them"
+                    : killedAt != NEVER ? "killed, the hill stands over them"
+                    : blackAt != NEVER ? "swallowed at " + text(focus) + ", their screen goes black"
+                    : hollowEvent == null
                     ? String.format(Locale.ROOT, "%s at %s, %.1f s left", ambush ? "quicksand" : "swallowing",
                     text(focus),
                     seconds(clock.remaining(now)))
@@ -600,33 +669,133 @@ final class Awakening {
             darken(player);
         }
         if (clock.over(now)) {
-            net.minecraft.world.phys.Vec3 floor = Root.floorUnderWater(player);
-            if (floor == null && tremor.entity.Crown.under(player)) {
-                // Up on leaves: a funnel opens under them, and the hill rises from the ground under it (the user).
-                floor = Root.floorBelow(player, tremor.entity.Crown.funnel(level, player));
-            }
-            double drop = floor == null ? 0 : player.getY() - floor.y;
-            if (drop > 0.1) {
-                // Swimming, or the crown gave way: pulled down onto the floor, the hill rises from there (the user:
-                // none rose otherwise).
-                Tremor.LOGGER.info(String.format(Locale.ROOT, "Awakening #%d: %s is pulled %.1f blocks down onto the "
-                        + "floor", id, targetName, drop));
-                at = vec(floor);
-            }
-            focus = at;
-            root.start(player);
-            if (drop > 0.1) {
-                root.pullDown(floor.y);
-            }
-            setPhase(Phase.SWALLOWING, now, TremorConfig.COMMON.awakening.swallowTicks.get());
+            beginSwallow(player, now);
             Tremor.LOGGER.info("Awakening #{}: {} did not get out, the ground swallows them at {}", id, targetName,
                     text(focus));
         }
     }
 
+    /**
+     * SWALLOWING begins: the hill rises where {@code player} stands (pulled down onto the floor first, swimming or up
+     * on leaves), who is held from now on if not already.
+     */
+    private void beginSwallow(ServerPlayer player, long now) {
+        Vec3 at = vec(player.position());
+        net.minecraft.world.phys.Vec3 floor = Root.floorUnderWater(player);
+        if (floor == null && tremor.entity.Crown.under(player)) {
+            // Up on leaves: a funnel opens under them, and the hill rises from the ground under it (the user).
+            floor = Root.floorBelow(player, tremor.entity.Crown.funnel(level, player));
+        }
+        double drop = floor == null ? 0 : player.getY() - floor.y;
+        if (drop > 0.1) {
+            // Swimming, or the crown gave way: pulled down onto the floor, the hill rises from there (the user:
+            // none rose otherwise).
+            Tremor.LOGGER.info(String.format(Locale.ROOT, "Awakening #%d: %s is pulled %.1f blocks down onto the "
+                    + "floor", id, targetName, drop));
+            at = vec(floor);
+        }
+        focus = at;
+        if (!root.rooted()) {
+            root.start(player);
+        }
+        if (drop > 0.1) {
+            root.pullDown(floor.y);
+        }
+        setPhase(Phase.SWALLOWING, now, TremorConfig.COMMON.awakening.swallowTicks.get());
+    }
+
+    /**
+     * A run-over before its swallow: the held target's tremor, not taken yet and sent at them
+     * ({@link AwakeningManager}), runs on until its middle is over them ({@link AwakeningRules#ranOver}; also once it
+     * is gone or took too long). Then it is taken, its bump standing as high as it is, and SWALLOWING begins: the
+     * swallow hill rises out of it ({@link #sink}).
+     */
+    private void runsOver(long now) {
+        ServerPlayer player = player();
+        String gone = gone(player);
+        if (gone != null) {
+            AwakeningManager.end(this, End.CANCELLED, targetName + " " + gone);
+            return;
+        }
+        root.hold(player);
+        tremor.entity.TremorRuntime runtime = entity == 0 ? null : TremorManager.byInstance(level, entity);
+        tremor.entity.TremorEntity own = runtime == null ? null : runtime.entity();
+        double off = own == null ? 0 : AwakeningRules.horizontalDistance(own.crawler().position(),
+                vec(player.position()));
+        if (own != null && !AwakeningRules.ranOver(off, own.shape().sigmaSide(), now - startTime)) {
+            return;
+        }
+        running = false;
+        if (own != null) {
+            bump = own.crawler().amplitude();
+            runtime.absorb();
+            runtime.standAt(bump);
+        }
+        beginSwallow(player, now);
+        Tremor.LOGGER.info(String.format(Locale.ROOT, "Catch #%d: tremor #%d is over %s after %.1f s (%.1f blocks off, "
+                        + "its bump %.2f high), the swallow hill rises out of it at %s", id, entity, targetName,
+                seconds(now - startTime), off, bump, text(focus)));
+    }
+
+    /** A run-over's swallow: its tremor's bump sinks into the swallow hill as that rises ({@link AwakeningShape#bumpLeft}). */
+    private void sink(long now) {
+        tremor.entity.TremorRuntime runtime = !runOver || bump <= 0 || entity == 0 ? null
+                : TremorManager.byInstance(level, entity);
+        if (runtime != null) {
+            runtime.standAt(AwakeningShape.bumpLeft(SHAPE, bump, clock.elapsed(now) / (double) Math.max(1,
+                    clock.ticks())));
+        }
+    }
+
+    /**
+     * The one ending of {@code awakening.onCatch} KILL, called every tick once the target is wholly inside the hill (or
+     * under an ambush's mud) and held: their screen goes black ({@link AwakeningRules#KILL_FADE_TICKS}), and once it is
+     * ({@link AwakeningRules#killNow}) the ground kills them (the damage type of a lost hollow, {@link Outcomes#SWALLOWED},
+     * whatever the difficulty says of a defeat). Their things are laid where they went under
+     * ({@link AwakeningManager#onLivingDrops}); the hill stands on over the body ({@link #killed}). One the damage does
+     * not kill (a totem, creative mode) is let go as the hill settles. Another way to kill goes here.
+     */
+    private void kill(ServerPlayer player, long now) {
+        if (blackAt == NEVER) {
+            blackAt = now;
+            TremorNetwork.sendToPlayer(player, new tremor.network.TremorBlackoutPayload(true,
+                    AwakeningRules.KILL_FADE_TICKS));
+            Tremor.LOGGER.info("{} #{}: {} is wholly inside at {}, their screen goes black (awakening.onCatch KILL)",
+                    ambush ? "Ambush" : "Catch", id, targetName, text(focus));
+            return;
+        }
+        if (!AwakeningRules.killNow(now - blackAt)) {
+            return;
+        }
+        killedAt = now;
+        player.hurt(new net.minecraft.world.damagesource.DamageSource(level.registryAccess()
+                .registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE)
+                .getHolderOrThrow(Outcomes.SWALLOWED)), AwakeningRules.pullDamage(player.getHealth(),
+                player.getAbsorptionAmount()));
+        if (player.isAlive()) {
+            killedAt = NEVER;
+            AwakeningManager.end(this, End.CANCELLED, targetName + " did not die of it"); // their screen comes back
+        }
+    }
+
+    /** KILL, the target dead: the hill stands on over the body ({@link AwakeningRules#killSettles}), then it ends. */
+    private void killed(long now) {
+        if (AwakeningRules.killSettles(now - killedAt)) {
+            AwakeningManager.end(this, End.KILLED, targetName + " died in the ground at " + text(focus));
+        }
+    }
+
     private void swallowing(long now) {
+        if (killedAt != NEVER) {
+            killed(now);
+            return;
+        }
         if (ambush) {
             quicksand(now);
+            return;
+        }
+        if (running) {
+            runsOver(now);
             return;
         }
         ServerPlayer player = player();
@@ -652,7 +821,12 @@ final class Awakening {
         }
         root.hold(player);
         darken(player);
+        sink(now);
         if (hollowEvent == null && !trial && clock.over(now)) {
+            if (onCatch.kills()) {
+                kill(player, now);
+                return;
+            }
             if (!frenzy && AwakeningManager.intoTrial(player, TremorManager.byInstance(level, entity))) {
                 // A huge one's swallow: held under the trial's black until it moves them.
                 trial = true;
@@ -701,6 +875,13 @@ final class Awakening {
             darken(player);
             return;
         }
+        if (blackAt != NEVER) {
+            // KILL: wholly under, held in the dark until the ground kills them.
+            root.hold(player);
+            darken(player);
+            kill(player, now);
+            return;
+        }
         long elapsed = clock.elapsed(now);
         double ticks = Math.max(1, clock.ticks());
         double progress = Math.min(1, elapsed / ticks);
@@ -731,6 +912,10 @@ final class Awakening {
                 root.start(player);
             }
             quicksand.swallowed(this);
+            if (onCatch.kills()) {
+                kill(player, now);
+                return;
+            }
             swallow(player);
         }
     }
@@ -865,7 +1050,7 @@ final class Awakening {
             if (all ? has || near(player, reach) : !has && near(player, reach)) {
                 if (payload == null) {
                     payload = new TremorAwakeningPayload(id, center, (float) radius, phase, clock.start(),
-                            clock.ticks(), target, focus, ambush);
+                            clock.ticks(), target, focus, ambush, runOver);
                 }
                 TremorNetwork.sendToPlayer(player, payload);
                 recipients.add(player.getUUID());
