@@ -132,7 +132,12 @@ public final class LairClient {
                 WorldLairClient.KNOWN.remove(p.id()); // a lair in the world forgotten: its veins, heart and grip go
             }
             case TremorLairPayload.HEART -> WorldLairClient.accept(p);
-            case TremorLairPayload.MEND -> MendVines.accept(p);
+            case TremorLairPayload.MEND -> {
+                MendVines.accept(p);
+                if (level != null) {
+                    LairBlots.mending(level, net.minecraft.core.BlockPos.containing(p.x(), p.y(), p.z()));
+                }
+            }
             case TremorLairPayload.SINK -> {
                 sinking = true;
                 sinkTicks = 0;
