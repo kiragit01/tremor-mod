@@ -1,0 +1,38 @@
+# The Depth's renderers let go of its level once the player has left it (review of 2.5.1): the Depth entered (seed 7),
+# its creature on the route drawn and looked at, left; then its tunnels (seed 5) with the oil barring their crossings,
+# left again; the run waits a minute in the overworld for a count of the client's levels in the heap, from outside
+# (jcmd <pid> GC.class_histogram: one net.minecraft.client.multiplayer.ClientLevel, not two). Counted 15 s after the
+# leaving: a spot hint met there (the hole's) is forgotten 10 s after it was last told, and its thing with it.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-leave.txt
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd effect clear @s
+cmd tremor depth autopilot off
+hud off
+cmd tremor depth seed 7
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+look 160 0
+cmd tremor depth at 76
+wait 240
+lookat depth
+wait 60
+screenshot depth_seen
+cmd tremor depth leave
+waitchunks
+wait 60
+cmd tremor depth tunnels 5
+waitfor 300 depth: ROUTE
+wait 100
+screenshot tunnels_seen
+cmd tremor depth leave
+waitchunks
+wait 300
+log left the Depth: count the client's levels now
+wait 1200
+quit

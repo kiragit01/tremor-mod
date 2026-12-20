@@ -740,8 +740,9 @@ public final class BellyEnding {
         for (int j = 0; j < tremor.config.TremorConfig.COMMON.bellyOldCaches.get(); j++) {
             olds.add(oldLoot(level, BellyLayout.mix(e.oldSeed, j)).stream().map(ShoreCaches.Thing::new).toList());
         }
-        layCaches(e, level, player, ShoreCaches.things(Belly.itemsOf(player.server, player.getUUID()),
-                BellyLayout.mix(e.seed, 8)), olds);
+        List<ShoreCaches.Thing> own = ShoreCaches.things(Belly.itemsOf(player.server, player.getUUID()),
+                BellyLayout.mix(e.seed, 8));
+        layCaches(e, level, player, own, ShoreCaches.things(gifts(player), BellyLayout.mix(e.seed, 9)), olds);
         if (!e.waiting.isEmpty()) {
             ItemStack lure = new ItemStack(TremorItems.BELLY_LURE.get());
             int hand = player.getInventory().selected;
@@ -763,6 +764,35 @@ public final class BellyEnding {
                 .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN,
                         new Vec3(HOLE_X + 0.5, WastelandScene.TOP + 1, HOLE_Z + 0.5)) // slot 0's: only a loot origin
                 .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST), seed);
+    }
+
+    /**
+     * The gifts of the config for {@code player} ({@link Gifts}): the first-time list if they have not had it, and the
+     * every-time list, kept in the store as their own things at once, so that what is not taken waits for them as
+     * their own things do. The entries, none when there is nothing to give.
+     */
+    private static List<Belly.KeptItem> gifts(ServerPlayer player) {
+        List<ItemStack> first = stacks(tremor.config.TremorConfig.COMMON.bellyFirstGifts.get(), "firstGifts");
+        List<ItemStack> stacks = new ArrayList<>();
+        if (!first.isEmpty() && Belly.firstGifts(player.server, player.getUUID())) {
+            stacks.addAll(first);
+            Tremor.LOGGER.info("belly ending: the first-time gifts for {}", player.getGameProfile().getName());
+        }
+        stacks.addAll(stacks(tremor.config.TremorConfig.COMMON.bellyGifts.get(), "gifts"));
+        return Belly.keepThings(player.server, player.getUUID(), stacks);
+    }
+
+    /** The stacks a gift list of the config gives; an entry that cannot be given is written to the log and skipped. */
+    private static List<ItemStack> stacks(List<? extends String> entries, String key) {
+        return Gifts.read(entries, id -> item(id).map(i -> new ItemStack(i).getMaxStackSize()).orElse(0),
+                        (entry, why) -> Tremor.LOGGER.warn("Config belly.{}: \"{}\" skipped: {}", key, entry, why))
+                .stream().map(s -> new ItemStack(item(s.id()).orElseThrow(), s.count())).toList();
+    }
+
+    private static java.util.Optional<net.minecraft.world.item.Item> item(String id) {
+        return java.util.Optional.ofNullable(net.minecraft.resources.ResourceLocation.tryParse(id))
+                .flatMap(net.minecraft.core.registries.BuiltInRegistries.ITEM::getOptional)
+                .filter(i -> i != net.minecraft.world.item.Items.AIR);
     }
 
     /** How big a kept mob is (its type's box), to bring the biggest up first. */
@@ -802,21 +832,23 @@ public final class BellyEnding {
     /**
      * The caches laid on the shore ({@link ShoreCaches}): the player's own things, about {@link #CACHE_STACKS} stacks
      * to a cache, and the old ones with what earlier victims carried (the owner's words: the trial is hard, so other
-     * past players' loot as well, alongside the player's own). Where they lie is drawn from the ending's seed
+     * past players' loot as well, alongside the player's own), and the config's gifts ({@link #gifts}) in one cache of
+     * their own, laid as one more of the player's own. Where they lie is drawn from the ending's seed
      * ({@link BellyLayout#caches}): the player's own before the arrival, in sight as the black lifts, the first
      * straight ahead; the old ones far along the shore both ways. The store keeps every stack until the player's pack
      * has it.
      */
     private static void layCaches(Event e, ServerLevel level, ServerPlayer player, List<ShoreCaches.Thing> own,
-                                  List<List<ShoreCaches.Thing>> olds) {
+                                  List<ShoreCaches.Thing> gifts, List<List<ShoreCaches.Thing>> olds) {
         int n = Math.min(CACHES_MAX, (own.size() + CACHE_STACKS - 1) / CACHE_STACKS), m = olds.size();
-        double[][] about = BellyLayout.caches(BellyLayout.mix(e.seed, 6), n, m, ARRIVE_BACK);
+        int g = gifts.isEmpty() ? 0 : 1; // with no gifts the shore is laid as it always was
+        double[][] about = BellyLayout.caches(BellyLayout.mix(e.seed, 6), n + g, m, ARRIVE_BACK);
         double r = WastelandScene.drainedOuter(e.arriveAngle, e.phaseOfEdge);
-        for (int i = 0; i < n + m; i++) {
-            boolean old = i >= n;
-            int j = old ? i - n : i;
-            List<ShoreCaches.Thing> held = new ArrayList<>();
-            for (int k = i; !old && k < own.size(); k += n) {
+        for (int i = 0; i < n + g + m; i++) {
+            boolean old = i >= n + g;
+            int j = old ? i - n - g : i;
+            List<ShoreCaches.Thing> held = new ArrayList<>(i == n && g > 0 ? gifts : List.of());
+            for (int k = i; i < n && k < own.size(); k += n) {
                 held.add(own.get(k));
             }
             if (old) {
@@ -836,7 +868,7 @@ public final class BellyEnding {
             ShoreCaches.Cache cache = ShoreCaches.lay(level, player, old, e.holeX + 0.5 + Math.cos(angle) * d,
                     e.holeZ + 0.5 + Math.sin(angle) * d, seed, held);
             e.caches.add(cache);
-            Tremor.LOGGER.info("belly ending: {} cache at {} {} with {}", old ? "old" : "own",
+            Tremor.LOGGER.info("belly ending: {} cache at {} {} with {}", old ? "old" : i < n ? "own" : "gifts",
                     String.format(java.util.Locale.ROOT, "%.1f", cache.x), String.format(java.util.Locale.ROOT, "%.1f",
                             cache.z), cache.things.stream().map(t -> t.left).toList());
         }
