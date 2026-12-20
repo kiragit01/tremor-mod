@@ -1,0 +1,47 @@
+# The Depth's creature after the copies' light changed (briefs/copylight.md): its blocks are baked by the same bake,
+# evenly lit at full light and drawn at the light where they are (DeformationRenderer.bakeSolid, the chaos pool), as
+# before. depthbeast-far.txt's chase setting off (seed 7): d_chase from the player's eyes as it comes on, d_far 45 blocks
+# farther on, looking back at it.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=copylight-depth.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty peaceful
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode creative
+cmd effect clear @s
+cmd clear @s
+cmd tremor depth autopilot off
+cmd tremor depth film pops off
+config client:render.quality HIGH
+hud off
+cmd tremor depth seed 7
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd item replace entity @s weapon.offhand with tremor:lamp
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd tremor depth breathe 600
+wait 300
+lookat 4.2 110.9 15.0
+cmd tick rate 5
+wait 4
+cmd tremor depth chase 0.00
+wait 2
+lookat depth
+wait 100
+lookat depth
+screenshot d_chase
+cmd tp @s ^ ^ ^-45
+wait 2
+lookat depth
+wait 20
+lookat depth
+screenshot d_far
+cmd tick rate 20
+quit
