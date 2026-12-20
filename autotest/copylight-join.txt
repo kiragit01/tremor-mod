@@ -1,0 +1,61 @@
+# The copies' light in the stone tunnel of copylight-sheets.txt (t_), alone: for a player joined to a dedicated server
+# (Forge: -Ptremor_autotest_server=127.0.0.1:25565, the player an op there), where the copies come from the server's
+# tremor and are drawn through the client's own vertex writes. In a game on a server "still" holds nothing: the tremor
+# is held by its own (ai off, hold on). Its fills stay within 1.20.1's 32768 blocks. No chat in the shots (on Forge
+# the chat stays over a hidden HUD).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=copylight-join.txt [-Ptremor_autotest_server=...]
+waitchunks
+cmd gamerule sendCommandFeedback false
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd time set noon
+cmd tremor despawn all
+cmd gamemode spectator
+hud off
+
+log --- t. a stone tunnel two wide and three high, dark, night vision
+cmd tp @s 1015.0 80 1030.5 0 5
+# On a server the move and the chunks there come late (a new world's chunks made first): the fills wait for them.
+wait 200
+waitchunks
+wait 40
+cmd fill 1006 70 1020 1023 77 1070 minecraft:stone
+cmd fill 1014 71 1022 1015 73 1068 minecraft:air
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tp @s 1015.0 71.2 1039.5 0 8
+wait 20
+cmd tremor spawn 1014 70 1046
+cmd tremor ai off
+cmd tremor stage alert
+cmd tremor hold on
+wait 100
+still on
+wait 5
+probe copies-light-even
+wait 5
+screenshot t_up_before
+probe copies-light-ground
+wait 5
+screenshot t_up_after
+probe copies-rest-on
+probe copies-light-even
+wait 5
+screenshot t_rest_before
+probe copies-light-ground
+wait 5
+screenshot t_rest_after
+tint on
+wait 5
+screenshot t_rest_where
+tint off
+probe copies-hide-on
+wait 5
+screenshot t_bare
+probe copies-hide-off
+probe copies-rest-off
+still off
+cmd tremor despawn all
+cmd effect clear @s
+wait 20
+
+quit

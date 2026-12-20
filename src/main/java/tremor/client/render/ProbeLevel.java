@@ -14,10 +14,12 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 
 /**
- * The world as seen by a block copy floating out of the ground: empty all around, uniformly lit with the light of the
- * open space next to the original block, but with the real biome tint and directional shading. Feeding this to
- * {@code ModelBlockRenderer} instead of the level gives copies that look like terrain without the black faces
- * that real neighbours (solid ground) would cause.
+ * The world as the game's tesselator sees it while a block copy is baked, two ways. As the level itself
+ * ({@link #ground}): the faces of a copy the game draws in the ground come out lit and shaded by their real neighbours,
+ * its ambient occlusion with them, as the chunk's own mesh has them. Or empty all around and uniformly lit with a given
+ * light ({@link #set}), its faces' directional shading times a factor, with the real biome tint: the faces buried in
+ * the ground, which show only once a copy rises, whose real neighbours (solid ground) would leave them black; and the
+ * blocks baked once for any place.
  */
 final class ProbeLevel implements BlockAndTintGetter {
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
@@ -25,26 +27,47 @@ final class ProbeLevel implements BlockAndTintGetter {
     private ClientLevel level;
     private int skyLight;
     private int blockLight;
+    /** The faces' shading is the level's times this (empty world only). */
+    private float dim = 1;
+    private boolean ground;
 
+    /** An empty world lit by {@code skyLight} and {@code blockLight}, the faces' own shading. */
     void set(ClientLevel level, int skyLight, int blockLight) {
+        set(level, skyLight, blockLight, 1);
+    }
+
+    /** An empty world lit by {@code skyLight} and {@code blockLight}, the faces' shading times {@code dim}. */
+    void set(ClientLevel level, int skyLight, int blockLight, float dim) {
         this.level = level;
         this.skyLight = skyLight;
         this.blockLight = blockLight;
+        this.dim = dim;
+        this.ground = false;
+    }
+
+    /** The level itself, its blocks and its light. */
+    void ground(ClientLevel level) {
+        this.level = level;
+        this.dim = 1;
+        this.ground = true;
     }
 
     @Override
     public int getBrightness(LightLayer lightType, BlockPos blockPos) {
+        if (ground) {
+            return level.getBrightness(lightType, blockPos);
+        }
         return lightType == LightLayer.SKY ? skyLight : blockLight;
     }
 
     @Override
     public int getRawBrightness(BlockPos blockPos, int amount) {
-        return Math.max(blockLight, skyLight - amount);
+        return ground ? level.getRawBrightness(blockPos, amount) : Math.max(blockLight, skyLight - amount);
     }
 
     @Override
     public float getShade(Direction direction, boolean shade) {
-        return level.getShade(direction, shade);
+        return level.getShade(direction, shade) * dim;
     }
 
     @Override
@@ -64,12 +87,12 @@ final class ProbeLevel implements BlockAndTintGetter {
 
     @Override
     public BlockState getBlockState(BlockPos pos) {
-        return AIR;
+        return ground ? level.getBlockState(pos) : AIR;
     }
 
     @Override
     public FluidState getFluidState(BlockPos pos) {
-        return Fluids.EMPTY.defaultFluidState();
+        return ground ? level.getFluidState(pos) : Fluids.EMPTY.defaultFluidState();
     }
 
     @Override
