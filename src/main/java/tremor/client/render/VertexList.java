@@ -3,8 +3,11 @@ package tremor.client.render;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferVertexConsumer;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import org.lwjgl.system.MemoryUtil;
@@ -19,8 +22,11 @@ import java.util.Arrays;
  * {@link VertexConsumer} that records them, so the vanilla model tesselator can bake straight into it.
  */
 final class VertexList implements VertexConsumer {
-    /** x, y, z, u, v, nx, ny, nz as floats + color, light as raw int bits. */
-    static final int STRIDE = 10;
+    /**
+     * x, y, z, u, v, nx, ny, nz as floats + color, light as raw int bits, then the colour and light of the plain look a
+     * risen copy takes ({@link #plain}).
+     */
+    static final int STRIDE = 12;
     /** How far (blocks) a face turned inside out ({@link #emitInside}) lies inside the face of the voxel. */
     static final float INSET_HALF = 0.008f; // over the most a neighbour grows near the camera (Column#stackGrow)
 
@@ -59,6 +65,45 @@ final class VertexList implements VertexConsumer {
     /** What is being emitted, for the tint; the renderer sets it back to {@link #STACK}. */
     static int kind = STACK;
 
+    /**
+     * How far (0..256) the copies emitted now are drawn in their plain look instead of the shade they were baked with at
+     * rest: the renderer sets it for each copy by how high it stands over its place ({@code DeformationRenderer.shade})
+     * and sets it back to 0. Each vertex's colour and light are mixed between the two.
+     */
+    static int plain;
+
+    /**
+     * While a copy is baked: the light (packed) of its plain look, the light of the open space nearest its block,
+     * recorded beside each vertex's own with its colour lit evenly, each face by its side, no soft shade
+     * ({@link #putBulkData}); -1: the plain look is the baked one (a face seen only risen, other meshes).
+     */
+    static int plainLight = -1;
+    /** While a copy is baked: its axis; the plain look of a face across it (a risen side) is darkened as a buried one. */
+    static Direction.Axis plainAxis;
+
+    /** The colour at {@code o} mixed {@code t} (0..256) of the way to its plain look. */
+    private static int colour(float[] d, int o, int t) {
+        int c = Float.floatToRawIntBits(d[o + 8]);
+        return t == 0 ? c : t == 256 ? Float.floatToRawIntBits(d[o + 10]) : mix(c, Float.floatToRawIntBits(d[o + 10]), t);
+    }
+
+    /** The packed light at {@code o} mixed {@code t} (0..256) of the way to its plain look. */
+    private static int light(float[] d, int o, int t) {
+        int l = Float.floatToRawIntBits(d[o + 9]);
+        return t == 0 ? l : t == 256 ? Float.floatToRawIntBits(d[o + 11]) : mix(l, Float.floatToRawIntBits(d[o + 11]), t);
+    }
+
+    /**
+     * {@code a} and {@code b} mixed byte by byte, {@code t} (0..256) of the way to {@code b}: an ARGB colour, or a
+     * packed light (block light in the low half, sky in the high, each at most 240).
+     */
+    static int mix(int a, int b, int t) {
+        int u = 256 - t;
+        int even = ((a & 0xFF00FF) * u + (b & 0xFF00FF) * t) >>> 8 & 0xFF00FF;
+        int odd = ((a >>> 8 & 0xFF00FF) * u + (b >>> 8 & 0xFF00FF) * t) & 0xFF00FF00;
+        return odd | even;
+    }
+
     /** The colour {@code argb}, tinted by {@link #kind} if {@link #tinted}. */
     private static int tint(int argb) {
         return tinted ? tint(argb, kind) : argb;
@@ -89,10 +134,10 @@ final class VertexList implements VertexConsumer {
         dx += c;
         dy += c;
         dz += c;
+        int t = plain;
         for (int i = 0, o = 0; i < size; i++, o += STRIDE) {
-            put(out, d[o] * s + dx, d[o + 1] * sy * s + dy, d[o + 2] * s + dz,
-                    tint(Float.floatToRawIntBits(d[o + 8])), d[o + 3], d[o + 4],
-                    Float.floatToRawIntBits(d[o + 9]), d[o + 5], d[o + 6], d[o + 7]);
+            put(out, d[o] * s + dx, d[o + 1] * sy * s + dy, d[o + 2] * s + dz, tint(colour(d, o, t)), d[o + 3],
+                    d[o + 4], light(d, o, t), d[o + 5], d[o + 6], d[o + 7]);
         }
     }
 
@@ -152,11 +197,12 @@ final class VertexList implements VertexConsumer {
         dx += c;
         dy += c;
         dz += c;
+        int t = plain;
         for (int i = 0, o = 0; i < size; i++, o += STRIDE) {
-            int colour = Float.floatToRawIntBits(d[o + 8]);
+            int colour = colour(d, o, t);
             put(out, d[o] * s + dx, d[o + 1] * s + dy, d[o + 2] * s + dz,
-                    tint(factor < 1 ? scale(colour, factor) : colour), d[o + 3], d[o + 4],
-                    Float.floatToRawIntBits(d[o + 9]), d[o + 5], d[o + 6], d[o + 7]);
+                    tint(factor < 1 ? scale(colour, factor) : colour), d[o + 3], d[o + 4], light(d, o, t), d[o + 5],
+                    d[o + 6], d[o + 7]);
         }
     }
 
@@ -175,15 +221,15 @@ final class VertexList implements VertexConsumer {
         dx += c;
         dy += c;
         dz += c;
-        int emitted = 0;
+        int emitted = 0, t = plain;
         for (int q = 0; q + 4 <= size; q += 4) {
             int f = face[q >> 2];
             if (f >= 0 && (hidden >> f & 1) != 0) {
                 continue;
             }
             for (int i = q, o = q * STRIDE; i < q + 4; i++, o += STRIDE) {
-                put(out, d[o] * s + dx, d[o + 1] * s + dy, d[o + 2] * s + dz, tint(Float.floatToRawIntBits(d[o + 8])), d[o + 3],
-                        d[o + 4], Float.floatToRawIntBits(d[o + 9]), d[o + 5], d[o + 6], d[o + 7]);
+                put(out, d[o] * s + dx, d[o + 1] * s + dy, d[o + 2] * s + dz, tint(colour(d, o, t)), d[o + 3],
+                        d[o + 4], light(d, o, t), d[o + 5], d[o + 6], d[o + 7]);
             }
             emitted += 4;
         }
@@ -306,7 +352,7 @@ final class VertexList implements VertexConsumer {
         float[] d = data;
         float pull = 2 * INSET_HALF;
         byte[] face = hidden == 0 ? null : faces();
-        int emitted = 0;
+        int emitted = 0, t = plain;
         for (int q = 0; q + 4 <= size; q += 4) {
             if (face != null && face[q >> 2] >= 0 && (hidden >> face[q >> 2] & 1) != 0) {
                 continue;
@@ -319,9 +365,9 @@ final class VertexList implements VertexConsumer {
                 float x = d[o] + (0.5f - d[o]) * pull;
                 float y = d[o + 1] * sy + (0.5f - d[o + 1] * sy) * pull;
                 float z = d[o + 2] + (0.5f - d[o + 2]) * pull;
-                int colour = scale(Float.floatToRawIntBits(d[o + 8]), factor);
+                int colour = scale(colour(d, o, t), factor);
                 put(out, x + dx, y + dy, z + dz, tinted ? tint(colour, INSIDE) : colour, d[o + 3],
-                        d[o + 4], Float.floatToRawIntBits(d[o + 9]), -d[o + 5], -d[o + 6], -d[o + 7]);
+                        d[o + 4], light(d, o, t), -d[o + 5], -d[o + 6], -d[o + 7]);
             }
         }
         return emitted;
@@ -409,8 +455,7 @@ final class VertexList implements VertexConsumer {
     void emitAt(VertexConsumer out, int i, float x, float y, float z) {
         int o = i * STRIDE;
         float[] d = data;
-        put(out, x, y, z, Float.floatToRawIntBits(d[o + 8]), d[o + 3], d[o + 4], Float.floatToRawIntBits(d[o + 9]),
-                d[o + 5], d[o + 6], d[o + 7]);
+        put(out, x, y, z, colour(d, o, plain), d[o + 3], d[o + 4], light(d, o, plain), d[o + 5], d[o + 6], d[o + 7]);
     }
 
     /**
@@ -519,6 +564,37 @@ final class VertexList implements VertexConsumer {
 
     // ---- recording ----
 
+    /**
+     * A quad as the game's tesselator hands it over (its call without alpha comes here too), recorded as usual; while a
+     * copy is baked ({@link #plainLight}), with its plain look beside it: the same quad lit at that light, by the game's
+     * shading of its side alone, a side across the copy's axis darker as a buried one is
+     * ({@code DeformationRenderer.BURIED_SHADE}).
+     */
+    @Override
+    public void putBulkData(PoseStack.Pose pose, BakedQuad quad, float[] brightness, float red, float green, float blue,
+                            float alpha, int[] lightmap, int packedOverlay, boolean readExistingColor) {
+        int first = size;
+        VertexConsumer.super.putBulkData(pose, quad, brightness, red, green, blue, alpha, lightmap, packedOverlay,
+                readExistingColor);
+        int light = plainLight;
+        if (light < 0 || size != first + 4) {
+            return;
+        }
+        var level = Minecraft.getInstance().level;
+        float shade = level == null ? 1 : level.getShade(quad.getDirection(), quad.isShade());
+        if (quad.isShade() && plainAxis != null && quad.getDirection().getAxis() != plainAxis) {
+            shade *= DeformationRenderer.BURIED_SHADE;
+        }
+        VertexConsumer.super.putBulkData(pose, quad, new float[]{shade, shade, shade, shade}, red, green, blue, alpha,
+                new int[]{light, light, light, light}, packedOverlay, readExistingColor);
+        for (int k = 0; k < 4; k++) {
+            int o = (first + k) * STRIDE, p = (first + 4 + k) * STRIDE;
+            data[o + 10] = data[p + 8];
+            data[o + 11] = data[p + 9];
+        }
+        size -= 4;
+    }
+
     @Override
     public void vertex(float x, float y, float z, float red, float green, float blue, float alpha, float u, float v,
                        int packedOverlay, int packedLight, float normalX, float normalY, float normalZ) {
@@ -531,9 +607,9 @@ final class VertexList implements VertexConsumer {
         data[o + 5] = normalX;
         data[o + 6] = normalY;
         data[o + 7] = normalZ;
-        data[o + 8] = Float.intBitsToFloat((int) (alpha * 255) << 24 | (int) (red * 255) << 16
+        data[o + 8] = data[o + 10] = Float.intBitsToFloat((int) (alpha * 255) << 24 | (int) (red * 255) << 16
                 | (int) (green * 255) << 8 | (int) (blue * 255));
-        data[o + 9] = Float.intBitsToFloat(packedLight);
+        data[o + 9] = data[o + 11] = Float.intBitsToFloat(packedLight);
     }
 
     @Override
@@ -542,13 +618,13 @@ final class VertexList implements VertexConsumer {
         data[o] = (float) x;
         data[o + 1] = (float) y;
         data[o + 2] = (float) z;
-        data[o + 8] = Float.intBitsToFloat(-1);
+        data[o + 8] = data[o + 10] = Float.intBitsToFloat(-1);
         return this;
     }
 
     @Override
     public VertexConsumer color(int red, int green, int blue, int alpha) {
-        data[last() + 8] = Float.intBitsToFloat(alpha << 24 | red << 16 | green << 8 | blue);
+        data[last() + 8] = data[last() + 10] = Float.intBitsToFloat(alpha << 24 | red << 16 | green << 8 | blue);
         return this;
     }
 
@@ -567,7 +643,7 @@ final class VertexList implements VertexConsumer {
 
     @Override
     public VertexConsumer uv2(int u, int v) {
-        data[last() + 9] = Float.intBitsToFloat(u & 0xFFFF | v << 16);
+        data[last() + 9] = data[last() + 11] = Float.intBitsToFloat(u & 0xFFFF | v << 16);
         return this;
     }
 
