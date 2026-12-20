@@ -3026,6 +3026,7 @@ public final class DeformationRenderer {
             float bx = (float) (col.x - camX);
             float by = (float) (col.y - camY);
             float bz = (float) (col.z - camZ);
+            shade(col, col.h);
             // A grown copy keeps in front of what shares its faces however far it is: the depth buffer grows coarser
             // with the distance, so the growth does too (still well under a pixel).
             float grow = col.grow * Math.max(1f, (float) Math.sqrt(bx * bx + by * by + bz * bz) / GROW_DISTANCE);
@@ -3061,6 +3062,7 @@ public final class DeformationRenderer {
                 // A sleeping hill's copies change slowly, a shuddering one's frantically (FrontField.churn).
                 double churn = chaos && stack > 0 && frameFront != null ? frameFront.churn(col.cx, col.cz) : 1;
                 for (int k = 0; k < stack; k++) {
+                    shade(col, col.h - k);
                     if (chaos) {
                         double off = col.h - k;
                         VertexList any = chaosPool.get(chaosPick(col.x, col.z, k, churn));
@@ -3123,6 +3125,7 @@ public final class DeformationRenderer {
                     for (int k = 1; k <= stack; k++) {
                         double off = Column.seamOff(col.h, k);
                         double length = Column.seamLength(col.crossReach, col.h, off);
+                        shade(col, off);
                         for (int s = 0; length - s > Column.SEAM_MIN; s++) {
                             double side = length - s;
                             float x = bx + (float) (ax * off + cx * side), y = by + (float) (ay * off + cy * side);
@@ -3139,6 +3142,7 @@ public final class DeformationRenderer {
             // The wall carries no riding layer: the real one stays on the ground and is swallowed as the column rises
             // through it (a layer over the wall's blocks hid them).
             if (deco != null && !(frameWall && col.inZone && !col.inBump)) {
+                shade(col, col.h);
                 if (frameWarp) {
                     emitWarped(consumer, deco, col, 0, bx, by, bz, ax, ay, az);
                 } else {
@@ -3149,6 +3153,7 @@ public final class DeformationRenderer {
                 frameCopies++;
             }
         }
+        VertexList.plain = 0;
         if (consumer == null) {
             return;
         }
@@ -3631,7 +3636,9 @@ public final class DeformationRenderer {
         col.blockLight = level.getBrightness(LightLayer.BLOCK, col.lightPos);
         BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
         int light = col.skyLight << 4 | col.blockLight;
+        VertexList.plainAxis = col.axis.getAxis(); // its risen sides: the faces across it
         bakeInto(dispatcher, level, state, source, light, col.meshes);
+        VertexList.plainAxis = null;
         col.oilMeshes.clear();
         if (level.dimension() == tremor.wasteland.Wasteland.KEY && !col.fill) {
             // The body of the wave, should it rise here: a block of the creature's oil, lit as the column is.
@@ -3711,7 +3718,12 @@ public final class DeformationRenderer {
 
     /**
      * How much darker than the faces open to the air (their own shading) a face of a copy buried in the ground is: as
-     * dark as a face lying along a wall is on average in the game's soft shade.
+     * dark as a face lying along a wall is on average in the game's soft shade (1.0 at its top, 0.6 at its foot on a
+     * step a block high), the darkness the ground's own steps have in that light. Every risen side of a copy has it
+     * alike, one buried at rest and one open at rest, risen past its place (the plain look of a face across its axis,
+     * {@link #shade}): the owner, 2026-12-20, by day on a field hill, liked the sides darker so («боковые грани не
+     * светлые а будто притемненные»), and some sides darker than the ones beside them split the hill («половина блоков
+     * яркая а другая половина нет»).
      */
     static final float BURIED_SHADE = 0.8f;
     /** Whether the copies are lit as their blocks are in the ground ({@link #bakeGround}); off: as before (a probe). */
@@ -3741,12 +3753,65 @@ public final class DeformationRenderer {
                 open |= 1 << d.ordinal();
             }
         }
-        probe.ground(level);
-        bakeBlock(dispatcher, level, state, pos, into, open);
-        if (open != ALL_QUADS) {
-            probe.set(level, light >> 4, light & 15, BURIED_SHADE);
-            bakeBlock(dispatcher, level, state, pos, into, ALL_QUADS & ~open);
+        // Beside it the plain look it takes as it rises (shade): the light of the open space nearest the block.
+        VertexList.plainLight = net.minecraft.client.renderer.LightTexture.pack(light & 15, light >> 4);
+        try {
+            probe.ground(level);
+            bakeBlock(dispatcher, level, state, pos, into, open);
+            if (open != ALL_QUADS) {
+                VertexList.plainLight = -1; // seen only risen, and baked as it is drawn risen: its plain look its own
+                probe.set(level, light >> 4, light & 15, BURIED_SHADE);
+                bakeBlock(dispatcher, level, state, pos, into, ALL_QUADS & ~open);
+            }
+        } finally {
+            VertexList.plainLight = -1;
         }
+    }
+
+    /**
+     * Up to this height over its place (blocks) a copy keeps the shade it was baked with at rest, the very shade of the
+     * ground beside it: over the most the Awakening's ground breathes (0.4, {@code AwakeningParams}), so a breathing
+     * copy never changes its shade at all (the owner, 2026-12-20: «чтоб если тварь дышала то у неё не переключалась
+     * сотню раз текстурка в тень и без неё»).
+     */
+    static final double SHADE_KEPT = 0.5;
+    /** From this height over its place (blocks) a copy is drawn in its plain look ({@link #shade}): a block. */
+    static final double SHADE_PLAIN = 1.0;
+    /** A probe: off, every copy keeps the shade it was baked with at rest however high it stands (as 2.5.1 drew it). */
+    private static boolean plainRisen = true;
+
+    /**
+     * Sets how far ({@link VertexList#plain}) the copy {@code off} blocks over its place in column {@code col} is drawn
+     * in its plain look instead of the shade it was baked with at rest: none up to {@link #SHADE_KEPT}, all from
+     * {@link #SHADE_PLAIN}, eased between (smoothstep), so no height flips it. The plain look is one light, the open
+     * space's nearest the block, each face by its side, the sides across its axis as dark as a buried one
+     * ({@link #BURIED_SHADE}). Its top risen loses the soft shade baked beside a neighbour that now stands below it (the
+     * owner, 2026-12-20, in a cave by torches: «тень от его края отображалась как на полу, хотя по факту блок фантомный
+     * уже выше свеого соседа»; on a tall hill those shades ran in steps, «лесенкой»), while the foot of a hill, its seam
+     * with the ground and the breathing ground keep the ground's own (his idea: «ближайшие не выше блока от пола грани
+     * типа с тенью»). By the height over its own place, not over its neighbours': copies at one height take one light,
+     * so no block is lighter than the one beside it for a reason the eye cannot see.
+     */
+    static void shade(Column col, double off) {
+        VertexList.plain = col.fill || !plainRisen ? 0 : ease(off);
+    }
+
+    /** {@link #shade} at {@code off} blocks: 0 up to {@link #SHADE_KEPT}, 256 from {@link #SHADE_PLAIN}, smoothstep between. */
+    static int ease(double off) {
+        if (off <= SHADE_KEPT) {
+            return 0;
+        }
+        if (off >= SHADE_PLAIN) {
+            return 256;
+        }
+        double t = (off - SHADE_KEPT) / (SHADE_PLAIN - SHADE_KEPT);
+        return (int) (256 * t * t * (3 - 2 * t) + 0.5);
+    }
+
+    /** A probe: risen copies eased into their plain look ({@link #shade}), or all kept as baked at rest (2.5.1). */
+    public static String copiesShade(boolean on) {
+        plainRisen = on;
+        return "probe: risen copies " + (on ? "eased into their plain look" : "kept as baked at rest (2.5.1)");
     }
 
     /** A bit for the quads of a model on no side of the block ({@link Sides}), after those of the six. */

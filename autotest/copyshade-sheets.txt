@@ -1,0 +1,201 @@
+# The copies' shade on a risen hill (briefs/copyshade.md), as 2.5.1 drew it (probe copies-shade-off) and the mix
+# the owner chose (copies-shade-on): a risen copy's top eased into a plain look by its height over its place, every
+# risen side darkened alike. Each scene shot in one frame held still, both ways; then frames of the cave's hill
+# rising, standing and sinking.
+#   f_  the field by day (plains of seed 1337 near 476 558), a torn hill of mass 4
+#   d_  his cave: a natural cave of seed 1337 near -40 -51 -22 turned to dripstone, torches, mass 4; dc_ close up
+#       where sides meet tops; dr_ every copy at its place (the seam with the ground)
+#   hh_ a huge one (mass 9, merged) standing in the field
+#   b_  an Awakening's ground breathing round the player in the cave, close up
+#   g1_ frames, the cave's hill rising and standing; g1s_ frames every tick, sinking
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=copyshade-sheets.txt
+#      -Ptremor_autotest_world=copyshade -Ptremor_autotest_seed=1337 -Ptremor_autotest_fresh=true -Ptremor_autotest_timeout=2400
+# (under a shader pack: copyshade-pack.txt)
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+config marks.enabled false
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+render 10
+hud off
+cmd gamemode spectator
+
+log --- f. the field by day, a hill of mass 4
+cmd tp @s 476.5 90 566.5
+wait 60
+waitchunks
+cmd kill @e[type=!player]
+cmd execute positioned 476.5 0 558.5 positioned over motion_blocking_no_leaves run tremor spawn ~ ~-1 ~
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor mass 4
+cmd tremor hold on
+cmd execute positioned 476.5 0 567.5 positioned over motion_blocking_no_leaves run tp @s ~ ~4.5 ~
+wait 200
+lookat tremor
+wait 5
+still on
+wait 5
+probe copies-shade-off
+wait 5
+screenshot f_now
+probe copies-shade-on
+wait 5
+screenshot f_mix
+still off
+cmd tremor despawn all
+wait 20
+
+log --- d. his cave: a natural cave of seed 1337 turned to dripstone, torches, a hill of mass 4
+cmd tp @s -40.5 -47 -21.5
+wait 60
+waitchunks 1200
+cmd fill -54 -58 -36 -26 -42 -8 minecraft:dripstone_block replace minecraft:deepslate
+cmd fill -54 -58 -36 -26 -42 -8 minecraft:dripstone_block replace minecraft:cobbled_deepslate
+cmd fill -54 -58 -36 -26 -42 -8 minecraft:dripstone_block replace minecraft:tuff
+cmd fill -54 -58 -36 -26 -42 -8 minecraft:dripstone_block replace minecraft:stone
+cmd fill -54 -58 -36 -26 -42 -8 minecraft:dripstone_block replace minecraft:andesite
+cmd fill -54 -58 -36 -26 -42 -8 minecraft:dripstone_block replace minecraft:gravel
+cmd fill -54 -58 -36 -26 -42 -8 minecraft:dripstone_block replace minecraft:diorite
+cmd fill -54 -58 -36 -26 -42 -8 minecraft:dripstone_block replace minecraft:granite
+cmd setblock -44 -52 -27 minecraft:torch keep
+cmd setblock -36 -48 -27 minecraft:torch keep
+cmd setblock -46 -48 -25 minecraft:torch keep
+cmd setblock -42 -49 -14 minecraft:torch keep
+wait 10
+cmd tremor spawn -40 -51 -22
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor mass 4
+cmd tremor hold on
+cmd tp @s -40.5 -45 -28.5
+wait 200
+lookat -40.5 -50 -21.5
+wait 5
+still on
+wait 5
+probe copies-shade-off
+wait 5
+screenshot d_now
+probe copies-shade-on
+wait 5
+screenshot d_mix
+still off
+cmd tp @s -38.5 -47.5 -27.5
+wait 20
+lookat -40.5 -49.5 -22.5
+wait 5
+still on
+wait 5
+probe copies-shade-off
+wait 5
+screenshot dc_now
+probe copies-shade-on
+wait 5
+screenshot dc_mix
+still off
+cmd tp @s -40.5 -45 -28.5
+wait 20
+lookat -40.5 -50 -21.5
+probe copies-rest-on
+wait 5
+still on
+wait 5
+probe copies-shade-off
+wait 5
+screenshot dr_now
+probe copies-shade-on
+wait 5
+screenshot dr_mix
+still off
+probe copies-rest-off
+cmd tremor despawn all
+wait 40
+
+log --- g1. frames: the cave's hill rising, standing, sinking, at 60 frames a second
+fps 60
+every 3 g1_
+cmd tremor spawn -40 -51 -22
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor mass 4
+cmd tremor hold on
+wait 200
+every 1 g1s_
+cmd tremor mass 1
+wait 80
+cmd tremor set amplitude 0.2
+wait 60
+every 0 -
+cmd tremor set reset
+cmd tremor despawn all
+fps 260
+wait 40
+
+log --- b. an Awakening's ground breathing round the player in the cave, close up
+cmd tp @s -40.5 -49 -26.5
+config awakening.buildupSeconds 30
+cmd gamemode survival
+cmd effect give @s minecraft:resistance 600 4 true
+cmd tremor spawn -40 -51 -17
+wait 20
+cmd tremor awaken
+wait 300
+lookat -40.5 -50 -23.5
+wait 5
+still on
+wait 5
+probe copies-shade-off
+wait 5
+screenshot b_now
+probe copies-shade-on
+wait 5
+screenshot b_mix
+still off
+fps 60
+every 3 b_
+wait 90
+every 0 -
+fps 260
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd effect clear @s
+cmd gamemode spectator
+wait 40
+
+log --- h. a huge one (mass 9, merged) standing in the field
+cmd tp @s 476.5 90 566.5
+wait 60
+waitchunks
+cmd execute positioned 476.5 0 558.5 positioned over motion_blocking_no_leaves run tremor spawn ~ ~-1 ~
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor mass 9
+cmd tremor hold on
+cmd execute positioned 476.5 0 571.5 positioned over motion_blocking_no_leaves run tp @s ~ ~7 ~
+wait 300
+lookat tremor
+wait 5
+still on
+wait 5
+probe copies-shade-off
+wait 5
+screenshot hh_now
+probe copies-shade-on
+wait 5
+screenshot hh_mix
+still off
+cmd tremor despawn all
+quit
