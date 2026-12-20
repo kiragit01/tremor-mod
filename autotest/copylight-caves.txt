@@ -1,0 +1,287 @@
+# The copies' light in natural caves (the owner, 2026-12-20: «я так понимаю багов быть не должно каких-то при дефолтной
+# генерации пещер там факелов в них от игрока или света лавы и тд»): a world of default generation made anew (seed 1337,
+# -Ptremor_autotest_world=copylight-caves -Ptremor_autotest_seed=1337 -Ptremor_autotest_fresh=true), its caves as the
+# game made them, a player's torches put on their floors (setblock, as a player puts them). The places were found by a
+# scouting probe, not kept: lava, water and glow lichen beside cave floors, cave mouths, and a spot in the air with a
+# clear sight of each. Each scene in one frame held still: the copies raised, lit as before (copies-light-even) and as
+# the ground (copies-light-ground); every copy at its place the same two ways; then, for reading only, a tinted shot
+# (where they are) and the ground alone (copies-hide-on).
+#   v_  a lava lake's shore in the deepslate (374 -55 328), the player's torches, a tremor's hill beside the lava;
+#       vseq_ 40 ticks of frames of it held (flicker)
+#   a_  the same lake's shore (359 -55 348), torches, an Awakening's ground breathing round the player (third person);
+#       aseq_ 60 ticks of frames of it breathing (flicker)
+#   g_  a lush cave's pool (-54 -15 16): water, moss, the glow berries' light, torches, a hill at the water
+#   i_  glow lichen on a dark cave's floor (-4 -13 -18), no torch: the hill raises the lichen with its floor
+#   m_  a cave's mouth by day (-66 28 -58), torches, a hill in it
+#   k_  then a stone put beside its raised copies: before (k_0), 2 s after (k_1), every copy baked anew (k_2)
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=copylight-caves.txt -Ptremor_autotest_world=copylight-caves -Ptremor_autotest_seed=1337 -Ptremor_autotest_fresh=true -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamerule doFireTick false
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+config marks.enabled false
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+render 10
+hud off
+
+log --- v. a lava lake's shore, the player's torches, a hill beside the lava
+cmd gamemode spectator
+cmd tp @s 374.5 -49 328.5
+wait 60
+waitchunks 1200
+cmd setblock 372 -54 326 minecraft:torch keep
+cmd setblock 376 -54 326 minecraft:torch keep
+cmd setblock 369 -52 323 minecraft:torch keep
+wait 10
+cmd tremor spawn 374 -55 328
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor set amplitude 2
+cmd tremor hold on
+cmd tp @s 367.5 -52 325.5
+wait 100
+lookat 374.5 -54.0 328.5
+wait 5
+still on
+wait 5
+probe copies-light-even
+wait 5
+screenshot v_up_before
+probe copies-light-ground
+wait 5
+screenshot v_up_after
+probe copies-rest-on
+probe copies-light-even
+wait 5
+screenshot v_rest_before
+probe copies-light-ground
+wait 5
+screenshot v_rest_after
+tint on
+wait 5
+screenshot v_rest_where
+tint off
+probe copies-hide-on
+wait 5
+screenshot v_bare
+probe copies-hide-off
+probe copies-rest-off
+still off
+every 4 vseq_
+wait 40
+every 0 -
+cmd tremor despawn all
+
+log --- a. the same lake's shore, torches, an Awakening's ground breathing round the player
+cmd gamemode spectator
+cmd tp @s 359.5 -49 348.5
+wait 60
+waitchunks 1200
+cmd setblock 357 -54 346 minecraft:torch keep
+cmd setblock 361 -53 346 minecraft:torch keep
+cmd setblock 361 -54 350 minecraft:torch keep
+wait 10
+cmd tp @s 352.5 -52 345.5
+config awakening.buildupSeconds 40
+cmd gamemode survival
+cmd effect give @s minecraft:resistance 600 4 true
+cmd effect give @s minecraft:fire_resistance 600 0 true
+cmd tremor spawn 359 -55 348
+wait 20
+cmd tremor awaken
+wait 140
+lookat 359.5 -54.5 348.5
+view back
+wait 20
+still on
+wait 5
+probe copies-light-even
+wait 5
+screenshot a_up_before
+probe copies-light-ground
+wait 5
+screenshot a_up_after
+probe copies-rest-on
+probe copies-light-even
+wait 5
+screenshot a_rest_before
+probe copies-light-ground
+wait 5
+screenshot a_rest_after
+tint on
+wait 5
+screenshot a_rest_where
+tint off
+probe copies-hide-on
+wait 5
+screenshot a_bare
+probe copies-hide-off
+probe copies-rest-off
+still off
+every 4 aseq_
+wait 60
+every 0 -
+view first
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd effect clear @s
+
+log --- g. a lush cave's pool: water, moss, the glow berries' light, torches, a hill at the water
+cmd gamemode spectator
+cmd tp @s -53.5 -9 16.5
+wait 60
+waitchunks 1200
+cmd setblock -56 -14 14 minecraft:torch keep
+cmd setblock -55 -14 18 minecraft:torch keep
+cmd setblock -52 -15 14 minecraft:torch keep
+wait 10
+cmd tremor spawn -54 -15 16
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor set amplitude 2
+cmd tremor hold on
+cmd tp @s -60.5 -12 13.5
+wait 100
+lookat -53.5 -14.0 16.5
+wait 5
+still on
+wait 5
+probe copies-light-even
+wait 5
+screenshot g_up_before
+probe copies-light-ground
+wait 5
+screenshot g_up_after
+probe copies-rest-on
+probe copies-light-even
+wait 5
+screenshot g_rest_before
+probe copies-light-ground
+wait 5
+screenshot g_rest_after
+tint on
+wait 5
+screenshot g_rest_where
+tint off
+probe copies-hide-on
+wait 5
+screenshot g_bare
+probe copies-hide-off
+probe copies-rest-off
+still off
+cmd tremor despawn all
+
+log --- i. glow lichen on a dark cave's floor, no torch: the hill raises the lichen with its floor
+cmd gamemode spectator
+cmd tp @s -3.5 -7 -17.5
+wait 60
+waitchunks 1200
+wait 10
+cmd tremor spawn -4 -13 -18
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor set amplitude 2
+cmd tremor hold on
+cmd tp @s -0.5 -10 -10.5
+wait 100
+lookat -3.5 -12.0 -17.5
+wait 5
+still on
+wait 5
+probe copies-light-even
+wait 5
+screenshot i_up_before
+probe copies-light-ground
+wait 5
+screenshot i_up_after
+probe copies-rest-on
+probe copies-light-even
+wait 5
+screenshot i_rest_before
+probe copies-light-ground
+wait 5
+screenshot i_rest_after
+tint on
+wait 5
+screenshot i_rest_where
+tint off
+probe copies-hide-on
+wait 5
+screenshot i_bare
+probe copies-hide-off
+probe copies-rest-off
+still off
+cmd tremor despawn all
+
+log --- m. a cave's mouth by day, torches, a hill in it
+cmd gamemode spectator
+cmd tp @s -65.5 34 -57.5
+wait 60
+waitchunks 1200
+cmd setblock -68 29 -60 minecraft:torch keep
+cmd setblock -68 28 -56 minecraft:torch keep
+cmd setblock -62 26 -62 minecraft:torch keep
+wait 10
+cmd tremor spawn -66 28 -58
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor set amplitude 2
+cmd tremor hold on
+cmd tp @s -72.5 31 -54.5
+wait 100
+lookat -65.5 29.0 -57.5
+wait 5
+still on
+wait 5
+probe copies-light-even
+wait 5
+screenshot m_up_before
+probe copies-light-ground
+wait 5
+screenshot m_up_after
+probe copies-rest-on
+probe copies-light-even
+wait 5
+screenshot m_rest_before
+probe copies-light-ground
+wait 5
+screenshot m_rest_after
+tint on
+wait 5
+screenshot m_rest_where
+tint off
+probe copies-hide-on
+wait 5
+screenshot m_bare
+probe copies-hide-off
+probe copies-rest-off
+still off
+
+log --- k. a stone put right beside the raised copies (the first open one of the hill's middle's four)
+wait 10
+screenshot k_0
+cmd setblock -65 29 -58 minecraft:stone keep
+cmd execute unless block -65 29 -58 minecraft:stone run setblock -67 29 -58 minecraft:stone keep
+cmd execute unless block -65 29 -58 minecraft:stone unless block -67 29 -58 minecraft:stone run setblock -66 29 -57 minecraft:stone keep
+cmd execute unless block -65 29 -58 minecraft:stone unless block -67 29 -58 minecraft:stone unless block -66 29 -57 minecraft:stone run setblock -66 29 -59 minecraft:stone keep
+wait 40
+still on
+wait 5
+screenshot k_1
+probe copies-light-ground
+wait 5
+screenshot k_2
+still off
+cmd tremor despawn all
+quit
