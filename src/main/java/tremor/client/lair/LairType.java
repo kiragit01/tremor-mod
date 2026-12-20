@@ -72,23 +72,40 @@ final class LairType extends RenderType {
      * Photon and BSL take no colour from the game, so the fade cannot ride in it.
      */
     static final int RAMP = 256, LEVELS = 32;
-    private static ResourceLocation[] ramps;
+    private static ResourceLocation[] ramps, flats;
 
     /** The row of greys for a darkening shown {@code shown} of its strength ({@link #RAMP}); all of them made at first. */
     static ResourceLocation ramp(float shown) {
         if (ramps == null) {
             ramps = new ResourceLocation[LEVELS + 1];
+            flats = new ResourceLocation[LEVELS + 1];
             for (int k = 0; k <= LEVELS; k++) {
-                NativeImage image = new NativeImage(RAMP, 1, false);
+                NativeImage image = new NativeImage(RAMP, 1, false), flat = new NativeImage(1, 1, false);
                 for (int i = 0; i < RAMP; i++) {
                     int g = (int) ((255 - i * k / (float) LEVELS) / 2);
                     image.setPixelRGBA(i, 0, 0xFF000000 | g << 16 | g << 8 | g);
                 }
+                flat.setPixelRGBA(0, 0, image.getPixelRGBA(RAMP - 1, 0));
                 ramps[k] = rampName(k);
+                flats[k] = new ResourceLocation("tremor", "lair_darkening_flat_" + k);
                 Minecraft.getInstance().getTextureManager().register(ramps[k], new DynamicTexture(image));
+                Minecraft.getInstance().getTextureManager().register(flats[k], new DynamicTexture(flat));
             }
         }
-        return ramps[Math.round(Math.max(0, Math.min(1, shown)) * LEVELS)];
+        return ramps[level(shown)];
+    }
+
+    /**
+     * The full strength's grey of {@link #ramp} all over, one texel: the black of a world lair's kept cells keeps its
+     * place on the block atlas, as it is drawn solid too ({@link LairBlots}), so it fades in and out over this.
+     */
+    static ResourceLocation flat(float shown) {
+        ramp(shown);
+        return flats[level(shown)];
+    }
+
+    private static int level(float shown) {
+        return Math.round(Math.max(0, Math.min(1, shown)) * LEVELS);
     }
 
     private static ResourceLocation rampName(int level) {
