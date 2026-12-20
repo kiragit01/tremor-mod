@@ -152,6 +152,12 @@ public final class AwakeningGround {
         double breath = AwakeningShape.breath(amplitude, PARAMS.breathPeriod(),
                 (gameTime - breathStart) / TICKS_PER_SECOND);
         double hill = swallowing ? AwakeningShape.hillPeak(PARAMS, progress) : 0;
+        if (state.runOver()) {
+            // A run-over (awakening.onCatch): no zone, nothing breathes; only the hill, which rises out of the tremor's
+            // own, scanned round where it rises as a victor's is.
+            return new AwakeningField(PARAMS, state.focus(), 0, 0, 0, state.focus(), hill * release, 0, List.of(),
+                    AwakeningGround::swell, others(state.id(), gameTime));
+        }
         List<AwakeningField.Ring> rings = new ArrayList<>(ripples.size());
         for (ClientAwakening.StepRipple ripple : ripples) {
             RippleParams params = AwakeningShape.stepRipple(PARAMS, ripple.strength());

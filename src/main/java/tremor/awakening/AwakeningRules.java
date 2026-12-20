@@ -26,6 +26,64 @@ public final class AwakeningRules {
     /** Loudness of a walking step when the config gives steps none (the default of {@code hearing.loudness}). */
     static final double DEFAULT_WALKING_STEP = 2;
     /**
+     * What a tremor does with a player it has caught ({@code awakening.onCatch}; the owner, 2026-12-20, on a player's
+     * comment asking for a death instead of the hollow: «надо добавить настройку на смерть сразу как только тварь тебя
+     * догоняет, без фазы пробуждения... и также... которая бы тоже скипала фазу пробуждения и сразу в изнанку
+     * отправляла. типа холм тогда не то что просто должен коснуться игрока и раствориться, а наехать на него собой
+     * же, и это и будет сразу холмом поглощения»).
+     */
+    public enum OnCatch {
+        /** The Awakening: a zone round the player, the build-up to get out of it, then the swallow into the hollow. */
+        AWAKENING,
+        /** No Awakening: its hill runs over the held player and swallows them into the hollow at once. */
+        SWALLOW,
+        /** No Awakening and no hollow: its hill runs over the held player, takes them in and kills them there. */
+        KILL;
+
+        /** Whether its own hill runs over the caught player and becomes the swallow hill: no zone, no build-up. */
+        public boolean runsOver() {
+            return this != AWAKENING;
+        }
+
+        /** Whether the swallow ends in the player's death where they stand, not in the hollow (nor the trial). */
+        public boolean kills() {
+            return this == KILL;
+        }
+    }
+
+    /** The run-over swallows once the tremor's middle is this many of its hill's side lengths from the held player... */
+    static final double RUN_OVER_SIDES = 0.5;
+    /** ...or all the same once it has come at them this long (ticks): something is in its way. */
+    static final int RUN_OVER_TICKS = 60;
+    /** A tremor farther than this (blocks, horizontally) does not come running: a command's, taken where it is. */
+    static final double RUN_OVER_REACH = 24;
+    /** {@link OnCatch#KILL}: the swallowed player's screen goes black over this long (ticks)... */
+    static final int KILL_FADE_TICKS = 10;
+    /** ...they die this long after it was told to (its fade, and a client a little behind)... */
+    static final int KILL_BLACK_TICKS = KILL_FADE_TICKS + 6;
+    /** ...and the hill stands over them this long more: the body tips over and is gone inside it, unseen. */
+    static final int KILL_STAND_TICKS = 24;
+
+    /**
+     * Whether a tremor running over a held player ({@link OnCatch#runsOver}) is over them: its middle {@code off}
+     * blocks (horizontally) from them is within {@link #RUN_OVER_SIDES} of its hill's {@code side}, or it has come at
+     * them for {@code ticks} of {@link #RUN_OVER_TICKS} or more. The swallow hill rises out of it from then.
+     */
+    static boolean ranOver(double off, double side, long ticks) {
+        return off <= RUN_OVER_SIDES * side || ticks >= RUN_OVER_TICKS;
+    }
+
+    /** {@link OnCatch#KILL}: whether the player dies now, {@code ticks} after their screen was told to go black. */
+    static boolean killNow(long ticks) {
+        return ticks >= KILL_BLACK_TICKS;
+    }
+
+    /** {@link OnCatch#KILL}: whether the hill may settle, {@code ticks} after the player died in it. */
+    static boolean killSettles(long ticks) {
+        return ticks >= KILL_STAND_TICKS;
+    }
+
+    /**
      * Length (ticks) of the Darkness the target is given. Short, so that one left over when the Awakening could not
      * take it away (a crash) soon runs out; renewed long before that.
      */

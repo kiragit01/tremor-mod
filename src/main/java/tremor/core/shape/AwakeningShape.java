@@ -105,6 +105,17 @@ public final class AwakeningShape {
     }
 
     /**
+     * What is left of the height {@code bump} of a tremor's own hill {@code progress} (0..1) into the swallowing of a
+     * player it ran over: it sinks into the swallow hill exactly as that rises out of it,
+     * {@code bump·(1 - hillPeak/hillHeight)}, gone at the end. So the two together at their middle go from the bump's
+     * height straight to the swallow hill's, never dipping between: one hill to the eye.
+     */
+    public static double bumpLeft(AwakeningParams p, double bump, double progress) {
+        double risen = p.hillHeight() > 0 ? hillPeak(p, progress) / p.hillHeight() : 1;
+        return Math.max(0, bump) * (1 - risen);
+    }
+
+    /**
      * Peak of the hill a victor comes out of (SPEC 9 "Победа": "на месте поглощения в реальном мире вырастает холм,
      * игрок выходит из него, холм медленно оседает") {@code progress} (0..1, clamped; NaN counts as 0) into its rise at
      * the swallow point: it shoots up to {@link AwakeningParams#hillHeight}, fast at first and slowing to the top
