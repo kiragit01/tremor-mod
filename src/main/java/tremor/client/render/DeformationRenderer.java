@@ -1020,6 +1020,10 @@ public final class DeformationRenderer {
         AwakeningGround.reset();
         HollowGround.reset();
         WaveFar.reset();
+        // The Depth's creature, its tail and its oil: drawn in the Depth's level, kept past it.
+        DepthRenderer.reset();
+        DepthTailRenderer.reset();
+        OilRenderer.reset();
         source.clear();
         boundLevel = null;
         frameReady = false;

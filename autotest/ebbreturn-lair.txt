@@ -1,0 +1,188 @@
+# Home after a win through a lair (a pool of a lost run grown into a lair: its oil, its crater, its heaps), two ways:
+# L1 the player walks into its oil and is taken through it; L2 a huge tremor takes the player 20 blocks off its middle,
+# on its ground, so the run goes through it too (no new pool beside a living one), two dogs led out. Both come home on
+# the lair's shore beside its oil by design (the owner, 2026-11-17: he had to swim up out of the bottom of its oil).
+# Where the player stands is logged at each moment (Pos), and the lair. Frames: <pass>h home from the eyes, <pass>b
+# from behind and above.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=ebbreturn-lair.txt -Ptremor_autotest_timeout=3000
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback true
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doImmediateRespawn true
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doMobSpawning false
+cmd time set 5000
+cmd weather clear
+cmd difficulty easy
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+config lair.stageMinutes 600
+config lair.riseSeconds 600
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 470 80 470 530 86 530 minecraft:stone
+cmd fill 470 87 470 530 93 530 minecraft:stone
+cmd fill 470 94 470 530 99 530 minecraft:stone
+cmd fill 470 100 470 530 100 530 minecraft:grass_block
+cmd fill 470 101 470 530 115 530 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd kill @e[type=wolf]
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor lair clear
+cmd tremor belly clear
+cmd tremor depth autopilot off
+cmd tremor depth quiet off
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+hud on
+
+log === pass L1: a lair grown to its last stage, into its oil
+cmd tremor lair make 7
+cmd tp @s 500.5 112 520.5 180 30
+wait 40
+cmd tremor lair grow
+wait 100
+cmd tremor lair grow
+wait 100
+cmd tremor lair grow
+wait 100
+cmd tremor lair grow
+wait 300
+cmd execute positioned 514 0 500 positioned over motion_blocking_no_leaves run place feature minecraft:oak ~ ~ ~
+cmd execute positioned 500 0 486 positioned over motion_blocking_no_leaves run place feature minecraft:oak ~ ~ ~
+wait 20
+cmd tremor lair list
+screenshot L1_lair
+cmd gamemode survival
+cmd clear @s
+cmd tp @s 500.5 104 500.5 180 60
+waitfor 400 lair: SINK
+waitfor 600 wasteland: CALM
+cmd tremor depth pilot
+cmd tremor depth tunnels 5
+waitfor 6000 depth: (OUT|CAUGHT)|drowned|died
+cmd tremor depth pilot
+release
+waitfor 1200 belly: SHORE
+wait 200
+cmd effect give @s minecraft:resistance 99999 255 true
+cmd tremor belly ending leave
+waitfor 600 belly: HOME
+every 2 L1h
+cmd data get entity @s Pos
+wait 60
+cmd data get entity @s Pos
+cmd execute at @s if block ~ ~0.2 ~ #minecraft:replaceable
+cmd execute at @s if block ~ ~1.7 ~ #minecraft:replaceable
+every 0 L1h
+pitch 55
+view back 7
+every 3 L1b
+wait 30
+cmd execute as @e[type=wolf,distance=..20] run data get entity @s Pos
+waitfor 1200 belly: DONE
+every 0 L1b
+cmd data get entity @s Pos
+cmd data get entity @s Health
+cmd execute positioned 500 101 500 run tremor lair list
+screenshot L1_done_behind
+pitch off
+view first
+wait 20
+
+log === pass L2: a lair at its second stage; a huge one takes the player 20 blocks off its middle, two dogs led out
+cmd gamemode creative
+cmd effect clear @s
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor lair clear
+cmd tremor belly clear
+cmd kill @e[type=!player,distance=..80]
+cmd kill @e[type=wolf]
+cmd fill 470 80 470 530 86 530 minecraft:stone
+cmd fill 470 87 470 530 93 530 minecraft:stone
+cmd fill 470 94 470 530 99 530 minecraft:stone
+cmd fill 470 100 470 530 100 530 minecraft:grass_block
+cmd fill 470 101 470 530 115 530 minecraft:air
+cmd tp @s 500.5 112 520.5 180 30
+wait 20
+cmd summon wolf 480.5 101 520.5 {Sitting:1b}
+cmd summon wolf 482.5 101 520.5 {Sitting:1b}
+cmd execute as @e[type=wolf,distance=..40] run data modify entity @s Owner set from entity @p UUID
+wait 10
+cmd tremor spawn 470 101 520
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor hold
+wait 40
+cmd tremor goto 492 100 520
+wait 300
+cmd tremor belly list
+cmd tremor despawn all
+wait 40
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+cmd tremor lair make 9
+cmd tp @s 500.5 112 520.5 180 30
+wait 40
+cmd tremor lair grow
+wait 100
+cmd tremor lair grow
+wait 300
+cmd tremor lair list
+screenshot L2_lair
+cmd tremor spawn 500 100 524 add
+cmd execute positioned 500 101 524 run tremor mass 4
+cmd execute positioned 500 101 524 run tremor ai off
+wait 60
+cmd gamemode survival
+cmd tp @s 500.5 101.0 520.5 180 10
+wait 20
+cmd data get entity @s Pos
+cmd tremor awaken
+cmd tremor awaken swallow
+waitfor 900 wasteland: CALM
+cmd execute in minecraft:overworld positioned 500 101 500 run tremor lair list
+cmd tremor depth pilot
+cmd tremor depth tunnels 5
+waitfor 6000 depth: (OUT|CAUGHT)|drowned|died
+cmd tremor depth pilot
+release
+waitfor 1200 belly: SHORE
+wait 360
+cmd tremor belly ending status
+cmd tremor belly ending take
+wait 60
+cmd tremor belly ending take
+wait 80
+cmd tremor belly ending status
+cmd effect give @s minecraft:resistance 99999 255 true
+cmd tremor belly ending leave
+waitfor 600 belly: HOME
+every 2 L2h
+cmd data get entity @s Pos
+wait 60
+cmd data get entity @s Pos
+cmd execute at @s if block ~ ~0.2 ~ #minecraft:replaceable
+cmd execute at @s if block ~ ~1.7 ~ #minecraft:replaceable
+every 0 L2h
+pitch 55
+view back 7
+every 3 L2b
+wait 30
+cmd execute as @e[type=wolf,distance=..20] run data get entity @s Pos
+waitfor 1200 belly: DONE
+every 0 L2b
+cmd data get entity @s Pos
+cmd data get entity @s Health
+cmd execute positioned 500 101 500 run tremor lair list
+screenshot L2_done_behind
+pitch off
+view first
+wait 20
+quit

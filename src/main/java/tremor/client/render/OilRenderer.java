@@ -56,6 +56,11 @@ public final class OilRenderer {
     private OilRenderer() {
     }
 
+    /** Lets go of the level its mesh was baked for (a level left, a logout: {@link DeformationRenderer#reset}). */
+    static void reset() {
+        bakedFor = null;
+    }
+
     /** The head's way (the copies behind the head follow it), and its searing under the ultraviolet. */
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();

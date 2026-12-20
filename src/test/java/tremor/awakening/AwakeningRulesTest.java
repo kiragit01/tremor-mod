@@ -361,4 +361,43 @@ class AwakeningRulesTest {
         assertEquals(1, AwakeningRules.pullDamage(-3, -1));
         assertTrue(Float.isFinite(AwakeningRules.pullDamage(1024, 2048)));
     }
+
+    @Test
+    void whatACatchDoesBySetting() {
+        // The default changes nothing: the Awakening as ever.
+        assertFalse(AwakeningRules.OnCatch.AWAKENING.runsOver());
+        assertFalse(AwakeningRules.OnCatch.AWAKENING.kills());
+        // Both new values skip it, the hill running over the player; only one of them kills.
+        assertTrue(AwakeningRules.OnCatch.SWALLOW.runsOver());
+        assertFalse(AwakeningRules.OnCatch.SWALLOW.kills());
+        assertTrue(AwakeningRules.OnCatch.KILL.runsOver());
+        assertTrue(AwakeningRules.OnCatch.KILL.kills());
+    }
+
+    @Test
+    void theRunOverSwallowsOnceItsMiddleIsOverThePlayerOrItTookTooLong() {
+        double side = 2.2;
+        // Caught at the catch distance: its hill only touches them, it runs on.
+        assertFalse(AwakeningRules.ranOver(3, side, 0));
+        assertFalse(AwakeningRules.ranOver(1.2, side, 10));
+        // Its middle over them.
+        assertTrue(AwakeningRules.ranOver(1.1, side, 10));
+        assertTrue(AwakeningRules.ranOver(0, side, 0));
+        // A wider hill (a merged one's) is over them from farther.
+        assertTrue(AwakeningRules.ranOver(1.7, 3.5, 5));
+        // Something in its way: it swallows all the same, and never later.
+        assertFalse(AwakeningRules.ranOver(3, side, AwakeningRules.RUN_OVER_TICKS - 1));
+        assertTrue(AwakeningRules.ranOver(3, side, AwakeningRules.RUN_OVER_TICKS));
+        assertTrue(AwakeningRules.ranOver(300, side, AwakeningRules.RUN_OVER_TICKS + 100));
+    }
+
+    @Test
+    void theKillWaitsForTheBlackAndTheHillForTheBody() {
+        // Not before the screen is black for sure: its fade and a little more.
+        assertFalse(AwakeningRules.killNow(AwakeningRules.KILL_FADE_TICKS));
+        assertTrue(AwakeningRules.killNow(AwakeningRules.KILL_BLACK_TICKS));
+        // The hill stands for the whole of vanilla's death (20 ticks until the body is gone).
+        assertFalse(AwakeningRules.killSettles(20));
+        assertTrue(AwakeningRules.killSettles(AwakeningRules.KILL_STAND_TICKS));
+    }
 }

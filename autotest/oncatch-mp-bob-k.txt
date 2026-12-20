@@ -1,0 +1,99 @@
+# awakening.onCatch KILL, Bob: in survival mode a few blocks from Alice he watches the hill run over her, take her in
+# and settle (oncatch-mp-alice-k.txt says how to run them). Frames b<n>_####; he is not taken with her (/tremor info, his Pos).
+waitchunks
+cmd say MARK b-joined
+wait 100
+cmd say MARK b-joined
+waitfor 9000 MARK a-arena
+wait 40
+cmd effect give @s minecraft:night_vision infinite 0 true
+
+log --- 1. he watches: a lone tremor in the open
+cmd gamemode creative
+cmd tp @s 1034.5 71 1045.5 0 5
+wait 140
+waitchunks
+cmd gamemode survival
+lookat 1040.5 72.0 1043.5
+cmd say MARK b-placed1
+waitfor 2400 MARK a-ready1
+hud off
+every 2 b1_
+cmd say MARK b-ready1
+waitfor 2400 MARK a-sent1
+wait 270
+every 0 -
+hud on
+screenshot b1_after
+cmd execute in minecraft:overworld run tremor info
+cmd data get entity @s Pos
+cmd execute at Alice run data get entity @e[type=minecraft:item,limit=1,sort=nearest,distance=..30] Pos
+cmd execute as @e[type=minecraft:item] run data get entity @s Motion
+waitfor 2400 MARK a-done1
+cmd tremor awaken stop @a
+cmd tremor despawn all
+cmd tremor belly list
+wait 60
+cmd kill @e[type=minecraft:item]
+cmd say MARK b-out1
+
+log --- 2. he watches: a heavier one in the open
+cmd gamemode creative
+cmd tp @s 1034.5 71 1045.5 0 5
+wait 140
+waitchunks
+cmd gamemode survival
+lookat 1040.5 72.0 1043.5
+cmd say MARK b-placed2
+waitfor 2400 MARK a-ready2
+hud off
+every 2 b2_
+cmd say MARK b-ready2
+waitfor 2400 MARK a-sent2
+wait 270
+every 0 -
+hud on
+screenshot b2_after
+cmd execute in minecraft:overworld run tremor info
+cmd data get entity @s Pos
+cmd execute at Alice run data get entity @e[type=minecraft:item,limit=1,sort=nearest,distance=..30] Pos
+cmd execute as @e[type=minecraft:item] run data get entity @s Motion
+waitfor 2400 MARK a-done2
+cmd tremor awaken stop @a
+cmd tremor despawn all
+cmd tremor belly list
+wait 60
+cmd kill @e[type=minecraft:item]
+cmd say MARK b-out2
+
+log --- 3. he watches: a lone tremor in a tunnel two wide and three high
+cmd gamemode creative
+cmd tp @s 1015.0 71 1033.5 0 5
+wait 140
+waitchunks
+cmd gamemode survival
+lookat 1015.0 72.2 1040.5
+cmd say MARK b-placed3
+waitfor 2400 MARK a-ready3
+hud off
+every 2 b3_
+cmd say MARK b-ready3
+waitfor 2400 MARK a-sent3
+wait 270
+every 0 -
+hud on
+screenshot b3_after
+cmd execute in minecraft:overworld run tremor info
+cmd data get entity @s Pos
+cmd execute at Alice run data get entity @e[type=minecraft:item,limit=1,sort=nearest,distance=..30] Pos
+cmd execute as @e[type=minecraft:item] run data get entity @s Motion
+waitfor 2400 MARK a-done3
+cmd tremor awaken stop @a
+cmd tremor despawn all
+cmd tremor belly list
+wait 60
+cmd kill @e[type=minecraft:item]
+cmd say MARK b-out3
+
+waitfor 2400 MARK a-end
+quit

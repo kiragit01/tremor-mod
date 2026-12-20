@@ -1,0 +1,127 @@
+# awakening.killThings (the owner, 2026-12-20: a kill's things go into the belly by default, as a death in the hollow
+# sends them; or lie where the player died; or are gone). One kill by the command with each value, then with
+# keepInventory: what lies about (items, experience), what the belly holds, what the player still carries.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=oncatch-things.txt
+waitchunks
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd spawnpoint @s ~ ~ ~14
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.craterRadius 0
+config awakening.onCatch KILL
+
+log --- killThings BELLY
+config awakening.killThings BELLY
+cmd gamerule keepInventory false
+cmd gamemode creative
+cmd tremor belly clear
+cmd kill @e[type=minecraft:item]
+cmd kill @e[type=minecraft:experience_orb]
+wait 20
+cmd clear @s
+cmd give @s minecraft:diamond 5
+cmd give @s minecraft:oak_log 20
+cmd xp set @s 10 levels
+cmd gamemode survival
+wait 10
+cmd data get entity @s Pos
+cmd tremor awaken
+wait 160
+log items lying:
+cmd execute as @e[type=minecraft:item] run data get entity @s Pos
+cmd execute as @e[type=minecraft:item] run data get entity @s Item.id
+log experience lying:
+cmd execute as @e[type=minecraft:experience_orb,limit=1] run data get entity @s Pos
+log the belly:
+cmd tremor belly list
+log carried:
+cmd data get entity @s Inventory
+
+log --- killThings DROP
+config awakening.killThings DROP
+cmd gamerule keepInventory false
+cmd gamemode creative
+cmd tremor belly clear
+cmd kill @e[type=minecraft:item]
+cmd kill @e[type=minecraft:experience_orb]
+wait 20
+cmd clear @s
+cmd give @s minecraft:diamond 5
+cmd give @s minecraft:oak_log 20
+cmd xp set @s 10 levels
+cmd gamemode survival
+wait 10
+cmd data get entity @s Pos
+cmd tremor awaken
+wait 160
+log items lying:
+cmd execute as @e[type=minecraft:item] run data get entity @s Pos
+cmd execute as @e[type=minecraft:item] run data get entity @s Item.id
+log experience lying:
+cmd execute as @e[type=minecraft:experience_orb,limit=1] run data get entity @s Pos
+log the belly:
+cmd tremor belly list
+log carried:
+cmd data get entity @s Inventory
+
+log --- killThings GONE
+config awakening.killThings GONE
+cmd gamerule keepInventory false
+cmd gamemode creative
+cmd tremor belly clear
+cmd kill @e[type=minecraft:item]
+cmd kill @e[type=minecraft:experience_orb]
+wait 20
+cmd clear @s
+cmd give @s minecraft:diamond 5
+cmd give @s minecraft:oak_log 20
+cmd xp set @s 10 levels
+cmd gamemode survival
+wait 10
+cmd data get entity @s Pos
+cmd tremor awaken
+wait 160
+log items lying:
+cmd execute as @e[type=minecraft:item] run data get entity @s Pos
+cmd execute as @e[type=minecraft:item] run data get entity @s Item.id
+log experience lying:
+cmd execute as @e[type=minecraft:experience_orb,limit=1] run data get entity @s Pos
+log the belly:
+cmd tremor belly list
+log carried:
+cmd data get entity @s Inventory
+
+log --- killThings BELLY with keepInventory
+config awakening.killThings BELLY
+cmd gamerule keepInventory true
+cmd gamemode creative
+cmd tremor belly clear
+cmd kill @e[type=minecraft:item]
+cmd kill @e[type=minecraft:experience_orb]
+wait 20
+cmd clear @s
+cmd give @s minecraft:diamond 5
+cmd give @s minecraft:oak_log 20
+cmd xp set @s 10 levels
+cmd gamemode survival
+wait 10
+cmd data get entity @s Pos
+cmd tremor awaken
+wait 160
+log items lying:
+cmd execute as @e[type=minecraft:item] run data get entity @s Pos
+cmd execute as @e[type=minecraft:item] run data get entity @s Item.id
+log experience lying:
+cmd execute as @e[type=minecraft:experience_orb,limit=1] run data get entity @s Pos
+log the belly:
+cmd tremor belly list
+log carried:
+cmd data get entity @s Inventory
+cmd gamerule keepInventory false
+quit
