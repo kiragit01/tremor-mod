@@ -1,0 +1,177 @@
+# What the copies' shade costs to draw (briefs/copyshade.md): as 2.5.1 drew it (probe copies-shade-off) and as the mix
+# (copies-shade-on: a risen copy eased into its plain look by its height over its place), by turns, twice each, in
+# three scenes laid out the same every run: a torn hill (mass 4) crossing a grass field, a huge one (mass 9) crossing
+# it, an Awakening's ground breathing round the player and then its swallowing hill. Each pass is benched (the
+# renderer's time a frame). Run alone (mc-client.sh exclusive):
+#   bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=copyshade-cost.txt -Ptremor_autotest_timeout=2400
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule sendCommandFeedback false
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+config marks.enabled false
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+render 12
+hud off
+fps 260
+cmd gamemode spectator
+cmd tp @s 860.5 215.0 270.5 0 25
+wait 40
+waitchunks
+cmd fill 830 188 270 890 193 330 minecraft:stone
+cmd fill 830 194 270 890 199 330 minecraft:dirt
+cmd fill 830 200 270 890 200 330 minecraft:grass_block
+cmd fill 830 201 270 890 240 330 minecraft:air
+cmd tp @s 860.5 212.0 286.5 0 35
+wait 40
+waitchunks
+log --- a hill of mass 4 crossing the field
+cmd tremor spawn 845 200 300
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor mass 4
+cmd tremor hold on
+wait 200
+probe copies-shade-off
+cmd tremor goto 878 200 302
+bench field_crossing_now_1 120
+cmd tremor goto 845 200 300
+wait 200
+probe copies-shade-on
+cmd tremor goto 878 200 302
+bench field_crossing_mix_1 120
+cmd tremor goto 845 200 300
+wait 200
+probe copies-shade-off
+cmd tremor goto 878 200 302
+bench field_crossing_now_2 120
+cmd tremor goto 845 200 300
+wait 200
+probe copies-shade-on
+cmd tremor goto 878 200 302
+bench field_crossing_mix_2 120
+cmd tremor goto 845 200 300
+wait 200
+cmd tremor despawn all
+wait 40
+log --- a hill of mass 9 crossing the field
+cmd tremor spawn 845 200 300
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor mass 9
+cmd tremor hold on
+wait 200
+probe copies-shade-off
+cmd tremor goto 878 200 302
+bench huge_crossing_now_1 120
+cmd tremor goto 845 200 300
+wait 200
+probe copies-shade-on
+cmd tremor goto 878 200 302
+bench huge_crossing_mix_1 120
+cmd tremor goto 845 200 300
+wait 200
+probe copies-shade-off
+cmd tremor goto 878 200 302
+bench huge_crossing_now_2 120
+cmd tremor goto 845 200 300
+wait 200
+probe copies-shade-on
+cmd tremor goto 878 200 302
+bench huge_crossing_mix_2 120
+cmd tremor goto 845 200 300
+wait 200
+cmd tremor despawn all
+wait 40
+log --- an Awakening: its ground breathing, then its swallowing hill
+config awakening.buildupSeconds 25
+cmd tp @s 860.5 201.0 300.5 0 30
+cmd gamemode survival
+cmd effect give @s minecraft:resistance 600 4 true
+probe copies-shade-off
+cmd tremor spawn 860 200 318
+wait 20
+cmd tremor awaken
+wait 100
+view back
+bench zone_breathing_now_1 200
+wait 205
+bench swallow_hill_now_1 80
+cmd tremor hollow leave
+wait 60
+cmd tremor awaken stop
+cmd tremor despawn all
+view first
+cmd effect clear @s
+cmd gamemode spectator
+wait 40
+cmd tp @s 860.5 201.0 300.5 0 30
+cmd gamemode survival
+cmd effect give @s minecraft:resistance 600 4 true
+probe copies-shade-on
+cmd tremor spawn 860 200 318
+wait 20
+cmd tremor awaken
+wait 100
+view back
+bench zone_breathing_mix_1 200
+wait 205
+bench swallow_hill_mix_1 80
+cmd tremor hollow leave
+wait 60
+cmd tremor awaken stop
+cmd tremor despawn all
+view first
+cmd effect clear @s
+cmd gamemode spectator
+wait 40
+cmd tp @s 860.5 201.0 300.5 0 30
+cmd gamemode survival
+cmd effect give @s minecraft:resistance 600 4 true
+probe copies-shade-off
+cmd tremor spawn 860 200 318
+wait 20
+cmd tremor awaken
+wait 100
+view back
+bench zone_breathing_now_2 200
+wait 205
+bench swallow_hill_now_2 80
+cmd tremor hollow leave
+wait 60
+cmd tremor awaken stop
+cmd tremor despawn all
+view first
+cmd effect clear @s
+cmd gamemode spectator
+wait 40
+cmd tp @s 860.5 201.0 300.5 0 30
+cmd gamemode survival
+cmd effect give @s minecraft:resistance 600 4 true
+probe copies-shade-on
+cmd tremor spawn 860 200 318
+wait 20
+cmd tremor awaken
+wait 100
+view back
+bench zone_breathing_mix_2 200
+wait 205
+bench swallow_hill_mix_2 80
+cmd tremor hollow leave
+wait 60
+cmd tremor awaken stop
+cmd tremor despawn all
+view first
+cmd effect clear @s
+cmd gamemode spectator
+wait 40
+probe copies-shade-on
+quit

@@ -353,6 +353,9 @@ public final class ProbeTool {
             case "copies-rest-on", "copies-rest-off" -> { // every copy at its block's place, beside the real ground
                 return tremor.client.render.DeformationRenderer.copiesRest(what.endsWith("on"));
             }
+            case "copies-shade-on", "copies-shade-off" -> { // risen copies eased into their plain look, or as 2.5.1
+                return tremor.client.render.DeformationRenderer.copiesShade(what.endsWith("on"));
+            }
             case "copies-hide-on", "copies-hide-off" -> { // no copy drawn: the real ground alone (shots)
                 return tremor.client.render.DeformationRenderer.copiesHide(what.endsWith("on"));
             }
