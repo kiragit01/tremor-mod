@@ -347,6 +347,15 @@ public final class ProbeTool {
             case "bake-bench" -> { // what a copy costs to bake, over the copies drawn now (measuring)
                 return tremor.client.render.DeformationRenderer.benchBakes();
             }
+            case "copies-light-ground", "copies-light-even" -> { // lit as the ground is, or evenly as before (shots)
+                return tremor.client.render.DeformationRenderer.copiesLight(what.endsWith("ground"));
+            }
+            case "copies-rest-on", "copies-rest-off" -> { // every copy at its block's place, beside the real ground
+                return tremor.client.render.DeformationRenderer.copiesRest(what.endsWith("on"));
+            }
+            case "copies-hide-on", "copies-hide-off" -> { // no copy drawn: the real ground alone (shots)
+                return tremor.client.render.DeformationRenderer.copiesHide(what.endsWith("on"));
+            }
             case "skin-memo-on", "skin-memo-off" -> { // the skin check by state, or block by block as before (measuring)
                 tremor.world.LevelVoxelView.skinMemo = what.endsWith("on");
                 return "probe: skin " + (tremor.world.LevelVoxelView.skinMemo ? "by state" : "block by block");

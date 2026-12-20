@@ -1,0 +1,29 @@
+# Where the world (seed 1337) has a field and a forest's edge for the copies' light (copylight-sheets.txt): the plains
+# and the forest found nearest the start lie side by side near 512 63 512 (locate biome); looks down over them, and the
+# ground's height at a few places (the teleports to the surface say where).
+cmd tremor status on
+waitchunks
+cmd gamerule sendCommandFeedback true
+cmd gamerule doDaylightCycle false
+cmd time set noon
+cmd weather clear
+cmd gamemode spectator
+hud off
+cmd tp @s 512.5 170 512.5 0 90
+wait 80
+waitchunks
+screenshot s_down_512_512
+cmd tp @s 512.5 130 600.5 180 35
+wait 60
+waitchunks
+screenshot s_from_south
+cmd tp @s 512.5 130 420.5 0 35
+wait 60
+waitchunks
+screenshot s_from_north
+cmd execute positioned 512.5 0 544.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~
+cmd execute positioned 512.5 0 512.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~
+cmd execute positioned 512.5 0 480.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~
+cmd execute positioned 530.5 0 512.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~
+cmd execute positioned 494.5 0 512.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~
+quit

@@ -1,0 +1,322 @@
+# The copies' light before and after (briefs/copylight.md), each scene shot four times in one frame held still: the
+# hill raised, lit as before (one light, evenly: probe copies-light-even) and as the ground (copies-light-ground); then
+# every copy at its block's place beside the real ground (copies-rest-on), the same two ways: there the two should
+# not be told apart. A tinted shot of the copies at rest says where they are (for reading the frames, not to send).
+#   f_  a field by day (the plains of seed 1337 near 540 62 545, natural steps)
+#   e_  a forest's edge by day (the forest west of the plains, near 497 62 512)
+#   z_  the same edge, an Awakening's ground breathing round the player (the zones)
+#   t_  a stone tunnel two wide and three high, closed, dark, seen with night vision (the owner's film, 2026-12-20)
+#   c_  a cave lit by torches at night
+#   h_  the hollow (three hearts, seed 11)
+#   w_  the wasteland's wave (seed 7), from in front of it
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=copylight-sheets.txt -Ptremor_autotest_timeout=1500
+# (with -Ptremor_shaders=true the field and the tunnel only: copylight-pack.txt)
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+config marks.enabled false
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+render 12
+hud off
+
+log --- f. a field by day
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 540.5 90 553.5
+wait 60
+waitchunks
+cmd kill @e[type=!player]
+cmd execute positioned 540.5 0 545.5 positioned over motion_blocking_no_leaves run tremor spawn ~ ~-1 ~
+cmd tremor ai off
+cmd tremor stage alert
+cmd tremor hold on
+cmd execute positioned 540.5 0 553.5 positioned over motion_blocking_no_leaves run tp @s ~ ~2.5 ~
+wait 100
+lookat tremor
+wait 5
+still on
+wait 5
+probe copies-light-even
+wait 5
+screenshot f_up_before
+probe copies-light-ground
+wait 5
+screenshot f_up_after
+probe copies-rest-on
+probe copies-light-even
+wait 5
+screenshot f_rest_before
+probe copies-light-ground
+wait 5
+screenshot f_rest_after
+tint on
+wait 5
+screenshot f_rest_where
+tint off
+probe copies-rest-off
+still off
+cmd tremor despawn all
+wait 20
+
+log --- e. a forest's edge by day
+cmd execute positioned 497.5 0 512.5 positioned over motion_blocking_no_leaves run tremor spawn ~ ~-1 ~
+cmd tremor ai off
+cmd tremor stage alert
+cmd tremor hold on
+cmd execute positioned 506.5 0 515.5 positioned over motion_blocking_no_leaves run tp @s ~ ~2.5 ~
+wait 100
+lookat tremor
+wait 5
+still on
+wait 5
+probe copies-light-even
+wait 5
+screenshot e_up_before
+probe copies-light-ground
+wait 5
+screenshot e_up_after
+probe copies-rest-on
+probe copies-light-even
+wait 5
+screenshot e_rest_before
+probe copies-light-ground
+wait 5
+screenshot e_rest_after
+tint on
+wait 5
+screenshot e_rest_where
+tint off
+probe copies-rest-off
+still off
+cmd tremor despawn all
+wait 20
+
+log --- z. an Awakening's ground breathing at the forest's edge
+config awakening.buildupSeconds 40
+cmd execute positioned 500.5 0 512.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ 90 25
+cmd gamemode survival
+cmd effect give @s minecraft:resistance 600 4 true
+cmd execute positioned 492.5 0 512.5 positioned over motion_blocking_no_leaves run tremor spawn ~ ~-1 ~
+wait 20
+cmd tremor awaken
+wait 140
+view back
+wait 20
+still on
+wait 5
+probe copies-light-even
+wait 5
+screenshot z_up_before
+probe copies-light-ground
+wait 5
+screenshot z_up_after
+probe copies-rest-on
+probe copies-light-even
+wait 5
+screenshot z_rest_before
+probe copies-light-ground
+wait 5
+screenshot z_rest_after
+tint on
+wait 5
+screenshot z_rest_where
+tint off
+probe copies-rest-off
+still off
+view first
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd effect clear @s
+cmd gamemode spectator
+wait 40
+
+log --- t. a stone tunnel two wide and three high, dark, night vision
+cmd tp @s 1015.0 80 1030.5 0 5
+wait 40
+waitchunks
+cmd fill 990 60 990 1090 69 1090 minecraft:stone
+cmd fill 990 70 990 1090 70 1090 minecraft:grass_block
+cmd fill 990 71 990 1090 120 1090 minecraft:air
+cmd fill 1006 70 1020 1023 77 1070 minecraft:stone
+cmd fill 1014 71 1022 1015 73 1068 minecraft:air
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tp @s 1015.0 71.2 1036.5 0 8
+wait 20
+cmd tremor spawn 1014 70 1046
+cmd tremor ai off
+cmd tremor stage alert
+cmd tremor hold on
+wait 100
+still on
+wait 5
+probe copies-light-even
+wait 5
+screenshot t_up_before
+probe copies-light-ground
+wait 5
+screenshot t_up_after
+probe copies-rest-on
+probe copies-light-even
+wait 5
+screenshot t_rest_before
+probe copies-light-ground
+wait 5
+screenshot t_rest_after
+tint on
+wait 5
+screenshot t_rest_where
+tint off
+probe copies-rest-off
+still off
+cmd tremor despawn all
+cmd effect clear @s
+wait 20
+
+log --- c. a cave lit by torches at night
+cmd time set midnight
+cmd tp @s 1120.5 90 1120.5
+wait 40
+waitchunks
+cmd fill 1098 30 1098 1142 62 1142 minecraft:stone
+cmd fill 1104 38 1106 1136 45 1134 minecraft:air
+cmd fill 1108 46 1110 1130 48 1128 minecraft:air
+cmd fill 1112 49 1114 1124 50 1124 minecraft:air
+cmd fill 1101 39 1114 1103 43 1126 minecraft:air
+cmd fill 1137 38 1110 1139 41 1120 minecraft:air
+cmd fill 1104 37 1106 1112 37 1114 minecraft:gravel
+cmd fill 1124 37 1126 1134 37 1134 minecraft:andesite
+cmd fill 1103 40 1128 1103 44 1134 minecraft:andesite
+cmd fill 1137 42 1106 1137 45 1112 minecraft:diorite
+cmd fill 1114 46 1105 1124 46 1109 minecraft:granite
+cmd fill 1114 38 1127 1116 40 1129 minecraft:stone
+cmd fill 1129 38 1121 1130 39 1123 minecraft:stone
+cmd setblock 1105 38 1120 minecraft:torch
+cmd setblock 1121 38 1107 minecraft:torch
+cmd setblock 1135 38 1128 minecraft:torch
+cmd setblock 1114 38 1116 minecraft:torch
+cmd setblock 1128 38 1127 minecraft:torch
+cmd tp @s 1108.5 38.2 1110.5 -45 10
+wait 40
+cmd tremor spawn 1121 37 1121
+cmd tremor ai off
+cmd tremor stage alert
+cmd tremor hold on
+wait 100
+lookat tremor
+wait 5
+still on
+wait 5
+probe copies-light-even
+wait 5
+screenshot c_up_before
+probe copies-light-ground
+wait 5
+screenshot c_up_after
+probe copies-rest-on
+probe copies-light-even
+wait 5
+screenshot c_rest_before
+probe copies-light-ground
+wait 5
+screenshot c_rest_after
+tint on
+wait 5
+screenshot c_rest_where
+tint off
+probe copies-rest-off
+still off
+cmd tremor despawn all
+cmd time set noon
+wait 20
+
+log --- h. the hollow
+cmd gamemode creative
+cmd execute positioned 40.5 0 40.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ 0 0
+wait 40
+waitchunks
+cmd gamemode survival
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd clear @s
+cmd tremor belly clear
+cmd tremor hollow enter hearts 3 seed 11
+wait 140
+waitchunks
+wait 40
+look 90 15
+wait 20
+still on
+wait 5
+probe copies-light-even
+wait 5
+screenshot h_up_before
+probe copies-light-ground
+wait 5
+screenshot h_up_after
+probe copies-rest-on
+probe copies-light-even
+wait 5
+screenshot h_rest_before
+probe copies-light-ground
+wait 5
+screenshot h_rest_after
+tint on
+wait 5
+screenshot h_rest_where
+tint off
+probe copies-rest-off
+still off
+cmd tremor hollow leave
+wait 80
+cmd effect clear @s
+
+log --- w. the wasteland's wave from in front of it (seed 7)
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+waitchunks
+cmd gamemode survival
+cmd tremor wasteland enter 7
+wait 80
+waitchunks
+cmd gamemode spectator
+cmd tp @s 0.5 66 -40.5 0 2
+waitfor 600 wasteland: WAVE
+wait 60
+still on
+wait 5
+probe copies-light-even
+wait 5
+screenshot w_up_before
+probe copies-light-ground
+wait 5
+screenshot w_up_after
+probe copies-rest-on
+probe copies-light-even
+wait 5
+screenshot w_rest_before
+probe copies-light-ground
+wait 5
+screenshot w_rest_after
+tint on
+wait 5
+screenshot w_rest_where
+tint off
+probe copies-rest-off
+still off
+cmd gamemode survival
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+wait 40
+quit
