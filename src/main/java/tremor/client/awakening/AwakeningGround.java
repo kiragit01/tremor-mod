@@ -155,12 +155,8 @@ public final class AwakeningGround {
         if (state.runOver()) {
             // A run-over (awakening.onCatch): no zone, nothing breathes; only the hill, which rises out of the tremor's
             // own, scanned round where it rises as a victor's is.
-            // A killing one gulps: clenched, it is narrower and taller (AwakeningShape.gulp).
-            double clench = state.gulp() == 0 ? 0 : AwakeningShape.gulp(gameTime - state.gulp(),
-                    tremor.awakening.AwakeningRules.GULP_SECOND_TICKS);
-            return new AwakeningField(AwakeningShape.gulped(PARAMS, clench), state.focus(), 0, 0, 0, state.focus(),
-                    hill * release * AwakeningShape.gulpTall(clench), 0, List.of(), AwakeningGround::swell,
-                    others(state.id(), gameTime));
+            return new AwakeningField(PARAMS, state.focus(), 0, 0, 0, state.focus(), hill * release, 0, List.of(),
+                    AwakeningGround::swell, others(state.id(), gameTime));
         }
         List<AwakeningField.Ring> rings = new ArrayList<>(ripples.size());
         for (ClientAwakening.StepRipple ripple : ripples) {

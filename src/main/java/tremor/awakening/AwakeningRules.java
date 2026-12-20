@@ -72,15 +72,9 @@ public final class AwakeningRules {
     /** A tremor farther than this (blocks, horizontally) does not come running: a command's, taken where it is. */
     static final double RUN_OVER_REACH = 24;
     /** {@link OnCatch#KILL}: the swallowed player's screen goes black over this long (ticks)... */
-    static final int KILL_FADE_TICKS = 6;
-    /**
-     * {@link OnCatch#KILL}, the gulp (the owner, 2026-12-20, of the hill clenching twice over the player like a throat
-     * swallowing: «по поводу глотка ну хз, можно попробовать окей»): the second clench begins this long (ticks) after
-     * the first ({@link tremor.core.shape.AwakeningShape#gulp}), and the screen goes black with it.
-     */
-    public static final int GULP_SECOND_TICKS = 16;
+    static final int KILL_FADE_TICKS = 10;
     /** ...they die this long after it was told to (its fade, and a client a little behind)... */
-    static final int KILL_BLACK_TICKS = KILL_FADE_TICKS + 4;
+    static final int KILL_BLACK_TICKS = KILL_FADE_TICKS + 6;
     /** ...and the hill stands over them this long more: the body tips over and is gone inside it, unseen. */
     static final int KILL_STAND_TICKS = 24;
 
@@ -96,11 +90,6 @@ public final class AwakeningRules {
     /** {@link OnCatch#KILL}: whether the player dies now, {@code ticks} after their screen was told to go black. */
     static boolean killNow(long ticks) {
         return ticks >= KILL_BLACK_TICKS;
-    }
-
-    /** {@link OnCatch#KILL}: whether the hill clenches a second time, and the screen goes black, {@code ticks} after the first. */
-    static boolean gulpsAgain(long ticks) {
-        return ticks >= GULP_SECOND_TICKS;
     }
 
     /** {@link OnCatch#KILL}: whether the hill may settle, {@code ticks} after the player died in it. */
