@@ -36,7 +36,7 @@ public final class WaveFar {
      * with the wave in full view (the copies draw the same wave at 32 chunks for some 7.5 ms).
      */
     static final int SAMPLE = 2;
-    private static final int SAMPLES = (TILE + 4) / SAMPLE + 1;
+    static final int SAMPLES = (TILE + 4) / SAMPLE + 1;
     /** The plain at each column met (its relief in eighths, and 256 if pale): fixed, so worked out once. */
     private static final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap PLAIN = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
     private static VertexList pink, pale;
@@ -45,6 +45,21 @@ public final class WaveFar {
     private static final FrustumIntersection view = new FrustumIntersection();
 
     private WaveFar() {
+    }
+
+    /**
+     * Lets go of the level its blocks were baked for and of the plain met, as the copies' renderer lets go of its own
+     * ({@link DeformationRenderer#reset}, {@link DeformationRenderer#invalidate}): a level left or a logout (the
+     * wasteland's whole client level was kept until the wave was next drawn from afar), and a change of resource packs
+     * or of the faces' shading (a shader pack on or off), after which its blocks are baked anew as the copies are.
+     */
+    static void reset() {
+        bakedFor = null;
+        pink = pale = null;
+        PLAIN.clear();
+        PLAIN.trim();
+        Lattice.at = new double[0];
+        Lattice.wave = null;
     }
 
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
@@ -70,7 +85,12 @@ public final class WaveFar {
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         VertexConsumer out = buffers.getBuffer(RenderType.solid());
         int x0 = (int) Math.floor((me.x - to) / TILE) * TILE, z0 = (int) Math.floor((me.z - to) / TILE) * TILE;
+        Lattice.ready((x, z) -> far.at(x, WastelandScene.TOP, z), x0, z0,
+                Math.max((int) Math.ceil((me.x + to - x0) / TILE), (int) Math.ceil((me.z + to - z0) / TILE)));
+        // Whether the wave is drawn in its chaos look: the same for every column this frame.
+        boolean chaos = DeformationRenderer.chaosBlock(0, 0, 0, 1) != null;
         double[] top = new double[(TILE + 2) * (TILE + 2)], sampled = new double[SAMPLES * SAMPLES];
+        int[] plains = new int[top.length];
         for (int tx = x0; tx < me.x + to; tx += TILE) {
             for (int tz = z0; tz < me.z + to; tz += TILE) {
                 // The tile's nearest and farthest from the player: wholly within the copies' reach or past the wave's.
@@ -83,22 +103,20 @@ public final class WaveFar {
                         (float) (tx + TILE - cam.x), (float) (high - cam.y), (float) (tz + TILE - cam.z))) {
                     continue;
                 }
-                tile(out, far, tx, tz, top, sampled, me, cam, from, to);
+                tile(out, far, tx, tz, top, plains, sampled, me, cam, from, to, chaos);
             }
         }
         buffers.endBatch(RenderType.solid());
     }
 
-    /** The columns of one tile: where each one's top stands, with a ring of neighbours round it, then their faces. */
-    private static void tile(VertexConsumer out, FrontField far, int tx, int tz, double[] top, double[] sampled, Vec3 me,
-                             Vec3 cam, double from, double to) {
-        // The wave every SAMPLE blocks from two blocks before the tile to two past it.
+    /**
+     * The columns of one tile: where each one's top stands, with a ring of neighbours round it, and the plain under it
+     * ({@code plains}), then their faces.
+     */
+    private static void tile(VertexConsumer out, FrontField far, int tx, int tz, double[] top, int[] plains,
+                             double[] sampled, Vec3 me, Vec3 cam, double from, double to, boolean chaos) {
+        Lattice.sample(tx, tz, sampled);
         int sx = tx - 2, sz = tz - 2;
-        for (int a = 0; a < SAMPLES; a++) {
-            for (int b = 0; b < SAMPLES; b++) {
-                sampled[a * SAMPLES + b] = far.at(sx + a * SAMPLE, WastelandScene.TOP, sz + b * SAMPLE);
-            }
-        }
         int side = TILE + 2;
         for (int i = 0; i < side; i++) {
             for (int k = 0; k < side; k++) {
@@ -108,9 +126,17 @@ public final class WaveFar {
                 double u = fa - a, v = fb - b;
                 double h = (sampled[a * SAMPLES + b] * (1 - v) + sampled[a * SAMPLES + b + 1] * v) * (1 - u)
                         + (sampled[(a + 1) * SAMPLES + b] * (1 - v) + sampled[(a + 1) * SAMPLES + b + 1] * v) * u;
-                top[i * side + k] = h < LEAST ? Double.NaN : ground(x, z) + h;
+                if (h < LEAST) {
+                    top[i * side + k] = Double.NaN;
+                } else {
+                    int p = plain(x, z);
+                    plains[i * side + k] = p;
+                    top[i * side + k] = ground(p) + h;
+                }
             }
         }
+        // A sleeping hill changes the chaos look's pace only where it may stand (FrontField#churn): 1 elsewhere.
+        boolean hills = chaos && far.hills() != null && far.hills().mayRaise(tx, tz, tx + TILE, tz + TILE);
         for (int i = 1; i <= TILE; i++) {
             for (int k = 1; k <= TILE; k++) {
                 double t = top[i * side + k];
@@ -119,8 +145,55 @@ public final class WaveFar {
                 if (Double.isNaN(t) || d2 < from * from || d2 >= to * to) {
                     continue;
                 }
-                column(out, far, x, z, t, ground(x, z), top[(i - 1) * side + k], top[(i + 1) * side + k],
-                        top[i * side + k - 1], top[i * side + k + 1], cam);
+                column(out, far, x, z, t, plains[i * side + k], top[(i - 1) * side + k], top[(i + 1) * side + k],
+                        top[i * side + k - 1], top[i * side + k + 1], cam, chaos, hills);
+            }
+        }
+    }
+
+    /**
+     * The wave this frame on the lattice of every {@link #SAMPLE} blocks, shared by the tiles: a tile's samples reach two
+     * blocks into its neighbours', and nearly half of them were worked out again for each.
+     */
+    static final class Lattice {
+        /** From ({@link #x}, {@link #z}) in rows of {@link #side}, NaN until worked out this frame. */
+        static double[] at = new double[0];
+        private static int x, z, side;
+        /** The wave's height at a column this frame. */
+        static java.util.function.DoubleBinaryOperator wave;
+
+        private Lattice() {
+        }
+
+        /** Readies it for the {@code wave} and {@code tiles} tiles either way from {@code (x0, z0)}, nothing worked out. */
+        static void ready(java.util.function.DoubleBinaryOperator wave, int x0, int z0, int tiles) {
+            Lattice.wave = wave;
+            // From two blocks before the first tile to two past the last.
+            x = x0 - 2;
+            z = z0 - 2;
+            side = (tiles - 1) * (TILE / SAMPLE) + SAMPLES;
+            int cells = side * side;
+            if (at.length < cells) {
+                at = new double[cells];
+            }
+            java.util.Arrays.fill(at, 0, cells, Double.NaN);
+        }
+
+        /**
+         * The wave every {@link #SAMPLE} blocks from two blocks before the tile at {@code (tx, tz)} to two past it, into
+         * {@code sampled}: each point worked out the first time a tile asks for it this frame.
+         */
+        static void sample(int tx, int tz, double[] sampled) {
+            int sx = tx - 2, sz = tz - 2, la = (sx - x) / SAMPLE, lb = (sz - z) / SAMPLE;
+            for (int a = 0; a < SAMPLES; a++) {
+                for (int b = 0; b < SAMPLES; b++) {
+                    int i = (la + a) * side + lb + b;
+                    double h = at[i];
+                    if (Double.isNaN(h)) {
+                        h = at[i] = wave.applyAsDouble(sx + a * SAMPLE, sz + b * SAMPLE);
+                    }
+                    sampled[a * SAMPLES + b] = h;
+                }
             }
         }
     }
@@ -136,9 +209,9 @@ public final class WaveFar {
         return p;
     }
 
-    /** Where the plain's ground stands at a column (its relief over the flat top). */
-    private static double ground(int x, int z) {
-        return WastelandScene.TOP + 1 + (plain(x, z) & 255) / 8.0;
+    /** Where the plain's ground stands at a column whose plain is {@code p} ({@link #plain}): its relief over the top. */
+    private static double ground(int p) {
+        return WastelandScene.TOP + 1 + (p & 255) / 8.0;
     }
 
     /**
@@ -146,11 +219,10 @@ public final class WaveFar {
      * side, or the plain), each showing its top if it is the topmost and the camera is above it, and each side toward
      * the camera where the neighbour that way stands lower than the block's top.
      */
-    private static void column(VertexConsumer out, FrontField far, int x, int z, double t, double base, double west,
-                               double east, double north, double south, Vec3 cam) {
-        VertexList ground = (plain(x, z) & 256) != 0 ? pale : pink;
-        boolean chaos = DeformationRenderer.chaosBlock(x, z, 0, 1) != null;
-        double churn = chaos ? far.churn(x + 0.5, z + 0.5) : 1;
+    private static void column(VertexConsumer out, FrontField far, int x, int z, double t, int plain, double west,
+                               double east, double north, double south, Vec3 cam, boolean chaos, boolean hills) {
+        VertexList ground = (plain & 256) != 0 ? pale : pink;
+        double base = ground(plain), churn = hills ? far.churn(x + 0.5, z + 0.5) : 1;
         // Below the lowest neighbour the camera can see past, every side is covered.
         double shows = Double.POSITIVE_INFINITY;
         shows = Math.min(shows, cam.z < z ? low(north, base) : shows);
