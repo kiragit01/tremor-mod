@@ -1355,13 +1355,18 @@ public final class BellyEnding {
         tremor.sound.TrialCues.rises(level, x, top, z);
     }
 
-    /** The top of the ground at column (x, z) near y (a full block with room over it), or NaN. */
+    /**
+     * The top of the ground at column (x, z) near y (a full block with room over it), or NaN; what lies on that block
+     * lower than a block (a dirt path, a slab, a layer of snow) is stood on, not in: a dog came up into a path and
+     * stuck there.
+     */
     private static double ground(ServerLevel level, int x, int y, int z) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int at = y + 2; at >= y - 3; at--) {
             if (level.getBlockState(pos.set(x, at, z)).isCollisionShapeFullBlock(level, pos)) {
-                return level.getBlockState(pos.set(x, at + 1, z)).isCollisionShapeFullBlock(level, pos) ? Double.NaN
-                        : at + 1;
+                var over = level.getBlockState(pos.set(x, at + 1, z)).getCollisionShape(level, pos);
+                double on = over.isEmpty() ? 0 : over.max(net.minecraft.core.Direction.Axis.Y);
+                return on < 1 ? at + 1 + on : Double.NaN;
             }
         }
         return Double.NaN;
