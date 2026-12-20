@@ -7,9 +7,9 @@
 cmd tremor status on
 render 10
 cmd gamerule sendCommandFeedback false
+cmd gamemode creative
 cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
 waitchunks
-cmd gamemode creative
 cmd effect clear @s
 cmd tremor depth autopilot off
 hud off
@@ -19,8 +19,7 @@ waitfor 200 depth: VOID
 waitchunks 2400
 look 160 0
 cmd tremor depth at 76
-waitfor 100 depth: ROUTE
-wait 200
+wait 240
 lookat depth
 wait 60
 screenshot depth_seen
