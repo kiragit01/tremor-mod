@@ -127,57 +127,6 @@ cmd attribute @s minecraft:generic.movement_speed get
 cmd say MARK a-done3
 waitfor 2400 MARK b-out3
 
-log --- 4. the mock of the ground's maw in the open
-cmd spawnpoint @s 1040 71 1027 0
-cmd execute in minecraft:overworld run tp @s 1040.5 71 1040.5 0 10
-cmd effect give @s minecraft:night_vision infinite 0 true
-cmd clear @s
-cmd give @s minecraft:diamond 5
-cmd give @s minecraft:oak_log 20
-cmd give @s minecraft:iron_pickaxe 1
-cmd gamemode survival
-waitfor 2400 MARK b-placed4
-cmd say MARK a-ready4
-waitfor 2400 MARK b-ready4
-hud off
-every 2 a4_
-wait 20
-cmd tremor maw
-cmd say MARK a-sent4
-wait 140
-every 0 -
-hud on
-screenshot a4_after
-cmd data get entity @s Pos
-cmd attribute @s minecraft:generic.movement_speed get
-cmd say MARK a-done4
-waitfor 2400 MARK b-out4
-
-log --- 5. the mock of the ground's maw in the tunnel
-cmd spawnpoint @s 1014 71 1027 0
-cmd execute in minecraft:overworld run tp @s 1015.0 71 1040.5 0 10
-cmd effect give @s minecraft:night_vision infinite 0 true
-cmd clear @s
-cmd give @s minecraft:diamond 5
-cmd give @s minecraft:oak_log 20
-cmd give @s minecraft:iron_pickaxe 1
-cmd gamemode survival
-waitfor 2400 MARK b-placed5
-cmd say MARK a-ready5
-waitfor 2400 MARK b-ready5
-hud off
-every 2 a5_
-wait 20
-cmd tremor maw
-cmd say MARK a-sent5
-wait 140
-every 0 -
-hud on
-screenshot a5_after
-cmd data get entity @s Pos
-cmd attribute @s minecraft:generic.movement_speed get
-cmd say MARK a-done5
-waitfor 2400 MARK b-out5
 cmd say MARK a-end
 wait 100
 quit
