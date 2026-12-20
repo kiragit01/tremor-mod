@@ -264,7 +264,7 @@ public final class LairBlots {
     public static boolean hidden;
     private static ByteBufferBuilder building;
     private static TextureAtlasSprite builtWith;
-    /** Whether the cells were built for a shader pack: their strengths in their colours ({@link LairType#into}). */
+    /** Whether the cells were built for a shader pack: the wet tones' strengths as places on the row of greys. */
     private static boolean builtPack;
     private static long logNanos, logMost, logQuads, logFrames;
 
@@ -593,14 +593,14 @@ public final class LairBlots {
                 lair.set(view).translate((float) (at.x - cam.x), (float) (at.y - cam.y), (float) (at.z - cam.z));
                 cell.gpu.bind();
                 if (black != null && !black.isEmpty()) {
-                    showing(state, pass == 0 ? 1 : cell.black);
+                    showing(state, pass == 0 ? 1 : cell.black, true);
                     shader.setDefaultUniforms(VertexFormat.Mode.QUADS, lair, RenderSystem.getProjectionMatrix(),
                             Minecraft.getInstance().getWindow());
                     shader.apply();
                     quads += runs(black, type);
                 }
                 if (wet != null && !wet.isEmpty()) {
-                    showing(state, cell.wet);
+                    showing(state, cell.wet, false);
                     shader.setDefaultUniforms(VertexFormat.Mode.QUADS, lair, RenderSystem.getProjectionMatrix(),
                             Minecraft.getInstance().getWindow());
                     shader.apply();
@@ -624,10 +624,14 @@ public final class LairBlots {
         return quads;
     }
 
-    /** How much of what is drawn as {@code state} shows: in the alpha, or in the row of greys {@link LairType#DARKENING_PACK} takes. */
-    private static void showing(RenderType state, float shown) {
+    /**
+     * How much of what is drawn as {@code state} shows: in the alpha, or in the greys {@link LairType#DARKENING_PACK}
+     * takes: the row, where the wet tones' strengths have their places; for the {@code black}, which keeps the oil's
+     * place on the block atlas, one grey all over.
+     */
+    private static void showing(RenderType state, float shown, boolean black) {
         if (state == LairType.DARKENING_PACK) {
-            RenderSystem.setShaderTexture(0, LairType.ramp(shown));
+            RenderSystem.setShaderTexture(0, black ? LairType.flat(shown) : LairType.ramp(shown));
         } else {
             RenderSystem.setShaderColor(1, 1, 1, shown);
         }
@@ -1048,8 +1052,11 @@ public final class LairBlots {
             building = new ByteBufferBuilder(1 << 18);
         }
         BufferBuilder buffer = new BufferBuilder(building, VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
-        // Under a pack the strengths go in the colours, the black's too: its runs fading in are drawn as darkening.
-        VertexConsumer into = builtPack ? new LairType.Shade(buffer) : buffer;
+        // Under a pack the wet tones' strengths pick their places on the row of greys; the black keeps its place on the
+        // atlas, for where its cell is seen whole it is drawn solid, the atlas bound: at the row's place it took an
+        // empty texel of the atlas, which Complementary drops, and the black was gone but for its wet edges (the owner,
+        // 2026-12-20: «весь мазут черный в логове стал прозрачным»).
+        VertexConsumer wet = builtPack ? new LairType.Shade(buffer) : buffer;
         List<Face> faces = nearest.faces;
         int n = faces.size(), quads = 0;
         for (Face face : faces) {
@@ -1061,7 +1068,7 @@ public final class LairBlots {
                 nearest.starts[t][i] = quads;
                 int at = 4 * (t == 0 ? 0 : t == 1 ? face.count[0] : face.count[0] + face.count[1]);
                 for (int r = 0; face.shown && r < face.count[t]; r++, at += 4) {
-                    quad(into, face, face.x, face.y, face.z, at, LIFT, STRENGTH[t], t == 0, oil, null);
+                    quad(t == 0 ? buffer : wet, face, face.x, face.y, face.z, at, LIFT, STRENGTH[t], t == 0, oil, null);
                     quads++;
                 }
             }

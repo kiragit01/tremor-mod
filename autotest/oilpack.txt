@@ -1,0 +1,135 @@
+# A world lair's black oil under a shader pack (the owner, 2026-12-20, Complementary: «весь мазут черный в логове стал
+# прозрачным ... видны только края мазута, и если ломаешь блок то оно как-то криво обновляется»). The lair of
+# oilblots-look.txt (seed 21, mouth 545 101 610, on its test bed): its chambers and ways from inside, the black at its
+# reach, its mouth from above, a block of its oiled floor broken (k_) and one of its wall (w_); then a home lair's pool
+# and its wet ring on grass (as pack-oil-ring.txt). Run once per pack (iris.properties) and once with none.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_shaders=true -Ptremor_autotest_script=oilpack.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+cmd effect give @s minecraft:night_vision infinite 0 true
+hud off
+log --- the lair from inside, night vision
+cmd tremor worldlair go
+wait 100
+screenshot a_heart
+cmd tremor worldlair go cave 4
+wait 40
+screenshot a_cave4
+cmd tremor worldlair go cave 3
+wait 40
+screenshot a_cave3
+cmd tremor worldlair go way 40 in
+wait 40
+screenshot a_way40
+cmd tremor worldlair go way 100 in
+wait 40
+screenshot a_way100
+cmd tremor worldlair go way 150 in
+wait 40
+screenshot a_way150
+cmd tremor worldlair go sleeper
+wait 40
+screenshot a_sleeper
+cmd effect clear @s
+cmd tremor worldlair go
+wait 60
+screenshot a_heart_dark
+cmd effect give @s minecraft:night_vision infinite 0 true
+log --- the black at its reach, 40 to 48 blocks off, fading (spectator in the rock: the caves' far walls through it)
+cmd tp @s 613.5 62.5 569.5 facing 613.5 59 613.5
+wait 40
+screenshot f_reach
+log --- its mouth from above
+cmd tp @s 545.5 109 618.5 facing 545.5 100 610.5
+wait 60
+screenshot m_mouth
+cmd tp @s 553.5 105 610.5 facing 545.5 99 610.5
+wait 40
+screenshot m_mouth_low
+log --- k: a block of its oiled floor broken, then the one under it; w: a block of its wall
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd item replace entity @s weapon.mainhand with minecraft:netherite_pickaxe[minecraft:enchantments={levels:{"minecraft:efficiency":5}}]
+cmd tremor worldlair go way 50 in
+wait 60
+cmd tp @s ~ ~ ~ ~ 60
+wait 20
+screenshot k_before
+hold attack 8
+wait 30
+screenshot k_after1
+hold attack 8
+wait 30
+screenshot k_after2
+wait 60
+screenshot k_after2_later
+cmd tp @s ~ ~ ~ ~90 0
+wait 20
+screenshot w_before
+hold attack 8
+wait 30
+cmd tp @s ~ ~ ~ ~ 15
+wait 10
+screenshot w_after
+log --- a home lair's pool and its wet ring on grass, at noon (pack-oil-ring.txt)
+cmd gamemode spectator
+cmd gamerule sendCommandFeedback true
+cmd execute in minecraft:overworld run tp @s 700.5 110 700.5
+wait 40
+waitchunks
+cmd fill 680 90 680 720 99 720 minecraft:stone
+cmd fill 680 100 680 720 100 720 minecraft:grass_block
+cmd fill 680 101 680 720 115 720 minecraft:air
+cmd gamemode creative
+cmd tp @s 700.5 101 700.5 0 0
+wait 10
+cmd tremor lair make 11
+wait 40
+cmd tremor lair grow
+wait 40
+cmd tremor lair grow
+wait 100
+cmd gamerule sendCommandFeedback false
+cmd gamemode spectator
+cmd tp @s 708.5 106 708.5 facing 700.5 100 700.5
+wait 60
+screenshot r_near
+cmd tp @s 712.5 109 700.5 facing 700.5 100 700.5
+wait 40
+screenshot r_side
+quit
