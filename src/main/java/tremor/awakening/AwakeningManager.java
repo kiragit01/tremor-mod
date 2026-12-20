@@ -83,6 +83,11 @@ import java.util.function.Predicate;
  *   ({@link #onPlayerLoggedIn}). A rooted target (and the vehicle it is kept on) takes no fall damage
  *   ({@link #onLivingFall}).</li>
  * </ul>
+ * What a catch does is a setting ({@code awakening.onCatch}, {@link AwakeningRules.OnCatch}): with SWALLOW or KILL a
+ * natural catch, a frenzy's and a command's are run-overs ({@link Awakening#runOver(boolean)}: no zone, no build-up,
+ * the tremor taken only once it is over the held player), and with KILL every swallow, an ambush's and a carry's too,
+ * ends in the player's death in the ground ({@code Awakening#kill}) rather than in the hollow or the trial.
+ * <p>
  * Not while the game is frozen ({@code /tick freeze}): the phases are timed in game time, which stands still then.
  */
 public final class AwakeningManager {

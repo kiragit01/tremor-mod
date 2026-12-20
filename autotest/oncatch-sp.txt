@@ -1,0 +1,549 @@
+# awakening.onCatch (proto/oncatch, the owner, 2026-12-20: a setting that swallows at once, and one that kills, when a
+# tremor catches a player, its own hill running over them). One player, from the caught player's eyes; every route with
+# SWALLOW and with KILL, and a lone catch with AWAKENING (as ever). Frames <route>_<s|k>_####; the server's lines tell
+# each step ("Catch #", "is over", "screen goes black", "ended (killed)").
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=oncatch-sp.txt -Ptremor_autotest_timeout=1500
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd gamemode creative
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tp @s 1040.5 90 1040.5 0 30
+wait 60
+waitchunks
+cmd fill 990 60 990 1090 69 1090 minecraft:stone
+cmd fill 990 70 990 1090 70 1090 minecraft:grass_block
+cmd fill 990 71 990 1090 120 1090 minecraft:air
+cmd kill @e[type=!player]
+cmd spawnpoint @s 1040 71 1026 0
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.craterRadius 0
+config trial.realDeath false
+cmd clear @s
+cmd give @s minecraft:diamond 5
+cmd give @s minecraft:oak_log 20
+cmd give @s minecraft:iron_pickaxe 1
+log --- 0. AWAKENING: a lone catch as ever
+config awakening.onCatch AWAKENING
+config awakening.buildupSeconds 3
+cmd tremor awaken stop @a
+cmd tremor wasteland leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 1040.5 71 1040.5 0 10
+cmd gamemode creative
+cmd effect clear @s
+cmd tremor despawn all
+cmd kill @e[type=minecraft:item]
+wait 30
+cmd give @s minecraft:diamond 5
+cmd tp @s 1040.5 71 1040.5 0 10
+cmd gamemode survival
+wait 10
+cmd tremor spawn 1040 70 1056
+wait 20
+cmd tremor ai off
+cmd tremor stage awakening
+cmd tremor hold on
+wait 20
+hud off
+every 4 aw_
+cmd tremor goto 1040 70 1040
+wait 300
+every 0 -
+hud on
+cmd tremor info
+cmd execute in minecraft:overworld run tremor info
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd attribute @s minecraft:generic.movement_speed get
+screenshot aw_after
+cmd execute in minecraft:overworld run data get entity @e[type=minecraft:item,limit=1,sort=nearest,x=1040,y=71,z=1040,distance=..6] Pos
+log --- SWALLOW
+config awakening.onCatch SWALLOW
+log --- SWALLOW: a lone catch
+cmd tremor awaken stop @a
+cmd tremor wasteland leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 1040.5 71 1040.5 0 10
+cmd gamemode creative
+cmd effect clear @s
+cmd tremor despawn all
+cmd kill @e[type=minecraft:item]
+wait 30
+cmd give @s minecraft:diamond 5
+cmd tp @s 1040.5 71 1040.5 0 10
+cmd gamemode survival
+wait 10
+cmd tremor spawn 1040 70 1056
+wait 20
+cmd tremor ai off
+cmd tremor stage awakening
+cmd tremor hold on
+wait 20
+hud off
+every 2 lone_s_
+cmd tremor goto 1040 70 1040
+wait 260
+every 0 -
+hud on
+cmd tremor info
+cmd execute in minecraft:overworld run tremor info
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd attribute @s minecraft:generic.movement_speed get
+screenshot lone_s_after
+cmd execute in minecraft:overworld run data get entity @e[type=minecraft:item,limit=1,sort=nearest,x=1040,y=71,z=1040,distance=..6] Pos
+log --- SWALLOW: a merged one (mass 2)
+cmd tremor awaken stop @a
+cmd tremor wasteland leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 1040.5 71 1040.5 0 10
+cmd gamemode creative
+cmd effect clear @s
+cmd tremor despawn all
+cmd kill @e[type=minecraft:item]
+wait 30
+cmd give @s minecraft:diamond 5
+cmd tp @s 1040.5 71 1040.5 0 10
+cmd gamemode survival
+wait 10
+cmd tremor spawn 1040 70 1056
+wait 20
+cmd tremor mass 2
+wait 40
+cmd tremor ai off
+cmd tremor stage awakening
+cmd tremor hold on
+wait 20
+hud off
+every 4 merged_s_
+cmd tremor goto 1040 70 1040
+wait 260
+every 0 -
+hud on
+cmd tremor info
+cmd execute in minecraft:overworld run tremor info
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd attribute @s minecraft:generic.movement_speed get
+screenshot merged_s_after
+cmd execute in minecraft:overworld run data get entity @e[type=minecraft:item,limit=1,sort=nearest,x=1040,y=71,z=1040,distance=..6] Pos
+log --- SWALLOW: a huge one (mass 4)
+cmd tremor awaken stop @a
+cmd tremor wasteland leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 1040.5 71 1040.5 0 10
+cmd gamemode creative
+cmd effect clear @s
+cmd tremor despawn all
+cmd kill @e[type=minecraft:item]
+wait 30
+cmd give @s minecraft:diamond 5
+cmd tp @s 1040.5 71 1040.5 0 10
+cmd gamemode survival
+wait 10
+cmd tremor spawn 1040 70 1056
+wait 20
+cmd tremor mass 4
+wait 40
+cmd tremor ai off
+cmd tremor stage awakening
+cmd tremor hold on
+wait 20
+hud off
+every 4 huge_s_
+cmd tremor goto 1040 70 1040
+wait 300
+every 0 -
+hud on
+cmd tremor info
+cmd execute in minecraft:overworld run tremor info
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd attribute @s minecraft:generic.movement_speed get
+screenshot huge_s_after
+cmd execute in minecraft:overworld run data get entity @e[type=minecraft:item,limit=1,sort=nearest,x=1040,y=71,z=1040,distance=..6] Pos
+log --- SWALLOW: the frenzy over a shard
+cmd tremor awaken stop @a
+cmd tremor wasteland leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 1040.5 71 1040.5 0 10
+cmd gamemode creative
+cmd effect clear @s
+cmd tremor despawn all
+cmd kill @e[type=minecraft:item]
+wait 30
+cmd give @s minecraft:diamond 5
+cmd tp @s 1040.5 71 1040.5 0 10
+cmd gamemode survival
+wait 10
+cmd tremor spawn 1040 70 1058 add
+wait 30
+hud off
+every 4 frenzy_s_
+cmd tremor frenzy 1
+wait 400
+every 0 -
+hud on
+cmd tremor info
+cmd execute in minecraft:overworld run tremor info
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd attribute @s minecraft:generic.movement_speed get
+screenshot frenzy_s_after
+cmd execute in minecraft:overworld run data get entity @e[type=minecraft:item,limit=1,sort=nearest,x=1040,y=71,z=1040,distance=..6] Pos
+log --- SWALLOW: the command with no tremor near
+cmd tremor awaken stop @a
+cmd tremor wasteland leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 1040.5 71 1040.5 0 10
+cmd gamemode creative
+cmd effect clear @s
+cmd tremor despawn all
+cmd kill @e[type=minecraft:item]
+wait 30
+cmd give @s minecraft:diamond 5
+cmd tp @s 1040.5 71 1040.5 0 10
+cmd gamemode survival
+wait 10
+hud off
+every 4 cmd_s_
+cmd tremor awaken
+wait 200
+every 0 -
+hud on
+cmd tremor info
+cmd execute in minecraft:overworld run tremor info
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd attribute @s minecraft:generic.movement_speed get
+screenshot cmd_s_after
+cmd execute in minecraft:overworld run data get entity @e[type=minecraft:item,limit=1,sort=nearest,x=1040,y=71,z=1040,distance=..6] Pos
+log --- SWALLOW: the ambush
+cmd tremor awaken stop @a
+cmd tremor wasteland leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 1040.5 71 1040.5 0 10
+cmd gamemode creative
+cmd effect clear @s
+cmd tremor despawn all
+cmd kill @e[type=minecraft:item]
+wait 30
+cmd give @s minecraft:diamond 5
+cmd tp @s 1040.5 71 1040.5 0 10
+cmd gamemode survival
+wait 10
+config ambush.enabled true
+cmd gamemode creative
+cmd tp @s 1040.5 71 1030.5 0 20
+cmd tremor spawn 1040 71 1040
+cmd tremor stage hunting
+cmd tremor hold
+cmd tremor ambush
+wait 50
+cmd gamemode survival
+hud off
+every 4 ambush_s_
+cmd tp @s 1039.5 71 1040.5 0 25
+wait 260
+every 0 -
+hud on
+config ambush.enabled false
+cmd tremor info
+cmd execute in minecraft:overworld run tremor info
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd attribute @s minecraft:generic.movement_speed get
+screenshot ambush_s_after
+cmd execute in minecraft:overworld run data get entity @e[type=minecraft:item,limit=1,sort=nearest,x=1040,y=71,z=1040,distance=..6] Pos
+log --- SWALLOW: the carry
+cmd tremor awaken stop @a
+cmd tremor wasteland leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 1040.5 71 1040.5 0 10
+cmd gamemode creative
+cmd effect clear @s
+cmd tremor despawn all
+cmd kill @e[type=minecraft:item]
+wait 30
+cmd give @s minecraft:diamond 5
+cmd tp @s 1040.5 71 1040.5 0 10
+cmd gamemode survival
+wait 10
+cmd tremor spawn 1040 70 1058 add
+wait 20
+cmd tremor mass 4
+wait 40
+cmd tremor ai off
+cmd tremor anger 85
+cmd tremor hold on
+wait 40
+hud off
+every 4 carry_s_
+cmd tremor carry
+wait 500
+every 0 -
+hud on
+cmd tremor info
+cmd execute in minecraft:overworld run tremor info
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd attribute @s minecraft:generic.movement_speed get
+screenshot carry_s_after
+cmd execute in minecraft:overworld run data get entity @e[type=minecraft:item,limit=1,sort=nearest,x=1040,y=71,z=1040,distance=..6] Pos
+log --- KILL
+config awakening.onCatch KILL
+log --- KILL: a lone catch
+cmd tremor awaken stop @a
+cmd tremor wasteland leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 1040.5 71 1040.5 0 10
+cmd gamemode creative
+cmd effect clear @s
+cmd tremor despawn all
+cmd kill @e[type=minecraft:item]
+wait 30
+cmd give @s minecraft:diamond 5
+cmd tp @s 1040.5 71 1040.5 0 10
+cmd gamemode survival
+wait 10
+cmd tremor spawn 1040 70 1056
+wait 20
+cmd tremor ai off
+cmd tremor stage awakening
+cmd tremor hold on
+wait 20
+hud off
+every 2 lone_k_
+cmd tremor goto 1040 70 1040
+wait 260
+every 0 -
+hud on
+cmd tremor info
+cmd execute in minecraft:overworld run tremor info
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd attribute @s minecraft:generic.movement_speed get
+screenshot lone_k_after
+cmd execute in minecraft:overworld run data get entity @e[type=minecraft:item,limit=1,sort=nearest,x=1040,y=71,z=1040,distance=..6] Pos
+log --- KILL: a merged one (mass 2)
+cmd tremor awaken stop @a
+cmd tremor wasteland leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 1040.5 71 1040.5 0 10
+cmd gamemode creative
+cmd effect clear @s
+cmd tremor despawn all
+cmd kill @e[type=minecraft:item]
+wait 30
+cmd give @s minecraft:diamond 5
+cmd tp @s 1040.5 71 1040.5 0 10
+cmd gamemode survival
+wait 10
+cmd tremor spawn 1040 70 1056
+wait 20
+cmd tremor mass 2
+wait 40
+cmd tremor ai off
+cmd tremor stage awakening
+cmd tremor hold on
+wait 20
+hud off
+every 4 merged_k_
+cmd tremor goto 1040 70 1040
+wait 260
+every 0 -
+hud on
+cmd tremor info
+cmd execute in minecraft:overworld run tremor info
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd attribute @s minecraft:generic.movement_speed get
+screenshot merged_k_after
+cmd execute in minecraft:overworld run data get entity @e[type=minecraft:item,limit=1,sort=nearest,x=1040,y=71,z=1040,distance=..6] Pos
+log --- KILL: a huge one (mass 4)
+cmd tremor awaken stop @a
+cmd tremor wasteland leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 1040.5 71 1040.5 0 10
+cmd gamemode creative
+cmd effect clear @s
+cmd tremor despawn all
+cmd kill @e[type=minecraft:item]
+wait 30
+cmd give @s minecraft:diamond 5
+cmd tp @s 1040.5 71 1040.5 0 10
+cmd gamemode survival
+wait 10
+cmd tremor spawn 1040 70 1056
+wait 20
+cmd tremor mass 4
+wait 40
+cmd tremor ai off
+cmd tremor stage awakening
+cmd tremor hold on
+wait 20
+hud off
+every 4 huge_k_
+cmd tremor goto 1040 70 1040
+wait 300
+every 0 -
+hud on
+cmd tremor info
+cmd execute in minecraft:overworld run tremor info
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd attribute @s minecraft:generic.movement_speed get
+screenshot huge_k_after
+cmd execute in minecraft:overworld run data get entity @e[type=minecraft:item,limit=1,sort=nearest,x=1040,y=71,z=1040,distance=..6] Pos
+log --- KILL: the frenzy over a shard
+cmd tremor awaken stop @a
+cmd tremor wasteland leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 1040.5 71 1040.5 0 10
+cmd gamemode creative
+cmd effect clear @s
+cmd tremor despawn all
+cmd kill @e[type=minecraft:item]
+wait 30
+cmd give @s minecraft:diamond 5
+cmd tp @s 1040.5 71 1040.5 0 10
+cmd gamemode survival
+wait 10
+cmd tremor spawn 1040 70 1058 add
+wait 30
+hud off
+every 4 frenzy_k_
+cmd tremor frenzy 1
+wait 400
+every 0 -
+hud on
+cmd tremor info
+cmd execute in minecraft:overworld run tremor info
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd attribute @s minecraft:generic.movement_speed get
+screenshot frenzy_k_after
+cmd execute in minecraft:overworld run data get entity @e[type=minecraft:item,limit=1,sort=nearest,x=1040,y=71,z=1040,distance=..6] Pos
+log --- KILL: the command with no tremor near
+cmd tremor awaken stop @a
+cmd tremor wasteland leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 1040.5 71 1040.5 0 10
+cmd gamemode creative
+cmd effect clear @s
+cmd tremor despawn all
+cmd kill @e[type=minecraft:item]
+wait 30
+cmd give @s minecraft:diamond 5
+cmd tp @s 1040.5 71 1040.5 0 10
+cmd gamemode survival
+wait 10
+hud off
+every 4 cmd_k_
+cmd tremor awaken
+wait 200
+every 0 -
+hud on
+cmd tremor info
+cmd execute in minecraft:overworld run tremor info
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd attribute @s minecraft:generic.movement_speed get
+screenshot cmd_k_after
+cmd execute in minecraft:overworld run data get entity @e[type=minecraft:item,limit=1,sort=nearest,x=1040,y=71,z=1040,distance=..6] Pos
+log --- KILL: the ambush
+cmd tremor awaken stop @a
+cmd tremor wasteland leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 1040.5 71 1040.5 0 10
+cmd gamemode creative
+cmd effect clear @s
+cmd tremor despawn all
+cmd kill @e[type=minecraft:item]
+wait 30
+cmd give @s minecraft:diamond 5
+cmd tp @s 1040.5 71 1040.5 0 10
+cmd gamemode survival
+wait 10
+config ambush.enabled true
+cmd gamemode creative
+cmd tp @s 1040.5 71 1030.5 0 20
+cmd tremor spawn 1040 71 1040
+cmd tremor stage hunting
+cmd tremor hold
+cmd tremor ambush
+wait 50
+cmd gamemode survival
+hud off
+every 4 ambush_k_
+cmd tp @s 1039.5 71 1040.5 0 25
+wait 260
+every 0 -
+hud on
+config ambush.enabled false
+cmd tremor info
+cmd execute in minecraft:overworld run tremor info
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd attribute @s minecraft:generic.movement_speed get
+screenshot ambush_k_after
+cmd execute in minecraft:overworld run data get entity @e[type=minecraft:item,limit=1,sort=nearest,x=1040,y=71,z=1040,distance=..6] Pos
+log --- KILL: the carry
+cmd tremor awaken stop @a
+cmd tremor wasteland leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 1040.5 71 1040.5 0 10
+cmd gamemode creative
+cmd effect clear @s
+cmd tremor despawn all
+cmd kill @e[type=minecraft:item]
+wait 30
+cmd give @s minecraft:diamond 5
+cmd tp @s 1040.5 71 1040.5 0 10
+cmd gamemode survival
+wait 10
+cmd tremor spawn 1040 70 1058 add
+wait 20
+cmd tremor mass 4
+wait 40
+cmd tremor ai off
+cmd tremor anger 85
+cmd tremor hold on
+wait 40
+hud off
+every 4 carry_k_
+cmd tremor carry
+wait 500
+every 0 -
+hud on
+cmd tremor info
+cmd execute in minecraft:overworld run tremor info
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd attribute @s minecraft:generic.movement_speed get
+screenshot carry_k_after
+cmd execute in minecraft:overworld run data get entity @e[type=minecraft:item,limit=1,sort=nearest,x=1040,y=71,z=1040,distance=..6] Pos
+cmd tremor awaken stop @a
+cmd tremor wasteland leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 1040.5 71 1040.5 0 10
+cmd gamemode creative
+cmd effect clear @s
+cmd tremor despawn all
+cmd kill @e[type=minecraft:item]
+wait 30
+cmd give @s minecraft:diamond 5
+cmd tp @s 1040.5 71 1040.5 0 10
+cmd gamemode survival
+wait 10
+config awakening.onCatch AWAKENING
+quit
