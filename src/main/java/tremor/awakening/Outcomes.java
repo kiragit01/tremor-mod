@@ -93,7 +93,7 @@ import java.util.WeakHashMap;
  */
 public final class Outcomes {
     /** The damage type of the ground's pull ({@code data/tremor/damage_type/swallowed.json}). */
-    private static final ResourceKey<DamageType> SWALLOWED = ResourceKey.create(Registries.DAMAGE_TYPE,
+    static final ResourceKey<DamageType> SWALLOWED = ResourceKey.create(Registries.DAMAGE_TYPE,
             new ResourceLocation(Tremor.MODID, "swallowed"));
     /** How long a player who survives a defeat stays weakened (ticks). */
     static final int WEAKENED_TICKS = 600;

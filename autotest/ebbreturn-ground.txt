@@ -1,0 +1,188 @@
+# Home where the ground changed while the player was away (the owner, 2026-12-20: after the trial he was sometimes a
+# little stuck in blocks). The belly's ending entered from a flat floor (/tremor belly ending: home where the player
+# stands), and while they are on the Ebb the ground at home changes: G1 a stone block set where they stood, G2 a slab
+# there, G3 a block over their head, G4 the ground beside the spot dug a step down (a slope), G5 a dirt path where they
+# stood. Into the light, home: where they stand is logged (Pos), and whether a block is at their feet or head.
+# The player stands at z -880.5, in the block at z -881. Frames: <pass>h home from the eyes, <pass>b from behind and
+# above.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=ebbreturn-ground.txt -Ptremor_autotest_timeout=1800
+cmd tremor status on
+render 10
+waitchunks
+cmd gamerule sendCommandFeedback true
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doImmediateRespawn true
+cmd difficulty easy
+cmd time set noon
+cmd weather clear
+cmd gamemode spectator
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor lair clear
+cmd tremor belly clear
+cmd execute in minecraft:overworld run tp @s 315.5 215.0 -880.5 180 32
+wait 40
+waitchunks
+cmd fill 280 190 -900 350 199 -860 minecraft:stone
+cmd fill 280 200 -900 350 200 -860 minecraft:grass_block
+cmd fill 280 201 -900 350 230 -860 minecraft:air
+# Held loaded while the player is on the Ebb, so the ground there can change meanwhile.
+cmd forceload add 280 -900 350 -860
+cmd kill @e[type=!player,distance=..150]
+cmd kill @e[type=wolf]
+config ambush.enabled false
+config spawn.baseChance 0
+hud on
+cmd gamemode survival
+cmd effect give @s minecraft:resistance 99999 255 true
+
+log === G1: a stone block set where the player stood
+cmd tp @s 300.5 201 -880.5 180 10
+wait 20
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+wait 40
+cmd execute in minecraft:overworld run setblock 300 201 -881 minecraft:stone
+cmd tremor belly ending leave
+waitfor 600 belly: HOME
+every 2 G1h
+cmd data get entity @s Pos
+wait 60
+cmd data get entity @s Pos
+cmd execute at @s if block ~ ~0.2 ~ #minecraft:replaceable
+cmd execute at @s if block ~ ~1.7 ~ #minecraft:replaceable
+every 0 G1h
+pitch 55
+view back 7
+every 3 G1b
+wait 30
+cmd execute as @e[type=wolf,distance=..20] run data get entity @s Pos
+waitfor 1200 belly: DONE
+every 0 G1b
+cmd data get entity @s Pos
+cmd data get entity @s Health
+pitch off
+view first
+wait 20
+screenshot G1_done_eyes
+
+log === G2: a slab set where the player stood
+cmd tp @s 310.5 201 -880.5 180 10
+wait 20
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+wait 40
+cmd execute in minecraft:overworld run setblock 310 201 -881 minecraft:stone_slab
+cmd tremor belly ending leave
+waitfor 600 belly: HOME
+every 2 G2h
+cmd data get entity @s Pos
+wait 60
+cmd data get entity @s Pos
+cmd execute at @s if block ~ ~0.2 ~ #minecraft:replaceable
+cmd execute at @s if block ~ ~1.7 ~ #minecraft:replaceable
+every 0 G2h
+pitch 55
+view back 7
+every 3 G2b
+wait 30
+cmd execute as @e[type=wolf,distance=..20] run data get entity @s Pos
+waitfor 1200 belly: DONE
+every 0 G2b
+cmd data get entity @s Pos
+pitch off
+view first
+wait 20
+screenshot G2_done_eyes
+
+log === G3: a block set over the player's head
+cmd tp @s 320.5 201 -880.5 180 10
+wait 20
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+wait 40
+cmd execute in minecraft:overworld run setblock 320 202 -881 minecraft:oak_planks
+cmd tremor belly ending leave
+waitfor 600 belly: HOME
+every 2 G3h
+cmd data get entity @s Pos
+wait 60
+cmd data get entity @s Pos
+cmd execute at @s if block ~ ~0.2 ~ #minecraft:replaceable
+cmd execute at @s if block ~ ~1.7 ~ #minecraft:replaceable
+every 0 G3h
+pitch 55
+view back 7
+every 3 G3b
+wait 30
+cmd execute as @e[type=wolf,distance=..20] run data get entity @s Pos
+waitfor 1200 belly: DONE
+every 0 G3b
+cmd data get entity @s Pos
+pitch off
+view first
+wait 20
+screenshot G3_done_eyes
+
+log === G4: the ground beside the spot dug a step down (a slope)
+cmd tp @s 330.5 201 -880.5 180 10
+wait 20
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+wait 40
+cmd execute in minecraft:overworld run fill 331 200 -885 336 200 -876 minecraft:air
+cmd tremor belly ending leave
+waitfor 600 belly: HOME
+every 2 G4h
+cmd data get entity @s Pos
+wait 60
+cmd data get entity @s Pos
+cmd execute at @s if block ~ ~0.2 ~ #minecraft:replaceable
+cmd execute at @s if block ~ ~1.7 ~ #minecraft:replaceable
+every 0 G4h
+pitch 55
+view back 7
+every 3 G4b
+wait 30
+cmd execute as @e[type=wolf,distance=..20] run data get entity @s Pos
+waitfor 1200 belly: DONE
+every 0 G4b
+cmd data get entity @s Pos
+pitch off
+view first
+wait 20
+screenshot G4_done_eyes
+
+log === G5: a dirt path where the player stood
+cmd tp @s 340.5 201 -880.5 180 10
+wait 20
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+wait 40
+cmd execute in minecraft:overworld run setblock 340 200 -881 minecraft:dirt_path
+cmd tremor belly ending leave
+waitfor 600 belly: HOME
+every 2 G5h
+cmd data get entity @s Pos
+wait 60
+cmd data get entity @s Pos
+cmd execute at @s if block ~ ~0.2 ~ #minecraft:replaceable
+cmd execute at @s if block ~ ~1.7 ~ #minecraft:replaceable
+every 0 G5h
+pitch 55
+view back 7
+every 3 G5b
+wait 30
+cmd execute as @e[type=wolf,distance=..20] run data get entity @s Pos
+waitfor 1200 belly: DONE
+every 0 G5b
+cmd data get entity @s Pos
+pitch off
+view first
+wait 20
+screenshot G5_done_eyes
+cmd forceload remove 280 -900 350 -860
+quit
