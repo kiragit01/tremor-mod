@@ -981,6 +981,16 @@ public final class DepthRenderer {
         return shown;
     }
 
+    /**
+     * Lets go of the level it drew in, as the copies' renderer lets go of its own ({@link DeformationRenderer#reset}: a
+     * level left, a logout): the Depth's whole client level was kept from the player's leaving until the Depth was next
+     * drawn. Baked and looked at anew when it is.
+     */
+    static void reset() {
+        level = bakedFor = firstLevel = null;
+        firstLight.clear();
+    }
+
     /** A consumer that turns what it is given from the body's axes into the world's. */
     static Turned turned(VertexConsumer to) {
         return new Turned().set(to, pose.f(), pose.up(), pose.side());

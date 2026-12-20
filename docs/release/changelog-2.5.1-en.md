@@ -12,3 +12,6 @@ Fixes and improvements. For NeoForge 1.21.1 and Forge 1.20.1. Update the server 
 - With BSL and Photon the hollow is as dark as without a pack again.
 - The wasteland's wave is seen from afar even at a short render distance, so you know what to run from.
 - After the tunnels, the blocks closing the way no longer close on a player who jumps into them: no more getting stuck there.
+- For modpacks: two new lists in the config's `belly` section make the Ebb give exact items. `firstGifts` is given to each player once, the first time they reach the Ebb; `gifts` every time. An entry is an item id with an optional count, e.g. `minecraft:diamond*3`. The items lie on the shore in a cache of their own, and whatever is not taken waits for the player like their own things. Random loot stays in the old caches' loot table.
+- After leaving the Depth the game no longer keeps the whole Depth in memory until you next go in.
+- New setting `awakening.onCatch`: a caught player can be swallowed at once with no Awakening (`SWALLOW`), or killed inside the tremor's hill with no hollow at all (`KILL`); either way the tremor's hill runs over them. The default is unchanged. With `KILL`, `awakening.killThings` says where their things go: into the creature's belly (default), on the ground where they died, or gone.
