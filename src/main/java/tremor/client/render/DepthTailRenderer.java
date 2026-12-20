@@ -57,6 +57,11 @@ final class DepthTailRenderer {
     private DepthTailRenderer() {
     }
 
+    /** Lets go of the level its blocks were baked for (a level left, a logout: {@link DeformationRenderer#reset}). */
+    static void reset() {
+        bakedFor = null;
+    }
+
     /**
      * Draws every loose block within sight into {@code buffers}' solid layer, at the scene's time {@code t}, the camera
      * at {@code cam} looking along {@code look}, the body drawn in pose {@code drawn} this frame.
