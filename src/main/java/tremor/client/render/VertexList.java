@@ -160,11 +160,6 @@ final class VertexList implements VertexConsumer {
         }
     }
 
-    /** The packed light of the first vertex (a copy is lit evenly, {@code ProbeLevel}); 0 if there is none. */
-    int light() {
-        return size > 0 ? Float.floatToRawIntBits(data[9]) : 0;
-    }
-
     /**
      * Emits every quad but those on a face of the voxel whose bit is set in {@code hidden} (by {@link Direction}
      * ordinal), translated by {@code (dx, dy, dz)}; returns how many vertices it emitted. Quads only.
