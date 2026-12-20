@@ -43,7 +43,7 @@ public final class TremorNetwork {
     // 83 on proto/rare: the mimic's sound played back from under the ground, muffled (mimic)
     // 84 on proto/r25-creature: how far apart a tremor's states come, a calm one's slowly (TremorStatePayload.next)
 
-    private static final String PROTOCOL = "84";
+    private static final String PROTOCOL = "85";
 
     private TremorNetwork() {
     }

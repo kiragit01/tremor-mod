@@ -950,12 +950,26 @@ public final class TremorConfig {
         public final ModConfigSpec.IntValue craterSendTicks;
         public final ModConfigSpec.BooleanValue lethal;
         public final ModConfigSpec.BooleanValue spawnProtection;
+        public final ModConfigSpec.EnumValue<tremor.awakening.AwakeningRules.OnCatch> onCatch;
 
         Awakening(ModConfigSpec.Builder b) {
             b.comment("The Awakening: at the top of its anger the entity seeks a player, and once it has",
                             "reached one it becomes the whole area around that player; the player escapes by leaving",
                             "the zone in time, or the ground swallows the player into the hollow")
                     .translation(KEY + "awakening").push("awakening");
+            onCatch = b.comment("What a tremor does with a player it has caught (reached at the top of its anger, brought",
+                            "to a huge one by its police, run down in a frenzy over a shard, pulled under by one lying",
+                            "in wait). AWAKENING: the Awakening as described here: a zone round the player, time to get",
+                            "out of it, then the ground swallows the player into the hollow. SWALLOW: no Awakening and",
+                            "nothing to run from: the player is held at once, the tremor's hill runs over them and",
+                            "swallows them straight into the hollow (a huge one's into the trial). KILL: no Awakening and",
+                            "no hollow: the player is held, the hill runs over them, takes them in and they die inside",
+                            "it; their things lie where they died, as after any death (keepInventory is respected), and",
+                            "the ground settles back as it was, with no crater. With either the tremor then goes deep",
+                            "as after an Awakening (cooldownSeconds). A lair's oil and the shards' ritual are not",
+                            "changed by this")
+                    .translation(KEY + "awakening.onCatch")
+                    .defineEnum("onCatch", tremor.awakening.AwakeningRules.OnCatch.AWAKENING);
             seekSeconds = b.comment("At the top of its anger (AWAKENING) the entity goes for the sounds it hears,",
                             "faster than hunting, its anger held at the top; if it has reached nobody this long after",
                             "it got there, it calms down to HUNTING (halfway between behavior.huntAt and awakenAt) and",
