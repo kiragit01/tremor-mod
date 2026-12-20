@@ -1,0 +1,218 @@
+# Home after the shards' ritual with three dogs led out, the dogs sure to be in the belly: eaten first by a small
+# tremor crawling over them where they sit (as in ebbreturn-catch.txt), so the run does not hang on whether the
+# ritual's multitude happens to take them (ebbreturn-ritual.txt and -ritual2.txt leave that to chance). R4 on a flat
+# meadow, R5 on a dirt path (where no column of oil can be made under the player). The win by the Depth's tunnels and
+# their pilot, the three dogs taken with the lure, into the light, home. Frames: <pass>h home from the eyes, <pass>b from
+# behind and above.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=ebbreturn-ritual3.txt -Ptremor_autotest_timeout=1800
+cmd tremor status on
+render 10
+waitchunks
+cmd gamerule sendCommandFeedback true
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doImmediateRespawn true
+cmd difficulty peaceful
+cmd difficulty normal
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor lair clear
+cmd tremor belly clear
+cmd tremor depth autopilot off
+cmd execute in minecraft:overworld run tp @s 500.5 130 500.5 0 18
+wait 60
+waitchunks
+cmd fill 440 90 440 560 99 560 minecraft:stone
+cmd fill 440 100 440 560 100 560 minecraft:grass_block
+cmd fill 440 101 440 560 140 560 minecraft:air
+cmd kill @e[type=!player,distance=..120]
+cmd kill @e[type=wolf]
+config ambush.enabled false
+config spawn.baseChance 0
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor depth quiet off
+
+log === R4
+cmd gamemode creative
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor belly clear
+cmd kill @e[type=!player,distance=..120]
+cmd kill @e[type=wolf]
+cmd effect clear @s
+
+cmd execute in minecraft:overworld run tp @s 500.5 112 500.5 0 40
+wait 20
+log --- three dogs of the player's eaten first by a small tremor crawling over them
+cmd summon wolf 500.5 101 514.5 {Sitting:1b}
+cmd summon wolf 500.5 101 516.5 {Sitting:1b}
+cmd summon wolf 500.5 101 518.5 {Sitting:1b}
+cmd execute as @e[type=wolf,distance=..40] run data modify entity @s Owner set from entity @p UUID
+wait 10
+cmd tremor spawn 500 101 508
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor hold
+wait 40
+cmd tremor goto 500 100 526
+wait 300
+cmd tremor belly list
+cmd tremor despawn all
+wait 40
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 18
+cmd gamemode survival
+wait 20
+screenshot R4_00_before
+cmd data get entity @s Pos
+cmd item replace entity @s weapon.mainhand with tremor:tremor_shard 8
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+waitfor 600 ritual: STILL
+waitfor 600 ritual: RISING
+waitfor 1200 ritual: TAKING
+cmd data get entity @s Pos
+waitfor 1200 wasteland: CALM
+cmd tremor belly list
+cmd execute in minecraft:overworld positioned 500 101 500 run tremor lair list
+cmd tremor depth pilot
+cmd tremor depth tunnels 5
+waitfor 6000 depth: (OUT|CAUGHT)|drowned|died
+cmd tremor depth pilot
+release
+waitfor 1200 belly: SHORE
+wait 420
+cmd tremor belly ending status
+cmd tremor belly ending take
+wait 60
+cmd tremor belly ending take
+wait 60
+cmd tremor belly ending take
+wait 80
+cmd tremor belly ending status
+cmd effect give @s minecraft:resistance 99999 255 true
+cmd tremor belly ending leave
+waitfor 600 belly: HOME
+every 2 R4h
+cmd data get entity @s Pos
+wait 60
+cmd data get entity @s Pos
+cmd execute at @s if block ~ ~0.2 ~ #minecraft:replaceable
+cmd execute at @s if block ~ ~1.7 ~ #minecraft:replaceable
+every 0 R4h
+pitch 55
+view back 7
+every 3 R4b
+wait 30
+cmd execute as @e[type=wolf,distance=..20] run data get entity @s Pos
+waitfor 1200 belly: DONE
+every 0 R4b
+cmd data get entity @s Pos
+cmd data get entity @s Health
+screenshot R4_done_behind
+pitch off
+view first
+wait 20
+screenshot R4_done_eyes
+cmd execute as @e[type=wolf,distance=..20] run data get entity @s Pos
+
+log === R5
+cmd gamemode creative
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor belly clear
+cmd kill @e[type=!player,distance=..120]
+cmd kill @e[type=wolf]
+cmd effect clear @s
+cmd fill 496 100 490 504 100 510 minecraft:dirt_path
+cmd execute in minecraft:overworld run tp @s 500.5 112 500.5 0 40
+wait 20
+log --- three dogs of the player's eaten first by a small tremor crawling over them
+cmd summon wolf 500.5 101 514.5 {Sitting:1b}
+cmd summon wolf 500.5 101 516.5 {Sitting:1b}
+cmd summon wolf 500.5 101 518.5 {Sitting:1b}
+cmd execute as @e[type=wolf,distance=..40] run data modify entity @s Owner set from entity @p UUID
+wait 10
+cmd tremor spawn 500 101 508
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor hold
+wait 40
+cmd tremor goto 500 100 526
+wait 300
+cmd tremor belly list
+cmd tremor despawn all
+wait 40
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 18
+cmd gamemode survival
+wait 20
+screenshot R5_00_before
+cmd data get entity @s Pos
+cmd item replace entity @s weapon.mainhand with tremor:tremor_shard 8
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+waitfor 600 ritual: STILL
+waitfor 600 ritual: RISING
+waitfor 1200 ritual: TAKING
+cmd data get entity @s Pos
+waitfor 1200 wasteland: CALM
+cmd tremor belly list
+cmd execute in minecraft:overworld positioned 500 101 500 run tremor lair list
+cmd tremor depth pilot
+cmd tremor depth tunnels 5
+waitfor 6000 depth: (OUT|CAUGHT)|drowned|died
+cmd tremor depth pilot
+release
+waitfor 1200 belly: SHORE
+wait 420
+cmd tremor belly ending status
+cmd tremor belly ending take
+wait 60
+cmd tremor belly ending take
+wait 60
+cmd tremor belly ending take
+wait 80
+cmd tremor belly ending status
+cmd effect give @s minecraft:resistance 99999 255 true
+cmd tremor belly ending leave
+waitfor 600 belly: HOME
+every 2 R5h
+cmd data get entity @s Pos
+wait 60
+cmd data get entity @s Pos
+cmd execute at @s if block ~ ~0.2 ~ #minecraft:replaceable
+cmd execute at @s if block ~ ~1.7 ~ #minecraft:replaceable
+every 0 R5h
+pitch 55
+view back 7
+every 3 R5b
+wait 30
+cmd execute as @e[type=wolf,distance=..20] run data get entity @s Pos
+waitfor 1200 belly: DONE
+every 0 R5b
+cmd data get entity @s Pos
+cmd data get entity @s Health
+screenshot R5_done_behind
+pitch off
+view first
+wait 20
+screenshot R5_done_eyes
+cmd execute as @e[type=wolf,distance=..20] run data get entity @s Pos
+quit
