@@ -253,6 +253,7 @@ public final class TremorCommands {
                 .then(AwakeningCommands.hollowOutcome())
                 .then(AwakeningCommands.awaken())
                 .then(AwakeningCommands.crater())
+                .then(AwakeningCommands.maw())
                 .then(tremor.entity.Belly.command())
                 .then(tremor.entity.Traps.command()));
     }

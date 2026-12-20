@@ -74,6 +74,27 @@ public final class AwakeningCommands {
                 .then(Commands.literal("defeat").executes(ctx -> outcome(ctx, HollowOutcome.DEFEAT))));
     }
 
+    /**
+     * {@code /tremor maw}: a MOCK of a second kill, the ground's maw closing over whoever runs it (the owner,
+     * 2026-12-20: «пасть из земли звучит интересно, и я думаю её можно попробовать»), shown to everybody within 96
+     * blocks ({@code tremor.client.awakening.MawMock}). Only the look: nobody is held or hurt, no setting leads to it.
+     */
+    public static LiteralArgumentBuilder<CommandSourceStack> maw() {
+        return Commands.literal("maw").executes(ctx -> {
+            net.minecraft.world.phys.Vec3 at = ctx.getSource().getPosition();
+            ServerLevel level = ctx.getSource().getLevel();
+            tremor.network.TremorMawPayload payload = new tremor.network.TremorMawPayload(at.x, at.y, at.z,
+                    level.getGameTime() + 3);
+            for (net.minecraft.server.level.ServerPlayer player : level.players()) {
+                if (player.distanceToSqr(at) <= 96 * 96) {
+                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, payload);
+                }
+            }
+            ctx.getSource().sendSuccess(() -> Component.literal("The ground's maw (a mock)"), false);
+            return 1;
+        });
+    }
+
     /** {@code /tremor crater [pos]} */
     public static LiteralArgumentBuilder<CommandSourceStack> crater() {
         return Commands.literal("crater")

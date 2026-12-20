@@ -57,6 +57,7 @@ public final class TremorClient {
 
         IEventBus game = NeoForge.EVENT_BUS;
         tremor.client.render.RenderStats.stage(game, "ground", DeformationRenderer::onRenderLevelStage);
+        tremor.client.render.RenderStats.stage(game, "maw mock", tremor.client.awakening.MawMock::onRenderLevelStage); // /tremor maw
         tremor.client.render.RenderStats.stage(game, "sleuths", tremor.client.render.SleuthRenderer::onRenderLevelStage);
         tremor.client.render.RenderStats.stage(game, "cache pull", tremor.client.hollow.CachePullClient::onRenderLevelStage); // the careful pull (a mock)
         game.addListener(tremor.client.hollow.CachePullClient::onClientTick);
