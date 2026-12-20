@@ -597,9 +597,13 @@ public final class Ritual {
      * enter depth}); the huge one rolls on, calm, and the ritual is over.
      */
     private static void take(ServerLevel level, State state, ServerPlayer player) {
-        net.minecraft.world.phys.Vec3 stood = player == null ? null : player.position(); // the trial's pool goes here
+        // The trial's pool and the way home go where they stood on the ground as the oil took hold, not two blocks down
+        // in its mud: home was in the ground, and with no column of oil to rise through there they came back buried
+        // (the owner, 2026-12-20: «могло слегка в блоках зажевать»).
+        net.minecraft.world.phys.Vec3 held = state.focus == null ? state.bog.at() : null;
+        net.minecraft.world.phys.Vec3 stood = player == null ? null : held != null ? held : player.position();
         boolean taken = player != null && player.isAlive() && player.level() == level
-                && tremor.wasteland.Wasteland.enter(player, null, true);
+                && tremor.wasteland.Wasteland.enter(player, null, true, stood);
         if (player != null && !taken) {
             TremorNetwork.sendToPlayer(player, new TremorBlackoutPayload(false, RitualRules.CLOSE_TICKS));
         }
