@@ -85,6 +85,8 @@ public final class TremorConfig {
         public final ForgeConfigSpec.IntValue frenzyBuildupTicks;
         public final ForgeConfigSpec.IntValue frenzySeconds;
         public final ForgeConfigSpec.IntValue bellyOldCaches;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> bellyFirstGifts;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> bellyGifts;
         public final ForgeConfigSpec.DoubleValue waterFactor;
         public final ForgeConfigSpec.DoubleValue rustlingFactor;
         public final ForgeConfigSpec.DoubleValue conductivityInsulating;
@@ -510,6 +512,23 @@ public final class TremorConfig {
                             "player's own things: stains of the oil with what earlier victims carried in them (invented",
                             "loot, never a real player's things); 0 = none")
                     .translation(KEY + "belly.oldCaches").defineInRange("oldCaches", 3, 0, 8);
+            // Any text is let in: an entry is read at the ending, and one that cannot be read is logged and skipped
+            // there, never dropped from the file.
+            bellyFirstGifts = b.comment("Things each player is given once, on the shore the first time they reach it while this",
+                            "list is set. For a modpack that wants its players to go through the trial: put the items",
+                            "they need to get on in the pack here. They lie in a cache of their own, given up as the",
+                            "player's own things are, and what is not taken waits for the player as their own things do.",
+                            "Item ids, with a count after a * for more than one; a count over a stack lies as several",
+                            "stacks, e.g. [\"minecraft:elytra\", \"minecraft:diamond*3\"]. A pack that sets awakening.onCatch",
+                            "to KILL has no hollow and so no shards: it can give them here (\"tremor:tremor_shard*4\"). An",
+                            "entry that cannot be read, or names no known item, is written to the log and skipped")
+                    .translation(KEY + "belly.firstGifts")
+                    .defineListAllowEmpty(List.of("firstGifts"), List::of, o -> o instanceof String);
+            bellyGifts = b.comment("Things given on the shore every time, the same way (beside the first time's). This list",
+                            "gives exactly what it says; random loot is the old caches' loot table,",
+                            "tremor:chests/belly_cache, which a datapack can change")
+                    .translation(KEY + "belly.gifts")
+                    .defineListAllowEmpty(List.of("gifts"), List::of, o -> o instanceof String);
             b.pop();
 
             spawn = new Spawn(b);
