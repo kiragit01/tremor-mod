@@ -47,6 +47,19 @@ public final class WaveFar {
     private WaveFar() {
     }
 
+    /**
+     * Lets go of the level its blocks were baked for and of the plain met, as the copies' renderer lets go of its own
+     * ({@link DeformationRenderer#reset}, {@link DeformationRenderer#invalidate}): a level left or a logout (the
+     * wasteland's whole client level was kept until the wave was next drawn from afar), and a change of resource packs
+     * or of the faces' shading (a shader pack on or off), after which its blocks are baked anew as the copies are.
+     */
+    static void reset() {
+        bakedFor = null;
+        pink = pale = null;
+        PLAIN.clear();
+        PLAIN.trim();
+    }
+
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES && WastelandGround.far() != null) {
             // On 1.20.1 the camera's turn is in the event's pose stack.

@@ -938,6 +938,7 @@ public final class DeformationRenderer {
     public static void invalidate() {
         modelsChanged = true;
         chaosPool = null; // baked anew when next asked for, by the Depth's creature too (which may ask first)
+        WaveFar.reset(); // the far wave's blocks too
     }
 
     /** A probe: the copies under a shader pack drawn as creatures ({@link CopyType}) or as the ground was. */
@@ -992,6 +993,7 @@ public final class DeformationRenderer {
         frameBridges.clear();
         AwakeningGround.reset();
         HollowGround.reset();
+        WaveFar.reset();
         source.clear();
         boundLevel = null;
         frameReady = false;
