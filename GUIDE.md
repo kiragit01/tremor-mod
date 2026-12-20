@@ -139,6 +139,8 @@ This is when it reached you at the peak of its anger (or almost at once after a 
 
 However it ends, after an Awakening the creature itself is gone: it goes deep.
 
+A setting changes what a catch does (`awakening.onCatch`). With `SWALLOW` there's no build-up and nothing to run from: you're held at once, its hill runs over you and swallows you straight into the hollow. With `KILL` the hill takes you in the same way and you die inside it: your things stay where you stood, and the ground settles back with no crater.
+
 ## It grows
 
 The creature grows along with the player. Its level goes by the days played by the one it hunts (the one it heard last, if within 96 blocks): the game counts your play time itself, a day is 20 minutes, and a death doesn't reset it. Hunting nobody, it takes the level of the least played of the players within 96 blocks. At level 0 it's exactly as this guide tells, and every number above is for it. On Calm it grows no further than level 2 (only the Awakening's circle goes by the player's real level). If a number in the config was changed by hand, the growth changes it in the same proportion, and the difficulty, depth and the Nether multiply on top, as always. To turn the growth off: `growth.enabled` in `config/tremor-common.toml` (then it's always as at level 0). An operator sees their own level and days played with `/tremor growth`.
