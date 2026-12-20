@@ -1,0 +1,42 @@
+# The copies' shade (briefs/copyshade.md) for a player joined to a dedicated server (Forge:
+# -Ptremor_autotest_server=127.0.0.1:25565, the player an op there): a torn hill of mass 4 on a grass field laid flat
+# by fills (each within 1.20.1's 32768 blocks), shot as 2.5.1 drew it (probe copies-shade-off) and as the mix
+# (copies-shade-on). In a game on a server "still" holds nothing: the tremor is held by its own (ai off, hold on).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=copyshade-join.txt [-Ptremor_autotest_server=...]
+waitchunks
+cmd gamerule sendCommandFeedback false
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd time set noon
+cmd tremor despawn all
+cmd gamemode spectator
+hud off
+
+log --- a hill of mass 4 on a grass field
+cmd tp @s 1015.0 90 1045.5 0 30
+# On a server the move and the chunks there come late (a new world's chunks made first): the fills wait for them.
+wait 200
+waitchunks
+wait 40
+cmd fill 1000 66 1030 1030 69 1060 minecraft:dirt
+cmd fill 1000 70 1030 1030 70 1060 minecraft:grass_block
+cmd fill 1000 71 1030 1030 95 1060 minecraft:air
+cmd fill 1000 96 1030 1030 120 1060 minecraft:air
+wait 20
+cmd tremor spawn 1015 70 1045
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor mass 4
+cmd tremor hold on
+cmd tp @s 1015.5 75 1054.5
+wait 200
+lookat tremor
+wait 5
+probe copies-shade-off
+wait 5
+screenshot j_now
+probe copies-shade-on
+wait 5
+screenshot j_mix
+cmd tremor despawn all
+quit
