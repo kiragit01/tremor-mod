@@ -51,6 +51,20 @@ public final class AwakeningRules {
         }
     }
 
+    /**
+     * What becomes of the things of a player a catch kills ({@code awakening.killThings}, with {@code onCatch} KILL).
+     * The owner, 2026-12-20, on why the belly is the default: «в моде по дефолту вроде если чел умер в изнанке то вещи
+     * в брюхо уходят. наверное логическая несостыковка будет». The experience falls where they died with every value.
+     */
+    public enum KillThings {
+        /** Into the creature's belly, as a death in the hollow sends them. */
+        BELLY,
+        /** Where the player died, as after any death, lying still. */
+        DROP,
+        /** Destroyed. */
+        GONE
+    }
+
     /** The run-over swallows once the tremor's middle is this many of its hill's side lengths from the held player... */
     static final double RUN_OVER_SIDES = 0.5;
     /** ...or all the same once it has come at them this long (ticks): something is in its way. */

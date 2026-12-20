@@ -139,7 +139,7 @@ This is when it reached you at the peak of its anger (or almost at once after a 
 
 However it ends, after an Awakening the creature itself is gone: it goes deep.
 
-A setting changes what a catch does (`awakening.onCatch`). With `SWALLOW` there's no build-up and nothing to run from: you're held at once, its hill runs over you and swallows you straight into the hollow. With `KILL` the hill takes you in the same way and you die inside it: your things stay where you stood, and the ground settles back with no crater.
+A setting changes what a catch does (`awakening.onCatch`). With `SWALLOW` there's no build-up and nothing to run from: you're held at once, its hill runs over you and swallows you straight into the hollow. With `KILL` the hill takes you in the same way and you die inside it, and the ground settles back with no crater; your things go into the creature's belly, or stay where you stood, or are gone (`awakening.killThings`). With no hollow there are no shards: of the things made from them only resonance arrows and the thumper are left, and a lair still takes you into the trial.
 
 ## It grows
 

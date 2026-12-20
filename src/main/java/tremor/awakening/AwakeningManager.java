@@ -802,15 +802,39 @@ public final class AwakeningManager {
     }
 
     /**
-     * What a player killed by a catch drops ({@code awakening.onCatch} KILL, {@link Awakening#kill}) is laid where they
-     * went under, lying still: vanilla flings a death's drops about, and these would fly out through the hill.
-     * Whether anything drops is the game's ({@code keepInventory}). Registered by {@link tremor.Tremor}.
+     * The one place for the things of a player killed by a catch ({@code awakening.onCatch} KILL, {@link
+     * Awakening#kill}), by {@code awakening.killThings}: into the creature's belly (the default, as a death in the
+     * hollow, {@link tremor.hollow.HollowRules#onLivingDrops}), laid where they went under, lying still (vanilla
+     * flings a death's drops about, and these would fly out through the hill), or gone. What was in the crafting
+     * grids and on the cursor goes with the rest. Whether anything drops at all is the game's ({@code keepInventory},
+     * the curse of vanishing); the experience falls where they died, untouched here. Registered by
+     * {@link tremor.Tremor}.
      */
     public static void onLivingDrops(net.minecraftforge.event.entity.living.LivingDropsEvent event) {
         Awakening awakening = event.getEntity() instanceof ServerPlayer player ? targetOf(player.getUUID()) : null;
         if (awakening != null && awakening.killing()) {
+            ServerPlayer player = (ServerPlayer) event.getEntity();
             Vec3 at = awakening.focus();
             net.minecraft.util.RandomSource random = awakening.level.getRandom();
+            java.util.List<net.minecraft.world.item.ItemStack> loose = tremor.hollow.HollowRules.takeLoose(player);
+            if (awakening.level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY)) {
+                loose.forEach(player.getInventory()::placeItemBackInInventory);
+                loose = java.util.List.of();
+            }
+            AwakeningRules.KillThings things = TremorConfig.COMMON.awakening.killThings.get();
+            if (things != AwakeningRules.KillThings.DROP) {
+                if (things == AwakeningRules.KillThings.BELLY) {
+                    java.util.List<net.minecraft.world.item.ItemStack> all = new java.util.ArrayList<>(loose);
+                    event.getDrops().forEach(drop -> all.add(drop.getItem()));
+                    tremor.hollow.HollowRules.toBelly(player, all);
+                }
+                event.setCanceled(true);
+                return;
+            }
+            for (net.minecraft.world.item.ItemStack stack : loose) {
+                event.getDrops().add(new net.minecraft.world.entity.item.ItemEntity(awakening.level, at.x(), at.y(),
+                        at.z(), stack));
+            }
             for (net.minecraft.world.entity.item.ItemEntity drop : event.getDrops()) {
                 // A ragged handful round the spot, not one neat pile.
                 drop.setPos(at.x() + (random.nextDouble() - 0.5) * 0.9, at.y() + 0.1,

@@ -356,6 +356,7 @@
   "tremor.configuration.hollow.level.beatFastTicks": "Пульс узла в конце (тики)",
   "tremor.configuration.awakening": "Пробуждение",
   "tremor.configuration.awakening.onCatch": "Когда тварь догнала игрока",
+  "tremor.configuration.awakening.killThings": "Вещи убитого игрока",
   "tremor.configuration.awakening.seekSeconds": "Поиск игрока на пике (с)",
   "tremor.configuration.awakening.catchDistance": "Расстояние, с которого начинается",
   "tremor.configuration.awakening.searchRadius": "Радиус поиска на пике",

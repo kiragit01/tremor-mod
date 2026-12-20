@@ -966,6 +966,7 @@ public final class TremorConfig {
         public final ForgeConfigSpec.BooleanValue lethal;
         public final ForgeConfigSpec.BooleanValue spawnProtection;
         public final ForgeConfigSpec.EnumValue<tremor.awakening.AwakeningRules.OnCatch> onCatch;
+        public final ForgeConfigSpec.EnumValue<tremor.awakening.AwakeningRules.KillThings> killThings;
 
         Awakening(ForgeConfigSpec.Builder b) {
             b.comment("The Awakening: at the top of its anger the entity seeks a player, and once it has",
@@ -979,12 +980,22 @@ public final class TremorConfig {
                             "nothing to run from: the player is held at once, the tremor's hill runs over them and",
                             "swallows them straight into the hollow (a huge one's into the trial). KILL: no Awakening and",
                             "no hollow: the player is held, the hill runs over them, takes them in and they die inside",
-                            "it; their things lie where they died, as after any death (keepInventory is respected), and",
-                            "the ground settles back as it was, with no crater. With either the tremor then goes deep",
-                            "as after an Awakening (cooldownSeconds). A lair's oil and the shards' ritual are not",
-                            "changed by this")
+                            "it (what becomes of their things: killThings), and the ground settles back as it was, with",
+                            "no crater. With either the tremor then goes deep as after an Awakening (cooldownSeconds).",
+                            "Mind with KILL: with no hollow there are no shards, so the resonant helmet, the geophone,",
+                            "the seismograph, the hush charm and the muffled steps book cannot be crafted; resonance",
+                            "arrows and the thumper still can. The lairs are not changed: their oil, their closing and",
+                            "a node's catch still take players into the trial, where the belly gives their things",
+                            "back. The shards' ritual is not changed either")
                     .translation(KEY + "awakening.onCatch")
                     .defineEnum("onCatch", tremor.awakening.AwakeningRules.OnCatch.AWAKENING);
+            killThings = b.comment("With onCatch = KILL, what becomes of the things the killed player carried. BELLY: they",
+                            "go into the creature's belly, as after a death in the hollow, and can be taken back in",
+                            "the trial (a lair still leads there). DROP: they lie where the player died, as after any",
+                            "death. GONE: they are destroyed. keepInventory and the curse of vanishing work as in",
+                            "vanilla, and the experience falls where the player died with every value")
+                    .translation(KEY + "awakening.killThings")
+                    .defineEnum("killThings", tremor.awakening.AwakeningRules.KillThings.BELLY);
             seekSeconds = b.comment("At the top of its anger (AWAKENING) the entity goes for the sounds it hears,",
                             "faster than hunting, its anger held at the top; if it has reached nobody this long after",
                             "it got there, it calms down to HUNTING (halfway between behavior.huntAt and awakenAt) and",
