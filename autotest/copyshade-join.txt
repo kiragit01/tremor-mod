@@ -20,7 +20,8 @@ waitchunks
 wait 40
 cmd fill 1000 66 1030 1030 69 1060 minecraft:dirt
 cmd fill 1000 70 1030 1030 70 1060 minecraft:grass_block
-cmd fill 1000 71 1030 1030 80 1060 minecraft:air
+cmd fill 1000 71 1030 1030 95 1060 minecraft:air
+cmd fill 1000 96 1030 1030 120 1060 minecraft:air
 wait 20
 cmd tremor spawn 1015 70 1045
 cmd tremor ai off
