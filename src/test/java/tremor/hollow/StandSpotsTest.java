@@ -49,6 +49,19 @@ class StandSpotsTest {
         }
     }
     @Test
+    void aroundIsThePlaceThenItsFourSidesThenItsCornersOnItsOwnLevel() {
+        List<StandSpots.Offset> around = StandSpots.around(1);
+        assertEquals(9, around.size());
+        assertEquals(new StandSpots.Offset(0, 0, 0), around.get(0));
+        for (int i = 1; i < 9; i++) {
+            StandSpots.Offset o = around.get(i);
+            assertEquals(0, o.dy());
+            assertEquals(i <= 4 ? 1 : 2, o.dx() * o.dx() + o.dz() * o.dz(), "at " + i);
+        }
+        assertEquals(25, StandSpots.around(2).size());
+    }
+
+    @Test
     void ownCraterOnlyAfterADefeatAndAtItsSwallowPointOrBottom() {
         assertTrue(StandSpots.ownCrater(true, 100.5, -40.5, 100.5, -40.5)); // the swallow point itself
         assertTrue(StandSpots.ownCrater(true, 100.5, -40.5, 101.5, -39.5)); // its bottom, by the column nearest it
