@@ -250,6 +250,7 @@ public final class Tremor {
         game.addListener(AwakeningManager::onPlayerLoggedIn);
         // Lowest priority: a death another listener cancelled is none.
         game.addListener(EventPriority.LOWEST, LivingDeathEvent.class, AwakeningManager::onLivingDeath);
+        game.addListener(AwakeningManager::onLivingDrops);
         // Highest priority: the fall of a rooted target does not happen, for anybody else either.
         game.addListener(EventPriority.HIGHEST, LivingFallEvent.class, AwakeningManager::onLivingFall);
         // High priority: the entities go deep before TremorManager drops its runtimes.

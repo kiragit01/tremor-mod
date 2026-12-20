@@ -244,6 +244,11 @@ final class TremorMind {
      * keeps the look of lying in wait meanwhile (low, wide, breathing), and its stage changes without a sound.
      */
     private boolean ambushLook;
+    /**
+     * Taken by a catch whose swallow hill rises out of its own ({@link #standAt}): the height its bump still stands at,
+     * sinking into that hill; 0 for every other catch (the bump sinks away at once).
+     */
+    private double standing;
     /** Game time before which it strikes nobody: let go by an ambush somebody got out of ({@link #freeFromAmbush}). */
     private long graceUntil;
     /** Game time before which its anger does not reach the top: the chase after an escape ({@link #freeFromAmbush}). */
@@ -772,7 +777,7 @@ final class TremorMind {
         Stage stage = meter.stage();
         boolean yielding = yieldTicks >= 0;
         // A heavier tremor is higher (Mass), at the size its hill is drawn at while it grows or shrinks.
-        double amplitude = entity.absorbed() ? (ambushLook ? Ambush.HEIGHT : 0) : entity.leaving() && !yielding ? 0
+        double amplitude = entity.absorbed() ? (ambushLook ? Ambush.HEIGHT : standing) : entity.leaving() && !yielding ? 0
                 : Mass.height(base.amplitude(), entity.shownMass()) * TremorConfig.COMMON.amplitudeFactor(stage)
                 * (yielding ? yieldShare() : 1);
         if (lurkAt != null) {
@@ -986,12 +991,18 @@ final class TremorMind {
      */
     void absorb() {
         lurkAt = null;
+        standing = 0;
         entity.setAbsorbed(true);
         orders.clear();
         entity.setLeaving(false);
         Stage before = entity.stage();
         meter.forceStage(Stage.AWAKENING);
         settle(before);
+    }
+
+    /** Taken ({@link #absorb}), its bump stands at {@code height} from now on rather than sinking away at once. */
+    void standAt(double height) {
+        standing = Math.max(0, height);
     }
 
     /** Whether an Awakening took the entity ({@link #absorb}). */

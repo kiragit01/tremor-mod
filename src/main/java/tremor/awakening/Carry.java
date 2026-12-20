@@ -468,7 +468,7 @@ public final class Carry {
     }
 
     /** The huge one heads for where the player stands (a goto, which its brain does not override). */
-    private static void aim(TremorRuntime big, ServerPlayer player) {
+    static void aim(TremorRuntime big, ServerPlayer player) {
         long goal = big.snap(BlockPos.containing(player.getX(), player.getY() - 0.2, player.getZ()));
         if (goal != SurfaceGraph.NO_NODE) {
             big.moveTo(goal, null);
