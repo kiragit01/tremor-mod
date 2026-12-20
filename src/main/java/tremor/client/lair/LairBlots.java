@@ -437,6 +437,7 @@ public final class LairBlots {
         }
         look(mc.level, seen, pos);
         broke(mc, pos);
+        mended(mc.level, pos);
         ride();
         laid(mc.level, cam, pos);
         for (Cell cell : seen) {
@@ -748,6 +749,42 @@ public final class LairBlots {
     /** The block under the crosshair as of the frame before, and whether it stood then: one this player broke. */
     private static BlockPos aimed;
     private static boolean aimedSolid;
+    /** Blocks the lair mends ({@link #mending}), by the game time it was told; given up this many ticks on (as MendVines). */
+    private static final Map<BlockPos, Long> MENDING = new HashMap<>();
+    private static final long MEND_MOST = 160;
+
+    /** The lair mends the block at {@code pos} ({@code tremor.lair.LairMend}): a hole dug there closes once it is back. */
+    static void mending(ClientLevel level, BlockPos pos) {
+        MENDING.put(pos.immutable(), level.getGameTime());
+    }
+
+    /**
+     * The holes whose blocks the lair has mended, back in place: no more holes, the faces round them laid again with them
+     * shut, so the block comes back with the oil it had (the owner, 2026-12-20: «всё ещё нет мазута когда блок ломаешь и
+     * он восстанавливается»). A block a player puts back in a hole leaves it as it is.
+     */
+    private static void mended(ClientLevel level, BlockPos.MutableBlockPos pos) {
+        long now = level.getGameTime();
+        MENDING.entrySet().removeIf(told -> {
+            BlockPos at = told.getKey();
+            if (!level.getBlockState(at).isSolidRender(level, at)) {
+                return now - told.getValue() > MEND_MOST || now < told.getValue(); // still held; given up, or another level
+            }
+            for (Lair lair : LAIRS.values()) {
+                WorldLairClient.Known k = lair.known;
+                int x = at.getX() - k.x, y = at.getY() - k.y, z = at.getZ() - k.z;
+                if (lair.mesh == null || k.level != level || lair.holes.remove(LairShape.key(x, y, z)) == null) {
+                    continue;
+                }
+                for (int d = 0; d < 6; d++) { // its walls, covered again
+                    lair.holeFaces.remove(holeKey(x + VeinWeb.DX[d], y + VeinWeb.DY[d], z + VeinWeb.DZ[d], d ^ 1));
+                }
+                Tremor.LOGGER.info("Lair blots: the hole at {} {} {} mended: {} faces round it laid again with the oil",
+                        at.getX(), at.getY(), at.getZ(), relay(level, lair, x, y, z, pos));
+            }
+            return true;
+        });
+    }
 
     /** A block this player broke since the frame before, if any, opened ({@link #opened}); the block aimed at now. */
     private static void broke(Minecraft mc, BlockPos.MutableBlockPos pos) {
