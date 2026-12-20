@@ -130,6 +130,11 @@ public final class BellyEnding {
     /** At home: how deep the real oil is in the one column the player rises through (blocks). */
     static final int HOME_DEPTH = 3;
     /**
+     * At home: where that column may be, the place itself first, then the eight round it, the nearest first: never two
+     * blocks off, where it could lie behind a wall (inside a house beside the place).
+     */
+    static final List<tremor.hollow.StandSpots.Offset> BESIDE = tremor.hollow.StandSpots.around(1);
+    /**
      * At home: the lift starts at LIFT_AT and the stain spreads from STAIN_AT, so the eyes come out of the oil while
      * its rim is still spreading round them (the black lifted by then); then the chosen
      * come up one every HOME_EVERY, each over HOME_RISE, between HOME_RIM_IN and HOME_RIM_OUT blocks from the middle;
@@ -1192,8 +1197,18 @@ public final class BellyEnding {
             e.m.homeY = y;
         } else {
             // The one column the player rises through is real oil; the rest of what is seen is the stain over the ground.
-            e.m.pool = new OilPatch(home, under, 0, 0, 1);
-            e.m.centre = e.m.pool.at(under.getX(), under.getZ());
+            // Under them, else the nearest plain one beside it (a path, a slab, a step's edge or a block set there since
+            // holds none): they still come up out of the oil, a block aside (the owner, 2026-12-20: «заспавнить возле
+            // лужи а не в ней типа я выплываю»).
+            for (tremor.hollow.StandSpots.Offset o : BESIDE) {
+                OilPatch pool = new OilPatch(home, under.offset(o.dx(), 0, o.dz()), 0, 0, 1);
+                OilPatch.Cell centre = pool.at(under.getX() + o.dx(), under.getZ() + o.dz());
+                if (centre != null) {
+                    e.m.pool = pool;
+                    e.m.centre = centre;
+                    break;
+                }
+            }
             if (e.m.centre != null) {
                 int depth = e.m.pool.deepen(e.m.centre, HOME_DEPTH);
                 x = e.m.centre.top.getX() + 0.5;
@@ -1202,8 +1217,14 @@ public final class BellyEnding {
                 e.m.target = e.m.centre.top.getY() + 1.04;
                 e.m.homeY = e.m.centre.top.getY() + 1;
             } else {
-                e.m.up = true; // no ground to rise out of: standing where they were
-                e.m.homeY = from.y;
+                // No ground to rise out of: standing where they were, or where they fit nearest if something stands
+                // there since (a block on the spot, a roof over the head), never in blocks.
+                Vec3 stand = tremor.hollow.HollowManager.standSpot(home, player, from, false);
+                x = stand.x;
+                y = stand.y;
+                z = stand.z;
+                e.m.up = true;
+                e.m.homeY = y;
             }
         }
         e.m.homeX = x;
@@ -1220,8 +1241,10 @@ public final class BellyEnding {
         e.phase = Phase.HOME;
         e.ticks = 0;
         Tremor.LOGGER.info("belly ending: home, {}, {} to come", e.m.lair ? String.format(java.util.Locale.ROOT,
-                "on the lair's shore at %.1f %.1f %.1f", x, y, z) : e.m.centre != null ? "a column of oil" : "no column",
-                e.taken.size());
+                "on the lair's shore at %.1f %.1f %.1f", x, y, z) : e.m.centre == null ? String.format(java.util.Locale.ROOT,
+                "no column, standing at %.1f %.1f %.1f (taken at %.1f %.1f %.1f)", x, y, z, from.x, from.y, from.z)
+                : e.m.centre.top.getX() == under.getX() && e.m.centre.top.getZ() == under.getZ() ? "a column of oil"
+                : "a column of oil a block aside, at " + e.m.centre.top.toShortString(), e.taken.size());
         status(player, "HOME");
     }
 
@@ -1399,7 +1422,9 @@ public final class BellyEnding {
             if (bringHome && player != null && Wasteland.is(player.level())) {
                 ServerLevel home = server.getLevel(e.m.fromLevel);
                 home = home != null ? home : server.overworld();
-                Vec3 to = tremor.lair.WorldLairs.home(player, home, e.m.fromPos);
+                // Never into a block set on the spot while they were away, as the walk into the light.
+                Vec3 to = tremor.hollow.HollowManager.standSpot(home, player,
+                        tremor.lair.WorldLairs.home(player, home, e.m.fromPos), false);
                 moving = true;
                 try {
                     player.teleportTo(home, to.x, to.y, to.z, Set.of(), e.m.fromYaw, e.m.fromPitch);

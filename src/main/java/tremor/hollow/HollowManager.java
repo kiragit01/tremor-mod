@@ -584,9 +584,9 @@ public final class HollowManager {
      * «чуть сместить»); with none near, or over the player's own crater of a defeat ({@code own},
      * {@link StandSpots#ownCrater}), the first place the player fits is let down onto what is under it, so nobody
      * is put out in mid-air; one over a drop into lava or fire, or deeper than {@value #MAX_DROP} blocks, is no place;
-     * else there all the same.
+     * else there all the same. The trial's way home asks it too ({@code tremor.wasteland.BellyEnding}).
      */
-    private static Vec3 standSpot(ServerLevel level, ServerPlayer player, Vec3 pos, boolean own) {
+    public static Vec3 standSpot(ServerLevel level, ServerPlayer player, Vec3 pos, boolean own) {
         EntityDimensions size = player.getDimensions(Pose.SWIMMING);
         Vec3 down = null; // the first place let down further, should no ground be near
         for (StandSpots.Offset offset : StandSpots.offsets()) {

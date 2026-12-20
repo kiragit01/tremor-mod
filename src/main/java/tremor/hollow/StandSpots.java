@@ -47,6 +47,12 @@ public final class StandSpots {
         return OFFSETS;
     }
 
+    /** The offsets on the place's own level at most {@code reach} blocks off either way, in the same order. */
+    public static List<Offset> around(int reach) {
+        return OFFSETS.stream().filter(o -> o.dy() == 0 && Math.abs(o.dx()) <= reach && Math.abs(o.dz()) <= reach)
+                .toList();
+    }
+
     /** How far an offset is: a block aside counts as four up, a block down as two up. */
     static int cost(Offset offset) {
         return 4 * (offset.dx() * offset.dx() + offset.dz() * offset.dz())
