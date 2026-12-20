@@ -1,0 +1,231 @@
+# The copies' light before and after under his shader pack (Complementary Reimagined r5.10.1 with his settings, Iris
+# 1.8.14, Sodium 0.8.13), the scenes of copylight-sheets.txt shot the same way (its comment says how):
+#   p_  the field by day (f_ there)
+#   s_  the same field with the pack switched off (Sodium's own light of the ground)
+#   q_  the stone tunnel (t_ there)
+#   k_  the cave lit by torches at night (c_ there)
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=copylight-pack.txt -Ptremor_autotest_timeout=1500 -Ptremor_shaders=true
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+config marks.enabled false
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.graceSeconds 300
+render 12
+hud off
+
+log --- p. a field by day, under the pack
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 476.5 90 566.5
+wait 60
+waitchunks
+cmd kill @e[type=!player]
+cmd execute positioned 476.5 0 558.5 positioned over motion_blocking_no_leaves run tremor spawn ~ ~-1 ~
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor set amplitude 2.5
+cmd tremor hold on
+cmd execute positioned 476.5 0 565.5 positioned over motion_blocking_no_leaves run tp @s ~ ~3.5 ~
+wait 100
+lookat tremor
+wait 5
+still on
+wait 5
+probe copies-light-even
+wait 5
+screenshot p_up_before
+probe copies-light-ground
+wait 5
+screenshot p_up_after
+probe copies-rest-on
+probe copies-light-even
+wait 5
+screenshot p_rest_before
+probe copies-light-ground
+wait 5
+screenshot p_rest_after
+tint on
+wait 5
+screenshot p_rest_where
+tint off
+probe copies-hide-on
+wait 5
+screenshot p_bare
+probe copies-hide-off
+probe copies-rest-off
+still off
+cmd tremor despawn all
+wait 20
+
+log --- s. the same field, Sodium without the pack
+cmd gamemode spectator
+probe shaders-off
+wait 40
+cmd execute in minecraft:overworld run tp @s 476.5 90 566.5
+wait 60
+waitchunks
+cmd kill @e[type=!player]
+cmd execute positioned 476.5 0 558.5 positioned over motion_blocking_no_leaves run tremor spawn ~ ~-1 ~
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor set amplitude 2.5
+cmd tremor hold on
+cmd execute positioned 476.5 0 565.5 positioned over motion_blocking_no_leaves run tp @s ~ ~3.5 ~
+wait 100
+lookat tremor
+wait 5
+still on
+wait 5
+probe copies-light-even
+wait 5
+screenshot s_up_before
+probe copies-light-ground
+wait 5
+screenshot s_up_after
+probe copies-rest-on
+probe copies-light-even
+wait 5
+screenshot s_rest_before
+probe copies-light-ground
+wait 5
+screenshot s_rest_after
+tint on
+wait 5
+screenshot s_rest_where
+tint off
+probe copies-hide-on
+wait 5
+screenshot s_bare
+probe copies-hide-off
+probe copies-rest-off
+still off
+cmd tremor despawn all
+wait 20
+
+probe shaders-on
+wait 40
+
+log --- q. a stone tunnel two wide and three high, dark, night vision, under the pack
+cmd tp @s 1015.0 80 1030.5 0 5
+wait 40
+waitchunks
+cmd fill 990 60 990 1090 69 1090 minecraft:stone
+cmd fill 990 70 990 1090 70 1090 minecraft:grass_block
+cmd fill 990 71 990 1090 120 1090 minecraft:air
+cmd fill 1006 70 1020 1023 77 1070 minecraft:stone
+cmd fill 1014 71 1022 1015 73 1068 minecraft:air
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tp @s 1015.0 71.2 1039.5 0 8
+wait 20
+cmd tremor spawn 1014 70 1046
+cmd tremor ai off
+cmd tremor stage alert
+cmd tremor hold on
+wait 100
+cmd gamerule sendCommandFeedback true
+cmd tremor info
+cmd gamerule sendCommandFeedback false
+still on
+wait 5
+probe copies-light-even
+wait 5
+screenshot q_up_before
+probe copies-light-ground
+wait 5
+screenshot q_up_after
+probe copies-rest-on
+probe copies-light-even
+wait 5
+screenshot q_rest_before
+probe copies-light-ground
+wait 5
+screenshot q_rest_after
+tint on
+wait 5
+screenshot q_rest_where
+tint off
+probe copies-hide-on
+wait 5
+screenshot q_bare
+probe copies-hide-off
+probe copies-rest-off
+still off
+cmd tremor despawn all
+cmd effect clear @s
+wait 20
+
+log --- k. a cave lit by torches at night, under the pack
+cmd time set midnight
+cmd tp @s 1120.5 90 1120.5
+wait 40
+waitchunks
+cmd fill 1098 30 1098 1142 62 1142 minecraft:stone
+cmd fill 1106 38 1108 1134 44 1132 minecraft:air
+cmd fill 1110 45 1112 1128 47 1128 minecraft:air
+cmd fill 1114 48 1116 1124 49 1124 minecraft:air
+cmd fill 1103 39 1114 1105 43 1126 minecraft:air
+cmd fill 1135 38 1110 1137 41 1120 minecraft:air
+cmd fill 1106 37 1108 1113 37 1115 minecraft:gravel
+cmd fill 1124 37 1124 1134 37 1132 minecraft:andesite
+cmd fill 1105 40 1126 1105 44 1132 minecraft:andesite
+cmd fill 1135 42 1108 1135 44 1112 minecraft:diorite
+cmd fill 1116 45 1107 1124 45 1111 minecraft:granite
+cmd fill 1126 38 1112 1128 40 1114 minecraft:stone
+cmd fill 1112 38 1126 1113 39 1128 minecraft:stone
+cmd setblock 1115 38 1119 minecraft:torch
+cmd setblock 1127 38 1122 minecraft:torch
+cmd setblock 1121 38 1128 minecraft:torch
+cmd setblock 1108 38 1112 minecraft:torch
+cmd tp @s 1116.5 38.2 1114.5 -45 10
+wait 40
+cmd tremor spawn 1121 37 1120
+cmd tremor ai off
+cmd tremor stage alert
+cmd tremor hold on
+wait 100
+lookat tremor
+wait 5
+still on
+wait 5
+probe copies-light-even
+wait 5
+screenshot k_up_before
+probe copies-light-ground
+wait 5
+screenshot k_up_after
+probe copies-rest-on
+probe copies-light-even
+wait 5
+screenshot k_rest_before
+probe copies-light-ground
+wait 5
+screenshot k_rest_after
+tint on
+wait 5
+screenshot k_rest_where
+tint off
+probe copies-hide-on
+wait 5
+screenshot k_bare
+probe copies-hide-off
+probe copies-rest-off
+still off
+cmd tremor despawn all
+cmd time set noon
+wait 20
+
+quit

@@ -74,17 +74,17 @@ import java.util.Set;
  * ({@link RenderReach}): a starting ripple widens the collection once, and it shrinks back once the ripple is over.
  * A big bump's collection is spread over frames, its last one drawn meanwhile ({@link #advanceCollect}).
  * The zone's voxels are scanned once over several frames and kept ({@link ZoneColumns}); each frame evaluates only
- * those in view. A voxel's block model is tesselated into {@link VertexList}s (with the real biome tint and the
- * light of the open space next to the original block) the first time it rises above the threshold, a limited number
- * per frame, and kept, keyed by position, while the bump stays near or the zone lasts, so a moving bump only bakes the
- * voxels it newly raises; the zone's ground that will breathe is baked ahead in the spare bakes of each frame. Every
- * frame the heights are evaluated and the baked meshes are replayed at that offset, so the per-frame cost is just
- * copying vertices. A copy the camera is inside (a player in a hill risen around them, SPEC 9) is replayed inside out
- * as well ({@link VertexList#emitInside}; the blocks style only): its faces close the view in, as the copies around it
- * do, instead of letting it through to what lies beyond them, so the sky does not show through a hill that is still
- * over the player's eyes. Opaque layers are drawn after the block entities, translucent and tripwire layers in their own
- * terrain passes so that they blend correctly (and survive Fabulous graphics, which clears its translucent target
- * before the translucent terrain).
+ * those in view. A voxel's block model is tesselated into {@link VertexList}s (with the real biome tint, and the light
+ * and shade its block has in the ground: {@link #bakeGround}) the first time it rises above the threshold, a limited
+ * number per frame, and kept, keyed by position, while the bump stays near or the zone lasts, so a moving bump only
+ * bakes the voxels it newly raises; the zone's ground that will breathe is baked ahead in the spare bakes of each
+ * frame. Every frame the heights are evaluated and the baked meshes are replayed at that offset, so the per-frame cost
+ * is just copying vertices. A copy the camera is inside (a player in a hill risen around them, SPEC 9) is replayed
+ * inside out as well ({@link VertexList#emitInside}; the blocks style only): its faces close the view in, as the copies
+ * around it do, instead of letting it through to what lies beyond them, so the sky does not show through a hill that is
+ * still over the player's eyes. Opaque layers are drawn after the block entities, translucent and tripwire layers in
+ * their own terrain passes so that they blend correctly (and survive Fabulous graphics, which clears its translucent
+ * target before the translucent terrain).
  * <p>
  * Once per game tick a running ripple and every ring also kick up a little dust of the ground along their fronts
  * ({@link #spawnDust}, {@link #spawnRingDust}), from the collected voxels, and so does a rising or settling hill from
@@ -948,6 +948,38 @@ public final class DeformationRenderer {
     }
 
     /**
+     * A probe (measuring): bakes the columns drawn in the last frame again, six times over each way (lit evenly as
+     * before, and as the ground, {@link #bakeGround}), by turns, and says how long a bake took on average either way.
+     */
+    public static String benchBakes() {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null || drawn.isEmpty()) {
+            return "probe: no copies drawn to bake";
+        }
+        List<Column> cols = new ArrayList<>(drawn);
+        LevelVoxelView view = source.begin(level);
+        boolean was = groundLight;
+        long[] took = new long[2];
+        for (int turn = 0; turn < 6; turn++) {
+            groundLight = (turn & 1) == 1;
+            long start = System.nanoTime();
+            for (int round = 0; round < 2; round++) {
+                for (Column col : cols) {
+                    bake(level, view, col);
+                }
+            }
+            took[turn & 1] += System.nanoTime() - start;
+        }
+        groundLight = was;
+        for (Column col : cols) {
+            bake(level, view, col);
+        }
+        double bakes = 6.0 * cols.size();
+        return String.format(Locale.ROOT, "probe: %d columns, a bake %.2f us evenly as before, %.2f us as the ground",
+                cols.size(), took[0] / 1e3 / bakes, took[1] / 1e3 / bakes);
+    }
+
+    /**
      * A probe: the wasteland's ground scanned by strips as the player runs or from scratch at every move ({@code on},
      * {@code off}); each strip checked against a scan from scratch ({@code check-on}, {@code check-off}); or the ground
      * scanned from scratch now ({@code rescan}: the frames before and after it must be the same).
@@ -1013,7 +1045,7 @@ public final class DeformationRenderer {
         RenderLevelStageEvent.Stage stage = event.getStage();
         if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             long start = System.nanoTime();
-            frameReady = prepare(event);
+            frameReady = !hideCopies && prepare(event);
             prepareNanos = System.nanoTime() - start;
             if (frameReady) {
                 RenderStats.recordPrepare(prepareNanos);
@@ -1238,6 +1270,9 @@ public final class DeformationRenderer {
                     && col.decoState.getBlock() instanceof tremor.block.WastelandLayerBlock) {
                 // A dune's layer lies on this ground: the changing copy takes its place, just over its top.
                 col.h = Math.max(col.h, col.decoState.getValue(tremor.block.WastelandLayerBlock.LAYERS) / 8.0 + 0.02);
+            }
+            if (restCopies) {
+                col.h = REST;
             }
             drawn.add(col);
             total += col.cost();
@@ -3446,7 +3481,7 @@ public final class DeformationRenderer {
     static VertexList bakeSolid(ClientLevel level, BlockState state) {
         Map<RenderType, VertexList> meshes = new HashMap<>();
         probe.set(level, 15, 0);
-        bakeBlock(Minecraft.getInstance().getBlockRenderer(), level, state, BlockPos.ZERO, meshes);
+        bakeBlock(Minecraft.getInstance().getBlockRenderer(), level, state, BlockPos.ZERO, meshes, ALL_QUADS);
         probe.set(null, 0, 0);
         VertexList solid = meshes.get(RenderType.solid());
         return solid != null ? solid : new VertexList();
@@ -3478,7 +3513,7 @@ public final class DeformationRenderer {
                 continue; // coloured by the biome (grass, leaves): would come out grey here
             }
             Map<RenderType, VertexList> meshes = new HashMap<>();
-            bakeBlock(dispatcher, level, state, at, meshes);
+            bakeBlock(dispatcher, level, state, at, meshes, ALL_QUADS);
             if (meshes.size() == 1 && meshes.get(RenderType.solid()) != null && meshes.get(RenderType.solid()).size() > 0) {
                 pool.add(meshes.get(RenderType.solid()));
             }
@@ -3590,12 +3625,11 @@ public final class DeformationRenderer {
             col.lightPos = null;
             return;
         }
-        // A fill cell is open: the copy in it has its light.
+        // A fill cell is open: the copy in it has its light. The faces buried in the ground take this light.
         col.lightPos = col.fill ? pos : SurfaceLight.brightestOpenNeighbour(level, view, pos, col.axis);
         col.skyLight = level.getBrightness(LightLayer.SKY, col.lightPos);
         col.blockLight = level.getBrightness(LightLayer.BLOCK, col.lightPos);
         BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
-        probe.set(level, col.skyLight, col.blockLight);
         int light = col.skyLight << 4 | col.blockLight;
         bakeInto(dispatcher, level, state, source, light, col.meshes);
         col.oilMeshes.clear();
@@ -3651,14 +3685,17 @@ public final class DeformationRenderer {
      */
     private static final Map<BlockState, Map<RenderType, VertexList>[]> shared = new HashMap<>();
 
-    /** {@link #bakeBlock} into {@code into}; for the wasteland's own blocks from {@link #shared} ({@code light}: sky, block). */
+    /**
+     * {@link #bakeGround} into {@code into} ({@code light}: sky, block); the wasteland's own blocks evenly lit, from
+     * {@link #shared}.
+     */
     private static void bakeInto(BlockRenderDispatcher dispatcher, ClientLevel level, BlockState state, BlockPos pos,
                                  int light, Map<RenderType, VertexList> into) {
         if (!(state.getBlock() instanceof tremor.block.WastelandLayerBlock)
                 && !state.is(tremor.block.TremorBlocks.WASTELAND_GROUND.get())
                 && !state.is(tremor.block.TremorBlocks.WASTELAND_GROUND_PALE.get())
                 && !state.is(tremor.block.TremorBlocks.OIL_MASS.get())) {
-            bakeBlock(dispatcher, level, state, pos, into);
+            bakeGround(dispatcher, level, state, pos, light, into);
             return;
         }
         @SuppressWarnings("unchecked")
@@ -3666,20 +3703,124 @@ public final class DeformationRenderer {
         Map<RenderType, VertexList> meshes = byLight[light];
         if (meshes == null) {
             byLight[light] = meshes = new java.util.IdentityHashMap<>(2);
-            bakeBlock(dispatcher, level, state, pos, meshes);
+            probe.set(level, light >> 4, light & 15);
+            bakeBlock(dispatcher, level, state, pos, meshes, ALL_QUADS);
         }
         into.putAll(meshes);
     }
 
+    /**
+     * How much darker than the faces open to the air (their own shading) a face of a copy buried in the ground is: as
+     * dark as a face lying along a wall is on average in the game's soft shade.
+     */
+    static final float BURIED_SHADE = 0.8f;
+    /** Whether the copies are lit as their blocks are in the ground ({@link #bakeGround}); off: as before (a probe). */
+    private static boolean groundLight = true;
+
+    /**
+     * {@link #bakeBlock} lit as the block is in the ground at {@code pos} (the owner, 2026-12-20: «у фантомных блоков
+     * вообще изначально есть косяк что освещение нормально не просчитывается... грани ярче чем изначальная, потому
+     * что типа тени нет»): the faces the game draws there, open to the air, with the light and the soft shade (ambient
+     * occlusion) their real neighbours give them, as the chunk's own mesh has them, so that a copy at its place cannot
+     * be told from the ground beside it; the faces buried in the ground, which show only once the copy rises and whose
+     * neighbours would leave them black, with {@code light} (sky, block: the open space nearest the block) and
+     * {@link #BURIED_SHADE}. It used to be baked whole with that one light, every face as bright as the open space next
+     * to it, with no shade at all: in a tunnel the copies' sides stood out bright against its walls.
+     */
+    private static void bakeGround(BlockRenderDispatcher dispatcher, ClientLevel level, BlockState state, BlockPos pos,
+                                   int light, Map<RenderType, VertexList> into) {
+        if (!groundLight) {
+            probe.set(level, light >> 4, light & 15);
+            bakeBlock(dispatcher, level, state, pos, into, ALL_QUADS);
+            return;
+        }
+        int open = 1 << SIDELESS;
+        BlockPos.MutableBlockPos beside = new BlockPos.MutableBlockPos();
+        for (Direction d : DIRECTIONS) {
+            if (net.minecraft.world.level.block.Block.shouldRenderFace(state, level, pos, d, beside.setWithOffset(pos, d))) {
+                open |= 1 << d.ordinal();
+            }
+        }
+        probe.ground(level);
+        bakeBlock(dispatcher, level, state, pos, into, open);
+        if (open != ALL_QUADS) {
+            probe.set(level, light >> 4, light & 15, BURIED_SHADE);
+            bakeBlock(dispatcher, level, state, pos, into, ALL_QUADS & ~open);
+        }
+    }
+
+    /** A bit for the quads of a model on no side of the block ({@link Sides}), after those of the six. */
+    private static final int SIDELESS = 6;
+    private static final int ALL_QUADS = (1 << (SIDELESS + 1)) - 1;
+
+    /**
+     * Tesselates {@code state}'s model as at {@code pos} into {@code into}, as the world {@link #probe} is set to shows
+     * it: its quads on the sides whose bits are set in {@code quads} ({@link Direction} ordinal, {@link #SIDELESS}).
+     */
     private static void bakeBlock(BlockRenderDispatcher dispatcher, ClientLevel level, BlockState state, BlockPos pos,
-                                  Map<RenderType, VertexList> into) {
+                                  Map<RenderType, VertexList> into, int quads) {
         BakedModel model = dispatcher.getBlockModel(state);
         ModelData data = model.getModelData(probe, pos, state, level.getModelData(pos));
-        random.setSeed(state.getSeed(pos));
+        long seed = state.getSeed(pos);
+        random.setSeed(seed);
+        BakedModel only = quads == ALL_QUADS ? model : new Sides(model, quads);
         for (RenderType type : model.getRenderTypes(state, random, data)) {
             VertexList mesh = into.computeIfAbsent(type, t -> new VertexList());
-            dispatcher.renderBatched(state, pos, probe, new PoseStack(), mesh, false, random, data, type);
+            dispatcher.getModelRenderer().tesselateBlock(probe, only, state, pos, new PoseStack(), mesh, false, random,
+                    seed, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, data, type);
         }
+    }
+
+    /** A model's quads on some of its sides only ({@link #bakeBlock}). */
+    private static final class Sides extends net.neoforged.neoforge.client.model.BakedModelWrapper<BakedModel> {
+        private final int quads;
+
+        Sides(BakedModel model, int quads) {
+            super(model);
+            this.quads = quads;
+        }
+
+        @Override
+        public List<net.minecraft.client.renderer.block.model.BakedQuad> getQuads(BlockState state, Direction side,
+                RandomSource rand, ModelData data, RenderType type) {
+            return (quads >> (side == null ? SIDELESS : side.ordinal()) & 1) != 0
+                    ? originalModel.getQuads(state, side, rand, data, type) : List.of();
+        }
+    }
+
+    /**
+     * A probe: every copy drawn at its block's place (a hair out of it, {@code REST} blocks), side by side with the real
+     * ground where nothing rises: the closest test of its light, the two should not be told apart.
+     */
+    private static boolean restCopies;
+    private static final double REST = 1e-3;
+
+    public static String copiesRest(boolean on) {
+        restCopies = on;
+        return "probe: the copies drawn " + (on ? "at their places" : "where they rise");
+    }
+
+    /** A probe: no copy drawn, the real ground alone (the shot the copies at rest are held up to). */
+    private static boolean hideCopies;
+
+    public static String copiesHide(boolean on) {
+        hideCopies = on;
+        return "probe: the copies " + (on ? "hidden" : "drawn");
+    }
+
+    /** A probe: the copies lit as their blocks are in the ground ({@link #bakeGround}), or as before; all baked anew. */
+    public static String copiesLight(boolean ground) {
+        groundLight = ground;
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level != null) {
+            LevelVoxelView view = source.begin(level);
+            for (Column col : columns.values()) {
+                if (col.baked) {
+                    bake(level, view, col);
+                }
+            }
+        }
+        return "probe: the copies lit " + (ground ? "as the ground" : "as before, evenly");
     }
 
     /**
