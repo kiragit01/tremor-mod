@@ -226,21 +226,21 @@ public final class Lairs {
     // ---- what the rest of the mod tells and asks ----
 
     /**
-     * {@code player} is being taken into the trial from where they stand ({@code tremor.wasteland.Wasteland#enter}):
-     * a pool of oil spreads there, or, taken on the ground of a pool or a lair living there (as far as its stain grows,
+     * {@code player} is being taken into the trial from {@code at} ({@code tremor.wasteland.Wasteland#enter}): a pool
+     * of oil spreads there, or, taken on the ground of a pool or a lair living there (as far as its stain grows,
      * {@link #ground}), that one waits for them.
      * A wasteland alone ({@code whole} false: a film's) leaves nothing.
      */
-    public static void taken(ServerPlayer player, boolean whole) {
+    public static void taken(ServerPlayer player, boolean whole, Vec3 at) {
         ServerLevel level = player.serverLevel();
         if (!whole || Wasteland.is(level) || Depth.is(level) || WorldLairs.taking(player)) {
             return; // a lair in the world that took them is the place: no pool of its own there
         }
         LairData data = LairData.get(level);
         long now = level.getGameTime();
-        Lair lair = ground(data, player.getX(), player.getZ());
+        Lair lair = ground(data, at.x, at.z);
         if (lair == null) {
-            lair = make(level, data, player.position(), now, level.random.nextLong());
+            lair = make(level, data, at, now, level.random.nextLong());
         }
         lair.runners.add(player.getUUID());
         lair.takenAt = now;

@@ -417,14 +417,23 @@ public final class Wasteland {
      * {@code tremor.entity.Ritual}, under its own black). False if the wasteland is in use or missing.
      */
     public static boolean enter(ServerPlayer player, Long seed, boolean toDepth) {
-        TrialRuns.Run run = tremor.depth.TrialRules.busy(player) ? null : TrialRuns.open(player);
+        return enter(player, seed, toDepth, player.position());
+    }
+
+    /**
+     * {@link #enter(ServerPlayer, Long, boolean)} from {@code from}, where they were taken: their way home and the pool
+     * left there (the ritual's: where they stood, not down in the mud its oil sank them into).
+     */
+    public static boolean enter(ServerPlayer player, Long seed, boolean toDepth, Vec3 from) {
+        TrialRuns.Run run = tremor.depth.TrialRules.busy(player) ? null
+                : TrialRuns.open(player, player.level().dimension(), from, player.getYRot(), player.getXRot());
         if (run == null) {
             return false;
         }
         Event e = new Event(player, run, seed != null ? seed : player.getRandom().nextLong());
         e.toDepth = toDepth;
         events.put(run.id, e);
-        tremor.lair.Lairs.taken(player, toDepth); // a pool of oil stays where they were taken
+        tremor.lair.Lairs.taken(player, toDepth, from); // a pool of oil stays where they were taken
         tremor.sound.TrialCues.taken(player); // the ground is heard swallowing them
         blackout(player, true, FADE_IN_TICKS);
         // The hints open under the black: the plain's calm comes before its wave, time to read them.
