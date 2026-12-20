@@ -344,6 +344,9 @@ public final class ProbeTool {
                  "strips-log-on", "strips-log-off" -> {
                 return tremor.client.render.DeformationRenderer.strips(what.substring("strips-".length()));
             }
+            case "bake-bench" -> { // what a copy costs to bake, over the copies drawn now (measuring)
+                return tremor.client.render.DeformationRenderer.benchBakes();
+            }
             case "skin-memo-on", "skin-memo-off" -> { // the skin check by state, or block by block as before (measuring)
                 tremor.world.LevelVoxelView.skinMemo = what.endsWith("on");
                 return "probe: skin " + (tremor.world.LevelVoxelView.skinMemo ? "by state" : "block by block");

@@ -948,6 +948,27 @@ public final class DeformationRenderer {
     }
 
     /**
+     * A probe (measuring): bakes the columns drawn in the last frame again, five times over, and says how long a bake
+     * took on average.
+     */
+    public static String benchBakes() {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null || drawn.isEmpty()) {
+            return "probe: no copies drawn to bake";
+        }
+        List<Column> cols = new ArrayList<>(drawn);
+        LevelVoxelView view = source.begin(level);
+        long start = System.nanoTime();
+        for (int round = 0; round < 5; round++) {
+            for (Column col : cols) {
+                bake(level, view, col);
+            }
+        }
+        double each = (System.nanoTime() - start) / 1e3 / (5.0 * cols.size());
+        return String.format(Locale.ROOT, "probe: %d columns baked 5 times, %.2f us a bake", cols.size(), each);
+    }
+
+    /**
      * A probe: the wasteland's ground scanned by strips as the player runs or from scratch at every move ({@code on},
      * {@code off}); each strip checked against a scan from scratch ({@code check-on}, {@code check-off}); or the ground
      * scanned from scratch now ({@code rescan}: the frames before and after it must be the same).

@@ -1,0 +1,113 @@
+# What the copies cost to bake and to draw (briefs/copylight.md), in four scenes laid out the same every run: a hill
+# crossing a grass field, an Awakening's ground breathing and its swallowing hill, a hill crawling down a stone tunnel
+# two wide, the wasteland's wave (seed 7) from in front of it. Each scene: a bench (the renderer's time a frame, its
+# parts: "bakes" is what new and changed copies cost to bake that frame) and a bake bench over the copies drawn then
+# (probe bake-bench: each of them baked five times, the time of one bake). Run alone (mc-client.sh exclusive):
+#   bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=copylight-cost.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule sendCommandFeedback false
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+config marks.enabled false
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+render 12
+hud off
+fps 260
+log --- 1. a hill crossing a grass field
+cmd gamemode spectator
+cmd tp @s 860.5 215.0 270.5 0 25
+wait 40
+waitchunks
+cmd fill 830 188 270 890 193 330 minecraft:stone
+cmd fill 830 194 270 890 199 330 minecraft:dirt
+cmd fill 830 200 270 890 200 330 minecraft:grass_block
+cmd fill 830 201 270 890 240 330 minecraft:air
+cmd tp @s 860.5 212.0 286.5 0 35
+wait 40
+waitchunks
+cmd tremor spawn 845 200 300
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor hold on
+wait 40
+cmd tremor goto 878 200 302
+bench field_crossing 120
+probe bake-bench
+cmd tremor goto 845 200 300
+wait 160
+probe bake-bench
+cmd tremor despawn all
+wait 40
+log --- 2. an Awakening's ground breathing, then its swallowing hill
+config awakening.buildupSeconds 25
+cmd tp @s 860.5 201.0 300.5 0 30
+cmd gamemode survival
+cmd effect give @s minecraft:resistance 600 4 true
+cmd tremor spawn 860 200 318
+wait 20
+cmd tremor awaken
+wait 100
+view back
+bench zone_breathing 200
+probe bake-bench
+# The swallowing begins 25 s after the awaken (perf-zone.txt's timing).
+wait 205
+bench swallow_hill 80
+probe bake-bench
+cmd tremor hollow leave
+wait 60
+cmd tremor awaken stop
+cmd tremor despawn all
+view first
+cmd effect clear @s
+log --- 3. a hill crawling down a stone tunnel two wide and three high
+cmd gamemode spectator
+cmd tp @s 1015.0 80 1030.5 0 5
+wait 40
+waitchunks
+cmd fill 990 60 990 1090 69 1090 minecraft:stone
+cmd fill 990 70 990 1090 70 1090 minecraft:grass_block
+cmd fill 990 71 990 1090 120 1090 minecraft:air
+cmd fill 1006 70 1020 1023 77 1070 minecraft:stone
+cmd fill 1014 71 1022 1015 73 1068 minecraft:air
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tp @s 1015.0 71.2 1023.5 0 8
+wait 20
+cmd tremor spawn 1014 70 1060
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor hold on
+wait 40
+cmd tremor goto 1014 70 1034
+bench tunnel_crawl 120
+probe bake-bench
+cmd tremor despawn all
+cmd effect clear @s
+wait 20
+log --- 4. the wasteland's wave from in front of it (seed 7)
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd tremor wasteland enter 7
+wait 80
+waitchunks
+cmd gamemode spectator
+cmd tp @s 0.5 66 -40.5 0 2
+waitfor 200 wasteland: WAVE
+wait 40
+bench wave_near 60
+probe bake-bench
+cmd gamemode survival
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+wait 40
+quit
