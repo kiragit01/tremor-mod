@@ -59,8 +59,6 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.hollow.HollowHush.accept(payload));
         registrar.playToClient(TremorBlackoutPayload.TYPE, TremorBlackoutPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.ClientBlackout.accept(payload));
-        registrar.playToClient(TremorMawPayload.TYPE, TremorMawPayload.STREAM_CODEC,
-                (payload, context) -> tremor.client.awakening.MawMock.accept(payload)); // a mock: /tremor maw
         registrar.playToClient(TremorAwakeningPayload.TYPE, TremorAwakeningPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.awakening.ClientAwakening.accept(payload));
         registrar.playToClient(TremorStepRipplePayload.TYPE, TremorStepRipplePayload.STREAM_CODEC,
