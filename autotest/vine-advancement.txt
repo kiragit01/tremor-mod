@@ -1,0 +1,63 @@
+# The advancement for the first Lair Vine (the owner, 2026-12-21: «нет вроде никаких достижений на добычу лозы от
+# гнезда. можно будто добавить, а то вероятно никто даже про эту механику не узнает тогда»): tremor:lair_vine, under
+# the tab's root, on Forge. The root given first (its toast let pass): the tab with the new hint readable ahead
+# (e_ahead). The vine given: the toast, the HUD on (t_vine), and the report's chat line of the advancement made. The
+# tab after (e_tree, e_vine hovered); in Russian the tab (r_vine) and, the vine taken away and the advancement revoked,
+# the toast of the vine given again (t_vine_ru). The cut itself is checked on NeoForge (its own vine-advancement.txt).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-advancement.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule announceAdvancements true
+cmd gamerule sendCommandFeedback false
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+config spawn.baseChance 0
+config ambush.enabled false
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd advancement revoke @s from tremor:root
+cmd advancement grant @s only tremor:root
+hud on
+wait 160
+log --- the tab before: the new hint readable ahead
+probe advancements-lair_vine
+wait 10
+screenshot e_ahead
+probe close
+wait 10
+log --- the vine got
+cmd give @s tremor:lair_vine 6
+wait 20
+screenshot t_vine
+wait 80
+probe advancements
+wait 10
+screenshot e_tree
+probe advancements-lair_vine
+wait 10
+screenshot e_vine
+probe close
+log --- in Russian: the tab, then the toast of the vine given again
+probe lang-ru_ru
+wait 300
+probe advancements-lair_vine
+wait 10
+screenshot r_vine
+probe close
+wait 10
+cmd clear @s tremor:lair_vine
+cmd advancement revoke @s only tremor:lair_vine
+wait 20
+cmd give @s tremor:lair_vine 6
+wait 20
+screenshot t_vine_ru
+wait 60
+probe lang-en_us
+wait 300
+quit
