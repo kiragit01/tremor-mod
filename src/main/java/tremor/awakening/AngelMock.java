@@ -75,7 +75,7 @@ public final class AngelMock {
         if (level == null) {
             return 0;
         }
-        if (level.getBlockState(new BlockPos(0, LAND - 44, 0)).isAir()) {
+        if (level.getBlockState(new BlockPos(0, LAND - 45, 0)).isAir()) {
             build(level);
         }
         // On the crest nearest the hole, nothing of the land before their eyes.
@@ -114,14 +114,14 @@ public final class AngelMock {
                     level.setBlock(at.set(x, top - k, z), k == 0 ? skin(x, z, r) : Blocks.CALCITE.defaultBlockState(),
                             Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 }
-                // The same land over it, upside down.
-                for (int k = 0; k <= Math.min(2, deep); k++) {
+                // The same land over it, upside down, worn to lace: the sky's light comes down through it.
+                for (int k = 0; k <= Math.min(1, deep) && DepthLook.noise3(x / 4.2, 21, z / 4.2, 99) < 0.59; k++) {
                     level.setBlock(at.set(x, 2 * LAND + OVER - top + k, z), k == 0 ? skin(z, x, r) : Blocks.CALCITE.defaultBlockState(),
                             Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 }
             }
         }
-        level.setBlock(new BlockPos(0, LAND - 44, 0), Blocks.BARRIER.defaultBlockState(), Block.UPDATE_CLIENTS); // built
+        level.setBlock(new BlockPos(0, LAND - 45, 0), Blocks.BARRIER.defaultBlockState(), Block.UPDATE_CLIENTS); // built
     }
 
     /** What lies on top there: white, and in rings of its own width a breath of colour. */
@@ -132,9 +132,6 @@ public final class AngelMock {
         }
         if (ring < -0.9) {
             return (n < 0.5 ? Blocks.OCHRE_FROGLIGHT : Blocks.BIRCH_PLANKS).defaultBlockState();
-        }
-        if (DepthLook.unit(x, 1, z, 98) < 0.025) {
-            return Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState(); // the land over it is lit from itself
         }
         return (n < 0.38 ? Blocks.CALCITE : n < 0.6 ? Blocks.WHITE_CONCRETE_POWDER : n < 0.72 ? Blocks.SMOOTH_QUARTZ : Blocks.SNOW_BLOCK)
                 .defaultBlockState();
