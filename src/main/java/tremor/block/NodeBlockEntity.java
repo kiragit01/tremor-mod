@@ -131,6 +131,20 @@ public final class NodeBlockEntity extends BlockEntity implements Clearable {
         }
     }
 
+    /** A mock's ({@code tremor.awakening.ClotMock}): its oil is drawn into it over {@code ticks}, and stays in. */
+    public void drawIn(ServerLevel level, int ticks) {
+        long now = level.getGameTime();
+        r0 = LairRules.radiusAt(r0, t0, r1, t1, now);
+        r1 = 0;
+        t0 = now;
+        t1 = now + ticks;
+        refreshedAt = now + 1000;
+        double x = worldPosition.getX() + 0.5, z = worldPosition.getZ() + 0.5;
+        PacketDistributor.sendToPlayersNear(level, null, x, worldPosition.getY(), z, POOL_TRACK,
+                new TremorLairPayload(TremorLairPayload.STATE, poolId(), x, worldPosition.getY() - 2, z,
+                        worldPosition.asLong() ^ level.getSeed(), (float) r0, t0, (float) r1, t1, 0, 0, 0));
+    }
+
     /** The oil sent to the players near, the cracks set as how full it is says. */
     private void refresh(ServerLevel level) {
         long now = level.getGameTime();

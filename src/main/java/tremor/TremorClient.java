@@ -175,6 +175,9 @@ public final class TremorClient {
         tremor.client.render.RenderStats.stage(game, "depth creature", tremor.client.render.DepthRenderer::onRenderLevelStage);
         // The wasteland's wave beyond the terrain loaded (a short render distance).
         tremor.client.render.RenderStats.stage(game, "wave far", tremor.client.render.WaveFar::onRenderLevelStage);
+        // A mock: the nine of a burst node in one body (/tremor clot).
+        tremor.client.render.RenderStats.stage(game, "clot", tremor.client.render.ClotRenderer::onRenderLevelStage);
+        game.addListener(tremor.client.render.ClotRenderer::onClientTick);
         // Under a shader pack, its stand-in in the pack's shadow pass, drawn there with the local player.
         game.addListener(tremor.client.render.DepthShadow::onRenderPlayer);
         // The quiet stretches' small events, after the creature (a lantern to falter is picked as it draws them).
