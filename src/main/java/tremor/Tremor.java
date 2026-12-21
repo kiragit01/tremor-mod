@@ -64,6 +64,7 @@ public final class Tremor {
         IEventBus game = NeoForge.EVENT_BUS;
         game.addListener(TremorCommands::register);
         game.addListener(tremor.awakening.ClotMock::onServerTick);
+        game.addListener(tremor.awakening.AngelMock::onServerTick);
         game.addListener(tremor.hollow.HollowDigging::onBreakSpeed);
         game.addListener(tremor.hollow.HollowDigging::onPlace);
         game.addListener(tremor.hollow.HollowDigging::onPlayerTick);

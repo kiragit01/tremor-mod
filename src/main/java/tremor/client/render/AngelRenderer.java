@@ -58,6 +58,7 @@ public final class AngelRenderer {
     private static List<ClotRenderer.Mesh> white, black, heart, flesh, vein;
     private static Tumble[] tumbles;
     private static double clock = Double.NaN;
+    private static int beats;
 
     private AngelRenderer() {
     }
@@ -154,6 +155,13 @@ public final class AngelRenderer {
             level = mc.level;
             begin();
         }
+        double t = (level.getGameTime() - scene.from()) / 20.0;
+        int beat = (int) Math.floor(t / Angel.BEAT);
+        if (t > 0 && beat != beats) {
+            beats = beat;
+            level.playLocalSound(scene.x() + angel.hx, scene.y() + angel.hy, scene.z() + angel.hz,
+                    tremor.sound.TremorSounds.LAIR_HEART_BEAT.get(), net.minecraft.sounds.SoundSource.HOSTILE, 5, 0.6f, false);
+        }
         angel.looks(mc.player.getX() - scene.x() - 0.5, mc.player.getEyeY() - scene.y() - 0.5, mc.player.getZ() - scene.z() - 0.5);
         for (AbstractArrow arrow : level.getEntitiesOfClass(AbstractArrow.class, AABB.ofSize(new Vec3(scene.x(), scene.y(), scene.z()), 160, 120, 160))) {
             Vec3 at = arrow.position(), v = at.subtract(arrow.xo, arrow.yo, arrow.zo).scale(20);
@@ -193,7 +201,7 @@ public final class AngelRenderer {
                     look = colours[hue];
                 }
             }
-            double flush = angel.part[j] == Angel.CLOT ? (0.45 + 0.35 * stroke) * (1 - Clot.smooth((d - 2) / 3.6)) : 0;
+            double flush = angel.part[j] == Angel.CLOT ? (0.5 + 0.35 * stroke) * (1 - Clot.smooth((d - 2.6) / 5.4)) : 0;
             ClotRenderer.cube(solid, cutout, look, ox + angel.x[j], oy + angel.y[j], oz + angel.z[j], size, m, 1, 15, 15,
                     0, 0, 1, 0, SOFT, 1 - flush);
             if (angel.part[j] >= Angel.EYE) {
@@ -253,12 +261,12 @@ public final class AngelRenderer {
                 m[i] = r[i / 3][i % 3];
             }
             if (n == 0) {
-                ClotRenderer.cube(solid, cutout, heart, x, y, z, (1 + 0.12 * stroke) * grown, m, 1, 15, 15, 0, 0, 1, 0, SOFT, 1);
+                ClotRenderer.cube(solid, cutout, heart, x, y, z, (1.45 + 0.15 * stroke) * grown, m, 1, 15, 15, 0, 0, 1, 0, SOFT, 1);
                 continue;
             }
-            double h = 1 - 2 * (n - 0.5) / PETALS, a = n * 2.39996 + 0.5 * t, q = Math.sqrt(1 - h * h), out = (1.3 + 0.12 * stroke) * grown;
+            double h = 1 - 2 * (n - 0.5) / PETALS, a = n * 2.39996 + 0.5 * t, q = Math.sqrt(1 - h * h), out = (1.78 + 0.13 * stroke) * grown;
             ClotRenderer.cube(solid, cutout, n % 3 == 0 ? vein : n % 3 == 1 ? heart : flesh, x + out * q * Math.cos(a), y + out * h,
-                    z + out * q * Math.sin(a), 0.32 * grown, m, 1, 15, 15, 0, 0, 1, 0, SOFT, 1);
+                    z + out * q * Math.sin(a), 0.42 * grown, m, 1, 15, 15, 0, 0, 1, 0, SOFT, 1);
         }
     }
 }

@@ -15,9 +15,13 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import tremor.Tremor;
 import tremor.core.clot.Angel;
 import tremor.core.depth.DepthLook;
+
+import java.util.List;
 
 /**
  * A mock's command (the owner, 2026-12-22: «файт и большая тварь будет в своем измерении со своим стилем может психоза и в
@@ -33,12 +37,34 @@ public final class AngelMock {
     /** The creature's middle over the land. */
     private static final int HANGS = 33;
 
+    /** Where the player was before (for {@code stop}), and where they stand there. */
+    private static ServerLevel from;
+    private static Vec3 back, stands;
+
     private AngelMock() {
+    }
+
+    /** Nobody is lost down the hole: whoever falls is set back on the land. */
+    public static void onServerTick(ServerTickEvent.Post event) {
+        ServerLevel level = event.getServer().getLevel(KEY);
+        if (level == null || stands == null) {
+            return;
+        }
+        for (ServerPlayer player : List.copyOf(level.players())) {
+            if (player.getY() < 5) {
+                player.resetFallDistance();
+                player.teleportTo(level, stands.x, stands.y, stands.z, -90, -40);
+            }
+        }
     }
 
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
         return Commands.literal("angel").executes(AngelMock::start).then(Commands.literal("stop").executes(ctx -> {
             Angel.scene = null;
+            ServerPlayer player = ctx.getSource().getPlayerOrException();
+            if (from != null && player.serverLevel().dimension() == KEY) {
+                player.teleportTo(from, back.x, back.y, back.z, 0, 0);
+            }
             return 1;
         }));
     }
@@ -49,7 +75,7 @@ public final class AngelMock {
         if (level == null) {
             return 0;
         }
-        if (level.getBlockState(new BlockPos(0, LAND - 43, 0)).isAir()) {
+        if (level.getBlockState(new BlockPos(0, LAND - 44, 0)).isAir()) {
             build(level);
         }
         // On the crest nearest the hole, nothing of the land before their eyes.
@@ -57,8 +83,13 @@ public final class AngelMock {
         for (int k = x; k > -HOLE - 14; k--) {
             x = land(k, 0) > land(x, 0) ? k : x;
         }
+        if (player.serverLevel() != level) {
+            from = player.serverLevel();
+            back = player.position();
+        }
+        stands = new Vec3(x + 0.5, land(x, 0) + 1, 0.5);
         // West of it and looking east: the place's sun, that never moves, stands behind it.
-        player.teleportTo(level, x + 0.5, land(x, 0) + 1, 0.5, -90, -40);
+        player.teleportTo(level, stands.x, stands.y, stands.z, -90, -40);
         Angel.scene = new Angel.Scene(0, LAND + HANGS, 0, level.getGameTime() + 40, 7);
         return 1;
     }
@@ -90,17 +121,20 @@ public final class AngelMock {
                 }
             }
         }
-        level.setBlock(new BlockPos(0, LAND - 43, 0), Blocks.BARRIER.defaultBlockState(), Block.UPDATE_CLIENTS); // built
+        level.setBlock(new BlockPos(0, LAND - 44, 0), Blocks.BARRIER.defaultBlockState(), Block.UPDATE_CLIENTS); // built
     }
 
     /** What lies on top there: white, and in rings of its own width a breath of colour. */
     private static BlockState skin(int x, int z, double r) {
         double n = DepthLook.noise3(x / 3.0, 11, z / 3.0, 95), ring = Math.sin((r + 7 * (DepthLook.noise3(x / 14.0, 5, z / 14.0, 96) - 0.5)) / 4.6);
         if (ring > 0.86) {
-            return (n < 0.5 ? Blocks.PINK_CONCRETE_POWDER : Blocks.CHERRY_PLANKS).defaultBlockState();
+            return (n < 0.4 ? Blocks.PEARLESCENT_FROGLIGHT : Blocks.CHERRY_PLANKS).defaultBlockState();
         }
         if (ring < -0.9) {
-            return (n < 0.5 ? Blocks.END_STONE : Blocks.BIRCH_PLANKS).defaultBlockState();
+            return (n < 0.5 ? Blocks.OCHRE_FROGLIGHT : Blocks.BIRCH_PLANKS).defaultBlockState();
+        }
+        if (DepthLook.unit(x, 1, z, 98) < 0.025) {
+            return Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState(); // the land over it is lit from itself
         }
         return (n < 0.38 ? Blocks.CALCITE : n < 0.6 ? Blocks.WHITE_CONCRETE_POWDER : n < 0.72 ? Blocks.SMOOTH_QUARTZ : Blocks.SNOW_BLOCK)
                 .defaultBlockState();

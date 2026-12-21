@@ -33,8 +33,8 @@ public final class Angel {
     private static final double[] WHEELS = {15.9, 20.1, 24.3};
     private static final double[] SPIN = {0.2, -0.2, 0.17, -0.15, 0.12, -0.24}, ROLL = {0.42, -0.31, 0.23};
     /** The heart and what flies round it reach this far (blocks); it keeps this far within the clot. */
-    public static final double HEART = 1.72;
-    private static final double ROAM = 4.4, STAY = 2.7;
+    public static final double HEART = 2.3;
+    private static final double ROAM = 4.5, STAY = 2.7;
     /** Its blocks lie this far apart, middle to middle: in courses round a shell, and along a wheel three abreast. */
     private static final double APART = 1.13, LINK = 1.16;
     private static final int[] EYES = {5, 6, 7};
@@ -423,7 +423,7 @@ public final class Angel {
                 h[2] = cz + nz * r;
                 // Out of the heart's way, each straight from it and nearly as far as the next, and thrown out as it beats.
                 double ox = h[0] - wx, oy = h[1] - wy, oz = h[2] - wz, d = Math.max(0.05, Math.sqrt(ox * ox + oy * oy + oz * oz));
-                double out = (1.25 * Math.max(0, 1 - 0.045 * d) + 0.2 * swell(t, d)) / d;
+                double out = (1.4 * Math.max(0, 1 - 0.045 * d) + 0.2 * swell(t, d)) / d;
                 h[0] += ox * out;
                 h[1] += oy * out;
                 h[2] += oz * out;
