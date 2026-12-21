@@ -31,20 +31,22 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Draws the mock of the big creature in its own place ({@link Angel}, {@link AngelMock}): pale shells, gilded wheels,
- * eyes and a red heart, every one a whole block. The wave of each beat turns the blocks it runs through to colour, as it
- * passes, in a pattern of six leaves, another one each beat.
+ * Draws the mock of the big creature in its own place ({@link Angel}, {@link AngelMock}): a pale clot that reddens inward to
+ * raw flesh, a torn pale shell, gilded wheels, eyes and a red heart, every one a whole block. Two things tell where in the
+ * clot the heart is: the blocks near it flush with blood, more with each stroke; and the wave of a beat, that turns the
+ * blocks it runs through to colour as it passes, in a pattern of six leaves, runs out from there.
  */
 public final class AngelRenderer {
     private static final Block[] PALE = {Blocks.CALCITE, Blocks.SMOOTH_QUARTZ, Blocks.QUARTZ_BRICKS, Blocks.BONE_BLOCK, Blocks.CHISELED_QUARTZ_BLOCK},
-            BLUSH = {Blocks.CALCITE, Blocks.CHERRY_PLANKS, Blocks.PINK_CONCRETE_POWDER, Blocks.BONE_BLOCK},
+            BLUSH = {Blocks.CHERRY_PLANKS, Blocks.PINK_CONCRETE_POWDER, Blocks.PINK_TERRACOTTA, Blocks.CHERRY_PLANKS},
+            FADED = {Blocks.CALCITE, Blocks.CHERRY_PLANKS, Blocks.BONE_BLOCK, Blocks.SMOOTH_QUARTZ},
             GOLD = {Blocks.GOLD_BLOCK, Blocks.GOLD_BLOCK, Blocks.RAW_GOLD_BLOCK, Blocks.GOLD_BLOCK},
             SIDE = {Blocks.CHISELED_QUARTZ_BLOCK, Blocks.QUARTZ_PILLAR, Blocks.SMOOTH_QUARTZ},
             COLOUR = {Blocks.PINK_GLAZED_TERRACOTTA, Blocks.LIGHT_BLUE_GLAZED_TERRACOTTA, Blocks.YELLOW_GLAZED_TERRACOTTA,
                     Blocks.MAGENTA_GLAZED_TERRACOTTA, Blocks.LIME_GLAZED_TERRACOTTA, Blocks.ORANGE_GLAZED_TERRACOTTA};
-    private static final int PETALS = 14;
+    private static final int PETALS = 10;
     /** Its sides are shaded this deep of the game's own: the light there comes from everywhere. */
-    private static final double SOFT = 0.72;
+    private static final double SOFT = 0.62;
     /** The haze of the place: what hangs far off in it goes pale (blocks). */
     private static final float HAZE_NEAR = 60, HAZE_FAR = 300;
 
@@ -92,22 +94,27 @@ public final class AngelRenderer {
     private static void begin() {
         MESHES.clear();
         angel = new Angel(scene.seed());
-        looks = new List[angel.count];
-        for (int j = 0; j < angel.count; j++) {
-            Block[] of = angel.part[j] >= Angel.EYE ? new Block[]{Blocks.SMOOTH_QUARTZ} : angel.part[j] >= Angel.WHEEL ? angel.row[j] == 0 ? GOLD : SIDE
-                    : angel.part[j] == Angel.SHELL ? BLUSH : PALE;
-            looks[j] = mesh(of[(int) (unit(j, 1) * of.length)].defaultBlockState());
-        }
-        colours = new List[COLOUR.length];
-        for (int i = 0; i < COLOUR.length; i++) {
-            colours[i] = mesh(COLOUR[i].defaultBlockState());
-        }
         white = mesh(Blocks.SMOOTH_QUARTZ.defaultBlockState());
         black = mesh(Blocks.BLACK_CONCRETE.defaultBlockState());
         BlockState raw = TremorBlocks.LAIR_VEIN.get().defaultBlockState();
         heart = mesh(raw.setValue(LairVeinBlock.PULSE, 1));
         vein = mesh(raw);
         flesh = mesh(TremorBlocks.LAIR_GRIP.get().defaultBlockState());
+        looks = new List[angel.count];
+        for (int j = 0; j < angel.count; j++) {
+            int row = angel.row[j];
+            Block[] of = angel.part[j] >= Angel.EYE ? new Block[]{Blocks.SMOOTH_QUARTZ} : angel.part[j] >= Angel.WHEEL ? row == 0 ? GOLD : SIDE
+                    : angel.part[j] == Angel.CLOT && row < Angel.LAYERS ? row == Angel.LAYERS - 1 ? FADED : BLUSH : PALE;
+            if (angel.part[j] == Angel.CLOT && unit(j, 2) < new double[]{1, 0.85, 0.3, 0, 0}[row]) {
+                looks[j] = unit(j, 1) < 0.5 ? vein : unit(j, 1) < 0.8 ? flesh : heart;
+                continue;
+            }
+            looks[j] = mesh(of[(int) (unit(j, 1) * of.length)].defaultBlockState());
+        }
+        colours = new List[COLOUR.length];
+        for (int i = 0; i < COLOUR.length; i++) {
+            colours[i] = mesh(COLOUR[i].defaultBlockState());
+        }
         tumbles = new Tumble[1 + PETALS];
         for (int n = 0; n < tumbles.length; n++) {
             tumbles[n] = new Tumble(n * 17 + 71, 0.1, n == 0 ? 0.7 : 1.4);
@@ -121,6 +128,16 @@ public final class AngelRenderer {
 
     private static double unit(int n, int salt) {
         return DepthLook.unit(n, salt, 0, 97);
+    }
+
+    /** Where to aim a drawn bow now so that the arrow meets the heart ({@code lookat angel}); null if it is not there. */
+    public static double[] aim(Vec3 from) {
+        if (angel == null) {
+            return null;
+        }
+        double far = from.distanceTo(new Vec3(scene.x(), scene.y(), scene.z())), ticks = far / 2.76;
+        double[] at = angel.heartIn(ticks / 20);
+        return new double[]{scene.x() + 0.5 + at[0], scene.y() + 0.5 + at[1] + 0.0235 * ticks * ticks, scene.z() + 0.5 + at[2]};
     }
 
     public static void onClientTick(ClientTickEvent.Post event) {
@@ -163,23 +180,27 @@ public final class AngelRenderer {
             if (!angel.here[j]) {
                 continue;
             }
-            double dx = angel.x[j] - angel.cx, dy = angel.y[j] - angel.cy, dz = angel.z[j] - angel.cz, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            double dx = angel.x[j] - angel.hx, dy = angel.y[j] - angel.hy, dz = angel.z[j] - angel.hz, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
             ClotRenderer.matrix(angel.qw[j], angel.qx[j], angel.qy[j], angel.qz[j], m);
             List<ClotRenderer.Mesh> look = looks[j];
-            double size = angel.size[j];
+            double size = angel.shown[j];
+            if (size < 0.02) {
+                continue;
+            }
             if (angel.part[j] < Angel.EYE && t > 0) {
                 int hue = hue(j, t, d, dx, dy, dz);
                 if (hue >= 0) {
                     look = colours[hue];
                 }
             }
+            double flush = angel.part[j] == Angel.CLOT ? (0.45 + 0.35 * stroke) * (1 - Clot.smooth((d - 2) / 3.6)) : 0;
             ClotRenderer.cube(solid, cutout, look, ox + angel.x[j], oy + angel.y[j], oz + angel.z[j], size, m, 1, 15, 15,
-                    0, 0, 1, 0, SOFT);
+                    0, 0, 1, 0, SOFT, 1 - flush);
             if (angel.part[j] >= Angel.EYE) {
                 pupil(solid, cutout, j, t, ox + angel.x[j], oy + angel.y[j], oz + angel.z[j], size, m);
             }
         }
-        heart(solid, cutout, ox + angel.cx, oy + angel.cy, oz + angel.cz, t, dt, stroke, Clot.smooth(t / 1.6));
+        heart(solid, cutout, ox + angel.hx, oy + angel.hy, oz + angel.hz, t, dt, stroke, Clot.smooth(t / 1.6));
         buffers.endBatch(RenderType.solid());
         buffers.endBatch(RenderType.cutoutMipped());
     }
@@ -211,9 +232,9 @@ public final class AngelRenderer {
         py *= size;
         double in = size / 2 + 0.05 - round / 2 - 0.16 * shut;
         ClotRenderer.cube(solid, cutout, heart, x + m[0] * px + m[1] * py + m[2] * in, y + m[3] * px + m[4] * py + m[5] * in,
-                z + m[6] * px + m[7] * py + m[8] * in, round, m, 1, 15, 15, 0, 0, 1, 0, SOFT);
+                z + m[6] * px + m[7] * py + m[8] * in, round, m, 1, 15, 15, 0, 0, 1, 0, SOFT, 1);
         ClotRenderer.cube(solid, cutout, black, x + m[0] * px + m[1] * py + m[2] * out, y + m[3] * px + m[4] * py + m[5] * out,
-                z + m[6] * px + m[7] * py + m[8] * out, across, m, 1, 15, 15, 0, 0, 1, 0, SOFT);
+                z + m[6] * px + m[7] * py + m[8] * out, across, m, 1, 15, 15, 0, 0, 1, 0, SOFT, 1);
     }
 
     /** The glance's place eased from the one before to this one. */
@@ -232,12 +253,12 @@ public final class AngelRenderer {
                 m[i] = r[i / 3][i % 3];
             }
             if (n == 0) {
-                ClotRenderer.cube(solid, cutout, heart, x, y, z, (1.9 + 0.34 * stroke) * grown, m, 1, 15, 15, 0, 0, 1, 0, SOFT);
+                ClotRenderer.cube(solid, cutout, heart, x, y, z, (1 + 0.12 * stroke) * grown, m, 1, 15, 15, 0, 0, 1, 0, SOFT, 1);
                 continue;
             }
-            double h = 1 - 2 * (n - 0.5) / PETALS, a = n * 2.39996 + 0.5 * t, q = Math.sqrt(1 - h * h), out = (2.55 + 0.5 * stroke) * grown;
+            double h = 1 - 2 * (n - 0.5) / PETALS, a = n * 2.39996 + 0.5 * t, q = Math.sqrt(1 - h * h), out = (1.3 + 0.12 * stroke) * grown;
             ClotRenderer.cube(solid, cutout, n % 3 == 0 ? vein : n % 3 == 1 ? heart : flesh, x + out * q * Math.cos(a), y + out * h,
-                    z + out * q * Math.sin(a), 0.78 * grown, m, 1, 15, 15, 0, 0, 1, 0, SOFT);
+                    z + out * q * Math.sin(a), 0.32 * grown, m, 1, 15, 15, 0, 0, 1, 0, SOFT, 1);
         }
     }
 }

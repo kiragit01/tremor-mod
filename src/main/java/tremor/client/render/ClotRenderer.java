@@ -378,13 +378,16 @@ public final class ClotRenderer {
     static void cube(VertexConsumer solid, VertexConsumer cutout, List<Mesh> looks, double x, double y, double z,
                      double size, double[] m, double open, double sky, double block, double glow, double hx, double hy,
                      double hz) {
-        cube(solid, cutout, looks, x, y, z, size, m, open, sky, block, glow, hx, hy, hz, 1);
+        cube(solid, cutout, looks, x, y, z, size, m, open, sky, block, glow, hx, hy, hz, 1, 1);
     }
 
-    /** The same, the shading of its sides {@code contrast} times as deep as the game's: less in a place full of light. */
+    /**
+     * The same, the shading of its sides {@code contrast} times as deep as the game's (less in a place full of light), and
+     * all but the red of its colour dimmed to {@code pale} (1: its own colour; less: flushed with blood).
+     */
     static void cube(VertexConsumer solid, VertexConsumer cutout, List<Mesh> looks, double x, double y, double z,
                              double size, double[] m, double open, double sky, double block, double glow, double hx, double hy,
-                             double hz, double contrast) {
+                             double hz, double contrast, double pale) {
         double far = Math.max(1e-6, Math.sqrt(hx * hx + hy * hy + hz * hz));
         for (int f = 0; f < 7; f++) {
             double nx = 0, ny = 1, nz = 0;
@@ -406,8 +409,8 @@ public final class ClotRenderer {
                 VertexConsumer out = mesh.cutout ? cutout : solid;
                 for (float[] q : mesh.faces[f]) {
                     int tint = q[20] > 0 ? mesh.tint : 0xffffff;
-                    int colour = 0xff000000 | (int) ((tint >> 16 & 255) * dim) << 16 | (int) ((tint >> 8 & 255) * dim) << 8
-                            | (int) ((tint & 255) * dim);
+                    int colour = 0xff000000 | (int) ((tint >> 16 & 255) * dim) << 16 | (int) ((tint >> 8 & 255) * dim * pale) << 8
+                            | (int) ((tint & 255) * dim * pale);
                     for (int c = 0; c < 20; c += 5) {
                         double a = (q[c] - 0.5) * size, b = (q[c + 1] - 0.5) * size, e = (q[c + 2] - 0.5) * size;
                         out.addVertex((float) (x + m[0] * a + m[1] * b + m[2] * e), (float) (y + m[3] * a + m[4] * b + m[5] * e),

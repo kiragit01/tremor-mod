@@ -990,6 +990,15 @@ final class AutoTestRunner {
                     var head = tremor.client.depth.DepthClient.pose(t, 0);
                     xyz = new String[]{String.valueOf(head.x()), String.valueOf(head.y()), String.valueOf(head.z())};
                 }
+                if (step.text().equals("angel")) {
+                    // A drawn bow on the big creature's heart (the mock): where it will be when the arrow is there.
+                    double[] at = tremor.client.render.AngelRenderer.aim(player.getEyePosition());
+                    if (at == null) {
+                        report.line("lookat angel: not there");
+                        break;
+                    }
+                    xyz = new String[]{String.valueOf(at[0]), String.valueOf(at[1]), String.valueOf(at[2])};
+                }
                 if (step.text().equals("mirage")) {
                     // A film's camera on the wasteland's mirage piece nearest the player (its places are random).
                     double[] at = tremor.client.render.MirageRenderer.nearest(player.getX(), player.getZ());

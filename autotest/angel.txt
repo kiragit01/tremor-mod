@@ -1,6 +1,7 @@
 # The mock of the big creature in its own pale place (the owner, 2026-12-22: rings as an archangel's, off the ground, nothing
 # laid over anything, torn, pulsing, psychotic, in heavenly tones), through the player's eyes: frames c<n> every tick
-# from the arrival on; its blocks begin to come up at tick 40; then an arrow of the player's own bow into it.
+# from the arrival on; its blocks begin to come up at tick 40; then arrows of the player's own bow: one at its middle, two at its heart, wherever
+# that is (lookat angel).
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=angel.txt
 cmd tremor status off
 render 16
@@ -25,9 +26,16 @@ every 1 c
 wait 330
 look -90 -45
 hold use 24
-wait 66
-look -93 -43
-hold use 24
-wait 70
+wait 60
+press use
+wait 23
+lookat angel
+release
+wait 50
+press use
+wait 23
+lookat angel
+release
+wait 60
 every 0 c
 quit
