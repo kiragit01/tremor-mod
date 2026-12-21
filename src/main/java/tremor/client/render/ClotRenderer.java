@@ -52,7 +52,7 @@ public final class ClotRenderer {
     private static final int ALONG = 27, LAYERS = 14;
 
     /** A block's faces: for each {@link Direction} (then those of none) its quads, {x, y, z, u, v} a corner. */
-    private record Mesh(float[][][] faces, boolean cutout, int tint) {
+    record Mesh(float[][][] faces, boolean cutout, int tint) {
     }
 
     private static Clot.Scene scene;
@@ -321,20 +321,20 @@ public final class ClotRenderer {
             }
             if (n < HEART) {
                 double h = n == 0 ? 0 : 1 - 2 * (n - 0.5) / (HEART - 1), a = n * 2.39996, q = Math.sqrt(1 - h * h);
-                double out = n == 0 ? 0 : (0.62 + 0.2 * unit(n, 1)) * (1 + 0.28 * beat) * grown;
-                double size = (n == 0 ? 1.35 : 0.72 + 0.35 * unit(n, 2)) * (1 + (n == 0 ? 0.16 : 0.1) * beat) * grown;
+                double out = n == 0 ? 0 : (0.78 + 0.24 * unit(n, 1)) * (1 + 0.28 * beat) * grown;
+                double size = (n == 0 ? 1.65 : 0.9 + 0.4 * unit(n, 2)) * (1 + (n == 0 ? 0.16 : 0.1) * beat) * grown;
                 cube(solid, cutout, n == 0 || n % 4 == 1 ? heartCore : n % 4 == 2 ? heartDark : heartLit, x + out * q * Math.cos(a), y + out * h,
                         z + out * q * Math.sin(a), size, m, 0.75 + 0.25 * beat, 15, 15, 0, 0, 1, 0);
                 continue;
             }
             // The ring: each piece on a way of its own, all of them nearly in one plane that itself leans and turns.
-            double k = unit(n, 3), radius = 2.05 + 1.15 * k + 0.12 * beat, a = 2 * Math.PI * unit(n, 4) + t * (1.25 - 0.55 * k);
+            double k = unit(n, 3), radius = 2.35 + 1.2 * k + 0.12 * beat, a = 2 * Math.PI * unit(n, 4) + t * (1.25 - 0.55 * k);
             double lift = 0.28 * (unit(n, 5) - 0.5) + 0.1 * Math.sin(t * 1.7 + n), lean = 0.45 + 0.12 * Math.sin(t * 0.4), turn = t * 0.23;
             double px = radius * Math.cos(a), py = lift + radius * Math.sin(a) * Math.sin(lean), pz = radius * Math.sin(a) * Math.cos(lean);
             double qx = px * Math.cos(turn) - pz * Math.sin(turn), qz = px * Math.sin(turn) + pz * Math.cos(turn);
             int look = (int) (unit(n, 6) * SKIN);
             cube(solid, cutout, unit(n, 7) < 0.3 ? heartDark : looks[look], x + qx * grown, y + py * grown, z + qz * grown,
-                    (0.2 + 0.26 * unit(n, 8)) * grown, m, 0.45, 3, 3, 13 * (0.4 + 0.6 * beat), -qx, -py, -qz);
+                    (0.26 + 0.3 * unit(n, 8)) * grown, m, 0.7, 5, 5, 13 * (0.4 + 0.6 * beat), -qx, -py, -qz);
         }
     }
 
@@ -358,7 +358,7 @@ public final class ClotRenderer {
     }
 
     /** The turning (w, x, y, z) by columns: where a block's own x, y and z axes point. */
-    private static void matrix(double w, double x, double y, double z, double[] m) {
+    static void matrix(double w, double x, double y, double z, double[] m) {
         m[0] = 1 - 2 * (y * y + z * z);
         m[1] = 2 * (x * y - w * z);
         m[2] = 2 * (x * z + w * y);
@@ -375,9 +375,16 @@ public final class ClotRenderer {
      * the way it looks as the game shades a block's sides (the same on one lying square, so nothing changes as it leaves
      * the ground), darkened to {@code open}; {@code glow} (a block light level) on the faces turned to (hx, hy, hz).
      */
-    private static void cube(VertexConsumer solid, VertexConsumer cutout, List<Mesh> looks, double x, double y, double z,
+    static void cube(VertexConsumer solid, VertexConsumer cutout, List<Mesh> looks, double x, double y, double z,
+                     double size, double[] m, double open, double sky, double block, double glow, double hx, double hy,
+                     double hz) {
+        cube(solid, cutout, looks, x, y, z, size, m, open, sky, block, glow, hx, hy, hz, 1);
+    }
+
+    /** The same, the shading of its sides {@code contrast} times as deep as the game's: less in a place full of light. */
+    static void cube(VertexConsumer solid, VertexConsumer cutout, List<Mesh> looks, double x, double y, double z,
                              double size, double[] m, double open, double sky, double block, double glow, double hx, double hy,
-                             double hz) {
+                             double hz, double contrast) {
         double far = Math.max(1e-6, Math.sqrt(hx * hx + hy * hy + hz * hz));
         for (int f = 0; f < 7; f++) {
             double nx = 0, ny = 1, nz = 0;
@@ -390,7 +397,7 @@ public final class ClotRenderer {
                     continue;
                 }
             }
-            double shade = Math.min(1, nx * nx * 0.6 + ny * ny * (3 + ny) / 4 + nz * nz * 0.8);
+            double shade = 1 - (1 - Math.min(1, nx * nx * 0.6 + ny * ny * (3 + ny) / 4 + nz * nz * 0.8)) * contrast;
             double facing = (nx * hx + ny * hy + nz * hz) / far, own = Math.max(block, facing > 0 ? glow * facing : 0);
             // Lit by the heart it is no longer in the dark of the body.
             double dim = shade * Math.min(1, open + (facing > 0 ? 0.05 * glow * facing : 0));
@@ -416,11 +423,15 @@ public final class ClotRenderer {
         return meshes(state, new BlockPos(scene.x(), scene.y(), scene.z()));
     }
 
-    /** The quads of a block as it looks at {@code at} (its biome's colour), a mesh for each layer it is drawn in. */
     private static List<Mesh> meshes(BlockState state, BlockPos at) {
+        return meshes(level, MESHES, state, at);
+    }
+
+    /** The quads of a block as it looks at {@code at} (its biome's colour), a mesh for each layer it is drawn in. */
+    static List<Mesh> meshes(ClientLevel level, Map<Long, List<Mesh>> kept, BlockState state, BlockPos at) {
         Minecraft mc = Minecraft.getInstance();
         int tint = mc.getBlockColors().getColor(state, level, at, 0) & 0xffffff;
-        return MESHES.computeIfAbsent((long) net.minecraft.world.level.block.Block.getId(state) << 32 | tint, k -> {
+        return kept.computeIfAbsent((long) net.minecraft.world.level.block.Block.getId(state) << 32 | tint, k -> {
             var model = mc.getBlockRenderer().getBlockModel(state);
             RandomSource random = RandomSource.create(42);
             List<Mesh> made = new ArrayList<>();

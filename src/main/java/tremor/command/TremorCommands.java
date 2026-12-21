@@ -254,6 +254,7 @@ public final class TremorCommands {
                 .then(AwakeningCommands.awaken())
                 .then(AwakeningCommands.crater())
                 .then(tremor.awakening.ClotMock.command())
+                .then(tremor.awakening.AngelMock.command())
                 .then(tremor.entity.Belly.command())
                 .then(tremor.entity.Traps.command()));
     }
