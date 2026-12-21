@@ -18,12 +18,14 @@ import tremor.Tremor;
  * it flinches with its tulip held open, the one it held just cut free ({@code flinch}, Long.MIN_VALUE: not); its breath
  * ({@code tremor.core.lair.NestBreath#breath}): where it stood ({@code breath}) when the nest was last angered
  * ({@code angerAt}) and how angry it was then ({@code anger}); how it died ({@code death},
- * {@code tremor.core.lair.NestHeart#STRUCK}...).
+ * {@code tremor.core.lair.NestHeart#STRUCK}...); the bare hand at its heart ({@code tremor.core.lair.NestHand}): whose
+ * ({@code hand}, an entity id; -1: nobody near), what it does ({@code handDoes}) since when ({@code handSince}), how far
+ * the petals holding it are struck through ({@code pried}) and when last ({@code priedAt}, Long.MIN_VALUE: not).
  */
 public record TremorNestHeartPayload(int id, int cave, float life, float most, float heals, long at, long struck, long opened,
                                      int snakeHits, long[] snakeAt, int[] snakeAim, long[] snakeDodge, long[] snakeReel,
                                      long[] snakeCut, long died, long flinch, float breath, long angerAt, float anger,
-                                     int death)
+                                     int death, int hand, int handDoes, long handSince, int pried, long priedAt)
         implements CustomPacketPayload {
     public static final Type<TremorNestHeartPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "nest_heart"));
@@ -54,6 +56,11 @@ public record TremorNestHeartPayload(int id, int cave, float life, float most, f
         buf.writeLong(angerAt);
         buf.writeFloat(anger);
         buf.writeByte(death);
+        buf.writeVarInt(hand + 1);
+        buf.writeByte(handDoes);
+        buf.writeLong(handSince);
+        buf.writeVarInt(pried);
+        buf.writeLong(priedAt);
     }
 
     private static TremorNestHeartPayload read(FriendlyByteBuf buf) {
@@ -73,7 +80,8 @@ public record TremorNestHeartPayload(int id, int cave, float life, float most, f
         long died = buf.readLong();
         long flinch = buf.readLong();
         return new TremorNestHeartPayload(id, cave, life, most, heals, at, struck, opened, hits, snakeAt, snakeAim, snakeDodge,
-                snakeReel, snakeCut, died, flinch, buf.readFloat(), buf.readLong(), buf.readFloat(), buf.readByte());
+                snakeReel, snakeCut, died, flinch, buf.readFloat(), buf.readLong(), buf.readFloat(), buf.readByte(),
+                buf.readVarInt() - 1, buf.readByte(), buf.readLong(), buf.readVarInt(), buf.readLong());
     }
 
     @Override
