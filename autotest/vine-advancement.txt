@@ -1,11 +1,12 @@
 # The advancement for the first Lair Vine (the owner, 2026-12-21: «нет вроде никаких достижений на добычу лозы от
-# гнезда. можно будто добавить, а то вероятно никто даже про эту механику не узнает тогда»): tremor:lair_vine, under
-# the tab's root. The lair of nests-vine.txt (seed 21, mouth 545 101 610), the root and the lair's advancement given
-# first (their toasts let pass): the tab with the new hint readable ahead (e_ahead). A stone dropped at the far side of
-# cave 1, the strand creeps there and lies (v_lie); cut at the root with shears in survival, the vine picked up: the
-# toast, the HUD on (t_vine), and the report's chat line of the advancement made. The tab after (e_tree, e_vine
-# hovered); in Russian the tab (r_tree, r_vine) and, the vine taken away and the advancement revoked, the toast of the
-# vine given again (t_vine_ru).
+# гнезда. можно будто добавить, а то вероятно никто даже про эту механику не узнает тогда»; under the lair's
+# advancement: «может достижение будет там где достижения логова?»): tremor:lair_vine, a child of tremor:lair. The lair
+# of nests-vine.txt (seed 21, mouth 545 101 610), the root and the lair's advancement given first (their toasts let
+# pass): the tab with the new hint readable ahead, its tree and the hint hovered, in English (e_ahead_tree, e_ahead) and
+# Russian (r_ahead_tree, r_ahead). A stone dropped at the far side of cave 1, the strand creeps there and lies (v_lie);
+# cut at the root with shears in survival, the vine picked up: the toast in Russian, the HUD on (t_vine_ru), and the
+# report's chat line of the advancement made. The tab after in Russian (r_tree, r_vine) and English (e_tree, e_vine);
+# the vine taken away and the advancement revoked, the toast in English of the vine given again (t_vine).
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-advancement.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
@@ -45,10 +46,23 @@ cmd advancement grant @s only tremor:root
 cmd advancement grant @s only tremor:lair
 hud on
 wait 160
-log --- the tab before: the new hint readable ahead
+log --- the tab before, the lair's advancement made: the new hint readable ahead, in English
+probe advancements
+wait 10
+screenshot e_ahead_tree
 probe advancements-lair_vine
 wait 10
 screenshot e_ahead
+probe close
+log --- the same in Russian (the cut and its toast then in Russian too)
+probe lang-ru_ru
+wait 300
+probe advancements
+wait 10
+screenshot r_ahead_tree
+probe advancements-lair_vine
+wait 10
+screenshot r_ahead
 probe close
 wait 10
 cmd gamemode creative
@@ -81,24 +95,12 @@ wait 30
 cmd gamemode creative
 cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
 wait 20
-screenshot t_vine
-wait 40
-screenshot t_vine2
+screenshot t_vine_ru
 cmd gamerule sendCommandFeedback true
 cmd clear @s tremor:lair_vine 0
 cmd gamerule sendCommandFeedback false
-wait 80
-log --- the tab after, in English
-probe advancements
-wait 10
-screenshot e_tree
-probe advancements-lair_vine
-wait 10
-screenshot e_vine
-probe close
-log --- in Russian: the tab, then the toast of the vine given again
-probe lang-ru_ru
-wait 300
+wait 120
+log --- the tab after, in Russian
 probe advancements
 wait 10
 screenshot r_tree
@@ -106,14 +108,22 @@ probe advancements-lair_vine
 wait 10
 screenshot r_vine
 probe close
+log --- in English: the tab, then the toast of the vine given again
+probe lang-en_us
+wait 300
+probe advancements
+wait 10
+screenshot e_tree
+probe advancements-lair_vine
+wait 10
+screenshot e_vine
+probe close
 wait 10
 cmd clear @s tremor:lair_vine
 cmd advancement revoke @s only tremor:lair_vine
 wait 20
 cmd give @s tremor:lair_vine 6
 wait 20
-screenshot t_vine_ru
+screenshot t_vine
 wait 60
-probe lang-en_us
-wait 300
 quit
