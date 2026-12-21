@@ -1,0 +1,119 @@
+# The advancement for the first Lair Vine (the owner, 2026-12-21: «нет вроде никаких достижений на добычу лозы от
+# гнезда. можно будто добавить, а то вероятно никто даже про эту механику не узнает тогда»): tremor:lair_vine, under
+# the tab's root. The lair of nests-vine.txt (seed 21, mouth 545 101 610), the root and the lair's advancement given
+# first (their toasts let pass): the tab with the new hint readable ahead (e_ahead). A stone dropped at the far side of
+# cave 1, the strand creeps there and lies (v_lie); cut at the root with shears in survival, the vine picked up: the
+# toast, the HUD on (t_vine), and the report's chat line of the advancement made. The tab after (e_tree, e_vine
+# hovered); in Russian the tab (r_tree, r_vine) and, the vine taken away and the advancement revoked, the toast of the
+# vine given again (t_vine_ru).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-advancement.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule announceAdvancements true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd advancement revoke @s from tremor:root
+cmd advancement grant @s only tremor:root
+cmd advancement grant @s only tremor:lair
+hud on
+wait 160
+log --- the tab before: the new hint readable ahead
+probe advancements-lair_vine
+wait 10
+screenshot e_ahead
+probe close
+wait 10
+cmd gamemode creative
+hud off
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd gamerule sendCommandFeedback false
+log --- a stone at the far side of cave 1; the strand lies there
+cmd tremor worldlair go nest 1
+wait 40
+cmd tremor worldlair go cave 1
+cmd execute at @s run summon item ~ ~2.5 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",count:1}}
+cmd gamemode spectator
+cmd tremor worldlair go nest 1
+cmd tp @s ~ ~1.5 ~
+lookat 558.8 74 568.5
+waitfor 400 worldlair: NEST LIE
+wait 20
+screenshot v_lie
+log --- cut at the root with shears, the vine picked up
+cmd gamemode survival
+cmd tremor worldlair go nest 1
+cmd item replace entity @s weapon.mainhand with minecraft:shears
+lookat 558.5 73.0 564.5
+hud on
+wait 5
+press use
+wait 2
+release
+wait 30
+cmd gamemode creative
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 20
+screenshot t_vine
+wait 40
+screenshot t_vine2
+cmd gamerule sendCommandFeedback true
+cmd clear @s tremor:lair_vine 0
+cmd gamerule sendCommandFeedback false
+wait 80
+log --- the tab after, in English
+probe advancements
+wait 10
+screenshot e_tree
+probe advancements-lair_vine
+wait 10
+screenshot e_vine
+probe close
+log --- in Russian: the tab, then the toast of the vine given again
+probe lang-ru_ru
+wait 300
+probe advancements
+wait 10
+screenshot r_tree
+probe advancements-lair_vine
+wait 10
+screenshot r_vine
+probe close
+wait 10
+cmd clear @s tremor:lair_vine
+cmd advancement revoke @s only tremor:lair_vine
+wait 20
+cmd give @s tremor:lair_vine 6
+wait 20
+screenshot t_vine_ru
+wait 60
+probe lang-en_us
+wait 300
+quit

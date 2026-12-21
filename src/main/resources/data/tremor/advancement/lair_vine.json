@@ -1,0 +1,29 @@
+{
+  "parent": "tremor:root",
+  "display": {
+    "icon": {
+      "id": "tremor:lair_vine"
+    },
+    "title": {
+      "translate": "advancements.tremor.lair_vine.title"
+    },
+    "description": {
+      "translate": "advancements.tremor.lair_vine.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "has_vine": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "tremor:lair_vine"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
