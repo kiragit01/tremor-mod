@@ -1,9 +1,11 @@
 # The advancement for the first Lair Vine (the owner, 2026-12-21: «нет вроде никаких достижений на добычу лозы от
-# гнезда. можно будто добавить, а то вероятно никто даже про эту механику не узнает тогда»): tremor:lair_vine, under
-# the tab's root, on Forge. The root given first (its toast let pass): the tab with the new hint readable ahead
-# (e_ahead). The vine given: the toast, the HUD on (t_vine), and the report's chat line of the advancement made. The
-# tab after (e_tree, e_vine hovered); in Russian the tab (r_vine) and, the vine taken away and the advancement revoked,
-# the toast of the vine given again (t_vine_ru). The cut itself is checked on NeoForge (its own vine-advancement.txt).
+# гнезда. можно будто добавить, а то вероятно никто даже про эту механику не узнает тогда»; under the lair's
+# advancement: «может достижение будет там где достижения логова?»): tremor:lair_vine, a child of tremor:lair, on
+# Forge. The root and the lair's advancement given first (their toasts let pass): the tab with the new hint readable
+# ahead (e_ahead_tree, e_ahead hovered). The vine given: the toast, the HUD on (t_vine), and the report's chat line of
+# the advancement made. The tab after (e_tree, e_vine hovered); in Russian the tab (r_vine) and, the vine taken away
+# and the advancement revoked, the toast of the vine given again (t_vine_ru). The cut itself is checked on NeoForge
+# (its own vine-advancement.txt).
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vine-advancement.txt -Ptremor_autotest_timeout=900
 cmd tremor status on
 waitchunks
@@ -23,9 +25,13 @@ cmd gamemode survival
 cmd effect give @s minecraft:resistance infinite 4 true
 cmd advancement revoke @s from tremor:root
 cmd advancement grant @s only tremor:root
+cmd advancement grant @s only tremor:lair
 hud on
 wait 160
 log --- the tab before: the new hint readable ahead
+probe advancements
+wait 10
+screenshot e_ahead_tree
 probe advancements-lair_vine
 wait 10
 screenshot e_ahead

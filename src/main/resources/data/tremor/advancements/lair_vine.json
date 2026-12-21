@@ -1,5 +1,5 @@
 {
-  "parent": "tremor:root",
+  "parent": "tremor:lair",
   "display": {
     "icon": {
       "item": "tremor:lair_vine"
