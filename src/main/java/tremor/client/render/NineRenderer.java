@@ -316,8 +316,9 @@ public final class NineRenderer {
             long now = own(), hour = Math.floorMod(now, 24000L);
             double gone = NineWaves.smooth((after - FAILS) / LIGHT_GOES);
             covered += (AngelRenderer.covers(eye, MIDDLE) - covered) * (1 - Math.exp(-dt / 0.1));
-            level.getLevelData().setDayTime(after < FAILS && covered > 0.02 ? 5 * 24000 + dusk(1 - (1 - SHADED) * covered)
-                    : hour < 12000 || hour > 24000 + ROSE ? now : Math.round(5 * 24000 + 6000 + (hour - 6000) * gone));
+            boolean lightDay = hour < 12000 || hour > 24000 + ROSE;
+            level.getLevelData().setDayTime(covered > 0.02 ? 5 * 24000 + dimmed(lightDay ? hour : 6000, (covered - 0.02) / 0.98)
+                    : lightDay ? now : Math.round(5 * 24000 + 6000 + (hour - 6000) * gone));
             return;
         }
         double back = NineWaves.smooth((t - NineWaves.NINTH - DAY) / DAY_TAKES), down = NineWaves.pulled(t) * (1 - back);
@@ -330,6 +331,14 @@ public final class NineRenderer {
         double now = down < 8 ? from + (sets - from) * down / 8 : sets + (night - sets) * (down - 8);
         // A day whose night has no moon.
         level.getLevelData().setDayTime(Math.round((morning ? 5 : 4) * 24000 + now));
+    }
+
+    /** The day's hour with the sun as much lower, on its own side of the sky, as leaves the land {@link #SHADED} of its light at {@code k} = 1. */
+    private static long dimmed(double hour, double k) {
+        boolean morning = hour < 6000 || hour > 18000;
+        double own = morning ? 12000 - (hour > 18000 ? hour - 24000 : hour) : hour, dims = Math.max(own, dusk(0.99)), to = Math.max(own, dusk(SHADED));
+        double now = k < 0.25 ? own + (dims - own) * k / 0.25 : dims + (to - dims) * (k - 0.25) / 0.75;
+        return Math.round(morning ? 12000 - now : now);
     }
 
     /** The hour of an afternoon at which the sky gives this much of its light (0.2..1). */
@@ -370,6 +379,9 @@ public final class NineRenderer {
         f.drawn = Visit.drawn(s);
         f.seen = s > Visit.DROPS && s < Visit.GONE;
         f.found = NineWaves.smooth((s - Visit.LOW + 1) / 0.4);
+        double off = Math.sqrt(eye.distanceToSqr(f.x, f.y, f.z));
+        f.nearer = Math.min(1, Math.min(240, 0.7 * Minecraft.getInstance().gameRenderer.getDepthFar()) / off);
+        f.size = Visit.size(s);
     }
 
     private static double brightNow(double partialTick) {
@@ -431,7 +443,7 @@ public final class NineRenderer {
         RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionColorShader);
         com.mojang.blaze3d.vertex.BufferBuilder out = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(
                 com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR);
-        int rings = 30, round = 32;
+        int rings = 90, round = 48; // fine: shader packs give each triangle one colour
         for (int i = 0; i < rings; i++) {
             double[][] tone = {tone(ABOVE, 180.0 * i / rings, white), tone(ABOVE, 180.0 * (i + 1) / rings, white)};
             int[] alpha = {(int) (255 * smooth((lit - 180.0 * i / rings) / 25)), (int) (255 * smooth((lit - 180.0 * (i + 1) / rings) / 25))};

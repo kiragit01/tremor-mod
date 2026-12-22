@@ -12,8 +12,11 @@ import java.util.function.IntBinaryOperator;
 public final class Visit {
     /** It starts down out of the light; it is at its lowest; the band snaps it up; it is gone. */
     public static final double DROPS = 0.4, LOW = 3.2, SNAPS = 3.6, GONE = 5.7;
-    /** How fast it falls and is pulled up far off (blocks a second), and how long the band takes to turn it (seconds). */
-    private static final double FALLS = 230, SOFT = 1.9, FLIES = 300, HARD = 1.3;
+    /**
+     * How fast it falls and is pulled up near by (blocks a second), how long the band takes to turn it (seconds), and how
+     * much faster it is the farther off (a cube's share): it comes from where it is but a dot, and goes there.
+     */
+    private static final double FALLS = 230, SOFT = 1.9, FAR = 60, FLIES = 300, HARD = 1.3, AWAY = 90;
     /** Its wheels, lighter than its body, follow it so late (seconds), at most so far off, and hang so high when it is drawn out. */
     private static final double LATE = 0.14, OFF = 7, LIFT = 6;
     /** So many beats of its heart it is old at its lowest: then its shell, ever turning, opens right under its heart for a moment. */
@@ -30,7 +33,13 @@ public final class Visit {
 
     /** How high over its lowest place its middle is. */
     public static double over(double s) {
-        return s < LOW ? FALLS * (Math.hypot(LOW - s, SOFT) - SOFT) : s < SNAPS ? 0 : FLIES * (Math.hypot(s - SNAPS, HARD) - HARD);
+        double t = Math.abs(s < LOW ? LOW - s : Math.max(0, s - SNAPS));
+        return s < LOW ? FALLS * (Math.hypot(t, SOFT) - SOFT) + FAR * t * t * t : FLIES * (Math.hypot(t, HARD) - HARD) + AWAY * t * t * t;
+    }
+
+    /** How much of its size it has, 0 to 1: up there it comes out of nothing and is gone into it. */
+    public static double size(double s) {
+        return Clot.smooth((s - DROPS) / 0.4) * Clot.smooth((GONE - s) / 0.4);
     }
 
     /** How far it is drawn out, 0 to 1: the more the slower it falls, most as the band lets go; then it quivers. */

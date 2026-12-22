@@ -12,14 +12,14 @@ class VisitTest {
     /** Out of sight above, fast, ever softer, still for a moment at the lowest and away: with no jump in place or speed. */
     @Test
     void dropsAndIsSnappedBack() {
-        assertTrue(Visit.over(Visit.DROPS) > 300 && Visit.over(Visit.GONE) > 300);
+        assertTrue(Visit.over(Visit.DROPS) > 1000 && Visit.over(Visit.GONE) > 1000);
+        assertTrue(Visit.size(Visit.DROPS) == 0 && Visit.size(Visit.LOW) == 1 && Visit.size(Visit.GONE) == 0);
         assertEquals(0, Visit.over(Visit.LOW), 1e-9);
         assertEquals(0, Visit.over(Visit.SNAPS), 1e-9);
         double step = 0.01, was = Visit.over(0.01) - Visit.over(0);
         for (double s = 0.01; s < Visit.GONE; s += step) {
             double v = Visit.over(s + step) - Visit.over(s);
-            assertTrue(Math.abs(v - was) < 0.05, "a jerk at " + s);
-            assertTrue(s >= Visit.LOW || v < was + 1e-9 || v > was, "" + s);
+            assertTrue(Math.abs(v - was) < 0.15, "a jerk at " + s);
             assertTrue(Visit.drawn(s) >= 0 && Visit.drawn(s) <= 1);
             was = v;
         }

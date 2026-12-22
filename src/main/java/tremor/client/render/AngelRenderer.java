@@ -54,10 +54,10 @@ public final class AngelRenderer {
     /**
      * Its flight over another place, at the end of a node's burst ({@link NineRenderer}): where its body's middle is in the
      * world and how far over that its wheels', how far it is drawn out, whether it is seen now, how far its eyes have
-     * found the player.
+     * found the player. What is farther off than can be drawn is drawn nearer and as much smaller: {@code nearer}, a share.
      */
     static final class Flight {
-        double x, y, z, wheels, drawn, found;
+        double x, y, z, wheels, drawn, found, nearer = 1, size = 1;
         boolean seen;
 
         /** From the place {@code j} has in the creature's own scene to where it flies: the same for all of its body. */
@@ -72,7 +72,7 @@ public final class AngelRenderer {
     static Flight flight;
     private static final double HEAD = 0.9;
     /** In flight its colours fade into the light this far off (blocks), of the light's colour. */
-    private static final float PALE_NEAR = 60, PALE_FAR = 350;
+    private static final float PALE_NEAR = 60, PALE_FAR = 1300;
     private static final float[] PALE_TO = {1, 0.99f, 0.945f};
 
     private static final Map<Long, List<ClotRenderer.Mesh>> MESHES = new HashMap<>();
@@ -244,9 +244,10 @@ public final class AngelRenderer {
             double x = ox + angel.x[j], y = oy + angel.y[j], z = oz + angel.z[j];
             if (f != null) {
                 f.put(j, at);
-                x = at[0] - cam.x;
-                y = at[1] - cam.y;
-                z = at[2] - cam.z;
+                x = (at[0] - cam.x) * f.nearer;
+                y = (at[1] - cam.y) * f.nearer;
+                z = (at[2] - cam.z) * f.nearer;
+                size *= f.nearer * f.size;
                 // What would come over the viewer's head is that much smaller, as it is round the heart.
                 size = Math.min(size, (Math.sqrt(x * x + y * y + z * z) - HEAD) / 0.87);
                 if (size < 0.02) {
@@ -259,17 +260,17 @@ public final class AngelRenderer {
             }
         }
         if (f != null) {
-            ox = f.x - angel.cx - cam.x;
-            oy = f.y - angel.cy - cam.y;
-            oz = f.z - angel.cz - cam.z;
+            ox = (f.x - angel.cx + angel.hx - cam.x) * f.nearer - angel.hx;
+            oy = (f.y - angel.cy + angel.hy - cam.y) * f.nearer - angel.hy;
+            oz = (f.z - angel.cz + angel.hz - cam.z) * f.nearer - angel.hz;
         }
-        heart(solid, cutout, ox + angel.hx, oy + angel.hy, oz + angel.hz, t, dt, stroke, Clot.smooth(t / 1.6));
+        heart(solid, cutout, ox + angel.hx, oy + angel.hy, oz + angel.hz, t, dt, stroke, Clot.smooth(t / 1.6) * (f == null ? 1 : f.nearer * f.size));
         float near = RenderSystem.getShaderFogStart(), far = RenderSystem.getShaderFogEnd();
         float[] colour = RenderSystem.getShaderFogColor().clone();
         com.mojang.blaze3d.shaders.FogShape shape = RenderSystem.getShaderFogShape();
         if (f != null) {
-            RenderSystem.setShaderFogStart(PALE_NEAR);
-            RenderSystem.setShaderFogEnd(Math.min(PALE_FAR, 0.9f * Minecraft.getInstance().gameRenderer.getDepthFar()));
+            RenderSystem.setShaderFogStart((float) (PALE_NEAR * f.nearer));
+            RenderSystem.setShaderFogEnd((float) (PALE_FAR * f.nearer));
             RenderSystem.setShaderFogColor(PALE_TO[0], PALE_TO[1], PALE_TO[2]);
             RenderSystem.setShaderFogShape(com.mojang.blaze3d.shaders.FogShape.SPHERE);
         }
