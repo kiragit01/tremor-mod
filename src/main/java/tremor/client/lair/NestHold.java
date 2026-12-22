@@ -653,6 +653,11 @@ public final class NestHold {
         for (int i = 0; i < parts.length; i++) {
             parts[i].loadPose(POSED[i]);
         }
+        dress(m);
+    }
+
+    /** What the game copies from the body's own parts put as they stand: the hat, sleeves, trousers, jacket. */
+    static void dress(PlayerModel<?> m) {
         m.hat.copyFrom(m.head);
         m.jacket.copyFrom(m.body);
         m.rightSleeve.copyFrom(m.rightArm);

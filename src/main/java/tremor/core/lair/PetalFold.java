@@ -11,11 +11,10 @@ import tremor.core.lair.TulipShape.Petal;
  */
 public final class PetalFold {
     /**
-     * A petal pressed out of the way as far as it goes: {its foot's lean, its curl}, down under an arm, or the narrower
-     * way there is before a body bent over it ({@code before} it 1); its flesh gives with it, its foot pushed out and
-     * down so far (blocks), squashed by so much of its size.
+     * A petal pressed out of the way as far as it goes: {its foot's lean, its curl}, down under an arm; its flesh gives
+     * with it, its foot pushed out and down so far (blocks), squashed by so much of its size.
      */
-    private static final double[] PRESSED = {0.75, 1.3}, PRESSED_BEFORE = {0.3, 2.5};
+    private static final double[] PRESSED = {0.75, 1.3};
     private static final double PUSHED = 0.05, SUNK = 0.04, SQUASHED = 0.06;
     /**
      * Round an arm they close on its forearm, not on the nest's middle: where it passes so high over the heart, no farther
@@ -27,6 +26,12 @@ public final class PetalFold {
     public static final double FIST_PHI = -0.05, FIST_CURL = -3.0;
     /** Its way closed is looked along in so many steps, then the step where it meets something halved so many times. */
     private static final int STEPS = 14, HALVES = 5;
+    /**
+     * Between an arm in the cup and the body bent over it ({@link #fit}) a petal may be squeezed down to these shares of
+     * its size; a share of its size given way is worth so much of its way closed.
+     */
+    private static final double[] SIZES = {1, 0.92, 0.84, 0.76, 0.68, 0.6};
+    private static final double YIELDS = 1.2;
 
     private PetalFold() {
     }
@@ -60,43 +65,91 @@ public final class PetalFold {
 
     /** Whether two boxes ({@link #box}) cut into each other: no way at all shows a gap between them. */
     public static boolean meet(double[] p, double[] q) {
-        double dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2];
-        for (int i = 0; i < 3; i++) {
-            if (apart(p, q, dx, dy, dz, p[6 + 3 * i], p[7 + 3 * i], p[8 + 3 * i])
-                    || apart(p, q, dx, dy, dz, q[6 + 3 * i], q[7 + 3 * i], q[8 + 3 * i])) {
-                return false;
+        return deep(p, q) > 0;
+    }
+
+    /** How deep two boxes cut into each other (blocks): the least that a look along any of their sides shows; 0: a gap between them. */
+    public static double deep(double[] p, double[] q) {
+        double dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2], least = Double.MAX_VALUE;
+        double far = Math.sqrt(p[3] * p[3] + p[4] * p[4] + p[5] * p[5]) + Math.sqrt(q[3] * q[3] + q[4] * q[4] + q[5] * q[5]);
+        if (dx * dx + dy * dy + dz * dz > far * far) {
+            return 0;
+        }
+        for (int i = 6; i < 15; i += 3) {
+            least = Math.min(least, Math.min(over(p, q, dx, dy, dz, p[i], p[i + 1], p[i + 2]), over(p, q, dx, dy, dz, q[i], q[i + 1], q[i + 2])));
+            if (least <= 0) {
+                return 0;
             }
         }
         for (int i = 6; i < 15; i += 3) {
             for (int j = 6; j < 15; j += 3) {
                 double nx = p[i + 1] * q[j + 2] - p[i + 2] * q[j + 1], ny = p[i + 2] * q[j] - p[i] * q[j + 2],
                         nz = p[i] * q[j + 1] - p[i + 1] * q[j];
-                if (nx * nx + ny * ny + nz * nz > 1e-9 && apart(p, q, dx, dy, dz, nx, ny, nz)) {
-                    return false;
+                if (nx * nx + ny * ny + nz * nz > 1e-9 && over(p, q, dx, dy, dz, nx, ny, nz) <= 0) {
+                    return 0;
                 }
             }
         }
-        return true;
+        return least;
     }
 
-    /** Whether seen along {@code n} there is a gap between the two. */
-    private static boolean apart(double[] p, double[] q, double dx, double dy, double dz, double nx, double ny, double nz) {
+    /** How far the two lie over each other seen along {@code n}; less than none: a gap. */
+    private static double over(double[] p, double[] q, double dx, double dy, double dz, double nx, double ny, double nz) {
         double r = 0;
         for (int i = 0; i < 3; i++) {
             r += p[3 + i] * Math.abs(p[6 + 3 * i] * nx + p[7 + 3 * i] * ny + p[8 + 3 * i] * nz)
                     + q[3 + i] * Math.abs(q[6 + 3 * i] * nx + q[7 + 3 * i] * ny + q[8 + 3 * i] * nz);
         }
-        return Math.abs(dx * nx + dy * ny + dz * nz) > r;
+        return r - Math.abs(dx * nx + dy * ny + dz * nz);
     }
 
     /**
      * The lumps of {@code p}, meant to stand at {@code phi, curl}, standing {@code k} of the way there from pressed right
-     * out, into {@code out} ({@link TulipShape#chain}), closing on the point {@code on} ({x, z}).
+     * out (0 .. 1, and on to 2: shut), into {@code out} ({@link TulipShape#chain}), closing on the point {@code on} ({x, z}).
      */
-    public static void chain(Petal p, double phi, double curl, double grow, double sink, double before, double[] on, double k, double[] out) {
-        double f = PRESSED[0] + (PRESSED_BEFORE[0] - PRESSED[0]) * before, c = PRESSED[1] + (PRESSED_BEFORE[1] - PRESSED[1]) * before;
+    public static void chain(Petal p, double phi, double curl, double grow, double sink, double[] on, double k, double[] out) {
+        if (k > 1) {
+            TulipShape.chain(p, phi + (FIST_PHI - phi) * (k - 1), curl + (FIST_CURL - curl) * (k - 1), grow, 0, sink, on[0], on[1], out);
+            return;
+        }
+        double f = PRESSED[0], c = PRESSED[1];
         TulipShape.chain(p, f + (phi - f) * k, c + (curl - c) * k, grow * (1 - SQUASHED * (1 - k)), PUSHED * (1 - k),
                 sink + SUNK * (1 - k), on[0], on[1], out);
+    }
+
+    /**
+     * How a petal meant to stand at {@code phi, curl} stands clear of all of an arm (and heart) in the {@code cup} and of
+     * the {@code body} bent over it, as those beside see it: {how far closed ({@link #chain}), its size}, as near as can be
+     * to how it is meant; where nothing is clear, as it cuts in least. Its foot is asked only of the body.
+     */
+    public static double[] fit(Petal p, double phi, double curl, double[] on, double[][] cup, double[][] body) {
+        double best = Double.MAX_VALUE, least = Double.MAX_VALUE;
+        double[] fits = {1, 1}, at = new double[TulipShape.CHAIN * p.sizes().length];
+        for (double size : SIZES) {
+            for (int i = 0; i <= 2 * STEPS; i++) { // from as meant, by turns farther out and farther in
+                double k = 1 + (i % 2 == 0 ? i / 2 : -(i + 1) / 2) / (double) STEPS, off = YIELDS * (1 - size) + Math.abs(1 - k);
+                if (off >= best) {
+                    break;
+                }
+                chain(p, phi, curl, size, 0, on, k, at);
+                double cut = 0;
+                for (int o = 0; o < at.length; o += TulipShape.CHAIN) {
+                    double[] lump = cube(at[o], at[o + 1], at[o + 2], at[o + 3], at[o + 4], at[o + 5], at[o + 6]);
+                    for (double[] solid : body) {
+                        cut = Math.max(cut, deep(lump, solid));
+                    }
+                    for (int s = 0; o > 0 && s < cup.length; s++) {
+                        cut = Math.max(cut, deep(lump, cup[s]));
+                    }
+                }
+                if (cut <= 0 || best == Double.MAX_VALUE && cut < least) {
+                    best = cut <= 0 ? off : best;
+                    least = cut;
+                    fits = new double[]{k, size};
+                }
+            }
+        }
+        return fits;
     }
 
     /**
@@ -104,11 +157,11 @@ public final class PetalFold {
      * right out .. 1 as meant): all the way if nothing is in it, else just short of the first of them it meets. Its foot
      * is not asked: it lies round the heart, out of sight under the hand.
      */
-    public static double closed(Petal p, double phi, double curl, double grow, double before, double[] on, double[][] solids) {
+    public static double closed(Petal p, double phi, double curl, double grow, double[] on, double[][] solids) {
         double clear = 0, meets = -1;
         for (int i = 1; i <= STEPS && meets < 0 && solids.length > 0; i++) {
             double k = i / (double) STEPS;
-            if (cuts(p, phi, curl, before, on, k, grow, solids)) {
+            if (cuts(p, phi, curl, on, k, grow, solids)) {
                 meets = k;
             } else {
                 clear = k;
@@ -119,7 +172,7 @@ public final class PetalFold {
         }
         for (int i = 0; i < HALVES; i++) {
             double k = (clear + meets) / 2;
-            if (cuts(p, phi, curl, before, on, k, grow, solids)) {
+            if (cuts(p, phi, curl, on, k, grow, solids)) {
                 meets = k;
             } else {
                 clear = k;
@@ -129,9 +182,9 @@ public final class PetalFold {
     }
 
     /** Whether a lump of {@code p} but its foot, standing as {@link #chain} has it, cuts into one of {@code solids}. */
-    public static boolean cuts(Petal p, double phi, double curl, double before, double[] on, double k, double grow, double[][] solids) {
+    public static boolean cuts(Petal p, double phi, double curl, double[] on, double k, double grow, double[][] solids) {
         double[] at = new double[TulipShape.CHAIN * p.sizes().length];
-        chain(p, phi, curl, grow, 0, before, on, k, at);
+        chain(p, phi, curl, grow, 0, on, k, at);
         for (int o = TulipShape.CHAIN; o < at.length; o += TulipShape.CHAIN) {
             double[] lump = cube(at[o], at[o + 1], at[o + 2], at[o + 3], at[o + 4], at[o + 5], at[o + 6]);
             for (double[] solid : solids) {

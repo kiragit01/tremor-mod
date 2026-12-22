@@ -108,6 +108,7 @@ public final class LairClient {
         game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, NestReach::onComputeFov); // leaning in, after the film's eyes
         game.addListener(NestReach::onRenderLevelStage);
         game.addListener(NestReach::onRenderHand);
+        game.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, NestBent::onRenderPlayer); // the same seen from outside
         game.addListener(LairHints::onClientTick); // the hints of the strands and the heart's lit point
         game.addListener(AvalancheClient::onClientTick);
         game.addListener(AvalancheClient::onCameraAngles);

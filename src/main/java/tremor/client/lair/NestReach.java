@@ -59,7 +59,7 @@ import tremor.sound.TremorSounds;
  */
 final class NestReach {
     /** Its heart comes this far out of its bed before it tears (blocks); a hair between it and the hand's end. */
-    private static final float DRAWS = 0.46F, HAIR = 0.003F;
+    static final float DRAWS = 0.46F, HAIR = 0.003F;
     /** The eye leans in as the arm goes down until it is this near the heart's bed (blocks), over so many ticks, back over so many. */
     private static final double LEANS = 1.22, LEANS_IN = 9, LEANS_BACK = 12;
     /** Ticks: the arm back out of the cup; the heart up before the eyes; its pace sinking back; crumbled away. */
@@ -103,6 +103,8 @@ final class NestReach {
          */
         final Vector3f end = new Vector3f(), heart = new Vector3f();
         final Quaternionf turn = new Quaternionf(), lies = new Quaternionf(), held = new Quaternionf();
+        /** How its player's body stands bent over the nest, seen from outside ({@link NestBent}); null: seen from their own eyes. */
+        NestBent.Stance stance;
         /** Where the heart began to crumble, from the nest's middle (null: not yet), and its turn there. */
         Vector3f fell;
         final Quaternionf fellTurn = new Quaternionf();
@@ -303,14 +305,13 @@ final class NestReach {
     /** The hand at the heart of {@code first}'s nest, its middle at {@code m}, as it stands now: once a frame. */
     static void frame(LairNests.Nest first, Vec3 m, double now, float pt) {
         Hand h = first.hand;
-        if (h.does == NestHand.NONE && h.arm <= 0 && h.out <= 0 || first == mine && h.at == now) {
-            return;
+        if (h.does == NestHand.NONE && h.arm <= 0 && h.out <= 0 || Math.abs(h.at - now) < 1e-3) {
+            return; // or placed this frame already: by their own view, or by the body as it was drawn
         }
         ease(first, m, now);
         ClientLevel level = Minecraft.getInstance().level;
         if (level != null && level.getEntity(h.who) instanceof AbstractClientPlayer p) {
-            place(first, p.getEyePosition(pt).subtract(m).toVector3f(), new Quaternionf().rotationYXZ(
-                    Mth.PI - p.getViewYRot(pt) * Mth.DEG_TO_RAD, -p.getViewXRot(pt) * Mth.DEG_TO_RAD, 0), p, pt);
+            NestBent.place(first, m, p, pt);
         }
     }
 
@@ -389,6 +390,16 @@ final class NestReach {
         h.end.set(from).mul((1 - a) * (1 - a)).fma(2 * a * (1 - a), over).fma(a * a, to);
         Vector3f dir = new Vector3f(way).lerp(along, a).normalize();
         h.turn.rotationTo(way, dir).mul(turn);
+        h.stance = null;
+        settle(h, l, bed, up, dir, half);
+        wide = Mth.lerp(a, (float) (Math.tan(Math.toRadians(fov / 2)) / Math.tan(Math.toRadians(35))), 1);
+    }
+
+    /**
+     * The heart, the lump {@code l} in its {@code bed}, once the hand is placed, going {@code dir} at {@code half} a heart's
+     * size from its middle: drawn out of its bed along {@code up}, held in the hand, or falling out of it.
+     */
+    static void settle(Hand h, Lump l, Vector3f bed, Vector3f up, Vector3f dir, float half) {
         // The heart: in its bed or up out of it by itself; in the hand, the face it turned to it flat on the hand's end.
         Quaternionf lies = turn(l);
         if (h.grip <= 0) {
@@ -404,7 +415,6 @@ final class NestReach {
         float g = (float) NestHold.smooth(h.grip);
         h.lies.set(lies).slerp(new Quaternionf(h.turn).mul(h.held), g);
         h.heart.set(bed).fma(DRAWS * (float) h.out, up).lerp(new Vector3f(h.end).fma(half, dir), g);
-        wide = first == mine ? Mth.lerp(a, (float) (Math.tan(Math.toRadians(fov / 2)) / Math.tan(Math.toRadians(35))), 1) : wide;
         if (h.does == NestHand.TORN && h.fell == null && h.at - h.since >= NestHand.CRUMBLES) {
             h.fell = new Vector3f(h.heart);
             h.fellTurn.set(h.lies);
@@ -463,10 +473,10 @@ final class NestReach {
         if (h.arm > 0.55) {
             float along = mine != null && h == mine.hand && shown() ? 12 / 16F : 6 / 16F; // in their own view it is drawn on, past the shoulder
             Vector3f mid = h.turn.transform(new Vector3f(0, -along, 0)).add(h.end);
-            all[n++] = box(mid, 2.25 / 16, along, h.turn);
+            all[n++] = box(mid, 2.25 / 16, along, 2.25 / 16, h.turn);
         }
         if (h.out > 0.05 && h.fell == null) {
-            all[n++] = box(h.heart, h.half, h.half, h.lies);
+            all[n++] = box(h.heart, h.half, h.half, h.half, h.lies);
         }
         return java.util.Arrays.copyOf(all, n);
     }
@@ -486,20 +496,42 @@ final class NestReach {
                 + 0.1 * h.pried / NestDrag.THROUGH + 0.3 * Math.exp(-Math.max(0, now - h.priedAt) / 3));
     }
 
-    private static double[] box(Vector3f mid, double across, double along, Quaternionf turn) {
+    /** A box for petals to lie against ({@link PetalFold#box}) of these half sizes, turned as {@code turn}. */
+    static double[] box(Vector3f mid, double hx, double hy, double hz, Quaternionf turn) {
         double[][] ways = new double[3][];
         for (int i = 0; i < 3; i++) {
             Vector3f v = turn.transform(new Vector3f(i == 0 ? 1 : 0, i == 1 ? 1 : 0, i == 2 ? 1 : 0));
             ways[i] = new double[]{v.x, v.y, v.z};
         }
-        return PetalFold.box(mid.x, mid.y, mid.z, across, along, across, ways[0], ways[1], ways[2]);
+        return PetalFold.box(mid.x, mid.y, mid.z, hx, hy, hz, ways[0], ways[1], ways[2]);
     }
 
     // ---- drawing ----
 
     /** Whether {@code p}, a hand caught, strikes with the off hand: it holds something, the main hand nothing. */
     static boolean offStrikes(LocalPlayer p) {
-        return mine != null && mine.hand.does == NestHand.CAUGHT && p.getMainHandItem().isEmpty() && !p.getOffhandItem().isEmpty();
+        return mine != null && offStrikes(mine.hand, p);
+    }
+
+    static boolean offStrikes(Hand h, AbstractClientPlayer p) {
+        return h.does == NestHand.CAUGHT && p.getMainHandItem().isEmpty() && !p.getOffhandItem().isEmpty();
+    }
+
+    /** The hand of {@code p} at a nest as it is seen from outside, placed for now ({@link #frame}); null: none, or seen from their own eyes. */
+    static Hand of(AbstractClientPlayer p, double now, float pt) {
+        for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
+            LairNests.Nest[] nests = LairNests.cached(known);
+            for (int i = 0; nests != null && i < nests.length; i++) {
+                LairNests.Nest nest = nests[i];
+                if (nest != null && nest.tulip != null && nest.hand.who == p.getId() && nest.hand.arm + nest.hand.does > 0) {
+                    if (nest != mine || !shown()) {
+                        frame(nest, middle(known, nest), now, pt);
+                    }
+                    return nest.hand;
+                }
+            }
+        }
+        return null;
     }
 
     /**

@@ -45,6 +45,8 @@ final class NestTulip {
     private static final double CLENCH = 0.14, CURL = 0.25, LAG = 0.006, HEARD = 16;
     /** Round a hand it caught its petals swell by so much of their size: only so does the hand go out of sight in them. */
     private static final double SWELLS = 0.18;
+    /** The most petals a nest has. */
+    private static final int FITS = 8;
     /**
      * How far its petals' tips peel back on the out-breath, a share of the way to its mouth (probe nest-breath-w): the
      * mouth its heart is seen through, looking down from right over the rim. The owner chose the widest of three, «Рот
@@ -175,9 +177,24 @@ final class NestTulip {
                     : breath < was - 0.5 ? 1 : was < 0.5 && breath >= 0.5 ? 2 : 0;
         }
 
-        /** How far each petal closes against what is in its cup ({@link PetalFold#closed}; 1: all the way), eased, and when last. */
-        private final double[] folds = new double[16];
+        /**
+         * How far each petal closes against what is in its cup ({@link PetalFold#closed}; 1: all the way) and, after all
+         * those, the share of its size left it ({@link PetalFold#fit}), eased, and when last.
+         */
+        private final double[] folds = new double[2 * FITS];
         private double foldAt = Double.NaN, folding;
+        /** How each petal was last found to fit between an arm and the body over it, and in which tick. */
+        private final double[][] fits = new double[FITS][];
+        private final long[] fitAt = new long[FITS];
+
+        /** {@link PetalFold#fit} for petal {@code i}, asked once a tick: many stances are looked at, and it is eased to. */
+        double[] fits(int i, Petal p, double phi, double curl, double[] on, double[][] cup, double[][] body, double now) {
+            if (fits[i] == null || fitAt[i] != (long) now) {
+                fits[i] = PetalFold.fit(p, phi, curl, on, cup, body);
+                fitAt[i] = (long) now;
+            }
+            return fits[i];
+        }
 
         /** Petal {@code i} closing {@code to} of its way now: pushed out quickly, coming back slowly. */
         double fold(int i, double to, double now) {
@@ -398,6 +415,7 @@ final class NestTulip {
         double fist = NestHold.smooth(hand.fist), jerk = hand.does == NestHand.PULLS ? NestHand.jerk(hand.pulled) : 0;
         double[][] solids = NestReach.solids(hand);
         double[] on = NestReach.on(hand);
+        boolean bent = hand.stance != null && hand.arm > 0;
         double[] at = new double[TulipShape.CHAIN * 8];
         for (int i = 0; i < st.petals.size(); i++) {
             Petal p = st.petals.get(i);
@@ -411,10 +429,13 @@ final class NestTulip {
             double curl = lerp(lerp(lerp(p.shut()[1], p.mouth()[1], mouth), p.open()[1], o), p.dead()[1], dead) - CURL * tight;
             phi = lerp(phi, PetalFold.FIST_PHI, fist);
             curl = lerp(curl, PetalFold.FIST_CURL, fist);
-            double grow = (1 + 0.03 * clench + SWELLS * fist) * (1 - 0.22 * dead);
-            // Against an arm in its cup, or the heart drawn out of it, each only as far as it goes without cutting into it.
-            PetalFold.chain(p, phi, curl, grow, 0.12 * dead, 0, on,
-                    st.fold(i, solids.length == 0 ? 1 : Math.max(0, PetalFold.closed(p, phi, curl, grow, 0, on, solids) - NestReach.loose(hand, now)), now), at);
+            double grow = (1 + 0.03 * clench + (hand.stance == null ? SWELLS * fist : 0)) * (1 - 0.22 * dead);
+            // Against an arm in its cup, or the heart drawn out of it, each only as far as it goes without cutting into it;
+            // seen from beside, clear of the body bent over it too.
+            double[] fits = bent ? st.fits(i, p, phi, curl, on, solids, hand.stance.boxes(), now)
+                    : new double[]{solids.length == 0 ? 1 : PetalFold.closed(p, phi, curl, grow, on, solids), 1};
+            double folds = st.fold(i, Math.max(0, fits[0] - NestReach.loose(hand, now)), now);
+            PetalFold.chain(p, phi, curl, grow * st.fold(i + FITS, fits[1], now), 0.12 * dead, on, folds, at);
             double lit = glow ? GLOW * mouth * beating : 0;
             double[] s = p.sizes();
             for (int k = 0; k < s.length; k++) {

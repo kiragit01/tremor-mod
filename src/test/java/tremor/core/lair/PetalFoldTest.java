@@ -62,10 +62,10 @@ class PetalFoldTest {
             for (Petal p : new TulipShape(seed).petals) {
                 double[][] arm = arm(seed * 0.77, 0.13);
                 double[] on = on(arm[0]);
-                double k = PetalFold.closed(p, PetalFold.FIST_PHI, PetalFold.FIST_CURL, 1, 0, on, arm);
+                double k = PetalFold.closed(p, PetalFold.FIST_PHI, PetalFold.FIST_CURL, 1, on, arm);
                 petals++;
-                cut += PetalFold.cuts(p, PetalFold.FIST_PHI, PetalFold.FIST_CURL, 0, on, k, 1, arm) ? 1 : 0;
-                touching += k < 1 && PetalFold.cuts(p, PetalFold.FIST_PHI, PetalFold.FIST_CURL, 0, on, k + 0.03, 1, arm) ? 1 : 0;
+                cut += PetalFold.cuts(p, PetalFold.FIST_PHI, PetalFold.FIST_CURL, on, k, 1, arm) ? 1 : 0;
+                touching += k < 1 && PetalFold.cuts(p, PetalFold.FIST_PHI, PetalFold.FIST_CURL, on, k + 0.03, 1, arm) ? 1 : 0;
             }
         }
         assertTrue(cut <= petals * 0.03, cut + " of " + petals + " petals cut into the arm");
@@ -83,8 +83,8 @@ class PetalFoldTest {
                 double off = Math.toDegrees(Math.abs(Math.IEEEremainder(p.a() - bearing, 2 * Math.PI)));
                 if (off > 30 && off < 60) {
                     beside++;
-                    forearm += PetalFold.closed(p, PetalFold.FIST_PHI, PetalFold.FIST_CURL, 1, 0, on(arm[0]), arm);
-                    middle += PetalFold.closed(p, PetalFold.FIST_PHI, PetalFold.FIST_CURL, 1, 0, MIDDLE, arm);
+                    forearm += PetalFold.closed(p, PetalFold.FIST_PHI, PetalFold.FIST_CURL, 1, on(arm[0]), arm);
+                    middle += PetalFold.closed(p, PetalFold.FIST_PHI, PetalFold.FIST_CURL, 1, MIDDLE, arm);
                 }
             }
         }
@@ -101,13 +101,71 @@ class PetalFoldTest {
         assertArrayEquals(MIDDLE, PetalFold.on(0.8, 0.6, 0, 0), 1e-9);
     }
 
+    /** A point of the body's own frame (pixels, {@link NestLean}) standing {@code off} east of the nest's middle, facing it. */
+    private static double[] at(double off, double x, double y, double z) {
+        return new double[]{off + z / 17, (24 - y) / 17, x / 17};
+    }
+
+    /** A part of that body: a box from {@code a} to {@code b}, {@code across} and {@code deep} thick (pixels). */
+    private static double[] part(double off, double[] a, double[] b, double across, double deep) {
+        double[] p = at(off, a[0], a[1], a[2]), q = at(off, b[0], b[1], b[2]), v = {q[0] - p[0], q[1] - p[1], q[2] - p[2]};
+        double l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        double[] along = {v[0] / l, v[1] / l, v[2] / l};
+        double flat = Math.hypot(along[0], along[1]);
+        double[] front = {along[1] / flat, -along[0] / flat, 0}; // square to it, in the plane the body bends in
+        double[] side = {along[1] * front[2] - along[2] * front[1], along[2] * front[0] - along[0] * front[2], along[0] * front[1] - along[1] * front[0]};
+        return PetalFold.box((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, l / 2, across / 34, deep / 34, along, side, front);
+    }
+
+    @Test
+    void betweenAnArmAndTheBodyBentOverThemPetalsCutIntoNeither() {
+        int petals = 0, cut = 0;
+        double size = 0;
+        for (long seed = 1; seed <= 60; seed++) {
+            double off = 0.62 + 0.004 * seed;
+            double[] heart = {0, 24 - 0.17 * 17, -off * 17}, end = heart;
+            NestLean.Bow bow = null;
+            for (int i = 0; i < 4; i++) { // the hand's end on the heart's face toward the shoulder
+                bow = NestLean.bow(end[0], end[1], end[2], 1, 1);
+                double[] s = bow.shoulder(), up = {s[0] - heart[0], s[1] - heart[1], s[2] - heart[2]};
+                double k = 0.173 * 17 / Math.sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]);
+                end = new double[]{heart[0] + up[0] * k, heart[1] + up[1] * k, heart[2] + up[2] * k};
+            }
+            double y = bow.neckY(), z = bow.neckZ();
+            double[][] arm = {part(off, bow.shoulder(), end, 4.5, 4.5)}, body = {
+                    part(off, new double[]{0, y, z}, new double[]{0, 12, bow.back()}, 8, 4), // trunk, legs, the head nodding down
+                    part(off, new double[]{0, 12, bow.back()}, new double[]{0, 24, 0}, 8, 4),
+                    part(off, new double[]{0, y, z}, new double[]{0, y - 4, z - 7}, 8, 8)};
+            for (Petal p : new TulipShape(seed).petals) {
+                double[] mouth = p.mouth(), at = new double[21];
+                double[] fits = PetalFold.fit(p, mouth[0], mouth[1], MIDDLE, arm, body);
+                PetalFold.chain(p, mouth[0], mouth[1], fits[1], 0, MIDDLE, fits[0], at);
+                double deep = 0;
+                for (int o = 0; o < at.length; o += TulipShape.CHAIN) {
+                    double[] lump = PetalFold.cube(at[o], at[o + 1], at[o + 2], at[o + 3], at[o + 4], at[o + 5], at[o + 6]);
+                    for (double[] part : body) {
+                        deep = Math.max(deep, PetalFold.deep(lump, part));
+                    }
+                    deep = o > 0 ? Math.max(deep, PetalFold.deep(lump, arm[0])) : deep;
+                }
+                petals++;
+                cut += deep > 0.03 ? 1 : 0;
+                size += fits[1];
+            }
+        }
+        assertTrue(cut <= petals * 0.02, cut + " of " + petals + " petals cut in");
+        assertTrue(size > petals * 0.8, "squeezed to " + size / petals + " of their size");
+        Petal p = new TulipShape(5).petals.get(2);
+        assertArrayEquals(new double[]{1, 1}, PetalFold.fit(p, p.mouth()[0], p.mouth()[1], MIDDLE, new double[0][], new double[0][]), 1e-9);
+    }
+
     @Test
     void withNothingInTheCupAPetalStandsAsItIsMeantTo() {
         Petal p = new TulipShape(5).petals.get(2);
-        assertEquals(1, PetalFold.closed(p, p.shut()[0], p.shut()[1], 1, 0, MIDDLE, new double[0][]), 1e-9);
+        assertEquals(1, PetalFold.closed(p, p.shut()[0], p.shut()[1], 1, MIDDLE, new double[0][]), 1e-9);
         double[] meant = new double[21], stands = new double[21];
         TulipShape.chain(p, p.shut()[0], p.shut()[1], 1, 0, 0, 0, 0, meant);
-        PetalFold.chain(p, p.shut()[0], p.shut()[1], 1, 0, 0.5, MIDDLE, 1, stands);
+        PetalFold.chain(p, p.shut()[0], p.shut()[1], 1, 0, MIDDLE, 1, stands);
         assertArrayEquals(meant, stands, 1e-9);
     }
 }
