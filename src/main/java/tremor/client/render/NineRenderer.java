@@ -96,6 +96,7 @@ public final class NineRenderer {
     /** How much of the sky's middle it hides, eased, and how dark that makes the land at the most (1: no darker). */
     private static double covered, was;
     private static final double SHADED = 0.5, MIDDLE = 0.4;
+    private static final double UNDER_CLOUDS = 80;
     /** In that light the land pales from this near on (blocks), at the most this far out, to the sky's own colour. */
     private static final double HAZE_NEAR = 18, HAZE_FAR = 230;
     /** The sky is drawn this far off (blocks). */
@@ -389,9 +390,9 @@ public final class NineRenderer {
         f.z = f.toZ;
         f.seen = s > Visit.DROPS && s < Visit.GONE;
         f.found = smooth((s - Visit.LOW + 1) / 0.4);
-        double sees = Math.min(240, 0.7 * mc.gameRenderer.getDepthFar());
-        f.nearer = Math.min(1, sees / Visit.body(s));
-        f.ringsNearer = Math.min(1, sees / Visit.rings(s));
+        // Drawn no farther off than the clouds: a shader pack would lay its own over them.
+        f.nearer = Math.min(1, UNDER_CLOUDS / Visit.body(s));
+        f.ringsNearer = Math.min(1, 0.7 * UNDER_CLOUDS / Visit.rings(s));
         f.size = Visit.size(s);
     }
 
