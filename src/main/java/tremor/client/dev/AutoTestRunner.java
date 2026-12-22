@@ -202,7 +202,8 @@ final class AutoTestRunner {
     private float[] turn;
     private int turned;
     /** The {@code every} step's period in ticks (0: off), and its prefix. */
-    private int everyTicks;
+    private int everyTicks, everyFirst;
+    private long everySince;
     private String everyPrefix;
     /** The next frame's number by prefix, so a film paused for a burst under another prefix goes on, not over. */
     private final java.util.Map<String, Integer> everyCount = new java.util.HashMap<>();
@@ -1108,8 +1109,17 @@ final class AutoTestRunner {
                 return false;
             }
             case EVERY -> {
+                if (everyTicks > 0) { // how long it really took: a clip made of it keeps the game's pace
+                    report.line(String.format(java.util.Locale.ROOT, "film %s: %d frames in %.2f s", everyPrefix,
+                            everyCount.getOrDefault(everyPrefix, 0) - everyFirst, (System.nanoTime() - everySince) / 1e9));
+                }
                 everyTicks = step.number();
                 everyPrefix = step.text();
+                everyFirst = everyCount.getOrDefault(everyPrefix, 0);
+                everySince = System.nanoTime();
+                if (everyTicks > 0) {
+                    report.line("film " + everyPrefix + " from frame " + everyFirst + recorded());
+                }
             }
             case LOG -> {
                 report.line("LOG: " + step.text());
@@ -1290,6 +1300,15 @@ final class AutoTestRunner {
                 KeyMapping.click(mapping(key).getKey());
             }
             mapping(key).setDown(true);
+        }
+    }
+
+    /** How far into its recording the game's sound is now (it is written as it plays); nothing without one. */
+    private static String recorded() {
+        try (var wav = new java.io.RandomAccessFile("sound.wav", "r")) {
+            return System.getenv("TREMOR_AUTOTEST_SOUND") == null ? "" : String.format(java.util.Locale.ROOT, ", sound at %.2f s", wav.length() / 4.0 / 44100);
+        } catch (java.io.IOException e) {
+            return "";
         }
     }
 

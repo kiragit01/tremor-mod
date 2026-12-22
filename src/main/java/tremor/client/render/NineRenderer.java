@@ -99,8 +99,8 @@ public final class NineRenderer {
     private static final double HAZE_NEAR = 18, HAZE_FAR = 230;
     /** The sky is drawn this far off (blocks). */
     private static final double SKY = 90;
-    /** That sky from its middle down (degrees, colour): white, cream, rose, a pale blue at the land's edge. */
-    private static final double[][] ABOVE = {{0, 255, 253, 241}, {16, 255, 244, 222}, {40, 252, 224, 220}, {64, 222, 210, 238}, {90, 190, 206, 247}, {180, 150, 178, 242}};
+    /** That sky from its middle down (degrees, colour): white, cream, rose, and nearly white again at the land's edge. */
+    private static final double[][] ABOVE = {{0, 255, 253, 241}, {16, 255, 246, 226}, {40, 254, 230, 224}, {64, 242, 229, 244}, {90, 226, 234, 252}, {180, 170, 196, 246}};
     /** The sky under the rift, from the light's first point round to the other side (degrees, colour): cream, rose, then blue. */
     private static final double[][] TONES = {{0, 255, 250, 230}, {14, 255, 236, 214}, {34, 238, 218, 226}, {62, 186, 204, 246}, {110, 140, 172, 240}, {180, 126, 160, 236}};
 

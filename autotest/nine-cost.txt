@@ -1,0 +1,32 @@
+# What the burst's end costs in frames a second (nine-film's place): the same look into the sky before it, while the big
+# creature drops and is pulled back (100 ticks), and after it. Run alone, with -Ptremor_autotest_frames=true.
+cmd tremor status off
+render 12
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback false
+cmd time set 2600
+cmd weather clear
+cmd difficulty peaceful
+cmd effect clear @s
+cmd clear @s
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s -1747.5 140 1745.5 -90 0
+waitchunks
+wait 40
+cmd execute positioned -1747.5 140 1745.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ -90 0
+cmd kill @e[type=item]
+cmd gamemode survival
+wait 40
+waitchunks
+hud off
+look -90 -86
+wait 10
+wait 40
+bench before 100
+cmd tremor ninth
+wait 350
+bench light_and_creature 100
+wait 60
+bench after 100
+quit
