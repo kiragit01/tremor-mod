@@ -5,6 +5,7 @@ import java.util.List;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import org.joml.Quaternionf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.world.level.block.state.BlockState;
@@ -12,7 +13,9 @@ import net.minecraft.world.phys.Vec3;
 import tremor.block.LairVeinBlock;
 import tremor.block.TremorBlocks;
 import tremor.core.lair.MainNest;
+import tremor.core.lair.NestHand;
 import tremor.core.lair.NestHeart;
+import tremor.core.lair.PetalFold;
 import tremor.core.lair.TulipShape;
 import tremor.core.lair.TulipShape.Lump;
 import tremor.core.lair.TulipShape.Petal;
@@ -168,6 +171,21 @@ final class NestTulip {
             calm += Math.max(-dt / CALMS, Math.min(dt / CALMS, wide - calm));
             turned = Double.isNaN(was) || !steady || first.died != Long.MIN_VALUE ? 0
                     : breath < was - 0.5 ? 1 : was < 0.5 && breath >= 0.5 ? 2 : 0;
+        }
+
+        /** How far each petal closes against what is in its cup ({@link PetalFold#closed}; 1: all the way), eased, and when last. */
+        private final double[] folds = new double[16];
+        private double foldAt = Double.NaN, folding;
+
+        /** Petal {@code i} closing {@code to} of its way now: pushed out quickly, coming back slowly. */
+        double fold(int i, double to, double now) {
+            if (i == 0) { // the first petal of a frame
+                folding = Double.isNaN(foldAt) ? 1e3 : Math.max(0, Math.min(5, now - foldAt));
+                foldAt = now;
+            }
+            double was = 1 - folds[i];
+            folds[i] = 1 - (was + (to - was) * (1 - Math.exp(-folding / (to < was ? 0.5 : 2.5))));
+            return 1 - folds[i];
         }
 
         /** Dead and fallen: it keeps the player off only round its middle. */
@@ -338,7 +356,8 @@ final class NestTulip {
         // Dead, the heart fills out again as the nest grows back (its light and its cracks with it).
         double share = first.died != Long.MIN_VALUE ? 1 - dead : first.heartShare(now), since = now - first.heartStruck;
         double flinch = first.heartStruck == Long.MIN_VALUE || since < 0 ? 0 : Math.max(0, 1 - since / 8);
-        double t = ((now + 97 * own) % 30 + 30) % 30;
+        NestReach.Hand hand = first.hand; // drawing its heart out, or caught
+        double t = ((now + hand.hurried + 97 * own) % 30 + 30) % 30;
         double beat = (t < 4 ? Math.sin(Math.PI * t / 4) : t >= 6 && t < 10 ? 0.6 * Math.sin(Math.PI * (t - 6) / 4) : 0) * alive;
         int cracks = NestHeart.cracks(share, 1);
         // Killed down its mouth: clenched on the blow, its heart's light going out as it shudders; then it falls as any
@@ -355,33 +374,50 @@ final class NestTulip {
             Lump l = st.core.get(i);
             BlockState state = l.look() == 2 && dead > 0.5 ? states[3] : l.look() == 2 && share < 0.4 ? states[1] : states[l.look()];
             double jolt = 0.05 * flinch * Math.sin(now * 2.3 + 1.9 * i), size = l.size() * (1 + 0.07 * beat - 0.1 * flinch) * (1 - 0.35 * dead);
+            double x = mx + l.x() + jolt, z = mz + l.z() - jolt;
             double y = my + l.y() + rise * RISE[Math.min(i, RISE.length - 1)] - sunk + 0.5 * jolt; // dead, it sinks with the fallen cup
-            n += cube(out, pose, blocks, state, mx + l.x() + jolt, y, mz + l.z() - jolt, size, l.yaw(), l.tilt(), l.spin(),
-                    l.look() == 2 ? glowing : light, cam, tr, tg, tb);
+            Quaternionf turn = NestReach.turn(l);
+            if (i == 0 && hand.does == NestHand.TORN) {
+                size *= NestHeart.back(first.died, now); // torn out: none is there till the nest has grown back
+            } else if (i == 0 && hand.moves()) {
+                hand.half = size / 2;
+                turn = hand.lies;
+                x = mx + hand.heart.x + jolt;
+                y = my + hand.heart.y + 0.5 * jolt;
+                z = mz + hand.heart.z - jolt;
+            }
+            n += cube(out, pose, blocks, state, x, y, z, size, turn, l.look() == 2 ? glowing : light, cam, tr, tg, tb);
             if (cracks >= 0) {
-                n += cracks(cut, pose, mx + l.x() + jolt, y, mz + l.z() - jolt, size, l.yaw(), l.tilt(), l.spin(), cracks, light, cam);
+                n += cracks(cut, pose, x, y, z, size, turn, cracks, light, cam);
             }
         }
         st.boxed = 0;
         int[] lights = new int[7];
+        double fist = NestHold.smooth(hand.fist), jerk = hand.does == NestHand.PULLS ? NestHand.jerk(hand.pulled) : 0;
+        double[][] solids = NestReach.solids(hand);
+        double[] at = new double[TulipShape.CHAIN * 8];
         for (int i = 0; i < st.petals.size(); i++) {
             Petal p = st.petals.get(i);
             double b = st.breath - LAG * i, part = parted(b - Math.floor(b)) * st.hold, clench = clenched(b - Math.floor(b)) * st.hold;
             double o = NestHold.smooth((open - p.delay()) / p.span()), tight = (clench * (1 - open) + 1.4 * snap) * (1 - dead);
             double mouth = width * part * st.calm * (1 - open); // its tips peeled back on the out-breath, less angered
             double quiver = 0.025 * Math.sin(now * 0.9 + 1.7 * i) * Math.sin(Math.PI * Math.min(1, open / 0.5)) * alive;
-            double shake = shudder * Math.sin(now * 3.1 + 1.7 * i);
+            double shake = (shudder + 0.05 * jerk) * Math.sin(now * 3.1 + 1.7 * i); // shuddering dead, shivering at each jerk of its heart
             double phi = lerp(lerp(lerp(p.shut()[0], p.mouth()[0], mouth), p.open()[0], o), p.dead()[0], dead) - CLENCH * tight
                     + quiver + shake;
             double curl = lerp(lerp(lerp(p.shut()[1], p.mouth()[1], mouth), p.open()[1], o), p.dead()[1], dead) - CURL * tight;
-            double a = p.a(), rad = p.r0(), y = p.y0() - 0.12 * dead, ca = Math.cos(a), sa = Math.sin(a);
+            phi = lerp(phi, PetalFold.FIST_PHI, fist);
+            curl = lerp(curl, PetalFold.FIST_CURL, fist);
             double grow = (1 + 0.03 * clench) * (1 - 0.22 * dead);
+            // Against an arm in its cup, or the heart drawn out of it, each only as far as it goes without cutting into it.
+            PetalFold.chain(p, phi, curl, grow, 0.12 * dead, 0,
+                    st.fold(i, solids.length == 0 ? 1 : PetalFold.closed(p, phi, curl, grow, 0, solids), now), at);
             double lit = glow ? GLOW * mouth * beating : 0;
             double[] s = p.sizes();
             for (int k = 0; k < s.length; k++) {
-                double size = s[k] * grow, side = p.twist() * k * 0.12;
-                double cx = mx + ca * rad - sa * side, cy = my + y, cz = mz + sa * rad + ca * side;
-                float yaw = (float) (Math.PI / 2 - a) + p.jitter()[3 * k], tilt = (float) phi + p.jitter()[3 * k + 1], spin = p.jitter()[3 * k + 2];
+                int c = TulipShape.CHAIN * k;
+                double cx = mx + at[c], cy = my + at[c + 1], cz = mz + at[c + 2], size = at[c + 3];
+                float yaw = (float) at[c + 4], tilt = (float) at[c + 5], spin = (float) at[c + 6];
                 st.box(cx, cy, cz, size, yaw, tilt, spin);
                 if (lit > 0.01) { // its faces turned to its heart take its light
                     faceLights(lights, light, lit, cx, cy, cz, mx, my + TulipShape.HEART_UP, mz, yaw, tilt, spin);
@@ -399,12 +435,6 @@ final class NestTulip {
                     }
                 } else {
                     n += cube(out, pose, blocks, states[p.tone()[k]], cx, cy, cz, size, yaw, tilt, spin, light, cam, tr, tg, tb);
-                }
-                if (k + 1 < s.length) {
-                    double step = 0.75 * (s[k] + s[k + 1]) / 2 * grow, phi2 = phi + curl * step / grow, m = (phi + phi2) / 2;
-                    rad += Math.sin(m) * step;
-                    y += Math.cos(m) * step;
-                    phi = phi2;
                 }
             }
         }
@@ -434,14 +464,17 @@ final class NestTulip {
     private static int cube(VertexConsumer out, PoseStack pose, BlockRenderDispatcher blocks, BlockState state, double x,
                             double y, double z, double size, float yaw, float tilt, float spin, int light, Vec3 cam, float r,
                             float g, float b) {
+        return cube(out, pose, blocks, state, x, y, z, size, new Quaternionf().rotationY(yaw).rotateX(tilt).rotateY(spin), light, cam, r, g, b);
+    }
+
+    private static int cube(VertexConsumer out, PoseStack pose, BlockRenderDispatcher blocks, BlockState state, double x,
+                            double y, double z, double size, Quaternionf turn, int light, Vec3 cam, float r, float g, float b) {
         if (size < 0.02) {
             return 0;
         }
         pose.pushPose();
         pose.translate(x - cam.x, y - cam.y, z - cam.z);
-        pose.mulPose(Axis.YP.rotation(yaw));
-        pose.mulPose(Axis.XP.rotation(tilt));
-        pose.mulPose(Axis.YP.rotation(spin));
+        pose.mulPose(turn);
         pose.scale((float) size, (float) size, (float) size);
         pose.translate(-0.5, -0.5, -0.5);
         LairVeins.cube(out, pose.last(), blocks.getBlockModel(state), state, light, r, g, b);
@@ -450,16 +483,14 @@ final class NestTulip {
     }
 
     /** The game's own cracks of a block breaking at {@code stage} over the lump placed as {@link #cube} places it. Quads. */
-    private static int cracks(VertexConsumer cut, PoseStack pose, double x, double y, double z, double size, float yaw,
-                              float tilt, float spin, int stage, int light, Vec3 cam) {
+    private static int cracks(VertexConsumer cut, PoseStack pose, double x, double y, double z, double size, Quaternionf turn,
+                              int stage, int light, Vec3 cam) {
         if (size < 0.02) {
             return 0;
         }
         pose.pushPose();
         pose.translate(x - cam.x, y - cam.y, z - cam.z);
-        pose.mulPose(Axis.YP.rotation(yaw));
-        pose.mulPose(Axis.XP.rotation(tilt));
-        pose.mulPose(Axis.YP.rotation(spin));
+        pose.mulPose(turn);
         pose.scale((float) size, (float) size, (float) size);
         pose.translate(-0.5, -0.5, -0.5);
         ResonantSight.cracks(cut, pose.last(), stage, light);

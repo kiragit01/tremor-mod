@@ -669,7 +669,7 @@ public final class NestHold {
      */
     private static void handsOff(Minecraft mc, double pt) {
         boolean off = mc.player != null && mc.level != null && punchy()
-                && handOut(mc, mc.level.getGameTime() + pt) >= 1;
+                && (handOut(mc, mc.level.getGameTime() + pt) >= 1 || NestReach.shown());
         if (off != handsOff) {
             handsOff = off;
             mc.gameRenderer.setRenderHand(!off);
@@ -1851,6 +1851,11 @@ public final class NestHold {
         BlockState state = look == 2 ? TremorBlocks.LAIR_VEIN.get().defaultBlockState().setValue(tremor.block.LairVeinBlock.PULSE, 1)
                 : look == 1 ? TremorBlocks.LAIR_GRIP.get().defaultBlockState() : TremorBlocks.LAIR_VEIN.get().defaultBlockState();
         return size <= 0.01 ? 0 : lump(out, pose, level, LUMP_CELL, Minecraft.getInstance().getBlockRenderer(), l, size, state, cam);
+    }
+
+    /** A lump of {@code state} at {@code l}, {@code size} big, {@code dry} of the way dried to a dead colour. Quads. */
+    static int lump(VertexConsumer out, PoseStack pose, ClientLevel level, double[] l, double size, BlockState state, Vec3 cam, float dry) {
+        return lump(out, pose, level, LUMP_CELL, Minecraft.getInstance().getBlockRenderer(), l, size, state, cam, null, dry);
     }
 
     private static final BlockPos.MutableBlockPos LUMP_CELL = new BlockPos.MutableBlockPos();
