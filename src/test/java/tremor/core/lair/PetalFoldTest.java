@@ -10,7 +10,7 @@ import tremor.core.lair.TulipShape.Petal;
 
 /** A nest's petals folding against an arm down their cup ({@link PetalFold}): they lie against it and cut into nothing. */
 class PetalFoldTest {
-    private static final double[] X = {1, 0, 0}, Y = {0, 1, 0}, Z = {0, 0, 1};
+    private static final double[] X = {1, 0, 0}, Y = {0, 1, 0}, Z = {0, 0, 1}, MIDDLE = {0, 0};
 
     /** An arm {@code half} thick each way from the heart up and out over the rim toward {@code bearing}, slanting 43 degrees. */
     private static double[][] arm(double bearing, double half) {
@@ -20,6 +20,11 @@ class PetalFoldTest {
         double long2 = 0.6;
         return new double[][]{PetalFold.box(0.09 * c + along[0] * long2, 0.4 + along[1] * long2, 0.09 * s + along[2] * long2,
                 half, long2, half, side, along, up)};
+    }
+
+    /** The point on that arm's forearm petals shut round it close on. */
+    private static double[] on(double[] arm) {
+        return PetalFold.on(arm[9], arm[10], arm[11], 1);
     }
 
     @Test
@@ -56,10 +61,11 @@ class PetalFoldTest {
         for (long seed = 1; seed <= 60; seed++) {
             for (Petal p : new TulipShape(seed).petals) {
                 double[][] arm = arm(seed * 0.77, 0.13);
-                double k = PetalFold.closed(p, PetalFold.FIST_PHI, PetalFold.FIST_CURL, 1, 0, arm);
+                double[] on = on(arm[0]);
+                double k = PetalFold.closed(p, PetalFold.FIST_PHI, PetalFold.FIST_CURL, 1, 0, on, arm);
                 petals++;
-                cut += PetalFold.cuts(p, PetalFold.FIST_PHI, PetalFold.FIST_CURL, 0, k, 1, arm) ? 1 : 0;
-                touching += k < 1 && PetalFold.cuts(p, PetalFold.FIST_PHI, PetalFold.FIST_CURL, 0, k + 0.03, 1, arm) ? 1 : 0;
+                cut += PetalFold.cuts(p, PetalFold.FIST_PHI, PetalFold.FIST_CURL, 0, on, k, 1, arm) ? 1 : 0;
+                touching += k < 1 && PetalFold.cuts(p, PetalFold.FIST_PHI, PetalFold.FIST_CURL, 0, on, k + 0.03, 1, arm) ? 1 : 0;
             }
         }
         assertTrue(cut <= petals * 0.03, cut + " of " + petals + " petals cut into the arm");
@@ -67,12 +73,41 @@ class PetalFoldTest {
     }
 
     @Test
+    void closingOnTheForearmThoseBesideItStandUpAgainstIt() {
+        double forearm = 0, middle = 0;
+        int beside = 0;
+        for (long seed = 1; seed <= 60; seed++) {
+            double bearing = seed * 0.77;
+            double[][] arm = arm(bearing, 0.13);
+            for (Petal p : new TulipShape(seed).petals) {
+                double off = Math.toDegrees(Math.abs(Math.IEEEremainder(p.a() - bearing, 2 * Math.PI)));
+                if (off > 30 && off < 60) {
+                    beside++;
+                    forearm += PetalFold.closed(p, PetalFold.FIST_PHI, PetalFold.FIST_CURL, 1, 0, on(arm[0]), arm);
+                    middle += PetalFold.closed(p, PetalFold.FIST_PHI, PetalFold.FIST_CURL, 1, 0, MIDDLE, arm);
+                }
+            }
+        }
+        assertTrue(forearm > middle + 0.05 * beside, "closed " + forearm / beside + " of the way, on the middle " + middle / beside);
+    }
+
+    @Test
+    void thePointTheyCloseOnIsOnTheArmShortOfAPetalsFoot() {
+        for (int slant = 5; slant <= 90; slant += 5) {
+            double y = Math.sin(Math.toRadians(slant)), out = Math.cos(Math.toRadians(slant));
+            double[] on = PetalFold.on(-out, y, 0, 1);
+            assertTrue(on[0] <= 1e-9 && -on[0] <= 0.28 + 1e-9 && -on[0] * y <= 0.28 * out + 1e-9, slant + ": " + on[0]);
+        }
+        assertArrayEquals(MIDDLE, PetalFold.on(0.8, 0.6, 0, 0), 1e-9);
+    }
+
+    @Test
     void withNothingInTheCupAPetalStandsAsItIsMeantTo() {
         Petal p = new TulipShape(5).petals.get(2);
-        assertEquals(1, PetalFold.closed(p, p.shut()[0], p.shut()[1], 1, 0, new double[0][]), 1e-9);
+        assertEquals(1, PetalFold.closed(p, p.shut()[0], p.shut()[1], 1, 0, MIDDLE, new double[0][]), 1e-9);
         double[] meant = new double[21], stands = new double[21];
-        TulipShape.chain(p, p.shut()[0], p.shut()[1], 1, 0, 0, meant);
-        PetalFold.chain(p, p.shut()[0], p.shut()[1], 1, 0, 0.5, 1, stands);
+        TulipShape.chain(p, p.shut()[0], p.shut()[1], 1, 0, 0, 0, 0, meant);
+        PetalFold.chain(p, p.shut()[0], p.shut()[1], 1, 0, 0.5, MIDDLE, 1, stands);
         assertArrayEquals(meant, stands, 1e-9);
     }
 }

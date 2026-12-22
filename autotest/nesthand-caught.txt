@@ -15,6 +15,7 @@ waitchunks
 cmd tremor worldlair nest 1 anger 0
 cmd gamemode survival
 wait 200
+cmd effect give @s minecraft:instant_health 1 5 true
 hold forward+sneak 10
 wait 10
 probe nestgrab-aim-heart

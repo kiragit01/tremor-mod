@@ -43,6 +43,8 @@ final class NestTulip {
      * {@link #HEARD} blocks.
      */
     private static final double CLENCH = 0.14, CURL = 0.25, LAG = 0.006, HEARD = 16;
+    /** Round a hand it caught its petals swell by so much of their size: only so does the hand go out of sight in them. */
+    private static final double SWELLS = 0.18;
     /**
      * How far its petals' tips peel back on the out-breath, a share of the way to its mouth (probe nest-breath-w): the
      * mouth its heart is seen through, looking down from right over the rim. The owner chose the widest of three, «Рот
@@ -395,6 +397,7 @@ final class NestTulip {
         int[] lights = new int[7];
         double fist = NestHold.smooth(hand.fist), jerk = hand.does == NestHand.PULLS ? NestHand.jerk(hand.pulled) : 0;
         double[][] solids = NestReach.solids(hand);
+        double[] on = NestReach.on(hand);
         double[] at = new double[TulipShape.CHAIN * 8];
         for (int i = 0; i < st.petals.size(); i++) {
             Petal p = st.petals.get(i);
@@ -408,10 +411,10 @@ final class NestTulip {
             double curl = lerp(lerp(lerp(p.shut()[1], p.mouth()[1], mouth), p.open()[1], o), p.dead()[1], dead) - CURL * tight;
             phi = lerp(phi, PetalFold.FIST_PHI, fist);
             curl = lerp(curl, PetalFold.FIST_CURL, fist);
-            double grow = (1 + 0.03 * clench) * (1 - 0.22 * dead);
+            double grow = (1 + 0.03 * clench + SWELLS * fist) * (1 - 0.22 * dead);
             // Against an arm in its cup, or the heart drawn out of it, each only as far as it goes without cutting into it.
-            PetalFold.chain(p, phi, curl, grow, 0.12 * dead, 0,
-                    st.fold(i, solids.length == 0 ? 1 : Math.max(0, PetalFold.closed(p, phi, curl, grow, 0, solids) - NestReach.loose(hand, now)), now), at);
+            PetalFold.chain(p, phi, curl, grow, 0.12 * dead, 0, on,
+                    st.fold(i, solids.length == 0 ? 1 : Math.max(0, PetalFold.closed(p, phi, curl, grow, 0, on, solids) - NestReach.loose(hand, now)), now), at);
             double lit = glow ? GLOW * mouth * beating : 0;
             double[] s = p.sizes();
             for (int k = 0; k < s.length; k++) {

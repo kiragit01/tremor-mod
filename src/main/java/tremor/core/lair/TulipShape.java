@@ -72,19 +72,21 @@ public final class TulipShape {
     /**
      * The lumps of {@code p} standing at {@code phi} (its foot's lean outward) and {@code curl} (the lean gained a block
      * of its way), {@code grow} times its size, its foot {@code push} farther out and {@code sink} lower than it grew,
-     * into {@code out} ({@link #CHAIN} numbers each).
+     * into {@code out} ({@link #CHAIN} numbers each). It leans to and from {@code onX, onZ}: the nest's middle (0, 0), or
+     * a point nearer than its foot ({@link PetalFold}).
      */
-    public static void chain(Petal p, double phi, double curl, double grow, double push, double sink, double[] out) {
-        double rad = p.r0() + push, y = p.y0() - sink, ca = Math.cos(p.a()), sa = Math.sin(p.a());
+    public static void chain(Petal p, double phi, double curl, double grow, double push, double sink, double onX, double onZ, double[] out) {
+        double fx = Math.cos(p.a()) * p.r0() - onX, fz = Math.sin(p.a()) * p.r0() - onZ, off = Math.sqrt(fx * fx + fz * fz);
+        double rad = off + push, y = p.y0() - sink, ca = fx / off, sa = fz / off, yaw = Math.PI / 2 - Math.atan2(fz, fx);
         double[] s = p.sizes();
         for (int k = 0; k < s.length; k++) {
             double side = p.twist() * k * 0.12;
             int o = CHAIN * k;
-            out[o] = ca * rad - sa * side;
+            out[o] = onX + ca * rad - sa * side;
             out[o + 1] = y;
-            out[o + 2] = sa * rad + ca * side;
+            out[o + 2] = onZ + sa * rad + ca * side;
             out[o + 3] = s[k] * grow;
-            out[o + 4] = Math.PI / 2 - p.a() + p.jitter()[3 * k];
+            out[o + 4] = yaw + p.jitter()[3 * k];
             out[o + 5] = phi + p.jitter()[3 * k + 1];
             out[o + 6] = p.jitter()[3 * k + 2];
             if (k + 1 < s.length) {

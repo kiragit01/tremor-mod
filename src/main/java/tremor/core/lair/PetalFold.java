@@ -17,6 +17,12 @@ public final class PetalFold {
      */
     private static final double[] PRESSED = {0.75, 1.3}, PRESSED_BEFORE = {0.3, 2.5};
     private static final double PUSHED = 0.05, SUNK = 0.04, SQUASHED = 0.06;
+    /**
+     * Round an arm they close on its forearm, not on the nest's middle: where it passes so high over the heart, no farther
+     * out than so (short of a petal's foot). Only so do those beside it stand up against it and those behind it come over
+     * the hand: closing on the middle they stood behind it, from the arm's own eyes an open flower.
+     */
+    private static final double ON = 0.28;
     /** A petal closed over what is not there: past a shut bud's, its tip folded over the middle. */
     public static final double FIST_PHI = -0.05, FIST_CURL = -3.0;
     /** Its way closed is looked along in so many steps, then the step where it meets something halved so many times. */
@@ -31,6 +37,15 @@ public final class PetalFold {
      */
     public static double[] box(double x, double y, double z, double hx, double hy, double hz, double[] a, double[] b, double[] c) {
         return new double[]{x, y, z, hx, hy, hz, a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]};
+    }
+
+    /**
+     * The point {x, z} petals close on round an arm whose way from its hand to its shoulder is {@code x, y, z} (a unit
+     * vector), closed on it {@code fist} of the way (0: on the nest's middle).
+     */
+    public static double[] on(double x, double y, double z, double fist) {
+        double out = Math.sqrt(x * x + z * z), k = fist * ON / Math.max(Math.max(out, y), 1e-6);
+        return new double[]{x * k, z * k};
     }
 
     /** The cube of {@code size} at {@code x, y, z} turned by {@code yaw}, {@code tilt}, {@code spin} as the tulip's lumps are drawn. */
@@ -76,12 +91,12 @@ public final class PetalFold {
 
     /**
      * The lumps of {@code p}, meant to stand at {@code phi, curl}, standing {@code k} of the way there from pressed right
-     * out, into {@code out} ({@link TulipShape#chain}).
+     * out, into {@code out} ({@link TulipShape#chain}), closing on the point {@code on} ({x, z}).
      */
-    public static void chain(Petal p, double phi, double curl, double grow, double sink, double before, double k, double[] out) {
+    public static void chain(Petal p, double phi, double curl, double grow, double sink, double before, double[] on, double k, double[] out) {
         double f = PRESSED[0] + (PRESSED_BEFORE[0] - PRESSED[0]) * before, c = PRESSED[1] + (PRESSED_BEFORE[1] - PRESSED[1]) * before;
         TulipShape.chain(p, f + (phi - f) * k, c + (curl - c) * k, grow * (1 - SQUASHED * (1 - k)), PUSHED * (1 - k),
-                sink + SUNK * (1 - k), out);
+                sink + SUNK * (1 - k), on[0], on[1], out);
     }
 
     /**
@@ -89,11 +104,11 @@ public final class PetalFold {
      * right out .. 1 as meant): all the way if nothing is in it, else just short of the first of them it meets. Its foot
      * is not asked: it lies round the heart, out of sight under the hand.
      */
-    public static double closed(Petal p, double phi, double curl, double grow, double before, double[][] solids) {
+    public static double closed(Petal p, double phi, double curl, double grow, double before, double[] on, double[][] solids) {
         double clear = 0, meets = -1;
         for (int i = 1; i <= STEPS && meets < 0 && solids.length > 0; i++) {
             double k = i / (double) STEPS;
-            if (cuts(p, phi, curl, before, k, grow, solids)) {
+            if (cuts(p, phi, curl, before, on, k, grow, solids)) {
                 meets = k;
             } else {
                 clear = k;
@@ -104,7 +119,7 @@ public final class PetalFold {
         }
         for (int i = 0; i < HALVES; i++) {
             double k = (clear + meets) / 2;
-            if (cuts(p, phi, curl, before, k, grow, solids)) {
+            if (cuts(p, phi, curl, before, on, k, grow, solids)) {
                 meets = k;
             } else {
                 clear = k;
@@ -114,9 +129,9 @@ public final class PetalFold {
     }
 
     /** Whether a lump of {@code p} but its foot, standing as {@link #chain} has it, cuts into one of {@code solids}. */
-    public static boolean cuts(Petal p, double phi, double curl, double before, double k, double grow, double[][] solids) {
+    public static boolean cuts(Petal p, double phi, double curl, double before, double[] on, double k, double grow, double[][] solids) {
         double[] at = new double[TulipShape.CHAIN * p.sizes().length];
-        chain(p, phi, curl, grow, 0, before, k, at);
+        chain(p, phi, curl, grow, 0, before, on, k, at);
         for (int o = TulipShape.CHAIN; o < at.length; o += TulipShape.CHAIN) {
             double[] lump = cube(at[o], at[o + 1], at[o + 2], at[o + 3], at[o + 4], at[o + 5], at[o + 6]);
             for (double[] solid : solids) {

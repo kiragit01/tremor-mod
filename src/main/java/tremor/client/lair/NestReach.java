@@ -461,8 +461,9 @@ final class NestReach {
         double[][] all = new double[2][];
         int n = 0;
         if (h.arm > 0.55) {
-            Vector3f mid = h.turn.transform(new Vector3f(0, -6 / 16F, 0)).add(h.end);
-            all[n++] = box(mid, 2.25 / 16, 6 / 16.0, h.turn);
+            float along = mine != null && h == mine.hand && shown() ? 12 / 16F : 6 / 16F; // in their own view it is drawn on, past the shoulder
+            Vector3f mid = h.turn.transform(new Vector3f(0, -along, 0)).add(h.end);
+            all[n++] = box(mid, 2.25 / 16, along, h.turn);
         }
         if (h.out > 0.05 && h.fell == null) {
             all[n++] = box(h.heart, h.half, h.half, h.lies);
@@ -470,12 +471,18 @@ final class NestReach {
         return java.util.Arrays.copyOf(all, n);
     }
 
+    /** The point the petals close on: the forearm of a hand caught, else the nest's middle. */
+    static double[] on(Hand h) {
+        Vector3f up = h.turn.transform(new Vector3f(0, -1, 0));
+        return PetalFold.on(up.x, up.y, up.z, NestHold.smooth(h.fist));
+    }
+
     /**
      * How far the petals holding an arm ease off it (a share of their way closed, {@link PetalFold#closed}): a little
      * between its squeezes, more the farther they are struck through, started back by each stroke.
      */
     static double loose(Hand h, double now) {
-        return h.fist <= 0 ? 0 : NestHold.smooth(h.fist) * (0.1 * (1 - (h.does == NestHand.CAUGHT ? NestHand.squeeze(now - h.since) : 0))
+        return h.fist <= 0 ? 0 : NestHold.smooth(h.fist) * (0.05 * (1 - (h.does == NestHand.CAUGHT ? NestHand.squeeze(now - h.since) : 0))
                 + 0.1 * h.pried / NestDrag.THROUGH + 0.3 * Math.exp(-Math.max(0, now - h.priedAt) / 3));
     }
 
