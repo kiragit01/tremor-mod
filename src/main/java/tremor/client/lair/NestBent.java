@@ -48,6 +48,11 @@ final class NestBent {
     /** The middles of the parts' cubes from their joints and their half sizes, a hair more for sleeves and trousers (pixels). */
     private static final float[][] CUBES = {{0, -4, 0, 4, 4, 4}, {0, 6, 0, 4, 6, 2}, {-1, 4, 0, 2, 6, 2}, {1, 4, 0, 2, 6, 2}, {0, 6, 0, 2, 6, 2}, {0, 6, 0, 2, 6, 2}};
     private static final float WORN = 0.25F;
+    /** The game's own crouch: the parts' joints (pixels), its trunk's and arms' nod (radians); drawn {@code LOWER} pixels lower besides. */
+    private static final float[][] CROUCH = {{0, 4.2F, 0}, {0, 3.2F, 0}, {-5, 5.2F, 0}, {5, 5.2F, 0}, {-1.9F, 12.2F, 4}, {1.9F, 12.2F, 4}};
+    private static final float LOWER = 2 / 0.9375F, STOOPS = 0.5F, HANGS = 0.4F;
+    /** So far down into it is one who crouches as he holds the heart up: lower, it would lie on the shut petals. */
+    private static final float STAYS = 0.6F;
 
     /** Drawing a body again: not to be caught by {@link #onRenderPlayer} once more. */
     private static boolean drawing;
@@ -63,6 +68,7 @@ final class NestBent {
         NestReach.Hand h = first.hand;
         float f = p.getMainArm() == HumanoidArm.RIGHT ? 1 : -1, px = PIXEL * p.getScale();
         float a = (float) NestHold.smooth(h.arm), u = (float) NestHold.smooth(h.up);
+        float stays = p.isCrouching() ? STAYS : 0, low = stays * u;
         Vector3f feet = new Vector3f((float) (Mth.lerp(pt, p.xo, p.getX()) - m.x), (float) (Mth.lerp(pt, p.yo, p.getY()) - m.y),
                 (float) (Mth.lerp(pt, p.zo, p.getZ()) - m.z));
         float own = Mth.rotLerp(pt, p.yBodyRotO, p.yBodyRot), to = (float) Math.toDegrees(Math.atan2(feet.x, -feet.z));
@@ -71,14 +77,15 @@ final class NestBent {
         TulipShape.Lump l = first.tulip.core.get(0);
         Vector3f bed = new Vector3f((float) l.x(), (float) l.y(), (float) l.z()), in = inside(bed, feet, body, px);
         float half = (float) h.half + NestReach.HAIR;
-        Vector3f end = new Vector3f(in), up = new Vector3f(), hold = new Vector3f(-f * BEFORE.x, BEFORE.y, BEFORE.z);
+        Vector3f end = new Vector3f(in), up = new Vector3f(), hold = new Vector3f(-f * BEFORE.x,
+                BEFORE.y + stays * (CROUCH[0][1] + LOWER), BEFORE.z);
         NestLean.Bow bow = null;
         for (int i = 0; i < 4; i++) { // the heart comes up toward the shoulder, the shoulder goes down as far as the heart asks
             bow = NestLean.bow(end.x, end.y, end.z, (int) f, 1 - u);
-            shoulder(bow).sub(in, up).normalize();
+            shoulder(bow, f, low).sub(in, up).normalize();
             new Vector3f(in).fma((NestReach.DRAWS * (float) h.had + half) / px, up).lerp(hold, u, end);
         }
-        Vector3f from = shoulder(bow), way = end.sub(from, new Vector3f());
+        Vector3f from = shoulder(bow, f, low), way = end.sub(from, new Vector3f());
         float drawn = Mth.clamp(way.length() - (float) NestLean.ARM, -3, (float) NestLean.DRAWN);
         way.normalize();
         Quaternionf turn = new Quaternionf().rotationTo(new Vector3f(0, 1, 0), way);
@@ -102,6 +109,10 @@ final class NestBent {
         double[][] boxes = new double[at.length - 1][];
         for (int i = 0, n = 0; i < at.length; i++) {
             if (i != (right ? 2 : 3)) {
+                if (low > 0) {
+                    at[i] = new Vector3f(CROUCH[i]).add(0, LOWER, 0).lerp(at[i], 1 - low);
+                    turns[i] = i == 0 ? turns[i] : new Quaternionf().rotationX(i == 1 ? STOOPS : i < 4 ? HANGS : 0).slerp(turns[i], 1 - low);
+                }
                 float[] c = CUBES[i];
                 Vector3f mid = outside(turns[i].transform(new Vector3f(c[0], c[1], c[2])).add(at[i]), feet, body, px, new Vector3f());
                 boxes[n++] = NestReach.box(mid, (c[3] + WORN) * px, (c[4] + WORN) * px, (c[5] + WORN) * px, new Quaternionf(body).mul(turns[i]));
@@ -124,8 +135,10 @@ final class NestBent {
         return new float[]{(float) Math.atan2(-way.x, -way.z), (float) Math.atan2(way.y, Math.sqrt(way.x * way.x + way.z * way.z))};
     }
 
-    private static Vector3f shoulder(NestLean.Bow bow) {
-        return new Vector3f((float) bow.shoulder()[0], (float) bow.shoulder()[1], (float) bow.shoulder()[2]);
+    /** The middle of the reaching shoulder, {@code low} of the way down to a crouching body's. */
+    private static Vector3f shoulder(NestLean.Bow bow, float f, float low) {
+        return new Vector3f((float) bow.shoulder()[0], (float) bow.shoulder()[1], (float) bow.shoulder()[2])
+                .lerp(new Vector3f(f * (CROUCH[2][0] - 1), CROUCH[2][1] + LOWER, 0), low);
     }
 
     /** A point from the nest's middle in the body model's own frame (pixels), and back. */
