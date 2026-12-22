@@ -19,9 +19,9 @@ public final class Rings {
     /** The blocks between two eyes, three abreast: how far from the middle between them (degrees). */
     private static final double[][] LINKS = {{0}, {-3.95, 3.95}, {-2.85, 2.85}};
     /** How far the two outer ones lean (degrees): up in the sky; by the head of one who looks level; of one who looks up. */
-    private static final double[][] LEANS = {{24, 8, 50}, {16, 6, 34}};
+    private static final double[][] LEANS = {{24, 10, 50}, {16, 8, 34}};
     /** Lower over the level than this (its sine) they do not come from: there is the ground. */
-    public static final double LEAST = 0.57;
+    public static final double LEAST = 0.24;
 
     public final int count;
     /** Which ring it is of, and which of the three abreast it is: -1, 0, 1. */
@@ -86,7 +86,7 @@ public final class Rings {
         level /= l;
         high /= l;
         double[] u = {wayX * level, high, wayZ * level}, rises = {-wayX * high, level, -wayZ * high}, across = cross(u, rises);
-        double skew = 0.6 * over, far = Visit.rings(s);
+        double skew = 1.42 - 0.82 * over, far = Visit.rings(s); // for one who looks level it lies level
         double[] e = mix(rises, Math.cos(skew), across, Math.sin(skew)), f = cross(u, e);
         double[][] first = new double[3][], next = new double[3][], axis = new double[3][];
         // Edge on to the player when nearest, an eye of it the foremost; it comes and goes turning over, the same way round.
@@ -95,9 +95,14 @@ public final class Rings {
         next[0] = e;
         axis[0] = mix(u, Math.cos(a), f, Math.sin(a));
         for (int w = 1; w < 3; w++) {
+            // In the sky their leaning goes round and round; by the player the one is raised on their side of it, clear of
+            // the head, and so is the other for who looks level; on its far side for who looks up.
             double[] of = LEANS[w - 1];
-            double lean = Math.toRadians(of[0] + (of[1] + (of[2] - of[1]) * over - of[0]) * near), to = w == 1 ? 0.8 + t : 4.4 - 0.7 * t;
-            axis[w] = new double[]{Math.sin(lean) * Math.cos(to), Math.cos(lean), Math.sin(lean) * Math.sin(to)};
+            double by = (of[1] + (of[2] - of[1]) * over) * near, to = w == 1 ? 0.8 + t : 4.4 - 0.7 * t, turn = w == 1 ? 0.7 * t : Math.PI * Math.min(1, 1.5 * over) - 0.6 * t;
+            double lx = of[0] * (1 - near) * Math.cos(to) + by * (wayX * Math.cos(turn) - wayZ * Math.sin(turn)),
+                    lz = of[0] * (1 - near) * Math.sin(to) + by * (wayZ * Math.cos(turn) + wayX * Math.sin(turn));
+            double lean = Math.toRadians(Math.hypot(lx, lz)), k = Math.sin(lean) / Math.max(1e-6, Math.hypot(lx, lz));
+            axis[w] = new double[]{lx * k, Math.cos(lean), lz * k};
             double p = 1 / Math.sqrt(1 - axis[w][0] * axis[w][0]);
             first[w] = new double[]{(1 - axis[w][0] * axis[w][0]) * p, -axis[w][0] * axis[w][1] * p, -axis[w][0] * axis[w][2] * p};
             next[w] = cross(axis[w], first[w]);

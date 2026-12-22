@@ -43,9 +43,9 @@ public final class NineWaves implements GroundField {
     /**
      * The other way it ends (the owner, 2026-12-22: «когда вот небо темнело, потом оно резко становилось ярким»), seconds
      * after the ninth beat: the whole sky is alight at once; the big creature drops out of it to the viewer and is gone
-     * ({@link Visit}); the light goes after it, over so long.
+     * ({@link Visit}), drawing the light after it into the middle of the sky, over so long.
      */
-    public static final double FLASH = 6, FAILS = FLASH + Visit.GONE - 0.3, LIGHT_GOES = 1.7;
+    public static final double FLASH = 6, FAILS = FLASH + Visit.GONE - 1.2, LIGHT_GOES = 1.6;
     /** After this nothing of it moves any more. */
     public static final double STILL = NINTH + 6;
 

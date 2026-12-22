@@ -305,7 +305,7 @@ public final class AngelRenderer {
             int hue = r.eye[j] ? -1 : hue(j, t, 5 + 6 * r.ring[j], r.turned[j][0], r.turned[j][3], r.turned[j][6]);
             List<ClotRenderer.Mesh> look = r.eye[j] ? white : hue >= 0 ? colours[hue] : r.row[j] == 0 ? gold : quartz[j % quartz.length];
             double[] m = r.turned[j];
-            ClotRenderer.cube(solid, cutout, look, x, y, z, size, m, 1, 15, 15, 0, 0, 1, 0, BRIGHT, 1);
+            ClotRenderer.cube(solid, cutout, look, x, y, z, size, m, 1, 15, 15, 0, 0, 1, 0, r.eye[j] ? BRIGHT / 2 : BRIGHT, 1);
             for (int n = 0; r.eye[j] && n < 3; n++) { // raw red, gold in it, the pupil, each a little farther out; it narrows on whom it finds
                 double across = size * (n == 0 ? 0.68 : n == 1 ? 0.48 : 0.32 - 0.1 * f.found), out = size * (0.53 + 0.025 * n) - across / 2;
                 ClotRenderer.cube(solid, cutout, n == 0 ? heart : n == 1 ? gold : black, x + m[2] * out, y + m[5] * out, z + m[8] * out, across, m,

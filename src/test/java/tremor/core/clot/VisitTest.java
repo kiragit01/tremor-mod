@@ -23,7 +23,7 @@ class VisitTest {
 
     /**
      * Whichever way the player looks: no block of the rings lies in another at any moment, none comes over the player's
-     * head, and when they are nearest an eye is right before the face.
+     * head nor into the plain they stand on, and when they are nearest an eye is right before the face.
      */
     @Test
     void theRingsComeToTheFaceAndTouchNothing() {
@@ -40,6 +40,8 @@ class VisitTest {
                     axes[j] = new double[][]{{m[0], m[3], m[6]}, {m[1], m[4], m[7]}, {m[2], m[5], m[8]}};
                     double far = Math.sqrt(r.x[j] * r.x[j] + r.y[j] * r.y[j] + r.z[j] * r.z[j]);
                     nearest[r.ring[j]] = Math.min(nearest[r.ring[j]], far - 0.8661 * r.size[j]);
+                    double low = r.y[j] - r.size[j] / 2 * (Math.abs(m[3]) + Math.abs(m[4]) + Math.abs(m[5]));
+                    assertTrue(low > -1.62, String.format("a block of ring %d in the ground, %.2f, at %.2f, up %.2f", r.ring[j], low, s, up));
                     if (r.eye[j]) {
                         assertEquals(1, -(r.x[j] * m[2] + r.y[j] * m[5] + r.z[j] * m[8]) / far, 1e-6, "an eye looks past the player");
                     }
