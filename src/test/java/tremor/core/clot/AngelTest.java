@@ -5,10 +5,12 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AngelTest {
-    /** Whether the cubes of pieces {@code i} and {@code j} share any room (the separating axes of two boxes). */
     private static double depth(Angel a, int i, int j) {
-        double[] p = {a.x[j] - a.x[i], a.y[j] - a.y[i], a.z[j] - a.z[i]};
-        double[][] u = axes(a, i), v = axes(a, j);
+        return depth(new double[]{a.x[j] - a.x[i], a.y[j] - a.y[i], a.z[j] - a.z[i]}, axes(a, i), a.shown[i], axes(a, j), a.shown[j]);
+    }
+
+    /** How deep two cubes lie in one another (the separating axes of two boxes): the way from one to the other, the axes and the size of each. */
+    static double depth(double[] p, double[][] u, double a, double[][] v, double b) {
         double least = 9;
         for (int n = 0; n < 15; n++) {
             double[] l = n < 3 ? u[n] : n < 6 ? v[n - 3] : cross(u[(n - 6) / 3], v[(n - 6) % 3]);
@@ -18,7 +20,7 @@ class AngelTest {
             }
             double reach = 0;
             for (int k = 0; k < 3; k++) {
-                reach += a.shown[i] / 2 * Math.abs(dot(u[k], l)) + a.shown[j] / 2 * Math.abs(dot(v[k], l));
+                reach += a / 2 * Math.abs(dot(u[k], l)) + b / 2 * Math.abs(dot(v[k], l));
             }
             least = Math.min(least, (reach - Math.abs(dot(p, l))) / len);
         }
@@ -69,58 +71,6 @@ class AngelTest {
     @Test
     void norWhileArrowsFlyThroughIt() {
         check(new Angel(7), true, 0.004);
-    }
-
-    /**
-     * Falling out of the sky, drawn out over the player and snapped back, its wheels sliding along its body: as it is in
-     * the scene, where its shell opens under its heart at the lowest, and three times later in its life.
-     */
-    @Test
-    void norOnItsBand() {
-        int looked = 0, laid = 0;
-        double worst = 0;
-        java.util.Map<String, Integer> who = new java.util.TreeMap<>();
-        for (int n = 0; n < 4; n++) {
-            Angel a = new Angel(7);
-            a.hung = true;
-            double from = Visit.BEATS * Angel.BEAT - Visit.LOW - 0.1 + 0.9 * n;
-            for (int f = 0; f <= 60 * (from + Visit.GONE); f++) {
-                double s = f / 60.0 - from;
-                a.drawn = s < 0 ? 0 : Visit.drawn(s);
-                a.advance(f / 60.0);
-                if (s < Visit.DROPS || f % 9 != 0) {
-                    continue;
-                }
-                double up = Visit.wheels(s);
-                for (int j = 0; j < a.count; j++) {
-                    a.y[j] += a.part[j] < Angel.WHEEL ? 0 : up;
-                }
-                for (int i = 0; i < a.count; i++) {
-                    looked++;
-                    for (int j = i + 1; j < a.count; j++) {
-                        if (Math.abs(a.x[i] - a.x[j]) < 3 && Math.abs(a.y[i] - a.y[j]) < 3 && Math.abs(a.z[i] - a.z[j]) < 3) {
-                            double d = depth(a, i, j);
-                            if (d > 0.02) {
-                                laid++;
-                                who.merge(a.part[i] + "/" + a.row[i] + "-" + a.part[j] + "/" + a.row[j], 1, Integer::sum);
-                                worst = Math.max(worst, d);
-                            }
-                        }
-                    }
-                }
-                for (int j = 0; j < a.count; j++) {
-                    double low = Visit.over(s) + a.y[j] - a.cy, half = a.shown[j] / 2, eyes = low + Visit.NEAR, heart = Visit.over(s) + a.hy - a.cy + Visit.NEAR;
-                    assertTrue(n > 0 || low - half > (a.part[j] < Angel.WHEEL ? -Visit.BODY : -Visit.UNDER), "a block of " + a.part[j] + " " + low + " under its lowest middle at " + s);
-                    a.y[j] -= a.part[j] < Angel.WHEEL ? 0 : up;
-                    if (n == 0 && s > Visit.LOW - 0.1 && s < Visit.SNAPS + 0.1 && a.part[j] == Angel.SHELL && eyes > 0.3 && eyes < heart) {
-                        double off = Math.hypot((a.x[j] - a.cx) / eyes - (a.hx - a.cx) / heart, (a.z[j] - a.cz) / eyes - (a.hz - a.cz) / heart);
-                        assertTrue(off > 0.2 + half / eyes, "its shell before its heart at " + s);
-                    }
-                }
-            }
-        }
-        System.out.printf("angel on its band: %d of %d looked at in another, the deepest %.2f, by parts %s%n", laid, looked, worst, who);
-        assertTrue(laid < looked * 0.004, laid + " of " + looked + " blocks lay in another, the deepest by " + worst);
     }
 
     private static void check(Angel a, boolean shot, double most) {

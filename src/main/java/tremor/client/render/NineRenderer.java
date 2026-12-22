@@ -25,6 +25,7 @@ import tremor.block.LairVeinBlock;
 import tremor.block.TremorBlocks;
 import tremor.core.clot.Angel;
 import tremor.core.clot.NineWaves;
+import tremor.core.clot.Rings;
 import tremor.core.clot.Visit;
 import tremor.core.depth.DepthLook;
 import tremor.core.depth.Tumble;
@@ -56,8 +57,8 @@ public final class NineRenderer {
     /** The sun at its going down and well into the night, by either side of the sky (ticks of the day). */
     private static final double SETS = 12783, NIGHT = 15983, ROSE = -783, BEFORE = -3983;
     private static final int PIECES = 210;
-    /** The creature's body begins this long after the scene does (ticks): a stroke of its heart falls on its lowest moment. */
-    private static final int BODY_FROM = (int) Math.round(20 * (NineWaves.NINTH + FLASH + Visit.LOW + 0.1 - Visit.BEATS * Angel.BEAT));
+    /** The creature's body begins this long after the scene does (ticks): its heart strikes for the eighth time as its rings are snapped away. */
+    private static final int BODY_FROM = (int) Math.round(20 * (NineWaves.NINTH + FLASH + Visit.SNAPS - 8 * Angel.BEAT));
     private static final double GRAVITY = 22;
     private static final double[][] WHEELS = {{36, 4.2, 7, 0.13, 62, 0.24, 0.6}, {24, 3.3, 5, -0.19, 74, 0.34, 3.4}};
     private static final double[] SQUARE = {1, 0, 0, 0, 1, 0, 0, 0, 1};
@@ -83,15 +84,15 @@ public final class NineRenderer {
     private static List<ClotRenderer.Mesh> white, gold, raw, iris, black;
     /** The bottom's height, the rift's way along it and the wheels' place over the rift's middle; the viewer's side. */
     private static double bottom, ux, uz, along, side;
-    private static boolean placed;
+    private static boolean placed, faded;
     /** The day's own time when the scene began, and whether it runs. */
     private static long day, dayFrom;
     private static boolean dayRuns;
     private static double clock;
     /** Where on the bottom the eye that sees the viewer last is seen (the last place to shut); NaN: not yet known. */
     private static double lastX = Double.NaN, lastZ;
-    /** Over whom the creature comes down, following them a little late, and the height it stops at; NaN before. */
-    private static double overX = Double.NaN, overZ, low;
+    /** The way the player looks, followed a little late till its rings are near: level (x, z), and how high (its sine); NaN before. */
+    private static double wayX = Double.NaN, wayZ, wayUp;
     /** How much of the sky's middle it hides, eased, and how dark that makes the land at the most (1: no darker). */
     private static double covered, was;
     private static final double SHADED = 0.5, MIDDLE = 0.4;
@@ -182,7 +183,7 @@ public final class NineRenderer {
         placed = false;
         lastX = Double.NaN;
         clock = Double.NaN;
-        overX = Double.NaN;
+        wayX = Double.NaN;
         covered = 0;
         if (!scene.below()) {
             // It comes together while the waves run, unseen, and its heart strikes as it is before the player's eyes; the
@@ -311,11 +312,11 @@ public final class NineRenderer {
             Vec3 eye = Minecraft.getInstance().player.getEyePosition(event.getPartialTick().getGameTimeDeltaPartialTick(false));
             double dt = Math.min(0.1, Math.max(0, after - was));
             was = after;
-            fly(after - FLASH, dt, eye);
+            fly(after - FLASH, dt, eye, event.getPartialTick().getGameTimeDeltaPartialTick(false));
             // Day at once: the hour it is, or, at night, noon until the light goes; darker while the creature hides the sky.
             long now = own(), hour = Math.floorMod(now, 24000L);
             double gone = NineWaves.smooth((after - FAILS) / LIGHT_GOES);
-            covered += (AngelRenderer.covers(eye, MIDDLE) - covered) * (1 - Math.exp(-dt / 0.1));
+            covered += (AngelRenderer.covers(MIDDLE) - covered) * (1 - Math.exp(-dt / 0.1));
             boolean lightDay = hour < 12000 || hour > 24000 + ROSE;
             level.getLevelData().setDayTime(covered > 0.02 ? 5 * 24000 + dimmed(lightDay ? hour : 6000, (covered - 0.02) / 0.98)
                     : lightDay ? now : Math.round(5 * 24000 + 6000 + (hour - 6000) * gone));
@@ -355,32 +356,42 @@ public final class NineRenderer {
         return (long) from;
     }
 
-    /** Where the creature is, {@code s} seconds after the sky lit up: over the player, whom it follows till it is pulled up. */
-    private static void fly(double s, double dt, Vec3 eye) {
+    /** Where the creature and its rings are, {@code s} seconds after the sky lit up: they come to the player, whom they follow, and before the face. */
+    private static void fly(double s, double dt, Vec3 eye, float partialTick) {
         AngelRenderer.Flight f = AngelRenderer.flight;
         if (f == null) {
             return;
         }
-        double stop = Visit.lowest(eye.x, eye.z, eye.y, (x, z) -> level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z));
-        if (Double.isNaN(overX)) {
-            overX = eye.x;
-            overZ = eye.z;
-            low = stop;
-        } else if (s < Visit.SNAPS) {
-            double k = 1 - Math.exp(-dt / 0.2);
-            overX += (eye.x - overX) * k;
-            overZ += (eye.z - overZ) * k;
-            low += (stop - low) * k;
+        Minecraft mc = Minecraft.getInstance();
+        double yaw = Math.toRadians(mc.player.getViewYRot(partialTick)), up = Math.max(Rings.LEAST, -Math.sin(Math.toRadians(mc.player.getViewXRot(partialTick))));
+        if (Double.isNaN(wayX)) {
+            wayX = -Math.sin(yaw);
+            wayZ = Math.cos(yaw);
+            wayUp = up;
+            f.toX = eye.x;
+            f.toY = eye.y;
+            f.toZ = eye.z;
+        } else if (s < Visit.LOW - 0.4) {
+            double k = 1 - Math.exp(-dt / 0.25), x = wayX - (Math.sin(yaw) + wayX) * k, z = wayZ + (Math.cos(yaw) - wayZ) * k, l = Math.hypot(x, z);
+            if (l > 1e-3) {
+                wayX = x / l;
+                wayZ = z / l;
+            }
+            wayUp += (up - wayUp) * k;
         }
-        f.x = overX;
-        f.y = low + Visit.over(s);
-        f.z = overZ;
-        f.wheels = Visit.wheels(s);
-        f.drawn = Visit.drawn(s);
+        double k = 1 - Math.exp(-dt / 0.1);
+        f.toX += (eye.x - f.toX) * k;
+        f.toY += (eye.y - f.toY) * k;
+        f.toZ += (eye.z - f.toZ) * k;
+        f.rings.pose(s, wayX, wayZ, wayUp, eye.x - f.toX, eye.y - f.toY, eye.z - f.toZ);
+        f.x = f.toX;
+        f.y = f.toY + Visit.body(s);
+        f.z = f.toZ;
         f.seen = s > Visit.DROPS && s < Visit.GONE;
-        f.found = NineWaves.smooth((s - Visit.LOW + 1) / 0.4);
-        double off = Math.sqrt(eye.distanceToSqr(f.x, f.y, f.z));
-        f.nearer = Math.min(1, Math.min(240, 0.7 * Minecraft.getInstance().gameRenderer.getDepthFar()) / off);
+        f.found = smooth((s - Visit.LOW + 1) / 0.4);
+        double sees = Math.min(240, 0.7 * mc.gameRenderer.getDepthFar());
+        f.nearer = Math.min(1, sees / Visit.body(s));
+        f.ringsNearer = Math.min(1, sees / Visit.rings(s));
         f.size = Visit.size(s);
     }
 
@@ -443,16 +454,19 @@ public final class NineRenderer {
         RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionColorShader);
         com.mojang.blaze3d.vertex.BufferBuilder out = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(
                 com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR);
-        int rings = 90, round = 48; // fine: shader packs give each triangle one colour
+        // Fine rings at its edge, each of one alpha all over: shader packs give a triangle one colour, or draw it or not.
+        int fine = 30, rings = 2 * fine, round = 48;
+        double edge = Math.max(0, lit - 25), end = Math.min(180, lit);
         for (int i = 0; i < rings; i++) {
-            double[][] tone = {tone(ABOVE, 180.0 * i / rings, white), tone(ABOVE, 180.0 * (i + 1) / rings, white)};
-            int[] alpha = {(int) (255 * smooth((lit - 180.0 * i / rings) / 25)), (int) (255 * smooth((lit - 180.0 * (i + 1) / rings) / 25))};
-            for (int j = 0; j < round; j++) {
+            double[] at = {i < fine ? edge * i / fine : edge + (end - edge) * (i - fine) / fine, i < fine ? edge * (i + 1) / fine : edge + (end - edge) * (i + 1 - fine) / fine};
+            double[][] tone = {tone(ABOVE, at[0], white), tone(ABOVE, at[1], white)};
+            int alpha = (int) (255 * smooth((lit - at[1]) / 25));
+            for (int j = 0; j < round && at[1] > at[0]; j++) {
                 for (int c = 0; c < 4; c++) {
                     int in = c == 0 || c == 3 ? 0 : 1;
-                    double down = Math.PI * (i + in) / rings, a = 2 * Math.PI * (j + (c > 1 ? 1 : 0)) / round;
+                    double down = Math.toRadians(at[in]), a = 2 * Math.PI * (j + (c > 1 ? 1 : 0)) / round;
                     out.addVertex(view, (float) (SKY * Math.sin(down) * Math.cos(a)), (float) (SKY * Math.cos(down)), (float) (SKY * Math.sin(down) * Math.sin(a)))
-                            .setColor((int) tone[in][0], (int) tone[in][1], (int) tone[in][2], alpha[in]);
+                            .setColor((int) tone[in][0], (int) tone[in][1], (int) tone[in][2], alpha);
                 }
             }
         }
@@ -473,9 +487,9 @@ public final class NineRenderer {
                 shake += k == NineWaves.WAVES - 1 ? 1.5 * Math.exp(-since / 0.8) : (0.12 + 0.05 * k) * Math.exp(-since / 0.18);
             }
         }
-        double struck = t - NineWaves.NINTH - FLASH - Visit.LOW;
-        if (!scene.below() && struck > 0) { // its heart, before their very eyes
-            shake += 0.6 * Math.exp(-struck / 0.25);
+        if (!scene.below()) { // the rings before their very eyes, the band drawn out
+            double from = (t - NineWaves.NINTH - FLASH - Visit.LOW) / 0.35;
+            shake += 0.5 * Math.exp(-from * from);
         }
         if (shake > 0.01) {
             event.setRoll(event.getRoll() + (float) (shake * Math.sin(t * 41)));
@@ -540,11 +554,15 @@ public final class NineRenderer {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
             double b = scene == null || scene.below() || level == null || level != Minecraft.getInstance().level ? 0
                     : smooth(lit(time(event.getPartialTick().getGameTimeDeltaPartialTick(false)) - NineWaves.NINTH) / 60);
-            if (b > 0) { // the clouds come next: they are white in the light till it has gone from over them
-                RenderSystem.setShaderFogStart((float) (RenderSystem.getShaderFogStart() - 2 * RenderSystem.getShaderFogEnd() * b));
-                float[] of = RenderSystem.getShaderFogColor();
-                RenderSystem.setShaderFogColor((float) (of[0] + (1 - of[0]) * b), (float) (of[1] + (1 - of[1]) * b), (float) (of[2] + (1 - of[2]) * b));
+            if (b > 0) { // the clouds come next: they are lost in the light till it has gone from over them
+                RenderSystem.setShaderColor(1, 1, 1, (float) (1 - b));
+                faded = true;
             }
+            return;
+        }
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER && faded) {
+            RenderSystem.setShaderColor(1, 1, 1, 1);
+            faded = false;
             return;
         }
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || scene == null

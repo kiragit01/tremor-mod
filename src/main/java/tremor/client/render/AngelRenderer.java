@@ -13,6 +13,7 @@ import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -24,6 +25,7 @@ import tremor.block.LairVeinBlock;
 import tremor.block.TremorBlocks;
 import tremor.core.clot.Angel;
 import tremor.core.clot.Clot;
+import tremor.core.clot.Rings;
 import tremor.core.depth.DepthLook;
 import tremor.core.depth.Tumble;
 
@@ -47,40 +49,34 @@ public final class AngelRenderer {
                     Blocks.MAGENTA_GLAZED_TERRACOTTA, Blocks.LIME_GLAZED_TERRACOTTA, Blocks.ORANGE_GLAZED_TERRACOTTA};
     private static final int PETALS = 10;
     /** Its sides are shaded this deep of the game's own: the light there comes from everywhere. */
-    private static final double SOFT = 0.62;
+    private static final double SOFT = 0.62, BRIGHT = 0.4;
     /** The haze of the place: what hangs far off in it goes pale (blocks). */
     private static final float HAZE_NEAR = 60, HAZE_FAR = 300;
 
     /**
      * Its flight over another place, at the end of a node's burst ({@link NineRenderer}): where its body's middle is in the
-     * world and how far over that its wheels', how far it is drawn out, whether it is seen now, how far its eyes have
-     * found the player. What is farther off than can be drawn is drawn nearer and as much smaller: {@code nearer}, a share.
+     * world, and the point its rings come to; whether it is seen now, how far its eyes have found the player. What is
+     * farther off than can be drawn is drawn nearer and as much smaller: {@code nearer}, a share, of the body, of the rings.
      */
     static final class Flight {
-        double x, y, z, wheels, drawn, found, nearer = 1, size = 1;
+        double x, y, z, toX, toY, toZ, found, nearer = 1, ringsNearer = 1, size = 1;
         boolean seen;
-
-        /** From the place {@code j} has in the creature's own scene to where it flies: the same for all of its body. */
-        void put(int j, double[] at) {
-            at[0] = x + angel.x[j] - angel.cx;
-            at[1] = y + angel.y[j] - angel.cy + (angel.part[j] < Angel.WHEEL ? 0 : wheels);
-            at[2] = z + angel.z[j] - angel.cz;
-        }
+        final Rings rings = new Rings(7);
     }
 
     /** Null: it hangs in its own place. */
     static Flight flight;
     private static final double HEAD = 0.9;
-    /** In flight its colours fade into the light this far off (blocks), of the light's colour. */
-    private static final float PALE_NEAR = 60, PALE_FAR = 1300;
+    /** In flight its colours fade into the light this far off (blocks), of the light's colour; its rings' as its body's do. */
+    private static final float PALE_NEAR = 60, PALE_FAR = 1300, RINGS_PALE = 0.26f;
     private static final float[] PALE_TO = {1, 0.99f, 0.945f};
 
     private static final Map<Long, List<ClotRenderer.Mesh>> MESHES = new HashMap<>();
     private static Angel.Scene scene;
     private static Angel angel;
     private static ClientLevel level;
-    private static List<ClotRenderer.Mesh>[] looks, colours;
-    private static List<ClotRenderer.Mesh> white, black, heart, flesh, vein;
+    private static List<ClotRenderer.Mesh>[] looks, colours, quartz;
+    private static List<ClotRenderer.Mesh> white, gold, black, heart, flesh, vein;
     private static Tumble[] tumbles;
     private static double clock = Double.NaN;
     private static int beats;
@@ -121,6 +117,7 @@ public final class AngelRenderer {
         MESHES.clear();
         angel = new Angel(scene.seed());
         white = mesh(Blocks.SMOOTH_QUARTZ.defaultBlockState());
+        gold = mesh(Blocks.GOLD_BLOCK.defaultBlockState());
         black = mesh(Blocks.BLACK_CONCRETE.defaultBlockState());
         BlockState raw = TremorBlocks.LAIR_VEIN.get().defaultBlockState();
         heart = mesh(raw.setValue(LairVeinBlock.PULSE, 1));
@@ -136,6 +133,10 @@ public final class AngelRenderer {
                 continue;
             }
             looks[j] = mesh(of[(int) (unit(j, 1) * of.length)].defaultBlockState());
+        }
+        quartz = new List[SIDE.length];
+        for (int i = 0; i < SIDE.length; i++) {
+            quartz[i] = mesh(SIDE[i].defaultBlockState());
         }
         colours = new List[COLOUR.length];
         for (int i = 0; i < COLOUR.length; i++) {
@@ -183,7 +184,7 @@ public final class AngelRenderer {
         double t = (level.getGameTime() - scene.from()) / 20.0;
         int beat = (int) Math.floor(t / Angel.BEAT);
         Flight f = flight;
-        // From the middle it has in its own scene to where it is now: nothing but in flight.
+        // From where it is in its own scene to where it is now: nothing but in flight.
         double ox = f == null ? 0 : f.x - scene.x() - 0.5 - angel.cx, oy = f == null ? 0 : f.y - scene.y() - 0.5 - angel.cy,
                 oz = f == null ? 0 : f.z - scene.z() - 0.5 - angel.cz;
         if (t > 0 && beat != beats && (f == null || f.seen)) {
@@ -191,7 +192,7 @@ public final class AngelRenderer {
             level.playLocalSound(scene.x() + ox + angel.hx, scene.y() + oy + angel.hy, scene.z() + oz + angel.hz,
                     tremor.sound.TremorSounds.LAIR_HEART_BEAT.get(), net.minecraft.sounds.SoundSource.HOSTILE, 5, 0.6f, false);
         }
-        angel.looks(mc.player.getX() - scene.x() - 0.5 - ox, mc.player.getEyeY() - scene.y() - 0.5 - oy - (f == null ? 0 : f.wheels),
+        angel.looks(mc.player.getX() - scene.x() - 0.5 - ox, mc.player.getEyeY() - scene.y() - 0.5 - oy,
                 mc.player.getZ() - scene.z() - 0.5 - oz);
         if (f != null) {
             return;
@@ -208,8 +209,6 @@ public final class AngelRenderer {
             return;
         }
         double t = (level.getGameTime() - scene.from() + (double) event.getPartialTick().getGameTimeDeltaPartialTick(false)) / 20;
-        angel.hung = flight != null;
-        angel.drawn = flight == null ? 0 : flight.drawn;
         angel.advance(t);
         double dt = Double.isNaN(clock) ? 0 : Math.max(0, Math.min(0.1, t - clock));
         clock = t;
@@ -221,11 +220,11 @@ public final class AngelRenderer {
         double ox = scene.x() + 0.5 - cam.x, oy = scene.y() + 0.5 - cam.y, oz = scene.z() + 0.5 - cam.z;
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         VertexConsumer solid = buffers.getBuffer(RenderType.solid()), cutout = buffers.getBuffer(RenderType.cutoutMipped());
-        double[] m = new double[9], at = new double[3];
+        double[] m = new double[9];
         double stroke = Angel.stroke(t);
         for (int j = 0; j < angel.count; j++) {
-            if (!angel.here[j]) {
-                continue;
+            if (!angel.here[j] || f != null && angel.part[j] >= Angel.WHEEL) {
+                continue; // in flight it has other rings
             }
             double dx = angel.x[j] - angel.hx, dy = angel.y[j] - angel.hy, dz = angel.z[j] - angel.hz, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
             ClotRenderer.matrix(angel.qw[j], angel.qx[j], angel.qy[j], angel.qz[j], m);
@@ -243,20 +242,14 @@ public final class AngelRenderer {
             double flush = angel.part[j] == Angel.CLOT ? (0.5 + 0.35 * stroke) * (1 - Clot.smooth((d - 2.6) / 5.4)) : 0;
             double x = ox + angel.x[j], y = oy + angel.y[j], z = oz + angel.z[j];
             if (f != null) {
-                f.put(j, at);
-                x = (at[0] - cam.x) * f.nearer;
-                y = (at[1] - cam.y) * f.nearer;
-                z = (at[2] - cam.z) * f.nearer;
+                x = (f.x + angel.x[j] - angel.cx - cam.x) * f.nearer;
+                y = (f.y + angel.y[j] - angel.cy - cam.y) * f.nearer;
+                z = (f.z + angel.z[j] - angel.cz - cam.z) * f.nearer;
                 size *= f.nearer * f.size;
-                // What would come over the viewer's head is that much smaller, as it is round the heart.
-                size = Math.min(size, (Math.sqrt(x * x + y * y + z * z) - HEAD) / 0.87);
-                if (size < 0.02) {
-                    continue;
-                }
             }
             ClotRenderer.cube(solid, cutout, look, x, y, z, size, m, 1, 15, 15, 0, 0, 1, 0, SOFT, 1 - flush);
             if (angel.part[j] >= Angel.EYE) {
-                pupil(solid, cutout, j, t, x, y, z, size, m, f == null ? 0 : f.found);
+                pupil(solid, cutout, j, t, x, y, z, size, m, 0);
             }
         }
         if (f != null) {
@@ -265,38 +258,77 @@ public final class AngelRenderer {
             oz = (f.z - angel.cz + angel.hz - cam.z) * f.nearer - angel.hz;
         }
         heart(solid, cutout, ox + angel.hx, oy + angel.hy, oz + angel.hz, t, dt, stroke, Clot.smooth(t / 1.6) * (f == null ? 1 : f.nearer * f.size));
+        if (f == null) {
+            buffers.endBatch(RenderType.solid());
+            buffers.endBatch(RenderType.cutoutMipped());
+            return;
+        }
         float near = RenderSystem.getShaderFogStart(), far = RenderSystem.getShaderFogEnd();
         float[] colour = RenderSystem.getShaderFogColor().clone();
         com.mojang.blaze3d.shaders.FogShape shape = RenderSystem.getShaderFogShape();
-        if (f != null) {
-            RenderSystem.setShaderFogStart((float) (PALE_NEAR * f.nearer));
-            RenderSystem.setShaderFogEnd((float) (PALE_FAR * f.nearer));
-            RenderSystem.setShaderFogColor(PALE_TO[0], PALE_TO[1], PALE_TO[2]);
-            RenderSystem.setShaderFogShape(com.mojang.blaze3d.shaders.FogShape.SPHERE);
+        RenderSystem.setShaderFogColor(PALE_TO[0], PALE_TO[1], PALE_TO[2]);
+        RenderSystem.setShaderFogShape(com.mojang.blaze3d.shaders.FogShape.SPHERE);
+        for (int n = 0; n < 2; n++) {
+            float k = (float) (n == 0 ? f.nearer : RINGS_PALE * f.ringsNearer);
+            RenderSystem.setShaderFogStart(PALE_NEAR * k);
+            RenderSystem.setShaderFogEnd(PALE_FAR * k);
+            if (n == 1) {
+                rings(buffers.getBuffer(RenderType.solid()), buffers.getBuffer(RenderType.cutoutMipped()), f, cam, t);
+            }
+            buffers.endBatch(RenderType.solid());
+            buffers.endBatch(RenderType.cutoutMipped());
         }
-        buffers.endBatch(RenderType.solid());
-        buffers.endBatch(RenderType.cutoutMipped());
-        if (f != null) {
-            RenderSystem.setShaderFogStart(near);
-            RenderSystem.setShaderFogEnd(far);
-            RenderSystem.setShaderFogColor(colour[0], colour[1], colour[2], colour[3]);
-            RenderSystem.setShaderFogShape(shape);
+        RenderSystem.setShaderFogStart(near);
+        RenderSystem.setShaderFogEnd(far);
+        RenderSystem.setShaderFogColor(colour[0], colour[1], colour[2], colour[3]);
+        RenderSystem.setShaderFogShape(shape);
+    }
+
+    /** The rings it lets down to the player. */
+    private static void rings(VertexConsumer solid, VertexConsumer cutout, Flight f, Vec3 cam, double t) {
+        Rings r = f.rings;
+        for (int j = 0; j < r.count; j++) {
+            double wx = f.toX + r.x[j], wy = f.toY + r.y[j], wz = f.toZ + r.z[j], size = r.size[j] * f.size, k = f.ringsNearer;
+            if (r.y[j] < 40) { // whatever would reach into the ground, a hill or a tree is that much smaller
+                double top = -999;
+                for (int c = 0; c < 4; c++) {
+                    top = Math.max(top, level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(wx + (c & 1) - 0.5), (int) Math.floor(wz + (c >> 1) - 0.5)));
+                }
+                size = Math.min(size, (wy - top - 0.02) / 0.87);
+            }
+            double x = (wx - cam.x) * k, y = (wy - cam.y) * k, z = (wz - cam.z) * k;
+            // Nor does any of it come over the viewer's head.
+            size = Math.min(size * k, (Math.sqrt(x * x + y * y + z * z) - HEAD) / 0.87);
+            if (size < 0.02) {
+                continue;
+            }
+            int hue = r.eye[j] ? -1 : hue(j, t, 5 + 6 * r.ring[j], r.turned[j][0], r.turned[j][3], r.turned[j][6]);
+            List<ClotRenderer.Mesh> look = r.eye[j] ? white : hue >= 0 ? colours[hue] : r.row[j] == 0 ? gold : quartz[j % quartz.length];
+            double[] m = r.turned[j];
+            ClotRenderer.cube(solid, cutout, look, x, y, z, size, m, 1, 15, 15, 0, 0, 1, 0, BRIGHT, 1);
+            for (int n = 0; r.eye[j] && n < 3; n++) { // raw red, gold in it, the pupil, each a little farther out; it narrows on whom it finds
+                double across = size * (n == 0 ? 0.68 : n == 1 ? 0.48 : 0.32 - 0.1 * f.found), out = size * (0.53 + 0.025 * n) - across / 2;
+                ClotRenderer.cube(solid, cutout, n == 0 ? heart : n == 1 ? gold : black, x + m[2] * out, y + m[5] * out, z + m[8] * out, across, m,
+                        1, 15, 15, 0, 0, 1, 0, BRIGHT, 1);
+            }
         }
     }
 
-    /** How much of the middle of the sky it hides from an eye in flight, 0 to 1: of all that is no farther from it than {@code wide} (a tangent). */
-    static double covers(Vec3 eye, double wide) {
+    private static double sq(double a) {
+        return a * a;
+    }
+
+    /** How much of what is within {@code wide} (a tangent) of the middle of the sky its rings hide from the player's eyes, 0 to 1. */
+    static double covers(double wide) {
         Flight f = flight;
-        if (f == null || !f.seen || angel == null) {
+        if (f == null || !f.seen) {
             return 0;
         }
         double all = 0;
-        double[] at = new double[3];
-        for (int j = 0; j < angel.count; j++) {
-            f.put(j, at);
-            double x = at[0] - eye.x, up = at[1] - eye.y, z = at[2] - eye.z;
-            if (up > 0 && x * x + z * z < wide * wide * up * up) {
-                all += angel.shown[j] * angel.shown[j] / (up * up);
+        Rings r = f.rings;
+        for (int j = 0; j < r.count; j++) {
+            if (r.y[j] > 0 && sq(r.x[j]) + sq(r.z[j]) < sq(wide * r.y[j])) {
+                all += sq(r.size[j] / r.y[j]);
             }
         }
         return Math.min(1, all / (Math.PI * wide * wide));

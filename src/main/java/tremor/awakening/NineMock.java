@@ -128,7 +128,6 @@ public final class NineMock {
                 everywhere(SoundEvents.TRIDENT_RIPTIDE_3.value(), 1, 0.5f);
             }
             if (t == ticks(flash + Visit.LOW)) {
-                everywhere(TremorSounds.NODE_BEAT.get(), 2, 0.5f);
                 everywhere(TremorSounds.SIGH.get(), 1.4f, 0.5f);
             }
             if (t == ticks(flash + Visit.SNAPS)) {

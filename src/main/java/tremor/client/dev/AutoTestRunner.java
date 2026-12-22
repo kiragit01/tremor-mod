@@ -203,6 +203,9 @@ final class AutoTestRunner {
     private int turned;
     /** The {@code every} step's period in ticks (0: off), and its prefix. */
     private int everyTicks, everyFirst;
+    /** Below 0: so many frames in every tick; the last part of a tick filmed, and how many were missed. */
+    private long everyAt;
+    private int everyMissed;
     private long everySince;
     private String everyPrefix;
     /** The next frame's number by prefix, so a film paused for a burst under another prefix goes on, not over. */
@@ -567,6 +570,14 @@ final class AutoTestRunner {
             held.xRotO = pitch;
             if (k >= 1) {
                 turn = null;
+            }
+        }
+        if (everyTicks < 0 && pendingShot == null) { // a frame each so many parts of a tick
+            long at = (long) Math.floor((tick + (double) event.getPartialTick().getGameTimeDeltaPartialTick(false)) * -everyTicks);
+            if (at > everyAt) {
+                everyMissed += everyAt < 0 ? 0 : (int) (at - everyAt - 1);
+                everyAt = at;
+                pendingShot = everyPrefix + String.format(java.util.Locale.ROOT, "%04d", everyCount.merge(everyPrefix, 1, Integer::sum) - 1);
             }
         }
         if (!Float.isNaN(heldPitch) && held != null) {
@@ -1113,11 +1124,20 @@ final class AutoTestRunner {
                     report.line(String.format(java.util.Locale.ROOT, "film %s: %d frames in %.2f s", everyPrefix,
                             everyCount.getOrDefault(everyPrefix, 0) - everyFirst, (System.nanoTime() - everySince) / 1e9));
                 }
+                if (everyTicks < 0) { // as long as the game would have it, however slowly it ran
+                    int n = everyCount.getOrDefault(everyPrefix, 0) - everyFirst;
+                    report.line(String.format(java.util.Locale.ROOT, "film %s: %d frames in %.2f s", everyPrefix, n, n / (-everyTicks * 20.0)));
+                    if (everyMissed > 0) {
+                        report.error("film " + everyPrefix + ": " + everyMissed + " frames missed, run the game slower (cmd tick rate 4)");
+                    }
+                }
+                everyAt = -1;
+                everyMissed = 0;
                 everyTicks = step.number();
                 everyPrefix = step.text();
                 everyFirst = everyCount.getOrDefault(everyPrefix, 0);
                 everySince = System.nanoTime();
-                if (everyTicks > 0) {
+                if (everyTicks != 0) {
                     report.line("film " + everyPrefix + " from frame " + everyFirst + recorded());
                 }
             }
