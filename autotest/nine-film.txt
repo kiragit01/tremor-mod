@@ -1,7 +1,8 @@
 # The mock of an overfull node's burst through the player's eyes (the owner, 2026-12-22: «Делай макет»): morning, the sun
 # behind the node; frames f<n> every 2 ticks from the command on. The node bursts 50 ticks after it, beats nine times
 # (the ninth 170 ticks later); it is dark, the ground is torn; 120 ticks after it (frame 170) the sky is alight, the player
-# looks up, the big creature drops, is before their eyes at frames 202 to 206 and gone at 227, and at 241 the day is back.
+# looks up, the big creature drops, its rings are before their eyes at frames 197 to 200, it is gone at 222 with the light
+# after it, and at 226 the day is back.
 # The rift stays in the test world: put the clean copy back before another run.
 cmd tremor status off
 render 12
