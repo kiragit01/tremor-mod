@@ -108,7 +108,7 @@ final class NestReach {
 
         private void does(int what, double at) {
             if (what == NestHand.PULLS) {
-                pullAt = at;
+                this.at = pullAt = at; // eased from now: nothing of it was drawn till here
                 pulled = up = 0;
             } else if (what == NestHand.NONE) {
                 out = grip = up = 0; // the nest grown back, its heart in it again
@@ -361,8 +361,8 @@ final class NestReach {
         view.transform(way);
         view.transform(from).add(eye);
         float a = (float) NestHold.smooth(h.arm), u = (float) NestHold.smooth(h.up);
-        Vector3f shoulder = view.transform(new Vector3f(f * Mth.lerp(u, 0.40F, 0.45F), Mth.lerp(u, -0.15F, -0.75F),
-                Mth.lerp(u, 0.10F, -0.15F))).add(eye);
+        Vector3f shoulder = view.transform(new Vector3f(f * Mth.lerp(u, 0.55F, 0.45F), Mth.lerp(u, -0.50F, -0.75F),
+                Mth.lerp(u, 0.05F, -0.15F))).add(eye);
         Lump l = first.tulip.core.get(0);
         Vector3f bed = new Vector3f((float) l.x(), (float) l.y(), (float) l.z()), up = shoulder.sub(bed, new Vector3f()).normalize();
         Vector3f heart = new Vector3f(bed).fma(DRAWS * (float) h.had, up)
@@ -544,7 +544,11 @@ final class NestReach {
 
     /** How dry the heart torn out is, {@code t} ticks after (0 fresh .. 1 dead). */
     private static double dry(Hand h, double t) {
-        return h.does != NestHand.TORN ? 0 : NestHold.smooth(t / NestHand.CRUMBLES);
+        return h.does != NestHand.TORN ? 0 : NestHold.smooth((t - NestHand.BEATS[1]) / (NestHand.CRUMBLES - NestHand.BEATS[1]));
+    }
+
+    private static float tint(double dry, int c) {
+        return (float) (1 - (1 - DEAD[c]) * dry);
     }
 
     /** The heart torn out: beating slower and slower, darkening; then fallen to pieces of itself, each its own way. */
@@ -562,7 +566,7 @@ final class NestReach {
         h.half = size / 2;
         BlockState state = TremorBlocks.LAIR_VEIN.get().defaultBlockState().setValue(LairVeinBlock.PULSE, 1);
         var model = Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
-        float r = (float) (1 - (1 - DEAD[0]) * dry), g = (float) (1 - (1 - DEAD[1]) * dry), b = (float) (1 - (1 - DEAD[2]) * dry);
+        float r = tint(dry, 0), g = tint(dry, 1), b = tint(dry, 2);
         Vector3f at = h.fell == null ? h.heart : h.fell;
         int light = lit(LevelRenderer.getLightColor(level, BlockPos.containing(m.x + at.x, m.y + at.y, m.z + at.z)),
                 11 * (1 - dry) + 3 * beat * (1 - dry));
@@ -623,6 +627,7 @@ final class NestReach {
         Quaternionf bed = turn(nest.tulip.core.get(0)).conjugate();
         Vector3f down = new Vector3f(0, -1, 0);
         BlockState state = TremorBlocks.LAIR_VEIN.get().defaultBlockState();
+        var model = Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
         int n = 0;
         for (int j = 0; j < STRANDS; j++) {
             int foot = 7 * 3 * j, top = foot + 7;
@@ -655,9 +660,17 @@ final class NestReach {
                     }
                     size *= parted > 0 ? 1 - back : 1;
                 }
-                if (size > 0.01) {
-                    n += NestHold.lump(out, pose, level, new double[]{m.x + at.x, m.y + at.y, m.z + at.z, size, yaw, tilt, spin}, size,
-                            state, cam, (float) dry);
+                if (size > 0.01) { // lit by the heart, the more the nearer it
+                    int light = lit(LevelRenderer.getLightColor(level, BlockPos.containing(m.x + at.x, m.y + at.y, m.z + at.z)),
+                            (7 + 4 * s) * taut * (1 - dry));
+                    pose.pushPose();
+                    pose.translate(m.x + at.x - cam.x, m.y + at.y - cam.y, m.z + at.z - cam.z);
+                    pose.mulPose(new Quaternionf().rotationY(yaw).rotateX(tilt).rotateY(spin));
+                    pose.scale((float) size, (float) size, (float) size);
+                    pose.translate(-0.5, -0.5, -0.5);
+                    LairVeins.cube(out, pose.last(), model, state, light, tint(dry, 0), tint(dry, 1), tint(dry, 2));
+                    pose.popPose();
+                    n += 6;
                 }
             }
         }

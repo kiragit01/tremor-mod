@@ -1853,11 +1853,6 @@ public final class NestHold {
         return size <= 0.01 ? 0 : lump(out, pose, level, LUMP_CELL, Minecraft.getInstance().getBlockRenderer(), l, size, state, cam);
     }
 
-    /** A lump of {@code state} at {@code l}, {@code size} big, {@code dry} of the way dried to a dead colour. Quads. */
-    static int lump(VertexConsumer out, PoseStack pose, ClientLevel level, double[] l, double size, BlockState state, Vec3 cam, float dry) {
-        return lump(out, pose, level, LUMP_CELL, Minecraft.getInstance().getBlockRenderer(), l, size, state, cam, null, dry);
-    }
-
     private static final BlockPos.MutableBlockPos LUMP_CELL = new BlockPos.MutableBlockPos();
 
     /**
