@@ -18,8 +18,15 @@ public final class Rings {
     private static final int[] EYES = {6, 10, 14};
     /** The blocks between two eyes, three abreast: how far from the middle between them (degrees). */
     private static final double[][] LINKS = {{0}, {-3.95, 3.95}, {-2.85, 2.85}};
-    /** How far the two outer ones lean (degrees): up in the sky; by the head of one who looks level; of one who looks up. */
-    private static final double[][] LEANS = {{24, 10, 50}, {16, 8, 34}};
+    /** How far the two outer ones lean by the head (degrees) of one who looks level; of one who looks up. */
+    private static final double[][] LEANS = {{10, 50}, {8, 34}};
+    /**
+     * In the sky they tumble, so that the player never sees them as even circles («чтоб не было так ровно для игрока»):
+     * coming and going, how fast each does (radians a second) and about which axis across the player's look (radians).
+     */
+    private static final double[][] SPINS = {{4.6, -3.7, 3.1}, {-4.4, 3.9, 3.3}}, ABOUT = {{0.4, 2.4, 4.3}, {1.6, 3.5, 5.6}};
+    /** There they are so much wider too, and their blocks are off the line by up to this (degrees). */
+    private static final double WIDER = 0.8, STRAYS = 26;
     /** Lower over the level than this (its sine) they do not come from: there is the ground. */
     public static final double LEAST = 0.24;
 
@@ -30,7 +37,8 @@ public final class Rings {
     public final double[] x, y, z, size;
     /** How it is turned: its own x, y and z axis in the columns. */
     public final double[][] turned;
-    private final double[] angle, side;
+    /** Its place round the ring, its place abreast, and by how much it strays up there, 0 to 1: along the axis; outwards. */
+    private final double[] angle, side, stray, apart;
 
     public Rings(int seed) {
         List<double[]> made = new ArrayList<>(); // {ring, row, eye, angle, to the side, size}
@@ -59,6 +67,8 @@ public final class Rings {
         size = new double[count];
         angle = new double[count];
         side = new double[count];
+        stray = new double[count];
+        apart = new double[count];
         turned = new double[count][9];
         for (int j = 0; j < count; j++) {
             double[] m = made.get(j);
@@ -68,6 +78,9 @@ public final class Rings {
             angle[j] = m[3];
             side[j] = m[4];
             size[j] = m[5];
+            int place = (int) Math.round(m[3] * 1000); // the same for all abreast
+            stray[j] = DepthLook.unit(place, ring[j], 5, seed);
+            apart[j] = DepthLook.unit(place, ring[j], 6, seed);
         }
     }
 
@@ -88,32 +101,38 @@ public final class Rings {
         double[] u = {wayX * level, high, wayZ * level}, rises = {-wayX * high, level, -wayZ * high}, across = cross(u, rises);
         double skew = 1.42 - 0.82 * over, far = Visit.rings(s); // for one who looks level it lies level
         double[] e = mix(rises, Math.cos(skew), across, Math.sin(skew)), f = cross(u, e);
-        double[][] first = new double[3][], next = new double[3][], axis = new double[3][];
-        // Edge on to the player when nearest, an eye of it the foremost; it comes and goes turning over, the same way round.
-        double a = Math.PI / 2 + Math.signum(t) * 1.2 * Clot.smooth((off - 0.25) / 0.9);
-        first[0] = mix(f, Math.cos(a), u, -Math.sin(a));
-        next[0] = e;
-        axis[0] = mix(u, Math.cos(a), f, Math.sin(a));
+        // Edge on to the player when nearest, an eye of it the foremost.
+        double[][] first = {mix(u, -1, u, 0), null, null}, next = {e, null, null}, axis = {f, null, null};
         for (int w = 1; w < 3; w++) {
-            // In the sky their leaning goes round and round; by the player the one is raised on their side of it, clear of
-            // the head, and so is the other for who looks level; on its far side for who looks up.
-            double[] of = LEANS[w - 1];
-            double by = (of[1] + (of[2] - of[1]) * over) * near, to = w == 1 ? 0.8 + t : 4.4 - 0.7 * t, turn = w == 1 ? 0.7 * t : Math.PI * Math.min(1, 1.5 * over) - 0.6 * t;
-            double lx = of[0] * (1 - near) * Math.cos(to) + by * (wayX * Math.cos(turn) - wayZ * Math.sin(turn)),
-                    lz = of[0] * (1 - near) * Math.sin(to) + by * (wayZ * Math.cos(turn) + wayX * Math.sin(turn));
+            // The one is raised on the player's side of it, clear of the head, and so is the other for who looks level; on
+            // its far side for who looks up.
+            double by = LEANS[w - 1][0] + (LEANS[w - 1][1] - LEANS[w - 1][0]) * over, turn = w == 1 ? 0.7 * t : Math.PI * Math.min(1, 1.5 * over) - 0.6 * t;
+            double lx = by * (wayX * Math.cos(turn) - wayZ * Math.sin(turn)), lz = by * (wayZ * Math.cos(turn) + wayX * Math.sin(turn));
             double lean = Math.toRadians(Math.hypot(lx, lz)), k = Math.sin(lean) / Math.max(1e-6, Math.hypot(lx, lz));
             axis[w] = new double[]{lx * k, Math.cos(lean), lz * k};
             double p = 1 / Math.sqrt(1 - axis[w][0] * axis[w][0]);
             first[w] = new double[]{(1 - axis[w][0] * axis[w][0]) * p, -axis[w][0] * axis[w][1] * p, -axis[w][0] * axis[w][2] * p};
             next[w] = cross(axis[w], first[w]);
         }
-        double[] turns = {0.2 * t + Math.signum(t) * 0.8 * Math.pow(Math.max(0, off - 0.4), 2), 0.7 + 0.55 * t, 0.2 - 0.42 * t};
+        double h = Math.max(0, off - 0.4), wild = Clot.smooth((off - 0.45) / 0.6), round = Math.signum(t) * h * h / (h + 0.5);
+        for (int w = 0; w < 3; w++) {
+            int go = t < 0 ? 0 : 1;
+            double[] about = mix(mix(rises, Math.cos(ABOUT[go][w]), across, Math.sin(ABOUT[go][w])), 0.96, u, 0.28);
+            for (double[][] of : new double[][][]{first, next, axis}) {
+                of[w] = turnedAbout(of[w], about, SPINS[go][w] * round);
+            }
+        }
+        double[] turns = {0.2 * t + 0.8 * round, 0.7 + 0.55 * t, 0.2 - 0.42 * t};
         for (int j = 0; j < count; j++) {
             int w = ring[j];
-            double[] n = axis[w], out = mix(first[w], Math.cos(angle[j] + turns[w]), next[w], Math.sin(angle[j] + turns[w]));
-            x[j] = u[0] * far + out[0] * R[w] + n[0] * side[j];
-            y[j] = u[1] * far + out[1] * R[w] + n[1] * side[j];
-            z[j] = u[2] * far + out[2] * R[w] + n[2] * side[j];
+            // Off the ring's line, though no nearer to its middle or its neighbours: all that lies abreast together.
+            double off1 = Math.toRadians(STRAYS) * wild * (2 * stray[j] - 1), in = angle[j] + turns[w];
+            double[] flat = mix(first[w], Math.cos(in), next[w], Math.sin(in)), out = mix(flat, Math.cos(off1), axis[w], Math.sin(off1)),
+                    n = mix(axis[w], Math.cos(off1), flat, -Math.sin(off1));
+            double wide = R[w] * (1 + WIDER * wild) + 1.2 * wild * (2 * apart[j] - 1);
+            x[j] = u[0] * far + out[0] * wide + n[0] * side[j];
+            y[j] = u[1] * far + out[1] * wide + n[1] * side[j];
+            z[j] = u[2] * far + out[2] * wide + n[2] * side[j];
             if (!eye[j]) {
                 turn(j, out, n, cross(out, n));
                 continue;
@@ -124,6 +143,7 @@ public final class Rings {
             look = new double[]{look[0] * d, look[1] * d, look[2] * d};
             double k = -dot(look, e) / Math.max(0.05, 1 - dot(look, u));
             double[] own = {e[0] + (look[0] - u[0]) * k, e[1] + (look[1] - u[1]) * k, e[2] + (look[2] - u[2]) * k};
+            own = turnedAbout(own, look, 2 * wild * (stray[j] + apart[j] - 1)); // each on its own slant up there
             turn(j, own, cross(look, own), look);
         }
     }
@@ -134,6 +154,13 @@ public final class Rings {
             turned[j][3 * i + 1] = ay[i];
             turned[j][3 * i + 2] = az[i];
         }
+    }
+
+    /** {@code v} turned round the unit vector {@code about}. */
+    private static double[] turnedAbout(double[] v, double[] about, double by) {
+        double[] c = cross(about, v);
+        double cos = Math.cos(by), sin = Math.sin(by), k = dot(about, v) * (1 - cos);
+        return new double[]{v[0] * cos + c[0] * sin + about[0] * k, v[1] * cos + c[1] * sin + about[1] * k, v[2] * cos + c[2] * sin + about[2] * k};
     }
 
     private static double[] mix(double[] a, double p, double[] b, double q) {
