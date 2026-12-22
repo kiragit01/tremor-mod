@@ -29,7 +29,7 @@ public final class NestHand {
     public static final int[] JERKS = {8, 13, 18};
     private static final double[] GIVES = {0.28, 0.30, 0.42};
     /** The strands it hangs on part one by one (ticks from the press), the last two as it tears out. */
-    public static final double[] PARTS = {8.7, 13.5, 14.7, 18.4, 19.8, TEARS, TEARS + 0.6};
+    public static final double[] PARTS = {13.3, 14.4, 18.2, 19.1, 20.3, TEARS, TEARS + 0.6};
     /** Torn out it beats in the hand at these ticks, slower and slower, then crumbles from {@link #CRUMBLES} on. */
     public static final int[] BEATS = {3, 12, 23, 37};
     public static final int CRUMBLES = 48;

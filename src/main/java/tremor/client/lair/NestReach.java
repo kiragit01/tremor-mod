@@ -57,7 +57,7 @@ import tremor.sound.TremorSounds;
  */
 final class NestReach {
     /** Its heart comes this far out of its bed before it tears (blocks); a hair between it and the hand's end. */
-    private static final float DRAWS = 0.42F, HAIR = 0.003F;
+    private static final float DRAWS = 0.46F, HAIR = 0.003F;
     /** The eye leans in as the arm goes down until it is this near the heart's bed (blocks), over so many ticks, back over so many. */
     private static final double LEANS = 1.22, LEANS_IN = 9, LEANS_BACK = 12;
     /** Ticks: the arm back out of the cup; the heart up before the eyes; its pace sinking back; crumbled away. */
@@ -70,7 +70,7 @@ final class NestReach {
     private static final float OVER = 0.65F;
     /** The strands the heart hangs on: how many, the lumps of each and their size; what stays on it of one that parted (blocks). */
     private static final int STRANDS = 7, LUMPS = 7;
-    private static final double THICK = 0.085, STUB = 0.15;
+    private static final double THICK = 0.1, STUB = 0.16;
     /** Its colour dried, as the dead tulip's. */
     private static final float[] DEAD = {0.5F, 0.42F, 0.38F};
 
@@ -625,9 +625,10 @@ final class NestReach {
         float[] b = nest.tulip.boxes;
         Random random = new Random(nest.seed * 71 + 5);
         Quaternionf bed = turn(nest.tulip.core.get(0)).conjugate();
-        Vector3f down = new Vector3f(0, -1, 0);
-        BlockState state = TremorBlocks.LAIR_VEIN.get().defaultBlockState();
-        var model = Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
+        Vector3f down = new Vector3f(0, -1, 0), hand = h.turn.transform(new Vector3f(0, -1, 0)); // from the heart to the hand
+        BlockState flesh = TremorBlocks.LAIR_VEIN.get().defaultBlockState();
+        // The heart's own flesh at the heart, duller on, the petal's at the petal.
+        BlockState[] states = {flesh, flesh.setValue(LairVeinBlock.PULSE, 2), flesh.setValue(LairVeinBlock.PULSE, 1)};
         int n = 0;
         for (int j = 0; j < STRANDS; j++) {
             int foot = 7 * 3 * j, top = foot + 7;
@@ -635,10 +636,12 @@ final class NestReach {
             double parted = h.pulled > NestHand.PARTS[j] ? now - h.pullAt - NestHand.PARTS[j] : -1;
             Vector3f lump = new Vector3f((float) (b[top] - m.x), (float) (b[top + 1] - m.y), (float) (b[top + 2] - m.z));
             Vector3f low = new Vector3f((float) (b[foot] - m.x), (float) (b[foot + 1] - m.y), (float) (b[foot + 2] - m.z));
-            Vector3f root = new Vector3f((float) -Math.cos(a), -0.2F, (float) -Math.sin(a)).mul(0.42F * b[top + 3]).add(lump);
-            Vector3f own = bed.transform(new Vector3f((float) Math.cos(a), 0.3F, (float) Math.sin(a))); // its place on the heart, in the heart's frame
-            own.mul((float) h.half / Math.max(Math.abs(own.x), Math.max(Math.abs(own.y), Math.abs(own.z))));
-            Vector3f on = h.lies.transform(own).add(h.heart), off = new Vector3f(on).sub(h.heart).normalize();
+            Vector3f root = new Vector3f((float) -Math.cos(a), 0.6F, (float) -Math.sin(a)).mul(0.38F * b[top + 3]).add(lump);
+            // Its place on the heart, turning with it; held, on its sides round the hand: none under it, none out of sight.
+            Vector3f off = h.lies.transform(bed.transform(new Vector3f((float) Math.cos(a), 0.3F, (float) Math.sin(a)).normalize()));
+            off.fma(-(float) h.grip * off.dot(hand), hand).normalize();
+            Vector3f own = new Quaternionf(h.lies).conjugate().transform(new Vector3f(off));
+            Vector3f on = new Vector3f(off).mul((float) h.half / Math.max(Math.abs(own.x), Math.max(Math.abs(own.y), Math.abs(own.z)))).add(h.heart);
             Vector3f string = root.sub(on, new Vector3f());
             float length = string.length();
             string.normalize();
@@ -668,7 +671,9 @@ final class NestReach {
                     pose.mulPose(new Quaternionf().rotationY(yaw).rotateX(tilt).rotateY(spin));
                     pose.scale((float) size, (float) size, (float) size);
                     pose.translate(-0.5, -0.5, -0.5);
-                    LairVeins.cube(out, pose.last(), model, state, light, tint(dry, 0), tint(dry, 1), tint(dry, 2));
+                    BlockState state = states[s > 0.55 ? 2 : s > 0.25 ? 1 : 0];
+                    LairVeins.cube(out, pose.last(), Minecraft.getInstance().getBlockRenderer().getBlockModel(state), state, light,
+                            tint(dry, 0), tint(dry, 1), tint(dry, 2));
                     pose.popPose();
                     n += 6;
                 }

@@ -143,9 +143,6 @@ final class NestHands {
         does(first, NestHand.TORN, now);
         sound(level, lair, first, TremorSounds.GRIP_TEAR.get(), 1.0F, 0.6F);
         sound(level, lair, first, TremorSounds.GRIP_SPLIT.get(), 0.6F, 1.2F);
-        double[] at = MainNests.heartAt(lair, first, false);
-        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, TremorBlocks.LAIR_VEIN.get().defaultBlockState()),
-                at[0], at[1] + 0.35, at[2], 10, 0.12, 0.1, 0.12, 0.06);
         Tremor.LOGGER.info("Lair #{}: {} tears the heart of cave {}'s main nest out with a bare hand after {} ticks", lair.id,
                 player.getGameProfile().getName(), first.cave + 1, NestHand.TEARS);
         WorldLairs.status(level, "worldlair: NEST HEART TORN OUT");
