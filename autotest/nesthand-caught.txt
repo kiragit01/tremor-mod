@@ -1,0 +1,57 @@
+# The bud catches the hand, from the player's own eyes (nesthand-scene.txt first): use held too late in the out-breath, the
+# petals shut on the arm and squeeze; struck three times they let go (c*); not struck, its strand takes the legs (g*).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nesthand-caught.txt -Ptremor_autotest_timeout=300
+cmd tremor status on
+waitchunks
+cmd gamerule sendCommandFeedback false
+view first
+cmd gamemode creative
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tremor worldlair nest 1 back 0
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+waitchunks
+cmd tremor worldlair nest 1 anger 0
+cmd gamemode survival
+wait 200
+hold forward+sneak 10
+wait 10
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 110
+every 2 c
+wait 20
+press use
+wait 50
+hold attack 1
+wait 13
+hold attack 1
+wait 13
+hold attack 1
+wait 40
+release
+wait 10
+every 0 -
+cmd tremor status on
+cmd tremor worldlair nest 1 anger 0
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+wait 20
+hold forward+sneak 10
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 110
+every 2 g
+wait 20
+press use
+wait 200
+every 0 -
+release
+cmd tremor status on
+cmd tremor worldlair nest 1 anger 0
+quit
