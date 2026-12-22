@@ -1374,9 +1374,6 @@ public final class NestHold {
         boolean fresh = !attackDown && strokeTick != tick;
         boolean off = fresh && NestReach.offStrikes(mc.player);
         event.setSwingHand(fresh && !off);
-        if (off) {
-            mc.player.swing(InteractionHand.OFF_HAND);
-        }
         if (fresh && mc.getConnection() != null) {
             strokeTick = tick;
             mc.getConnection().send(new tremor.network.TremorNestStrikePayload(id(aim.known), aim.nest.cave, aim.nest.which, aim.tentacle,
@@ -1385,6 +1382,9 @@ public final class NestHold {
             // takes as much as the swing has come back, and the sword shows it coming back (the owner, 2026-12-08: «при
             // ударе щупалец не видно что меч перезарежается»).
             mc.player.resetAttackStrengthTicker();
+        }
+        if (off) { // told after the blow, as the game's own: on the server a swing starts the blow's strength anew
+            mc.player.swing(InteractionHand.OFF_HAND);
         }
     }
 
