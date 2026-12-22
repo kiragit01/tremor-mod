@@ -608,7 +608,7 @@ public final class NestHold {
     private static boolean redrawing;
     private static Boolean reposed;
 
-    private static ModelPart[] parts(HumanoidModel<?> m) {
+    static ModelPart[] parts(HumanoidModel<?> m) {
         return new ModelPart[]{m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg};
     }
 
@@ -1132,7 +1132,7 @@ public final class NestHold {
     }
 
     /** The camera put at {@code at} (the game's own setting of it); false: it cannot be moved. */
-    private static boolean place(Camera camera, Vec3 at) {
+    static boolean place(Camera camera, Vec3 at) {
         if (!reflected) {
             reflected = true;
             try {
@@ -1201,7 +1201,7 @@ public final class NestHold {
     // ---- strikes ----
 
     /** A tentacle the crosshair rests on, within a block's reach and before what the game found: its nest, which, how far. */
-    private record Aim(WorldLairClient.Known known, LairNests.Nest nest, int tentacle, double distance, double at) {
+    record Aim(WorldLairClient.Known known, LairNests.Nest nest, int tentacle, double distance, double at) {
     }
 
     /** Where a stroke looks from and along: the camera (the film's eyes in first person), or under a probe's still camera the player's own eyes. */
@@ -1234,7 +1234,7 @@ public final class NestHold {
     /** In its open cup, risen, as before the cup: a fight of many strokes, no stealth kill. */
     static final double HEART_BALL_OPEN = 0.42;
 
-    private static Aim aim(Minecraft mc) {
+    static Aim aim(Minecraft mc) {
         Vec3[] sight = sight(mc);
         Vec3 eye = sight[0], look = sight[1];
         double reach = mc.player.blockInteractionRange(), now = mc.level.getGameTime();
@@ -1327,7 +1327,7 @@ public final class NestHold {
      * Whether a block stands before what is {@code distance} along the stroke's sight, or a creature the game found nearer:
      * on that sight, not the game's own, which is from the entity's eyes (hung, those stand on the floor under the body).
      */
-    private static boolean blocked(Minecraft mc, double distance) {
+    static boolean blocked(Minecraft mc, double distance) {
         Vec3[] sight = sight(mc);
         HitResult block = mc.level.clip(new ClipContext(sight[0], sight[0].add(sight[1].scale(distance)), ClipContext.Block.OUTLINE,
                 ClipContext.Fluid.NONE, mc.player));
@@ -1379,7 +1379,7 @@ public final class NestHold {
     }
 
     /** The number the server told {@code known} by. */
-    private static int id(WorldLairClient.Known known) {
+    static int id(WorldLairClient.Known known) {
         return WorldLairClient.KNOWN.entrySet().stream().filter(en -> en.getValue() == known).mapToInt(Map.Entry::getKey)
                 .findFirst().orElse(0);
     }
