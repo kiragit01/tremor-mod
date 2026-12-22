@@ -65,6 +65,7 @@ public final class Tremor {
         game.addListener(TremorCommands::register);
         game.addListener(tremor.awakening.ClotMock::onServerTick);
         game.addListener(tremor.awakening.AngelMock::onServerTick);
+        game.addListener(tremor.awakening.NineMock::onServerTick);
         game.addListener(tremor.hollow.HollowDigging::onBreakSpeed);
         game.addListener(tremor.hollow.HollowDigging::onPlace);
         game.addListener(tremor.hollow.HollowDigging::onPlayerTick);

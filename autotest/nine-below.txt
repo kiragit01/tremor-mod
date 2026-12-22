@@ -1,0 +1,44 @@
+# The mock of an overfull node's burst through the player's eyes (the owner, 2026-12-22: «Делай макет»): morning, the sun
+# behind the node; frames f<n> every 2 ticks from the command on. The node bursts 50 ticks after it, beats nine times
+# (the ninth 170 ticks later), then the player walks to the rift's lip and looks down.
+# The rift stays in the test world: put the clean copy back before another run.
+cmd tremor status off
+render 12
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback false
+cmd time set 2600
+cmd weather clear
+cmd difficulty peaceful
+cmd effect clear @s
+cmd clear @s
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s -1747.5 140 1745.5 -90 0
+waitchunks
+wait 40
+cmd execute positioned -1747.5 140 1745.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ -90 0
+cmd kill @e[type=item]
+cmd gamemode survival
+wait 40
+waitchunks
+hud off
+look -90 -4
+wait 10
+cmd tremor ninth below
+every 2 f
+wait 246
+hold forward 24
+look -90 8
+hold forward 24
+look -90 24
+hold forward+sneak 34
+look -90 40
+hold forward+sneak 30
+look -90 52
+hold forward+sneak 170
+look -90 34
+hold forward+sneak 24
+look -90 5
+hold forward+sneak 90
+every 0 f
+quit

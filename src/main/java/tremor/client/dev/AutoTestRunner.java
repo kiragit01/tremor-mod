@@ -198,6 +198,9 @@ final class AutoTestRunner {
     private int pinned;
     /** {@code pitch}: the camera's pitch held every frame, or NaN. */
     private volatile float heldPitch = Float.NaN;
+    /** A turn of the head on its way: from and to (yaw, pitch), from which client tick, over how many; null: none. */
+    private float[] turn;
+    private int turned;
     /** The {@code every} step's period in ticks (0: off), and its prefix. */
     private int everyTicks;
     private String everyPrefix;
@@ -502,6 +505,7 @@ final class AutoTestRunner {
      * it finds. Releases the keys if another thread has ended the run.
      */
     private void onClientTickPre(ClientTickEvent.Pre event) {
+        turned++;
         keepOffTheMouse();
         if (bench != null) {
             bench.onTickStart(System.nanoTime());
@@ -551,6 +555,19 @@ final class AutoTestRunner {
             FrameTrace.frameStart(System.nanoTime());
         }
         LocalPlayer held = mc.player;
+        float[] way = turn;
+        if (way != null && held != null) {
+            double k = Math.min(1, (turned + event.getPartialTick().getGameTimeDeltaPartialTick(false)) / way[4]);
+            k = k * k * (3 - 2 * k);
+            float yaw = (float) (way[0] + (way[2] - way[0]) * k), pitch = (float) (way[1] + (way[3] - way[1]) * k);
+            held.setYRot(yaw);
+            held.yRotO = yaw;
+            held.setXRot(pitch);
+            held.xRotO = pitch;
+            if (k >= 1) {
+                turn = null;
+            }
+        }
         if (!Float.isNaN(heldPitch) && held != null) {
             held.setXRot(heldPitch);
             held.xRotO = heldPitch;
@@ -945,7 +962,15 @@ final class AutoTestRunner {
                 mc.options.setCameraType(net.minecraft.client.CameraType.values()[(int) step.number()]);
                 cameraDistance = step.yaw();
             }
-            case LOOK -> look(player, step.yaw(), step.pitch());
+            case LOOK -> {
+                turn = null;
+                look(player, step.yaw(), step.pitch());
+            }
+            case TURN -> {
+                turned = 0;
+                turn = new float[]{player.getYRot(), player.getXRot(),
+                        player.getYRot() + net.minecraft.util.Mth.wrapDegrees(step.yaw() - player.getYRot()), step.pitch(), step.number()};
+            }
             case PITCH -> heldPitch = step.text().equals("off") ? Float.NaN : step.pitch();
             case LOOKAT -> {
                 if (step.text().startsWith("under ")) {

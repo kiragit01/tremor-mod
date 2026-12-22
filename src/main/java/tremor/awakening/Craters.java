@@ -312,11 +312,14 @@ public final class Craters {
      * first each tick (with several, each moves on). What follows a crater once it is dug (its {@code done}) is timed
      * apart from it.
      */
+    /** For the mock of a node's burst ({@link NineMock}): the ground is torn far quicker than it caves in. */
+    static boolean hurry;
+
     public static void onServerTick(ServerTickEvent.Post event) {
         if (JOBS.isEmpty()) {
             return;
         }
-        long budget = (long) (TremorConfig.COMMON.awakening.craterBudgetMillis.get() * 1e6);
+        long budget = (long) (TremorConfig.COMMON.awakening.craterBudgetMillis.get() * (hurry ? 5 : 1) * 1e6);
         long deadline = System.nanoTime() + budget;
         long now = event.getServer().getTickCount();
         List<Job> jobs = List.copyOf(JOBS);
@@ -523,7 +526,7 @@ public final class Craters {
                 }
             }
             tick = now;
-            limit = TremorConfig.COMMON.awakening.craterBlocksPerTick.get();
+            limit = TremorConfig.COMMON.awakening.craterBlocksPerTick.get() * (hurry ? 6 : 1);
             stepDeadline = deadline - Math.min(showNanos, budget / 4);
             this.first = first;
             asked = 0;

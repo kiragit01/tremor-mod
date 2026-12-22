@@ -183,6 +183,13 @@ public final class TremorClient {
         tremor.client.render.RenderStats.stage(game, "angel", tremor.client.render.AngelRenderer::onRenderLevelStage);
         game.addListener(tremor.client.render.AngelRenderer::onClientTick);
         game.addListener(tremor.client.render.AngelRenderer::onRenderFog);
+        // A mock: an overfull node bursts in nine waves, and the big creature comes down out of the sky (/tremor ninth).
+        tremor.client.render.RenderStats.stage(game, "nine", tremor.client.render.NineRenderer::onRenderLevelStage);
+        game.addListener(tremor.client.render.NineRenderer::onClientTick);
+        game.addListener(tremor.client.render.NineRenderer::onRenderFrame);
+        game.addListener(tremor.client.render.NineRenderer::onCameraAngles);
+        game.addListener(tremor.client.render.NineRenderer::onRenderFog);
+        game.addListener(tremor.client.render.NineRenderer::onFogColour);
         // Under a shader pack, its stand-in in the pack's shadow pass, drawn there with the local player.
         game.addListener(tremor.client.render.DepthShadow::onRenderPlayer);
         // The quiet stretches' small events, after the creature (a lantern to falter is picked as it draws them).

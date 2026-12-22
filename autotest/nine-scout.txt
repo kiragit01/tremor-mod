@@ -1,0 +1,44 @@
+# Looks for a flat dry plain for the burst's mock: from above, then from the ground both ways.
+cmd tremor status off
+render 10
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback false
+cmd time set 3000
+cmd weather clear
+cmd gamemode spectator
+hud off
+cmd execute in minecraft:overworld run tp @s -1736.5 170 1736.5 -90 90
+wait 100
+waitchunks
+wait 20
+screenshot q0_top
+cmd execute positioned -1736.5 140 1736.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ -90 -3
+wait 10
+screenshot q0_e
+look 90 -3
+wait 6
+screenshot q0_w
+cmd execute in minecraft:overworld run tp @s -152.5 170 120.5 -90 90
+wait 100
+waitchunks
+wait 20
+screenshot q1_top
+cmd execute positioned -152.5 140 120.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ -90 -3
+wait 10
+screenshot q1_e
+look 90 -3
+wait 6
+screenshot q1_w
+cmd execute in minecraft:overworld run tp @s 440.5 170 616.5 -90 90
+wait 100
+waitchunks
+wait 20
+screenshot q2_top
+cmd execute positioned 440.5 140 616.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ -90 -3
+wait 10
+screenshot q2_e
+look 90 -3
+wait 6
+screenshot q2_w
+quit

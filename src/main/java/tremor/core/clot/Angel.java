@@ -66,6 +66,15 @@ public final class Angel {
     private final double[] roll = new double[3];
     private final int seed;
     private double now = Double.NaN;
+    /**
+     * Hung on a band ({@link Visit}): how far it is drawn out, 0 to 1, its heart going to the lower end; and whether it
+     * hangs at all: its wheels then lean no farther from the level than {@link #LEAN}, clear of the body as it slides
+     * through them and of the ground.
+     */
+    public double drawn;
+    public boolean hung;
+    private static final double DOWN = 0.4, UP = 0.25, END = 8.4;
+    private static final double[] LEAN = {0.32, 0.5, 0.58};
     public double cx, cy, cz;
     /** Where its heart is. */
     public double hx, hy, hz;
@@ -214,6 +223,25 @@ public final class Angel {
         }
     }
 
+    /** Drawn out: its heart goes from where it is to the lower end; and all heights over its middle grow. */
+    private void toEnd(double[] to) {
+        to[0] *= 1 - drawn;
+        to[1] += (-END - to[1]) * drawn;
+        to[2] *= 1 - drawn;
+    }
+
+    private double stretched(double up) {
+        return up * (1 + (up < 0 ? DOWN : UP) * drawn);
+    }
+
+    /** Turns a wheel whose axis leans farther than {@code most} from the upright back toward that. */
+    private static void level(double[] m, double most, double dt) {
+        double way = m[4] < 0 ? -1 : 1, ax = -way * m[7], az = way * m[1], lean = Math.atan2(Math.hypot(ax, az), way * m[4]);
+        if (lean > most) {
+            about(m, ax, 0, az, Math.min(lean - most, 1.6 * dt * (lean - most + 0.1)));
+        }
+    }
+
     /** Its {@code n}th resting place: anywhere in the clot but by its middle, and well away from the one before. */
     private double[] rest(int n) {
         double a = 2 * Math.PI * (0.382 * n + 0.3 * DepthLook.unit(n, seed, 1, 84)), h = 1.7 * (DepthLook.unit(n, seed, 2, 84) - 0.5);
@@ -279,11 +307,15 @@ public final class Angel {
     }
 
     public void advance(double t) {
+        if (t < 0) {
+            return;
+        }
         if (Double.isNaN(now) || t < now) {
             now = t;
             return;
         }
-        double dt = Math.min(0.25, t - now), from = t - dt;
+        // Over a hitch it loses time; not in flight, where its shell must be open at one moment.
+        double dt = Math.min(hung ? 3 : 0.25, t - now), from = t - dt;
         int n = Math.max(1, (int) Math.ceil(dt / 0.02));
         for (int k = 1; k <= n; k++) {
             step(from + dt * k / n, dt / n);
@@ -304,16 +336,21 @@ public final class Angel {
         lz += (toz - lz) * k;
         double[] to = new double[3];
         heart(t + 0.09, to); // the blocks are always a little behind: they make way for where it will be
+        toEnd(to);
         double wayX = cx + to[0], wayY = cy + to[1], wayZ = cz + to[2];
         heart(t, to);
+        toEnd(to);
         hx = cx + to[0];
-        hy = cy + to[1];
+        hy = cy + stretched(to[1]);
         hz = cz + to[2];
         // Every layer and wheel turns about an axis that wanders, by fits: near still, then a good part of a turn.
         for (int i = 0; i < axes.length; i++) {
             double w = (i < axes.length - 3 ? SPIN[i] : ROLL[i - axes.length + 3] * 0.8) * (0.35 + 1.3 * Clot.smooth(DepthLook.noise3(t * 0.31, i, 4, 82) * 1.6 - 0.3));
             about(axes[i], DepthLook.noise3(t * 0.09, i, 5, 82) - 0.5, 0.35 + 0.4 * DepthLook.noise3(t * 0.08, i, 6, 82),
                     DepthLook.noise3(t * 0.1, i, 7, 82) - 0.5, w * dt);
+            if (hung && i >= axes.length - 3) {
+                level(axes[i], LEAN[i - axes.length + 3], dt);
+            }
             if (i < 3) {
                 roll[i] += ROLL[i] * dt * (0.6 + 0.8 * DepthLook.noise3(t * 0.23, i, 8, 82));
             }
@@ -425,7 +462,7 @@ public final class Angel {
                 double ox = h[0] - wx, oy = h[1] - wy, oz = h[2] - wz, d = Math.max(0.05, Math.sqrt(ox * ox + oy * oy + oz * oz));
                 double out = (1.4 * Math.max(0, 1 - 0.045 * d) + 0.2 * swell(t, d)) / d;
                 h[0] += ox * out;
-                h[1] += oy * out;
+                h[1] = cy + stretched(h[1] + oy * out - cy);
                 h[2] += oz * out;
                 return;
             }
@@ -435,7 +472,7 @@ public final class Angel {
             r += 0.9 * swell(t, cx + nx * r, cy + ny * r, cz + nz * r) + 0.3 * Math.sin(5 * round + 1.7 * t) * Math.sin(3 * down - 1.3 * t) * Math.sin(down)
                     + 0.3 * loose;
             h[0] = cx + nx * r;
-            h[1] = cy + ny * r;
+            h[1] = cy + stretched(ny * r);
             h[2] = cz + nz * r;
             return;
         }

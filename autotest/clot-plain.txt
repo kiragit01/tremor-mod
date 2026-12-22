@@ -1,0 +1,41 @@
+# The mock of the Ninth Wave's clot on a natural plain, through the player's eyes (the owner, 2026-12-22: «Делай макет»):
+# frames c<n> every 2 ticks from the command on; the node bursts at tick 130. The rift stays in the test world: move
+# the place for another run.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=clot-plain.txt
+cmd tremor status off
+render 12
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback false
+cmd time set 3000
+cmd weather clear
+cmd difficulty peaceful
+cmd effect clear @s
+cmd clear @s
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s -64.5 140 -2404.5 0 0
+waitchunks
+wait 40
+cmd execute positioned -64.5 140 -2404.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ 0 0
+cmd kill @e[type=item]
+cmd gamemode survival
+cmd item replace entity @s weapon.mainhand with minecraft:bow
+cmd give @s minecraft:arrow 32
+wait 40
+waitchunks
+hud on
+look 0 -4
+wait 10
+cmd tremor clot
+every 2 c
+wait 300
+look 0 -13
+wait 75
+hold use 24
+wait 80
+look 3 -20
+wait 60
+cmd tremor clot stop
+wait 120
+every 0 c
+quit

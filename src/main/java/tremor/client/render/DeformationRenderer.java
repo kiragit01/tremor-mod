@@ -1290,6 +1290,9 @@ public final class DeformationRenderer {
                 total += drawn.get(i).cost();
             }
         }
+        if (ground instanceof tremor.core.clot.NineWaves) {
+            budget = Math.max(budget, 2 * CROWD_BUDGET);
+        }
         if (ground == null && crowd()) {
             budget = Math.max(budget, CROWD_BUDGET);
         }
@@ -1828,6 +1831,9 @@ public final class DeformationRenderer {
         }
         if (ground == null) {
             ground = tremor.client.lair.LairHeave.frame(gameTime); // a lair's heart cave flinching as its node is taken
+        }
+        if (ground == null) {
+            ground = NineRenderer.ground(gameTime); // a mock: an overfull node's nine waves
         }
         if (ground == null || !nearCamera(ground)) {
             zone.release();
