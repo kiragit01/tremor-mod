@@ -305,7 +305,7 @@ final class NestReach {
     /** The hand at the heart of {@code first}'s nest, its middle at {@code m}, as it stands now: once a frame. */
     static void frame(LairNests.Nest first, Vec3 m, double now, float pt) {
         Hand h = first.hand;
-        if (h.does == NestHand.NONE && h.arm <= 0 && h.out <= 0 || Math.abs(h.at - now) < 1e-3) {
+        if (h.does == NestHand.NONE && h.arm <= 0 && h.out <= 0 || first == mine && shown() || Math.abs(h.at - now) < 1e-3) {
             return; // or placed this frame already: by their own view, or by the body as it was drawn
         }
         ease(first, m, now);
@@ -524,9 +524,7 @@ final class NestReach {
             for (int i = 0; nests != null && i < nests.length; i++) {
                 LairNests.Nest nest = nests[i];
                 if (nest != null && nest.tulip != null && nest.hand.who == p.getId() && nest.hand.arm + nest.hand.does > 0) {
-                    if (nest != mine || !shown()) {
-                        frame(nest, middle(known, nest), now, pt);
-                    }
+                    frame(nest, middle(known, nest), now, pt);
                     return nest.hand;
                 }
             }
@@ -623,7 +621,7 @@ final class NestReach {
         double over = NestHold.smooth(h.up);
         GL11.glDepthRange(0, 1 - 0.1 * Math.max(over, 1 - NestHold.smooth((h.arm - 0.3) / 0.4)));
         buffers.endBatch();
-        double now = mc.level.getGameTime() + pt;
+        double now = (double) mc.level.getGameTime() + pt;
         if (h.does == NestHand.TORN) {
             GL11.glDepthRange(0, 1 - 0.1 * over);
             torn(buffers.getBuffer(RenderType.solid()), pose, mc.level, mine, m, cam, now);

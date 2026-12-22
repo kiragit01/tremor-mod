@@ -507,7 +507,7 @@ public final class LairNests {
         ClientLevel level = mc.level;
         Vec3 cam = event.getCamera().getPosition();
         long began = System.nanoTime();
-        double now = level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        double now = (double) level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false); // in doubles: see ClientTremor
         for (Direction d : Direction.values()) {
             shade[d.ordinal()] = level.getShade(d, true);
         }

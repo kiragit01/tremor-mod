@@ -157,7 +157,7 @@ final class NestBent {
             return;
         }
         float pt = event.getPartialTick();
-        NestReach.Hand h = NestReach.of(p, mc.level.getGameTime() + pt, pt);
+        NestReach.Hand h = NestReach.of(p, (double) mc.level.getGameTime() + pt, pt);
         if (h == null || h.arm <= 0 || h.stance == null) {
             return;
         }
