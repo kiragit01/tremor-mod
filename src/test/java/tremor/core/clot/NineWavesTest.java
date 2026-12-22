@@ -73,13 +73,16 @@ class NineWavesTest {
         assertEquals(9, last, 1e-6);
     }
 
-    /** The sky is lit all over before the land is, and dark again only when the creature has gone. */
+    /** The sky is lit all over before the land is; the light is drawn away after the creature, which is in it to the last. */
     @Test
-    void theLightComesAtOnceAndGoesLast() {
+    void theLightComesAtOnceAndGoesAfterTheCreature() {
         assertEquals(0, NineWaves.lit(NineWaves.FLASH - 0.13), 1e-9);
         assertTrue(NineWaves.lit(NineWaves.FLASH) > 115);
         assertEquals(1, NineWaves.bright(NineWaves.FLASH + 0.1), 1e-9);
-        assertTrue(NineWaves.lit(NineWaves.FLASH + Visit.GONE) > 180);
+        for (double s = Visit.DROPS; s < Visit.GONE; s += 0.02) {
+            double wide = Math.toDegrees(Math.asin(Math.min(1, 12 / Visit.rings(s))));
+            assertTrue(NineWaves.lit(NineWaves.FLASH + s) > wide + 25, "out of the light at " + s);
+        }
         assertEquals(0, NineWaves.lit(NineWaves.FAILS + NineWaves.LIGHT_GOES), 1e-9);
     }
 }
