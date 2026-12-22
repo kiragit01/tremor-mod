@@ -3,8 +3,6 @@ package tremor.lair;
 import java.util.Locale;
 import java.util.UUID;
 
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,7 +12,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.item.ItemStack;
 import tremor.Tremor;
 import tremor.awakening.Root;
-import tremor.block.TremorBlocks;
 import tremor.core.lair.MainNest;
 import tremor.core.lair.NestDrag;
 import tremor.core.lair.NestHand;
@@ -247,8 +244,6 @@ final class NestHands {
         ServerPlayer held = player(level, h);
         sound(level, lair, first, TremorSounds.GRIP_TEAR.get(), through ? 1.0F : 0.6F,
                 through ? 0.8F : 1.1F + 0.2F * level.random.nextFloat());
-        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, TremorBlocks.LAIR_VEIN.get().defaultBlockState()),
-                lair.x + first.at[0] + 0.5, lair.y + first.at[1] + 0.8, lair.z + first.at[2] + 0.5, through ? 12 : 6, 0.2, 0.12, 0.2, 0.06);
         Tremor.LOGGER.info("Lair #{}: {} strikes the petals of cave {}'s main nest holding {}'s hand with {} ({} damage): {} of {}{}",
                 lair.id, player.getGameProfile().getName(), first.cave + 1, held == null ? "nobody" : held.getGameProfile().getName(),
                 hand.isEmpty() ? "a bare hand" : hand.getItem(), String.format(Locale.ROOT, "%.1f", damage), h.pried, NestDrag.THROUGH,

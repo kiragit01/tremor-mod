@@ -1255,7 +1255,8 @@ public final class NestHold {
                     double t = along(eye, look, mx, my + nest.tulip.heartUp(), mz, cup ? HEART_BALL_OPEN : HEART_BALL);
                     if (t >= 0 && t <= (cup ? reach : near) && (heart == null || t < heart.distance) && (cup
                             || nest.tulip.clear(eye.x, eye.y, eye.z, eye.x + look.x * t, eye.y + look.y * t, eye.z + look.z * t))) {
-                        heart = new Aim(known, nest, NestDrag.HEART, t, 0);
+                        // Its petals shut on someone's hand, a stroke there is one at them: they are struck open.
+                        heart = new Aim(known, nest, nest.hand.does == tremor.core.lair.NestHand.CAUGHT ? NestDrag.PETAL : NestDrag.HEART, t, 0);
                     }
                     // A blow on its shut cup's petals: heard right at it.
                     double on = cup ? 2 : nest.tulip.hit(eye.x, eye.y, eye.z, eye.x + look.x * near, eye.y + look.y * near,
@@ -1366,7 +1367,11 @@ public final class NestHold {
         event.setCanceled(true);
         int tick = mc.player.tickCount;
         boolean fresh = !attackDown && strokeTick != tick;
-        event.setSwingHand(fresh);
+        boolean off = fresh && NestReach.offStrikes(mc.player);
+        event.setSwingHand(fresh && !off);
+        if (off) {
+            mc.player.swing(InteractionHand.OFF_HAND);
+        }
         if (fresh && mc.getConnection() != null) {
             strokeTick = tick;
             mc.getConnection().send(new tremor.network.TremorNestStrikePayload(id(aim.known), aim.nest.cave, aim.nest.which, aim.tentacle,

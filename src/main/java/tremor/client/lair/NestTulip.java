@@ -411,7 +411,7 @@ final class NestTulip {
             double grow = (1 + 0.03 * clench) * (1 - 0.22 * dead);
             // Against an arm in its cup, or the heart drawn out of it, each only as far as it goes without cutting into it.
             PetalFold.chain(p, phi, curl, grow, 0.12 * dead, 0,
-                    st.fold(i, solids.length == 0 ? 1 : PetalFold.closed(p, phi, curl, grow, 0, solids), now), at);
+                    st.fold(i, solids.length == 0 ? 1 : Math.max(0, PetalFold.closed(p, phi, curl, grow, 0, solids) - NestReach.loose(hand, now)), now), at);
             double lit = glow ? GLOW * mouth * beating : 0;
             double[] s = p.sizes();
             for (int k = 0; k < s.length; k++) {

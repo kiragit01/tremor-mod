@@ -24,15 +24,14 @@ probe nestgrab-aim-heart
 wait 110
 every 2 c
 wait 20
-press use
-wait 50
+hold use 20
+wait 14
 hold attack 1
 wait 13
 hold attack 1
 wait 13
 hold attack 1
 wait 40
-release
 wait 10
 every 0 -
 cmd tremor status on

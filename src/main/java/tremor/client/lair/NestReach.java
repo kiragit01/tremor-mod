@@ -26,6 +26,8 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -84,9 +86,13 @@ final class NestReach {
         double pullAt, pulled;
         /**
          * Eased, 0..1 each: the arm down in the cup, the heart out of its bed, the hand closed on it, brought up before the
-         * eyes, the petals shut on the arm, the eye leant in.
+         * eyes, the petals shut on the arm, the eye leant in, the free arm raised to strike them.
          */
-        double arm, out, grip, up, fist, lean;
+        double arm, out, grip, up, fist, lean, free;
+        /** Caught: how far the petals are struck through ({@link NestDrag#THROUGH}), when this client last saw them struck, as told. */
+        int pried;
+        double priedAt = Double.NEGATIVE_INFINITY;
+        long priedTold = Long.MIN_VALUE;
         /** How far out the heart was as the hand last had it; how far its beat has run ahead (ticks); when last eased. */
         double had, hurried, at = Double.NaN;
         /** Half the heart's lit lump as last drawn (blocks). */
@@ -128,6 +134,8 @@ final class NestReach {
     /** The field of view the world is drawn with (degrees), how much wider the arm is drawn at rest for it ({@link #rest}). */
     private static double fov = 70;
     private static float wide = 1;
+    /** Something taken in the main hand while its arm was in the cup: that arm goes out of the view, the thing comes in with it (0..1, eased). */
+    private static double dip;
     /** Where the camera was put leaning this frame. */
     private static Vec3 leant;
 
@@ -199,7 +207,7 @@ final class NestReach {
             }
         }
         spent |= useDown;
-        if (h.arm <= 0 && h.does != NestHand.PULLS && h.does != NestHand.CAUGHT && (h.does != NestHand.TORN || now - h.since > NestHand.CRUMBLES)) {
+        if (h.arm <= 0 && dip <= 0 && h.does != NestHand.PULLS && h.does != NestHand.CAUGHT && (h.does != NestHand.TORN || now - h.since > NestHand.CRUMBLES)) {
             mine = null; // the arm is at rest again: the game draws it on
         }
     }
@@ -216,6 +224,11 @@ final class NestReach {
      */
     static void told(WorldLairClient.Known known, LairNests.Nest first, TremorNestHeartPayload p, double now) {
         Hand h = first.hand;
+        h.pried = p.pried();
+        if (p.priedAt() != h.priedTold) {
+            h.priedTold = p.priedAt();
+            h.priedAt = p.priedAt() == Long.MIN_VALUE ? Double.NEGATIVE_INFINITY : now;
+        }
         if (p.hand() == h.toldWho && p.handDoes() == h.told && p.handSince() == h.toldSince) {
             return; // told for another reason
         }
@@ -237,6 +250,7 @@ final class NestReach {
         mine = null;
         mineIn = null;
         spent = false;
+        dip = 0;
     }
 
     private static double across(WorldLairClient.Known known, LairNests.Nest nest, LocalPlayer player) {
@@ -275,6 +289,7 @@ final class NestReach {
         if (h.at == now && camera.getPosition().equals(leant)) {
             return; // asked twice in a frame
         }
+        dip = toward(dip, h.arm > 0 && !mc.player.getMainHandItem().isEmpty() ? 1 : 0, Mth.clamp(now - h.at, 0, 5) / 4);
         ease(mine, m, now);
         Vec3 way = m.add(0, tremor.core.lair.TulipShape.HEART_UP, 0).subtract(camera.getPosition());
         double in = Math.max(0, way.length() - LEANS) * NestHold.smooth(h.lean);
@@ -311,15 +326,16 @@ final class NestReach {
             h.pulled = NestHand.TEARS + t;
         }
         h.arm = toward(h.arm, has || caught || torn && t < NestHand.CRUMBLES + 4 ? 1 : 0, dt / (has || caught ? NestHand.REACH : BACK));
-        h.grip = toward(h.grip, has && (torn || h.arm > 0.8) ? 1 : 0, dt / (has ? 2.5 : 4));
+        h.grip = toward(h.grip, has && (torn || h.arm > 0.8) || caught ? 1 : 0, dt / (has ? 2.5 : 4));
         h.up = torn ? toward(h.up, 1, dt / UP) : h.arm <= 0 ? 0 : h.up;
         h.fist = toward(h.fist, caught ? 1 : 0, dt / (caught ? 2.5 : 8));
+        h.free = toward(h.free, caught ? 1 : 0, dt / 5);
         h.lean = toward(h.lean, pulls || caught ? 1 : 0, dt / (pulls || caught ? LEANS_IN : LEANS_BACK));
         h.out += ((torn ? 1 : pulls ? NestHand.drawn(h.pulled) : 0) - h.out) * (1 - Math.exp(-dt / (has ? 0.5 : SINKS)));
         if (!has && h.out < 1e-3) {
             h.out = 0;
         }
-        if (has) {
+        if (has || caught) { // caught with it, the hand is drawn in after the heart sinking back, up to the forearm
             h.had = h.out;
         }
         h.hurried += dt * 1.5 * h.grip; // it beats faster in the hand
@@ -354,13 +370,13 @@ final class NestReach {
     private static void place(LairNests.Nest first, Vector3f eye, Quaternionf view, AbstractClientPlayer p, float pt) {
         Hand h = first.hand;
         float f = p.getMainArm() == HumanoidArm.RIGHT ? 1 : -1, c = across(p, f);
-        Matrix4f rest = rest(p, f, pt);
+        float a = (float) NestHold.smooth(h.arm), u = (float) NestHold.smooth(h.up);
+        Matrix4f rest = rest(p, f, pt, p.getAttackAnim(pt) * (1 - a)); // caught, it is the other arm that strikes
         Vector3f from = rest.transformPosition(c, 10 / 16F, 0, new Vector3f());
         Vector3f way = from.sub(rest.transformPosition(c, -2 / 16F, 0, new Vector3f()), new Vector3f()).normalize();
         Quaternionf turn = rest.getNormalizedRotation(new Quaternionf()).premul(view);
         view.transform(way);
         view.transform(from).add(eye);
-        float a = (float) NestHold.smooth(h.arm), u = (float) NestHold.smooth(h.up);
         Vector3f shoulder = view.transform(new Vector3f(f * Mth.lerp(u, 0.55F, 0.45F), Mth.lerp(u, -0.50F, -0.75F),
                 Mth.lerp(u, 0.05F, -0.15F))).add(eye);
         Lump l = first.tulip.core.get(0);
@@ -410,13 +426,22 @@ final class NestReach {
      * included), from the camera's own frame to the arm's: ours starts there and ends there, so the two never jump apart.
      * The game draws it at a field of view of 70 whatever the world's: at rest ours is drawn that much wider ({@link #wide}).
      */
-    private static Matrix4f rest(AbstractClientPlayer p, float f, float pt) {
-        float swing = p.getAttackAnim(pt), r = Mth.sqrt(swing), s = Mth.sin(r * Mth.PI);
+    private static Matrix4f rest(AbstractClientPlayer p, float f, float pt, float swing) {
         PoseStack pose = new PoseStack();
         if (p instanceof LocalPlayer me) {
             pose.mulPose(Axis.XP.rotationDegrees((me.getViewXRot(pt) - Mth.lerp(pt, me.xBobO, me.xBob)) * 0.1F));
             pose.mulPose(Axis.YP.rotationDegrees((me.getViewYRot(pt) - Mth.lerp(pt, me.yBobO, me.yBob)) * 0.1F));
+            pose.translate(0, -0.75 * dip, 0);
         }
+        bare(pose, f, swing);
+        pose.translate(-f * 5 / 16, 2 / 16F, 0); // the arm on its body, hanging a little out from it
+        pose.mulPose(Axis.ZP.rotation(f * 0.1F));
+        return pose.last().pose();
+    }
+
+    /** The game's own placing of a bare arm in the view, on the right ({@code f} 1) or the left (-1), {@code swing} of its swing gone. */
+    private static void bare(PoseStack pose, float f, float swing) {
+        float r = Mth.sqrt(swing), s = Mth.sin(r * Mth.PI);
         pose.translate(f * (0.64F - 0.3F * s), 0.4F * Mth.sin(r * Mth.TWO_PI) - 0.6F, -0.4F * Mth.sin(swing * Mth.PI) - 0.72F);
         pose.mulPose(Axis.YP.rotationDegrees(f * 45));
         pose.mulPose(Axis.YP.rotationDegrees(f * s * 70));
@@ -426,9 +451,6 @@ final class NestReach {
         pose.mulPose(Axis.XP.rotationDegrees(200));
         pose.mulPose(Axis.YP.rotationDegrees(f * -135));
         pose.translate(f * 5.6F, 0, 0);
-        pose.translate(-f * 5 / 16, 2 / 16F, 0); // the arm on its body, hanging a little out from it
-        pose.mulPose(Axis.ZP.rotation(f * 0.1F));
-        return pose.last().pose();
     }
 
     /**
@@ -448,6 +470,15 @@ final class NestReach {
         return java.util.Arrays.copyOf(all, n);
     }
 
+    /**
+     * How far the petals holding an arm ease off it (a share of their way closed, {@link PetalFold#closed}): a little
+     * between its squeezes, more the farther they are struck through, started back by each stroke.
+     */
+    static double loose(Hand h, double now) {
+        return h.fist <= 0 ? 0 : NestHold.smooth(h.fist) * (0.1 * (1 - (h.does == NestHand.CAUGHT ? NestHand.squeeze(now - h.since) : 0))
+                + 0.1 * h.pried / NestDrag.THROUGH + 0.3 * Math.exp(-Math.max(0, now - h.priedAt) / 3));
+    }
+
     private static double[] box(Vector3f mid, double across, double along, Quaternionf turn) {
         double[][] ways = new double[3][];
         for (int i = 0; i < 3; i++) {
@@ -459,11 +490,64 @@ final class NestReach {
 
     // ---- drawing ----
 
-    /** The game's own arm is not drawn while ours goes from its place and back to it. */
+    /** Whether {@code p}, a hand caught, strikes with the off hand: it holds something, the main hand nothing. */
+    static boolean offStrikes(LocalPlayer p) {
+        return mine != null && mine.hand.does == NestHand.CAUGHT && p.getMainHandItem().isEmpty() && !p.getOffhandItem().isEmpty();
+    }
+
+    /**
+     * The game's own arm is not drawn while ours goes from its place and back to it; caught, the other arm comes up to
+     * strike with what the main hand holds (what the off hand holds goes down for it).
+     */
     static void onRenderHand(RenderHandEvent event) {
-        if (event.getHand() == InteractionHand.MAIN_HAND && shown()) {
-            event.setCanceled(true);
+        LocalPlayer p = Minecraft.getInstance().player;
+        if (mine == null || p == null) {
+            return;
         }
+        boolean main = event.getHand() == InteractionHand.MAIN_HAND;
+        if (!shown()) {
+            if (main && dip > 0) {
+                event.getPoseStack().translate(0, -0.75 * dip, 0);
+            }
+            return;
+        }
+        double free = p.getMainHandItem().isEmpty() && !p.getOffhandItem().isEmpty() ? 0 : NestHold.smooth(mine.hand.free);
+        if (main) {
+            event.setCanceled(true);
+            if (free > 0) {
+                free(event, p, free);
+            }
+        } else {
+            event.getPoseStack().translate(0, -0.75 * free, 0);
+        }
+    }
+
+    /** The free arm, {@code up} of the way in the view: what the game draws for the main hand, on its other side. */
+    private static void free(RenderHandEvent event, LocalPlayer p, double up) {
+        ItemStack held = p.getMainHandItem();
+        float f = p.getMainArm() == HumanoidArm.RIGHT ? -1 : 1, swing = event.getSwingProgress(), r = Mth.sqrt(swing), s = Mth.sin(r * Mth.PI);
+        PoseStack pose = event.getPoseStack();
+        Minecraft mc = Minecraft.getInstance();
+        pose.pushPose();
+        pose.translate(0, -0.75 * (1 - up) - 0.6 * event.getEquipProgress(), 0);
+        if (held.isEmpty()) {
+            bare(pose, f, swing);
+            PlayerRenderer renderer = (PlayerRenderer) mc.getEntityRenderDispatcher().getRenderer(p);
+            if (f > 0) {
+                renderer.renderRightHand(pose, event.getMultiBufferSource(), event.getPackedLight(), p);
+            } else {
+                renderer.renderLeftHand(pose, event.getMultiBufferSource(), event.getPackedLight(), p);
+            }
+        } else { // as its renderArmWithItem has a thing held
+            pose.translate(f * (0.56F - 0.4F * s), 0.2F * Mth.sin(r * Mth.TWO_PI) - 0.52F, -0.2F * Mth.sin(swing * Mth.PI) - 0.72F);
+            pose.mulPose(Axis.YP.rotationDegrees(f * (45 - 20 * Mth.sin(swing * swing * Mth.PI))));
+            pose.mulPose(Axis.ZP.rotationDegrees(f * s * -20));
+            pose.mulPose(Axis.XP.rotationDegrees(s * -80));
+            pose.mulPose(Axis.YP.rotationDegrees(f * -45));
+            mc.gameRenderer.itemInHandRenderer.renderItem(p, held, f > 0 ? ItemDisplayContext.FIRST_PERSON_RIGHT_HAND
+                    : ItemDisplayContext.FIRST_PERSON_LEFT_HAND, f < 0, pose, event.getMultiBufferSource(), event.getPackedLight());
+        }
+        pose.popPose();
     }
 
     /**
