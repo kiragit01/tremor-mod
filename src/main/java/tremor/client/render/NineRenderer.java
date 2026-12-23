@@ -436,20 +436,31 @@ public final class NineRenderer {
      * not even circles.
      */
     private static void cells(org.joml.Matrix4f view, double lit, com.mojang.blaze3d.vertex.BufferBuilder out) {
-        int n = 36;
-        double grain = 0.5 * Math.min(1, lit / 20);
-        for (int face = 0; face < 6; face++) {
-            for (int i = 0; i < n * n; i++) {
-                double angle = Math.toDegrees(Math.acos(cell(face, i % n + 0.5, i / n + 0.5, n)[1]));
-                int alpha = (int) (255 * smooth((lit - angle) / NineWaves.EDGE + grain * (tremor.core.depth.DepthLook.unit(i, face, 0, 3) - 0.5)));
-                double[] tone = tone(ABOVE, angle);
-                for (int c = 0; c < 4 && alpha > 0; c++) {
-                    double[] at = cell(face, i % n + (c == 1 || c == 2 ? 1 : 0), i / n + c / 2, n);
-                    out.addVertex(view, (float) (SKY * at[0]), (float) (SKY * at[1]), (float) (SKY * at[2])).setColor((int) tone[0], (int) tone[1], (int) tone[2], alpha);
+        int n = 56;
+        if (lightCells == null) { // {how far from the light's middle (degrees), sooner or later, its four corners}
+            lightCells = new float[6 * n * n][14];
+            for (int k = 0; k < lightCells.length; k++) {
+                int face = k / (n * n), i = k % n, j = k / n % n;
+                lightCells[k][0] = (float) Math.toDegrees(Math.acos(cell(face, i + 0.5, j + 0.5, n)[1]));
+                lightCells[k][1] = (float) (0.5 * (tremor.core.depth.DepthLook.unit(i, j, face, 3) - 0.5));
+                for (int c = 0; c < 4; c++) {
+                    double[] at = cell(face, i + (c == 1 || c == 2 ? 1 : 0), j + c / 2, n);
+                    for (int d = 0; d < 3; d++) {
+                        lightCells[k][2 + 3 * c + d] = (float) (SKY * at[d]);
+                    }
                 }
             }
         }
+        for (float[] m : lightCells) {
+            int alpha = (int) (255 * smooth((lit - m[0]) / NineWaves.EDGE + m[1] * Math.min(1, lit / 20)));
+            double[] tone = alpha > 0 ? tone(ABOVE, m[0]) : null;
+            for (int c = 2; c < 14 && alpha > 0; c += 3) {
+                out.addVertex(view, m[c], m[c + 1], m[c + 2]).setColor((int) tone[0], (int) tone[1], (int) tone[2], alpha);
+            }
+        }
     }
+
+    private static float[][] lightCells;
 
     /** The way to a place on one of a cube's sides laid out in n×n cells of one width to the eye. */
     private static double[] cell(int face, double i, double j, int n) {
