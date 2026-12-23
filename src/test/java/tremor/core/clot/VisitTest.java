@@ -12,8 +12,8 @@ class VisitTest {
         assertTrue(Visit.rings(Visit.DROPS) > 400 && Visit.rings(Visit.GONE) > 400);
         assertTrue(Visit.size(Visit.DROPS) == 0 && Visit.size(Visit.LOW) == 1 && Visit.size(Visit.GONE) == 0);
         assertEquals(Visit.NEAR, Visit.rings(Visit.LOW), 1e-9);
-        double step = 0.01, was = Visit.rings(0.01) - Visit.rings(0);
-        for (double s = 0.01; s < Visit.GONE; s += step) {
+        double step = 0.01, was = Visit.rings(Visit.DROPS + step) - Visit.rings(Visit.DROPS);
+        for (double s = Visit.DROPS; s < Visit.GONE; s += step) {
             double v = Visit.rings(s + step) - Visit.rings(s);
             assertTrue(Math.abs(v - was) < 0.12, "a jerk at " + s);
             assertTrue(Visit.body(s) > 80 && Visit.body(s) > 3 * Visit.rings(s), "its body at " + Visit.body(s));
