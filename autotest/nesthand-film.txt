@@ -1,0 +1,43 @@
+# The films of a bare hand at a nest's heart from the player's own eyes, HUD on, no test's text in the picture
+# (nesthand-scene.txt first): torn out (t*), let go early (l*), a frame every other tick (10 a second).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nesthand-film.txt -Ptremor_autotest_timeout=300
+cmd tremor status on
+waitchunks
+cmd gamerule sendCommandFeedback false
+view first
+cmd gamemode creative
+cmd tremor worldlair nest 1 back 0
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+waitchunks
+cmd tremor worldlair nest 1 anger 0
+cmd gamemode survival
+wait 200
+hold forward+sneak 10
+wait 10
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 86
+every 2 t
+wait 20
+hold use 30
+wait 74
+every 0 -
+wait 10
+cmd tremor status on
+cmd tremor worldlair nest 1 back 0
+cmd tremor worldlair nest 1 anger 0
+wait 20
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 86
+every 2 l
+wait 20
+hold use 16
+wait 40
+every 0 -
+release
+cmd tremor status on
+quit

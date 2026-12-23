@@ -73,6 +73,8 @@ public final class LairNests {
         Strand strand;
         /** Its nest's tulip as this client has it (its first strand's alone). */
         NestTulip.State tulip;
+        /** The bare hand at its nest's heart as this client has it (its first strand's alone). */
+        final NestReach.Hand hand = new NestReach.Hand();
         /** Its nest's heart as last told (its first strand's alone): its life of its whole at {@code heartAt}, healing so much a tick from then; when it was last struck. */
         double heart = Double.NaN, heartHeals;
         long heartAt, heartStruck = Long.MIN_VALUE;
@@ -445,6 +447,7 @@ public final class LairNests {
         System.arraycopy(p.snakeDodge(), 0, first.snakeDodge, 0, first.snakeDodge.length);
         System.arraycopy(p.snakeReel(), 0, first.snakeReel, 0, first.snakeReel.length);
         System.arraycopy(p.snakeCut(), 0, first.snakeCut, 0, first.snakeCut.length);
+        NestReach.told(known, first, p, now);
     }
 
     /** The tulip keeps the player off as far as its petals reach ({@link NestTulip.State#reach}) and this high (as {@link GripTouch}). */
@@ -504,7 +507,7 @@ public final class LairNests {
         ClientLevel level = mc.level;
         Vec3 cam = event.getCamera().getPosition();
         long began = System.nanoTime();
-        double now = level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        double now = (double) level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false); // in doubles: see ClientTremor
         for (Direction d : Direction.values()) {
             shade[d.ordinal()] = level.getShade(d, true);
         }
@@ -535,6 +538,7 @@ public final class LairNests {
                 }
                 if (nest.which == 0) {
                     NestTulip.ease(all, nest, now, mx, my, mz);
+                    NestReach.frame(nest, new Vec3(mx, my, mz), now, event.getPartialTick().getGameTimeDeltaPartialTick(false));
                 }
                 if (nest.which == 0 && event.getFrustum().isVisible(new AABB(mx - 4, my - 1, mz - 4, mx + 4, my + 3, mz + 4))) {
                     int light = LevelRenderer.getLightColor(level, pos);
@@ -548,6 +552,9 @@ public final class LairNests {
                 relay(known, all, nest, (long) now);
                 quads += strand(out, level, known, nest, cam, fleshTex, pos, now);
                 quads += NestHold.draw(out, pose, level, known, nest, cam, now);
+                if (nest.which == 0) {
+                    quads += NestReach.draw(out, pose, level, known, nest, cam, now);
+                }
                 if (nest.which == 0 && far <= FAR) {
                     quads += NestSnakes.draw(out, pose, level, known, nest, cam, now);
                 }

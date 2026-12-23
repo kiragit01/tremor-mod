@@ -1,0 +1,87 @@
+# A bare hand at a nest's heart as others see it (nesthand-scene.txt first): the player's own body from a camera standing
+# at their side: torn out (o*), let go early (e*), caught and struck free (f*), caught and taken by the legs (n*).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nesthand-side.txt -Ptremor_autotest_timeout=400
+cmd tremor status on
+waitchunks
+cmd gamerule sendCommandFeedback false
+view first
+cmd gamemode creative
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tremor worldlair nest 1 back 0
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+waitchunks
+cmd tremor worldlair nest 1 anger 0
+cmd gamemode survival
+wait 200
+cmd effect give @s minecraft:instant_health 1 5 true
+hold forward+sneak 10
+wait 10
+probe nestgrab-aim-heart
+probe nestgrab-cam-at-559.5,74.2,566.8,558.95,73.75,564.5
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 86
+every 2 o
+wait 20
+hold use 30
+wait 74
+every 0 -
+wait 10
+cmd tremor status on
+cmd tremor worldlair nest 1 back 0
+cmd tremor worldlair nest 1 anger 0
+wait 20
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 86
+every 2 e
+wait 20
+hold use 16
+wait 40
+every 0 -
+cmd tremor status on
+cmd tremor worldlair nest 1 anger 0
+cmd effect give @s minecraft:instant_health 1 5 true
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 110
+every 2 f
+wait 20
+hold use 20
+wait 14
+hold attack 1
+wait 13
+hold attack 1
+wait 13
+hold attack 1
+wait 50
+every 0 -
+cmd tremor status on
+cmd tremor worldlair nest 1 anger 0
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+wait 20
+hold forward+sneak 10
+wait 10
+probe nestgrab-cam-at-560.4,75.0,569.0,559.8,74.1,564.5
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 110
+every 2 n
+wait 20
+press use
+wait 150
+every 0 -
+release
+probe nestgrab-cam-off
+cmd tremor status on
+cmd tremor worldlair nest 1 anger 0
+quit

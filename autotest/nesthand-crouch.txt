@@ -1,0 +1,146 @@
+# A bare hand at a nest's heart in the ways a player comes to it but the other scripts do not (nesthand-scene.txt first): still
+# crouching, from its own eyes, torn out (c*) and caught with a torch in the off hand (h*); the same from a still camera
+# beside it, wings on its back (d*, j*); the look turned aside while pulling (s*). From that low the near petal hides the
+# middle of the heart: one aims at what shows of it, a little higher.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nesthand-crouch.txt -Ptremor_autotest_timeout=400
+cmd tremor status on
+waitchunks
+cmd gamerule sendCommandFeedback false
+view first
+cmd gamemode creative
+cmd clear @s
+cmd effect clear @s
+cmd execute positioned 558 73 564 run fill ~-3 ~ ~-3 ~3 ~2 ~3 minecraft:air replace minecraft:torch
+cmd execute positioned 558 73 564 run fill ~-3 ~ ~-3 ~3 ~2 ~3 minecraft:air replace minecraft:wall_torch
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tremor worldlair nest 1 back 0
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+waitchunks
+cmd tremor worldlair nest 1 anger 0
+cmd gamemode survival
+wait 200
+hold forward+sneak 10
+wait 10
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tremor worldlair nest 1 anger 0
+press sneak
+wait 5
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+probe nestgrab-aim-heart
+wait 10
+probe nestgrab-look-0,-5.5
+wait 94
+every 2 c
+hold sneak+use 30
+press sneak
+wait 50
+every 0 -
+release
+cmd tremor worldlair nest 1 back 0
+wait 20
+cmd item replace entity @s weapon.offhand with minecraft:torch
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tremor worldlair nest 1 anger 0
+press sneak
+wait 5
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+probe nestgrab-aim-heart
+wait 10
+probe nestgrab-look-0,-5.5
+wait 118
+every 2 h
+hold sneak+use 20
+press sneak
+wait 14
+hold sneak+attack 1
+press sneak
+wait 13
+hold sneak+attack 1
+press sneak
+wait 13
+hold sneak+attack 1
+press sneak
+wait 30
+every 0 -
+release
+wait 20
+cmd clear @s
+cmd item replace entity @s armor.chest with minecraft:elytra
+view back
+probe nestgrab-cam-at-559.5,74.2,566.8,558.95,73.75,564.5
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tremor worldlair nest 1 anger 0
+press sneak
+wait 5
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+probe nestgrab-aim-heart
+wait 10
+probe nestgrab-look-0,-5.5
+wait 94
+every 2 d
+hold sneak+use 30
+press sneak
+wait 50
+every 0 -
+release
+cmd tremor worldlair nest 1 back 0
+wait 20
+cmd item replace entity @s weapon.offhand with minecraft:torch
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tremor worldlair nest 1 anger 0
+press sneak
+wait 5
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+probe nestgrab-aim-heart
+wait 10
+probe nestgrab-look-0,-5.5
+wait 118
+every 2 j
+hold sneak+use 20
+press sneak
+wait 14
+hold sneak+attack 1
+press sneak
+wait 13
+hold sneak+attack 1
+press sneak
+wait 13
+hold sneak+attack 1
+press sneak
+wait 30
+every 0 -
+release
+wait 20
+cmd clear @s
+probe nestgrab-cam-off
+view first
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tremor worldlair nest 1 anger 0
+press sneak
+wait 5
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+probe nestgrab-aim-heart
+wait 10
+probe nestgrab-look-0,-5.5
+wait 94
+every 2 s
+press sneak+use
+wait 8
+probe nestgrab-look-28,-14
+wait 12
+release
+wait 34
+every 0 -
+cmd tremor worldlair nest 1 back 0
+cmd tremor worldlair nest 1 anger 0
+quit
