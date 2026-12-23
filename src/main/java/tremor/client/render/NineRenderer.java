@@ -430,6 +430,33 @@ public final class NineRenderer {
         event.setBlue((float) (event.getBlue() + (to[2] / 255 - event.getBlue()) * b));
     }
 
+    /**
+     * The same light for shader packs, which give a triangle one colour or do not draw it at all: small square cells that
+     * stay where they are in the sky, each lit a little sooner or later than its neighbours, so that the edge is ragged and
+     * not even circles.
+     */
+    private static void cells(org.joml.Matrix4f view, double lit, com.mojang.blaze3d.vertex.BufferBuilder out) {
+        int n = 36;
+        double grain = 0.5 * Math.min(1, lit / 20);
+        for (int face = 0; face < 6; face++) {
+            for (int i = 0; i < n * n; i++) {
+                double angle = Math.toDegrees(Math.acos(cell(face, i % n + 0.5, i / n + 0.5, n)[1]));
+                int alpha = (int) (255 * smooth((lit - angle) / NineWaves.EDGE + grain * (tremor.core.depth.DepthLook.unit(i, face, 0, 3) - 0.5)));
+                double[] tone = tone(ABOVE, angle);
+                for (int c = 0; c < 4 && alpha > 0; c++) {
+                    double[] at = cell(face, i % n + (c == 1 || c == 2 ? 1 : 0), i / n + c / 2, n);
+                    out.addVertex(view, (float) (SKY * at[0]), (float) (SKY * at[1]), (float) (SKY * at[2])).setColor((int) tone[0], (int) tone[1], (int) tone[2], alpha);
+                }
+            }
+        }
+    }
+
+    /** The way to a place on one of a cube's sides laid out in n×n cells of one width to the eye. */
+    private static double[] cell(int face, double i, double j, int n) {
+        double a = Math.tan((2 * i / n - 1) * Math.PI / 4), b = Math.tan((2 * j / n - 1) * Math.PI / 4), s = face % 2 == 0 ? 1 : -1, l = 1 / Math.sqrt(1 + a * a + b * b);
+        return face < 2 ? new double[]{a * l, s * l, b * l} : face < 4 ? new double[]{s * l, a * l, b * l} : new double[]{a * l, b * l, s * l};
+    }
+
     /** The sky's colour (0..255) so many degrees from where the light comes. */
     private static double[] tone(double[][] tones, double angle) {
         int i = 0;
@@ -447,7 +474,6 @@ public final class NineRenderer {
     /** The light that fills the sky, from its middle down: before the game's own sky, behind all else. */
     private static void dome(org.joml.Matrix4f view, double after) {
         double lit = lit(after);
-        boolean pack = ShaderPack.active();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableCull();
@@ -456,19 +482,21 @@ public final class NineRenderer {
         RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionColorShader);
         com.mojang.blaze3d.vertex.BufferBuilder out = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(
                 com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR);
-        // Fine rings at its edge, each of one alpha all over: shader packs give a triangle one colour, or draw it or not.
-        int fine = 30, rings = 2 * fine, round = 48;
-        double edge = Math.max(0, lit - NineWaves.EDGE), end = Math.min(180, lit);
-        for (int i = 0; i < rings; i++) {
-            double[] at = {i < fine ? edge * i / fine : edge + (end - edge) * (i - fine) / fine, i < fine ? edge * (i + 1) / fine : edge + (end - edge) * (i + 1 - fine) / fine};
-            double[][] tone = {tone(ABOVE, at[0]), tone(ABOVE, at[1])};
-            int[] alpha = {(int) (255 * smooth((lit - at[pack ? 1 : 0]) / NineWaves.EDGE)), (int) (255 * smooth((lit - at[1]) / NineWaves.EDGE))};
-            for (int j = 0; j < round && at[1] > at[0]; j++) {
-                for (int c = 0; c < 4; c++) {
-                    int in = c == 0 || c == 3 ? 0 : 1;
-                    double down = Math.toRadians(at[in]), a = 2 * Math.PI * (j + (c > 1 ? 1 : 0)) / round;
-                    out.addVertex(view, (float) (SKY * Math.sin(down) * Math.cos(a)), (float) (SKY * Math.cos(down)), (float) (SKY * Math.sin(down) * Math.sin(a)))
-                            .setColor((int) tone[in][0], (int) tone[in][1], (int) tone[in][2], alpha[in]);
+        if (ShaderPack.active()) {
+            cells(view, lit, out);
+        } else {
+            int fine = 30, rings = 2 * fine, round = 48;
+            double edge = Math.max(0, lit - NineWaves.EDGE), end = Math.min(180, lit);
+            for (int i = 0; i < rings; i++) {
+                double[] at = {i < fine ? edge * i / fine : edge + (end - edge) * (i - fine) / fine, i < fine ? edge * (i + 1) / fine : edge + (end - edge) * (i + 1 - fine) / fine};
+                double[][] tone = {tone(ABOVE, at[0]), tone(ABOVE, at[1])};
+                for (int j = 0; j < round && at[1] > at[0]; j++) {
+                    for (int c = 0; c < 4; c++) {
+                        int in = c == 0 || c == 3 ? 0 : 1;
+                        double down = Math.toRadians(at[in]), a = 2 * Math.PI * (j + (c > 1 ? 1 : 0)) / round;
+                        out.addVertex(view, (float) (SKY * Math.sin(down) * Math.cos(a)), (float) (SKY * Math.cos(down)), (float) (SKY * Math.sin(down) * Math.sin(a)))
+                                .setColor((int) tone[in][0], (int) tone[in][1], (int) tone[in][2], (int) (255 * smooth((lit - at[in]) / NineWaves.EDGE)));
+                    }
                 }
             }
         }
