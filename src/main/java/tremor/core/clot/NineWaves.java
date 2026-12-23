@@ -45,7 +45,7 @@ public final class NineWaves implements GroundField {
      * after the ninth beat: the whole sky is alight at once; the big creature drops out of it to the viewer and is gone
      * ({@link Visit}), drawing the light after it into the middle of the sky, over so long.
      */
-    public static final double FLASH = 6, RISES = 1.5, FAILS = FLASH + Visit.GONE - 1.2, LIGHT_GOES = 1.6;
+    public static final double FLASH = 6, RISES = 2.2, FAILS = FLASH + Visit.GONE - 1.2, LIGHT_GOES = 1.6;
     /** So wide is the soft edge of that light (degrees). */
     public static final double EDGE = 70;
     /** After this nothing of it moves any more. */
@@ -105,7 +105,7 @@ public final class NineWaves implements GroundField {
 
     /** How far the land is out of the dark, 0 to 1: a little after the sky over it. */
     public static double risen(double after) {
-        return smooth((after - FLASH - 0.25) / (RISES - 0.2));
+        return smooth((after - FLASH - 0.4) / (RISES - 0.4));
     }
 
     /** How much of that light lies on the land, 0 to 1. */

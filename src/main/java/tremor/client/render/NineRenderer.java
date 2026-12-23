@@ -321,7 +321,7 @@ public final class NineRenderer {
             boolean lightDay = hour < 12000 || hour > 24000 + ROSE;
             double risen = NineWaves.risen(after), to = lightDay ? hour : 6000;
             if (risen < 1) {
-                double dark = !lightDay ? hour : hour < 6000 || hour > 18000 ? BEFORE : NIGHT, lead = NineWaves.smooth((after - FLASH) / 0.25);
+                double dark = !lightDay ? hour : hour < 6000 || hour > 18000 ? BEFORE : NIGHT, lead = NineWaves.smooth((after - FLASH) / 0.9);
                 level.getLevelData().setDayTime(5 * 24000 + Math.round(dark + (dimmed(to, 1 - risen, 0.2) - dark) * lead));
                 return;
             }
