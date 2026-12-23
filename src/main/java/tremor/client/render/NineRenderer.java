@@ -500,7 +500,10 @@ public final class NineRenderer {
                 }
             }
         }
-        com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(out.buildOrThrow());
+        com.mojang.blaze3d.vertex.MeshData made = out.build();
+        if (made != null) { // null: nothing of it is seen yet
+            com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(made);
+        }
         RenderSystem.depthMask(true);
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
