@@ -45,7 +45,9 @@ public final class NineWaves implements GroundField {
      * after the ninth beat: the whole sky is alight at once; the big creature drops out of it to the viewer and is gone
      * ({@link Visit}), drawing the light after it into the middle of the sky, over so long.
      */
-    public static final double FLASH = 6, FAILS = FLASH + Visit.GONE - 1.2, LIGHT_GOES = 1.6;
+    public static final double FLASH = 6, RISES = 1.5, FAILS = FLASH + Visit.GONE - 1.2, LIGHT_GOES = 1.6;
+    /** So wide is the soft edge of that light (degrees). */
+    public static final double EDGE = 70;
     /** After this nothing of it moves any more. */
     public static final double STILL = NINTH + 6;
 
@@ -93,14 +95,22 @@ public final class NineWaves implements GroundField {
         on = java.util.Arrays.copyOf(running, n);
     }
 
-    /** How far round from the middle of the sky it is lit (degrees): all of it in an instant, drawn back slowly. */
+    /**
+     * How far round from the middle of the sky its light reaches, with its soft {@link #EDGE} (degrees): it wells up there
+     * and runs over the whole sky («небо резко белым по моему становиться, а не плавно»), and is drawn back.
+     */
     public static double lit(double after) {
-        return 205 * (smooth((after - FLASH + 0.12) / 0.2) - smooth((after - FAILS) / LIGHT_GOES));
+        return (180 + EDGE) * (smooth((after - FLASH) / RISES) - smooth((after - FAILS) / LIGHT_GOES));
     }
 
-    /** How much of that light lies on the land, 0 to 1: it is there when the sky is, an instant later. */
+    /** How far the land is out of the dark, 0 to 1: a little after the sky over it. */
+    public static double risen(double after) {
+        return smooth((after - FLASH - 0.25) / (RISES - 0.2));
+    }
+
+    /** How much of that light lies on the land, 0 to 1. */
     public static double bright(double after) {
-        return smooth((after - FLASH) / 0.1) - smooth((after - FAILS) / LIGHT_GOES);
+        return risen(after) - smooth((after - FAILS) / LIGHT_GOES);
     }
 
     public static double beat(int k) {

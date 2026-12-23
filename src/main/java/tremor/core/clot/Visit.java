@@ -5,11 +5,11 @@ package tremor.core.clot;
  * натянулась впритык игрока и потом обратно в небо ушло ... без ожидания на одной точке долго»; «именно кольца с глазами
  * будут в упор подлетать а не сердце архангела»): how the big creature ({@link Angel}) falls out of the middle of the sky
  * and stays high in it, while its rings ({@link Rings}) come on down as if on a rubber band, fast, then ever softer, to a
- * player's very eyes, and are snapped back up to it. Plain Java; blocks, and seconds from the moment the sky lights up.
+ * player's very eyes, and are snapped back up to it. Plain Java; blocks, and seconds from the moment the sky begins to light up.
  */
 public final class Visit {
     /** It comes out of the light; its rings are nearest; the band pulls them away; it is gone. */
-    public static final double DROPS = 0.4, LOW = 3, SNAPS = 3.3, GONE = 5.2;
+    public static final double DROPS = 0.9, LOW = 3.5, SNAPS = 3.8, GONE = 5.7;
     /** So near the eyes the rings' middle comes: the rim of the least of them is then right before the face. */
     static final double NEAR = 7.4;
     /** Down and up: near by it goes with the square of the time (blocks), and far off with its fourth power. */

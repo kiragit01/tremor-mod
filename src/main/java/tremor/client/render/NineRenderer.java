@@ -314,12 +314,18 @@ public final class NineRenderer {
             double dt = Math.min(0.1, Math.max(0, after - was));
             was = after;
             fly(after - FLASH, dt, eye, event.getPartialTick().getGameTimeDeltaPartialTick(false));
-            // Day at once: the hour it is, or, at night, noon until the light goes; darker while the creature hides the sky.
+            // Out of the dark up to the hour it is, or, at night, to noon until the light goes; darker while the creature hides the sky.
             long now = own(), hour = Math.floorMod(now, 24000L);
             double gone = NineWaves.smooth((after - FAILS) / LIGHT_GOES);
             covered += (AngelRenderer.covers(MIDDLE) - covered) * (1 - Math.exp(-dt / 0.1));
             boolean lightDay = hour < 12000 || hour > 24000 + ROSE;
-            level.getLevelData().setDayTime(covered > 0.02 ? 5 * 24000 + dimmed(lightDay ? hour : 6000, (covered - 0.02) / 0.98)
+            double risen = NineWaves.risen(after), to = lightDay ? hour : 6000;
+            if (risen < 1) {
+                double dark = !lightDay ? hour : hour < 6000 || hour > 18000 ? BEFORE : NIGHT, lead = NineWaves.smooth((after - FLASH) / 0.25);
+                level.getLevelData().setDayTime(5 * 24000 + Math.round(dark + (dimmed(to, 1 - risen, 0.2) - dark) * lead));
+                return;
+            }
+            level.getLevelData().setDayTime(covered > 0.02 ? 5 * 24000 + Math.round(dimmed(to, (covered - 0.02) / 0.98, SHADED))
                     : lightDay ? now : Math.round(5 * 24000 + 6000 + (hour - 6000) * gone));
             return;
         }
@@ -335,12 +341,12 @@ public final class NineRenderer {
         level.getLevelData().setDayTime(Math.round((morning ? 5 : 4) * 24000 + now));
     }
 
-    /** The day's hour with the sun as much lower, on its own side of the sky, as leaves the land {@link #SHADED} of its light at {@code k} = 1. */
-    private static long dimmed(double hour, double k) {
+    /** The day's hour with the sun as much lower, on its own side of the sky, as leaves the land {@code least} of its light at {@code k} = 1. */
+    private static double dimmed(double hour, double k, double least) {
         boolean morning = hour < 6000 || hour > 18000;
-        double own = morning ? 12000 - (hour > 18000 ? hour - 24000 : hour) : hour, dims = Math.max(own, dusk(0.99)), to = Math.max(own, dusk(SHADED));
+        double own = morning ? 12000 - (hour > 18000 ? hour - 24000 : hour) : hour, dims = Math.max(own, dusk(0.99)), to = Math.max(own, dusk(least));
         double now = k < 0.25 ? own + (dims - own) * k / 0.25 : dims + (to - dims) * (k - 0.25) / 0.75;
-        return Math.round(morning ? 12000 - now : now);
+        return morning ? 12000 - now : now;
     }
 
     /** The hour of an afternoon at which the sky gives this much of its light (0.2..1). */
@@ -418,19 +424,14 @@ public final class NineRenderer {
         if (b <= 0 || event.getCamera().getFluidInCamera() != net.minecraft.world.level.material.FogType.NONE) {
             return;
         }
-        double[] to = tone(ABOVE, 80, blind(time(event.getPartialTick()) - NineWaves.NINTH));
+        double[] to = tone(ABOVE, 80);
         event.setRed((float) (event.getRed() + (to[0] / 255 - event.getRed()) * b));
         event.setGreen((float) (event.getGreen() + (to[1] / 255 - event.getGreen()) * b));
         event.setBlue((float) (event.getBlue() + (to[2] / 255 - event.getBlue()) * b));
     }
 
-    /** At first there is nothing but white: the eyes come from the dark. */
-    private static double blind(double after) {
-        return Math.exp(-Math.max(0, after - FLASH) / 0.5);
-    }
-
-    /** The sky's colour (0..255) so many degrees from where the light comes, {@code white} of it gone to white. */
-    private static double[] tone(double[][] tones, double angle, double white) {
+    /** The sky's colour (0..255) so many degrees from where the light comes. */
+    private static double[] tone(double[][] tones, double angle) {
         int i = 0;
         while (i < tones.length - 2 && angle > tones[i + 1][0]) {
             i++;
@@ -439,14 +440,14 @@ public final class NineRenderer {
         double[] to = new double[3];
         for (int c = 0; c < 3; c++) {
             to[c] = tones[i][c + 1] + k * (tones[i + 1][c + 1] - tones[i][c + 1]);
-            to[c] += (255 - to[c]) * white;
         }
         return to;
     }
 
     /** The light that fills the sky, from its middle down: before the game's own sky, behind all else. */
     private static void dome(org.joml.Matrix4f view, double after) {
-        double lit = lit(after), white = blind(after);
+        double lit = lit(after);
+        boolean pack = ShaderPack.active();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableCull();
@@ -457,17 +458,17 @@ public final class NineRenderer {
                 com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR);
         // Fine rings at its edge, each of one alpha all over: shader packs give a triangle one colour, or draw it or not.
         int fine = 30, rings = 2 * fine, round = 48;
-        double edge = Math.max(0, lit - 25), end = Math.min(180, lit);
+        double edge = Math.max(0, lit - NineWaves.EDGE), end = Math.min(180, lit);
         for (int i = 0; i < rings; i++) {
             double[] at = {i < fine ? edge * i / fine : edge + (end - edge) * (i - fine) / fine, i < fine ? edge * (i + 1) / fine : edge + (end - edge) * (i + 1 - fine) / fine};
-            double[][] tone = {tone(ABOVE, at[0], white), tone(ABOVE, at[1], white)};
-            int alpha = (int) (255 * smooth((lit - at[1]) / 25));
+            double[][] tone = {tone(ABOVE, at[0]), tone(ABOVE, at[1])};
+            int[] alpha = {(int) (255 * smooth((lit - at[pack ? 1 : 0]) / NineWaves.EDGE)), (int) (255 * smooth((lit - at[1]) / NineWaves.EDGE))};
             for (int j = 0; j < round && at[1] > at[0]; j++) {
                 for (int c = 0; c < 4; c++) {
                     int in = c == 0 || c == 3 ? 0 : 1;
                     double down = Math.toRadians(at[in]), a = 2 * Math.PI * (j + (c > 1 ? 1 : 0)) / round;
                     out.addVertex(view, (float) (SKY * Math.sin(down) * Math.cos(a)), (float) (SKY * Math.cos(down)), (float) (SKY * Math.sin(down) * Math.sin(a)))
-                            .setColor((int) tone[in][0], (int) tone[in][1], (int) tone[in][2], alpha);
+                            .setColor((int) tone[in][0], (int) tone[in][1], (int) tone[in][2], alpha[in]);
                 }
             }
         }
@@ -554,7 +555,7 @@ public final class NineRenderer {
         }
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
             double b = scene == null || scene.below() || level == null || level != Minecraft.getInstance().level ? 0
-                    : smooth(lit(time(event.getPartialTick().getGameTimeDeltaPartialTick(false)) - NineWaves.NINTH) / 60);
+                    : smooth(lit(time(event.getPartialTick().getGameTimeDeltaPartialTick(false)) - NineWaves.NINTH) / 110);
             if (b > 0) { // the clouds come next: they are lost in the light till it has gone from over them
                 RenderSystem.setShaderColor(1, 1, 1, (float) (1 - b));
                 faded = true;
@@ -680,7 +681,7 @@ public final class NineRenderer {
 
     /** Cream round the sun, rose, then a pale blue: the big creature's place. */
     private static void paint(VertexConsumer out, double x, double y, double z, double angle) {
-        double[] g = tone(TONES, angle, 0);
+        double[] g = tone(TONES, angle);
         out.addVertex((float) x, (float) y, (float) z).setColor((int) g[0], (int) g[1], (int) g[2], 255);
     }
 

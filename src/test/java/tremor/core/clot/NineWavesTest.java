@@ -73,14 +73,18 @@ class NineWavesTest {
         assertEquals(9, last, 1e-6);
     }
 
-    /** The sky is lit all over before the land is; the light is drawn away after the creature, which is in it to the last. */
+    /** The light wells up and goes with no jump, over the land after the sky; the creature is in it from first to last. */
     @Test
-    void theLightComesAtOnceAndGoesAfterTheCreature() {
-        assertEquals(0, NineWaves.lit(NineWaves.FLASH - 0.13), 1e-9);
-        assertTrue(NineWaves.lit(NineWaves.FLASH) > 115);
-        assertEquals(1, NineWaves.bright(NineWaves.FLASH + 0.1), 1e-9);
+    void theLightComesSoftlyAndGoesAfterTheCreature() {
+        assertEquals(0, NineWaves.lit(NineWaves.FLASH), 1e-9);
+        assertEquals(180 + NineWaves.EDGE, NineWaves.lit(NineWaves.FLASH + NineWaves.RISES), 1e-9);
+        assertEquals(1, NineWaves.bright(NineWaves.FLASH + NineWaves.RISES + 0.1), 1e-9);
+        for (double t = NineWaves.FLASH - 1; t < NineWaves.FAILS + 3; t += 1 / 60d) {
+            assertTrue(Math.abs(NineWaves.lit(t + 1 / 60d) - NineWaves.lit(t)) < 5, "the sky jumps at " + t);
+            assertTrue(Math.abs(NineWaves.bright(t + 1 / 60d) - NineWaves.bright(t)) < 0.025, "the land jumps at " + t);
+        }
         for (double s = Visit.DROPS; s < Visit.GONE; s += 0.02) {
-            double wide = Math.toDegrees(Math.asin(Math.min(1, 12 / Visit.rings(s))));
+            double wide = Math.toDegrees(Math.asin(Math.min(1, 21 / Visit.rings(s))));
             assertTrue(NineWaves.lit(NineWaves.FLASH + s) > wide + 25, "out of the light at " + s);
         }
         assertEquals(0, NineWaves.lit(NineWaves.FAILS + NineWaves.LIGHT_GOES), 1e-9);
