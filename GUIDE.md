@@ -163,6 +163,7 @@ The creature grows along with the player. Its level goes by the days played by t
 | A resonance arrow draws it | ×1 | ×0.85 | ×0.7 | ×0.55 | ×0.4 |
 | To draw it off your sound, a mob must be louder by | 1 | 1.25 | 1.5 | 2 | 2.5 |
 | Dives through rock no deeper than, blocks | 2 | 2 | 3 | 4 | 5 |
+| Comes big from the start: chance / how many are merged in it | none | 10 % / 2 | 20 % / 2 | 30 % / 2–3 | 40 % / 2–3 |
 | The swallow, radius in blocks | none | none | none | 8 | 12 |
 | A stalactite crawler hears, blocks | 24 | 27.6 | 31.2 | 36 | 42 |
 | Stalactites the first time / most at once | 1 / 5 | 1 / 5 | 2 / 6 | 2 / 6 | 3 / 7 |
@@ -263,9 +264,9 @@ No mob of the game's own spawns in a lair's ways or within 8 blocks of them: not
 
 The heart thumps, the lair wakes, a bar with the lair's heart shows at the top of the screen, and a while later the first wave comes: ticks let out of the nests one after another, three in the first wave and one more in each next one (half as many again for each extra player), at most 7 out at once. When the wave's last tick is out, a crack opens down one of the tentacles, its glowing spots in a column, the top one lit. Break the lit one with a pickaxe and the next lights below: top to bottom. It takes an iron pickaxe or better; a wooden or stone one only glances off (a knock and some dust). The ticks crawl to the crack and mend it point by point from the bottom up, and at last shut it, so kill them or be faster. The bottom spot gone, the tentacle breaks away and dies into stone, and the next wave comes. A wave a tentacle, and when the last one is gone, the node falls out. Nothing goes on while you wait but the ticks already out, and one more now and then while a crack stands open. The heart beats faster and its light grows brighter with every tentacle. While the raid is on, no other creature comes within 48 blocks.
 
-Take the node and run. The lair closes behind you from its deepest part outward like an avalanche, a little faster than you walk, so sprint: a rumble at your back, dust from the ceiling, the screen shaking once it's within 12 blocks. The veins pulse toward the way out. Don't stop: whoever it catches goes into the trial (and if you were carrying the node and you win, it's yours again at home). If the lair is shut for good by then, they come home at its mouth on the surface, not in the rock.
+Take the node and run. The lair closes behind you from its deepest part outward like an avalanche, a little faster than you walk, so sprint: a rumble at your back, dust from the ceiling, the screen shaking once it's within 12 blocks. The veins pulse toward the way out. Don't stop: whoever it catches goes into the trial (and if you were carrying the node and you win, it's yours again at home, and the lair is shut for good). If the lair is shut for good by then, they come home at its mouth on the surface, not in the rock.
 
-Out alive: the lair is shut for good, and no creature rises within 96 blocks of it for 10 days. The node is yours (it's a trap now, more on that below).
+Out alive: the lair is shut for good, and no creature rises within 96 blocks of it for 10 days. The node is yours (it's a trap now, more on that below). It won't give a second one: a lair comes alive again after 10 days only if its node went back into the ground. A teleport won't carry the node out, it stays with the creature.
 
 While the lair is alive, its heart's cave mends itself: whatever you break there comes back. So does the floor under the main nest of each other cave (the tulip of flesh in its middle) and right round it. Die in the raid and everything you carried goes into the belly, nothing stays for a run back, and the lair gets stronger: bigger waves and one more tentacle next time.
 

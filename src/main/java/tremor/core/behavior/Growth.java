@@ -9,8 +9,7 @@ package tremor.core.behavior;
  * table, no vague words); a value of the config tuned by hand grows by the same ratio, and the difficulty's own
  * factors still come on top. Plain Java.
  * <p>
- * Where the later parts of the growth would hook in (not built): merged from birth, at the natural spawn
- * ({@code NaturalSpawner}, by the level of the player the roll was for); a faster hunt, in the stage speed of
+ * Where the later parts of the growth would hook in (not built): a faster hunt, in the stage speed of
  * {@code TremorMind.motion}; traps, where it leaves its listeners ({@code Listeners.lost}); the pack, at the natural
  * spawn too, with {@code Joining} told to keep them apart; a new level's advancement, where {@code GrowthLevels} reads a
  * player's level; the respite after a won hollow, a lower level there for a while.
@@ -190,8 +189,21 @@ public final class Growth {
      * much as ever ({@link #MOB_EAR} stays 1), only weighed less against what the brain remembers; a ringing mob's not.
      */
     static final double[] PLAYER_FIRST = {1, 1.25, 1.5, 2, 2.5};
+    /**
+     * One coming by itself is born big with this chance, by the level of the player it comes for (the owner, 2026-12-24:
+     * «чтоб со временем в игре спавнилась более большая тварь по дефолту»; 2026-12-25: «Норм»)...
+     */
+    static final double[] BORN_BIG = {0, 0.1, 0.2, 0.3, 0.4};
+    /** ...as heavy as 2 up to this many joined ({@link Mass}), each as likely: never huge, that one is gathered. */
+    static final int[] BORN_MOST = {1, 2, 2, 3, 3};
 
     private Growth() {
+    }
+
+    /** How heavy one coming by itself is born at {@code level} ({@link #BORN_BIG}): {@code roll} and {@code size} 0..1. */
+    public static int bornMass(int level, double roll, double size) {
+        int l = capped(level, false);
+        return roll < BORN_BIG[l] ? 2 + (int) (size * (BORN_MOST[l] - 1)) : 1;
     }
 
     /** The level of a player who has played {@code playTicks} (the game's statistic), held at {@link #CALM_MAX} on calm. */

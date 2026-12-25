@@ -63,6 +63,8 @@ public final class TremorEntity {
     private final DespawnClock despawnClock;
     /** How many tremors it is ({@link Mass}): 1 until it joins with another. Saved. */
     private int mass = 1;
+    /** The mass it came with ({@link tremor.core.behavior.Growth#bornMass}): calm, it divides down to this. Saved. */
+    private int born = 1;
     /** The mass its hill is drawn at, easing from {@link #massFrom} to {@link #massTo} since {@link #massSince}. */
     private double shownMass = 1, massFrom = 1, massTo = 1;
     private long massSince;
@@ -245,6 +247,18 @@ public final class TremorEntity {
         this.mass = Math.max(1, mass);
     }
 
+    /** {@link #born}. */
+    public int born() {
+        return born;
+    }
+
+    /** It comes as heavy as this ({@link #born}), its hill that size from the start. */
+    public void setBorn(int mass) {
+        born = Math.max(1, mass);
+        setMass(born);
+        easeMass(born, born, 0);
+    }
+
     /** {@link #brood}: 0 for a tremor that never divided from another. */
     public int brood() {
         return brood;
@@ -355,6 +369,7 @@ public final class TremorEntity {
         tag.putDouble("despawnFar", despawnClock.farSeconds());
         tag.putDouble("despawnQuiet", despawnClock.quietSeconds());
         tag.putInt("mass", mass);
+        tag.putInt("born", born);
         tag.putInt("brood", brood);
         tag.putBoolean("released", released);
         tag.putBoolean("young", young);
@@ -386,6 +401,7 @@ public final class TremorEntity {
         // hill is not drawn before it.
         entity.setMass(tag.contains("mass", Tag.TAG_INT) ? tag.getInt("mass") : 1);
         entity.easeMass(entity.mass, entity.mass, 0);
+        entity.born = Math.max(1, tag.getInt("born"));
         entity.brood = tag.getInt("brood");
         entity.released = tag.getBoolean("released");
         entity.young = tag.getBoolean("young");
