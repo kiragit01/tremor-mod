@@ -1209,10 +1209,10 @@ public final class NestHold {
     record Aim(WorldLairClient.Known known, LairNests.Nest nest, int tentacle, double distance, double at) {
     }
 
-    /** Where a stroke looks from and along: the camera (the film's eyes in first person), or under a probe's still camera the player's own eyes. */
+    /** Where a stroke looks from and along: the camera (the film's eyes in first person), or the player's own eyes seen from outside (F5, a probe's still camera). */
     private static Vec3[] sight(Minecraft mc) {
         Camera camera = mc.gameRenderer.getMainCamera();
-        return watch != null ? new Vec3[]{mc.player.getEyePosition(), mc.player.getViewVector(1)}
+        return watch != null || !mc.options.getCameraType().isFirstPerson() ? new Vec3[]{mc.player.getEyePosition(), mc.player.getViewVector(1)}
                 : new Vec3[]{camera.getPosition(), new Vec3(camera.getLookVector())};
     }
 
