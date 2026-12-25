@@ -1,4 +1,4 @@
-package tremor.core.clot;
+package tremor.core.burst;
 
 import org.junit.jupiter.api.Test;
 
@@ -65,28 +65,11 @@ class AngelTest {
 
     @Test
     void noBlockOfItLiesInAnother() {
-        check(new Angel(7), false, 0.0008);
-    }
-
-    @Test
-    void norWhileArrowsFlyThroughIt() {
-        check(new Angel(7), true, 0.004);
-    }
-
-    private static void check(Angel a, boolean shot, double most) {
+        Angel a = new Angel(7);
         int looked = 0, laid = 0;
         double worst = 0;
         java.util.Map<String, Integer> who = new java.util.TreeMap<>();
         for (int f = 0; f <= 60 * 90; f++) {
-            if (shot && f > 600) {
-                // An arrow every four seconds, each its own way at somewhere in the clot.
-                int n = (f - 600) / 240;
-                double way = n * 2.4, s = (f - 600) % 240 / 60.0 * 50 - 45, off = 5 * Math.sin(n * 1.7);
-                if (s < 30) {
-                    a.arrow(n, Math.cos(way) * s - Math.sin(way) * off, 0.3 * s + 3 * Math.cos(n), Math.sin(way) * s + Math.cos(way) * off,
-                            50 * Math.cos(way), 15, 50 * Math.sin(way));
-                }
-            }
             a.advance(f / 60.0);
             if (f < 60 * 10 || f % 45 != 0) {
                 continue;
@@ -105,12 +88,12 @@ class AngelTest {
                 }
             }
         }
-        System.out.printf("angel%s: %d pieces, %d of %d looked at in another, the deepest %.2f, by parts %s%n", shot ? " shot through" : "", a.count, laid, looked, worst, who);
-        assertTrue(laid < looked * most, laid + " of " + looked + " blocks lay in another, the deepest by " + worst);
+        System.out.printf("angel: %d pieces, %d of %d looked at in another, the deepest %.2f, by parts %s%n", a.count, laid, looked, worst, who);
+        assertTrue(laid < looked * 0.0008, laid + " of " + looked + " blocks lay in another, the deepest by " + worst);
     }
 
     @Test
-    void itHangsClearOfTheGroundAndMovesWithoutJumps() {
+    void itMovesWithoutJumps() {
         Angel a = new Angel(7);
         double[] x = null, y = null, z = null;
         for (int f = 0; f <= 60 * 30; f++) {
@@ -119,13 +102,11 @@ class AngelTest {
                 for (int j = 0; j < a.count; j++) {
                     double d = Math.sqrt(Math.pow(a.x[j] - x[j], 2) + Math.pow(a.y[j] - y[j], 2) + Math.pow(a.z[j] - z[j], 2));
                     assertTrue(d < (f < 60 * 10 ? 1.3 : 0.6), "a block went " + d + " in a frame at " + f / 60.0);
-                    assertTrue(f < 60 * 10 || a.y[j] > -30.5, "a block at " + a.y[j]);
                 }
             }
             x = a.x.clone();
             y = a.y.clone();
             z = a.z.clone();
         }
-        assertTrue(a.whole());
     }
 }

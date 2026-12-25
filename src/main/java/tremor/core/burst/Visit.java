@@ -1,7 +1,7 @@
-package tremor.core.clot;
+package tremor.core.burst;
 
 /**
- * A mock (the owner, 2026-12-22: «вот прям с центра неба он опускается относительно быстро, потом плавно будто резинка
+ * The end of a node's burst (the owner, 2026-12-22: «вот прям с центра неба он опускается относительно быстро, потом плавно будто резинка
  * натянулась впритык игрока и потом обратно в небо ушло ... без ожидания на одной точке долго»; «именно кольца с глазами
  * будут в упор подлетать а не сердце архангела»): how the big creature ({@link Angel}) falls out of the middle of the sky
  * and stays high in it, while its rings ({@link Rings}) come on down as if on a rubber band, fast, then ever softer, to a
@@ -34,6 +34,6 @@ public final class Visit {
 
     /** How much of its size it has, 0 to 1: up there it comes out of nothing and is gone into it. */
     public static double size(double s) {
-        return Clot.smooth((s - DROPS) / 0.4) * Clot.smooth((GONE - s) / 0.4);
+        return NineWaves.smooth((s - DROPS) / 0.4) * NineWaves.smooth((GONE - s) / 0.4);
     }
 }

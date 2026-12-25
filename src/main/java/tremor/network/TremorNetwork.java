@@ -43,8 +43,9 @@ public final class TremorNetwork {
     // 83 on proto/rare: the mimic's sound played back from under the ground, muffled (mimic)
     // 84 on proto/r25-creature: how far apart a tremor's states come, a calm one's slowly (TremorStatePayload.next)
     // 86 on proto/handgrip: the bare hand at a nest's heart (nest_heart; nest_strike's tentacle 9)
+    // 87 on proto/260: an overfull node bursts in nine waves (burst)
 
-    private static final String PROTOCOL = "86";
+    private static final String PROTOCOL = "87";
 
     private TremorNetwork() {
     }
@@ -80,6 +81,8 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.wasteland.BellyStainPaint.accept(payload));
         registrar.playToClient(TremorSwallowRingPayload.TYPE, TremorSwallowRingPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.awakening.SwallowRingPaint.accept(payload));
+        registrar.playToClient(TremorBurstPayload.TYPE, TremorBurstPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.render.BurstRenderer.accept(payload.scene()));
         registrar.playToClient(TremorShaftPayload.TYPE, TremorShaftPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.lair.ShaftBlots.accept(payload));
         registrar.playToClient(TremorDepthPayload.TYPE, TremorDepthPayload.STREAM_CODEC,

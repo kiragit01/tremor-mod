@@ -1,4 +1,4 @@
-package tremor.core.clot;
+package tremor.core.burst;
 
 import tremor.core.depth.DepthLook;
 
@@ -6,8 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A mock (the owner, 2026-12-22: «я думал именно кольца с глазами будут в упор подлетать а не сердце архангела»): the rings
- * the big creature lets down to a player's very eyes ({@link Visit}): three, one within another about one middle, each
+ * The rings (the owner, 2026-12-22: «я думал именно кольца с глазами будут в упор подлетать а не сердце архангела») the big
+ * creature lets down to a player's very eyes ({@link Visit}): three, one within another about one middle, each
  * turning its own way and set with eyes that all look at that player. As they come the least turns over till its rim is
  * before the face, an eye of it right there, and the two others pass round the head. Every piece is a whole block and none
  * lies in another, however the rings lean. Plain Java; blocks from the point the player's eyes are at.
@@ -90,7 +90,7 @@ public final class Rings {
      * @param ex,ey,ez  where the player's eyes are now
      */
     public void pose(double s, double wayX, double wayZ, double up, double ex, double ey, double ez) {
-        double t = s - Visit.LOW, off = Math.abs(t), near = Clot.smooth((1.2 - off) / 0.8), over = Math.max(0, (up - LEAST) / (1 - LEAST));
+        double t = s - Visit.LOW, off = Math.abs(t), near = NineWaves.smooth((1.2 - off) / 0.8), over = Math.max(0, (up - LEAST) / (1 - LEAST));
         // The way to their middle, u; e, square to it, about which the least ring turns over; f, square to both.
         double level = near * Math.sqrt(Math.max(0, 1 - up * up)), high = 1 + (up - 1) * near, l = Math.hypot(level, high);
         level /= l;

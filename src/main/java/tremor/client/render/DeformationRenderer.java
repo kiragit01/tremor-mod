@@ -1290,7 +1290,7 @@ public final class DeformationRenderer {
                 total += drawn.get(i).cost();
             }
         }
-        if (ground instanceof tremor.core.clot.NineWaves) {
+        if (ground instanceof tremor.core.burst.NineWaves) {
             budget = Math.max(budget, 2 * CROWD_BUDGET);
         }
         if (ground == null && crowd()) {
@@ -1544,7 +1544,6 @@ public final class DeformationRenderer {
         List<ClientTremor.RenderState> states = new java.util.ArrayList<>(ClientTremor.renderStates(level,
                 partialTick));
         states.addAll(tremor.client.ShardMounds.states(level, partialTick));
-        states.addAll(ClotRenderer.hills(level, partialTick));
         states.addAll(tremor.client.lair.WorldLairClient.states(level, partialTick));
         states.addAll(tremor.client.hollow.WallSleepers.states(level, partialTick));
         java.util.Set<Integer> known = new java.util.HashSet<>();
@@ -1833,7 +1832,7 @@ public final class DeformationRenderer {
             ground = tremor.client.lair.LairHeave.frame(gameTime); // a lair's heart cave flinching as its node is taken
         }
         if (ground == null) {
-            ground = NineRenderer.ground(gameTime); // a mock: an overfull node's nine waves
+            ground = BurstRenderer.ground(gameTime); // an overfull node's nine waves
         }
         if (ground == null || !nearCamera(ground)) {
             zone.release();

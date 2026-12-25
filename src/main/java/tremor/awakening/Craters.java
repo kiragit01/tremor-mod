@@ -237,6 +237,16 @@ public final class Craters {
         return start(level, top, why, shape, wanted, done, null);
     }
 
+    /** A torn one takes so many times the time of a tick that caving in does, and so many times its blocks. */
+    private static final int TORN_TIME = 5, TORN_BLOCKS = 6;
+
+    /** As {@link #rift}, but once its crack has run it is torn open in a few seconds, not caving in ({@link NodeBurst}). */
+    static void tear(ServerLevel level, BlockPos top, RiftShape shape, String why) {
+        rift(level, top, shape, why, () -> true, crater -> {
+        });
+        JOBS.get(JOBS.size() - 1).torn = true;
+    }
+
     /** The rift at {@code top} along {@code yaw}, its length by its seed (as its depth and roughness). */
     static RiftShape riftShape(ServerLevel level, BlockPos top, float yaw) {
         return new RiftShape(0, yaw, top.asLong() ^ level.getSeed());
@@ -312,14 +322,12 @@ public final class Craters {
      * first each tick (with several, each moves on). What follows a crater once it is dug (its {@code done}) is timed
      * apart from it.
      */
-    /** For the mock of a node's burst ({@link NineMock}): the ground is torn far quicker than it caves in. */
-    static boolean hurry;
-
     public static void onServerTick(ServerTickEvent.Post event) {
         if (JOBS.isEmpty()) {
             return;
         }
-        long budget = (long) (TremorConfig.COMMON.awakening.craterBudgetMillis.get() * (hurry ? 5 : 1) * 1e6);
+        long budget = (long) (TremorConfig.COMMON.awakening.craterBudgetMillis.get()
+                * (JOBS.stream().anyMatch(job -> job.torn) ? TORN_TIME : 1) * 1e6);
         long deadline = System.nanoTime() + budget;
         long now = event.getServer().getTickCount();
         List<Job> jobs = List.copyOf(JOBS);
@@ -406,6 +414,8 @@ public final class Craters {
         final CraterRules.Cells cells = this::cell;
         final CraterRules.Tops tops = this::carveTop;
         final BooleanSupplier more = this::more;
+        /** Torn open, not caving in ({@link #tear}). */
+        boolean torn;
         /** Null until the chunks are loaded. */
         CraterRules.Digging digging;
         /** How far up from the swallow point the columns are carved ({@link #carveTop}). */
@@ -526,7 +536,7 @@ public final class Craters {
                 }
             }
             tick = now;
-            limit = TremorConfig.COMMON.awakening.craterBlocksPerTick.get() * (hurry ? 6 : 1);
+            limit = TremorConfig.COMMON.awakening.craterBlocksPerTick.get() * (torn ? TORN_BLOCKS : 1);
             stepDeadline = deadline - Math.min(showNanos, budget / 4);
             this.first = first;
             asked = 0;

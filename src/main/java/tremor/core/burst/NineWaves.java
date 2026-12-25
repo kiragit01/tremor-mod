@@ -1,4 +1,4 @@
-package tremor.core.clot;
+package tremor.core.burst;
 
 import tremor.core.math.Vec3;
 import tremor.core.noise.PerlinNoise;
@@ -9,20 +9,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A mock (the owner, 2026-12-22: «Делай макет»), how an overfull node bursts: it falls silent, then beats nine times. Every
- * beat sends a wave out over the ground, ragged and higher than the one before, with a hill riding on it (one of the caught
- * let go), and pulls the sun a step down; the ninth stands up as a wall, and behind it the ground is torn into the rift. The
- * wave parts round whoever looks. Times are in seconds from the catch that was one too many. Pure math, one frame of it.
+ * How an overfull node bursts (the owner, 2026-12-22): it falls silent, then beats nine times. Every beat sends a wave out over
+ * the ground, ragged and higher than the one before, with a hill riding on it (one of the caught let go), and pulls the sun a
+ * step down; the ninth stands up as a wall, and behind it the ground is torn into the rift. Then the whole sky is alight and
+ * the big creature's rings come down out of it to the player ({@link Visit}). The wave parts round whoever looks. Times are in
+ * seconds from the catch that was one too many. Pure math, one frame of it.
  */
 public final class NineWaves implements GroundField {
-    /**
-     * The node's place and the rift it leaves; {@code from}: the game time of the catch; {@code below}: the first way it
-     * ended, the sky seen at the rift's bottom, else the big creature comes down from the sky ({@link Visit}).
-     */
-    public record Scene(int x, int y, int z, int length, float yaw, long seed, long from, boolean below) {
+    /** The node's place and the rift it leaves; {@code from}: the game time of the catch. */
+    public record Scene(int x, int y, int z, int length, float yaw, long seed, long from) {
     }
-
-    public static volatile Scene scene;
 
     public static final int WAVES = 9;
     private static final double[] BEATS = {1.5, 2.45, 3.35, 4.2, 5.0, 5.75, 6.45, 7.1, 8.5};
@@ -36,14 +32,9 @@ public final class NineWaves implements GroundField {
     private static final double HILL_WIDE = 2.6, HILL_OVER = 1.7;
     private static final double SCAN = 64;
     /**
-     * Seconds after the ninth beat: the wheels come in the sky at the rift's bottom, their eyes open, find the viewer; the
-     * bottom shuts, is shut, falls in; the day comes back, over so long.
-     */
-    public static final double COMES = 3.2, WAKES = 5.6, FINDS = 8.4, SHUTS = 11.4, SHUT = 14.8, FALLS = 15.2, DAY = 15.6, DAY_TAKES = 3.4;
-    /**
-     * The other way it ends (the owner, 2026-12-22: «когда вот небо темнело, потом оно резко становилось ярким»), seconds
-     * after the ninth beat: the whole sky is alight at once; the big creature drops out of it to the viewer and is gone
-     * ({@link Visit}), drawing the light after it into the middle of the sky, over so long.
+     * Seconds after the ninth beat: the whole sky lights up (the owner, 2026-12-22: «когда вот небо темнело, потом оно резко
+     * становилось ярким»; 12-23: softly); the big creature drops out of it to the player and is gone ({@link Visit}), drawing
+     * the light after it into the middle of the sky, over so long.
      */
     public static final double FLASH = 6, RISES = 3, FAILS = FLASH + Visit.GONE - 1.2, LIGHT_GOES = 2.4;
     /** So wide is the soft edge of that light (degrees). */

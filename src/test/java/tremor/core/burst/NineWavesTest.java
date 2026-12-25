@@ -1,4 +1,4 @@
-package tremor.core.clot;
+package tremor.core.burst;
 
 import org.junit.jupiter.api.Test;
 
@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class NineWavesTest {
-    private static final NineWaves.Scene SCENE = new NineWaves.Scene(100, 64, -40, 150, 12, 77, 0, false);
+    private static final NineWaves.Scene SCENE = new NineWaves.Scene(100, 64, -40, 150, 12, 77, 0);
 
     /** The highest ground of the field at {@code t}, the viewer far off. */
     private static double highest(double t) {

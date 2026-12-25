@@ -1,0 +1,44 @@
+# An overfull node's burst through the player's eyes (the owner, 2026-12-22 to 25): morning, the sun behind the node, which
+# stands full of eight; then a ninth is in it, and at its next beat (10 ticks at most) it begins. Frames f<n> every 2 ticks
+# from then on: it beats nine times (the ninth 170 ticks later); it is dark, the ground is torn; 120 ticks after it (frame
+# 145) the sky lights up, the player looks up, the big creature drops, its rings are before their eyes at frames 177 to 181,
+# it is gone at 202 with the light after it; at 206 the day is back and the nine come up beside the rift.
+# The rift stays in the test world: put the clean copy back before another run (tremor_autotest_fresh).
+cmd tremor status off
+render 12
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback false
+cmd time set 2600
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s -1747.5 140 1745.5 -90 0
+waitchunks
+wait 40
+cmd execute positioned -1747.5 140 1745.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ -90 0
+cmd kill @e[type=item]
+cmd gamemode survival
+wait 40
+waitchunks
+hud off
+look -90 -4
+wait 10
+cmd execute positioned -1725.5 140 1745.5 positioned over motion_blocking_no_leaves run setblock ~ ~-1 ~ tremor:node
+cmd execute positioned -1725.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor trap fill ~ ~-1 ~ 8
+wait 110
+cmd execute positioned -1725.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor trap fill ~ ~-1 ~ 9
+every 2 f
+wait 200
+turn -90 14 50
+hold forward 42
+hold forward+sneak 20
+wait 37
+turn -90 -86 26
+wait 107
+turn -90 0 36
+wait 64
+every 0 f
+quit

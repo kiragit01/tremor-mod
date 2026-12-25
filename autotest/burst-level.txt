@@ -1,4 +1,4 @@
-# The burst's end as whoever does not look up sees it (nine-film's place and times): the head stays level.
+# The burst's end as whoever does not look up sees it (burst-film's place and times): the head stays level.
 cmd tremor status off
 render 12
 cmd gamerule doDaylightCycle false
@@ -21,9 +21,12 @@ waitchunks
 hud off
 look -90 -4
 wait 10
-cmd tremor ninth
+cmd execute positioned -1725.5 140 1745.5 positioned over motion_blocking_no_leaves run setblock ~ ~-1 ~ tremor:node
+cmd execute positioned -1725.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor trap fill ~ ~-1 ~ 8
+wait 110
+cmd execute positioned -1725.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor trap fill ~ ~-1 ~ 9
 every 2 f
-wait 246
+wait 200
 turn -90 14 50
 hold forward 42
 hold forward+sneak 20

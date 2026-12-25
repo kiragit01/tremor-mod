@@ -1,4 +1,4 @@
-package tremor.core.clot;
+package tremor.core.burst;
 
 import org.junit.jupiter.api.Test;
 

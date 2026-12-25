@@ -47,7 +47,6 @@ public final class TremorClient {
         tremor.client.ItemDescriptions.init();
         modBus.addListener(tremor.client.hollow.HollowSky::onRegisterDimensionEffects);
         modBus.addListener(tremor.client.wasteland.WastelandSky::onRegisterDimensionEffects);
-        modBus.addListener(tremor.client.render.AngelRenderer::onRegisterDimensionEffects);
         modBus.addListener(tremor.client.depth.DepthClient::onRegisterDimensionEffects);
         modBus.addListener(tremor.client.depth.DepthClient::onRegisterParticles);
         modBus.addListener(tremor.client.depth.DepthClient::onClientSetup);
@@ -176,20 +175,13 @@ public final class TremorClient {
         tremor.client.render.RenderStats.stage(game, "depth creature", tremor.client.render.DepthRenderer::onRenderLevelStage);
         // The wasteland's wave beyond the terrain loaded (a short render distance).
         tremor.client.render.RenderStats.stage(game, "wave far", tremor.client.render.WaveFar::onRenderLevelStage);
-        // A mock: the nine of a burst node in one body (/tremor clot).
-        tremor.client.render.RenderStats.stage(game, "clot", tremor.client.render.ClotRenderer::onRenderLevelStage);
-        game.addListener(tremor.client.render.ClotRenderer::onClientTick);
-        // A mock: the big creature in a place of its own (/tremor angel).
-        tremor.client.render.RenderStats.stage(game, "angel", tremor.client.render.AngelRenderer::onRenderLevelStage);
-        game.addListener(tremor.client.render.AngelRenderer::onClientTick);
-        game.addListener(tremor.client.render.AngelRenderer::onRenderFog);
-        // A mock: an overfull node bursts in nine waves, and the big creature comes down out of the sky (/tremor ninth).
-        tremor.client.render.RenderStats.stage(game, "nine", tremor.client.render.NineRenderer::onRenderLevelStage);
-        game.addListener(tremor.client.render.NineRenderer::onClientTick);
-        game.addListener(tremor.client.render.NineRenderer::onRenderFrame);
-        game.addListener(tremor.client.render.NineRenderer::onCameraAngles);
-        game.addListener(tremor.client.render.NineRenderer::onRenderFog);
-        game.addListener(tremor.client.render.NineRenderer::onFogColour);
+        // An overfull node bursts in nine waves, and the big creature comes down out of the sky.
+        tremor.client.render.RenderStats.stage(game, "burst", tremor.client.render.BurstRenderer::onRenderLevelStage);
+        game.addListener(tremor.client.render.BurstRenderer::onClientTick);
+        game.addListener(tremor.client.render.BurstRenderer::onRenderFrame);
+        game.addListener(tremor.client.render.BurstRenderer::onCameraAngles);
+        game.addListener(tremor.client.render.BurstRenderer::onRenderFog);
+        game.addListener(tremor.client.render.BurstRenderer::onFogColour);
         // Under a shader pack, its stand-in in the pack's shadow pass, drawn there with the local player.
         game.addListener(tremor.client.render.DepthShadow::onRenderPlayer);
         // The quiet stretches' small events, after the creature (a lantern to falter is picked as it draws them).
