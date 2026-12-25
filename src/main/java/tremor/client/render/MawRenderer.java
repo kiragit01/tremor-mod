@@ -407,8 +407,10 @@ public final class MawRenderer {
                 for (int up = 0; up < plants.size(); up++) {
                     Plant plant = plants.get(up);
                     double a = plant.off.x * size, b = (plant.off.y + up + (piece.stuff() == Stuff.PLANT ? 0 : 1)) * size, c = plant.off.z * size;
+                    ShaderPack.ofBlock(cutout, plant.state);
                     LooseCubes.cube(solid, cutout, plant.look, x + m[0] * a + m[1] * b + m[2] * c - cam.x, y + m[3] * a + m[4] * b + m[5] * c - cam.y,
                             z + m[6] * a + m[7] * b + m[8] * c - cam.z, size, m, sky, block, 1, 1);
+                    ShaderPack.ofBlock(cutout, null);
                 }
             }
         }

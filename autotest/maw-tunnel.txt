@@ -43,10 +43,10 @@ hud off
 look -90 4
 wait 10
 cmd tremor carry
-wait 105
-every 2 f
-wait 34
+wait 55
+every 1 f
+wait 98
 turn 0 -14 12
-wait 80
+wait 122
 every 0 f
 quit
