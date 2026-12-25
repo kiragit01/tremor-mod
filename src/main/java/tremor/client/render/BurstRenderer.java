@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexSorting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.FogRenderer;
@@ -26,6 +27,7 @@ import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL11;
 import tremor.awakening.NodeBurst;
 import tremor.awakening.RiftShape;
 import tremor.block.NodeBlockEntity;
@@ -444,6 +446,19 @@ public final class BurstRenderer {
         RenderSystem.disableBlend();
     }
 
+    /** A shader pack lays clouds of its own over the sky: the light once more over its finished frame, where nothing of the world is (the depth of nothing: 1). */
+    private static void overPack(RenderLevelStageEvent event, double after) {
+        Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
+        RenderSystem.backupProjectionMatrix();
+        RenderSystem.setProjectionMatrix(event.getProjectionMatrix(), VertexSorting.DISTANCE_TO_ORIGIN);
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthFunc(GL11.GL_LEQUAL);
+        GL11.glDepthRange(1, 1);
+        dome(event.getModelViewMatrix(), after);
+        GL11.glDepthRange(0, 1);
+        RenderSystem.restoreProjectionMatrix();
+    }
+
     // ---- drawing ----
 
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
@@ -459,6 +474,8 @@ public final class BurstRenderer {
         double t = seconds(partialTick), after = t - NINTH;
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY && angel != null && lit(after) > 0) {
             dome(event.getModelViewMatrix(), after);
+        } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && angel != null && lit(after) > 0 && ShaderPack.active()) {
+            overPack(event, after);
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES && angel != null && lit(after) > 0) {
             // The clouds come next: they are lost in the light till it has gone from over them.
             RenderSystem.setShaderColor(1, 1, 1, (float) (1 - smooth(lit(after) / 110)));
