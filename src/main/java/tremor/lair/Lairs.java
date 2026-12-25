@@ -262,7 +262,8 @@ public final class Lairs {
      * they are home and out of it ({@link #run}).
      */
     public static void trialOver(ServerPlayer player, boolean won, ResourceKey<Level> homeLevel, Vec3 home) {
-        WorldLairs.trialOver(player, won); // taken there by a lair in the world, a win still gives the node
+        // Taken there by a lair in the world, a win still gives the node.
+        WorldLairs.trialOver(player, won, player.server.getLevel(homeLevel));
         if (!won) {
             return;
         }
