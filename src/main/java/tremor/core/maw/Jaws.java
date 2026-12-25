@@ -13,9 +13,10 @@ import java.util.Random;
  * before them; they lean back, snap shut over the player's head and sink with them. Plain Java; ticks and blocks, from
  * the middle of the player's feet, in the world's axes.
  * <p>
- * A jaw is layers of blocks along one curve: its ground outside of it, its flesh inside; the lobes, another layer farther
- * in, turned half a jaw round. In a layer every jaw keeps to its own wedge, narrowest when shut, and the lobes are always
- * shut as far as any jaw or farther, so nothing ever cuts into anything; each block is as big as finds room ({@link #rows}).
+ * It is three layers of blocks, each along a curve of its own ({@link Layer}), so that its rows stand close together
+ * open and shut: the jaws' ground, inside it their flesh, and inside that the lobes, half a jaw round, over the gaps
+ * between the jaws. In a layer every part keeps to its own wedge, narrowest when shut, and the lobes are always shut as
+ * far as any jaw or farther, so nothing cuts into anything.
  */
 public final class Jaws {
     /** The ground lies still; they come up; they lean back; they snap; shut they stand; they sink. */
@@ -24,28 +25,30 @@ public final class Jaws {
     public static final int SHUT = STILL + RISE + GAPE + SNAP, OVER = SHUT + STAND + SINK;
     /** So many jaws, and as many lobes of flesh between them. */
     public static final int JAWS = 5;
-    /** Their roots stand this far out, nothing of it farther than that; so high does it stand, so deep it sinks. */
-    public static final double ROOT = 3.2, REACH = 8, HIGH = 6.5, DEEP = 8;
+    /** Its curve's root is this far out; open it reaches so far out at the top, and so high; so deep it sinks. */
+    public static final double ROOT = 3.2, REACH = 7, HIGH = 6.6, DEEP = 8;
 
     /** What a piece is of: the ground round there, its flesh, a tooth. */
     public enum Stuff { GROUND, FLESH, TOOTH }
 
     /**
      * One block of {@code part} (a jaw, from {@link #JAWS} on a lobe, from twice that on a lump of its gums): so far
-     * {@code up} its curve, out from it ({@code out}, inward less than 0) and to its {@code side}; turned from the
-     * part's own way by {@code tilt}, {@code yaw}, {@code roll}.
+     * {@code up} its layer, out from the layer's middle ({@code out}, inward less than 0) and to its {@code side};
+     * turned from the part's own way by {@code tilt}, {@code yaw}, {@code roll}.
      */
     public record Piece(int part, Stuff stuff, double up, double out, double side, double size, double tilt, double yaw,
                         double roll, int look) {
     }
 
-    /** A jaw is this long; its lean shut, from its root on: {@code -BOWS * (its share of the way) ^ BENT}. */
+    /** The curve the layers follow is this long; its lean shut, from its root on: {@code -BOWS * (its share of the way) ^ BENT}. */
     private static final double LONG = 5.9, BOWS = 1.62, BENT = 1.45, STEP = 0.05;
-    /** They stand a little off the middle of their wedges, the layers a little off each other. */
+    /** Open, it leans out so far at its root, and so much more with every block up (radians). */
+    private static final double WIDE = 0.1, WIDER = 0.075;
+    /** The parts stand a little off the middle of their wedges, the layers a little off each other. */
     private static final double ASTRAY = 0.03, OFF = 0.02;
-    /** How thick its flesh is, and its lobes, which are only so long, their backs shorter; no tooth lower than this up a jaw. */
-    private static final double THICK = 0.74, LOBE = 0.64, SHORT = 3.7, BACK = 2.4, TOOTHLESS = 1.3;
-    /** Blocks smaller than this are no part of it; flesh may be pressed so far into flesh where it bends most, shut. */
+    /** How thick its flesh is, and its lobes; no tooth lower than this. */
+    private static final double THICK = 0.74, LOBE = 0.64, TOOTHLESS = 1.2;
+    /** Blocks smaller than this are no part of it; shut, those of a layer may be pressed so far into each other, on its inner side. */
     private static final double LEAST = 0.26, PRESSED = 0.16;
     /** A tooth: a chain of blocks, {how far in from the flesh, how far up, size}. */
     private static final double[][] FANG = {{0.15, 0, 0.34}, {0.43, 0.03, 0.27}, {0.66, 0.09, 0.19}, {0.81, 0.15, 0.12}};
@@ -53,9 +56,94 @@ public final class Jaws {
     private static final int LUMPS = 12;
     private static final double GUMS = 1.42, LUMP = 0.56, STICKS = 0.3;
 
-    /** The layers' rows: {how far up, how big, how many abreast}. */
-    private static final double[][] GROUND = rows(OFF, 1, 1, LONG), FLESH = rows(-OFF, -1, THICK, LONG),
-            LOBES = rows(-THICK - 3 * OFF, -1, LOBE, SHORT), BACKS = rows(-OFF, -1, THICK * 0.94, BACK);
+    /** Blocks no bigger than {@code most} along a curve that lies {@code in} from the jaws' own, side by side with it once shut. */
+    private static final class Layer {
+        final double in;
+        /** Its lean, shut, for every {@link #STEP} up it: on the inside of the bend it is the shorter. */
+        final double[] shut;
+        /** From the root up: {how far up, how big, how many abreast}. */
+        final List<double[]> rows = new ArrayList<>();
+        /** {how far up, how big}: the block that fills the hole left between all their tips, one part's alone. */
+        final double[] plug;
+
+        Layer(double in, double most) {
+            this.in = in;
+            List<Double> leans = new ArrayList<>();
+            for (double s = 0; s < LONG; ) {
+                leans.add(-BOWS * Math.pow(s / LONG, BENT));
+                s += STEP / (1 - in * BOWS * BENT / LONG * Math.pow(s / LONG, BENT - 1));
+            }
+            shut = leans.stream().mapToDouble(l -> l).toArray();
+            double[] open = curve(0, 1.3), closed = curve(1, 0), last = {-1.5 * most, most, 3};
+            while (last[0] + last[1] / 2 < shut.length * STEP && last[1] >= LEAST) {
+                rows.add(last);
+                double[] under = last;
+                double next = under[0] + 0.7 * under[1];
+                do {
+                    next += 0.01;
+                    last = fit(on(closed, next), next, most);
+                } while (deep(open, under, last) > 0.012 || deep(closed, under, last) > PRESSED);
+            }
+            double[] tip = rows.get(rows.size() - 1);
+            double hole = on(closed, tip[0])[0] - tip[1] / 2, turned = 2 * Math.PI / JAWS;
+            plug = new double[]{shut.length * STEP, 2 * hole / (Math.cos(turned) + Math.sin(turned))};
+        }
+
+        /** The row that fills its wedge at {@code up}, {@code at} there once shut: as few abreast as can, at most three. */
+        private static double[] fit(double[] at, double up, double most) {
+            for (int abreast = 1; ; abreast++) {
+                double size = most;
+                while (size > 0.1 && abreast * size > 2 * Math.tan(Math.PI / JAWS - ASTRAY)
+                        * (at[0] - size / 2 * (Math.cos(at[2]) + Math.abs(Math.sin(at[2])))) - 0.02) {
+                    size -= 0.01;
+                }
+                if (size < most || abreast == 3) {
+                    return new double[]{up, size, abreast};
+                }
+            }
+        }
+
+        private static double deep(double[] curve, double[] under, double[] over) {
+            return PetalFold.deep(box(on(curve, under[0]), under[1] / 2), box(on(curve, over[0]), over[1] / 2));
+        }
+
+        /** A row's block, seen from the side, as {@link PetalFold#box}. */
+        private static double[] box(double[] at, double h) {
+            double sin = Math.sin(at[2]), cos = Math.cos(at[2]);
+            return PetalFold.box(at[0], at[1], 0, h, h, h, new double[]{cos, -sin, 0}, new double[]{sin, cos, 0}, new double[]{0, 0, 1});
+        }
+
+        /** {r, y, lean} for every {@link #STEP} up it from the ground, {@code k} shut and leaning {@code open}: the outer layers the farther. */
+        double[] curve(double k, double open) {
+            double[] c = new double[3 * shut.length];
+            double r = ROOT - in, y = 0;
+            for (int i = 0; i < shut.length; i++) {
+                double wide = open * (WIDE + WIDER * i * STEP) * (1 - 0.15 * in), lean = wide + (shut[i] - wide) * k;
+                c[3 * i] = r;
+                c[3 * i + 1] = y;
+                c[3 * i + 2] = lean;
+                r += Math.sin(lean) * STEP;
+                y += Math.cos(lean) * STEP;
+            }
+            return c;
+        }
+
+        /** {r, y, lean} so far {@code up} a curve; under the ground straight down. */
+        static double[] on(double[] c, double up) {
+            if (up <= 0) {
+                return new double[]{c[0], up, 0};
+            }
+            double at = Math.min(up / STEP, c.length / 3 - 1.001);
+            int j = 3 * (int) at;
+            double f = at - (int) at;
+            return new double[]{c[j] + (c[j + 3] - c[j]) * f, c[j + 1] + (c[j + 4] - c[j + 1]) * f, c[j + 2] + (c[j + 5] - c[j + 2]) * f};
+        }
+    }
+
+    private static final Layer GROUND = new Layer(-0.5 - OFF, 1), FLESH = new Layer(THICK / 2 + OFF, THICK),
+            LOBES = new Layer(THICK + LOBE / 2 + 3 * OFF, LOBE);
+    /** Before it comes up it lies this much deeper: all of it under the ground. */
+    private static final double UNDER = GROUND.shut.length * STEP + 1;
 
     public final List<Piece> pieces;
     private final double[] turn = new double[2 * JAWS + LUMPS], late = new double[2 * JAWS + LUMPS], leans = new double[2 * JAWS],
@@ -68,40 +156,39 @@ public final class Jaws {
         for (int p = 0; p < 2 * JAWS; p++) {
             boolean lobe = p >= JAWS;
             turn[p] = from + 2 * Math.PI * (p + (lobe ? 0.5 : 0)) / JAWS + wild(r, ASTRAY);
-            late[p] = lobe ? 5 + 2 * r.nextDouble() : 6 * r.nextDouble();
+            late[p] = lobe ? 4 + 2 * r.nextDouble() : 6 * r.nextDouble();
             leans[p] = lobe ? 0.35 + 0.25 * r.nextDouble() : 0.7 + 0.5 * r.nextDouble();
-            snaps[p] = lobe ? 0 : 1.6 * r.nextDouble();
-            // Not all as long: shrunk toward its root it still keeps to its wedge (and shut they still meet).
-            double grown = (lobe ? 0.9 : 0.97) + (lobe ? 0.1 : 0.03) * r.nextDouble();
-            for (int k = 0; !lobe && k < GROUND.length; k++) {
-                double[] row = GROUND[k];
+            // The longest jaw and lobe fill the hole between the others: that jaw is the last to snap.
+            boolean longest = p % JAWS == 0;
+            snaps[p] = lobe ? 0 : longest ? 1.6 : 1.4 * r.nextDouble();
+            // The others are not all as long: shrunk toward its root it still keeps to its wedge (and shut they still meet).
+            double grown = longest ? 1 : 0.96 + 0.04 * r.nextDouble();
+            for (Layer layer : !longest ? List.<Layer>of() : lobe ? List.of(LOBES) : List.of(GROUND, FLESH)) {
+                made.add(new Piece(p, layer == GROUND ? Stuff.GROUND : Stuff.FLESH, layer.plug[0], 0, 0, layer.plug[1], 0, 0, 0, 1 + r.nextInt(15)));
+                if (layer != GROUND) {
+                    tooth(made, r, p, layer.plug[0], layer.plug[1], 0, layer.plug[1] / 0.55);
+                }
+            }
+            for (double[] row : lobe ? List.<double[]>of() : GROUND.rows) {
                 for (int n = 0; n < row[2]; n++) {
                     double size = row[1] * grown * (0.94 + 0.06 * r.nextDouble());
-                    made.add(new Piece(p, Stuff.GROUND, row[0] * grown, size / 2 + OFF + 0.16 * r.nextDouble(), (n - (row[2] - 1) / 2) * row[1] * grown,
+                    made.add(new Piece(p, Stuff.GROUND, row[0] * grown, 0.12 * r.nextDouble(), (n - (row[2] - 1) / 2) * row[1] * grown,
                             size, wild(r, 0.03), wild(r, 0.03), wild(r, 0.03), r.nextInt(16)));
                 }
             }
-            double in = lobe ? THICK + 3 * OFF : OFF;
-            double[][] rows = lobe ? LOBES : FLESH;
-            for (int k = 0; k < rows.length; k++) {
-                double[] row = rows[k];
+            List<double[]> rows = (lobe ? LOBES : FLESH).rows;
+            for (int k = 0; k < rows.size(); k++) {
+                double[] row = rows.get(k);
                 for (int n = 0; n < row[2]; n++) {
                     double size = row[1] * grown, side = (n - (row[2] - 1) / 2) * size;
-                    made.add(new Piece(p, Stuff.FLESH, row[0] * grown, -in - size / 2, side, size * 0.98, 0, 0, 0, r.nextInt(16)));
+                    // Side by side without a slit, their fronts not in one plane.
+                    made.add(new Piece(p, Stuff.FLESH, row[0] * grown, n % 2 * 0.012, side, size * 1.01, 0, 0, 0, r.nextInt(16)));
                     // Teeth: on a lobe's edges; on a jaw only down its middle, where no lobe comes before it.
                     if (row[0] > TOOTHLESS && (lobe ? k % 2 == 0 && (n == 0 || n == row[2] - 1) : n == 0) && r.nextInt(7) > 0) {
-                        double thick = Math.min(1, size / 0.55) * (0.55 + 0.45 * r.nextDouble()), off = wild(r, Math.min(0.12, size / 6));
-                        for (double[] f : FANG) {
-                            made.add(new Piece(p, Stuff.TOOTH, row[0] * grown + f[1] * thick, -in - size - f[0] * thick, (lobe ? side : 0) + off,
-                                    f[2] * thick, 0, 0, wild(r, 0.25), r.nextInt(4)));
-                        }
+                        tooth(made, r, p, row[0] * grown, size, (lobe ? side : 0) + wild(r, Math.min(0.12, size / 6)),
+                                Math.min(1, size / 0.55) * (0.55 + 0.45 * r.nextDouble()));
                     }
                 }
-            }
-        }
-        for (int p = JAWS; p < 2 * JAWS; p++) {
-            for (double[] row : BACKS) { // a lobe's back, in the gap between two jaws
-                made.add(new Piece(p, Stuff.FLESH, row[0], -OFF - row[1] / 2, 0, row[1], 0, 0, 0, r.nextInt(16)));
             }
         }
         for (int l = 0; l < LUMPS; l++) {
@@ -121,54 +208,11 @@ public final class Jaws {
         pieces = List.copyOf(made);
     }
 
-    /**
-     * The rows of one layer, beginning {@code from} its curve (out more than 0) and going {@code way} (1 out, -1 in), {how
-     * far up, how big, how many abreast}: from the root up, each as big as its wedge lets it be shut, at most {@code most},
-     * up to three abreast, {@code until} so far up, and as near the one under it as it can stand both shut and leaning
-     * right back.
-     */
-    static double[][] rows(double from, int way, double most, double until) {
-        double[][] poses = {curve(1, 0), curve(0, 1.3)};
-        List<double[]> rows = new ArrayList<>();
-        double[] last = {-most * 1.5, most, 3};
-        while (last[0] + last[1] / 2 < until && last[1] >= LEAST) {
-            rows.add(last);
-            double[] under = last;
-            double next = under[0] + under[1] * 0.6;
-            do {
-                next += 0.02;
-                last = fit(poses[0], next, from, way, most);
-            } while (next < LONG && !clear(poses, under, last, from, way));
+    /** A tooth on the inner side of its flesh's block of this {@code size}, so far {@code up} and to its {@code side}. */
+    private static void tooth(List<Piece> made, Random r, int p, double up, double size, double side, double thick) {
+        for (double[] f : FANG) {
+            made.add(new Piece(p, Stuff.TOOTH, up + f[1] * thick, -size / 2 - f[0] * thick, side, f[2] * thick, 0, 0, wild(r, 0.25), r.nextInt(4)));
         }
-        return rows.toArray(double[][]::new);
-    }
-
-    /** The row that fills its wedge at {@code up}: as few abreast as can, at most three. */
-    private static double[] fit(double[] shut, double up, double from, int way, double most) {
-        double[] at = on(shut, up);
-        for (int abreast = 1; ; abreast++) {
-            double size = most;
-            while (size > 0.1 && abreast * size > 2 * (at[0] + (from + (way < 0 ? -size : 0)) * Math.cos(at[2])
-                    - Math.abs(Math.sin(at[2])) * size / 2) * Math.tan(Math.PI / JAWS - ASTRAY) - 0.02) {
-                size -= 0.01;
-            }
-            if (size < most || abreast == 3) {
-                return new double[]{up, size, abreast};
-            }
-        }
-    }
-
-    private static boolean clear(double[][] poses, double[] under, double[] over, double from, int way) {
-        return PetalFold.deep(box(poses[0], under, from, way), box(poses[0], over, from, way)) <= (way < 0 ? PRESSED : 0.012)
-                && PetalFold.deep(box(poses[1], under, from, way), box(poses[1], over, from, way)) <= 0.012;
-    }
-
-    /** A row's block on a curve, seen from the side, as {@link PetalFold#box}. */
-    private static double[] box(double[] curve, double[] row, double from, int way) {
-        double[] at = on(curve, row[0]);
-        double sin = Math.sin(at[2]), cos = Math.cos(at[2]), out = from + way * row[1] / 2, h = row[1] / 2;
-        return PetalFold.box(at[0] + out * cos, at[1] - out * sin, 0, h, h, h, new double[]{cos, -sin, 0}, new double[]{sin, cos, 0},
-                new double[]{0, 0, 1});
     }
 
     private static double wild(Random r, double most) {
@@ -197,34 +241,6 @@ public final class Jaws {
         return smooth((t - STILL - late[p]) / (RISE - 6));
     }
 
-    /** A jaw's curve, {@code shut} so far and leaning {@code open}: {r, y, lean} for every {@link #STEP} up it from the ground. */
-    private static double[] curve(double shut, double open) {
-        int n = (int) (LONG / STEP) + 2;
-        double[] c = new double[3 * n];
-        double r = ROOT, y = 0;
-        for (int i = 0; i < n; i++) {
-            double s = i * STEP, wide = open * (0.1 + 0.1 * s), closed = -BOWS * Math.pow(s / LONG, BENT);
-            double lean = wide + (closed - wide) * shut;
-            c[3 * i] = r;
-            c[3 * i + 1] = y;
-            c[3 * i + 2] = lean;
-            r += Math.sin(lean) * STEP;
-            y += Math.cos(lean) * STEP;
-        }
-        return c;
-    }
-
-    /** {r, y, lean} so far {@code up} a curve; under the ground straight down. */
-    private static double[] on(double[] c, double up) {
-        if (up <= 0) {
-            return new double[]{ROOT, up, 0};
-        }
-        double at = Math.min(up / STEP, c.length / 3 - 1.001);
-        int j = 3 * (int) at;
-        double f = at - (int) at;
-        return new double[]{c[j] + (c[j + 3] - c[j]) * f, c[j + 1] + (c[j + 4] - c[j + 1]) * f, c[j + 2] + (c[j + 5] - c[j + 2]) * f};
-    }
-
     /** Numbers a piece in {@link #lay}: its middle, then where its own x, y, z axes point, by columns of a matrix row by row. */
     public static final int NUMBERS = 12;
 
@@ -233,33 +249,26 @@ public final class Jaws {
      * points out of the jaw (the ground's upper side outside), its x to the side, its z up the jaw.
      */
     public void lay(double t, double[] out) {
-        double[][] curves = new double[2 * JAWS][];
+        double[][] curves = new double[3 * JAWS][]; // the jaws' flesh, the lobes, the jaws' ground
         double sunk = sunk(t), open = open(t);
         double[] m = new double[9], q = new double[9];
         for (int i = 0; i < pieces.size(); i++) {
             Piece piece = pieces.get(i);
-            int p = piece.part();
-            double r, y, lean;
+            int p = piece.part(), c = piece.stuff() == Stuff.GROUND ? 2 * JAWS + p : p;
+            double[] at = {GUMS, piece.up() - (1 - risen(p, t)) * 1.8, 0};
             if (p < 2 * JAWS) {
-                if (curves[p] == null) {
+                if (curves[c] == null) {
                     double k = shut(t - snaps[p]);
-                    curves[p] = curve(k, open * leans[p] + 0.05 * open * (1 - k) * Math.sin(t * 0.6 + 2 * p));
+                    curves[c] = (c < JAWS ? FLESH : c < 2 * JAWS ? LOBES : GROUND)
+                            .curve(k, open * leans[p] + 0.05 * open * (1 - k) * Math.sin(t * 0.6 + 2 * p));
                 }
-                double[] at = on(curves[p], piece.up() - (1 - risen(p, t)) * (LONG + 1));
-                r = at[0];
-                y = at[1];
-                lean = at[2];
-            } else {
-                r = GUMS;
-                y = piece.up() - (1 - risen(p, t)) * 1.8;
-                lean = 0;
+                at = Layer.on(curves[c], piece.up() - (1 - risen(p, t)) * UNDER);
             }
-            double sin = Math.sin(lean), cos = Math.cos(lean), a = turn[p], ca = Math.cos(a), sa = Math.sin(a);
-            r += piece.out() * cos;
-            y -= piece.out() * sin;
+            double sin = Math.sin(at[2]), cos = Math.cos(at[2]), a = turn[p], ca = Math.cos(a), sa = Math.sin(a);
+            double r = at[0] + piece.out() * cos;
             int o = NUMBERS * i;
             out[o] = ca * r - sa * piece.side();
-            out[o + 1] = y - sunk;
+            out[o + 1] = at[1] - piece.out() * sin - sunk;
             out[o + 2] = sa * r + ca * piece.side();
             // Its own way: x to the side, y out of the jaw, z up it.
             m[0] = -sa;

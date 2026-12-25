@@ -1,5 +1,7 @@
 # The huge one's maw seen by somebody else (MP_SEED=1337 bash tools/mp-test.sh maw-mp-alice.txt maw-mp-bob.txt 480), Alice: she is
 # the one the police bring (maw-film.txt); her own eyes: a*.
+waitfor 2400 Bob joined
+wait 240
 cmd tremor status on
 render 10
 cmd gamerule doDaylightCycle false

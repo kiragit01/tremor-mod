@@ -51,8 +51,8 @@ import static tremor.core.maw.Jaws.STILL;
 public final class MawRenderer {
     /** The oil its jaws stand in: two bands of a swallow's ring, one within the other, this far out (blocks). */
     private static final double[] OIL = {Jaws.ROOT + 1.1, Jaws.ROOT};
-    /** How much of the light is left on its flesh, shut; a beat runs down it this fast (blocks a tick), this wide. */
-    private static final double LEFT = 0.12, BEAT = 0.35, BROAD = 0.45, BEATS = 11;
+    /** How much of the light is left on its flesh so long after it snapped (ticks); a beat runs down it this fast (blocks a tick), this wide, so often. */
+    private static final double LEFT = 0.12, DARKENS = 12, BEAT = 0.7, BROAD = 0.7, BEATS = 11;
     /** The view shakes by up to so many degrees as it comes up and as it snaps shut, this near in full (blocks). */
     private static final double COMES = 0.3, SNAPS = 1.7, NEAR = 7;
 
@@ -86,7 +86,8 @@ public final class MawRenderer {
     }
 
     private static final List<Maw> maws = new ArrayList<>();
-    private static List<LooseCubes.Mesh> beat; // PULSE: 0 dark, 1 lit, 2 dim
+    /** Its flesh, dark and dim: a beat makes it dim. */
+    private static final List<List<LooseCubes.Mesh>> FLESH = new ArrayList<>();
 
     private MawRenderer() {
     }
@@ -111,19 +112,21 @@ public final class MawRenderer {
     /** What each of its blocks is of: the ground's, of the column it lies over once shut, the one under it now and then. */
     private static Maw dressed(Maw maw) {
         Map<Long, List<LooseCubes.Mesh>> meshes = new HashMap<>();
-        BlockState flesh = TremorBlocks.LAIR_VEIN.get().defaultBlockState();
-        beat = LooseCubes.meshes(maw.level, meshes, flesh.setValue(LairVeinBlock.PULSE, 1), BlockPos.ZERO);
+        FLESH.clear();
+        for (int pulse : new int[]{0, 2}) {
+            FLESH.add(LooseCubes.meshes(maw.level, meshes, TremorBlocks.LAIR_VEIN.get().defaultBlockState().setValue(LairVeinBlock.PULSE, pulse), BlockPos.ZERO));
+        }
         maw.jaws.lay(SHUT, maw.laid);
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (int i = 0; i < maw.jaws.pieces.size(); i++) {
             Piece piece = maw.jaws.pieces.get(i);
-            BlockState state = switch (piece.stuff()) {
-                case GROUND -> ground(maw, maw.laid[Jaws.NUMBERS * i], maw.laid[Jaws.NUMBERS * i + 2], piece.look() % 3 == 0 ? 1 : 0, at);
-                case FLESH -> piece.look() == 0 ? TremorBlocks.LAIR_GRIP.get().defaultBlockState()
-                        : flesh.setValue(LairVeinBlock.PULSE, piece.look() > 11 ? 2 : 0);
-                case TOOTH -> TremorBlocks.DEPTH_TEETH.get(piece.look()).get().defaultBlockState();
-            };
-            maw.looks.add(LooseCubes.meshes(maw.level, meshes, state, at));
+            maw.looks.add(switch (piece.stuff()) {
+                case GROUND -> LooseCubes.meshes(maw.level, meshes, ground(maw, maw.laid[Jaws.NUMBERS * i], maw.laid[Jaws.NUMBERS * i + 2],
+                        piece.look() % 3 == 0 ? 1 : 0, at), at);
+                case FLESH -> piece.look() == 0 ? LooseCubes.meshes(maw.level, meshes, TremorBlocks.LAIR_GRIP.get().defaultBlockState(), at)
+                        : FLESH.get(piece.look() > 13 ? 1 : 0);
+                case TOOTH -> LooseCubes.meshes(maw.level, meshes, TremorBlocks.DEPTH_TEETH.get(piece.look()).get().defaultBlockState(), at);
+            });
         }
         return maw;
     }
@@ -247,7 +250,7 @@ public final class MawRenderer {
                 continue;
             }
             maw.jaws.lay(t, maw.laid);
-            double lit = 1 - (1 - LEFT) * Jaws.shut(t), beats = (t - STILL) / BEATS % 1 * BEATS * BEAT * 2;
+            double lit = 1 - (1 - LEFT) * Math.max(0, Math.min(1, (t - SHUT + SNAP / 2.0) / DARKENS)), beats = (t - STILL) % BEATS * BEAT;
             for (int i = 0; i < maw.looks.size(); i++) {
                 int o = Jaws.NUMBERS * i;
                 Piece piece = maw.jaws.pieces.get(i);
@@ -262,8 +265,8 @@ public final class MawRenderer {
                 if (piece.stuff() != Stuff.GROUND) {
                     sky = (int) Math.round(sky * lit);
                     block = (int) Math.round(block * lit);
-                    if (piece.stuff() == Stuff.FLESH && piece.look() % 2 == 1 && Math.abs(Jaws.HIGH - piece.up() - beats) < BROAD) {
-                        look = beat; // a beat runs down it
+                    if (piece.stuff() == Stuff.FLESH && piece.look() > 0 && Math.abs(Jaws.HIGH - piece.up() - beats) < BROAD) {
+                        look = FLESH.get(1);
                     }
                 }
                 System.arraycopy(maw.laid, o + 3, m, 0, 9);
