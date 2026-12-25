@@ -1,5 +1,5 @@
-# The huge one's maw seen by somebody else (maw-mp-alice.txt), Bob: hovering eleven blocks off, he sees it come up round Alice,
-# shut and sink with her: o*; then the ground there from above: p*.
+# The huge one's maw seen by somebody else (maw-mp-alice.txt), Bob: eleven blocks off, he sees it come up round Alice, shut
+# and sink with her, at 60 frames a second of the game's own time: o*; then the ground there from above: p*.
 render 10
 waitchunks
 waitfor 6000 MARK alice-ready
@@ -11,10 +11,10 @@ hud off
 cmd say MARK bob-ready
 waitfor 2400 MARK go
 wait 60
-cmd execute at Alice run tp @s ~9 ~2.6 ~6.5 facing entity Alice feet
-wait 40
-every 2 o
-wait 190
+cmd execute at Alice run tp @s ~8.5 ~ ~6.5 facing entity Alice eyes
+wait 43
+every 1/3 o
+wait 165
 every 0 o
 cmd tp @s ~-4 ~3 ~-3 ~ 50
 wait 10

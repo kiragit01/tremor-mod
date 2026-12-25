@@ -1,5 +1,5 @@
 # The huge one's maw seen by somebody else (MP_SEED=1337 bash tools/mp-test.sh maw-mp-alice.txt maw-mp-bob.txt 480), Alice: she is
-# the one the police bring (maw-film.txt); her own eyes: a*.
+# the one the police bring (maw-film.txt).
 waitfor 2400 Bob joined
 wait 240
 cmd tremor status on
@@ -35,9 +35,9 @@ look -90 4
 wait 10
 cmd say MARK go
 cmd tremor carry
-wait 120
-every 2 a
-wait 160
-every 0 a
+wait 95
+cmd tick rate 4
+wait 190
+cmd tick rate 20
 cmd say MARK alice-done
 quit

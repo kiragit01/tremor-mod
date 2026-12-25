@@ -162,7 +162,7 @@ public final class Jaws {
             boolean longest = p % JAWS == 0;
             snaps[p] = lobe ? 0 : longest ? 1.6 : 1.4 * r.nextDouble();
             // The others are not all as long: shrunk toward its root it still keeps to its wedge (and shut they still meet).
-            double grown = longest ? 1 : 0.96 + 0.04 * r.nextDouble();
+            double grown = longest ? 1 : 0.98 + 0.02 * r.nextDouble();
             for (Layer layer : !longest ? List.<Layer>of() : lobe ? List.of(LOBES) : List.of(GROUND, FLESH)) {
                 made.add(new Piece(p, layer == GROUND ? Stuff.GROUND : Stuff.FLESH, layer.plug[0], 0, 0, layer.plug[1], 0, 0, 0, 1 + r.nextInt(15)));
                 if (layer != GROUND) {
