@@ -1,0 +1,52 @@
+# The huge one's maw (maw-film.txt) in a tunnel three wide and three high: out of its walls and ceiling: f*.
+cmd tremor status off
+render 10
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback false
+cmd time set 2600
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+config ambush.enabled false
+config spawn.baseChance 0
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s -1747.5 20 1745.5 -90 0
+waitchunks
+wait 40
+cmd fill -1772 8 1722 -1696 40 1770 minecraft:stone
+cmd fill -1766 20 1744 -1702 22 1746 minecraft:air
+cmd setblock -1764 22 1744 minecraft:wall_torch[facing=south]
+cmd setblock -1758 22 1744 minecraft:wall_torch[facing=south]
+cmd setblock -1752 22 1744 minecraft:wall_torch[facing=south]
+cmd setblock -1746 22 1744 minecraft:wall_torch[facing=south]
+cmd setblock -1740 22 1744 minecraft:wall_torch[facing=south]
+cmd setblock -1734 22 1744 minecraft:wall_torch[facing=south]
+cmd setblock -1728 22 1744 minecraft:wall_torch[facing=south]
+cmd setblock -1722 22 1744 minecraft:wall_torch[facing=south]
+cmd setblock -1716 22 1744 minecraft:wall_torch[facing=south]
+cmd setblock -1710 22 1744 minecraft:wall_torch[facing=south]
+cmd setblock -1704 22 1744 minecraft:wall_torch[facing=south]
+cmd kill @e[type=item]
+wait 40
+cmd tremor spawn -1722 19 1745 add
+cmd execute positioned -1722 19 1745 run tremor mass 4
+cmd execute positioned -1722 19 1745 run tremor ai off
+cmd gamemode survival
+wait 60
+waitchunks
+hud off
+look -90 4
+wait 10
+cmd tremor carry
+wait 105
+every 2 f
+wait 34
+turn 0 -14 12
+wait 80
+every 0 f
+quit

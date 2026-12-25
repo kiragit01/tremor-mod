@@ -81,33 +81,40 @@ final class LooseCubes {
     static List<Mesh> meshes(ClientLevel level, Map<Long, List<Mesh>> kept, BlockState state, BlockPos at) {
         Minecraft mc = Minecraft.getInstance();
         int tint = mc.getBlockColors().getColor(state, level, at, 0) & 0xffffff;
-        return kept.computeIfAbsent((long) Block.getId(state) << 32 | tint, k -> {
-            var model = mc.getBlockRenderer().getBlockModel(state);
-            RandomSource random = RandomSource.create(42);
-            List<Mesh> made = new ArrayList<>();
-            for (RenderType type : model.getRenderTypes(state, random, ModelData.EMPTY)) {
-                float[][][] faces = new float[7][][];
-                for (int f = 0; f < 7; f++) {
-                    random.setSeed(42);
-                    List<BakedQuad> quads = model.getQuads(state, f < 6 ? Direction.from3DDataValue(f) : null, random,
-                            ModelData.EMPTY, type);
-                    faces[f] = new float[quads.size()][21];
-                    for (int n = 0; n < quads.size(); n++) {
-                        int[] v = quads.get(n).getVertices();
-                        for (int c = 0; c < 4; c++) {
-                            int o = c * v.length / 4;
-                            for (int i = 0; i < 3; i++) {
-                                faces[f][n][c * 5 + i] = Float.intBitsToFloat(v[o + i]);
-                            }
-                            faces[f][n][c * 5 + 3] = Float.intBitsToFloat(v[o + 4]);
-                            faces[f][n][c * 5 + 4] = Float.intBitsToFloat(v[o + 5]);
+        return kept.computeIfAbsent((long) Block.getId(state) << 32 | tint, k -> meshes(state, tint, 42));
+    }
+
+    /** The very block that stands at {@code at}, turned as that one is of the ways its model has. */
+    static List<Mesh> there(ClientLevel level, BlockState state, BlockPos at) {
+        return meshes(state, Minecraft.getInstance().getBlockColors().getColor(state, level, at, 0) & 0xffffff, state.getSeed(at));
+    }
+
+    private static List<Mesh> meshes(BlockState state, int tint, long seed) {
+        var model = Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
+        RandomSource random = RandomSource.create(seed);
+        List<Mesh> made = new ArrayList<>();
+        for (RenderType type : model.getRenderTypes(state, random, ModelData.EMPTY)) {
+            float[][][] faces = new float[7][][];
+            for (int f = 0; f < 7; f++) {
+                random.setSeed(seed);
+                List<BakedQuad> quads = model.getQuads(state, f < 6 ? Direction.from3DDataValue(f) : null, random,
+                        ModelData.EMPTY, type);
+                faces[f] = new float[quads.size()][21];
+                for (int n = 0; n < quads.size(); n++) {
+                    int[] v = quads.get(n).getVertices();
+                    for (int c = 0; c < 4; c++) {
+                        int o = c * v.length / 4;
+                        for (int i = 0; i < 3; i++) {
+                            faces[f][n][c * 5 + i] = Float.intBitsToFloat(v[o + i]);
                         }
-                        faces[f][n][20] = quads.get(n).isTinted() ? 1 : 0;
+                        faces[f][n][c * 5 + 3] = Float.intBitsToFloat(v[o + 4]);
+                        faces[f][n][c * 5 + 4] = Float.intBitsToFloat(v[o + 5]);
                     }
+                    faces[f][n][20] = quads.get(n).isTinted() ? 1 : 0;
                 }
-                made.add(new Mesh(faces, type != RenderType.solid(), tint));
             }
-            return made;
-        });
+            made.add(new Mesh(faces, type != RenderType.solid(), tint));
+        }
+        return made;
     }
 }

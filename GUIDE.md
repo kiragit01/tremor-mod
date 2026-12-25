@@ -70,7 +70,7 @@ Two creatures hunting the same player within 16 blocks of each other go to each 
 
 From four merged on, it's huge: its hill is about 5 blocks high and 11 across when it hunts. A huge one doesn't fit into places much narrower than its hill, so it doesn't go there itself: it sends out small creatures, its police. They come out of its hill when it lost you, or when you're somewhere it can't get to, one every 0.75 seconds, at most 3 at a time, and comb the ground 6 to 12 blocks around it, each its own way. They hear and hunt like any creature. Calm, they crawl back and flow into it. If the huge one is gone, its police become ordinary creatures.
 
-A police that reaches you doesn't start an Awakening. A hill rises under you and holds you, the screen goes dark, and you're in front of the huge one, held halfway in the ground. It crawls straight at you. And a huge one doesn't take you into the hollow: it takes you into the trial (except one gathered in a frenzy from shards you threw: that one takes you into the hollow, and except a pack with other players about: see "The pack").
+A police that reaches you doesn't start an Awakening. A hill rises under you and holds you, the screen goes dark, and you're in front of the huge one, held halfway in the ground. It crawls straight at you and dives right at your feet. The ground around you swells and tears into slabs, and its maw climbs out from under them and shuts over your head. And a huge one doesn't take you into the hollow: it takes you into the trial (except one gathered in a frenzy from shards you threw: that one takes you into the hollow, and except a pack with other players about: see "The pack").
 
 ## The pack
 
@@ -139,7 +139,7 @@ This is when it reached you at the peak of its anger (or almost at once after a 
 
 However it ends, after an Awakening the creature itself is gone: it goes deep.
 
-A setting changes what a catch does (`awakening.onCatch`). With `SWALLOW` there's no build-up and nothing to run from: you're held at once, its hill runs over you and swallows you straight into the hollow. With `KILL` the hill takes you in the same way and you die inside it, and the ground settles back with no crater; your things go into the creature's belly, or stay where you stood, or are gone (`awakening.killThings`). With no hollow there are no shards: of the things made from them only resonance arrows and the thumper are left, and a lair still takes you into the trial.
+A setting changes what a catch does (`awakening.onCatch`). With `SWALLOW` there's no build-up and nothing to run from: you're held at once, its hill runs over you and swallows you straight into the hollow. With `KILL` the hill takes you in the same way and you die inside it, and the ground settles back with no crater; a huge one eats you with its maw instead (see "Merging and the huge ones"); your things go into the creature's belly, or stay where you stood, or are gone (`awakening.killThings`). With no hollow there are no shards: of the things made from them only resonance arrows and the thumper are left, and a lair still takes you into the trial.
 
 ## It grows
 

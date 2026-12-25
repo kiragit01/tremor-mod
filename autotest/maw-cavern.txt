@@ -1,0 +1,61 @@
+# The huge one's maw (maw-film.txt) in a cave nine wide and five high: f*.
+cmd tremor status off
+render 10
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback false
+cmd time set 2600
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+config ambush.enabled false
+config spawn.baseChance 0
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s -1747.5 20 1745.5 -90 0
+waitchunks
+wait 40
+cmd fill -1772 8 1722 -1696 40 1770 minecraft:stone
+cmd fill -1766 20 1741 -1702 24 1749 minecraft:air
+cmd fill -1766 24 1741 -1702 24 1742 minecraft:stone
+cmd fill -1766 24 1748 -1702 24 1749 minecraft:stone
+cmd setblock -1764 21 1741 minecraft:wall_torch[facing=south]
+cmd setblock -1764 21 1749 minecraft:wall_torch[facing=north]
+cmd setblock -1757 21 1741 minecraft:wall_torch[facing=south]
+cmd setblock -1757 21 1749 minecraft:wall_torch[facing=north]
+cmd setblock -1750 21 1741 minecraft:wall_torch[facing=south]
+cmd setblock -1750 21 1749 minecraft:wall_torch[facing=north]
+cmd setblock -1743 21 1741 minecraft:wall_torch[facing=south]
+cmd setblock -1743 21 1749 minecraft:wall_torch[facing=north]
+cmd setblock -1736 21 1741 minecraft:wall_torch[facing=south]
+cmd setblock -1736 21 1749 minecraft:wall_torch[facing=north]
+cmd setblock -1729 21 1741 minecraft:wall_torch[facing=south]
+cmd setblock -1729 21 1749 minecraft:wall_torch[facing=north]
+cmd setblock -1722 21 1741 minecraft:wall_torch[facing=south]
+cmd setblock -1722 21 1749 minecraft:wall_torch[facing=north]
+cmd setblock -1715 21 1741 minecraft:wall_torch[facing=south]
+cmd setblock -1715 21 1749 minecraft:wall_torch[facing=north]
+cmd setblock -1708 21 1741 minecraft:wall_torch[facing=south]
+cmd setblock -1708 21 1749 minecraft:wall_torch[facing=north]
+cmd kill @e[type=item]
+wait 40
+cmd tremor spawn -1722 19 1745 add
+cmd execute positioned -1722 19 1745 run tremor mass 4
+cmd execute positioned -1722 19 1745 run tremor ai off
+cmd gamemode survival
+wait 60
+waitchunks
+hud off
+look -90 4
+wait 10
+cmd tremor carry
+wait 105
+every 2 f
+wait 34
+turn 0 -14 12
+wait 80
+every 0 f
+quit
