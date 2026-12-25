@@ -1,0 +1,84 @@
+# The hand's film for the owner (nesthand-sword.txt has every case): torn out with a sword in the other hand (t*), caught
+# and struck free (c*), torn out seen from outside (o*); every tick a frame, with the sound (loud.sh). nesthand-scene.txt
+# first.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nesthand-clip.txt -Ptremor_autotest_timeout=500
+cmd tremor status on
+waitchunks
+cmd gamerule sendCommandFeedback false
+view first
+cmd gamemode creative
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd give @s minecraft:iron_sword
+cmd tremor worldlair nest 1 back 0
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+waitchunks
+cmd tremor worldlair nest 1 anger 0
+cmd gamemode survival
+wait 200
+cmd effect give @s minecraft:instant_health 1 5 true
+hold forward+sneak 10
+wait 10
+log --- t: torn out, the key of a blow held
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 86
+every 1 t
+wait 20
+hold attack 30
+wait 74
+every 0 -
+wait 10
+cmd tremor status on
+cmd tremor worldlair nest 1 back 0
+cmd tremor worldlair nest 1 anger 0
+wait 20
+log --- c: caught, struck free with the sword
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 110
+every 1 c
+wait 20
+hold attack 20
+wait 14
+hold attack 1
+wait 13
+hold attack 1
+wait 13
+hold attack 1
+wait 50
+every 0 -
+cmd tremor status on
+cmd tremor worldlair nest 1 anger 0
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+wait 20
+hold forward+sneak 10
+wait 10
+log --- o: torn out, seen from outside
+probe nestgrab-cam-at-559.5,74.2,566.8,558.95,73.75,564.5
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 86
+every 1 o
+wait 20
+hold attack 30
+wait 74
+every 0 -
+wait 10
+cmd tremor status on
+cmd tremor worldlair nest 1 back 0
+cmd tremor worldlair nest 1 anger 0
+wait 20
+probe nestgrab-cam-off
+cmd tremor status on
+cmd tremor worldlair nest 1 anger 0
+quit

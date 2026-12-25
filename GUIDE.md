@@ -196,6 +196,8 @@ Now and then something happens you don't expect. Six such things:
 
 You end up in a copy of the place you were taken from, in this creature's own dimension. Other players see none of it; for them the ground where you stood is flat again, and you vanished without a trace.
 
+Sometimes it's a copy of another place where it ate you before: an old mine, a field, your own house. You still come out where it grabbed you this time, and the crater, if there is one, is there too.
+
 - It's dark there. Black fog, you see about 5 blocks, you can't sprint. A placed torch gives light, but the fog doesn't go anywhere. A faint light around you is just enough to make out the walls next to you.
 - Sneak, or stand still for a moment, and your eyes adjust: the fog draws back to 14 blocks, and comes back within half a second once you walk on. The price is the clock: sneaking is slow, and standing still softens the ground (below). The fog thickens as the walls close in.
 - You have 60 seconds. The bar at the top of the screen shows how much is left. Time's up — the ground takes you.
@@ -207,6 +209,7 @@ You end up in a copy of the place you were taken from, in this creature's own di
 - After 10 seconds the edges start closing in. In silence they creep at less than a tenth of a block a second, and your noise adds to that: walking on stone makes them about two and a half times faster, and the noise fades over 3 seconds. Sneaking adds nothing. They stop 6 blocks from where you arrived, and the way to the node always stays open.
 - Throw something (an item, an arrow, a snowball) so it lands at least 4 blocks from you, and the closing stops for 4 seconds. It works once in 8 seconds.
 - The walls 5 to 14 blocks from you bulge and draw back every couple of seconds, so the passages never look quite the same.
+- Now and then you hear steps behind you. They're your own: it repeats them a second late. Stop, and it takes one step more than you did. They do no harm, and it doesn't repeat anyone who sneaks.
 - Don't stand still. After 5 seconds in one spot (within a quarter of a block) the ground under you softens and starts pulling you in; stay on it for 10 seconds and the ground swallows you. Step off and it sets again 4 seconds later.
 - You can dig, but about seven times slower than usual.
 - There's a ceiling over you, so you can't escape over the top.
@@ -362,7 +365,8 @@ The node you carry out of a lair is a trap for creatures. It works with a thumpe
 
 - A thumper strikes the ground every 2 seconds while it has a redstone signal. Every blow is loud, heard even by a calm creature, so the creatures around come to it. Beating on without a break for over 3 minutes, it starts calling new ones: one every 2 minutes, 28 to 40 blocks from it, so leaving it on for long is dangerous.
 - Set the node in the ground and the thumper on it. When a creature presses against the node (within 2.5 blocks of it), a blow passes through it and pulls it in: its hill sinks into the node over 2.5 seconds and it's gone. A merged one loses one creature per blow; a huge one breaks the thumper instead.
-- A node holds 8. The fuller, the faster it beats, oil and cracks creep over the ground around it, and a comparator reads how full it is. Overfull, it bursts.
+- A node holds 8. The fuller, the faster it beats, oil and cracks creep over the ground around it, and a comparator reads how full it is.
+- The ninth doesn't fit, and the node is torn apart. It draws all its oil back in, goes quiet and beats nine times, and with every beat it gets darker around you. On the ninth the ground splits into a rift, up to 150 blocks long and at least 32 deep, so stand well back. Under an open sky the whole sky then lights up, and something big comes down out of it to have a look at you. After that everything the node held comes up by the rift, angry. Once it has started beating, you can't dig it out.
 - Broken, it lets out everything it holds, and they come out angry. Silk Touch digs it out whole, with them inside. Carry a nearly full one and it hums, and creatures hear whoever carries it; die with it and it bursts right there.
 
 ## Main nests and the lair's vine

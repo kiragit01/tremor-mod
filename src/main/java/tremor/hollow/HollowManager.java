@@ -185,10 +185,34 @@ public final class HollowManager {
      * at most (a huge one's too, when it swallows into the hollow), or one with {@code hollow.heartsByMass} off; one
      * of three or four is copied wider ({@link tremor.hollow.level.HeartClock#radius}).
      */
+    public static HollowEvent enter(ServerPlayer player, Origin origin, int mass) throws Refusal {
+        return enter(player, origin, mass, null);
+    }
+
     /** A test's seed for the next event made ({@code /tremor hollow enter hearts <n> seed <seed>}); null: none. */
     static Long testSeed;
 
-    public static HollowEvent enter(ServerPlayer player, Origin origin, int mass) throws Refusal {
+    /**
+     * The creature remembers where it ate (offered to the owner 2026-11-15, his yes 2026-12-25): one time in four the hollow of a
+     * player taken at {@code origin} is a copy of another place it ate them at, far from here. That place, or null.
+     */
+    public static Origin elsewhere(ServerPlayer player, Origin origin) {
+        return player.getRandom().nextFloat() < ELSEWHERE ? ateFar(player, origin) : null;
+    }
+
+    /** One of the places {@code player} was eaten at, {@value #FAR} blocks from {@code origin} or farther; null: none. */
+    static Origin ateFar(ServerPlayer player, Origin origin) {
+        State s = state(player.server);
+        List<Origin> far = s == null || s.data == null ? List.of() : s.data.ate(player.getUUID()).stream().filter(o ->
+                o.dimension() == origin.dimension() && !o.position().closerThan(origin.position(), FAR)).toList();
+        return far.isEmpty() ? null : far.get(player.getRandom().nextInt(far.size()));
+    }
+
+    private static final float ELSEWHERE = 0.25f;
+    private static final double FAR = 128;
+
+    /** The same, a copy of the place around {@code source}, of the same dimension; null: of the origin, as ever. */
+    public static HollowEvent enter(ServerPlayer player, Origin origin, int mass, Origin source) throws Refusal {
         State s = require(player.server);
         if (HollowDimension.is(player.level())) {
             throw new Refusal("Already in the hollow");
@@ -200,7 +224,7 @@ public final class HollowManager {
         if (s.data.activeCount() >= config.maxEvents.get()) {
             throw new Refusal("Already " + s.data.activeCount() + " hollow events (hollow.maxHollows)");
         }
-        BlockPos at = origin.blockPos();
+        BlockPos at = (source != null ? source : origin).blockPos();
         ServerLevel level = player.serverLevel();
         int hearts = tremor.hollow.level.HeartClock.hearts(mass, config.heartsByMass.get());
         HollowBox box = HollowBox.around(at.getX(), at.getY(), at.getZ(),
@@ -226,13 +250,15 @@ public final class HollowManager {
                 HollowEvent.Phase.COPYING);
         event.phaseStartTick = s.server.getTickCount();
         event.setHearts(hearts);
+        event.setSource(source);
         s.data.add(event);
         // Not in the hollow, so a way back still stored with the player is stale.
         forgetWayBack(player);
         s.holdTicket(event);
         blackout(player, true, config.fadeTicks.get());
-        Tremor.LOGGER.info("Hollow: {} starts at {} in {}, box {}, {} heart(s)", event, String.format(Locale.ROOT, "%.1f %.1f %.1f",
-                origin.position().x, origin.position().y, origin.position().z), origin.dimension().location(), box, event.hearts());
+        Tremor.LOGGER.info("Hollow: {} starts at {} in {}, box {}, {} heart(s){}", event, text(origin.position()),
+                origin.dimension().location(), box, event.hearts(), source == null ? "" : ", a copy of where it ate them before, "
+                        + text(source.position()));
         return event;
     }
 
@@ -810,7 +836,7 @@ public final class HollowManager {
                 end(event, HollowEvent.End.CANCELLED, now);
                 return;
             }
-            if (!slotReady(event)) {
+            if (!slotReady(event) || !sourceReady(event, player)) {
                 if (now - event.phaseStartTick > LOAD_TIMEOUT_TICKS) {
                     Tremor.LOGGER.warn("Hollow: the slot of {} did not load in {} ticks", event, LOAD_TIMEOUT_TICKS);
                     blackout(player, false, 0);
@@ -841,7 +867,7 @@ public final class HollowManager {
                         Math.min(origin.getMaxBuildHeight(), hollow.getMaxBuildHeight())));
             }
             HollowBox box = event.hollowBox();
-            Vec3 arrival = event.toHollow(event.origin().position());
+            Vec3 arrival = event.arrival();
             // The copy's own radius: a hollow of three or four hearts is wider than the config's (HeartClock.radius).
             HollowVault vault = new HollowVault(arrival.x, Math.floor(arrival.y), arrival.z,
                     (box.sizeX() - 1) / 2, event.player().getMostSignificantBits() ^ event.createdGameTime());
@@ -857,8 +883,8 @@ public final class HollowManager {
             if (now - event.phaseStartTick < fadeTicks()) {
                 return;
             }
-            Vec3 to = event.toHollow(event.origin().position());
-            move(player, () -> player.teleportTo(hollow, to.x, to.y, to.z, Set.of(), event.origin().yRot(),
+            releaseSource(event);
+            move(player, () -> player.teleportTo(hollow, arrival.x, arrival.y, arrival.z, Set.of(), event.origin().yRot(),
                     event.origin().xRot()));
             if (player.level() != hollow) {
                 Tremor.LOGGER.warn("Hollow: could not move {} into the hollow (another mod stopped it)", event);
@@ -867,6 +893,7 @@ public final class HollowManager {
                 return;
             }
             player.resetFallDistance();
+            data.ate(event.player(), event.origin());
             tremor.hollow.Marks.add(player); // in: a move that failed, or a level made again, counts none (the review)
             tremor.advancement.TremorTriggers.fire(tremor.advancement.TremorTriggers.HOLLOW, player);
             storeWayBack(player, event.exit());
@@ -1247,6 +1274,7 @@ public final class HollowManager {
 
         /** The player part of the event is over: its slot is cleared from now on. */
         void end(HollowEvent event, HollowEvent.End why, long now) {
+            releaseSource(event);
             event.setEnd(why);
             event.setPhase(HollowEvent.Phase.CLEARING, now);
             event.cursor = null;
@@ -1337,6 +1365,46 @@ public final class HollowManager {
                 hollow.getChunkSource().removeRegionTicket(TICKET, center, ticketDistance(event), center);
                 event.ticketHeld = false;
             }
+        }
+
+        /**
+         * Whether the place the copy is made of is there to be copied: at once around the player; another one
+         * ({@link HollowEvent#source}) once its chunks are loaded, held so till the copy is made. Where the player comes to is
+         * found then: by where they were eaten there, or on the bottom of the crater it left.
+         */
+        private boolean sourceReady(HollowEvent event, ServerPlayer player) {
+            if (event.source() == event.origin() || event.sourceReady) {
+                return true;
+            }
+            ServerLevel level = player.serverLevel();
+            if (!event.sourceHeld) {
+                event.sourceHeld = true;
+                ChunkPos center = sourceCenter(event);
+                level.getChunkSource().addRegionTicket(TICKET, center, event.box().chunkDistance(center.x, center.z), center);
+            }
+            if (!TerrainCopier.loaded(level, event.box())) {
+                return false;
+            }
+            Origin there = event.source();
+            event.setSource(new Origin(there.dimension(), standSpot(level, player, there.position(), true), there.yRot(),
+                    there.xRot()));
+            event.sourceReady = true;
+            data.setDirty();
+            return true;
+        }
+
+        private void releaseSource(HollowEvent event) {
+            ServerLevel level = event.sourceHeld ? server.getLevel(event.source().dimension()) : null;
+            if (level != null) {
+                event.sourceHeld = false;
+                ChunkPos center = sourceCenter(event);
+                level.getChunkSource().removeRegionTicket(TICKET, center, event.box().chunkDistance(center.x, center.z), center);
+            }
+        }
+
+        /** The chunk of the middle of the copied box. */
+        private static ChunkPos sourceCenter(HollowEvent event) {
+            return new ChunkPos(event.slotChunkX() - (event.offsetX() >> 4), event.slotChunkZ() - (event.offsetZ() >> 4));
         }
 
         private int ticketDistance(HollowEvent event) {

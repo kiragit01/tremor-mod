@@ -195,6 +195,8 @@ public final class TremorClient {
         game.addListener(tremor.client.render.OilRenderer::onClientTick);
         // No running in the hollow: the sprint key is let go before the player's tick, a sprint stopped after it
         // (and a sprint's push taken off a jump).
+        game.addListener(tremor.client.hollow.HollowEcho::onPlaySound);
+        game.addListener(tremor.client.hollow.HollowEcho::onClientTick);
         game.addListener(tremor.client.hollow.HollowStride::onPlayerTickPre);
         game.addListener(tremor.client.hollow.HollowStride::onPlayerTickPost);
         game.addListener(tremor.client.hollow.HollowStride::onJump);

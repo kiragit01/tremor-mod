@@ -1,0 +1,90 @@
+# The two tricks of the hollow (the owner's yes, 2026-12-25): a copy of a place it ate the player at before, and
+# their own steps behind them. Red is where it ate first, lime where it takes them the second time, 600 blocks off.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=hollow-elsewhere.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor restore
+config awakening.buildupSeconds 3
+config awakening.lethal false
+config hollow.level.standStillSeconds 60
+hud off
+log --- red: the first place
+cmd tp @s 860.5 202.0 300.5
+cmd forceload add 824 264 896 336
+wait 200
+waitchunks
+cmd fill 824 194 264 896 199 336 minecraft:stone
+cmd fill 824 200 264 896 200 336 minecraft:red_concrete
+cmd fill 824 201 264 896 230 336 minecraft:air
+cmd fill 853 201 293 867 204 307 minecraft:red_wool hollow
+cmd fill 854 204 294 866 204 306 minecraft:air
+cmd fill 854 201 294 866 203 306 minecraft:air
+cmd fill 859 201 307 861 203 307 minecraft:air
+cmd forceload remove all
+cmd kill @e[type=!player]
+cmd tp @s 860.5 201.0 300.5 0 10
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 4 true
+cmd tremor hollow enter elsewhere
+wait 10
+cmd tremor hollow enter
+wait 160
+waitchunks
+cmd execute if block ~ ~-1 ~ minecraft:red_concrete
+cmd tremor hollow leave
+wait 120
+cmd data get entity @s Pos
+log --- lime: taken here, but the hollow is of red
+cmd gamemode spectator
+cmd tp @s 860.5 172.0 900.5
+cmd forceload add 824 864 896 936
+wait 200
+waitchunks
+cmd fill 824 164 864 896 169 936 minecraft:stone
+cmd fill 824 170 864 896 170 936 minecraft:lime_concrete
+cmd fill 824 171 864 896 200 936 minecraft:air
+cmd forceload remove all
+cmd kill @e[type=!player]
+cmd tp @s 860.5 171.0 900.5 0 10
+cmd gamemode survival
+wait 200
+screenshot 1_home
+cmd tremor hollow enter elsewhere
+wait 160
+waitchunks
+cmd execute if block ~ ~-1 ~ minecraft:red_concrete
+cmd execute if block ~ ~-1 ~ minecraft:lime_concrete
+cmd data get entity @s Pos
+cmd effect give @s minecraft:night_vision infinite 0 true
+wait 20
+look 0 5
+screenshot 2_red_south
+look 90 5
+screenshot 3_red_west
+cmd tremor hollow status
+log --- out over the edge: beside lime, not red
+cmd tremor hollow outcome edge
+wait 200
+waitchunks
+cmd data get entity @s Pos
+cmd execute if block ~ ~-1 ~ minecraft:lime_concrete
+screenshot 4_after_edge
+log --- once more, lost: the crater is in lime
+cmd tp @s 860.5 171.0 900.5 0 10
+wait 40
+cmd tremor hollow enter elsewhere
+wait 160
+waitchunks
+cmd execute if block ~ ~-1 ~ minecraft:red_concrete
+cmd tremor hollow outcome defeat
+wait 300
+waitchunks
+cmd data get entity @s Pos
+look 0 0
+screenshot 5_after_defeat
+quit

@@ -834,7 +834,8 @@ final class Awakening {
                 return;
             }
             try {
-                hollowEvent = HollowManager.enter(player, tremor.hollow.Origin.of(player), mass());
+                tremor.hollow.Origin at = tremor.hollow.Origin.of(player);
+                hollowEvent = HollowManager.enter(player, at, mass(), HollowManager.elsewhere(player, at));
             } catch (HollowManager.Refusal refusal) {
                 Tremor.LOGGER.warn("Awakening #{}: {} cannot be swallowed into the hollow: {}", id, targetName,
                         refusal.getMessage());
@@ -937,9 +938,9 @@ final class Awakening {
     /** The hollow takes the target from where they stepped in, the screen going dark. */
     private void swallow(ServerPlayer player) {
         try {
-            hollowEvent = HollowManager.enter(player, new tremor.hollow.Origin(level.dimension(),
-                    new net.minecraft.world.phys.Vec3(focus.x(), focus.y(), focus.z()), player.getYRot(),
-                    player.getXRot()), mass());
+            tremor.hollow.Origin at = new tremor.hollow.Origin(level.dimension(), new net.minecraft.world.phys.Vec3(
+                    focus.x(), focus.y(), focus.z()), player.getYRot(), player.getXRot());
+            hollowEvent = HollowManager.enter(player, at, mass(), HollowManager.elsewhere(player, at));
         } catch (HollowManager.Refusal refusal) {
             Tremor.LOGGER.warn("Ambush #{}: {} cannot be swallowed into the hollow: {}", id, targetName,
                     refusal.getMessage());

@@ -1,7 +1,7 @@
 # One coming by itself is sometimes born big, the oftener the longer the player has played (the owner, 2026-12-25, page
-# point 12: «Норм»): 16 natural ones at growth level 4, 4 at level 0; the log names the mass of each ("of mass 2"). Then
+# point 12: «Норм»): 16 natural ones at growth level 4, 4 at level 0; the report names the mass of each ("of mass 2"). Then
 # 45 s of calm: none born big divides (no "divides" in the log), one of them made heavier by a command goes back only to
-# what it was born with. Stills of the first big one from the side (b_).
+# what it was born with.
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=bornbig.txt
 cmd tremor status on
 waitchunks
@@ -65,10 +65,8 @@ wait 5
 cmd gamemode spectator
 log --- calm for 45 s
 wait 900
-cmd tremor list
 log --- one made heavier: back to what it was born with
 cmd tremor mass 7
 wait 900
-cmd tremor list
 wait 10
 quit

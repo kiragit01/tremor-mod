@@ -58,6 +58,7 @@ public final class HollowCommands {
                                 .then(Commands.literal("seed").then(Commands.argument("seed", LongArgumentType.longArg())
                                         .executes(ctx -> enter(ctx, IntegerArgumentType.getInteger(ctx, "count"), false,
                                                 LongArgumentType.getLong(ctx, "seed")))))))
+                        .then(Commands.literal("elsewhere").executes(HollowCommands::enterElsewhere))
                         .then(Commands.literal("nightmare").executes(ctx -> enter(ctx, 1, true))
                                 .then(Commands.literal("hearts").then(Commands.argument("count",
                                         IntegerArgumentType.integer(1, HollowEvent.MAX_HEARTS))
@@ -315,6 +316,25 @@ public final class HollowCommands {
                 "Into the hollow: copying %d x %d x %d blocks into slot %d, %d heart%s%s", box.sizeX(), box.sizeY(),
                 box.sizeZ(), event.slot(), event.hearts(), event.hearts() == 1 ? "" : "s",
                 nightmare ? ", a nightmare" : "")), false);
+        return 1;
+    }
+
+    /** {@code /tremor hollow enter elsewhere}: into a copy of a place the creature ate the player at before. */
+    private static int enterElsewhere(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        Origin at = Origin.of(player), source = HollowManager.ateFar(player, at);
+        if (source == null) {
+            ctx.getSource().sendFailure(Component.literal("It ate you nowhere far from here"));
+            return 0;
+        }
+        try {
+            HollowManager.enter(player, at, 1, source);
+        } catch (HollowManager.Refusal refusal) {
+            ctx.getSource().sendFailure(Component.literal(refusal.getMessage()));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal("Into the hollow: a copy of "
+                + source.blockPos().toShortString()), false);
         return 1;
     }
 
