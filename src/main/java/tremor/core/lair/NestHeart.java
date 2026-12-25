@@ -38,18 +38,18 @@ public final class NestHeart {
     }
 
     /**
-     * Whether a stroke at its heart kills it at once, whatever its life: its tulip shut, the heart lies at the bottom of the
-     * cup, seen only down the mouth its out-breath opens ({@code breath} from a half, {@link NestBreath#breath}) while it
-     * is calm (its {@code anger} under {@link #NARROW}); its clients tell the stroke only along a clear line from the eye.
-     * With anything in hand or none (the owner, 2026-12-13: «Удар рукой пусть убивает гнездо тоже, то не логично»), at a
-     * nest holding nobody ({@code holds}). Sneaking or not: one stands up at the rim to see down into it. The owner,
-     * 2026-12-10: «сейчас давай сердце на дне сделай».
+     * Whether a hand can go down its mouth for its heart ({@link NestHand}): its tulip shut, the heart lies at the bottom of
+     * the cup (the owner, 2026-12-10: «сейчас давай сердце на дне сделай»), seen only down the mouth its out-breath opens
+     * ({@code breath} from a half, {@link NestBreath#breath}) while it is calm (its {@code anger} under {@link #NARROW}); its
+     * clients tell of the hand only along a clear line from the eye. At a nest holding nobody ({@code holds}). Sneaking or
+     * not: one stands up at the rim to see down into it. No blow reaches it there: tearing it out took the place of the one
+     * that killed at once (the owner, 2026-12-25: «вместо дефолт убийства вот сделать эту крутую анимацию»).
      */
-    public static boolean kills(double breath, double anger, boolean holds) {
+    public static boolean bare(double breath, double anger, boolean holds) {
         return breath >= 0.5 && anger < NARROW && !holds;
     }
 
-    /** How a nest died: its heart struck to nothing in the open cup, or by one stroke down its mouth. */
+    /** How a nest died: its heart struck to nothing in the open cup, or torn out down its mouth. */
     public static final int STRUCK = 0, THRUST = 2;
     /**
      * Killed, its nest grows back this long after it died while its lair lives (ticks: a game day, 20 minutes), its dry

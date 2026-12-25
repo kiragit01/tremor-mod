@@ -1175,6 +1175,7 @@ public final class WorldLairs {
                 }
                 raid(level, lair, live, now);
                 eat(level, lair, live, now);
+                MainNests.hands(level, lair, live, now);
             }
             case LOOSE, ESCAPE -> {
                 finale(level, lair, live, now);

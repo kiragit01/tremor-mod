@@ -780,43 +780,18 @@ public final class MainNests {
     /**
      * {@code player} strikes the heart of the main nest of {@code cave} (anyone but one its tentacles hang, who strikes only
      * them: point 8 of briefs/fixes-nests.md), their last stroke {@link NestDrag#GAP} ago. Shut, its heart lies at the
-     * bottom of the cup, struck as far as a blow at a mob reaches (from the rim, not from afar): a stroke
-     * down the mouth its calm out-breath opens kills it at once ({@link tremor.core.lair.NestHeart#kills}; its clients
-     * tell it only along a clear line from the eye), none other reaches it. In its open cup (holding someone, or
+     * bottom of the cup, where no stroke reaches it: a hand does ({@link NestHands}). In its open cup (holding someone, or
      * flinching) it takes the weapon's own attack as far as their swing has come back, half as much again critical
      * ({@link tremor.core.lair.NestHeart#damage}); the nest is angered, and squeezes whom it hangs ({@link #squeeze}).
      */
     private static void heart(ServerLevel level, Lair lair, WorldLairs.Live live, int cave, ServerPlayer player, long now) {
         Nest first = live.nests[cave * MainNest.STRANDS];
         int c = cave * MainNest.STRANDS;
-        boolean open = open(live.nests, c, now);
-        double[] h = heartAt(lair, first, open);
-        // Shut, as far as a blow at a mob (a little more for the time the stroke takes to come); its open cup as before.
-        double reach = open ? STRIKE_REACH : player.entityInteractionRange() + 0.5;
-        if (!first.alive || player.isSpectator() || !player.isAlive()
-                || player.getEyePosition().distanceToSqr(h[0], h[1], h[2]) > reach * reach
+        double[] h = heartAt(lair, first, true);
+        if (!first.alive || !open(live.nests, c, now) || player.isSpectator() || !player.isAlive()
+                || player.getEyePosition().distanceToSqr(h[0], h[1], h[2]) > STRIKE_REACH * STRIKE_REACH
                 || now < first.struckAt.getOrDefault(player.getUUID(), Long.MIN_VALUE) + NestDrag.GAP
                 || hangs(live.nests, c, player, now)) {
-            return;
-        }
-        if (!open) {
-            if (!tremor.core.lair.NestHeart.kills(breath(first, now), anger(first, now), holding(live.nests, c))) {
-                return;
-            }
-            first.struckAt.put(player.getUUID(), now);
-            first.heartStruck = now;
-            player.resetAttackStrengthTicker();
-            level.playSound(null, h[0], h[1], h[2], tremor.sound.TremorSounds.GRIP_TEAR.get(), SoundSource.HOSTILE, 0.9F, 0.6F);
-            level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK,
-                    tremor.block.TremorBlocks.LAIR_VEIN.get().defaultBlockState()), h[0], h[1] + 0.1, h[2], 8, 0.15, 0.1, 0.15, 0.06);
-            Tremor.LOGGER.info("Lair #{}: {} strikes the heart of cave {}'s main nest down its mouth on its out-breath with {}: "
-                            + "it dies at once ({} life it had, {} anger)", lair.id, player.getGameProfile().getName(), cave + 1,
-                    player.getMainHandItem().isEmpty() ? "a bare hand" : player.getMainHandItem().getItem(),
-                    String.format(Locale.ROOT, "%.1f", Double.isNaN(first.heart)
-                            ? tremor.core.lair.NestHeart.most(anger(first, now)) : first.heart),
-                    String.format(Locale.ROOT, "%.2f", anger(first, now)));
-            die(level, lair, live, cave, now, player.getGameProfile().getName(), tremor.core.lair.NestHeart.THRUST);
-            tremor.item.ToolWear.strike(player); // worn as by a blow at a mob
             return;
         }
         first.struckAt.put(player.getUUID(), now);
@@ -896,8 +871,8 @@ public final class MainNests {
      * tentacle is cut (all three go through), one it drags or lifts is let go, one it clings to too; every strand of it
      * out dies away from the root (cut there, giving nothing) and its snakes go limp; its clients let its petals fall
      * outward, dry, darken and shrink. A dead nest hears nothing, puts out no strand, gives no vine and does nothing in
-     * its lair's closing. {@code how}: {@link tremor.core.lair.NestHeart#STRUCK}, {@code THRUST} (one stroke down its
-     * mouth: quietly, no burst, one sigh, its clients drawing its own death).
+     * its lair's closing. {@code how}: {@link tremor.core.lair.NestHeart#STRUCK}, {@code THRUST} (torn out down its mouth:
+     * quietly, no burst, one sigh, its clients drawing its own death).
      */
     static void die(ServerLevel level, Lair lair, WorldLairs.Live live, int cave, long now, String by, int how) {
         Nest[] nests = live.nests;
@@ -941,7 +916,7 @@ public final class MainNests {
                 letGo(level, lair, nest, null, now);
             }
         }
-        if (!quiet) { // by one stroke down its mouth it dies quietly: no burst, one sigh
+        if (!quiet) { // its heart torn out it dies quietly: no burst, one sigh
             level.playSound(null, lair.x + first.at[0] + 0.5, lair.y + first.at[1] + 0.5, lair.z + first.at[2] + 0.5,
                     tremor.sound.TremorSounds.GRIP_BURST.get(), SoundSource.HOSTILE, 1.2F, 0.7F);
         }
@@ -949,7 +924,7 @@ public final class MainNests {
                 tremor.sound.TremorSounds.SIGH.get(), SoundSource.HOSTILE, 1.0F, 0.6F);
         tellHeart(level, lair, first, 0, now);
         Tremor.LOGGER.info("Lair #{}: {} kills the main nest of cave {}{}; {} let go, its strands limp; it grows back in {} ticks",
-                lair.id, by, cave + 1, quiet ? " by a stroke down its mouth" : ": its heart has no life left", freed,
+                lair.id, by, cave + 1, quiet ? ", its heart torn out" : ": its heart has no life left", freed,
                 tremor.core.lair.NestHeart.REGROWS);
         WorldLairs.status(level, quiet ? "worldlair: NEST DIES DOWN ITS MOUTH" : "worldlair: NEST DIES");
     }
@@ -1017,7 +992,7 @@ public final class MainNests {
                 first.heartStruck, first.opened, first.snakeHits, first.snakeAt.clone(), first.snakeAim.clone(),
                 first.snakeDodge.clone(), first.snakeReel.clone(), first.snakeCut.clone(), first.died, first.flinchUntil,
                 (float) first.breathFrom, first.angerAt, (float) first.anger, first.death, NestHands.id(level, first.hand),
-                first.hand.does, first.hand.since, first.hand.pried, first.hand.priedAt);
+                first.hand.does | (first.hand.off ? NestHand.OFF : 0), first.hand.since, first.hand.pried, first.hand.priedAt);
         for (ServerPlayer player : level.players()) {
             if (WorldLairs.about(lair, player.getX(), player.getZ(), WorldLairs.STAIN_TRACK)) {
                 PacketDistributor.sendToPlayer(player, told);
@@ -1097,6 +1072,16 @@ public final class MainNests {
     }
 
     // ---- hearing ----
+
+    /** In a raid the nests' strands lie still and they are not ticked: only the hands at their hearts go on. */
+    static void hands(ServerLevel level, Lair lair, WorldLairs.Live live, long now) {
+        for (int c = 0; live.nests != null && c < live.nests.length; c += MainNest.STRANDS) {
+            Nest first = live.nests[c];
+            if (first != null && first.alive && NestHands.tick(level, lair, live, c, false, now) && first.alive) {
+                tellHeart(level, lair, first, first.heartTold, now);
+            }
+        }
+    }
 
     /**
      * Whether a nest's strand holds or clings to {@code player} now, or its petals their hand: what their dragged, hung
@@ -1669,7 +1654,7 @@ public final class MainNests {
         // The client's cave checked against how many there are, not by its first strand's index (a cave told past
         // MAX_VALUE / STRANDS made that negative: the handler threw and the sender was cut off).
         boolean known = lair != null && cave >= 0 && cave < live.nests.length / MainNest.STRANDS;
-        if (k == NestDrag.HAND) { // the use key at its heart, the hand empty
+        if (k == NestDrag.HAND) { // a key held at its heart
             if (known && live.nests[cave * MainNest.STRANDS] != null) {
                 NestHands.told(level, lair, live, cave, player, Math.round(at), now);
             }

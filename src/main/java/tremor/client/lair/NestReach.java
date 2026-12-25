@@ -11,6 +11,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Camera;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -48,9 +49,10 @@ import tremor.network.TremorNestStrikePayload;
 import tremor.sound.TremorSounds;
 
 /**
- * A bare hand down a main nest's mouth for its heart ({@link NestHand}) as this client shows it. The use key pressed with
- * nothing in the main hand and the heart in the crosshair down the open mouth: the player's own arm, the very one the game
- * draws in the view, goes from where it rests over the rim and down on the heart; the heart gives by jerks, drawn out on
+ * A hand down a main nest's mouth for its heart ({@link NestHand}) as this client shows it. The attack or the use key
+ * pressed with the heart in the crosshair down the open mouth: the player's own arm, the very one the game
+ * draws in the view (with something in the main hand the other one, up from under the view, and the main hand goes on
+ * holding it), goes from where it rests over the rim and down on the heart; the heart gives by jerks, drawn out on
  * strands of its flesh between it and the petals that part one by one; torn out it comes up before the eyes, beats there a
  * few times more, dries and crumbles. Let go before, the arm comes back and the heart sinks. Their own hand answers the key
  * at once, the server ({@code tremor.lair.NestHands}) only confirms it: the times told are the same rules'. Everything drawn
@@ -80,6 +82,8 @@ final class NestReach {
     static final class Hand {
         /** Whose it is (an entity id), what it does since when (client time) as drawn; the same as last told. */
         int who = -1, does = NestHand.NONE, toldWho = -1, told = NestHand.NONE;
+        /** It is their off arm: the main hand holds something. */
+        boolean off;
         double since;
         long toldSince = Long.MIN_VALUE;
         /** When the pull at the heart began and how long it went on (ticks): which of its strands have parted, and when. */
@@ -131,12 +135,16 @@ final class NestReach {
     private static LairNests.Nest mine;
     private static WorldLairClient.Known mineIn;
     private static boolean heard;
-    /** The use key at the end of the last tick; still held from a hand that is done (it does nothing else till let go). */
-    private static boolean useDown, spent;
+    /** Which keys were down at the end of the last tick; the one that holds the hand in: it does nothing else till let go of, the hand done or not. */
+    private static boolean useDown, attackDown;
+    private static KeyMapping with;
     /** The field of view the world is drawn with (degrees), how much wider the arm is drawn at rest for it ({@link #rest}). */
     private static double fov = 70;
     private static float wide = 1;
-    /** Something taken in the main hand while its arm was in the cup: that arm goes out of the view, the thing comes in with it (0..1, eased). */
+    /**
+     * What the hand holds whose arm is in the cup is out of the view (0..1, eased): what the off hand held as its arm went,
+     * or something taken in the main hand while its arm was in: that arm goes out of the view, the thing comes in with it.
+     */
     private static double dip;
     /** Where the camera was put leaning this frame. */
     private static Vec3 leant;
@@ -147,20 +155,26 @@ final class NestReach {
     // ---- what it does: the key, what the server tells ----
 
     /**
-     * The use key: pressed anew with nothing in the main hand on the heart down the open mouth of a calm nest, the hand
-     * goes in; while it is in, the key does nothing else.
+     * The attack or the use key: pressed anew on the heart down the open mouth of a calm nest, the hand goes in; while it is
+     * in, the keys do nothing else (caught, a blow is one at the petals: {@link NestHold#onInteraction}).
      */
     static void onInteraction(InputEvent.InteractionKeyMappingTriggered event) {
         Minecraft mc = Minecraft.getInstance();
-        if (!event.isUseItem() || mc.player == null || mc.level == null) {
+        boolean attack = event.isAttack();
+        if (!attack && !event.isUseItem() || mc.player == null || mc.level == null) {
             return;
         }
-        if (mine != null && (useDown || mine.hand.does != NestHand.LEAVES) || spent) {
+        KeyMapping key = attack ? mc.options.keyAttack : mc.options.keyUse;
+        int does = mine == null ? NestHand.LEAVES : mine.hand.does;
+        if (key == with || does == NestHand.PULLS || does == NestHand.TORN || !attack && does != NestHand.LEAVES) {
+            if (does == NestHand.PULLS) {
+                with = key; // let go of and pressed again: it holds on
+            }
             event.setCanceled(true);
             event.setSwingHand(false);
             return;
         }
-        if (useDown || WorldLairClient.KNOWN.isEmpty() || !mc.player.getMainHandItem().isEmpty() || mc.player.isSpectator()) {
+        if ((attack ? attackDown : useDown) || WorldLairClient.KNOWN.isEmpty() || mc.player.isSpectator()) {
             return;
         }
         NestHold.Aim aim = NestHold.aim(mc);
@@ -169,7 +183,7 @@ final class NestReach {
         }
         LairNests.Nest nest = aim.nest();
         double now = mc.level.getGameTime();
-        if (!NestHeart.kills(nest.breath(now), MainNest.anger(nest.anger, nest.angerAt, now), false)
+        if (!NestHeart.bare(nest.breath(now), MainNest.anger(nest.anger, nest.angerAt, now), false)
                 || across(aim.known(), nest, mc.player) > NestHand.RIM + 0.1) {
             return;
         }
@@ -178,16 +192,21 @@ final class NestReach {
         mine = nest;
         mineIn = aim.known();
         heard = false;
+        with = key;
         nest.hand.who = mc.player.getId();
+        nest.hand.off = !mc.player.getMainHandItem().isEmpty();
         nest.hand.does(NestHand.PULLS, now);
-        tell(mc, 2);
+        tell(mc, nest.hand.off ? 3 : 2);
     }
 
     /** Each tick of their own hand: the key told while it is held; let go of, or no longer able to hold on, it comes out. */
     static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         useDown = mc.options.keyUse.isDown();
-        spent &= useDown;
+        attackDown = mc.options.keyAttack.isDown();
+        if (with != null && !with.isDown()) {
+            with = null;
+        }
         if (mine == null) {
             return;
         }
@@ -200,7 +219,9 @@ final class NestReach {
         if (h.does == NestHand.PULLS) {
             Vec3 heart = middle(mineIn, mine).add(h.heart.x, h.heart.y, h.heart.z);
             boolean aside = heart.subtract(mc.player.getEyePosition()).normalize().dot(mc.player.getViewVector(1)) < ASIDE;
-            if (!useDown || aside || !mc.player.isAlive() || !mc.player.getMainHandItem().isEmpty()
+            // Let go of at once, it still goes down on the heart and only then comes back: one sees what it is for.
+            if (with == null && now - h.since > NestHand.REACH || aside || !mc.player.isAlive()
+                    || !h.off && !mc.player.getMainHandItem().isEmpty()
                     || across(mineIn, mine, mc.player) > NEAR || !heard && now - h.since > UNHEARD) {
                 h.does(NestHand.LEAVES, now);
                 tell(mc, 0);
@@ -208,7 +229,6 @@ final class NestReach {
                 tell(mc, 1);
             }
         }
-        spent |= useDown;
         if (h.arm <= 0 && dip <= 0 && h.does != NestHand.PULLS && h.does != NestHand.CAUGHT && (h.does != NestHand.TORN || now - h.since > NestHand.CRUMBLES)) {
             mine = null; // the arm is at rest again: the game draws it on
         }
@@ -231,11 +251,12 @@ final class NestReach {
             h.priedTold = p.priedAt();
             h.priedAt = p.priedAt() == Long.MIN_VALUE ? Double.NEGATIVE_INFINITY : now;
         }
-        if (p.hand() == h.toldWho && p.handDoes() == h.told && p.handSince() == h.toldSince) {
+        int does = p.handDoes() & ~NestHand.OFF;
+        if (p.hand() == h.toldWho && does == h.told && p.handSince() == h.toldSince) {
             return; // told for another reason
         }
         h.toldWho = p.hand();
-        h.told = p.handDoes();
+        h.told = does;
         h.toldSince = p.handSince();
         if (first == mine && Minecraft.getInstance().player != null && p.hand() == Minecraft.getInstance().player.getId()) {
             heard = true;
@@ -244,6 +265,7 @@ final class NestReach {
             }
         }
         h.who = p.hand();
+        h.off = p.handDoes() != does;
         h.does(h.told, now - p.handSince() > 10 ? p.handSince() : now);
     }
 
@@ -251,7 +273,7 @@ final class NestReach {
     static void reset() {
         mine = null;
         mineIn = null;
-        spent = false;
+        with = null;
         dip = 0;
     }
 
@@ -273,6 +295,21 @@ final class NestReach {
                 && mc.getCameraEntity() == mc.player;
     }
 
+    /** Whether that arm is their main one: the game's own drawing of the main hand has nothing to show then. */
+    static boolean shownMain() {
+        return shown() && !mine.hand.off;
+    }
+
+    /** Which side the arm at a nest is on: 1 the right, -1 the left. */
+    static float side(Hand h, AbstractClientPlayer p) {
+        return p.getMainArm() == HumanoidArm.RIGHT != h.off ? 1 : -1;
+    }
+
+    /** The hand whose arm it is. */
+    private static InteractionHand its(Hand h) {
+        return h.off ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+    }
+
     /**
      * Their own hand in the first person view: eased on, the eye leant in over the rim along its way to the heart, the arm
      * and the heart placed by the camera as it stands then. The game asks the field of view after it has set the camera up.
@@ -291,7 +328,7 @@ final class NestReach {
         if (h.at == now && camera.getPosition().equals(leant)) {
             return; // asked twice in a frame
         }
-        dip = toward(dip, h.arm > 0 && !mc.player.getMainHandItem().isEmpty() ? 1 : 0, Mth.clamp(now - h.at, 0, 5) / 4);
+        dip = toward(dip, h.arm > 0 && !mc.player.getItemInHand(its(h)).isEmpty() ? 1 : 0, Mth.clamp(now - h.at, 0, 5) / 4);
         ease(mine, m, now);
         Vec3 way = m.add(0, tremor.core.lair.TulipShape.HEART_UP, 0).subtract(camera.getPosition());
         double in = Math.max(0, way.length() - LEANS) * NestHold.smooth(h.lean);
@@ -370,9 +407,10 @@ final class NestReach {
      */
     private static void place(LairNests.Nest first, Vector3f eye, Quaternionf view, AbstractClientPlayer p, float pt) {
         Hand h = first.hand;
-        float f = p.getMainArm() == HumanoidArm.RIGHT ? 1 : -1, c = across(p, f);
+        float f = side(h, p), c = across(p, f);
         float a = (float) NestHold.smooth(h.arm), u = (float) NestHold.smooth(h.up);
-        Matrix4f rest = rest(p, f, pt, p.getAttackAnim(pt) * (1 - a)); // caught, it is the other arm that strikes
+        // Caught, it is the other arm that strikes. The off arm rests under the view.
+        Matrix4f rest = rest(p, f, pt, h.off ? 0 : p.getAttackAnim(pt) * (1 - a), h.off ? 1 : dip);
         Vector3f from = rest.transformPosition(c, 10 / 16F, 0, new Vector3f());
         Vector3f way = from.sub(rest.transformPosition(c, -2 / 16F, 0, new Vector3f()), new Vector3f()).normalize();
         Quaternionf turn = rest.getNormalizedRotation(new Quaternionf()).premul(view);
@@ -433,15 +471,15 @@ final class NestReach {
 
     /**
      * Where the game itself draws the bare arm in the view (its {@code ItemInHandRenderer.renderPlayerArm}, the swing
-     * included), from the camera's own frame to the arm's: ours starts there and ends there, so the two never jump apart.
+     * included), from the camera's own frame to the arm's, {@code under} the view (0..1): ours starts there and ends there, so the two never jump apart.
      * The game draws it at a field of view of 70 whatever the world's: at rest ours is drawn that much wider ({@link #wide}).
      */
-    private static Matrix4f rest(AbstractClientPlayer p, float f, float pt, float swing) {
+    private static Matrix4f rest(AbstractClientPlayer p, float f, float pt, float swing, double under) {
         PoseStack pose = new PoseStack();
         if (p instanceof LocalPlayer me) {
             pose.mulPose(Axis.XP.rotationDegrees((me.getViewXRot(pt) - Mth.lerp(pt, me.xBobO, me.xBob)) * 0.1F));
             pose.mulPose(Axis.YP.rotationDegrees((me.getViewYRot(pt) - Mth.lerp(pt, me.yBobO, me.yBob)) * 0.1F));
-            pose.translate(0, -0.75 * dip, 0);
+            pose.translate(0, -0.75 * under, 0);
         }
         bare(pose, f, swing);
         pose.translate(-f * 5 / 16, 2 / 16F, 0); // the arm on its body, hanging a little out from it
@@ -514,7 +552,7 @@ final class NestReach {
     }
 
     static boolean offStrikes(Hand h, AbstractClientPlayer p) {
-        return h.does == NestHand.CAUGHT && p.getMainHandItem().isEmpty() && !p.getOffhandItem().isEmpty();
+        return h.does == NestHand.CAUGHT && !h.off && p.getMainHandItem().isEmpty() && !p.getOffhandItem().isEmpty();
     }
 
     /** The hand of {@code p} at a nest as it is seen from outside, placed for now ({@link #frame}); null: none, or seen from their own eyes. */
@@ -534,7 +572,8 @@ final class NestReach {
 
     /**
      * The game's own arm is not drawn while ours goes from its place and back to it; caught, the other arm comes up to
-     * strike with what the main hand holds (what the off hand holds goes down for it).
+     * strike with what the main hand holds (what the off hand holds goes down for it). The off arm in the cup, only what it
+     * held goes down for it: the main hand is as ever, and strikes.
      */
     static void onRenderHand(RenderHandEvent event) {
         LocalPlayer p = Minecraft.getInstance().player;
@@ -542,8 +581,8 @@ final class NestReach {
             return;
         }
         boolean main = event.getHand() == InteractionHand.MAIN_HAND;
-        if (!shown()) {
-            if (main && dip > 0) {
+        if (mine.hand.off || !shown()) {
+            if (event.getHand() == its(mine.hand) && dip > 0) {
                 event.getPoseStack().translate(0, -0.75 * dip, 0);
             }
             return;
@@ -598,7 +637,7 @@ final class NestReach {
         }
         Hand h = mine.hand;
         LocalPlayer p = mc.player;
-        float pt = event.getPartialTick().getGameTimeDeltaPartialTick(false), f = p.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
+        float pt = event.getPartialTick().getGameTimeDeltaPartialTick(false), f = side(h, p);
         Vec3 cam = event.getCamera().getPosition(), m = middle(mineIn, mine);
         Quaternionf view = event.getCamera().rotation();
         PoseStack pose = new PoseStack();

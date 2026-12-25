@@ -13,6 +13,7 @@ import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import org.joml.Matrix3f;
@@ -66,7 +67,7 @@ final class NestBent {
      */
     static void place(LairNests.Nest first, Vec3 m, AbstractClientPlayer p, float pt) {
         NestReach.Hand h = first.hand;
-        float f = p.getMainArm() == HumanoidArm.RIGHT ? 1 : -1, px = PIXEL * p.getScale();
+        float f = NestReach.side(h, p), px = PIXEL * p.getScale();
         float a = (float) NestHold.smooth(h.arm), u = (float) NestHold.smooth(h.up);
         float stays = p.isCrouching() ? STAYS : 0, low = stays * u;
         Vector3f feet = new Vector3f((float) (Mth.lerp(pt, p.xo, p.getX()) - m.x), (float) (Mth.lerp(pt, p.yo, p.getY()) - m.y),
@@ -167,7 +168,8 @@ final class NestBent {
         PoseStack stack = event.getPoseStack();
         float a = (float) NestHold.smooth(h.arm), yaw = p.yBodyRot, yawO = p.yBodyRotO;
         HumanoidArm main = p.getMainArm();
-        boolean other = h.does == NestHand.CAUGHT && !NestReach.offStrikes(h, p); // the free arm strikes, with what the main hand holds
+        boolean other = h.does == NestHand.CAUGHT && !h.off && !NestReach.offStrikes(h, p); // the free arm strikes, with what the main hand holds
+        ItemStack put = h.off ? p.getOffhandItem() : ItemStack.EMPTY; // what the hand in the cup held is not seen in it
         Worn worn = new Worn(p, h.stance, a);
         drawing = true;
         stack.pushPose();
@@ -175,6 +177,9 @@ final class NestBent {
             p.yBodyRot = p.yBodyRotO = h.stance.yaw;
             if (other) {
                 p.setMainArm(main.getOpposite());
+            }
+            if (!put.isEmpty()) {
+                p.getInventory().offhand.set(0, ItemStack.EMPTY);
             }
             if (p.isCrouching()) { // the game draws a crouching body lower
                 stack.translate(0, a * p.getScale() * 2 / 16, 0);
@@ -191,6 +196,9 @@ final class NestBent {
             p.yBodyRotO = yawO;
             if (other) {
                 p.setMainArm(main);
+            }
+            if (!put.isEmpty()) {
+                p.getInventory().offhand.set(0, put);
             }
         }
     }

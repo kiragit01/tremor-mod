@@ -1,5 +1,5 @@
-# What a nest did before the bare hand came to it still goes on (nesthand-scene.txt first): the stealth stroke down its
-# mouth kills it at once (s*; the report's NEST DIES DOWN ITS MOUTH), and its strand takes the legs, hauls and hangs (h*), is cut and drops them.
+# What a nest did before the hand came to it still goes on (nesthand-scene.txt first): its strand takes the legs, hauls and
+# hangs (h*), is cut and drops them.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nesthand-old.txt -Ptremor_autotest_timeout=300
 cmd tremor status on
 waitchunks
@@ -16,19 +16,6 @@ wait 60
 hold forward+sneak 10
 wait 10
 probe nestgrab-aim-heart
-waitfor 200 worldlair: NEST 1 BREATHES OUT
-wait 10
-probe nestgrab-aim-heart
-wait 3
-log --- s: the stealth stroke with a bare hand
-every 4 s
-wait 4
-hold attack 2
-wait 60
-every 0 -
-cmd tremor worldlair nest 1 back 0
-cmd tremor worldlair nest 1 anger 0
-wait 40
 log --- h: a sound by it, its strand for the legs
 cmd tp @s 561.5 73 563.5 100 25
 wait 60

@@ -1,4 +1,4 @@
-# The scene of the nesthand-*.txt scripts, made once (the world stays between runs): the lair of nestcup-fist.txt, its
+# The scene of the nesthand-*.txt scripts, made once (the world stays between runs): the lair of nestcup-kill.txt, its
 # cave 1 with a main nest at 558.5 73 564.5. Run this first, then the others.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nesthand-scene.txt -Ptremor_autotest_timeout=900
 cmd tremor status on

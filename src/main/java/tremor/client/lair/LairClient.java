@@ -101,9 +101,9 @@ public final class LairClient {
         game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, NestHold::onCameraDistance); // after the autotest's
         game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, NestHold::onComputeFov); // the film's eyes
         game.addListener(NestHold::onRenderLevelStage);
+        game.addListener(NestReach::onInteraction); // a hand down a nest's mouth for its heart: before the strokes
         game.addListener(NestHold::onInteraction);
         game.addListener(NestHold::onRenderHand);
-        game.addListener(NestReach::onInteraction); // a bare hand down a nest's mouth for its heart
         game.addListener(NestReach::onClientTick);
         game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, NestReach::onComputeFov); // leaning in, after the film's eyes
         game.addListener(NestReach::onRenderLevelStage);

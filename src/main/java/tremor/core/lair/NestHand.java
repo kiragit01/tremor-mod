@@ -1,10 +1,11 @@
 package tremor.core.lair;
 
 /**
- * A bare hand down a main nest's mouth for its heart (the owner, 2026-12-10, on «вместо удара вырывать сердце голой рукой.
+ * A hand down a main nest's mouth for its heart (the owner, 2026-12-10, on «вместо удара вырывать сердце голой рукой.
  * Держишь кнопку секунду, а если бутон сомкнётся раньше, он хватает за руку»: «это звучит крайне интересно»; 2026-12-22:
- * «можешь кстати наверное и агента на хват руки от гнезда в логове отправить»): the use key held with nothing in the main
- * hand, the arm goes down on the heart ({@link #REACH}) and draws it by jerks ({@link #drawn}) on strands of its own flesh
+ * «можешь кстати наверное и агента на хват руки от гнезда в логове отправить»; 2026-12-25: «вместо дефолт убийства вот
+ * сделать эту крутую анимацию»): the attack or the use key held, whatever is in the main hand (with something in it the off
+ * arm goes), the arm goes down on the heart ({@link #REACH}) and draws it by jerks ({@link #drawn}) on strands of its own flesh
  * that part one by one ({@link #PARTS}), till it tears out ({@link #TEARS}). Let go before, it sinks back. The nest's
  * out-breath is the clock ({@link #next}): its petals clenching first, on the in-breath or because something angered it,
  * catch the arm and squeeze it ({@link #squeezes}) till they are struck open ({@link #LIFE}) or its strand has come for
@@ -14,6 +15,8 @@ package tremor.core.lair;
 public final class NestHand {
     /** What a hand at a nest does: none there, pulling, let go and leaving, out with the heart, caught, out of the bud's hold. */
     public static final int NONE = 0, PULLS = 1, LEAVES = 2, TORN = 3, CAUGHT = 4, FREED = 5;
+    /** Told with what it does ({@code TremorNestHeartPayload}): it is the off arm. */
+    public static final int OFF = 16;
     /** An arm reaches the heart from this near the nest's middle (blocks across: at the rim, a step off at the most). */
     public static final double RIM = 1.2;
     /** The arm is down on the heart after this long (ticks), and has torn it out once held this long in all (1.1 s). */
@@ -48,7 +51,7 @@ public final class NestHand {
 
     /**
      * What a hand that has pulled for {@code held} ticks does now: {@link #LEAVES}, no longer {@code kept} at it (the key
-     * let go, something in hand, gone from the rim); {@link #TORN}, held long enough; {@link #CAUGHT}, the nest breathing in
+     * let go, something taken in that hand, gone from the rim); {@link #TORN}, held long enough; {@link #CAUGHT}, the nest breathing in
      * ({@code breath} under a half, {@link NestBreath#breath}; begun too late for this out-breath) or {@code angered} since
      * the hand went in; else it pulls on.
      */

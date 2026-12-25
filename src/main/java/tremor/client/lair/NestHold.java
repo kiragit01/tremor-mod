@@ -674,7 +674,7 @@ public final class NestHold {
      */
     private static void handsOff(Minecraft mc, double pt) {
         boolean off = mc.player != null && mc.level != null && punchy()
-                && (handOut(mc, mc.level.getGameTime() + pt) >= 1 || NestReach.shown());
+                && (handOut(mc, mc.level.getGameTime() + pt) >= 1 || NestReach.shownMain());
         if (off != handsOff) {
             handsOff = off;
             mc.gameRenderer.setRenderHand(!off);
