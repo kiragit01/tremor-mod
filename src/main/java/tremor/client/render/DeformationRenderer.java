@@ -327,7 +327,7 @@ public final class DeformationRenderer {
     /** The box (least and most block, inclusive) of the columns drawn this frame: a block outside it has no copy. */
     private static int drawnMinX, drawnMinY, drawnMinZ, drawnMaxX = -1, drawnMaxY = -1, drawnMaxZ = -1;
 
-    /** Whether block (x, y, z) lies outside the box of this frame's drawn columns ({@link #copy}, {@link #seams}). */
+    /** Whether block (x, y, z) lies outside the box of the blocks this frame's copies show ({@link #copy}, {@link #seams}). */
     private static boolean outsideDrawn(int x, int y, int z) {
         return x < drawnMinX || x > drawnMaxX || y < drawnMinY || y > drawnMaxY || z < drawnMinZ || z > drawnMaxZ;
     }
@@ -685,29 +685,64 @@ public final class DeformationRenderer {
     }
 
     /**
-     * The seam's copies standing for the block at (x, y, z) this frame ({@link Column#cross}): rows of copies of it the
-     * other way, filling the corner a ledge's two faces leave as they go apart (as {@code draw} lays them). Paint riding
-     * the block is drawn on each as on its own copy (the owners, 2026-11-27: a lair's heaving dome and the hollow's
-     * breathing walls showed them bare, grey boxes and gaps in the flesh). Empty if none.
+     * The other copies showing the block at (x, y, z) this frame than the one it rides in ({@link #copy}): the seam's
+     * ({@link Column#cross}), rows of copies the other way filling the corner a ledge's two faces leave as they go apart
+     * (as {@code draw} lays them); and, of a block that stands still while a copy of it goes up its open side
+     * ({@link Column#wraps}), the block itself, its foot seen under that copy. Paint riding the block is drawn on each
+     * as on its own copy (the owners, 2026-11-27: a lair's heaving dome and the hollow's breathing walls showed them
+     * bare, grey boxes and gaps in the flesh). Empty if none.
      */
     public static List<Copy> seams(int x, int y, int z) {
         if (!frameReady || frameWarp || outsideDrawn(x, y, z)) {
             return List.of();
         }
-        Column col = columns.get(VoxelPos.pack(x, y, z));
-        if (col == null || col.fill || col.cross == null || col.drawnStamp != frameStamp || col.meshes.isEmpty()) {
-            return List.of();
+        shown();
+        return seamCopies.getOrDefault(VoxelPos.pack(x, y, z), List.of());
+    }
+
+    /** This frame's {@link #seams}, and the copy each block rides in that has no column of its own drawn ({@link #copy}). */
+    private static final Map<Long, List<Copy>> seamCopies = new HashMap<>();
+    private static final Map<Long, Copy> wrapCopies = new HashMap<>();
+    /** The frame they were worked out in: at its first question. */
+    private static int shownStamp;
+
+    /** Works out {@link #seamCopies} and {@link #wrapCopies}, once a frame: which block each copy shows ({@link Column#look}). */
+    private static void shown() {
+        if (shownStamp == frameStamp) {
+            return;
         }
-        float bx = (float) (x - camX), by = (float) (y - camY), bz = (float) (z - camZ);
-        float grow = col.grow * Math.max(1f, (float) Math.sqrt(bx * bx + by * by + bz * bz) / GROW_DISTANCE);
-        List<Copy> out = new ArrayList<>();
-        for (int k = 1, stack = (int) Math.ceil(col.h); k <= stack; k++) {
-            double off = Column.seamOff(col.h, k), length = Column.seamLength(col.crossReach, col.h, off);
-            for (int s = 0; length - s > Column.SEAM_MIN; s++) {
-                out.add(new Copy(col.axis, off, Column.stackGrow(grow, k + s), col.cross, length - s));
+        shownStamp = frameStamp;
+        seamCopies.clear();
+        wrapCopies.clear();
+        for (int i = 0, n = drawn.size(); i < n; i++) {
+            Column col = drawn.get(i);
+            int stack = (int) Math.ceil(col.h);
+            if (col.fill || col.meshes.isEmpty() || wall(col) || col.cross == null && col.copies <= stack) {
+                continue;
+            }
+            float bx = (float) (col.x - camX), by = (float) (col.y - camY), bz = (float) (col.z - camZ);
+            float grow = col.grow * Math.max(1f, (float) Math.sqrt(bx * bx + by * by + bz * bz) / GROW_DISTANCE);
+            Direction a = col.axis;
+            for (int k = 1; col.cross != null && k <= stack; k++) {
+                double off = Column.seamOff(col.h, k, col.under.isEmpty());
+                double length = Column.seamLength(col.crossReach, col.h, off);
+                int deep = Math.min(k, col.under.size());
+                List<Copy> row = seamCopies.computeIfAbsent(VoxelPos.pack(col.x - deep * a.getStepX(),
+                        col.y - deep * a.getStepY(), col.z - deep * a.getStepZ()), key -> new ArrayList<>(2));
+                for (int s = 0; length - s > Column.SEAM_MIN; s++) {
+                    row.add(new Copy(a, off + deep, Column.stackGrow(grow, k + s), col.cross, length - s));
+                }
+            }
+            for (int k = stack; k < col.copies; k++) {
+                int x = col.x - k * a.getStepX(), y = col.y - k * a.getStepY(), z = col.z - k * a.getStepZ();
+                long key = VoxelPos.pack(x, y, z);
+                Column own = columns.get(key);
+                if (own == null || own.drawnStamp != frameStamp) {
+                    wrapCopies.put(key, new Copy(a, col.h, Column.stackGrow(grow, k)));
+                    seamCopies.computeIfAbsent(key, any -> new ArrayList<>(2)).add(new Copy(a, 0, 0));
+                }
             }
         }
-        return out;
     }
 
     /**
@@ -781,7 +816,8 @@ public final class DeformationRenderer {
 
     /**
      * The copy the block at (x, y, z) rides in this frame, for paint lying on the ground that must ride with it (the
-     * oil's stains); null if the block shows where it is. Valid from this renderer's {@code AFTER_BLOCK_ENTITIES} on
+     * oil's stains): the top one of its own column, or the one a column over it draws of it down an open side
+     * ({@link Column#wraps}); null if the block shows where it is. Valid from this renderer's {@code AFTER_BLOCK_ENTITIES} on
      * (its listener runs first there); earlier in the frame it tells the frame before's.
      */
     public static Copy copy(int x, int y, int z) {
@@ -793,7 +829,8 @@ public final class DeformationRenderer {
         }
         Column col = columns.get(VoxelPos.pack(x, y, z));
         if (col == null || col.fill || col.drawnStamp != frameStamp || col.meshes.isEmpty()) {
-            return null;
+            shown();
+            return wrapCopies.get(VoxelPos.pack(x, y, z));
         }
         float bx = (float) (x - camX), by = (float) (y - camY), bz = (float) (z - camZ);
         return new Copy(col.axis, col.h,
@@ -813,6 +850,10 @@ public final class DeformationRenderer {
             if (!col.fill && col.drawnStamp == frameStamp && !col.meshes.isEmpty()) {
                 each.accept(BlockPos.asLong(col.x, col.y, col.z));
             }
+        }
+        shown();
+        for (long key : wrapCopies.keySet()) {
+            each.accept(BlockPos.asLong(VoxelPos.x(key), VoxelPos.y(key), VoxelPos.z(key)));
         }
     }
 
@@ -1005,6 +1046,7 @@ public final class DeformationRenderer {
     public static void reset() {
         groundShownAt = Long.MIN_VALUE / 2; // a new level's ground is not shown yet
         shared.clear();
+        buried.clear();
         columns.clear();
         bumps.clear();
         frameBumps.clear();
@@ -1098,6 +1140,7 @@ public final class DeformationRenderer {
         if (modelsChanged) {
             modelsChanged = false;
             shared.clear();
+            buried.clear();
             columns.clear();
             bumps.clear();
             bridgeCells.clear();
@@ -1306,7 +1349,6 @@ public final class DeformationRenderer {
         drawnMaxX = drawnMaxY = drawnMaxZ = Integer.MIN_VALUE;
         for (int i = 0, n = drawn.size(); i < n; i++) {
             Column col = drawn.get(i);
-            frameLayers |= col.layers;
             drawnMinX = Math.min(drawnMinX, col.x);
             drawnMinY = Math.min(drawnMinY, col.y);
             drawnMinZ = Math.min(drawnMinZ, col.z);
@@ -1317,6 +1359,21 @@ public final class DeformationRenderer {
             // ground over the body whatever the look, and cost a good part of the frame).
             col.cross = frameWarp || col.fill || frameWall && col.inZone && !col.inBump ? null : seam(seams, col, ground);
             col.drawnStamp = frameStamp;
+        }
+        for (int i = 0, n = drawn.size(); i < n; i++) {
+            Column col = drawn.get(i);
+            if (!col.fill && !wall(col)) {
+                stack(level, seams, col); // once all are marked drawn: they cover each other
+                // How far under its own the blocks its copies show lie (seams, copy).
+                int deep = Math.max(col.copies - 1, col.cross == null ? 0 : (int) Math.ceil(col.h));
+                drawnMinX = Math.min(drawnMinX, col.x - deep * Math.max(0, col.axis.getStepX()));
+                drawnMinY = Math.min(drawnMinY, col.y - deep * Math.max(0, col.axis.getStepY()));
+                drawnMinZ = Math.min(drawnMinZ, col.z - deep * Math.max(0, col.axis.getStepZ()));
+                drawnMaxX = Math.max(drawnMaxX, col.x - deep * Math.min(0, col.axis.getStepX()));
+                drawnMaxY = Math.max(drawnMaxY, col.y - deep * Math.min(0, col.axis.getStepY()));
+                drawnMaxZ = Math.max(drawnMaxZ, col.z - deep * Math.min(0, col.axis.getStepZ()));
+            }
+            frameLayers |= col.layers;
         }
         if (frameWarp) {
             for (int i = 0, n = drawn.size(); i < n; i++) {
@@ -2925,6 +2982,16 @@ public final class DeformationRenderer {
                 || level.getBrightness(LightLayer.BLOCK, col.lightPos) != col.blockLight);
         if (blocksChanged || lightChanged) {
             bake(level, view, col);
+        } else if (!col.fill) {
+            // What lies under it and beside it: dug or built on without a change of its own.
+            col.open = openSides(view, col.pos, col.axis);
+            for (int i = 0; i < col.under.size(); i++) {
+                BlockPos at = col.pos.relative(col.axis, -i - 1);
+                if (view.stateAt(at.getX(), at.getY(), at.getZ()) != col.under.get(i).state()) {
+                    col.under.clear();
+                    col.bottom = false;
+                }
+            }
         }
         if (surfaceChanged) {
             // The surface around it changed too: re-read the terrain there and collect again.
@@ -3023,7 +3090,8 @@ public final class DeformationRenderer {
             }
             VertexList mesh = col.meshes.get(layer);
             VertexList deco = col.decoMeshes.get(layer);
-            if (mesh == null && deco == null) {
+            boolean wall = wall(col);
+            if (mesh == null && deco == null && (wall || col.under.isEmpty())) {
                 continue;
             }
             if (consumer == null) {
@@ -3043,13 +3111,8 @@ public final class DeformationRenderer {
                 emitSlid(consumer, mesh, col, bx, by, bz);
                 frameVertices += mesh.size();
                 frameCopies++;
-            } else if (mesh != null) {
+            } else if (mesh != null || !wall && !col.fill) {
                 int stack = (int) Math.ceil(col.h); // copies at h, h-1, ... fill the gap down to the original
-                // The hill swallowing a player draws all its faces: it is seen from inside, through the gaps between
-                // its stacks, and the faces left out showed its blocks hollow (the user, on the edge of a ledge).
-                double hill = col.inZone && frameSwallowing != null ? frameSwallowing.hill(col.cx, col.cy, col.cz) : 0;
-                boolean whole = hill >= BumpShape.RENDER_THRESHOLD;
-                boolean wall = frameWall && col.inZone && !col.inBump && !frameWarp && col.axis == Direction.UP;
                 // A copy of a thin layer under the top of the wall is drawn as a whole block of it.
                 float stretch = wall && mesh.top() > 0.05f && mesh.top() < 0.99f ? 1 / mesh.top() : 1;
                 // By the camera the wall is drawn whole, every face and the insides of the copies it is in: a player it
@@ -3067,7 +3130,11 @@ public final class DeformationRenderer {
                 }
                 // A sleeping hill's copies change slowly, a shuddering one's frantically (FrontField.churn).
                 double churn = chaos && stack > 0 && frameFront != null ? frameFront.churn(col.cx, col.cz) : 1;
-                for (int k = 0; k < stack; k++) {
+                for (int k = 0, copies = wall ? stack : col.copies; k < copies; k++) {
+                    VertexList look = wall || k == 0 ? mesh : col.look(k).get(layer);
+                    if (look == null || !wall && col.left[k] == ALL_SIDES) {
+                        continue;
+                    }
                     shade(col, col.h - k);
                     if (chaos) {
                         double off = col.h - k;
@@ -3102,44 +3169,45 @@ public final class DeformationRenderer {
                         continue;
                     }
                     if (frameWarp) {
-                        emitWarped(consumer, mesh, col, k, bx, by, bz, 0, 0, 0);
-                        frameVertices += mesh.size();
+                        emitWarped(consumer, look, col, k, bx, by, bz, 0, 0, 0);
+                        frameVertices += look.size();
                     } else {
                         double off = col.h - k;
                         float x = bx + (float) (ax * off), y = by + (float) (ay * off);
                         float z = bz + (float) (az * off);
-                        // Near the camera every face: swallowed by the hill off the middle of a block, the copy
-                        // beside the one it is in showed hollow, the face toward it left out (the user).
-                        boolean near = within(x, y, z, NEAR_CAMERA);
-                        frameVertices += mesh.emitCulled(consumer, x, y, z, near || whole ? 0 : hidden(col, k, off),
+                        frameVertices += look.emitCulled(consumer, x, y, z, wall ? left(col, k) : col.left[k],
                                 Column.stackGrow(grow, k));
-                        if (near) {
+                        if (k < stack) {
                             // The camera is inside this copy, or so near it that the view starts inside it (a hill
                             // risen around the player): seen from inside, its faces would be culled and show what
                             // lies beyond them, the sky over the hill.
-                            emitInsideIfIn(consumer, mesh, x, y, z);
+                            emitInsideIfIn(consumer, look, x, y, z);
                         }
                     }
                 }
                 frameCopies += stack;
                 if (col.cross != null && !frameWarp) {
-                    // The seam: from each copy of the stack, and from the block itself at its foot, a row of copies
+                    // The seam: from each copy of the stack, and from under it at its foot, a row of copies
                     // the other way, as long as the cut corner is there (Column.seamLength). Every copy of a row
                     // slides out from under the one before it as the row grows, so none comes or goes in the open.
                     int cx = col.cross.getStepX(), cy = col.cross.getStepY(), cz = col.cross.getStepZ();
                     VertexList.kind = VertexList.SEAM;
                     for (int k = 1; k <= stack; k++) {
-                        double off = Column.seamOff(col.h, k);
+                        VertexList look = col.look(k).get(layer);
+                        if (look == null) {
+                            continue;
+                        }
+                        double off = Column.seamOff(col.h, k, col.under.isEmpty());
                         double length = Column.seamLength(col.crossReach, col.h, off);
                         shade(col, off);
                         for (int s = 0; length - s > Column.SEAM_MIN; s++) {
                             double side = length - s;
                             float x = bx + (float) (ax * off + cx * side), y = by + (float) (ay * off + cy * side);
                             float z = bz + (float) (az * off + cz * side);
-                            mesh.emit(consumer, x, y, z, Column.stackGrow(grow, k + s));
-                            frameVertices += mesh.size();
+                            look.emit(consumer, x, y, z, Column.stackGrow(grow, k + s));
+                            frameVertices += look.size();
                             frameCopies++;
-                            emitInsideIfIn(consumer, mesh, x, y, z);
+                            emitInsideIfIn(consumer, look, x, y, z);
                         }
                     }
                     VertexList.kind = VertexList.STACK;
@@ -3172,7 +3240,103 @@ public final class DeformationRenderer {
         RenderSystem.disablePolygonOffset();
     }
 
-    /** Within this distance (blocks) of the camera a copy draws all its faces ({@link #draw}). */
+    /** Whether {@code col} is one of the wasteland's wall this frame, drawn its own way ({@link #markWall}). */
+    private static boolean wall(Column col) {
+        return frameWall && col.inZone && !col.inBump && !frameWarp && col.axis == Direction.UP;
+    }
+
+    /** All six faces of a copy, as {@link Direction} ordinal bits. */
+    private static final int ALL_SIDES = (1 << 6) - 1;
+
+    /**
+     * Works out what is drawn of each copy of {@code col} this frame ({@link Column#left}), once for all the layers, and
+     * reads the blocks those seen show ({@link #dig}).
+     */
+    private static void stack(ClientLevel level, LevelVoxelView view, Column col) {
+        int stack = (int) Math.ceil(col.h), wraps = 0;
+        if (!col.cube || col.cross != null) {
+            dig(level, view, col, stack);
+        }
+        if (col.open != 0 && !frameWarp) {
+            dig(level, view, col, Column.WRAP);
+            Direction a = col.axis;
+            wraps = Column.wraps(col.under.size(), i -> i == 0 ? col.open : col.under.get(i - 1).open(), i -> {
+                Column below = columns.get(VoxelPos.pack(col.x - i * a.getStepX(), col.y - i * a.getStepY(),
+                        col.z - i * a.getStepZ()));
+                return below != null && below.drawnStamp == frameStamp;
+            });
+        }
+        col.copies = stack + wraps;
+        if (col.left.length < col.copies) {
+            col.left = new byte[col.copies];
+        }
+        for (int k = 0; k < stack; k++) {
+            int left = frameWarp ? 0 : left(col, k);
+            if (k > 0 && left != ALL_SIDES) {
+                dig(level, view, col, k);
+            }
+            col.left[k] = (byte) left;
+        }
+        for (int i = 0; i < wraps; i++) {
+            dig(level, view, col, stack + i);
+            col.left[stack + i] = (byte) (ALL_SIDES & ~(i == 0 ? col.open : col.under.get(i - 1).open()));
+        }
+    }
+
+    /** The faces copy {@code k} of the stack of {@code col} leaves out this frame, as {@link Direction} ordinal bits. */
+    private static int left(Column col, int k) {
+        // The hill swallowing a player draws all its faces: it is seen from inside, through the gaps between
+        // its stacks, and the faces left out showed its blocks hollow (the user, on the edge of a ledge).
+        if (col.inZone && frameSwallowing != null
+                && frameSwallowing.hill(col.cx, col.cy, col.cz) >= BumpShape.RENDER_THRESHOLD) {
+            return 0;
+        }
+        double off = col.h - k;
+        // Near the camera every face: swallowed by the hill off the middle of a block, the copy
+        // beside the one it is in showed hollow, the face toward it left out (the user).
+        boolean near = within((float) (col.x - camX + col.axis.getStepX() * off),
+                (float) (col.y - camY + col.axis.getStepY() * off), (float) (col.z - camZ + col.axis.getStepZ() * off),
+                NEAR_CAMERA);
+        return near ? 0 : hidden(col, k, off);
+    }
+
+    /**
+     * Reads and bakes the blocks under {@code col}'s own ({@link Column#under}) down to the {@code k}-th, as far as whole
+     * opaque ones go. An ore or a chest of its kind in the ground, which nobody could see, is not given away: the look
+     * of the block over it goes on there.
+     */
+    private static void dig(ClientLevel level, LevelVoxelView view, Column col, int k) {
+        while (!col.bottom && col.under.size() < k) {
+            BlockPos pos = col.pos.relative(col.axis, -col.under.size() - 1);
+            BlockState state = view.stateAt(pos.getX(), pos.getY(), pos.getZ());
+            if (state == null || !state.isSolidRender(level, pos) || state.getRenderShape() != RenderShape.MODEL) {
+                col.bottom = true;
+                return;
+            }
+            int open = openSides(view, pos, col.axis);
+            boolean secret = open == 0 && (state.is(net.neoforged.neoforge.common.Tags.Blocks.ORES) || state.hasBlockEntity());
+            Map<RenderType, VertexList> look = secret ? col.look(col.under.size())
+                    : bakeUnder(level, state, pos, col.axis, open, col.skyLight << 4 | col.blockLight);
+            col.under.add(new Column.Layer(state, open, look));
+            for (RenderType type : look.keySet()) {
+                col.layers |= Column.layerBit(type);
+            }
+        }
+    }
+
+    /** The sides of the block at {@code pos} across {@code axis} open to the air, as {@link Direction} ordinal bits. */
+    private static int openSides(LevelVoxelView view, BlockPos pos, Direction axis) {
+        int open = 0;
+        for (Direction d : DIRECTIONS) {
+            if (d.getAxis() != axis.getAxis()
+                    && view.isOpen(pos.getX() + d.getStepX(), pos.getY() + d.getStepY(), pos.getZ() + d.getStepZ())) {
+                open |= 1 << d.ordinal();
+            }
+        }
+        return open;
+    }
+
+    /** Within this distance (blocks) of the camera a copy draws all its faces ({@link #left}). */
     private static final float NEAR_CAMERA = 2;
     /** Within this far of the camera (blocks, across) the wasteland's wall is drawn whole, insides and all. */
     private static final float WALL_WHOLE = 4;
@@ -3550,15 +3714,17 @@ public final class DeformationRenderer {
      * {@link Direction} ordinal bits (the user: draw no phantom hidden by other phantoms); none unless its block is a
      * whole opaque one: its bottom (on the copy under it, or in the block itself), its top but for the highest copy
      * (under the copy over it), and a side where the column beside it is drawn this frame along the same axis, of a
-     * whole opaque block too, and as high: the block and the stack there cover from its foot to {@code h + 1}.
+     * whole opaque block too, and as high: the block and the stack there cover from its foot to {@code h + 1}. What
+     * lies under a block that is no such one (farmland, glass) is, if anything does ({@link #dig}).
      */
     private static int hidden(Column col, int k, double off) {
-        if (!col.cube) {
+        boolean under = !col.under.isEmpty();
+        if (!col.cube && (k == 0 || !under)) {
             return 0;
         }
         Direction a = col.axis;
         int hidden = 1 << a.getOpposite().ordinal();
-        if (k > 0) {
+        if (k > 0 && (col.cube || k > 1)) {
             hidden |= 1 << a.ordinal();
         }
         for (Direction d : DIRECTIONS) {
@@ -3625,6 +3791,9 @@ public final class DeformationRenderer {
         col.meshes.clear();
         col.decoMeshes.clear();
         col.layers = 0;
+        col.under.clear();
+        col.bottom = false;
+        col.open = col.fill ? 0 : openSides(view, col.pos, col.axis);
         BlockPos pos = col.pos, decoPos = col.decoPos, source = col.source;
         BlockState state = view.stateAt(source.getX(), source.getY(), source.getZ());
         BlockState deco = view.stateAt(decoPos.getX(), decoPos.getY(), decoPos.getZ());
@@ -3704,11 +3873,8 @@ public final class DeformationRenderer {
      */
     private static void bakeInto(BlockRenderDispatcher dispatcher, ClientLevel level, BlockState state, BlockPos pos,
                                  int light, Map<RenderType, VertexList> into) {
-        if (!(state.getBlock() instanceof tremor.block.WastelandLayerBlock)
-                && !state.is(tremor.block.TremorBlocks.WASTELAND_GROUND.get())
-                && !state.is(tremor.block.TremorBlocks.WASTELAND_GROUND_PALE.get())
-                && !state.is(tremor.block.TremorBlocks.OIL_MASS.get())) {
-            bakeGround(dispatcher, level, state, pos, light, into);
+        if (!ofWasteland(state)) {
+            bakeGround(dispatcher, level, state, pos, light, null, into);
             return;
         }
         @SuppressWarnings("unchecked")
@@ -3720,6 +3886,71 @@ public final class DeformationRenderer {
             bakeBlock(dispatcher, level, state, pos, meshes, ALL_QUADS);
         }
         into.putAll(meshes);
+    }
+
+    /** Whether {@code state} is one of the wasteland's own blocks ({@link #shared}). */
+    private static boolean ofWasteland(BlockState state) {
+        return state.getBlock() instanceof tremor.block.WastelandLayerBlock
+                || state.is(tremor.block.TremorBlocks.WASTELAND_GROUND.get())
+                || state.is(tremor.block.TremorBlocks.WASTELAND_GROUND_PALE.get())
+                || state.is(tremor.block.TremorBlocks.OIL_MASS.get());
+    }
+
+    /**
+     * The meshes of blocks lying under others in the ground, all round them ({@link #bakeUnder}), by state, then by the
+     * way the copies go and the light: the same wherever they lie, so columns share them.
+     */
+    private static final Map<BlockState, Map<RenderType, VertexList>[]> buried = new HashMap<>();
+
+    /**
+     * What a copy of the block {@code state} at {@code pos}, under the block of a column going along {@code axis}, looks
+     * like ({@link Column#under}): its open sides as they are in the ground, the buried ones as those of the column's own
+     * block ({@link #bakeGround}), its top lit as a top is, for it shows where a hill comes down in steps
+     * ({@link #seam}). One buried all round looks the same wherever it lies, unless its colour is its place's (grass).
+     */
+    private static Map<RenderType, VertexList> bakeUnder(ClientLevel level, BlockState state, BlockPos pos, Direction axis,
+                                                         int open, int light) {
+        Minecraft mc = Minecraft.getInstance();
+        BlockRenderDispatcher dispatcher = mc.getBlockRenderer();
+        Map<RenderType, VertexList> look = new java.util.IdentityHashMap<>(2);
+        VertexList.plainAxis = axis.getAxis();
+        try {
+            if (ofWasteland(state)) {
+                bakeInto(dispatcher, level, state, pos, light, look);
+            } else if (open != 0 || mc.getBlockColors().getColor(state, level, pos, 0) != -1) {
+                bakeGround(dispatcher, level, state, pos, light, axis, look);
+            } else {
+                @SuppressWarnings("unchecked")
+                Map<RenderType, VertexList>[] byLight = buried.computeIfAbsent(state, s -> new Map[6 * 256]);
+                int i = axis.ordinal() * 256 + light;
+                if (byLight[i] == null) {
+                    byLight[i] = look;
+                    bakeBuried(dispatcher, level, state, pos, light, axis, look, ALL_QUADS);
+                }
+                look = byLight[i];
+            }
+        } finally {
+            VertexList.plainAxis = null;
+            probe.set(null, 0, 0);
+        }
+        return look;
+    }
+
+    /**
+     * The faces {@code quads} of a block buried in the ground, which show only once a copy of it rises: lit with
+     * {@code light} (sky, block) and {@link #BURIED_SHADE}, but for the one toward {@code top} (null: none), lit whole.
+     */
+    private static void bakeBuried(BlockRenderDispatcher dispatcher, ClientLevel level, BlockState state, BlockPos pos,
+                                   int light, Direction top, Map<RenderType, VertexList> into, int quads) {
+        int up = top == null ? 0 : quads & 1 << top.ordinal();
+        if (quads != up) {
+            probe.set(level, light >> 4, light & 15, BURIED_SHADE);
+            bakeBlock(dispatcher, level, state, pos, into, quads & ~up);
+        }
+        if (up != 0) {
+            probe.set(level, light >> 4, light & 15);
+            bakeBlock(dispatcher, level, state, pos, into, up);
+        }
     }
 
     /**
@@ -3743,10 +3974,11 @@ public final class DeformationRenderer {
      * be told from the ground beside it; the faces buried in the ground, which show only once the copy rises and whose
      * neighbours would leave them black, with {@code light} (sky, block: the open space nearest the block) and
      * {@link #BURIED_SHADE}. It used to be baked whole with that one light, every face as bright as the open space next
-     * to it, with no shade at all: in a tunnel the copies' sides stood out bright against its walls.
+     * to it, with no shade at all: in a tunnel the copies' sides stood out bright against its walls. {@code top}: as in
+     * {@link #bakeBuried}.
      */
     private static void bakeGround(BlockRenderDispatcher dispatcher, ClientLevel level, BlockState state, BlockPos pos,
-                                   int light, Map<RenderType, VertexList> into) {
+                                   int light, Direction top, Map<RenderType, VertexList> into) {
         if (!groundLight) {
             probe.set(level, light >> 4, light & 15);
             bakeBlock(dispatcher, level, state, pos, into, ALL_QUADS);
@@ -3766,8 +3998,7 @@ public final class DeformationRenderer {
             bakeBlock(dispatcher, level, state, pos, into, open);
             if (open != ALL_QUADS) {
                 VertexList.plainLight = -1; // seen only risen, and baked as it is drawn risen: its plain look its own
-                probe.set(level, light >> 4, light & 15, BURIED_SHADE);
-                bakeBlock(dispatcher, level, state, pos, into, ALL_QUADS & ~open);
+                bakeBuried(dispatcher, level, state, pos, light, top, into, ALL_QUADS & ~open);
             }
         } finally {
             VertexList.plainLight = -1;
