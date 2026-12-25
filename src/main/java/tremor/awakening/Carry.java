@@ -18,6 +18,7 @@ import tremor.config.TremorConfig;
 import tremor.core.graph.SurfaceGraph;
 import tremor.core.math.Vec3;
 import tremor.core.math.VoxelPos;
+import tremor.core.maw.Jaws;
 import tremor.core.shape.AwakeningParams;
 import tremor.core.shape.BumpParams;
 import tremor.entity.Listeners;
@@ -51,9 +52,11 @@ import java.util.UUID;
  *   of its hill ahead of it, and the player is moved into it, turned toward the huge one, and rooted there, as the
  *   victor of the hollow is in the hill they come out of; the hill at the old place sinks.</li>
  *   <li>The screen comes back on that hill's blocks around the player; it sinks halfway and holds them.</li>
- *   <li>The huge one crawls straight at them, and once its hill is over them (its middle within
- *   {@value #RUN_OVER_SIDES} of its side lengths) a real Awakening starts with it, its build-up skipped
- *   ({@link Awakening#hurry}): the swallow, then where a huge one swallows to ({@link #swallowInto}).</li>
+ *   <li>The huge one crawls straight at them, and as the edge of its hill reaches them (its middle within
+ *   {@value #MAW_SIDES} of its side lengths) it dives, the hill round them sinks flat, and its maw comes up out of the
+ *   ground all round them and closes ({@link Jaws}; the owner, 2026-12-25). Where there is no room for a maw
+ *   ({@link #room}) it crawls on over them (within {@value #RUN_OVER_SIDES}) and the hill swells back. Either way a real
+ *   Awakening starts with it, its build-up skipped, then where a huge one swallows to ({@link #swallowInto}).</li>
  * </ol>
  * The hills are drawn as bumps of their own (as the listeners are), so everybody near sees them, and the huge one
  * coming. If the huge one is gone, or the player dies, logs out or leaves the dimension, the carry ends cleanly: the
@@ -83,6 +86,10 @@ public final class Carry {
     static final double HOLD_SHARE = 0.5;
     /** The huge one has run over the player once its middle is this many of its side lengths from them. */
     static final double RUN_OVER_SIDES = 0.5;
+    /** Or, where its maw has room, it dives once its middle is this many of its side lengths from them. */
+    static final double MAW_SIDES = 0.9;
+    /** The spots looked at for one with room for its maw: so many times as far ahead. */
+    private static final double[] FARTHER = {1, 1.35, 1.7};
     /** The huge one aims at the player again this often (ticks)... */
     static final int AIM_TICKS = 10;
     /** ...and swallows them all the same once it has come at them this long (ticks): something is in its way. */
@@ -187,6 +194,8 @@ public final class Carry {
     /** The screen was told to go black and has not been told to come back yet. */
     private boolean black;
     private boolean lit, sinking;
+    /** There is room round them for the huge one's maw. */
+    private boolean maw;
     /** When the Darkness given last ends; {@link Long#MIN_VALUE} while none is given. */
     private long darknessEnd = Long.MIN_VALUE;
 
@@ -400,7 +409,7 @@ public final class Carry {
                 }
                 Vec3 at = big.entity().crawler().position();
                 double off = Math.hypot(at.x() - player.getX(), at.z() - player.getZ());
-                if (off <= RUN_OVER_SIDES * big.entity().shape().sigmaSide() || t >= RUN_OVER_TICKS) {
+                if (off <= (maw ? MAW_SIDES : RUN_OVER_SIDES) * big.entity().shape().sigmaSide() || t >= RUN_OVER_TICKS) {
                     runOver(player, big, now, off);
                 }
             }
@@ -431,18 +440,22 @@ public final class Carry {
         }
         double heading = Math.atan2(fz / length, fx / length);
         double ahead = AHEAD_SIDES * big.entity().shape().sigmaSide();
-        BlockPos floor = null;
-        for (int i = 0; i < 9 && floor == null; i++) {
-            // Straight ahead first, then turned a little more each way: the ground right before it may be no floor.
-            double angle = heading + (i + 1) / 2 * 0.45 * (i % 2 == 0 ? -1 : 1);
-            long node = big.snap(BlockPos.containing(c.x() + Math.cos(angle) * ahead, c.y() + 1,
-                    c.z() + Math.sin(angle) * ahead));
+        BlockPos floor = null, any = null;
+        for (int i = 0; i < 9 * FARTHER.length && floor == null; i++) {
+            // Straight ahead first, then turned a little more each way: the ground right before it may be no floor. One
+            // with room for its maw, else the first to stand on.
+            double angle = heading + (i % 9 + 1) / 2 * 0.45 * (i % 9 % 2 == 0 ? -1 : 1), far = ahead * FARTHER[i / 9];
+            long node = big.snap(BlockPos.containing(c.x() + Math.cos(angle) * far, c.y() + 1,
+                    c.z() + Math.sin(angle) * far));
             BlockPos p = node == SurfaceGraph.NO_NODE ? null
                     : new BlockPos(VoxelPos.x(node), VoxelPos.y(node), VoxelPos.z(node));
             if (p != null && standable(p)) {
-                floor = p;
+                any = any == null && i < 9 ? p : any;
+                floor = room(p) ? p : null;
             }
         }
+        maw = floor != null;
+        floor = maw ? floor : any;
         if (floor == null) {
             return false;
         }
@@ -467,6 +480,29 @@ public final class Carry {
                 && level.getBlockState(floor.above(2)).getCollisionShape(level, floor.above(2)).isEmpty();
     }
 
+    /** Whether the maw has room round one standing on {@code floor}: ground under all of its jaws, nothing solid over it. */
+    private boolean room(BlockPos floor) {
+        int r = (int) Math.ceil(Jaws.ROOT + 1);
+        for (BlockPos p : BlockPos.betweenClosed(floor.offset(-r, 0, -r), floor.offset(r, 0, r))) {
+            if (Math.hypot(p.getX() - floor.getX(), p.getZ() - floor.getZ()) > Jaws.ROOT + 1) {
+                continue;
+            }
+            int top = 1;
+            while (top >= -2 && level.getBlockState(p.above(top)).getCollisionShape(level, p.above(top)).isEmpty()) {
+                top--;
+            }
+            if (top < -2) {
+                return false;
+            }
+            for (int y = top + 1; y <= Jaws.HIGH + 1; y++) {
+                if (!level.getBlockState(p.above(y)).getCollisionShape(level, p.above(y)).isEmpty()) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     /** The huge one heads for where the player stands (a goto, which its brain does not override). */
     static void aim(TremorRuntime big, ServerPlayer player) {
         long goal = big.snap(BlockPos.containing(player.getX(), player.getY() - 0.2, player.getZ()));
@@ -475,12 +511,14 @@ public final class Carry {
         }
     }
 
-    /** The huge one is over the player: the hill that held them sinks and it swallows them ({@link #swallowInto}). */
+    /** The huge one has reached the player: it swallows them ({@link #swallowInto}). */
     private void runOver(ServerPlayer player, TremorRuntime big, long now, double off) {
         CARRIES.remove(target);
         root.release();
-        boolean taken = swallowInto(level, player, big);
-        if (taken) {
+        boolean taken = swallowInto(level, player, big, maw);
+        if (taken && maw) {
+            hold.to(0, Jaws.STILL, now);
+        } else if (taken) {
             hold.to(SHAPE.hillHeight(), SWELL_TICKS, now);
             hold.then(0, SINK_TICKS, now + SWELL_TICKS + TremorConfig.COMMON.awakening.swallowTicks.get()
                     + STAND_TICKS);
@@ -488,7 +526,7 @@ public final class Carry {
             hold.to(0, SINK_TICKS, now);
         }
         Tremor.LOGGER.info(String.format(Locale.ROOT, "Carry: tremor #%d %s %s (%.1f blocks off)", parent,
-                taken ? "runs over and swallows" : "cannot swallow (an Awakening has them already), it lets go of",
+                taken ? maw ? "dives, its maw takes" : "runs over and swallows" : "cannot swallow (an Awakening has them already), it lets go of",
                 name, off));
         if (!taken) {
             undarken(player);
@@ -500,8 +538,8 @@ public final class Carry {
      * build-up skipped, whose swallow leads into the trial ({@link AwakeningManager#intoTrial}). False if none can start
      * (another has them already: a command's).
      */
-    private static boolean swallowInto(ServerLevel level, ServerPlayer player, TremorRuntime big) {
-        return AwakeningManager.carried(level, player, big) != null;
+    private static boolean swallowInto(ServerLevel level, ServerPlayer player, TremorRuntime big, boolean maw) {
+        return AwakeningManager.carried(level, player, big, maw) != null;
     }
 
     /** It ends without a swallow ({@code why}): the root lets go, the Darkness and the black go, the hills sink. */

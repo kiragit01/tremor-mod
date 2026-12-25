@@ -89,10 +89,10 @@ public final class Jaws {
                     double size = row[1] * grown, side = (n - (row[2] - 1) / 2) * size;
                     made.add(new Piece(p, Stuff.FLESH, row[0] * grown, -in - size / 2, side, size * 0.98, 0, 0, 0, r.nextInt(16)));
                     // Teeth: on a lobe's edges; on a jaw only down its middle, where no lobe comes before it.
-                    if (row[0] > TOOTHLESS && (lobe ? k % 2 == 0 && (n == 0 || n == row[2] - 1) : n == 0)) {
-                        double thick = Math.min(1, size / 0.55) * (0.8 + 0.2 * r.nextDouble());
+                    if (row[0] > TOOTHLESS && (lobe ? k % 2 == 0 && (n == 0 || n == row[2] - 1) : n == 0) && r.nextInt(7) > 0) {
+                        double thick = Math.min(1, size / 0.55) * (0.55 + 0.45 * r.nextDouble()), off = wild(r, Math.min(0.12, size / 6));
                         for (double[] f : FANG) {
-                            made.add(new Piece(p, Stuff.TOOTH, row[0] * grown + f[1] * thick, -in - size - f[0] * thick, lobe ? side : 0,
+                            made.add(new Piece(p, Stuff.TOOTH, row[0] * grown + f[1] * thick, -in - size - f[0] * thick, (lobe ? side : 0) + off,
                                     f[2] * thick, 0, 0, wild(r, 0.25), r.nextInt(4)));
                         }
                     }

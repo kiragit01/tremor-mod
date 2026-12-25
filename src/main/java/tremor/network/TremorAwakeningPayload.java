@@ -27,9 +27,11 @@ import java.util.UUID;
  * @param ambush      an ambush ({@link tremor.core.behavior.Ambush}): no build-up, the swallowing is quicksand
  * @param runOver     a run-over ({@code awakening.onCatch} SWALLOW or KILL): no zone, nothing breathes and no step
  *                    rings; only the swallow hill, which rises out of the tremor's own
+ * @param maw         the huge one's maw closes round the target ({@code tremor.core.maw.Jaws}, from the phase's start):
+ *                    no zone, no hill
  */
 public record TremorAwakeningPayload(int id, Vec3 center, float radius, Phase phase, long phaseStart, int phaseTicks,
-                                     UUID target, Vec3 focus, boolean ambush, boolean runOver)
+                                     UUID target, Vec3 focus, boolean ambush, boolean runOver, boolean maw)
         implements CustomPacketPayload {
 
     /** Phases of an Awakening as the clients see them. */
@@ -75,6 +77,7 @@ public record TremorAwakeningPayload(int id, Vec3 center, float radius, Phase ph
         buf.writeDouble(focus.z());
         buf.writeBoolean(ambush);
         buf.writeBoolean(runOver);
+        buf.writeBoolean(maw);
     }
 
     private static TremorAwakeningPayload read(FriendlyByteBuf buf) {
@@ -88,7 +91,7 @@ public record TremorAwakeningPayload(int id, Vec3 center, float radius, Phase ph
         Vec3 focus = new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble());
         boolean ambush = buf.readBoolean();
         return new TremorAwakeningPayload(id, center, radius, phase, phaseStart, phaseTicks, target, focus, ambush,
-                buf.readBoolean());
+                buf.readBoolean(), buf.readBoolean());
     }
 
     @Override

@@ -45,7 +45,7 @@ public final class TremorNetwork {
     // 86 on proto/handgrip: the bare hand at a nest's heart (nest_heart; nest_strike's tentacle 9)
     // 87 on proto/260: an overfull node bursts in nine waves (burst)
 
-    private static final String PROTOCOL = "87";
+    private static final String PROTOCOL = "88";
 
     private TremorNetwork() {
     }

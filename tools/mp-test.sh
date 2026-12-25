@@ -7,7 +7,7 @@
 # Usage: tools/mp-test.sh <script for Alice> <script for Bob> [time limit in seconds, default 900]
 # A script may be several joined by "+" (a.txt+b.txt): the client is started again with the next once it quits (a
 # logout and a login again). MP_PORT sets the server's port (default 25565), MP_DIR the run directory instead of
-# run-mp (two runs at once). The clients join 127.0.0.1 (localhost tries IPv6 first and times out).
+# run-mp (two runs at once), MP_SEED the world. The clients join 127.0.0.1 (localhost tries IPv6 first and times out).
 set -u
 cd "$(dirname "$0")/.."
 ROOT=$(pwd -W 2>/dev/null || pwd)
@@ -34,7 +34,7 @@ rm -f $RUN/alice/client.out $RUN/bob/client.out
 echo "eula=true" > $RUN/server/eula.txt
 cat > $RUN/server/server.properties <<'PROPS'
 online-mode=false
-level-seed=20261004
+level-seed=SEED
 gamemode=survival
 difficulty=peaceful
 spawn-protection=0
@@ -43,6 +43,7 @@ view-distance=8
 simulation-distance=8
 motd=tremor mp test
 PROPS
+sed -i "s/^level-seed=.*/level-seed=${MP_SEED:-20261004}/" $RUN/server/server.properties
 echo "server-port=$PORT" >> $RUN/server/server.properties
 RUN=$RUN python - <<'PY'
 import hashlib, json, os, uuid

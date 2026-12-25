@@ -1,0 +1,22 @@
+# The huge one's maw seen by somebody else (maw-mp-alice.txt), Bob: hovering eleven blocks off, he sees it come up round Alice,
+# shut and sink with her: o*; then the ground there from above: p*.
+render 10
+waitchunks
+waitfor 6000 MARK alice-ready
+cmd gamemode spectator
+cmd execute at Alice run tp @s ~18 ~4 ~8
+wait 60
+waitchunks
+hud off
+cmd say MARK bob-ready
+waitfor 2400 MARK go
+wait 60
+cmd execute at Alice run tp @s ~9 ~2.6 ~6.5 facing entity Alice feet
+wait 40
+every 2 o
+wait 190
+every 0 o
+cmd tp @s ~-4 ~3 ~-3 ~ 50
+wait 10
+screenshot p
+quit

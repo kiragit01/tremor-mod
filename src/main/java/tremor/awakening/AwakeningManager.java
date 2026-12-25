@@ -681,14 +681,15 @@ public final class AwakeningManager {
 
     /**
      * The carry brought {@code target} to the huge {@code entity}, which ran over them ({@link Carry}): an Awakening
-     * starts with it, its build-up skipped. Null (nothing starts) if another has the target already.
+     * starts with it, its build-up skipped; {@code maw}: its maw closes round them ({@link Awakening#maw()}). Null
+     * (nothing starts) if another has the target already.
      */
-    static Awakening carried(ServerLevel level, ServerPlayer target, TremorRuntime entity) {
+    static Awakening carried(ServerLevel level, ServerPlayer target, TremorRuntime entity, boolean maw) {
         if (targetOf(target.getUUID()) != null) {
             return null;
         }
         // As ever with every awakening.onCatch: the carry skips the build-up already; KILL only changes its ending.
-        Awakening awakening = start(level, target, true, 1, entity, false);
+        Awakening awakening = start(level, target, true, 1, entity, false, maw);
         awakening.hurry(level.getGameTime());
         return awakening;
     }
@@ -963,6 +964,12 @@ public final class AwakeningManager {
      */
     private static Awakening start(ServerLevel level, ServerPlayer target, boolean natural, int buildupTicks,
                                    TremorRuntime entity, boolean runOver) {
+        return start(level, target, natural, buildupTicks, entity, runOver, false);
+    }
+
+    /** The same; {@code maw}: the maw of {@code entity} closes round the target ({@link Awakening#maw()}). */
+    private static Awakening start(ServerLevel level, ServerPlayer target, boolean natural, int buildupTicks,
+                                   TremorRuntime entity, boolean runOver, boolean maw) {
         TremorConfig.Awakening config = TremorConfig.COMMON.awakening;
         Awakening awakening = new Awakening(nextId++, level, target, natural, config.radius.get(), buildupTicks);
         state(level, true).awakenings.add(awakening);
@@ -985,6 +992,9 @@ public final class AwakeningManager {
         }
         if (runOver) {
             awakening.runOver(comes);
+        }
+        if (maw) {
+            awakening.maw();
         }
         awakening.begin();
         return awakening;
