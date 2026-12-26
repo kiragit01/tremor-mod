@@ -1,0 +1,12 @@
+# After burst-check: the node left at its third beat begins anew as its world comes back, and those of a torn one come out.
+cmd tremor status off
+render 8
+hud off
+cmd execute in minecraft:overworld run tp @s -2747.5 160 1745.5 -90 20
+waitchunks
+wait 140
+screenshot e2_anew
+wait 130
+screenshot e3_torn
+log left with those it held still to come: burst-check-3 finds them
+quit

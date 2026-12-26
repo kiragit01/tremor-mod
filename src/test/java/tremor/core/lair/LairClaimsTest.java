@@ -41,6 +41,18 @@ class LairClaimsTest {
     }
 
     @Test
+    void aLairWaitsForItsNodesCarrierOnly() {
+        LairClaims claims = new LairClaims();
+        claims.caught(OTHER, 7, false);
+        assertFalse(claims.awaits(7), "nothing of its is at stake");
+        claims.caught(CARRIER, 7, true);
+        assertTrue(claims.awaits(7));
+        assertFalse(claims.awaits(8));
+        claims.over(CARRIER, true);
+        assertFalse(claims.awaits(7));
+    }
+
+    @Test
     void eachPlayerHasOneClaimTheLatest() {
         LairClaims claims = new LairClaims();
         claims.caught(CARRIER, 3, false);

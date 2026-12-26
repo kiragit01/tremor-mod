@@ -1,6 +1,7 @@
 # Step 2 of briefs/nestcup.md, the one kill: the nest of cave 1 of the lair of nestdrag-film.txt (558 73 564), its mouth
 # 1.0. c_: the careful way from the player's own eyes (survival): sneaking in on its out-breaths, frozen on its
-# in-breaths, up to its rim; standing up there (silent); looking down; the stroke when its mouth opens under them: dead.
+# in-breaths, up to its rim; standing up there (silent); looking down; the hand sent in when its mouth opens under them, the key of a blow held: its
+# heart is torn out (nesthand-sword.txt shows the hand).
 # r_: the rush that fails, from a still camera above to one side: walking straight in (heard: angered, its mouth stays
 # narrow), a stroke at the rim finds no heart (it lands on a petal), its strand comes. p_: a blow on a petal of a calm
 # nest on its in-breath, from the same camera: heard right at it, its strand comes. Put back between (nest 1 back 0,
@@ -78,7 +79,7 @@ waitfor 200 worldlair: NEST 1 BREATHES OUT
 wait 8
 probe nestgrab-aim-heart
 wait 3
-hold attack 2
+hold attack 30
 wait 90
 every 0 -
 release

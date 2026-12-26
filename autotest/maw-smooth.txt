@@ -1,0 +1,42 @@
+# maw-film.txt at 60 frames a second of the game's own time, the game slowed down to a fifth; the sound comes from a run of
+# maw-film.txt with the sound recorded. The screen's black runs by the clock on the wall: five times as long here.
+cmd tremor status off
+render 10
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback false
+cmd time set 2600
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+config ambush.enabled false
+config spawn.baseChance 0
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s -1747.5 140 1745.5 -90 0
+waitchunks
+wait 40
+cmd execute positioned -1747.5 140 1745.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ -90 0
+cmd kill @e[type=item]
+cmd execute positioned -1722.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor spawn ~ ~-1 ~ add
+cmd execute positioned -1722.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor mass 4
+cmd execute positioned -1722.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor ai off
+cmd gamemode survival
+wait 60
+waitchunks
+hud off
+look -90 4
+wait 10
+config hollow.fadeTicks 100
+cmd tremor carry
+wait 50
+cmd tick rate 4
+wait 5
+every 1/3 f
+wait 98
+turn 0 -14 12
+wait 122
+every 0 f
+quit

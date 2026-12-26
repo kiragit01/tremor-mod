@@ -1053,7 +1053,7 @@ public final class LairVeins {
      * lumps a tick or two after it (a double beat while it sleeps), as the socket's flesh under it flashes. Torn off
      * (its block gone), its lumps fly apart and shrink to nothing over {@link #TEAR_TICKS}.
      */
-    private static void heart(VertexConsumer out, Matrix4f m, ClientLevel level, WorldLairClient.Known known, double now,
+    static void heart(VertexConsumer out, Matrix4f m, ClientLevel level, WorldLairClient.Known known, double now,
                               Vec3 cam) {
         int[] at = known.shape().heartAt;
         BlockPos pos = new BlockPos(known.x + at[0], known.y + at[1], known.z + at[2]);
@@ -1121,6 +1121,48 @@ public final class LairVeins {
             random.setSeed(42);
             for (var quad : model.getQuads(state, d, random, ModelData.EMPTY, RenderType.solid())) {
                 out.putBulkData(pose, quad, tone * r, tone * g, tone * b, lights[f], OverlayTexture.NO_OVERLAY);
+            }
+        }
+    }
+
+    /**
+     * The part of the cube from {@code lo} to {@code hi} (0..1 each way), each of its sides with the piece of the block's
+     * own texture that lies there: a cube falling to pieces is still itself.
+     */
+    static void part(VertexConsumer out, PoseStack.Pose pose, BakedModel model, BlockState state, float[] lo, float[] hi, int light,
+                     float r, float g, float b) {
+        RandomSource random = RandomSource.create(42);
+        for (int f = 0; f < 6; f++) {
+            random.setSeed(42);
+            for (var quad : model.getQuads(state, Direction.from3DDataValue(f), random, ModelData.EMPTY, RenderType.solid())) {
+                int[] v = quad.getVertices();
+                int n = v.length / 4;
+                float[] p = new float[3], e1 = new float[3], e3 = new float[3];
+                for (int c = 0; c < 3; c++) {
+                    p[c] = Float.intBitsToFloat(v[c]);
+                    e1[c] = Float.intBitsToFloat(v[n + c]) - p[c];
+                    e3[c] = Float.intBitsToFloat(v[3 * n + c]) - p[c];
+                }
+                float u0 = Float.intBitsToFloat(v[4]), v0 = Float.intBitsToFloat(v[5]);
+                var normal = Direction.from3DDataValue(f).getNormal();
+                for (int i = 0; i < 4; i++) {
+                    float a = 0, c = 0, n1 = 0, n3 = 0;
+                    float[] q = new float[3];
+                    for (int k = 0; k < 3; k++) {
+                        q[k] = Float.intBitsToFloat(v[i * n + k]) < 0.5F ? lo[k] : hi[k];
+                        a += (q[k] - p[k]) * e1[k];
+                        c += (q[k] - p[k]) * e3[k];
+                        n1 += e1[k] * e1[k];
+                        n3 += e3[k] * e3[k];
+                    }
+                    a /= n1;
+                    c /= n3;
+                    out.vertex(pose.pose(), q[0], q[1], q[2]).color(shade[f] * r, shade[f] * g, shade[f] * b, 1)
+                            .uv(u0 + a * (Float.intBitsToFloat(v[n + 4]) - u0) + c * (Float.intBitsToFloat(v[3 * n + 4]) - u0),
+                                    v0 + a * (Float.intBitsToFloat(v[n + 5]) - v0) + c * (Float.intBitsToFloat(v[3 * n + 5]) - v0))
+                            .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
+                            .normal(pose.normal(), normal.getX(), normal.getY(), normal.getZ()).endVertex();
+                }
             }
         }
     }

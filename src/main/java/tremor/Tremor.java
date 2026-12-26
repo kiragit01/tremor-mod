@@ -67,6 +67,10 @@ public final class Tremor {
 
         IEventBus game = MinecraftForge.EVENT_BUS;
         game.addListener(TremorCommands::register);
+        game.addListener(tremor.hearing.Echolocation::onServerTick);
+        game.addListener(tremor.hearing.Echolocation::onServerStopped);
+        game.addListener(tremor.awakening.NodeBurst::onServerTick);
+        game.addListener(tremor.awakening.NodeBurst::onServerStopping);
         game.addListener(tremor.hollow.HollowDigging::onBreakSpeed);
         game.addListener(tremor.hollow.HollowDigging::onPlace);
         game.addListener(tremor.hollow.HollowDigging::onPlayerTick);

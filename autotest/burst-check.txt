@@ -1,0 +1,81 @@
+# The burst's rare ways (NodeBurst; read the log): a) blown away at its third beat: torn open at once, once; b) replaced by a
+# command: nothing comes of it, the sky is itself again; c) nobody digs it out; d) in the Nether: no sky, those held come up
+# soon; e) left at its third beat (the script ends): burst-check-2 opens the same world, and it begins anew.
+cmd tremor status off
+render 8
+cmd gamerule doMobSpawning false
+cmd time set 6000
+cmd difficulty normal
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s -1747.5 160 1745.5 -90 20
+waitchunks
+hud off
+log --- a: blown away
+cmd execute positioned -1725.5 140 1745.5 positioned over motion_blocking_no_leaves run setblock ~ ~-1 ~ tremor:node
+cmd execute positioned -1725.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor trap fill ~ ~-1 ~ 9
+wait 140
+screenshot a1
+cmd execute positioned -1725.5 140 1745.5 positioned over motion_blocking_no_leaves run setblock ~ ~-1 ~ minecraft:air destroy
+wait 60
+screenshot a2_torn
+wait 180
+screenshot a3_light
+wait 260
+cmd tremor info
+wait 5
+cmd tremor despawn all
+log --- b: replaced
+cmd execute in minecraft:overworld run tp @s -2247.5 160 1745.5 -90 20
+waitchunks
+cmd execute positioned -2225.5 140 1745.5 positioned over motion_blocking_no_leaves run setblock ~ ~-1 ~ tremor:node
+cmd execute positioned -2225.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor trap fill ~ ~-1 ~ 9
+wait 140
+screenshot b1_beating
+cmd execute positioned -2225.5 140 1745.5 positioned over motion_blocking_no_leaves run setblock ~ ~-1 ~ minecraft:stone
+wait 10
+screenshot b2_day
+wait 200
+screenshot b3_day
+log --- c: digging at it
+cmd setblock -2247 150 1745 tremor:node
+cmd fill -2249 148 1744 -2247 148 1746 minecraft:stone
+cmd tp @s -2248.5 149 1745.5 -90 0
+cmd clear @s
+cmd give @s minecraft:netherite_pickaxe{Enchantments:[{id:"minecraft:efficiency",lvl:5s},{id:"minecraft:silk_touch",lvl:1s}]}
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+wait 20
+cmd tremor trap fill -2247 150 1745 9
+wait 70
+look -90 0
+hold attack 60
+screenshot c_still_there
+cmd execute if block -2247 150 1745 tremor:node run say the node is still there
+wait 20
+cmd setblock -2247 150 1745 minecraft:air
+cmd gamemode spectator
+wait 20
+log --- d: in the Nether
+cmd execute in minecraft:the_nether run tp @s 200.5 80 200.5 -90 0
+waitchunks
+cmd execute in minecraft:the_nether run fill 170 60 170 250 63 230 minecraft:netherrack
+cmd execute in minecraft:the_nether run fill 170 64 170 250 84 230 minecraft:air
+cmd execute in minecraft:the_nether run tp @s 190.5 66 200.5 -90 10
+cmd execute in minecraft:the_nether run setblock 212 63 200 tremor:node
+cmd execute in minecraft:the_nether run tremor trap fill 212 63 200 9
+wait 150
+screenshot d1
+wait 110
+screenshot d2_torn
+wait 60
+screenshot d3_out
+cmd tremor info
+cmd tremor despawn all
+log --- e: left as it beats
+cmd execute in minecraft:overworld run tp @s -2747.5 160 1745.5 -90 20
+waitchunks
+cmd execute positioned -2725.5 140 1745.5 positioned over motion_blocking_no_leaves run setblock ~ ~-1 ~ tremor:node
+cmd execute positioned -2725.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor trap fill ~ ~-1 ~ 9
+wait 140
+screenshot e1_left
+quit

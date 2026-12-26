@@ -351,9 +351,10 @@ public final class WorldSilence {
         return !(sound instanceof TickableSoundInstance) && ofTheWorld(sound);
     }
 
-    /** A sound the silence is about: not the mod's own, not the menu's. */
+    /** A sound the silence is about: not the mod's own (the hollow's echo of a step too), not the menu's. */
     private static boolean ofTheWorld(SoundInstance sound) {
-        return !Tremor.MODID.equals(sound.getLocation().getNamespace()) && sound.getSource() != SoundSource.MASTER;
+        return !Tremor.MODID.equals(sound.getLocation().getNamespace()) && sound.getSource() != SoundSource.MASTER
+                && !(sound instanceof tremor.client.hollow.HollowEcho.Heard);
     }
 
     /** One of vanilla's sound classes, which stop themselves (so they may play as a {@link MutedSound}). */

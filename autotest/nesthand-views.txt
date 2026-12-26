@@ -1,0 +1,175 @@
+# A bare hand at a nest's heart at fields of view of 70, 90 and 110 from the player's own eyes, and looking aslant
+# (nesthand-scene.txt first): the pull and what comes out (v70_*, v90_*, v110_*), the hand caught (k70_* ..), the look
+# turned aside while pulling (s*) and while caught (z*), then something taken in hand while caught (w*).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nesthand-views.txt -Ptremor_autotest_timeout=500
+cmd tremor status on
+waitchunks
+cmd gamerule sendCommandFeedback false
+view first
+cmd gamemode creative
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tremor worldlair nest 1 back 0
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+waitchunks
+cmd tremor worldlair nest 1 anger 0
+cmd gamemode survival
+wait 200
+hold forward+sneak 10
+wait 10
+probe nestgrab-fov-70
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tremor worldlair nest 1 anger 0
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+probe nestgrab-aim-heart
+wait 104
+every 4 v70_
+hold use 30
+wait 50
+every 0 -
+cmd tremor worldlair nest 1 back 0
+wait 20
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tremor worldlair nest 1 anger 0
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+probe nestgrab-aim-heart
+wait 128
+every 4 k70_
+hold use 20
+wait 14
+hold attack 1
+wait 13
+hold attack 1
+wait 13
+hold attack 1
+wait 30
+every 0 -
+wait 20
+probe nestgrab-fov-90
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tremor worldlair nest 1 anger 0
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+probe nestgrab-aim-heart
+wait 104
+every 4 v90_
+hold use 30
+wait 50
+every 0 -
+cmd tremor worldlair nest 1 back 0
+wait 20
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tremor worldlair nest 1 anger 0
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+probe nestgrab-aim-heart
+wait 128
+every 4 k90_
+hold use 20
+wait 14
+hold attack 1
+wait 13
+hold attack 1
+wait 13
+hold attack 1
+wait 30
+every 0 -
+wait 20
+probe nestgrab-fov-110
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tremor worldlair nest 1 anger 0
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+probe nestgrab-aim-heart
+wait 104
+every 4 v110_
+hold use 30
+wait 50
+every 0 -
+cmd tremor worldlair nest 1 back 0
+wait 20
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tremor worldlair nest 1 anger 0
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+probe nestgrab-aim-heart
+wait 128
+every 4 k110_
+hold use 20
+wait 14
+hold attack 1
+wait 13
+hold attack 1
+wait 13
+hold attack 1
+wait 30
+every 0 -
+wait 20
+probe nestgrab-fov-70
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tremor worldlair nest 1 anger 0
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+probe nestgrab-aim-heart
+wait 106
+every 2 s
+hold use 18
+wait 6
+probe nestgrab-look-28,-14
+wait 34
+every 0 -
+wait 30
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tremor worldlair nest 1 anger 0
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+probe nestgrab-aim-heart
+wait 128
+every 2 z
+press use
+wait 20
+probe nestgrab-look--40,-25
+wait 12
+hold attack 1
+wait 13
+hold attack 1
+wait 13
+hold attack 1
+wait 30
+every 0 -
+wait 20
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tremor worldlair nest 1 anger 0
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+probe nestgrab-aim-heart
+wait 128
+every 2 w
+press use
+wait 20
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+wait 10
+hold attack 1
+wait 13
+hold attack 1
+wait 13
+hold attack 1
+wait 30
+every 0 -
+wait 20
+cmd clear @s
+cmd tremor worldlair nest 1 back 0
+cmd tremor worldlair nest 1 anger 0
+quit

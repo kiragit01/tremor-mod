@@ -7,8 +7,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import tremor.core.deform.ThinSwell;
 import tremor.core.math.Vec3;
 
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.function.IntPredicate;
+import java.util.function.IntUnaryOperator;
 
 /**
  * One deformed surface voxel of {@link DeformationRenderer}: where it is and, once baked, its geometry per render
@@ -76,6 +80,54 @@ final class Column {
         }
         layers = bits;
     }
+    /** A block under a column's own: as it was read, its open sides ({@link #open}) and what a copy of it looks like. */
+    record Layer(BlockState state, int open, Map<RenderType, VertexList> meshes) {
+    }
+
+    /**
+     * The blocks that lie under its own in the ground, against its axis, the nearest first: its copies under the top one
+     * show them, not its own block over again (the owner, 2026-12-25: a hill under a workbench in a field drew a pillar
+     * of workbenches, «там ведь один верстак а не куча»). Read as far down as copies are seen
+     * ({@code DeformationRenderer.dig}), and anew after every bake.
+     */
+    final List<Layer> under = new ArrayList<>(0);
+    /** No whole block lies under the last of {@link #under} (a cave, water): the copies farther down repeat that one. */
+    boolean bottom;
+    /** The sides of its own block across its axis that are open to the air, as bits of {@link Direction#ordinal()}. */
+    int open;
+    /**
+     * This frame: how many copies of it are drawn, from the top one down, and the faces each leaves out (as those bits):
+     * the stack, then those that cover the open sides of the blocks it rises out of ({@link #wraps}).
+     */
+    int copies;
+    byte[] left = new byte[4];
+
+    /** What copy {@code k} of the stack shows: the block that far under its own, or the lowest one it has. */
+    Map<RenderType, VertexList> look(int k) {
+        int i = Math.min(k, under.size());
+        return i == 0 ? meshes : under.get(i - 1).meshes();
+    }
+
+    /** The most copies more than its stack a column draws ({@link #wraps}). */
+    static final int WRAP = 4;
+
+    /**
+     * How many copies more than its stack a column draws. The stack fills the ground from the block up; on a step or a
+     * lone block the still block under it was seen from the side, and a copy sliding up out of it (the owner,
+     * 2026-12-25: «видно как блок статичный и сверху из него выезжает фантом»; «чтоб … сам этот блок выехал на самом
+     * деле»). So the stack goes on down over the open sides, a hair wider than the blocks, and all that is seen of them
+     * moves: over its own block, and over the ones under it while their sides are open as well ({@code open}: of the
+     * block that far under its own) and they do not go a way of their own ({@code moves}). A copy reaches into the block
+     * under the one it covers, so that must be a whole one: {@code solid} of them lie under its own.
+     */
+    static int wraps(int solid, IntUnaryOperator open, IntPredicate moves) {
+        int n = 0;
+        while (n < WRAP && n < solid && open.applyAsInt(n) != 0 && (n == 0 || !moves.test(n))) {
+            n++;
+        }
+        return n;
+    }
+
     /** Whether the meshes were baked; columns start unbaked and are baked once they rise above the threshold. */
     boolean baked;
     /** Its block is a whole opaque block: its copies hide what lies behind their faces ({@code DeformationRenderer}). */
@@ -231,10 +283,12 @@ final class Column {
     /**
      * Where along the axis row {@code k} of the seam of a column {@code h} high lies (blocks; {@code k} from 1 up to
      * the number of copies in its stack): with the copy of the stack under the top one, the one under that, and so on,
-     * the last row at the block itself.
+     * the last row down into the block under its own, whose look it has ({@link #look}: at the block's own place it
+     * covered the grass of an edge that had barely risen with the earth under it); where no whole one lies there
+     * ({@code bare}), at the block itself.
      */
-    static double seamOff(double h, int k) {
-        return Math.max(0, h - k);
+    static double seamOff(double h, int k, boolean bare) {
+        return bare ? Math.max(0, h - k) : h - k;
     }
 
     /**
@@ -246,7 +300,7 @@ final class Column {
      * the innermost from inside the stack.
      */
     static double seamLength(double reach, double h, double off) {
-        double t = h > 0 ? Math.min(1, off / h) : 1;
+        double t = h > 0 ? Math.max(0, Math.min(1, off / h)) : 1;
         return reach * (1 - t);
     }
 
@@ -279,9 +333,12 @@ final class Column {
         return Math.sqrt(da * da + db * db);
     }
 
-    /** Copies drawn: the stack filling the gap down to the original (one for a fill cell), plus the decoration. */
+    /**
+     * Copies drawn: the stack filling the gap down to the original (one for a fill cell), one over its open sides
+     * ({@link #wraps}), and the decoration.
+     */
     int cost() {
         int stack = wallStack >= 0 ? Math.min(wallStack, (int) Math.ceil(h)) : (int) Math.ceil(h);
-        return (meshes.isEmpty() ? 0 : fill ? 1 : stack) + (decoMeshes.isEmpty() ? 0 : 1);
+        return (meshes.isEmpty() ? 0 : fill ? 1 : stack + (open == 0 ? 0 : 1)) + (decoMeshes.isEmpty() ? 0 : 1);
     }
 }

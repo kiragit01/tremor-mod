@@ -125,7 +125,7 @@ public final class EdgeExits {
             this.reached = reached;
             this.done = done;
             this.startTick = level.getServer().getTickCount();
-            HollowBox box = event.box();
+            HollowBox box = event.realBox();
             BlockPos origin = event.origin().blockPos();
             this.avoid = avoid > 0 ? new EdgeExitRules.Avoid(origin.getX(), origin.getZ(), avoid) : null;
             // The spots just outside the footprint and the columns around them.
@@ -158,7 +158,7 @@ public final class EdgeExits {
          * there) as the place the way must lead to.
          */
         private Vec3 search() {
-            HollowBox box = event.box();
+            HollowBox box = event.realBox();
             int x = Mth.floor(reached.x);
             int y = Mth.clamp(Mth.floor(reached.y), box.minY(), box.maxY());
             int z = Mth.floor(reached.z);

@@ -7,7 +7,7 @@
 # Usage: tools/mp-test.sh <script for Alice> <script for Bob> [time limit in seconds, default 900]
 # A script may be several joined by "+" (a.txt+b.txt): the client is started again with the next once it quits (a
 # logout and a login again). MP_PORT sets the server's port (default 25565), MP_DIR the run directory instead of
-# run-mp (two runs at once). The clients join 127.0.0.1 (localhost tries IPv6 first and times out).
+# run-mp (two runs at once), MP_SEED the world. The clients join 127.0.0.1 (localhost tries IPv6 first and times out).
 set -u
 cd "$(dirname "$0")/.."
 ROOT=$(pwd -W 2>/dev/null || pwd)
@@ -19,14 +19,15 @@ RUN=${MP_DIR:-run-mp}
 
 tools/gradle-locked.sh compileJava processResources prepareServerRun prepareClientAutotestRun -q || exit 1
 rm -rf $RUN/server/world
-MODS="-Dfml.modFolders=tremor%%$ROOT/build/classes/java/main;tremor%%$ROOT/build/resources/main"
+# Forge is told of the mod's folders by the environment, and runs on Java 17 (from the Gradle toolchains, or $JAVA17).
+export MOD_CLASSES="tremor%%$ROOT/build/classes/java/main;tremor%%$ROOT/build/resources/main"
+JAVA=${JAVA17:-$(ls ~/.gradle/jdks/*17*/bin/java.exe ~/.gradle/jdks/*17*/bin/java 2>/dev/null | head -1)}
 MD="$ROOT/build/moddev"
 # Gradle passes the game's classpath on the command line; it is kept in build/moddev/serverClasspathArg.txt
-# ("-cp <entries>") and clientClasspathArg.txt, taken once from the command lines of ./gradlew runServer and
-# runClientAutotest (the same entries, but the client needs its own order).
+# ("-cp <entries>") and clientClasspathArg.txt, written once by tools/class-paths.gradle.
 CP="$MD/serverClasspathArg.txt"
 CCP="$MD/clientClasspathArg.txt"
-[ -f "$CP" ] && [ -f "$CCP" ] || { echo "[mp-test] $CP or $CCP is missing: copy the -cp of a runServer and of a runClientAutotest java command line into them"; exit 1; }
+[ -f "$CP" ] && [ -f "$CCP" ] || tools/gradle-locked.sh classPaths --no-configuration-cache -I tools/class-paths.gradle -q || exit 1
 MAIN=net.neoforged.devlaunch.Main
 
 mkdir -p $RUN/server $RUN/alice $RUN/bob
@@ -34,7 +35,7 @@ rm -f $RUN/alice/client.out $RUN/bob/client.out
 echo "eula=true" > $RUN/server/eula.txt
 cat > $RUN/server/server.properties <<'PROPS'
 online-mode=false
-level-seed=20261004
+level-seed=SEED
 gamemode=survival
 difficulty=peaceful
 spawn-protection=0
@@ -43,6 +44,7 @@ view-distance=8
 simulation-distance=8
 motd=tremor mp test
 PROPS
+sed -i "s/^level-seed=.*/level-seed=${MP_SEED:-20261004}/" $RUN/server/server.properties
 echo "server-port=$PORT" >> $RUN/server/server.properties
 RUN=$RUN python - <<'PY'
 import hashlib, json, os, uuid
@@ -56,7 +58,7 @@ open(os.environ["RUN"] + "/server/ops.json", "w").write(json.dumps(ops, indent=2
 PY
 
 echo "[mp-test] starting the server"
-(cd $RUN/server && exec java "$MODS" @"$MD/serverRunVmArgs.txt" @"$CP" $MAIN @"$MD/serverRunProgramArgs.txt" > server.out 2>&1) &
+(cd $RUN/server && exec "$JAVA" @"$MD/serverRunVmArgs.txt" @"$CP" $MAIN @"$MD/serverRunProgramArgs.txt" > server.out 2>&1) &
 SERVER=$!
 for i in $(seq 1 180); do
   grep -q "Done (" $RUN/server/server.out 2>/dev/null && break
@@ -67,7 +69,7 @@ grep -q "Done (" $RUN/server/server.out || { echo "[mp-test] the server did not 
 client() {
   local name=$1 scripts=$2
   (cd "$RUN/$name" && for script in ${scripts//+/ }; do
-      java "$MODS" @"$MD/clientAutotestRunVmArgs.txt" \
+      "$JAVA" @"$MD/clientAutotestRunVmArgs.txt" \
       -Dtremor.autotest="$ROOT/autotest/$script" -Dtremor.autotest.server=127.0.0.1:$PORT -Dtremor.autotest.timeout=$LIMIT \
       @"$CCP" $MAIN @"$MD/clientAutotestRunProgramArgs.txt" --username "${name^}" >> client.out 2>&1
   done) &

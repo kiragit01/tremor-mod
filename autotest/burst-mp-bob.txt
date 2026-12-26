@@ -1,0 +1,24 @@
+# The node's burst with two players (burst-mp-alice.txt), Bob: in a lit hall of stone under the ground, forty blocks behind
+# Alice: he feels it, and no light of the sky comes to him: g*; up on the land as it ends: h*.
+render 10
+waitchunks
+waitfor 6000 MARK alice-ready
+cmd gamemode spectator
+cmd tp @s -1812 60 1745 -90 0
+wait 60
+waitchunks
+cmd fill -1836 40 1738 -1790 48 1752 minecraft:stone hollow
+cmd fill -1836 48 1745 -1790 48 1745 minecraft:sea_lantern
+cmd tp @s -1833.5 41 1745.5 -90 0
+cmd gamemode survival
+wait 60
+waitchunks
+hud off
+look -90 0
+cmd say MARK bob-ready
+wait 200
+every 4 g
+wait 520
+every 0 -
+screenshot h
+quit

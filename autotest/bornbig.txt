@@ -1,0 +1,73 @@
+# One coming by itself is sometimes born big, the oftener the longer the player has played (the owner, 2026-12-25, page
+# point 12: «Норм»): 16 natural ones at growth level 4, 4 at level 0; the report names the mass of each ("of mass 2"). Then
+# 45 s of calm: none born big divides (no "divides" in the log), one of them made heavier by a command goes back only to
+# what it was born with.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=bornbig.txt
+cmd tremor status on
+waitchunks
+cmd gamerule sendCommandFeedback true
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+config spawn.baseChance 0
+config spawn.smoothStart false
+config ambush.enabled false
+cmd gamemode creative
+cmd tp @s 476.5 ~ 558.5
+wait 60
+waitchunks
+cmd tremor growth @s set 0
+cmd tremor spawn natural
+wait 5
+cmd tremor spawn natural
+wait 5
+cmd tremor spawn natural
+wait 5
+cmd tremor spawn natural
+wait 5
+log --- level 4
+cmd tremor despawn all
+cmd tremor growth @s set 4
+cmd tremor spawn natural
+wait 5
+cmd tremor spawn natural
+wait 5
+cmd tremor spawn natural
+wait 5
+cmd tremor spawn natural
+wait 5
+cmd tremor spawn natural
+wait 5
+cmd tremor spawn natural
+wait 5
+cmd tremor spawn natural
+wait 5
+cmd tremor spawn natural
+wait 5
+cmd tremor spawn natural
+wait 5
+cmd tremor spawn natural
+wait 5
+cmd tremor spawn natural
+wait 5
+cmd tremor spawn natural
+wait 5
+cmd tremor spawn natural
+wait 5
+cmd tremor spawn natural
+wait 5
+cmd tremor spawn natural
+wait 5
+cmd tremor spawn natural
+wait 5
+cmd gamemode spectator
+log --- calm for 45 s
+wait 900
+log --- one made heavier: back to what it was born with
+cmd tremor mass 7
+wait 900
+wait 10
+quit

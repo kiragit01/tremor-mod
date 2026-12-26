@@ -1,0 +1,39 @@
+# The burst's end at night (burst-film's place and times): the light comes to a sky that was dark anyway, and the night returns.
+cmd tremor status off
+render 12
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback false
+cmd time set 17000
+cmd weather clear
+cmd difficulty peaceful
+cmd effect clear @s
+cmd clear @s
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s -1747.5 140 1745.5 -90 0
+waitchunks
+wait 40
+cmd execute positioned -1747.5 140 1745.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ -90 0
+cmd kill @e[type=item]
+cmd gamemode survival
+wait 40
+waitchunks
+hud off
+look -90 -4
+wait 10
+cmd execute positioned -1725.5 140 1745.5 positioned over motion_blocking_no_leaves run setblock ~ ~-1 ~ tremor:node
+cmd execute positioned -1725.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor trap fill ~ ~-1 ~ 8
+wait 110
+cmd execute positioned -1725.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor trap fill ~ ~-1 ~ 9
+every 2 f
+wait 200
+turn -90 14 50
+hold forward 42
+hold forward+sneak 20
+wait 37
+turn -90 -86 26
+wait 107
+turn -90 0 36
+wait 64
+every 0 f
+quit

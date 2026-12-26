@@ -1,0 +1,74 @@
+# What a nest did before the hand came to it still goes on (nesthand-scene.txt first): its strand takes the legs, hauls and
+# hangs (h*), is cut and drops them.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nesthand-old.txt -Ptremor_autotest_timeout=300
+cmd tremor status on
+waitchunks
+cmd gamerule sendCommandFeedback false
+view first
+cmd gamemode creative
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tremor worldlair nest 1 back 0
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+waitchunks
+cmd tremor worldlair nest 1 anger 0
+cmd gamemode survival
+wait 60
+hold forward+sneak 10
+wait 10
+probe nestgrab-aim-heart
+log --- h: a sound by it, its strand for the legs
+cmd tp @s 561.5 73 563.5 100 25
+wait 60
+every 8 h
+cmd summon item 561.5 75.5 563.5 {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+waitfor 300 worldlair: NEST HOLD
+waitfor 300 worldlair: NEST HUNG
+cmd effect give @s minecraft:resistance infinite 3 true
+cmd item replace entity @s weapon.mainhand with minecraft:diamond_sword
+wait 20
+probe nestgrab-aim-0
+wait 9
+hold attack 1
+wait 11
+probe nestgrab-aim-2
+wait 9
+hold attack 1
+wait 11
+probe nestgrab-aim-0
+wait 9
+hold attack 1
+wait 11
+probe nestgrab-aim-2
+wait 9
+hold attack 1
+wait 11
+probe nestgrab-aim-1
+wait 9
+probe nestgrab-look--14,0
+wait 9
+hold attack 1
+wait 11
+probe nestgrab-aim-1
+wait 9
+probe nestgrab-look--22,0
+wait 9
+hold attack 1
+wait 11
+probe nestgrab-aim-1
+wait 9
+probe nestgrab-look--30,0
+wait 9
+hold attack 1
+wait 11
+probe nestgrab-aim-1
+wait 9
+probe nestgrab-look--38,0
+wait 9
+hold attack 1
+wait 11
+log --- the whole of it: NEST FREE has come before this
+wait 60
+every 0 -
+cmd clear @s
+cmd tremor worldlair nest 1 anger 0
+quit
