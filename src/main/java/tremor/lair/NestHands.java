@@ -69,7 +69,7 @@ final class NestHands {
         }
         double[] at = MainNests.heartAt(lair, first, false);
         double reach = player.getEntityReach() + 0.5; // as far as a blow at a mob, a little more for the time the word takes to come
-        if (key < 2 || h.does == NestHand.PULLS || h.does == NestHand.CAUGHT || !first.alive
+        if (key < 2 || player.isSpectator() || !player.isAlive() || h.does == NestHand.PULLS || h.does == NestHand.CAUGHT || !first.alive
                 || live.phase == WorldLairs.Phase.SPENT || !there(lair, first, player, NestHand.RIM + 0.1) || MainNests.holds(level, player)
                 || player.getEyePosition().distanceToSqr(at[0], at[1], at[2]) > reach * reach
                 || !NestHeart.bare(MainNests.breath(first, now), MainNests.anger(first, now), MainNests.holding(live.nests, c))) {
