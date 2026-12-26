@@ -1,0 +1,13 @@
+// Writes the class paths of the server's and the scripted client's runs into build/moddev, for tools/mp-test.sh:
+// tools/gradle-locked.sh classPaths --no-configuration-cache -I tools/class-paths.gradle
+allprojects { p ->
+    p.afterEvaluate {
+        p.tasks.register('classPaths') {
+            doLast {
+                [runServer: 'serverClasspathArg.txt', runClientAutotest: 'clientClasspathArg.txt'].each { run, file ->
+                    p.file("build/moddev/$file").text = '-cp ' + p.tasks.getByName(run).classpathProvider.files.collect { it.path.replace('\\', '/') }.join(';')
+                }
+            }
+        }
+    }
+}

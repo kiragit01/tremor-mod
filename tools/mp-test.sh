@@ -22,11 +22,10 @@ rm -rf $RUN/server/world
 MODS="-Dfml.modFolders=tremor%%$ROOT/build/classes/java/main;tremor%%$ROOT/build/resources/main"
 MD="$ROOT/build/moddev"
 # Gradle passes the game's classpath on the command line; it is kept in build/moddev/serverClasspathArg.txt
-# ("-cp <entries>") and clientClasspathArg.txt, taken once from the command lines of ./gradlew runServer and
-# runClientAutotest (the same entries, but the client needs its own order).
+# ("-cp <entries>") and clientClasspathArg.txt, written once by tools/class-paths.gradle.
 CP="$MD/serverClasspathArg.txt"
 CCP="$MD/clientClasspathArg.txt"
-[ -f "$CP" ] && [ -f "$CCP" ] || { echo "[mp-test] $CP or $CCP is missing: copy the -cp of a runServer and of a runClientAutotest java command line into them"; exit 1; }
+[ -f "$CP" ] && [ -f "$CCP" ] || tools/gradle-locked.sh classPaths --no-configuration-cache -I tools/class-paths.gradle -q || exit 1
 MAIN=net.neoforged.devlaunch.Main
 
 mkdir -p $RUN/server $RUN/alice $RUN/bob
