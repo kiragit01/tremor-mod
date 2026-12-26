@@ -1,0 +1,75 @@
+# Hearing the world as the creature does, cut short or met by something else: nothing of it may stay behind. A drunk night
+# vision outlives it, a death and another dimension end it, F5 and an open bag are drawn over it. Look at the pictures.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hear-edges.txt -Ptremor_autotest_timeout=400
+cmd tremor status off
+render 8
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback false
+cmd time set 18000
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+config ambush.enabled false
+config spawn.baseChance 0
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s -1747.5 140 1745.5 -90 0
+waitchunks
+wait 40
+cmd execute positioned -1747.5 140 1745.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ -90 0
+cmd execute positioned -1747.5 140 1745.5 positioned over motion_blocking_no_leaves run spawnpoint @s ~ ~ ~
+cmd kill @e[type=!player]
+cmd gamemode survival
+wait 40
+waitchunks
+look -90 4
+screenshot 1-night
+cmd tremor hear 3
+wait 45
+screenshot 2-hearing
+wait 80
+screenshot 3-night-again
+cmd effect give @s minecraft:night_vision 60 0 true
+wait 10
+screenshot 4-potion
+cmd tremor hear 3
+wait 45
+screenshot 5-hearing-with-the-potion
+wait 80
+screenshot 6-potion-still
+cmd effect clear @s
+wait 10
+cmd tremor hear 20
+wait 40
+cmd effect give @s minecraft:night_vision 60 0 true
+wait 20
+cmd effect clear @s minecraft:night_vision
+wait 20
+screenshot 7-hearing-the-potion-gone
+view back
+wait 20
+screenshot 8-hearing-f5
+view first
+cmd kill @s
+wait 40
+waitchunks
+look -90 4
+wait 10
+screenshot 9-dead-and-back
+cmd tremor hear 20
+wait 40
+cmd execute in minecraft:the_nether run tp @s 0.5 100 0.5
+wait 40
+waitchunks
+screenshot 10-nether
+cmd execute in minecraft:overworld run tp @s -1747.5 140 1745.5 -90 0
+cmd gamemode spectator
+wait 40
+waitchunks
+screenshot 11-back
+quit
