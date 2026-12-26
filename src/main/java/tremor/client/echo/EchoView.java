@@ -78,6 +78,8 @@ public final class EchoView {
     private static double began, ends;
     /** Where they hear so; null: nobody does. */
     private static ClientLevel level;
+    /** Who hears so: whoever wakes after a death, or comes out in another dimension, is not they. */
+    private static LocalPlayer hearer;
     /** Their eyes' own light meanwhile, or the waves would show nothing where it is dark. */
     private static MobEffectInstance light;
     private static ShaderInstance shader;
@@ -99,6 +101,7 @@ public final class EchoView {
         Minecraft mc = Minecraft.getInstance();
         if (p.ticks() > 0) {
             level = mc.level;
+            hearer = mc.player;
             began = now(0);
             ends = began + p.ticks() / 20.0;
             rings.clear();
@@ -124,7 +127,7 @@ public final class EchoView {
             return;
         }
         double now = now(0);
-        if (mc.level != level || mc.player == null || !mc.player.isAlive() || now > ends + OPENS) {
+        if (mc.player == null || mc.player != hearer || !mc.player.isAlive() || now > ends + OPENS) {
             stop(mc.player);
             return;
         }
@@ -156,6 +159,7 @@ public final class EchoView {
     private static void stop(LocalPlayer player) {
         unlight(player);
         level = null;
+        hearer = null;
         rings.clear();
         seen.clear();
         for (RenderTarget target : new RenderTarget[]{drawn, shown}) {
