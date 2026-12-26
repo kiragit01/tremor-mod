@@ -11,8 +11,6 @@ cmd effect clear @s
 cmd effect give @s minecraft:resistance infinite 255 true
 cmd tremor worldlair reset
 wait 40
-cmd tremor worldlair nest 1 back 0
-wait 30
 cmd tremor worldlair nest 1 deaf 600
 cmd tremor worldlair nest 2 deaf 600
 cmd tremor worldlair nest 3 deaf 600
@@ -41,5 +39,8 @@ hold forward 40
 wait 100
 every 0 -
 release
+# Grown back for the next run: one just grown back takes the player before the script comes to it.
+cmd tremor worldlair nest 1 back 0
+wait 60
 cmd tremor status on
 quit
