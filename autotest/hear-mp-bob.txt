@@ -1,0 +1,24 @@
+# The echolocation on a server (hear-mp-alice.txt), Bob: thirteen blocks before Alice, he walks across her view and behind a wall, sneaks back, and
+# walks again; b*: his own eyes, dark for him only as the night is.
+render 10
+waitchunks
+waitfor 6000 MARK alice-ready
+cmd gamemode survival
+cmd tp @s -1734.5 121 1749.5 180 0
+wait 60
+waitchunks
+look 180 0
+cmd say MARK bob-ready
+waitfor 2400 MARK go
+every 20 b
+wait 60
+hold forward 40
+wait 50
+look 0 0
+hold forward+sneak 100
+wait 110
+look 180 0
+hold forward 40
+wait 80
+every 0 b
+quit
