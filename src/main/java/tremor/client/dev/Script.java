@@ -433,9 +433,9 @@ record Script(Path path, List<Step> steps) {
                     yield Step.of(line, source, Kind.SCREENSHOT, screenshotName(args[0]), 0);
                 }
                 case "every" -> {
-                    expectArgs(args, 2, 2, "every <ticks | 1/n> <prefix>");
+                    expectArgs(args, 2, 2, "every <ticks | 1/n | film> <prefix>");
                     yield Step.of(line, source, Kind.EVERY, screenshotName(args[1]),
-                            args[0].startsWith("1/") ? -parseInt(args[0].substring(2), 1) : parseInt(args[0], 0));
+                            args[0].equals("film") ? AutoTestRunner.FILM : args[0].startsWith("1/") ? -parseInt(args[0].substring(2), 1) : parseInt(args[0], 0));
                 }
                 case "log" -> Step.of(line, source, Kind.LOG, rest, 0);
                 case "config" -> {
