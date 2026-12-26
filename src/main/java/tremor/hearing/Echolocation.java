@@ -72,6 +72,9 @@ public final class Echolocation {
     }
 
     private static void tell(ServerLevel level, Vec3 at, double strength, int who, boolean creature) {
+        if (!(strength > 0)) {
+            return; // nobody hears it, so nobody is seen by it
+        }
         double reach = FAR * Math.pow(strength, POWER);
         for (ServerPlayer player : level.players()) {
             if (hears(player, level.getGameTime()) && player.distanceToSqr(at.x(), at.y(), at.z()) < (reach + SEEN) * (reach + SEEN)) {
