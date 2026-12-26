@@ -19,7 +19,8 @@ import tremor.Tremor;
  * The resonant helmet (the owner, 2026-11-21/22): an iron helmet with two lenses of amethyst and the tremor's shards
  * over the eyes. Worn, it shows a lair's small one opening its stone on its heart as it strikes, the moment a blow kills
  * one ({@code tremor.core.lair.HeartRules}; drawn by {@code tremor.client.lair.WorldLairClient}); to anyone else they
- * strike shut. It is made of an iron helmet and guards as one (the owner: the price is a better helmet left off).
+ * strike shut. Its key clicks with it, and its wearer hears the world as the creature does for a while, as the creature hears
+ * the click ({@code tremor.hearing.Echolocation#click}; the owner, 2026-12-26). It is made of an iron helmet and guards as one (the owner: the price is a better helmet left off).
  */
 public final class ResonantHelmetItem extends ArmorItem {
     private static final ResourceLocation WORN = ResourceLocation.fromNamespaceAndPath(Tremor.MODID,
@@ -43,5 +44,6 @@ public final class ResonantHelmetItem extends ArmorItem {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         lines.add(Component.translatable("item.tremor.resonant_helmet.sight").withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("item.tremor.resonant_helmet.click", Component.keybind("key.tremor.click")).withStyle(ChatFormatting.GRAY));
     }
 }

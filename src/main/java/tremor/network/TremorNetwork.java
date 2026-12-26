@@ -122,6 +122,8 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.DebugProbeHud.accept(payload));
         registrar.playToServer(TremorUvPayload.TYPE, TremorUvPayload.STREAM_CODEC,
                 (payload, context) -> tremor.depth.Depth.onUvKey(context.player(), payload.held()));
+        registrar.playToServer(TremorClickPayload.TYPE, TremorClickPayload.STREAM_CODEC,
+                (payload, context) -> tremor.hearing.Echolocation.click((net.minecraft.server.level.ServerPlayer) context.player()));
         registrar.playToServer(TremorDepthSkipPayload.TYPE, TremorDepthSkipPayload.STREAM_CODEC,
                 (payload, context) -> tremor.depth.Depth.onSkip(context.player()));
         registrar.playToClient(TremorSleuthPayload.TYPE, TremorSleuthPayload.STREAM_CODEC,
