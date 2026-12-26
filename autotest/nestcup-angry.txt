@@ -1,6 +1,6 @@
 # The rush's rule of briefs/nestcup.md (the lead's addition 1, the owner's «Да, так»), by the log: an angered nest's mouth
-# stays narrow, so a stroke from its rim on its out-breath finds no heart; it calms and opens wide again, and the same
-# stroke kills. The nest of cave 1 of the lair of nestdrag-film.txt (558 73 564); deaf, so the stroke on its petals does
+# stays narrow, so a stroke from its rim on its out-breath finds no heart; it calms and opens wide again, and the hand
+# sent in there by the same key, held, tears its heart out. The nest of cave 1 of the lair of nestdrag-film.txt (558 73 564); deaf, so the stroke on its petals does
 # not bring its strand (that is filmed in nestcup-kill.txt). breath-scan: from how many sides of 360 the heart shows.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nestcup-angry.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
@@ -60,7 +60,7 @@ probe nestgrab-aim-heart
 wait 3
 hold attack 2
 wait 20
-log --- calm again: wide, the same stroke kills
+log --- calm again: wide, the hand tears its heart out
 waitfor 600 worldlair: NEST 1 BREATHES IN
 wait 200
 waitfor 300 worldlair: NEST 1 BREATHES OUT
@@ -68,6 +68,6 @@ wait 8
 probe nestgrab-breath-scan
 probe nestgrab-aim-heart
 wait 3
-hold attack 2
+hold attack 30
 wait 40
 quit

@@ -12,6 +12,7 @@ import tremor.network.TremorNetwork;
 import tremor.Tremor;
 import tremor.config.TremorConfig;
 import tremor.core.math.Vec3;
+import tremor.core.maw.Jaws;
 import tremor.core.shape.AwakeningParams;
 import tremor.core.shape.AwakeningShape;
 import tremor.entity.TremorManager;
@@ -193,6 +194,8 @@ final class Awakening {
     private final AwakeningRules.OnCatch onCatch = TremorConfig.COMMON.awakening.onCatch.get();
     /** A run-over ({@link #runOver(boolean)}): no zone, no build-up; the swallow hill rises out of its tremor's own. */
     private boolean runOver;
+    /** The huge one's maw closes round the target where they stand ({@link #maw()}): no zone, no build-up, no hill. */
+    private boolean maw;
     /** The run-over's tremor is still on its way over the held target; the clients are told nothing yet. */
     private boolean running;
     /** How high the run-over's tremor's bump stood when the swallow hill began to rise out of it. */
@@ -266,7 +269,7 @@ final class Awakening {
 
     /** Whether vibrations ring out over the ground now: until the target is in the hollow. */
     boolean rippling() {
-        return !ambush && !runOver && (phase == Phase.BUILDUP || phase == Phase.SWALLOWING);
+        return !ambush && !runOver && !maw && (phase == Phase.BUILDUP || phase == Phase.SWALLOWING);
     }
 
     /** Whether the target is (or should be) in the hollow: moved into the copy, or past that. */
@@ -316,6 +319,12 @@ final class Awakening {
             }
             return;
         }
+        if (maw) {
+            Tremor.LOGGER.info("Awakening #{} in {} for {}: the maw of tremor #{} closes round them at {}", id,
+                    level.dimension().location(), targetName, entity, text(center));
+            beginSwallow(instance, startTime); // its sounds are the clients' own (MawRenderer)
+            return;
+        }
         level.playSound(null, center.x(), center.y(), center.z(), TremorSounds.AWAKEN.get(), SoundSource.HOSTILE,
                 TremorConfig.COMMON.transitionVolume.get().floatValue(), 1);
         sync(true);
@@ -357,6 +366,12 @@ final class Awakening {
     void runOver(boolean comes) {
         runOver = true;
         running = comes;
+        phase = Phase.SWALLOWING;
+    }
+
+    /** Before {@link #begin}: the huge one has dived under the target and its maw closes round them ({@link Jaws}). */
+    void maw() {
+        maw = true;
         phase = Phase.SWALLOWING;
     }
 
@@ -564,7 +579,7 @@ final class Awakening {
             }
         }
         TremorAwakeningPayload ended = new TremorAwakeningPayload(id, center, (float) radius, Phase.ENDED, now, 0,
-                target, focus, ambush, runOver);
+                target, focus, ambush, runOver, maw);
         // Got away (or called off): the clients fade the long sound of the start out (ClientAwakening) and no sigh
         // follows, so nothing goes on rumbling after the player is out.
         boolean quiet = why == End.ESCAPED || why == End.CANCELLED;
@@ -701,7 +716,7 @@ final class Awakening {
         if (drop > 0.1) {
             root.pullDown(floor.y);
         }
-        setPhase(Phase.SWALLOWING, now, TremorConfig.COMMON.awakening.swallowTicks.get());
+        setPhase(Phase.SWALLOWING, now, maw ? Jaws.SHUT + 3 : TremorConfig.COMMON.awakening.swallowTicks.get());
     }
 
     /**
@@ -820,7 +835,9 @@ final class Awakening {
             return;
         }
         root.hold(player);
-        darken(player);
+        if (!maw) { // it is there to be seen
+            darken(player);
+        }
         sink(now);
         if (hollowEvent == null && !trial && clock.over(now)) {
             if (onCatch.kills()) {
@@ -834,7 +851,8 @@ final class Awakening {
                 return;
             }
             try {
-                hollowEvent = HollowManager.enter(player, tremor.hollow.Origin.of(player), mass());
+                tremor.hollow.Origin at = tremor.hollow.Origin.of(player);
+                hollowEvent = HollowManager.enter(player, at, mass(), HollowManager.elsewhere(player, at));
             } catch (HollowManager.Refusal refusal) {
                 Tremor.LOGGER.warn("Awakening #{}: {} cannot be swallowed into the hollow: {}", id, targetName,
                         refusal.getMessage());
@@ -937,9 +955,9 @@ final class Awakening {
     /** The hollow takes the target from where they stepped in, the screen going dark. */
     private void swallow(ServerPlayer player) {
         try {
-            hollowEvent = HollowManager.enter(player, new tremor.hollow.Origin(level.dimension(),
-                    new net.minecraft.world.phys.Vec3(focus.x(), focus.y(), focus.z()), player.getYRot(),
-                    player.getXRot()), mass());
+            tremor.hollow.Origin at = new tremor.hollow.Origin(level.dimension(), new net.minecraft.world.phys.Vec3(
+                    focus.x(), focus.y(), focus.z()), player.getYRot(), player.getXRot());
+            hollowEvent = HollowManager.enter(player, at, mass(), HollowManager.elsewhere(player, at));
         } catch (HollowManager.Refusal refusal) {
             Tremor.LOGGER.warn("Ambush #{}: {} cannot be swallowed into the hollow: {}", id, targetName,
                     refusal.getMessage());
@@ -1050,7 +1068,7 @@ final class Awakening {
             if (all ? has || near(player, reach) : !has && near(player, reach)) {
                 if (payload == null) {
                     payload = new TremorAwakeningPayload(id, center, (float) radius, phase, clock.start(),
-                            clock.ticks(), target, focus, ambush, runOver);
+                            clock.ticks(), target, focus, ambush, runOver, maw);
                 }
                 TremorNetwork.sendToPlayer(player, payload);
                 recipients.add(player.getUUID());

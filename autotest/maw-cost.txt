@@ -1,0 +1,99 @@
+# What the huge one's maw costs in frames a second (maw-own.txt's place and catch): the same look from the same place with
+# nothing there, then from its dive to its snap, three times over. Run alone: mc-client.sh exclusive,
+# -Ptremor_autotest_frames=true.
+cmd tremor status off
+render 12
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule sendCommandFeedback false
+cmd time set 2600
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor lair clear
+config ambush.enabled false
+config spawn.baseChance 0
+config awakening.onCatch KILL
+cmd tremor awaken stop @a
+cmd tremor despawn all
+cmd effect clear @s
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s -1747.5 140 1745.5 -90 0
+waitchunks
+wait 40
+cmd execute positioned -1747.5 140 1745.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ -90 0
+cmd spawnpoint @s -1790 72 1745
+cmd gamemode survival
+wait 60
+waitchunks
+hud off
+look -90 4
+wait 20
+bench plain1 60
+cmd execute positioned -1727.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor spawn ~ ~-1 ~ add
+cmd execute positioned -1727.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor mass 4
+cmd execute positioned -1727.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor ai off
+wait 40
+cmd tremor stage awakening
+cmd tremor hold on
+wait 10
+cmd execute positioned -1747.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor goto ~ ~-1 ~
+wait 72
+bench maw1 58
+wait 100
+cmd tremor awaken stop @a
+cmd tremor despawn all
+cmd effect clear @s
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s -1747.5 140 1745.5 -90 0
+waitchunks
+wait 40
+cmd execute positioned -1747.5 140 1745.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ -90 0
+cmd spawnpoint @s -1790 72 1745
+cmd gamemode survival
+wait 60
+waitchunks
+hud off
+look -90 4
+wait 20
+bench plain2 60
+cmd execute positioned -1727.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor spawn ~ ~-1 ~ add
+cmd execute positioned -1727.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor mass 4
+cmd execute positioned -1727.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor ai off
+wait 40
+cmd tremor stage awakening
+cmd tremor hold on
+wait 10
+cmd execute positioned -1747.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor goto ~ ~-1 ~
+wait 72
+bench maw2 58
+wait 100
+cmd tremor awaken stop @a
+cmd tremor despawn all
+cmd effect clear @s
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s -1747.5 140 1745.5 -90 0
+waitchunks
+wait 40
+cmd execute positioned -1747.5 140 1745.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ -90 0
+cmd spawnpoint @s -1790 72 1745
+cmd gamemode survival
+wait 60
+waitchunks
+hud off
+look -90 4
+wait 20
+bench plain3 60
+cmd execute positioned -1727.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor spawn ~ ~-1 ~ add
+cmd execute positioned -1727.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor mass 4
+cmd execute positioned -1727.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor ai off
+wait 40
+cmd tremor stage awakening
+cmd tremor hold on
+wait 10
+cmd execute positioned -1747.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor goto ~ ~-1 ~
+wait 72
+bench maw3 58
+wait 100
+quit

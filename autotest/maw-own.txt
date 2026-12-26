@@ -1,0 +1,98 @@
+# A huge one that reaches the player by itself with awakening.onCatch KILL, then SWALLOW (the owner, 2026-12-25: its maw is
+# its kill): it dives, its maw closes round them instead of its hill running over them. Then one called off midway by a
+# command: the maw goes back and the ground lies whole. Frames k*, s*, o* every 2 ticks; the log says "the maw of tremor".
+# Run: nine.sh maw-own
+cmd tremor status off
+render 10
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule sendCommandFeedback false
+cmd time set 2600
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor lair clear
+config ambush.enabled false
+config spawn.baseChance 0
+log --- KILL
+config awakening.onCatch KILL
+cmd tremor awaken stop @a
+cmd tremor despawn all
+cmd effect clear @s
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s -1747.5 140 1745.5 -90 0
+waitchunks
+wait 40
+cmd execute positioned -1747.5 140 1745.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ -90 0
+cmd spawnpoint @s -1790 72 1745
+cmd execute positioned -1727.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor spawn ~ ~-1 ~ add
+cmd execute positioned -1727.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor mass 4
+cmd execute positioned -1727.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor ai off
+cmd gamemode survival
+wait 40
+waitchunks
+hud off
+look -90 4
+cmd tremor stage awakening
+cmd tremor hold on
+wait 10
+every 2 k
+cmd execute positioned -1747.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor goto ~ ~-1 ~
+wait 190
+every 0 k
+log --- called off midway
+config awakening.onCatch KILL
+cmd tremor awaken stop @a
+cmd tremor despawn all
+cmd effect clear @s
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s -1747.5 140 1745.5 -90 0
+waitchunks
+wait 40
+cmd execute positioned -1747.5 140 1745.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ -90 0
+cmd spawnpoint @s -1790 72 1745
+cmd execute positioned -1727.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor spawn ~ ~-1 ~ add
+cmd execute positioned -1727.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor mass 4
+cmd execute positioned -1727.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor ai off
+cmd gamemode survival
+wait 40
+waitchunks
+hud off
+look -90 4
+cmd tremor stage awakening
+cmd tremor hold on
+wait 10
+every 2 o
+cmd execute positioned -1747.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor goto ~ ~-1 ~
+wait 95
+cmd tremor awaken stop @a
+wait 60
+every 0 o
+log --- SWALLOW
+config awakening.onCatch SWALLOW
+cmd tremor awaken stop @a
+cmd tremor despawn all
+cmd effect clear @s
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s -1747.5 140 1745.5 -90 0
+waitchunks
+wait 40
+cmd execute positioned -1747.5 140 1745.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ -90 0
+cmd spawnpoint @s -1790 72 1745
+cmd execute positioned -1727.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor spawn ~ ~-1 ~ add
+cmd execute positioned -1727.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor mass 4
+cmd execute positioned -1727.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor ai off
+cmd gamemode survival
+wait 40
+waitchunks
+hud off
+look -90 4
+cmd tremor stage awakening
+cmd tremor hold on
+wait 10
+every 2 s
+cmd execute positioned -1747.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor goto ~ ~-1 ~
+wait 190
+every 0 s
+quit

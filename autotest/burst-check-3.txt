@@ -1,0 +1,7 @@
+# After burst-check-2: left with the light still to come, the torn node's nine are in the world all the same.
+cmd tremor status off
+hud off
+wait 40
+cmd tremor info
+wait 5
+quit

@@ -1,0 +1,43 @@
+# A bare hand down a nest's mouth for its heart, from the player's own eyes (nesthand-scene.txt first): use held at the rim
+# on the out-breath, the heart torn out (t*); the nest grown back at once, let go early and it sinks back (l*).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nesthand-own.txt -Ptremor_autotest_timeout=300
+cmd tremor status on
+waitchunks
+cmd gamerule sendCommandFeedback false
+view first
+cmd gamemode creative
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+waitchunks
+cmd tremor worldlair nest 1 anger 0
+cmd gamemode survival
+wait 180
+wait 20
+hold forward+sneak 10
+wait 10
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+wait 6
+probe nestgrab-aim-heart
+wait 4
+log --- t: held till it tears out
+every 1 t
+wait 4
+hold use 30
+wait 80
+every 0 -
+wait 30
+cmd tremor worldlair nest 1 back 0
+cmd tremor worldlair nest 1 anger 0
+wait 20
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+wait 6
+probe nestgrab-aim-heart
+wait 4
+log --- l: let go after the second jerk
+every 1 l
+wait 4
+hold use 15
+wait 30
+every 0 -
+release
+quit

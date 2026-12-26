@@ -70,7 +70,7 @@ Two creatures hunting the same player within 16 blocks of each other go to each 
 
 From four merged on, it's huge: its hill is about 5 blocks high and 11 across when it hunts. A huge one doesn't fit into places much narrower than its hill, so it doesn't go there itself: it sends out small creatures, its police. They come out of its hill when it lost you, or when you're somewhere it can't get to, one every 0.75 seconds, at most 3 at a time, and comb the ground 6 to 12 blocks around it, each its own way. They hear and hunt like any creature. Calm, they crawl back and flow into it. If the huge one is gone, its police become ordinary creatures.
 
-A police that reaches you doesn't start an Awakening. A hill rises under you and holds you, the screen goes dark, and you're in front of the huge one, held halfway in the ground. It crawls straight at you. And a huge one doesn't take you into the hollow: it takes you into the trial (except one gathered in a frenzy from shards you threw: that one takes you into the hollow, and except a pack with other players about: see "The pack").
+A police that reaches you doesn't start an Awakening. A hill rises under you and holds you, the screen goes dark, and you're in front of the huge one, held halfway in the ground. It crawls straight at you and dives right at your feet. The ground around you swells and tears into slabs, and its maw climbs out from under them and shuts over your head. And a huge one doesn't take you into the hollow: it takes you into the trial (except one gathered in a frenzy from shards you threw: that one takes you into the hollow, and except a pack with other players about: see "The pack").
 
 ## The pack
 
@@ -139,7 +139,7 @@ This is when it reached you at the peak of its anger (or almost at once after a 
 
 However it ends, after an Awakening the creature itself is gone: it goes deep.
 
-A setting changes what a catch does (`awakening.onCatch`). With `SWALLOW` there's no build-up and nothing to run from: you're held at once, its hill runs over you and swallows you straight into the hollow. With `KILL` the hill takes you in the same way and you die inside it, and the ground settles back with no crater; your things go into the creature's belly, or stay where you stood, or are gone (`awakening.killThings`). With no hollow there are no shards: of the things made from them only resonance arrows and the thumper are left, and a lair still takes you into the trial.
+A setting changes what a catch does (`awakening.onCatch`). With `SWALLOW` there's no build-up and nothing to run from: you're held at once, its hill runs over you and swallows you straight into the hollow. With `KILL` the hill takes you in the same way and you die inside it, and the ground settles back with no crater; a huge one eats you with its maw instead (see "Merging and the huge ones"); your things go into the creature's belly, or stay where you stood, or are gone (`awakening.killThings`). With no hollow there are no shards: of the things made from them only resonance arrows and the thumper are left, and a lair still takes you into the trial.
 
 ## It grows
 
@@ -163,6 +163,7 @@ The creature grows along with the player. Its level goes by the days played by t
 | A resonance arrow draws it | ×1 | ×0.85 | ×0.7 | ×0.55 | ×0.4 |
 | To draw it off your sound, a mob must be louder by | 1 | 1.25 | 1.5 | 2 | 2.5 |
 | Dives through rock no deeper than, blocks | 2 | 2 | 3 | 4 | 5 |
+| Comes big from the start: chance / how many are merged in it | none | 10 % / 2 | 20 % / 2 | 30 % / 2–3 | 40 % / 2–3 |
 | The swallow, radius in blocks | none | none | none | 8 | 12 |
 | A stalactite crawler hears, blocks | 24 | 27.6 | 31.2 | 36 | 42 |
 | Stalactites the first time / most at once | 1 / 5 | 1 / 5 | 2 / 6 | 2 / 6 | 3 / 7 |
@@ -195,6 +196,8 @@ Now and then something happens you don't expect. Six such things:
 
 You end up in a copy of the place you were taken from, in this creature's own dimension. Other players see none of it; for them the ground where you stood is flat again, and you vanished without a trace.
 
+Sometimes it's a copy of another place where it ate you before: an old mine, a field, your own house. You still come out where it grabbed you this time, and the crater, if there is one, is there too.
+
 - It's dark there. Black fog, you see about 5 blocks, you can't sprint. A placed torch gives light, but the fog doesn't go anywhere. A faint light around you is just enough to make out the walls next to you.
 - Sneak, or stand still for a moment, and your eyes adjust: the fog draws back to 14 blocks, and comes back within half a second once you walk on. The price is the clock: sneaking is slow, and standing still softens the ground (below). The fog thickens as the walls close in.
 - You have 60 seconds. The bar at the top of the screen shows how much is left. Time's up — the ground takes you.
@@ -206,6 +209,7 @@ You end up in a copy of the place you were taken from, in this creature's own di
 - After 10 seconds the edges start closing in. In silence they creep at less than a tenth of a block a second, and your noise adds to that: walking on stone makes them about two and a half times faster, and the noise fades over 3 seconds. Sneaking adds nothing. They stop 6 blocks from where you arrived, and the way to the node always stays open.
 - Throw something (an item, an arrow, a snowball) so it lands at least 4 blocks from you, and the closing stops for 4 seconds. It works once in 8 seconds.
 - The walls 5 to 14 blocks from you bulge and draw back every couple of seconds, so the passages never look quite the same.
+- Now and then you hear steps behind you. They're your own: it repeats them a second late. Stop, and it takes one step more than you did. They do no harm, and it doesn't repeat anyone who sneaks.
 - Don't stand still. After 5 seconds in one spot (within a quarter of a block) the ground under you softens and starts pulling you in; stay on it for 10 seconds and the ground swallows you. Step off and it sets again 4 seconds later.
 - You can dig, but about seven times slower than usual.
 - There's a ceiling over you, so you can't escape over the top.
@@ -263,9 +267,9 @@ No mob of the game's own spawns in a lair's ways or within 8 blocks of them: not
 
 The heart thumps, the lair wakes, a bar with the lair's heart shows at the top of the screen, and a while later the first wave comes: ticks let out of the nests one after another, three in the first wave and one more in each next one (half as many again for each extra player), at most 7 out at once. When the wave's last tick is out, a crack opens down one of the tentacles, its glowing spots in a column, the top one lit. Break the lit one with a pickaxe and the next lights below: top to bottom. It takes an iron pickaxe or better; a wooden or stone one only glances off (a knock and some dust). The ticks crawl to the crack and mend it point by point from the bottom up, and at last shut it, so kill them or be faster. The bottom spot gone, the tentacle breaks away and dies into stone, and the next wave comes. A wave a tentacle, and when the last one is gone, the node falls out. Nothing goes on while you wait but the ticks already out, and one more now and then while a crack stands open. The heart beats faster and its light grows brighter with every tentacle. While the raid is on, no other creature comes within 48 blocks.
 
-Take the node and run. The lair closes behind you from its deepest part outward like an avalanche, a little faster than you walk, so sprint: a rumble at your back, dust from the ceiling, the screen shaking once it's within 12 blocks. The veins pulse toward the way out. Don't stop: whoever it catches goes into the trial (and if you were carrying the node and you win, it's yours again at home). If the lair is shut for good by then, they come home at its mouth on the surface, not in the rock.
+Take the node and run. The lair closes behind you from its deepest part outward like an avalanche, a little faster than you walk, so sprint: a rumble at your back, dust from the ceiling, the screen shaking once it's within 12 blocks. The veins pulse toward the way out. Don't stop: whoever it catches goes into the trial (and if you were carrying the node and you win, it's yours again at home, and the lair is shut for good). If the lair is shut for good by then, they come home at its mouth on the surface, not in the rock.
 
-Out alive: the lair is shut for good, and no creature rises within 96 blocks of it for 10 days. The node is yours (it's a trap now, more on that below).
+Out alive: the lair is shut for good, and no creature rises within 96 blocks of it for 10 days. The node is yours (it's a trap now, more on that below). It won't give a second one: a lair comes alive again after 10 days only if its node went back into the ground. A teleport won't carry the node out, it stays with the creature.
 
 While the lair is alive, its heart's cave mends itself: whatever you break there comes back. So does the floor under the main nest of each other cave (the tulip of flesh in its middle) and right round it. Die in the raid and everything you carried goes into the belly, nothing stays for a run back, and the lair gets stronger: bigger waves and one more tentacle next time.
 
@@ -361,7 +365,8 @@ The node you carry out of a lair is a trap for creatures. It works with a thumpe
 
 - A thumper strikes the ground every 2 seconds while it has a redstone signal. Every blow is loud, heard even by a calm creature, so the creatures around come to it. Beating on without a break for over 3 minutes, it starts calling new ones: one every 2 minutes, 28 to 40 blocks from it, so leaving it on for long is dangerous.
 - Set the node in the ground and the thumper on it. When a creature presses against the node (within 2.5 blocks of it), a blow passes through it and pulls it in: its hill sinks into the node over 2.5 seconds and it's gone. A merged one loses one creature per blow; a huge one breaks the thumper instead.
-- A node holds 8. The fuller, the faster it beats, oil and cracks creep over the ground around it, and a comparator reads how full it is. Overfull, it bursts.
+- A node holds 8. The fuller, the faster it beats, oil and cracks creep over the ground around it, and a comparator reads how full it is.
+- The ninth doesn't fit, and the node is torn apart. It draws all its oil back in, goes quiet and beats nine times, and with every beat it gets darker around you. On the ninth the ground splits into a rift, up to 150 blocks long and at least 32 deep, so stand well back. Under an open sky the whole sky then lights up, and something big comes down out of it to have a look at you. After that everything the node held comes up by the rift, angry. Once it has started beating, you can't dig it out.
 - Broken, it lets out everything it holds, and they come out angry. Silk Touch digs it out whole, with them inside. Carry a nearly full one and it hums, and creatures hear whoever carries it; die with it and it bursts right there.
 
 ## Main nests and the lair's vine
@@ -374,7 +379,7 @@ While the cup is open, three snakes of lumps of flesh rise from it and sway. Now
 
 While a lair closes after its raid, the nests' strands don't drag but only cling to your legs: you walk at a third of your pace until you're 3 blocks from where it caught you or cut the strand (two full swings of an iron sword, three of a wooden or stone one, one of shears, four of a bare hand).
 
-The tulip is a slim cup with its heart at the bottom, and it breathes: on the in-breath its petals clench into a bud and it hears even a sneaking step right by it; on the out-breath their tips part into a mouth and it hears no sneaking step at all. Come up sneaking on the out-breaths, freeze on the in-breaths, stand up at its rim and look down: when the mouth opens under you, strike the heart, with anything in hand or a bare fist, and the nest dies at once. You strike only what you see, and only as far as you'd reach a mob. An angered nest barely opens its mouth, none at all if it heard you walk: wait till it calms. A blow on its petals it hears right by it.
+The tulip is a slim cup with its heart at the bottom, and it breathes: on the in-breath its petals clench into a bud and it hears even a sneaking step right by it; on the out-breath their tips part into a mouth and it hears no sneaking step at all. Come up sneaking on the out-breaths, freeze on the in-breaths, stand up at its rim and look down: when the mouth opens under you, aim at the heart and hold attack or use. Your hand goes down into the bud, takes hold of the heart and tears it out in about a second, and the nest dies. With something in your main hand, the other one goes in. Let go of the key early and the heart slips back, and the nest gets a little angrier. Start too late in the out-breath and the petals shut on your arm: they squeeze it for half a heart a second, and after three seconds a strand takes you by the legs. Strike the petals to break free (three full swings of an iron sword, three blows of a bare hand, one of shears); another player can do it for you. An angered nest barely opens its mouth, none at all if it heard you walk: wait till it calms. A blow on its petals it hears right by it.
 
 Set it on any face, like glow lichen. Once set, it grows out from its middle in thin long strands, as in the lair: along the floor, up walls, over edges and down sides, never through a block; its middle is filled with thin strands. The strands lie on carpets, pressure plates, slabs and stairs, climb the posts of fences and walls, and go onto doors and trapdoors only at their hinges, on both sides, turning with the panel (elsewhere they pass them as through air). Under tall grass, flowers, large ferns and ripe wheat they lie on the ground. Two lying close braid together. You walk through it and it breaks at once; shears give the vine back, a hand doesn't. Water doesn't wash it away. Broken, it doesn't vanish at once but dies back over a second and a half, from the tips to the middle. Put or take away a block in its way, and only the strands that touched it grow anew.
 

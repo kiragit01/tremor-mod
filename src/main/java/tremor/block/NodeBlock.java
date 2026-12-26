@@ -13,6 +13,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
@@ -79,6 +80,13 @@ public final class NodeBlock extends Block implements EntityBlock {
             node.beat(level, random);
         }
         level.scheduleTick(pos, this, TrapRules.beatTicks(state.getValue(FILL)));
+    }
+
+    /** Once it is bursting nobody digs it out. */
+    @Override
+    public float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof NodeBlockEntity node && node.bursting() ? 0
+                : super.getDestroyProgress(state, player, level, pos);
     }
 
     /** Dug out with Silk Touch it is carried off whole; anything else that takes it bursts it ({@link #onRemove}). */

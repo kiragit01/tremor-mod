@@ -37,6 +37,29 @@ class GrowthTest {
     }
 
     @Test
+    void aGrownOneIsSometimesBornBigNeverHuge() {
+        for (int level = 0; level <= Growth.MAX; level++) {
+            int[] born = new int[Mass.HUGE + 1];
+            for (double roll = 0.0005; roll < 1; roll += 0.001) {
+                for (double size : new double[]{0, 0.25, 0.5, 0.75, 0.999999}) {
+                    born[Growth.bornMass(level, roll, size)]++;
+                }
+            }
+            int all = 0, big = 0;
+            for (int mass = 0; mass < born.length; mass++) {
+                all += born[mass];
+                big += mass > 1 ? born[mass] : 0;
+            }
+            assertEquals(Growth.BORN_BIG[level], (double) big / all, 0.002, "level " + level);
+            assertEquals(0, born[0] + born[Mass.HUGE], "never huge");
+            for (int mass = 2; mass <= Growth.BORN_MOST[level]; mass++) {
+                assertTrue(born[mass] > 0, "level " + level + " mass " + mass);
+            }
+        }
+        assertEquals(1, Growth.bornMass(0, 0, 0.99), "a newcomer meets the creature as it always was");
+    }
+
+    @Test
     void levelZeroIsTheCreatureAsItAlwaysWas() {
         BehaviorParams p = BehaviorParams.defaults();
         assertSame(p, Growth.behavior(p, 0));

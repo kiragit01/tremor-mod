@@ -105,8 +105,15 @@ public final class LairClient {
         // After the autotest's distance, before DetachedCamera's (TremorClient registers it after this).
         game.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, NestHold::onCameraDistance);
         game.addListener(NestHold::onRenderLevelStage);
+        game.addListener(NestReach::onInteraction); // a hand down a nest's mouth for its heart: before the strokes
         game.addListener(NestHold::onInteraction);
         game.addListener(NestHold::onRenderHand);
+        game.addListener(NestReach::onClientTick);
+        game.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, NestReach::onComputeFov);
+        game.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, NestReach::onCameraAngles); // leaning in, after the film's eyes
+        game.addListener(NestReach::onRenderLevelStage);
+        game.addListener(NestReach::onRenderHand);
+        game.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGHEST, NestBent::onRenderPlayer); // the same seen from outside
         game.addListener(LairHints::onClientTick); // the hints of the strands and the heart's lit point
         game.addListener(AvalancheClient::onClientTick);
         game.addListener(AvalancheClient::onCameraAngles);
@@ -157,6 +164,7 @@ public final class LairClient {
         AvalancheClient.forget();
         MendVines.forget();
         NestHold.reset();
+        NestReach.reset();
         LairNests.forget();
         VineStir.forget();
         sinking = false;

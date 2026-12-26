@@ -44,6 +44,8 @@ import java.util.stream.Collectors;
  * view &lt;first|back|front&gt; [distance]  camera: first person, third person from behind or from the front (F5), in
  *                              third person this many blocks away (default 4, vanilla's)
  * look &lt;yaw&gt; &lt;pitch&gt;          set the camera rotation, pitch in [-90, 90]
+ * turn &lt;yaw&gt; &lt;pitch&gt; &lt;ticks&gt;  turn the camera there from where it looks over that many client ticks, softly, beside
+ *                              the steps that run meanwhile (films: a head that turns, not a cut)
  * pitch &lt;degrees|off&gt;         from now on hold the camera's pitch every frame, whatever turns it (a teleport's
  *                              facing: films of a walk with the eyes on the floor); off lets go
  * hold &lt;keys&gt; &lt;ticks&gt;          hold movement keys for that many client ticks (at least 1), then release them; keys
@@ -69,7 +71,9 @@ import java.util.stream.Collectors;
  * bench &lt;label&gt; &lt;ticks&gt;       measure frame times over that many client ticks
  * screenshot &lt;name&gt;            save the next frame as screenshots/&lt;name&gt;.png in the report directory
  * every &lt;ticks&gt; &lt;prefix&gt;      from now on save a frame every that many client ticks as &lt;prefix&gt;NNNN.png, beside
- *                              the steps that run meanwhile (a sparse film of a long run); every 0 - stops it
+ *                              the steps that run meanwhile (a sparse film of a long run); every 0 - stops it. every 1/3 clip: three
+ *                              frames in each tick, 60 a second of the game's own time; the game has to run slowly
+ *                              meanwhile (cmd tick rate 4), what is missed is reported as an error
  * log &lt;text&gt;                   write a line to the report
  * config &lt;path&gt; &lt;value&gt;        set a value of the mod's config until the run ends, see below
  * waitmini &lt;age&gt; &lt;maxTicks&gt;   wait until the nearest small one of a lair within a blow's reach is up out of the
@@ -105,7 +109,7 @@ record Script(Path path, List<Step> steps) {
     static final int FPS_UNLIMITED = 260;
 
     enum Kind {
-        WAIT, WAITCHUNKS, CMD, HUD, TINT, POPS, SOUNDS, STILL, WHOLE, VIEW, LOOK, PITCH, LOOKAT, HOLD, PRESS, RELEASE, GRAPHICS, FPS, RENDER, BENCH, SCREENSHOT, EVERY, LOG, CONFIG, WAITFOR, WAITMINI, QUIT,
+        WAIT, WAITCHUNKS, CMD, HUD, TINT, POPS, SOUNDS, STILL, WHOLE, VIEW, LOOK, TURN, PITCH, LOOKAT, HOLD, PRESS, RELEASE, GRAPHICS, FPS, RENDER, BENCH, SCREENSHOT, EVERY, LOG, CONFIG, WAITFOR, WAITMINI, QUIT,
         PROBE,
         INVALID
     }
@@ -328,6 +332,15 @@ record Script(Path path, List<Step> steps) {
                     }
                     yield new Step(line, source, Kind.LOOK, "", 0, yaw, pitch, Set.of(), "");
                 }
+                case "turn" -> {
+                    expectArgs(args, 3, 3, "turn <yaw> <pitch> <ticks>");
+                    float yaw = parseFloat(args[0]), pitch = parseFloat(args[1]);
+                    int ticks = Integer.parseInt(args[2]);
+                    if (pitch < -90 || pitch > 90 || ticks < 1) {
+                        throw new IllegalArgumentException("pitch must be within [-90, 90], ticks at least 1: " + args[1] + " " + args[2]);
+                    }
+                    yield new Step(line, source, Kind.TURN, "", ticks, yaw, pitch, Set.of(), "");
+                }
                 case "pitch" -> {
                     expectArgs(args, 1, 1, "pitch <degrees|off>");
                     if (args[0].equalsIgnoreCase("off")) {
@@ -420,8 +433,9 @@ record Script(Path path, List<Step> steps) {
                     yield Step.of(line, source, Kind.SCREENSHOT, screenshotName(args[0]), 0);
                 }
                 case "every" -> {
-                    expectArgs(args, 2, 2, "every <ticks> <prefix>");
-                    yield Step.of(line, source, Kind.EVERY, screenshotName(args[1]), parseInt(args[0], 0));
+                    expectArgs(args, 2, 2, "every <ticks | 1/n> <prefix>");
+                    yield Step.of(line, source, Kind.EVERY, screenshotName(args[1]),
+                            args[0].startsWith("1/") ? -parseInt(args[0].substring(2), 1) : parseInt(args[0], 0));
                 }
                 case "log" -> Step.of(line, source, Kind.LOG, rest, 0);
                 case "config" -> {

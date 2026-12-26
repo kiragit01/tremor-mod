@@ -110,7 +110,7 @@ public final class AwakeningSounds {
             beat(mc, tension);
             beatCountdown = AwakeningTone.beatTicks(tension);
         }
-        if (state.phase() == Phase.SWALLOWING && (awakened == null || awakened != state.id())
+        if (state.phase() == Phase.SWALLOWING && !state.maw() && (awakened == null || awakened != state.id())
                 && mc.level.getGameTime() - state.phaseStart() <= AWAKEN_LATE_TICKS) {
             awakened = state.id();
             awaken(mc, state.focus());

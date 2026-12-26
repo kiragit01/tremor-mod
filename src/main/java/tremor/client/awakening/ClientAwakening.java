@@ -50,6 +50,7 @@ public final class ClientAwakening {
 
     public static void accept(TremorAwakeningPayload payload) {
         adopt(Minecraft.getInstance().level);
+        tremor.client.render.MawRenderer.accept(payload);
         if (payload.phase() == TremorAwakeningPayload.Phase.ENDED) {
             TremorAwakeningPayload was = states.remove(payload.id());
             ripples.remove(payload.id());

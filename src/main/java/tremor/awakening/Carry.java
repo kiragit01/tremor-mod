@@ -11,13 +11,16 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.block.state.BlockState;
 import tremor.Tremor;
 import tremor.config.TremorConfig;
 import tremor.core.graph.SurfaceGraph;
 import tremor.core.math.Vec3;
 import tremor.core.math.VoxelPos;
+import tremor.core.maw.Jaws;
 import tremor.core.shape.AwakeningParams;
 import tremor.core.shape.BumpParams;
 import tremor.entity.Listeners;
@@ -51,9 +54,11 @@ import java.util.UUID;
  *   of its hill ahead of it, and the player is moved into it, turned toward the huge one, and rooted there, as the
  *   victor of the hollow is in the hill they come out of; the hill at the old place sinks.</li>
  *   <li>The screen comes back on that hill's blocks around the player; it sinks halfway and holds them.</li>
- *   <li>The huge one crawls straight at them, and once its hill is over them (its middle within
- *   {@value #RUN_OVER_SIDES} of its side lengths) a real Awakening starts with it, its build-up skipped
- *   ({@link Awakening#hurry}): the swallow, then where a huge one swallows to ({@link #swallowInto}).</li>
+ *   <li>The huge one crawls straight at them, and as the edge of its hill reaches them (its middle within
+ *   {@value #MAW_SIDES} of its side lengths) it dives, the hill round them sinks flat, and its maw comes up out of the
+ *   ground all round them and closes ({@link Jaws}; the owner, 2026-12-25), in a narrow place out of its walls and
+ *   ceiling too: a real Awakening with it, its build-up skipped, then where a huge one swallows to
+ *   ({@link #swallowInto}).</li>
  * </ol>
  * The hills are drawn as bumps of their own (as the listeners are), so everybody near sees them, and the huge one
  * coming. If the huge one is gone, or the player dies, logs out or leaves the dimension, the carry ends cleanly: the
@@ -61,7 +66,7 @@ import java.util.UUID;
  * here is provisional.
  */
 public final class Carry {
-    private enum Step { SWALLOW, DARK, HELD, RUN_OVER }
+    private enum Step { SWALLOW, DARK, HELD, COMES }
 
     /** The police grabs a player its bump has come this near (blocks, horizontally): its hill over them. */
     static final double GRAB_REACH = 3;
@@ -81,19 +86,14 @@ public final class Carry {
     static final double AHEAD_SIDES = 1.5;
     /** ...and, the screen back, sinks to this share of its height and holds the player. */
     static final double HOLD_SHARE = 0.5;
-    /** The huge one has run over the player once its middle is this many of its side lengths from them. */
-    static final double RUN_OVER_SIDES = 0.5;
+    /** The huge one dives under the player once its middle is this many of its side lengths from them. */
+    static final double MAW_SIDES = 0.9;
+    /** The spots looked at for one with room for its maw: so many times as far ahead. */
+    private static final double[] FARTHER = {1, 1.35, 1.7};
     /** The huge one aims at the player again this often (ticks)... */
     static final int AIM_TICKS = 10;
-    /** ...and swallows them all the same once it has come at them this long (ticks): something is in its way. */
-    static final int RUN_OVER_TICKS = 20 * 20;
-    /**
-     * Run over, the player is not let out: the hill that held them swells back to its whole height over this long
-     * (ticks) as the huge one sinks into the ground under them (an Awakening took it), and stands while they are
-     * swallowed and this long more (into the black), then sinks.
-     */
-    static final int SWELL_TICKS = 10;
-    static final int STAND_TICKS = 20;
+    /** ...and dives all the same once it has come at them this long (ticks): something is in its way. */
+    static final int COMES_TICKS = 20 * 20;
     /** The police that grabbed is removed once its hill is this low (blocks), or this long after it began to sink. */
     static final double GONE_HEIGHT = 0.02;
     static final int GONE_TICKS = 60;
@@ -121,25 +121,12 @@ public final class Carry {
                     d.jitter());
         }
 
-        /** A second move after this one: to {@code height} over {@code ticks} from game time {@code at}. */
-        double thenHeight;
-        int thenTicks;
-        long thenAt = Long.MIN_VALUE;
-
         /** From its height now to {@code height} over {@code ticks} from {@code now}. */
         void to(double height, int ticks, long now) {
             from = height(now);
             to = height;
             since = now;
             this.ticks = ticks;
-            thenAt = Long.MIN_VALUE;
-        }
-
-        /** Then, from game time {@code at} on, to {@code height} over {@code ticks}. */
-        void then(double height, int ticks, long at) {
-            thenHeight = height;
-            thenTicks = ticks;
-            thenAt = at;
         }
 
         double height(long now) {
@@ -149,9 +136,6 @@ public final class Carry {
 
         /** One tick; true once it has sunk and is gone. */
         boolean tick(long now) {
-            if (thenAt != Long.MIN_VALUE && now >= thenAt) {
-                to(thenHeight, thenTicks, now);
-            }
             if (to <= 0 && now - since >= ticks) {
                 TremorNetwork.sendToPlayersInDimension(level, TremorStatePayload.absent(instance, now));
                 return true;
@@ -390,18 +374,18 @@ public final class Carry {
                     if (big.entity().anger() < hunt) {
                         big.setAnger(hunt); // it comes at a hunt's speed at least
                     }
-                    step(Step.RUN_OVER, now);
+                    step(Step.COMES, now);
                     aim(big, player);
                 }
             }
-            case RUN_OVER -> {
+            case COMES -> {
                 if (t % AIM_TICKS == 0) {
                     aim(big, player);
                 }
                 Vec3 at = big.entity().crawler().position();
                 double off = Math.hypot(at.x() - player.getX(), at.z() - player.getZ());
-                if (off <= RUN_OVER_SIDES * big.entity().shape().sigmaSide() || t >= RUN_OVER_TICKS) {
-                    runOver(player, big, now, off);
+                if (off <= MAW_SIDES * big.entity().shape().sigmaSide() || t >= COMES_TICKS) {
+                    dive(player, big, now, off);
                 }
             }
         }
@@ -431,18 +415,21 @@ public final class Carry {
         }
         double heading = Math.atan2(fz / length, fx / length);
         double ahead = AHEAD_SIDES * big.entity().shape().sigmaSide();
-        BlockPos floor = null;
-        for (int i = 0; i < 9 && floor == null; i++) {
-            // Straight ahead first, then turned a little more each way: the ground right before it may be no floor.
-            double angle = heading + (i + 1) / 2 * 0.45 * (i % 2 == 0 ? -1 : 1);
-            long node = big.snap(BlockPos.containing(c.x() + Math.cos(angle) * ahead, c.y() + 1,
-                    c.z() + Math.sin(angle) * ahead));
+        BlockPos floor = null, any = null;
+        for (int i = 0; i < 9 * FARTHER.length && floor == null; i++) {
+            // Straight ahead first, then turned a little more each way: the ground right before it may be no floor. One
+            // with room for its maw, else the first to stand on.
+            double angle = heading + (i % 9 + 1) / 2 * 0.45 * (i % 9 % 2 == 0 ? -1 : 1), far = ahead * FARTHER[i / 9];
+            long node = big.snap(BlockPos.containing(c.x() + Math.cos(angle) * far, c.y() + 1,
+                    c.z() + Math.sin(angle) * far));
             BlockPos p = node == SurfaceGraph.NO_NODE ? null
                     : new BlockPos(VoxelPos.x(node), VoxelPos.y(node), VoxelPos.z(node));
             if (p != null && standable(p)) {
-                floor = p;
+                any = any == null && i < 9 ? p : any;
+                floor = room(p) ? p : null;
             }
         }
+        floor = floor != null ? floor : any;
         if (floor == null) {
             return false;
         }
@@ -467,6 +454,34 @@ public final class Carry {
                 && level.getBlockState(floor.above(2)).getCollisionShape(level, floor.above(2)).isEmpty();
     }
 
+    /** Whether the maw has room round one standing on {@code floor}: ground under all of its jaws, nothing but leaves over it. */
+    private boolean room(BlockPos floor) {
+        int r = (int) Math.ceil(Jaws.ROOT + 1);
+        for (BlockPos p : BlockPos.betweenClosed(floor.offset(-r, 0, -r), floor.offset(r, 0, r))) {
+            if (Math.hypot(p.getX() - floor.getX(), p.getZ() - floor.getZ()) > Jaws.ROOT + 1) {
+                continue;
+            }
+            int top = 1;
+            while (top >= -2 && open(p.above(top))) {
+                top--;
+            }
+            if (top < -2) {
+                return false;
+            }
+            for (int y = top + 1; y <= Jaws.HIGH + 1; y++) {
+                if (!open(p.above(y))) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private boolean open(BlockPos p) {
+        BlockState state = level.getBlockState(p);
+        return state.is(BlockTags.LEAVES) || state.getCollisionShape(level, p).isEmpty();
+    }
+
     /** The huge one heads for where the player stands (a goto, which its brain does not override). */
     static void aim(TremorRuntime big, ServerPlayer player) {
         long goal = big.snap(BlockPos.containing(player.getX(), player.getY() - 0.2, player.getZ()));
@@ -475,20 +490,14 @@ public final class Carry {
         }
     }
 
-    /** The huge one is over the player: the hill that held them sinks and it swallows them ({@link #swallowInto}). */
-    private void runOver(ServerPlayer player, TremorRuntime big, long now, double off) {
+    /** The huge one has reached the player: it dives, and its maw swallows them ({@link #swallowInto}). */
+    private void dive(ServerPlayer player, TremorRuntime big, long now, double off) {
         CARRIES.remove(target);
         root.release();
         boolean taken = swallowInto(level, player, big);
-        if (taken) {
-            hold.to(SHAPE.hillHeight(), SWELL_TICKS, now);
-            hold.then(0, SINK_TICKS, now + SWELL_TICKS + TremorConfig.COMMON.awakening.swallowTicks.get()
-                    + STAND_TICKS);
-        } else {
-            hold.to(0, SINK_TICKS, now);
-        }
+        hold.to(0, taken ? Jaws.FLAT : SINK_TICKS, now);
         Tremor.LOGGER.info(String.format(Locale.ROOT, "Carry: tremor #%d %s %s (%.1f blocks off)", parent,
-                taken ? "runs over and swallows" : "cannot swallow (an Awakening has them already), it lets go of",
+                taken ? "dives, its maw takes" : "cannot swallow (an Awakening has them already), it lets go of",
                 name, off));
         if (!taken) {
             undarken(player);
@@ -496,7 +505,7 @@ public final class Carry {
     }
 
     /**
-     * Where a huge tremor swallows the player it ran over, and the swallow itself: a real Awakening with it, its
+     * Where a huge tremor swallows the player, and the swallow itself: a real Awakening with it, its
      * build-up skipped, whose swallow leads into the trial ({@link AwakeningManager#intoTrial}). False if none can start
      * (another has them already: a command's).
      */

@@ -266,7 +266,7 @@ final class EventLevel {
         box = event.hollowBox();
         centreX = (box.minX() + box.maxX() + 1) / 2.0;
         centreZ = (box.minZ() + box.maxZ() + 1) / 2.0;
-        Vec3 arrival = event.toHollow(event.origin().position());
+        Vec3 arrival = event.arrival();
         centreY = arrival.y;
         start = BlockPos.containing(arrival);
         boxRadius = (box.sizeX() - 1) / 2.0;

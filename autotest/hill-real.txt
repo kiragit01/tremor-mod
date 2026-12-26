@@ -1,0 +1,112 @@
+# What a hill's copies show and how they leave their blocks (the owner, 2026-12-25): a workbench in a field is one
+# workbench on a risen piece of ground, not a pillar of them; on steps the block itself moves out, no still block under
+# a copy of it. A field in the meadow of seed 1337 (world nine) with a terrace a block high and one of two over it,
+# workbenches on the field, on the edge and against the high step.
+#   a_  a still hill of mass 4 under the bench in the field        b_  the same under the edge of the terrace
+#   c_  a small one (mass 1) under the edge                        p<n> frames of one passing along the edge
+#   d_  a stone wall's face pushed out, with a bench set in it
+cmd tremor status off
+render 8
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback false
+cmd time set 3000
+cmd weather clear
+cmd difficulty normal
+config marks.enabled false
+config spawn.baseChance 0
+config ambush.enabled false
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s -1744.5 70.5 1752.5 -135 12
+waitchunks
+cmd fill -1752 60 1728 -1722 67 1760 minecraft:dirt
+cmd fill -1752 60 1728 -1722 64 1760 minecraft:stone
+cmd fill -1752 68 1728 -1722 68 1760 minecraft:grass_block
+cmd fill -1752 69 1728 -1722 84 1760 minecraft:air
+cmd fill -1752 68 1728 -1722 68 1742 minecraft:dirt
+cmd fill -1752 69 1728 -1722 69 1742 minecraft:grass_block
+cmd fill -1752 69 1728 -1722 70 1736 minecraft:dirt
+cmd fill -1752 71 1728 -1722 71 1736 minecraft:grass_block
+cmd setblock -1737 69 1747 minecraft:crafting_table
+cmd setblock -1734 70 1742 minecraft:crafting_table
+cmd setblock -1739 70 1741 minecraft:grass
+cmd setblock -1736 69 1745 minecraft:poppy
+cmd kill @e[type=!player]
+hud off
+wait 30
+log --- a: under the bench in the field
+cmd tremor spawn -1737 68 1747
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor mass 4
+cmd tremor hold on
+wait 160
+look -128 18
+wait 5
+screenshot a_bench
+tint on
+screenshot a_tint
+tint off
+cmd tp @s -1742.5 71.5 1747.5 -90 20
+wait 5
+screenshot a_near
+cmd tremor despawn all
+wait 40
+log --- b: under the edge of the terrace
+cmd tp @s -1742.5 70.6 1749.5 -145 12
+cmd tremor spawn -1736 69 1742
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor mass 4
+cmd tremor hold on
+wait 160
+screenshot b_edge
+tint on
+screenshot b_tint
+tint off
+cmd tremor despawn all
+wait 40
+log --- c: a small one under the edge
+cmd tp @s -1739.5 70.2 1747.5 -150 14
+cmd tremor spawn -1737 69 1742
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor mass 1
+cmd tremor hold on
+wait 160
+screenshot c_small
+tint on
+screenshot c_tint
+tint off
+cmd tremor despawn all
+wait 40
+log --- p: one passing along the edge
+cmd tp @s -1742.5 71 1750.5 -142 14
+cmd tremor spawn -1724 69 1741
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor mass 3
+wait 60
+cmd tremor goto -1750 69 1743
+every 2 p
+wait 170
+every 0 p
+cmd tremor despawn all
+wait 40
+log --- d: a stone wall's face
+cmd fill -1752 69 1728 -1722 78 1738 minecraft:stone
+cmd setblock -1736 71 1738 minecraft:crafting_table
+cmd tp @s -1740.5 71.2 1746.5 -150 0
+wait 20
+cmd tremor spawn -1736 71 1738
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor mass 4
+cmd tremor hold on
+wait 160
+screenshot d_wall
+tint on
+screenshot d_tint
+tint off
+cmd tremor despawn all
+quit

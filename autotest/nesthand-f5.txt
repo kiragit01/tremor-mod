@@ -1,0 +1,49 @@
+# The heart torn out of a nest in the player's own view from behind and from before (F5), nesthand-scene.txt first: b*, a*.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nesthand-f5.txt -Ptremor_autotest_timeout=400
+cmd tremor status on
+waitchunks
+cmd gamerule sendCommandFeedback false
+view first
+hud off
+cmd gamemode creative
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tremor worldlair nest 1 back 0
+cmd tremor worldlair nest 1 anger 0
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+waitchunks
+cmd clear @s
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 255 true
+wait 180
+hold forward+sneak 10
+wait 10
+view back
+probe nestgrab-aim-heart
+waitfor 400 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 86
+every 2 b
+wait 20
+hold attack 30
+wait 74
+every 0 -
+wait 10
+cmd tremor status on
+cmd tremor worldlair nest 1 back 0
+cmd tremor worldlair nest 1 anger 0
+wait 20
+view front
+waitfor 400 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 86
+every 2 a
+wait 20
+hold attack 30
+wait 74
+every 0 -
+view first
+quit

@@ -143,7 +143,7 @@ public final class AwakeningGround {
 
     private static AwakeningField field(TremorAwakeningPayload state, List<ClientAwakening.StepRipple> ripples,
                                         double gameTime, double release) {
-        if (state.ambush()) {
+        if (state.ambush() || state.maw()) {
             return null;
         }
         boolean swallowing = state.phase() == Phase.SWALLOWING;
@@ -185,8 +185,8 @@ public final class AwakeningGround {
         for (TremorAwakeningPayload s : ClientAwakening.all()) {
             double t = phaseProgress(s, gameTime);
             double peak = s.id() == main ? 0 : switch (s.phase()) {
-                case SWALLOWING -> s.ambush() ? 0 : AwakeningShape.hillPeak(PARAMS, t);
-                case HOLLOW -> s.ambush() ? 0 : PARAMS.hillHeight()
+                case SWALLOWING -> s.ambush() || s.maw() ? 0 : AwakeningShape.hillPeak(PARAMS, t);
+                case HOLLOW -> s.ambush() || s.maw() ? 0 : PARAMS.hillHeight()
                         * AwakeningShape.release(PARAMS, (gameTime - s.phaseStart()) / TICKS_PER_SECOND);
                 case EMERGING -> AwakeningShape.emergeRise(PARAMS, t);
                 case SETTLING -> gameTime < s.phaseStart() ? PARAMS.hillHeight() : AwakeningShape.emergeSettle(PARAMS, t);
