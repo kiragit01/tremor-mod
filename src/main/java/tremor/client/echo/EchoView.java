@@ -205,6 +205,7 @@ public final class EchoView {
         Vec3 cam = event.getCamera().getPosition();
         drawn = sized(drawn, main, false);
         shown = sized(shown, main, true);
+        RenderSystem.depthMask(true); // a shader pack leaves it off, and then the depth is not cleared
         shown.setClearColor(0, 0, 0, 0);
         shown.clear(Minecraft.ON_OSX);
         shown.bindWrite(false);
