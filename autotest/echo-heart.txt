@@ -6,19 +6,19 @@ waitchunks
 cmd gamerule sendCommandFeedback false
 view first
 cmd clear @s
-cmd gamemode creative
+cmd gamemode spectator
 cmd effect clear @s
 cmd effect give @s minecraft:resistance infinite 255 true
 cmd tremor worldlair reset
 wait 40
 cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
 waitchunks
-# Only now: said from afar it may be forgotten as the lair wakes.
+cmd tremor worldlair nest 1 anger 0
+# Only after its anger, which has a deafness of its own, a short one.
 cmd tremor worldlair nest 1 deaf 600
 cmd tremor worldlair nest 2 deaf 600
 cmd tremor worldlair nest 3 deaf 600
 cmd tremor worldlair nest 4 deaf 600
-cmd tremor worldlair nest 1 anger 0
 cmd gamemode survival
 wait 200
 hold forward+sneak 10
