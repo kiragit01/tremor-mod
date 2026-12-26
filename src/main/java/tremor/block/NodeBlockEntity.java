@@ -45,6 +45,11 @@ public final class NodeBlockEntity extends BlockEntity implements Clearable {
     private int held;
     /** Dug out with Silk Touch: it goes whole into its item, nothing bursts. Not saved. */
     boolean carried;
+    /**
+     * Overfull, it is bursting ({@code tremor.awakening.NodeBurst}): so many of those it holds are out by now; -1: it is
+     * not. Not saved: left before its end, it begins anew.
+     */
+    private int out = -1;
     /** How far its oil reaches: from {@code r0} at {@code t0} to {@code r1} at {@code t1}. Not saved. */
     private double r0, r1;
     private long t0, t1;
@@ -100,16 +105,41 @@ public final class NodeBlockEntity extends BlockEntity implements Clearable {
             return;
         }
         BlockState state = getBlockState();
-        int fill = TrapRules.stage(held, NodeBlock.capacity());
+        int fill = TrapRules.stage(held - Math.max(0, out), NodeBlock.capacity());
         if (state.hasProperty(NodeBlock.FILL) && state.getValue(NodeBlock.FILL) != fill) {
             server.setBlock(worldPosition, state.setValue(NodeBlock.FILL, fill), Block.UPDATE_ALL);
         }
         server.updateNeighbourForOutputSignal(worldPosition, getBlockState().getBlock());
-        refresh(server);
+        if (!bursting()) {
+            refresh(server);
+        }
+    }
+
+    /** Whether it is bursting: nothing digs it out any more, nothing is caught by it. */
+    public boolean bursting() {
+        return out >= 0;
+    }
+
+    /** It begins to burst (told on both sides). */
+    public void bursts() {
+        out = 0;
+    }
+
+    /** Bursting, it lets one go with every beat: it looks the emptier for it. */
+    public void letsGo() {
+        out++;
+        changed();
     }
 
     /** One beat (its block's scheduled tick): heard, crumbs jump off the ground round it; the oil and cracks kept up. */
     void beat(ServerLevel level, RandomSource random) {
+        if (bursting()) {
+            return; // its beats are the burst's
+        }
+        if (held > NodeBlock.capacity()) {
+            tremor.awakening.NodeBurst.begin(level, this);
+            return;
+        }
         long now = level.getGameTime();
         int fill = TrapRules.stage(held, NodeBlock.capacity());
         if (fill > 0 && now - heardAt >= HEARTBEAT_TICKS) {
@@ -129,6 +159,19 @@ public final class NodeBlockEntity extends BlockEntity implements Clearable {
         if (now - refreshedAt >= REFRESH_TICKS) {
             refresh(level);
         }
+    }
+
+    /** Its oil is drawn into it over {@code ticks}, and stays in. */
+    public void drawIn(ServerLevel level, int ticks) {
+        long now = level.getGameTime();
+        r0 = LairRules.radiusAt(r0, t0, r1, t1, now);
+        r1 = 0;
+        t0 = now;
+        t1 = now + ticks;
+        double x = worldPosition.getX() + 0.5, z = worldPosition.getZ() + 0.5;
+        PacketDistributor.sendToPlayersNear(level, null, x, worldPosition.getY(), z, POOL_TRACK,
+                new TremorLairPayload(TremorLairPayload.STATE, poolId(), x, worldPosition.getY() - 2, z,
+                        worldPosition.asLong() ^ level.getSeed(), (float) r0, t0, (float) r1, t1, 0, 0, 0));
     }
 
     /** The oil sent to the players near, the cracks set as how full it is says. */

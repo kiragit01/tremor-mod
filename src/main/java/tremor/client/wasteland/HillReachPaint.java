@@ -271,7 +271,7 @@ public final class HillReachPaint {
         double far = reach + HillReach.EDGE + 1;
         for (int c = 0; c < 4; c++) {
             int x = (int) Math.floor(key.cx + (c % 2 == 0 ? -far : far)), z = (int) Math.floor(key.cz + (c < 2 ? -far : far));
-            if (!level.hasChunk(x >> 4, z >> 4)) {
+            if (!level.getChunkSource().hasChunk(x >> 4, z >> 4)) { // the level itself always says yes on this side
                 return null; // looked for again next frame
             }
         }

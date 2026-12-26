@@ -1,0 +1,49 @@
+# The heart torn out of a nest while the lair's raid goes on (nesthand-scene.txt first): the raid begun, the key of a blow held
+# again and again till the hand goes in and the heart comes out; read the log for NEST HEART TORN OUT. r*: own eyes.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nesthand-raid.txt -Ptremor_autotest_timeout=400
+cmd tremor status on
+waitchunks
+cmd gamerule sendCommandFeedback true
+view first
+cmd gamemode creative
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd clear @s
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+cmd tremor worldlair nest 1 back 0
+cmd tremor worldlair nest 1 anger 0
+cmd tremor worldlair nest 2 back 0
+cmd tremor worldlair nest 3 back 0
+cmd tremor worldlair nest 4 back 0
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+waitchunks
+cmd gamemode survival
+wait 60
+hold forward+sneak 10
+wait 10
+cmd tremor worldlair raid
+wait 60
+every 6 r
+probe nestgrab-aim-heart
+hold attack 28
+wait 34
+probe nestgrab-aim-heart
+hold attack 28
+wait 34
+probe nestgrab-aim-heart
+hold attack 28
+wait 34
+probe nestgrab-aim-heart
+hold attack 28
+wait 34
+probe nestgrab-aim-heart
+hold attack 28
+wait 34
+probe nestgrab-aim-heart
+hold attack 28
+wait 34
+every 0 -
+cmd tremor worldlair list
+wait 40
+cmd tremor worldlair reset
+quit

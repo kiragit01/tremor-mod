@@ -40,11 +40,14 @@ public final class WorldLairData extends SavedData {
         /** Its raid is over: the heart is gone, the way shut. */
         boolean spent;
         /**
-         * Spent by a win (its runner out with the node: it stays shut for good) rather than a loss (it comes alive again
-         * once its cleansed days are over); {@code wonKnown}: kept so (a lair spent before it was is judged by its
+         * Spent by a win (its node is somebody's: out with its runner, won back in the trial, or carried off some other
+         * way: it stays shut for good) rather than a loss (the node went back into the ground: it comes alive again once
+         * its cleansed days are over); {@code wonKnown}: kept so (a lair spent before it was is judged by its
          * mouth once it is next in: shut all the way, a win).
          */
         boolean won, wonKnown;
+        /** Won with nobody there to see its way close: the rest of it closes once someone is near and nobody in it. */
+        boolean ajar;
         /** No tremor rises near it before this game time. */
         long cleansedUntil;
         /** When its raid was last over (game time): a won one's web dries away round its mouth from then. */
@@ -187,6 +190,7 @@ public final class WorldLairData extends SavedData {
             if (l.wonKnown) {
                 t.putBoolean("won", l.won);
             }
+            t.putBoolean("ajar", l.ajar);
             if (!l.scraped.isEmpty()) {
                 t.putLongArray("scraped", l.scraped.toLongArray());
             }
@@ -243,6 +247,7 @@ public final class WorldLairData extends SavedData {
             l.outline = outline.length == WorldLairs.OUTLINE ? outline : null;
             l.won = t.getBoolean("won");
             l.wonKnown = t.contains("won");
+            l.ajar = t.getBoolean("ajar");
             for (long face : t.getLongArray("scraped")) {
                 l.scraped.add(face);
             }

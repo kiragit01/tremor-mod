@@ -1,0 +1,112 @@
+# One lair gives one node (the owner, 2026-12-25: «фарма узлом быть не должно»): whoever ends up with it, that lair
+# never comes alive again. The test lair of review-lair-reward-a.txt, its raid skipped on, its node taken, three times:
+#   a  caught by the closing, the trial told over as won and the player brought home: they stand at its mouth with the
+#      node and what was still open of it closes before their eyes (a_*); the list says "won: shut for good";
+#   b  gone with the node by a teleport: it is the creature's, taken out of their hands; "lost: it comes alive again";
+#   c  the node put away somewhere (here: cleared), then gone: nobody gave it back; "won: shut for good", the way still
+#      open, closing once someone comes near (c_*).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lair-forgood.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+log --- a: caught with the node, the trial won, home
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 30
+cmd tremor worldlair skip 99
+waitfor 1200 worldlair: LOOSE
+wait 40
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..24]
+waitfor 900 worldlair: CAUGHT
+wait 100
+cmd tremor worldlair trialover won
+wait 10
+cmd tremor worldlair list
+cmd tremor wasteland leave
+every 10 a_
+wait 200
+every 0 a_
+cmd clear @s tremor:node 0
+cmd tremor worldlair list
+log --- b: gone with it by a teleport
+cmd clear @s
+cmd tremor worldlair go
+wait 20
+cmd tremor worldlair reset
+wait 40
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 30
+cmd tremor worldlair skip 99
+waitfor 1200 worldlair: LOOSE
+wait 40
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..24]
+wait 30
+cmd clear @s tremor:node 0
+cmd tp @s 900.5 130 900.5
+wait 60
+cmd clear @s tremor:node 0
+cmd tremor worldlair list
+log --- c: the node put away, then gone
+cmd tremor worldlair go
+wait 60
+cmd tremor worldlair reset
+wait 40
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 30
+cmd tremor worldlair skip 99
+waitfor 1200 worldlair: LOOSE
+wait 40
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..24]
+wait 30
+cmd clear @s tremor:node
+cmd tp @s 900.5 130 900.5
+wait 60
+cmd tremor worldlair list
+cmd gamemode spectator
+cmd tremor worldlair go entrance
+every 10 c_
+wait 200
+every 0 c_
+cmd tremor worldlair list
+wait 10
+quit

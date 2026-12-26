@@ -198,8 +198,28 @@ final class AutoTestRunner {
     private int pinned;
     /** {@code pitch}: the camera's pitch held every frame, or NaN. */
     private volatile float heldPitch = Float.NaN;
+    /** A turn of the head on its way: from and to (yaw, pitch), from which client tick, over how many; null: none. */
+    private float[] turn;
+    private int turned;
+    /**
+     * {@code every film <prefix>}: sixty frames a second of the game's own time and none missed,
+     * however long each takes to draw and to save: the game's clock ({@link net.minecraft.Util#timeSource}, which the
+     * client, its server and a shader pack all go by) stands still but for a sixtieth of a second after every frame.
+     * A run that records its sound keeps its pace instead and films nothing.
+     */
+    static final int FILM = Integer.MIN_VALUE;
+    /** The game's clock while it is filmed (nanoseconds), and the clock it had. */
+    private volatile long filmClock;
+    private net.minecraft.util.TimeSource.NanoTimeSource realClock;
+    private boolean filming;
+    /** Frames still being written: the film waits when they are many, or they would fill the memory. */
+    private final java.util.concurrent.atomic.AtomicInteger saving = new java.util.concurrent.atomic.AtomicInteger();
     /** The {@code every} step's period in ticks (0: off), and its prefix. */
-    private int everyTicks;
+    private int everyTicks, everyFirst;
+    /** Below 0: so many frames in every tick; the last part of a tick filmed, and how many were missed. */
+    private long everyAt;
+    private int everyMissed;
+    private long everySince;
     private String everyPrefix;
     /** The next frame's number by prefix, so a film paused for a burst under another prefix goes on, not over. */
     private final java.util.Map<String, Integer> everyCount = new java.util.HashMap<>();
@@ -502,6 +522,7 @@ final class AutoTestRunner {
      * it finds. Releases the keys if another thread has ended the run.
      */
     private void onClientTickPre(ClientTickEvent.Pre event) {
+        turned++;
         keepOffTheMouse();
         if (bench != null) {
             bench.onTickStart(System.nanoTime());
@@ -551,6 +572,29 @@ final class AutoTestRunner {
             FrameTrace.frameStart(System.nanoTime());
         }
         LocalPlayer held = mc.player;
+        float[] way = turn;
+        if (way != null && held != null) {
+            double k = Math.min(1, (turned + event.getPartialTick().getGameTimeDeltaPartialTick(false)) / way[4]);
+            k = k * k * (3 - 2 * k);
+            float yaw = (float) (way[0] + (way[2] - way[0]) * k), pitch = (float) (way[1] + (way[3] - way[1]) * k);
+            held.setYRot(yaw);
+            held.yRotO = yaw;
+            held.setXRot(pitch);
+            held.xRotO = pitch;
+            if (k >= 1) {
+                turn = null;
+            }
+        }
+        if (filming) {
+            pendingShot = everyPrefix + String.format(java.util.Locale.ROOT, "%04d", everyCount.merge(everyPrefix, 1, Integer::sum) - 1);
+        } else if (everyTicks < 0 && everyTicks != FILM && pendingShot == null) { // a frame each so many parts of a tick
+            long at = (long) Math.floor((tick + (double) event.getPartialTick().getGameTimeDeltaPartialTick(false)) * -everyTicks);
+            if (at > everyAt) {
+                everyMissed += everyAt < 0 ? 0 : (int) (at - everyAt - 1);
+                everyAt = at;
+                pendingShot = everyPrefix + String.format(java.util.Locale.ROOT, "%04d", everyCount.merge(everyPrefix, 1, Integer::sum) - 1);
+            }
+        }
         if (!Float.isNaN(heldPitch) && held != null) {
             held.setXRot(heldPitch);
             held.xRotO = heldPitch;
@@ -573,6 +617,12 @@ final class AutoTestRunner {
         if (bench != null) {
             bench.onFrameEnd(System.nanoTime());
         }
+        if (filming) {
+            while (saving.get() > 8) {
+                java.util.concurrent.locks.LockSupport.parkNanos(1_000_000);
+            }
+            filmClock += 1_000_000_000L / 60;
+        }
         if (pendingShot == null) {
             return;
         }
@@ -588,7 +638,9 @@ final class AutoTestRunner {
             // Screenshot.grab writes <dir>/screenshots/<name> on the IO pool and calls back from there, with
             // "screenshot.failure" if writing failed. If a ScreenshotEvent listener cancels the save, it calls back
             // right away on this thread with the cancel reason instead.
+            saving.incrementAndGet();
             Screenshot.grab(report.dir().toFile(), name + ".png", mc.getMainRenderTarget(), message -> {
+                saving.decrementAndGet();
                 try {
                     onScreenshotResult(name, file, message, Thread.currentThread() == grabThread);
                 } catch (Throwable t) {
@@ -945,7 +997,15 @@ final class AutoTestRunner {
                 mc.options.setCameraType(net.minecraft.client.CameraType.values()[(int) step.number()]);
                 cameraDistance = step.yaw();
             }
-            case LOOK -> look(player, step.yaw(), step.pitch());
+            case LOOK -> {
+                turn = null;
+                look(player, step.yaw(), step.pitch());
+            }
+            case TURN -> {
+                turned = 0;
+                turn = new float[]{player.getYRot(), player.getXRot(),
+                        player.getYRot() + net.minecraft.util.Mth.wrapDegrees(step.yaw() - player.getYRot()), step.pitch(), step.number()};
+            }
             case PITCH -> heldPitch = step.text().equals("off") ? Float.NaN : step.pitch();
             case LOOKAT -> {
                 if (step.text().startsWith("under ")) {
@@ -1074,8 +1134,43 @@ final class AutoTestRunner {
                 return false;
             }
             case EVERY -> {
+                if (everyTicks > 0) { // how long it really took: a clip made of it keeps the game's pace
+                    report.line(String.format(java.util.Locale.ROOT, "film %s: %d frames in %.2f s", everyPrefix,
+                            everyCount.getOrDefault(everyPrefix, 0) - everyFirst, (System.nanoTime() - everySince) / 1e9));
+                }
+                if (filming) {
+                    filming = false;
+                    // The game's clock goes on from where the film left it, or the game would hurry after the lost time.
+                    var clock = realClock;
+                    long behind = clock.getAsLong() - filmClock;
+                    net.minecraft.Util.timeSource = () -> clock.getAsLong() - behind;
+                    int n = everyCount.getOrDefault(everyPrefix, 0) - everyFirst;
+                    report.line(String.format(java.util.Locale.ROOT, "film %s: %d frames in %.2f s", everyPrefix, n, n / 60.0));
+                } else if (everyTicks < 0 && everyTicks != FILM) { // as long as the game would have it, however slowly it ran
+                    int n = everyCount.getOrDefault(everyPrefix, 0) - everyFirst;
+                    report.line(String.format(java.util.Locale.ROOT, "film %s: %d frames in %.2f s", everyPrefix, n, n / (-everyTicks * 20.0)));
+                    if (everyMissed > 0) {
+                        report.error("film " + everyPrefix + ": " + everyMissed + " frames missed, run the game slower (cmd tick rate 4)");
+                    }
+                }
+                everyAt = -1;
+                everyMissed = 0;
                 everyTicks = step.number();
                 everyPrefix = step.text();
+                everyFirst = everyCount.getOrDefault(everyPrefix, 0);
+                everySince = System.nanoTime();
+                if (everyTicks == FILM && System.getenv("TREMOR_AUTOTEST_SOUND") == null) {
+                    mc.getWindow().setWidth(1920); // the picture whole, whatever the title bar leaves of the screen
+                    mc.getWindow().setHeight(1080);
+                    mc.resizeDisplay();
+                    realClock = net.minecraft.Util.timeSource;
+                    filmClock = realClock.getAsLong();
+                    net.minecraft.Util.timeSource = () -> filmClock;
+                    filming = true;
+                }
+                if (everyTicks != 0) {
+                    report.line("film " + everyPrefix + " from frame " + everyFirst + recorded());
+                }
             }
             case LOG -> {
                 report.line("LOG: " + step.text());
@@ -1256,6 +1351,15 @@ final class AutoTestRunner {
                 KeyMapping.click(mapping(key).getKey());
             }
             mapping(key).setDown(true);
+        }
+    }
+
+    /** How far into its recording the game's sound is now (it is written as it plays); nothing without one. */
+    private static String recorded() {
+        try (var wav = new java.io.RandomAccessFile("sound.wav", "r")) {
+            return System.getenv("TREMOR_AUTOTEST_SOUND") == null ? "" : String.format(java.util.Locale.ROOT, ", sound at %.2f s", wav.length() / 4.0 / 44100);
+        } catch (java.io.IOException e) {
+            return "";
         }
     }
 

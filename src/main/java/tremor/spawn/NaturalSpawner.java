@@ -203,9 +203,10 @@ public final class NaturalSpawner {
             return new Outcome(null, "Found " + pos.toShortString() + ", but it is no surface node any more");
         }
         entity.setYoung(Double.isFinite(ceiling));
+        entity.setBorn(bornMass(player));
         return new Outcome(entity, String.format(Locale.ROOT,
-                "Tremor #%d spawned naturally at %s, %.1f blocks away (%s; way from %s); %s; search %.2f ms%s",
-                entity.instance(), pos.toShortString(), pick.position().distance(feet), seen(pick),
+                "Tremor #%d%s spawned naturally at %s, %.1f blocks away (%s; way from %s); %s; search %.2f ms%s",
+                entity.instance(), big(entity), pos.toShortString(), pick.position().distance(feet), seen(pick),
                 search.heading().source().id(), chance, search.millis(), young(ceiling)));
     }
 
@@ -293,11 +294,24 @@ public final class NaturalSpawner {
             return;
         }
         entity.setYoung(Double.isFinite(ceiling));
+        entity.setBorn(bornMass(player));
         Tremor.LOGGER.info(String.format(Locale.ROOT,
-                "Tremor #%d spawned naturally in %s at %s, %.1f blocks from %s (%s; way from %s); chance %.3f (%s), "
-                        + "search %.2f ms%s", entity.instance(), level.dimension().location(), pos.toShortString(),
+                "Tremor #%d%s spawned naturally in %s at %s, %.1f blocks from %s (%s; way from %s); chance %.3f (%s), "
+                        + "search %.2f ms%s", entity.instance(), big(entity), level.dimension().location(), pos.toShortString(),
                 pick.position().distance(feet), player.getScoreboardName(), seen(pick),
                 search.heading().source().id(), chance, names(conditions), search.millis(), young(ceiling)));
+    }
+
+    /** How heavy the one coming for {@code player} is ({@link tremor.core.behavior.Growth#bornMass}). */
+    private static int bornMass(ServerPlayer player) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        return tremor.core.behavior.Growth.bornMass(tremor.entity.GrowthLevels.of(player), random.nextDouble(),
+                random.nextDouble());
+    }
+
+    /** {@code  of mass <n>}, or nothing for one of mass 1. */
+    private static String big(TremorEntity entity) {
+        return entity.mass() > 1 ? " of mass " + entity.mass() : "";
     }
 
     /**

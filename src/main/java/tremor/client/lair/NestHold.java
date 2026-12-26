@@ -608,7 +608,7 @@ public final class NestHold {
     private static boolean redrawing;
     private static Boolean reposed;
 
-    private static ModelPart[] parts(HumanoidModel<?> m) {
+    static ModelPart[] parts(HumanoidModel<?> m) {
         return new ModelPart[]{m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg};
     }
 
@@ -653,6 +653,11 @@ public final class NestHold {
         for (int i = 0; i < parts.length; i++) {
             parts[i].loadPose(POSED[i]);
         }
+        dress(m);
+    }
+
+    /** What the game copies from the body's own parts put as they stand: the hat, sleeves, trousers, jacket. */
+    static void dress(PlayerModel<?> m) {
         m.hat.copyFrom(m.head);
         m.jacket.copyFrom(m.body);
         m.rightSleeve.copyFrom(m.rightArm);
@@ -669,7 +674,7 @@ public final class NestHold {
      */
     private static void handsOff(Minecraft mc, double pt) {
         boolean off = mc.player != null && mc.level != null && punchy()
-                && handOut(mc, mc.level.getGameTime() + pt) >= 1;
+                && (handOut(mc, mc.level.getGameTime() + pt) >= 1 || NestReach.shownMain());
         if (off != handsOff) {
             handsOff = off;
             mc.gameRenderer.setRenderHand(!off);
@@ -1132,7 +1137,7 @@ public final class NestHold {
     }
 
     /** The camera put at {@code at} (the game's own setting of it); false: it cannot be moved. */
-    private static boolean place(Camera camera, Vec3 at) {
+    static boolean place(Camera camera, Vec3 at) {
         if (!reflected) {
             reflected = true;
             try {
@@ -1201,13 +1206,13 @@ public final class NestHold {
     // ---- strikes ----
 
     /** A tentacle the crosshair rests on, within a block's reach and before what the game found: its nest, which, how far. */
-    private record Aim(WorldLairClient.Known known, LairNests.Nest nest, int tentacle, double distance, double at) {
+    record Aim(WorldLairClient.Known known, LairNests.Nest nest, int tentacle, double distance, double at) {
     }
 
-    /** Where a stroke looks from and along: the camera (the film's eyes in first person), or under a probe's still camera the player's own eyes. */
+    /** Where a stroke looks from and along: the camera (the film's eyes in first person), or the player's own eyes seen from outside (F5, a probe's still camera). */
     private static Vec3[] sight(Minecraft mc) {
         Camera camera = mc.gameRenderer.getMainCamera();
-        return watch != null ? new Vec3[]{mc.player.getEyePosition(), mc.player.getViewVector(1)}
+        return watch != null || !mc.options.getCameraType().isFirstPerson() ? new Vec3[]{mc.player.getEyePosition(), mc.player.getViewVector(1)}
                 : new Vec3[]{camera.getPosition(), new Vec3(camera.getLookVector())};
     }
 
@@ -1234,7 +1239,7 @@ public final class NestHold {
     /** In its open cup, risen, as before the cup: a fight of many strokes, no stealth kill. */
     static final double HEART_BALL_OPEN = 0.42;
 
-    private static Aim aim(Minecraft mc) {
+    static Aim aim(Minecraft mc) {
         Vec3[] sight = sight(mc);
         Vec3 eye = sight[0], look = sight[1];
         double reach = mc.player.blockInteractionRange(), now = mc.level.getGameTime();
@@ -1255,7 +1260,8 @@ public final class NestHold {
                     double t = along(eye, look, mx, my + nest.tulip.heartUp(), mz, cup ? HEART_BALL_OPEN : HEART_BALL);
                     if (t >= 0 && t <= (cup ? reach : near) && (heart == null || t < heart.distance) && (cup
                             || nest.tulip.clear(eye.x, eye.y, eye.z, eye.x + look.x * t, eye.y + look.y * t, eye.z + look.z * t))) {
-                        heart = new Aim(known, nest, NestDrag.HEART, t, 0);
+                        // Its petals shut on someone's hand, a stroke there is one at them: they are struck open.
+                        heart = new Aim(known, nest, nest.hand.does == tremor.core.lair.NestHand.CAUGHT ? NestDrag.PETAL : NestDrag.HEART, t, 0);
                     }
                     // A blow on its shut cup's petals: heard right at it.
                     double on = cup ? 2 : nest.tulip.hit(eye.x, eye.y, eye.z, eye.x + look.x * near, eye.y + look.y * near,
@@ -1327,7 +1333,7 @@ public final class NestHold {
      * Whether a block stands before what is {@code distance} along the stroke's sight, or a creature the game found nearer:
      * on that sight, not the game's own, which is from the entity's eyes (hung, those stand on the floor under the body).
      */
-    private static boolean blocked(Minecraft mc, double distance) {
+    static boolean blocked(Minecraft mc, double distance) {
         Vec3[] sight = sight(mc);
         HitResult block = mc.level.clip(new ClipContext(sight[0], sight[0].add(sight[1].scale(distance)), ClipContext.Block.OUTLINE,
                 ClipContext.Fluid.NONE, mc.player));
@@ -1366,7 +1372,8 @@ public final class NestHold {
         event.setCanceled(true);
         int tick = mc.player.tickCount;
         boolean fresh = !attackDown && strokeTick != tick;
-        event.setSwingHand(fresh);
+        boolean off = fresh && NestReach.offStrikes(mc.player);
+        event.setSwingHand(fresh && !off);
         if (fresh && mc.getConnection() != null) {
             strokeTick = tick;
             mc.getConnection().send(new tremor.network.TremorNestStrikePayload(id(aim.known), aim.nest.cave, aim.nest.which, aim.tentacle,
@@ -1376,10 +1383,13 @@ public final class NestHold {
             // ударе щупалец не видно что меч перезарежается»).
             mc.player.resetAttackStrengthTicker();
         }
+        if (off) { // told after the blow, as the game's own: on the server a swing starts the blow's strength anew
+            mc.player.swing(InteractionHand.OFF_HAND);
+        }
     }
 
     /** The number the server told {@code known} by. */
-    private static int id(WorldLairClient.Known known) {
+    static int id(WorldLairClient.Known known) {
         return WorldLairClient.KNOWN.entrySet().stream().filter(en -> en.getValue() == known).mapToInt(Map.Entry::getKey)
                 .findFirst().orElse(0);
     }

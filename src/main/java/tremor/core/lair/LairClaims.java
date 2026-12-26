@@ -42,6 +42,11 @@ public final class LairClaims {
         return owed.contains(player);
     }
 
+    /** Whether one who carried the node of lair {@code lair} is still in the trial it put them into: whose it is, is open. */
+    public boolean awaits(int lair) {
+        return caught.values().stream().anyMatch(claim -> claim.carried() && claim.lair() == lair);
+    }
+
     /** Every claim, by player (its lairs' data saves and loads them; changed in place). */
     public Map<UUID, Claim> claims() {
         return caught;

@@ -54,6 +54,13 @@ public final class TremorClient {
         modBus.addListener(tremor.client.OilClient::onRegisterClientExtensions);
         modBus.addListener(tremor.client.hollow.CachePullClient::onRegisterClientExtensions); // the careful pull
         modBus.addListener(tremor.client.render.LensType::onRegisterNamedRenderTypes);
+        modBus.addListener((net.neoforged.neoforge.client.event.RegisterShadersEvent event) -> {
+            try {
+                tremor.client.echo.EchoView.onRegisterShaders(event);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
 
         IEventBus game = NeoForge.EVENT_BUS;
         tremor.client.render.RenderStats.stage(game, "ground", DeformationRenderer::onRenderLevelStage);
@@ -175,6 +182,21 @@ public final class TremorClient {
         tremor.client.render.RenderStats.stage(game, "depth creature", tremor.client.render.DepthRenderer::onRenderLevelStage);
         // The wasteland's wave beyond the terrain loaded (a short render distance).
         tremor.client.render.RenderStats.stage(game, "wave far", tremor.client.render.WaveFar::onRenderLevelStage);
+        // An overfull node bursts in nine waves, and the big creature comes down out of the sky.
+        tremor.client.render.RenderStats.stage(game, "burst", tremor.client.render.BurstRenderer::onRenderLevelStage);
+        game.addListener(tremor.client.render.BurstRenderer::onClientTick);
+        game.addListener(tremor.client.render.BurstRenderer::onRenderFrame);
+        game.addListener(tremor.client.render.BurstRenderer::onCameraAngles);
+        game.addListener(tremor.client.render.BurstRenderer::onRenderFog);
+        game.addListener(tremor.client.render.BurstRenderer::onFogColour);
+        // The world heard as the creature hears it, over all that is drawn.
+        game.addListener(EventPriority.LOWEST, tremor.client.echo.EchoView::onRenderLevelStage);
+        game.addListener(tremor.client.echo.EchoView::onClientTick);
+        game.addListener(tremor.client.echo.EchoView::onRenderHand);
+        // The huge one's maw closing round a player its police brought.
+        tremor.client.render.RenderStats.stage(game, "maw", tremor.client.render.MawRenderer::onRenderLevelStage);
+        game.addListener(tremor.client.render.MawRenderer::onClientTick);
+        game.addListener(tremor.client.render.MawRenderer::onCameraAngles);
         // Under a shader pack, its stand-in in the pack's shadow pass, drawn there with the local player.
         game.addListener(tremor.client.render.DepthShadow::onRenderPlayer);
         // The quiet stretches' small events, after the creature (a lantern to falter is picked as it draws them).
@@ -188,6 +210,8 @@ public final class TremorClient {
         game.addListener(tremor.client.render.OilRenderer::onClientTick);
         // No running in the hollow: the sprint key is let go before the player's tick, a sprint stopped after it
         // (and a sprint's push taken off a jump).
+        game.addListener(tremor.client.hollow.HollowEcho::onPlaySound);
+        game.addListener(tremor.client.hollow.HollowEcho::onClientTick);
         game.addListener(tremor.client.hollow.HollowStride::onPlayerTickPre);
         game.addListener(tremor.client.hollow.HollowStride::onPlayerTickPost);
         game.addListener(tremor.client.hollow.HollowStride::onJump);

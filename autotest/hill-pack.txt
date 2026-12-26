@@ -1,0 +1,48 @@
+# hill-film.txt with fewer frames, for shader packs.
+cmd tremor status off
+render 8
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback false
+cmd time set 3000
+cmd weather clear
+cmd difficulty normal
+config marks.enabled false
+config spawn.baseChance 0
+config ambush.enabled false
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s -1744.5 71 1752.5 -135 12
+waitchunks
+cmd fill -1757 60 1728 -1722 67 1760 minecraft:dirt
+cmd fill -1757 60 1728 -1722 64 1760 minecraft:stone
+cmd fill -1757 68 1728 -1722 68 1760 minecraft:grass_block
+cmd fill -1757 69 1728 -1722 84 1760 minecraft:air
+cmd fill -1757 68 1728 -1722 68 1743 minecraft:dirt
+cmd fill -1757 69 1728 -1722 69 1743 minecraft:grass_block
+cmd fill -1757 69 1728 -1722 70 1738 minecraft:dirt
+cmd fill -1757 71 1728 -1722 71 1738 minecraft:grass_block
+cmd setblock -1739 69 1746 minecraft:crafting_table
+cmd setblock -1742 70 1742 minecraft:crafting_table
+cmd setblock -1737 70 1741 minecraft:short_grass
+cmd setblock -1744 69 1745 minecraft:poppy
+cmd setblock -1743 69 1746 minecraft:short_grass
+cmd setblock -1742 69 1745 minecraft:short_grass
+cmd setblock -1741 69 1747 minecraft:oxeye_daisy
+cmd setblock -1745 69 1744 minecraft:tall_grass[half=lower]
+cmd setblock -1745 70 1744 minecraft:tall_grass[half=upper]
+cmd setblock -1741 69 1744 minecraft:short_grass
+cmd kill @e[type=!player]
+hud off
+cmd tp @s -1743.5 70.62 1751.5 -152 15
+wait 30
+cmd tremor spawn -1733 68 1745
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor mass 4
+cmd tremor set speed 5
+wait 80
+cmd tremor goto -1754 69 1744
+every 8 f
+wait 200
+every 0 f
+quit

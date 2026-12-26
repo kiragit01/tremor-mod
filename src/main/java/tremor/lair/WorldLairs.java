@@ -177,6 +177,8 @@ public final class WorldLairs {
         final int[] laid = new int[3];
         /** The node's carrier is out with it, or was taken, while others were still in the lair. */
         boolean carrierOut, carrierTaken;
+        /** Its node went back into the ground (the belly, or with whoever the trial took); if it never did, someone has it. */
+        boolean back;
         /** A script's test players in the lair as it closes: each a point of the way where one stands still. */
         final List<Double> ghosts = new ArrayList<>();
         /** How far along the way out the closing has come (points of the shape's route). */
@@ -1066,7 +1068,7 @@ public final class WorldLairs {
                 }
                 if (live == null) {
                     if (lair.spent && now >= lair.cleansedUntil && now % 20 == lair.id % 20 && !won(level, lair)
-                            && loaded(level, lair)) {
+                            && !trialData(level.getServer()).claims.awaits(lair.id) && loaded(level, lair)) {
                         revive(level, lair);
                     }
                     if (!coming && (lair.shape != null || lair.building != null)) {
@@ -1078,15 +1080,21 @@ public final class WorldLairs {
                 if (!near) {
                     if (live.phase == Phase.LOOSE || live.phase == Phase.ESCAPE) {
                         // Everyone gone with its heart torn off and the lair not yet closing: it is spent (asleep
-                        // again with no heart to touch, it could never be raided nor closed). It stays open.
+                        // again with no heart to touch, it could never be raided nor closed). It stays open. Gone with
+                        // the node in hand (a teleport), they have not carried it out: it is the creature's.
+                        ServerPlayer gone = live.runner == null ? null
+                                : level.getServer().getPlayerList().getPlayer(live.runner);
+                        int kept = (gone == null ? 0 : swallowNodes(level, gone, lair.id, false))
+                                + sweepNodes(level, lair, shape);
+                        live.back |= kept > 0;
                         lair.spent = true;
-                        lair.won = false;
+                        lair.won = lair.ajar = !live.back; // nowhere to be found: somebody has it
                         lair.wonKnown = true;
                         lair.cleansedUntil = now + (long) (TremorConfig.COMMON.worldLair.cleansedDays.get() * 24000);
                         data.setDirty();
                         unglow(level, live);
                         Tremor.LOGGER.info("Lair #{}: nobody near any more after its heart was torn off; spent, {} node(s) "
-                                + "lying in it go into the belly", lair.id, sweepNodes(level, lair, shape));
+                                + "of it go into the belly{}", lair.id, kept, lair.won ? ": it stays shut" : "");
                     } else if (live.phase == Phase.RAID) {
                         failed(level, lair, "everyone went far from it"); // stronger for its next raid
                     }
@@ -1094,6 +1102,10 @@ public final class WorldLairs {
                     forget(level, live);
                     lives.remove(lair.id);
                     continue;
+                }
+                if (lair.ajar && live.phase == Phase.SPENT && party(level, lair, live).isEmpty()) {
+                    live.runner = null; // whoever that was, what is in their ender chest by now is theirs
+                    over(level, lair, live, now, "its node is somebody's, and nobody is in it", true);
                 }
                 tick(level, lair, live, now);
                 if (now % 20 == 0 && !lair.spent) {
@@ -1175,6 +1187,7 @@ public final class WorldLairs {
                 }
                 raid(level, lair, live, now);
                 eat(level, lair, live, now);
+                MainNests.hands(level, lair, live, now);
             }
             case LOOSE, ESCAPE -> {
                 finale(level, lair, live, now);
@@ -2291,7 +2304,7 @@ public final class WorldLairs {
         live.worst = System.nanoTime() - begun; // its flood's first part, at the take
         live.most = 0;
         java.util.Arrays.fill(live.laid, 0);
-        live.carrierOut = live.carrierTaken = false;
+        live.carrierOut = live.carrierTaken = live.back = false;
         live.front = live.shape.foot - tremor.core.lair.Closing.RUN_UP;
         unglow(level, live);
         List<SleeperEntity> all = new ArrayList<>(live.sleepers);
@@ -2636,8 +2649,10 @@ public final class WorldLairs {
             Live live = heldBy(level, player);
             if (live != null) {
                 Lair lair = lair(level[0], live.id);
+                int kept = swallowNodes(level[0], player, lair.id, false);
+                live.back |= kept > 0;
                 Tremor.LOGGER.info("Lair #{}: {} logs out with its heart torn off: {} node(s) go into the belly", lair.id,
-                        player.getGameProfile().getName(), swallowNodes(level[0], player, lair.id, false));
+                        player.getGameProfile().getName(), kept);
                 over(level[0], lair, live, level[0].getGameTime(), "its player logged out", false);
             }
         }
@@ -2671,6 +2686,7 @@ public final class WorldLairs {
         List<ItemStack> things = new ArrayList<>();
         for (ItemEntity drop : event.getDrops()) {
             things.add(drop.getItem());
+            live.back |= isNode(drop.getItem(), lair.id);
         }
         tremor.entity.Belly.keepThings(player.server, player.getUUID(), things);
         event.setCanceled(true);
@@ -2713,6 +2729,7 @@ public final class WorldLairs {
             // the creature keeps it.
             ServerPlayer gone = live.runner == null ? null : level.getServer().getPlayerList().getPlayer(live.runner);
             int kept = (gone == null ? 0 : swallowNodes(level, gone, lair.id, false)) + sweepNodes(level, lair, live.shape);
+            live.back |= kept > 0;
             over(level, lair, live, now, "its player is gone, dead or far; " + kept + " node(s) go back into the ground",
                     false);
             return;
@@ -3357,6 +3374,7 @@ public final class WorldLairs {
             WorldLairData data = trialData(level.getServer());
             data.claims.caught(player.getUUID(), lair.id, had);
             data.setDirty();
+            live.back |= had; // till they win it back (trialOver)
             Tremor.LOGGER.info("Lair #{}: {} is caught ({}){}; the trial takes them", lair.id,
                     player.getGameProfile().getName(), why, had ? " with the node" : ", the node not on them");
             status(level, "worldlair: CAUGHT");
@@ -3374,9 +3392,15 @@ public final class WorldLairs {
 
     /**
      * The raid is over ({@code why}): the lair closes all the way up, the big one sinks away, the stain draws back;
-     * the place is spent and cleansed of tremors for a long while.
+     * the place is spent and cleansed of tremors for a long while. {@code shut}, or with its node not back in the ground
+     * (a friend outside has it, or a chest; or it was won back in the trial with others still in the lair), it stays
+     * shut for good: one lair gives one node (the owner, 2026-12-25: «фарма узлом быть не должно»).
      */
     static void over(ServerLevel level, Lair lair, Live live, long now, String why, boolean shut) {
+        int swept = sweepNodes(level, lair, live.shape); // a node left lying, thrown or dropped was not carried out
+        live.back |= swept > 0;
+        boolean won = shut || !live.back || lair.won;
+        shut |= won && party(level, lair, live).isEmpty(); // never on anyone let go in it: once they are out (ajar)
         boolean taken = live.closeOrder != null || live.flooding != null || live.ordering != null;
         order(level, lair, live); // the rest of it now, if the node was taken a moment ago; all of it, if never
         if (!taken) {
@@ -3392,7 +3416,6 @@ public final class WorldLairs {
         live.overAt = now;
         live.ghosts.clear();
         unglow(level, live);
-        int swept = sweepNodes(level, lair, live.shape); // a node left lying, thrown or dropped was not carried out
         ServerPlayer runner = live.runner == null ? null : level.getServer().getPlayerList().getPlayer(live.runner);
         if (runner != null && shut) {
             swept += swallowNodes(level, runner, lair.id, true); // out with it in hand they keep it; not in an ender chest
@@ -3404,8 +3427,9 @@ public final class WorldLairs {
             mini.sinkAway();
         }
         lair.spent = true;
-        lair.won = shut; // out with the node: shut for good; else it comes alive again once its days are over
+        lair.won = won; // its node somebody's: shut for good; else it comes alive again once its days are over
         lair.wonKnown = true;
+        lair.ajar = won && !shut;
         lair.wonAt = now; // a won one's web dries away round its mouth from now on (its clients told below)
         if (shut) {
             shardInCache(level, lair, live.shape);
@@ -3414,7 +3438,7 @@ public final class WorldLairs {
         WorldLairData.get(level).setDirty();
         tell(level, lair, live, now);
         Tremor.LOGGER.info("Lair #{}: the raid is over ({}, {}); cleansed for {} days", lair.id, why,
-                shut ? "won: it stays shut" : "lost: it comes alive again after them",
+                won ? "won: it stays shut" : "lost: it comes alive again after them",
                 TremorConfig.COMMON.worldLair.cleansedDays.get());
         if (live.closeOrder != null) {
             Tremor.LOGGER.info("Lair #{}: its closing slid {} blocks in where a player would see them, laid {} where nobody"
@@ -3449,7 +3473,7 @@ public final class WorldLairs {
      */
     public static net.minecraft.world.phys.Vec3 home(ServerPlayer player, ServerLevel level, net.minecraft.world.phys.Vec3 pos) {
         for (Lair lair : WorldLairData.get(level).lairs()) {
-            int[] o = lair.spent && lair.won && pos.y < lair.y ? outlineNow(lair) : null;
+            int[] o = lair.won && pos.y < lair.y ? outlineNow(lair) : null;
             if (o == null || !new net.minecraft.world.phys.AABB(lair.x + o[0], lair.y + o[1], lair.z + o[2], lair.x + o[3] + 1,
                     lair.y + o[4] + 1, lair.z + o[5] + 1).inflate(MARGIN).contains(pos)) {
                 continue;
@@ -3466,14 +3490,19 @@ public final class WorldLairs {
     }
 
     /**
-     * The run of {@code player} in the trial is over: taken there by a lair carrying its node and {@code won}, a node
-     * waits for them ({@link tremor.core.lair.LairClaims}).
+     * The run of {@code player} in the trial is over: taken there by a lair of {@code home} carrying its node and
+     * {@code won}, a node waits for them ({@link tremor.core.lair.LairClaims}), and that lair stays shut for good.
      */
-    public static void trialOver(ServerPlayer player, boolean won) {
+    public static void trialOver(ServerPlayer player, boolean won, ServerLevel home) {
         WorldLairData data = trialData(player.server);
         tremor.core.lair.LairClaims.Claim claim = data.claims.over(player.getUUID(), won);
         if (claim != null) {
             data.setDirty();
+        }
+        Lair lair = claim != null && won && claim.carried() && home != null ? lair(home, claim.lair()) : null;
+        if (lair != null) {
+            lair.won = lair.wonKnown = lair.ajar = true;
+            WorldLairData.get(home).setDirty();
         }
         if (claim != null && won) {
             Tremor.LOGGER.info(claim.carried() ? "Lair #{}: {} won the trial it took them into: the node is theirs"
@@ -4167,7 +4196,7 @@ public final class WorldLairs {
     private static int trialOverCommand(CommandContext<CommandSourceStack> ctx, boolean won)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        trialOver(player, won);
+        trialOver(player, won, player.server.overworld());
         WorldLairData data = trialData(player.server);
         String text = "Trial over (" + (won ? "won" : "lost") + "): " + data.claims.claims().size() + " caught by lairs, "
                 + data.claims.owed().size() + " owed a node" + (data.claims.owes(player.getUUID()) ? ", "
@@ -4788,8 +4817,9 @@ public final class WorldLairs {
         live.closed = 0;
         live.overAt = 0;
         live.stage = 0;
+        live.back = false;
         live.phase = Phase.ASLEEP;
-        lair.spent = false;
+        lair.spent = lair.won = lair.ajar = false;
         lair.cleansedUntil = 0;
         lair.scraped.clear(); // its web whole again
         WorldLairData.get(level).setDirty();

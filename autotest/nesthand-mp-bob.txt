@@ -1,0 +1,37 @@
+# A bare hand at a nest's heart, two players (tools/mp-test.sh nesthand-mp-alice.txt nesthand-mp-bob.txt), Bob: from beside
+# the nest he sees Alice tear its heart out (b*), then her hand caught, and strikes the petals off it with an iron sword (r*).
+cmd tremor status on
+waitchunks
+waitfor 6000 worldlair: NEST 1 BREATHES OUT
+cmd gamemode creative
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd clear @s
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+cmd tp @s 559.0 73 566.9 facing 558.8 72.1 564.5
+wait 40
+waitchunks
+view first
+hud off
+cmd say MARK bob-ready
+waitfor 2400 MARK alice-one
+wait 86
+every 2 b
+wait 124
+every 0 -
+waitfor 2400 MARK alice-two
+cmd gamemode survival
+wait 300
+probe nestgrab-aim-heart
+hud on
+every 2 r
+wait 49
+hold attack 1
+wait 16
+hold attack 1
+wait 16
+hold attack 1
+wait 40
+every 0 -
+waitfor 600 MARK alice-done
+quit

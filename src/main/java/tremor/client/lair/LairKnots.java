@@ -481,6 +481,26 @@ public final class LairKnots {
         return n;
     }
 
+    /** How many breaths {@code s} has drawn by {@code now}, each knot its own. */
+    private static double breaths(SleeperEntity s, double now) {
+        return now / 20 / BREATH_SECONDS + s.getId() * 1.7 / (2 * Math.PI);
+    }
+
+    /** Whether it begins to draw a breath on this tick. */
+    static boolean breathesIn(SleeperEntity s, long now) {
+        return Math.floor(breaths(s, now)) != Math.floor(breaths(s, now - 1));
+    }
+
+    /** {@code s}'s lumps drawn once more into {@code out}, for one who hears its breath through the rock ({@code tremor.client.echo.EchoView}). */
+    public static void heard(SleeperEntity s, VertexConsumer out, double now, float partial, Vec3 cam) {
+        Placed placed = flesh == null ? null : placed(s);
+        KnotMesh knot = placed == null ? null : placed.mesh();
+        if (knot != null && s.shownMass >= 0.01) {
+            lumps(out, new PoseStack(), Minecraft.getInstance().getBlockRenderer(), (ClientLevel) s.level(), s, placed.known, knot, now,
+                    partial, cam, new BlockPos.MutableBlockPos());
+        }
+    }
+
     /**
      * A knot's lumps as they stand now ({@link KnotMesh#lay}: its crown), each a whole block's model as big every way:
      * breathing, swollen as far as its sleeper is stirred, throbbing where a beat comes in (its flesh flashing lit with
@@ -494,7 +514,7 @@ public final class LairKnots {
                 known.z + k.z + knot.N[2]));
         boolean small = cam.distanceToSqr(known.x + k.mx, known.y + k.my, known.z + k.mz) > SMALL_FAR * SMALL_FAR;
         double grown = Math.max(0, Math.min(1, s.shownMass)), stir = s.stirred(now);
-        double breath = 2 * Math.PI * now / 20 / BREATH_SECONDS + s.getId() * 1.7;
+        double breath = 2 * Math.PI * breaths(s, now);
         double shudder = 0.12 * stir * (1 - stir);
         // The whole knot glows at once, when the beat's light first reaches it along any strand (the owner, 2026-11-22:
         // lit piece by piece it looked as if its animation lagged).

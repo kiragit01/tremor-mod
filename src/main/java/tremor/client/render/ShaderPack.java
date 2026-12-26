@@ -1,8 +1,14 @@
 package tremor.client.render;
 
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import net.minecraft.world.level.block.state.BlockState;
+
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.reflect.Method;
+import java.util.Arrays;
 
 /**
  * Whether a shader pack draws the frame (Iris, or Oculus, which keeps Iris's package and API). Under a pack the game's
@@ -20,6 +26,8 @@ public final class ShaderPack {
      */
     private static final MethodHandle ENTITY = state("getCurrentRenderedEntity", MethodType.methodType(int.class)),
             SET_ENTITY = state("setCurrentEntity", MethodType.methodType(void.class, int.class));
+    /** The pack's numbers of the blocks, and Iris's word of which one the next vertices are of; null without Iris. */
+    private static final MethodHandle NUMBERS = numbers(), OF_BLOCK = ofBlock();
 
     private ShaderPack() {
     }
@@ -78,6 +86,52 @@ public final class ShaderPack {
                 }
             }
         }
+    }
+
+    /**
+     * Tells the pack which block the next vertices of {@code out} are of (null: none). Told nothing it shades the leaves
+     * of a plant as walls, black on the side turned from the sun, amid grass it lights as grass.
+     */
+    @SuppressWarnings("unchecked")
+    public static void ofBlock(VertexConsumer out, BlockState state) {
+        if (NUMBERS == null || OF_BLOCK == null || !active()) {
+            return;
+        }
+        try {
+            Object2IntMap<BlockState> numbers = (Object2IntMap<BlockState>) NUMBERS.invoke();
+            OF_BLOCK.invoke((Object) out, state == null || numbers == null ? -1 : numbers.getOrDefault(state, -1));
+        } catch (Throwable ignored) {
+            // drawn as no block it knows
+        }
+    }
+
+    private static MethodHandle numbers() {
+        try {
+            Class<?> settings = Class.forName("net.irisshaders.iris.shaderpack.materialmap.WorldRenderingSettings");
+            return MethodHandles.publicLookup().unreflect(settings.getMethod("getBlockStateIds"))
+                    .bindTo(settings.getField("INSTANCE").get(null)).asType(MethodType.methodType(Object.class));
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** {@code beginBlock} of its buffers as (buffer, number); what else it takes, which differs by version, is 0. */
+    private static MethodHandle ofBlock() {
+        try {
+            for (Method method : Class.forName("net.irisshaders.iris.vertices.BlockSensitiveBufferBuilder").getMethods()) {
+                if (method.getName().equals("beginBlock")) {
+                    Class<?>[] takes = method.getParameterTypes();
+                    Object[] rest = Arrays.stream(takes).skip(1).map(type -> type == byte.class ? (Object) (byte) 0
+                            : type == short.class ? (Object) (short) 0 : (Object) 0).toArray();
+                    return MethodHandles.explicitCastArguments(MethodHandles.insertArguments(
+                            MethodHandles.publicLookup().unreflect(method), 2, rest),
+                            MethodType.methodType(void.class, Object.class, int.class));
+                }
+            }
+        } catch (Throwable t) {
+            // no Iris
+        }
+        return null;
     }
 
     /** Whether {@link #asWorld} can tell the pack so (Iris or Oculus found as expected). */

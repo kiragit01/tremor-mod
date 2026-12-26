@@ -190,8 +190,9 @@ public final class Joining {
     }
 
     /**
-     * A heavy tremor that has been calm (DORMANT and free, not in a frenzy) for {@link Mass#CALM_TICKS} divides
-     * ({@link #divide}); each half begins to count again.
+     * A tremor heavier than it was born that has been calm (DORMANT and free, not in a frenzy) for
+     * {@link Mass#CALM_TICKS} divides ({@link #divide}), keeping no less than it was born with; each half begins to
+     * count again.
      */
     private static void calm(ServerLevel level, long now) {
         for (TremorRuntime runtime : TremorManager.runtimes(level)) {
@@ -203,9 +204,9 @@ public final class Joining {
                 entity.calmSince = -1;
             } else if (entity.calmSince < 0) {
                 entity.calmSince = now;
-            } else if (entity.mass() > 1 && now - entity.calmSince >= Mass.CALM_TICKS && !entity.massEasing(now)
+            } else if (entity.mass() > entity.born() && now - entity.calmSince >= Mass.CALM_TICKS && !entity.massEasing(now)
                     && !tremor.lair.Lairs.keepsWhole(level, entity)) { // the big one of a lair stays whole there
-                divide(runtime);
+                divide(runtime, Math.max(entity.born(), Mass.halves(entity.mass())[0]), entity.anger());
             }
         }
     }

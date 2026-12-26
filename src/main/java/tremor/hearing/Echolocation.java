@@ -1,0 +1,122 @@
+package tremor.hearing;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import tremor.core.math.Vec3;
+import tremor.entity.TremorEntity;
+import tremor.entity.TremorManager;
+import tremor.entity.TremorRuntime;
+import tremor.network.TremorEchoPayload;
+
+/**
+ * The world heard as the creature hears it (the owner, 2026-12-25: «режим эхолокации очень крутой»; 2026-12-26, on giving it to
+ * whoever tears a main nest's heart out: «ну было бы круто»): for a while its player sees nothing but what noises show them
+ * ({@code tremor.client.echo.EchoView}). Told here: each noise as the mod's own hearing has it (who sneaks makes none, wool
+ * swallows it) and the creature's crawling; what a lair sounds of, their client knows by itself. Server thread only.
+ */
+public final class Echolocation {
+    /** A main nest's heart gives it for so long (ticks). */
+    public static final int HEART = 200;
+    /** A noise as strong as 1 carries so far (blocks), a stronger one farther by this power of it. */
+    private static final double FAR = 4, POWER = 0.8;
+    /** Noises nobody would see are not told: farther off than this beyond what they carry (blocks). */
+    private static final double SEEN = 40;
+    /** The creature is heard crawling this often (ticks), as strong as this for its first and each more mass, from this speed. */
+    private static final int CRAWLS = 9;
+    private static final double BODY = 5, MASS = 2, STILL = 0.3;
+
+    /** From when until when a player hears so (game time), and whether their client was told. */
+    private static final class Span {
+        final long from, until;
+        boolean told;
+
+        Span(long from, long until) {
+            this.from = from;
+            this.until = until;
+        }
+    }
+
+    private static final Map<UUID, Span> SPANS = new HashMap<>();
+
+    private Echolocation() {
+    }
+
+    /** {@code player} hears so for {@code ticks}, {@code after} so many from now; not if they are dead or gone by then. */
+    public static void begin(ServerPlayer player, int after, int ticks) {
+        long from = player.level().getGameTime() + after;
+        SPANS.put(player.getUUID(), new Span(from, from + ticks));
+    }
+
+    private static boolean hears(ServerPlayer player, long now) {
+        Span span = SPANS.get(player.getUUID());
+        return span != null && span.told && now < span.until;
+    }
+
+    /** Whether anyone in {@code level} hears so now. */
+    static boolean listens(ServerLevel level) {
+        return !SPANS.isEmpty() && level.players().stream().anyMatch(player -> hears(player, level.getGameTime()));
+    }
+
+    static void vibration(ServerLevel level, Vibration vibration, Entity cause) {
+        if (listens(level)) {
+            tell(level, vibration.source(), vibration.loudness() * vibration.footing(), cause == null ? -1 : cause.getId(), false);
+        }
+    }
+
+    private static void tell(ServerLevel level, Vec3 at, double strength, int who, boolean creature) {
+        if (!(strength > 0)) {
+            return; // nobody hears it, so nobody is seen by it
+        }
+        double reach = FAR * Math.pow(strength, POWER);
+        for (ServerPlayer player : level.players()) {
+            if (hears(player, level.getGameTime()) && player.distanceToSqr(at.x(), at.y(), at.z()) < (reach + SEEN) * (reach + SEEN)) {
+                PacketDistributor.sendToPlayer(player, new TremorEchoPayload(0, at.x(), at.y(), at.z(), (float) reach, who, creature));
+            }
+        }
+    }
+
+    public static void onServerTick(ServerTickEvent.Post event) {
+        if (SPANS.isEmpty()) {
+            return;
+        }
+        long now = event.getServer().overworld().getGameTime();
+        SPANS.entrySet().removeIf(entry -> {
+            ServerPlayer player = event.getServer().getPlayerList().getPlayer(entry.getKey());
+            Span span = entry.getValue();
+            if (player == null || !player.isAlive() || now >= span.until) {
+                return true;
+            }
+            if (!span.told && now >= span.from) {
+                span.told = true;
+                PacketDistributor.sendToPlayer(player, new TremorEchoPayload((int) (span.until - now), 0, 0, 0, 0, -1, false));
+            }
+            return false;
+        });
+        if (event.getServer().getTickCount() % CRAWLS != 0) {
+            return;
+        }
+        for (ServerLevel level : event.getServer().getAllLevels()) {
+            if (!listens(level)) {
+                continue;
+            }
+            for (TremorRuntime runtime : TremorManager.runtimes(level)) {
+                TremorEntity entity = runtime.entity();
+                if (entity != null && entity.crawler().speed() > STILL) {
+                    tell(level, entity.crawler().position(), BODY + MASS * (entity.mass() - 1), -1, true);
+                }
+            }
+        }
+    }
+
+    public static void onServerStopped(ServerStoppedEvent event) {
+        SPANS.clear();
+    }
+}

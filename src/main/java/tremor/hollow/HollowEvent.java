@@ -24,7 +24,8 @@ import java.util.concurrent.CompletableFuture;
  * One event of the hollow (SPEC 9): a player moved into a copy of the terrain around the place the player was
  * swallowed, in a slot of {@code tremor:hollow} of its own, and back. The copy maps 1:1 onto the real place, shifted
  * by a whole number of chunks horizontally ({@link #offsetX()}, {@link #offsetZ()}; y is the same), so a position in
- * the copy and the real one differ only by that offset.
+ * the copy and the real one differ only by that offset. Sometimes it is a copy of another place, where the creature ate
+ * the player before ({@link #source}): everything that comes of the event still happens where they were swallowed.
  * <p>
  * The identity, the origin, the slot, the box, the phase, the exit, why it ended, its outcome, where the things of the
  * player go after a death and the blocks the player placed are saved ({@link HollowSavedData}); the progress of the
@@ -92,6 +93,8 @@ public final class HollowEvent {
     private final UUID player;
     private final String playerName;
     private final Origin origin;
+    /** Where the copy is made from, if not from around the origin; null: it is. */
+    private Origin source;
     private final int slot;
     private final HollowBox box;
     private final int offsetX;
@@ -118,6 +121,8 @@ public final class HollowEvent {
     long phaseStartTick;
     boolean ticketHeld;
     boolean slotLoaded;
+    /** COPYING from another place ({@link #source}): its chunks are held loaded; they are, and where one stands is found. */
+    boolean sourceHeld, sourceReady;
     PieceCursor cursor;
     /** COPYING: the cursor still empties the slot (whatever an earlier event may have left), the copy comes next. */
     boolean emptying;
@@ -158,6 +163,20 @@ public final class HollowEvent {
     /** Where the player was swallowed. */
     public Origin origin() {
         return origin;
+    }
+
+    /** What the copy is of: where the player was swallowed, or another place of that dimension, eaten at before. */
+    public Origin source() {
+        return source != null ? source : origin;
+    }
+
+    void setSource(Origin source) {
+        this.source = source;
+    }
+
+    /** Where the player comes to in the copy. */
+    public Vec3 arrival() {
+        return source().position().add(offsetX, 0, offsetZ);
     }
 
     /** Where the player comes back out: the origin unless {@link HollowManager#leave} said otherwise. */
@@ -209,6 +228,17 @@ public final class HollowEvent {
         return box;
     }
 
+    /** The same box around the place the player was swallowed at ({@link #toReal}): the copied one, unless of another. */
+    public HollowBox realBox() {
+        BlockPos from = apart();
+        return box.offset(from.getX(), from.getY(), from.getZ());
+    }
+
+    /** From the place copied to the place the player was swallowed at. */
+    private BlockPos apart() {
+        return origin.blockPos().subtract(source().blockPos());
+    }
+
     /** The copy of {@link #box()} in the hollow. */
     public HollowBox hollowBox() {
         return box.offset(offsetX, 0, offsetZ);
@@ -240,40 +270,30 @@ public final class HollowEvent {
         return hollowBox.chunkColumns(SLOT_MARGIN_CHUNKS, minBuildY, maxBuildY);
     }
 
-    /** x from a position of the real place to its copy. */
+    /** x from a position of the place copied to its copy. */
     public int offsetX() {
         return offsetX;
     }
 
-    /** z from a position of the real place to its copy. */
+    /** z from a position of the place copied to its copy. */
     public int offsetZ() {
         return offsetZ;
     }
 
-    /** Chunk x of the middle of the slot: the chunk the origin is copied to. */
+    /** Chunk x of the middle of the slot. */
     public int slotChunkX() {
-        return (origin.blockPos().getX() + offsetX) >> 4;
+        return ((box.minX() + box.maxX()) / 2 + offsetX) >> 4;
     }
 
     /** Chunk z of the middle of the slot. */
     public int slotChunkZ() {
-        return (origin.blockPos().getZ() + offsetZ) >> 4;
+        return ((box.minZ() + box.maxZ()) / 2 + offsetZ) >> 4;
     }
 
-    public Vec3 toHollow(Vec3 real) {
-        return real.add(offsetX, 0, offsetZ);
-    }
-
+    /** The real place of one in the copy: as far from where the player was swallowed as it is from {@link #arrival}. */
     public Vec3 toReal(Vec3 hollow) {
-        return hollow.subtract(offsetX, 0, offsetZ);
-    }
-
-    public BlockPos toHollow(BlockPos real) {
-        return real.offset(offsetX, 0, offsetZ);
-    }
-
-    public BlockPos toReal(BlockPos hollow) {
-        return hollow.offset(-offsetX, 0, -offsetZ);
+        BlockPos from = apart();
+        return hollow.add(from.getX() - offsetX, from.getY(), from.getZ() - offsetZ);
     }
 
     public long createdGameTime() {
@@ -347,6 +367,9 @@ public final class HollowEvent {
         tag.putUUID("player", player);
         tag.putString("playerName", playerName);
         tag.put("origin", origin.save());
+        if (source != null) {
+            tag.put("source", source.save());
+        }
         if (exit != null) {
             tag.put("exit", exit.save());
         }
@@ -393,6 +416,9 @@ public final class HollowEvent {
                 tag.getLong("created"), Phase.valueOf(tag.getString("phase")));
         event.setHearts(tag.contains("hearts", Tag.TAG_INT) ? tag.getInt("hearts") : 1);
         event.heartsBroken = tag.getInt("heartsBroken");
+        if (tag.contains("source", Tag.TAG_COMPOUND)) {
+            event.source = Origin.load(tag.getCompound("source"));
+        }
         if (tag.contains("exit", Tag.TAG_COMPOUND)) {
             event.exit = Origin.load(tag.getCompound("exit"));
         }

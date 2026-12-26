@@ -1,0 +1,40 @@
+# The police bring the player to the huge one, which dives, and its maw comes up out of the ground round them and closes
+# (the owner, 2026-12-25), through the player's eyes: frames f<n> every 2 ticks from the light coming back until they are
+# in the wasteland. The server's log says "its maw takes" as it dives (Jaws: 30 ticks the ground swells, 26 up, 12 open, 4 shut).
+cmd tremor status off
+render 10
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback false
+cmd time set 2600
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+config ambush.enabled false
+config spawn.baseChance 0
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s -1747.5 140 1745.5 -90 0
+waitchunks
+wait 40
+cmd execute positioned -1747.5 140 1745.5 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ -90 0
+cmd kill @e[type=item]
+cmd execute positioned -1722.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor spawn ~ ~-1 ~ add
+cmd execute positioned -1722.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor mass 4
+cmd execute positioned -1722.5 140 1745.5 positioned over motion_blocking_no_leaves run tremor ai off
+cmd gamemode survival
+wait 60
+waitchunks
+hud off
+look -90 4
+wait 10
+cmd tremor carry
+wait 55
+every 1 f
+wait 98
+turn 0 -14 12
+wait 122
+every 0 f
+quit
