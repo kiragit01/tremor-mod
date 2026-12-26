@@ -615,7 +615,7 @@ public final class LairNests {
     }
 
     /** Its strand's tip as this client has it now: where it was told, on as it goes since (blocks of way). */
-    private static double tipNow(Nest nest, double now) {
+    static double tipNow(Nest nest, double now) {
         return nest.phase == MainNest.OUT && nest.legs.length >= MainNest.LEG
                 ? Math.max(0, nest.tip + nest.rate * MainNest.crept(nest.seed, nest.told, now,
                 MainNest.feels(nest.legs[nest.legs.length - 1] / 100.0)))

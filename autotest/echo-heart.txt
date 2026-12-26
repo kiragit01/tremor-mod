@@ -1,0 +1,45 @@
+# The heart torn out of a nest and, as it crumbles, the world heard as the creature hears it for ten seconds: its own heart's
+# beats, the lair's nests and heart in red, then a few steps (nesthand-scene.txt first): h*, a frame every other tick.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=echo-heart.txt -Ptremor_autotest_timeout=300
+cmd tremor status on
+waitchunks
+cmd gamerule sendCommandFeedback false
+view first
+cmd clear @s
+cmd gamemode creative
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd tremor worldlair reset
+wait 40
+cmd tremor worldlair nest 1 back 0
+wait 30
+cmd tremor worldlair nest 1 deaf 600
+cmd tremor worldlair nest 2 deaf 600
+cmd tremor worldlair nest 3 deaf 600
+cmd tremor worldlair nest 4 deaf 600
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+waitchunks
+cmd tremor worldlair nest 1 anger 0
+cmd gamemode survival
+wait 200
+hold forward+sneak 10
+wait 10
+probe nestgrab-aim-heart
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 86
+every 2 h
+wait 20
+hold use 30
+wait 70
+turn -53 9 30
+wait 70
+turn -20 6 30
+wait 34
+hold forward 40
+wait 100
+every 0 -
+release
+cmd tremor status on
+quit

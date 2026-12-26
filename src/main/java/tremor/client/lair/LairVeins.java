@@ -1058,7 +1058,7 @@ public final class LairVeins {
      * lumps a tick or two after it (a double beat while it sleeps), as the socket's flesh under it flashes. Torn off
      * (its block gone), its lumps fly apart and shrink to nothing over {@link #TEAR_TICKS}.
      */
-    private static void heart(VertexConsumer out, Matrix4f m, ClientLevel level, WorldLairClient.Known known, double now,
+    static void heart(VertexConsumer out, Matrix4f m, ClientLevel level, WorldLairClient.Known known, double now,
                               Vec3 cam) {
         int[] at = known.shape().heartAt;
         BlockPos pos = new BlockPos(known.x + at[0], known.y + at[1], known.z + at[2]);

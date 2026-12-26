@@ -51,6 +51,8 @@ public final class ResonanceDaze {
 
     /** How strong it is now, 0..1: set on the client thread, read on the sound thread. */
     private static volatile float strength;
+    /** Whether the slow sweep goes through the sounds too: not for one who only hears them through the ground. */
+    private static volatile boolean sweeps;
     private static boolean was;
     /** The engine's channels, found once by type (the same on every loader); null if not found. */
     private static ChannelAccess channels;
@@ -78,7 +80,8 @@ public final class ResonanceDaze {
         if (now && !was) {
             mc.getSoundManager().play(SimpleSoundInstance.forUI(TremorSounds.RESONANCE_DAZE.get(), 1.0f, 0.9f));
         }
-        float target = now ? strength(effect.getDuration(), effect.isInfiniteDuration()) : 0;
+        float target = now ? strength(effect.getDuration(), effect.isInfiniteDuration()) : tremor.client.echo.EchoView.muffles();
+        sweeps = now;
         // Swells in step by step, never at once.
         float s = strength + Math.max(-1f / EBB_TICKS, Math.min(1f / SWELL_TICKS, target - strength));
         strength = s;
@@ -167,7 +170,7 @@ public final class ResonanceDaze {
         }
         EXTEfx.alAuxiliaryEffectSlotf(echoSlot, EXTEfx.AL_EFFECTSLOT_GAIN, ECHO_GAIN * s);
         if (sweepSlot != 0) {
-            EXTEfx.alAuxiliaryEffectSlotf(sweepSlot, EXTEfx.AL_EFFECTSLOT_GAIN, SWEEP_GAIN * s);
+            EXTEfx.alAuxiliaryEffectSlotf(sweepSlot, EXTEfx.AL_EFFECTSLOT_GAIN, sweeps ? SWEEP_GAIN * s : 0);
         }
         EXTEfx.alFilterf(muffle, EXTEfx.AL_LOWPASS_GAINHF, 1 - (1 - MUFFLED_HF) * s);
         if (s <= 0) {

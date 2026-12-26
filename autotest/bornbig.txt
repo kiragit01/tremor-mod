@@ -5,6 +5,7 @@
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=bornbig.txt
 cmd tremor status on
 waitchunks
+cmd gamerule sendCommandFeedback true
 cmd gamerule doDaylightCycle false
 cmd gamerule doMobSpawning false
 cmd time set noon

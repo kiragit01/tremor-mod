@@ -109,6 +109,11 @@ public final class TremorCommands {
         register(event.getDispatcher());
     }
 
+    private static int echo(com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx, int seconds) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        tremor.hearing.Echolocation.begin(ctx.getSource().getPlayerOrException(), 0, 20 * seconds);
+        return 1;
+    }
+
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("tremor")
                 .requires(source -> source.hasPermission(2))
@@ -127,6 +132,10 @@ public final class TremorCommands {
                         .then(Commands.literal("off").executes(ctx -> system(ctx, false))))
                 .then(Commands.literal("despawn").executes(ctx -> despawn(ctx, false))
                         .then(Commands.literal("all").executes(ctx -> despawn(ctx, true))))
+                .then(Commands.literal("echo") // the world heard as the creature hears it, for so many seconds
+                        .executes(ctx -> echo(ctx, 20))
+                        .then(Commands.argument("seconds", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 600))
+                                .executes(ctx -> echo(ctx, com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "seconds")))))
                 .then(Commands.literal("marks")
                         .executes(ctx -> marks(ctx, ctx.getSource().getPlayerOrException(), -1))
                         .then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())

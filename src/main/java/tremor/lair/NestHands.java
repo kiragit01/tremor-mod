@@ -145,6 +145,8 @@ final class NestHands {
                 player.getGameProfile().getName(), first.cave + 1, NestHand.TEARS);
         WorldLairs.status(level, "worldlair: NEST HEART TORN OUT");
         MainNests.die(level, lair, live, first.cave, now, player.getGameProfile().getName(), NestHeart.THRUST);
+        // As it crumbles in the hand, they hear the world as the creature does.
+        tremor.hearing.Echolocation.begin(player, NestHand.CRUMBLES + 4, tremor.hearing.Echolocation.HEART);
     }
 
     /** The petals clench round the arm first: held by their own client's feet, the nest deaf to the rest while it holds them. */

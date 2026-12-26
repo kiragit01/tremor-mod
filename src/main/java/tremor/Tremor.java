@@ -63,6 +63,8 @@ public final class Tremor {
 
         IEventBus game = NeoForge.EVENT_BUS;
         game.addListener(TremorCommands::register);
+        game.addListener(tremor.hearing.Echolocation::onServerTick);
+        game.addListener(tremor.hearing.Echolocation::onServerStopped);
         game.addListener(tremor.awakening.NodeBurst::onServerTick);
         game.addListener(tremor.awakening.NodeBurst::onServerStopping);
         game.addListener(tremor.hollow.HollowDigging::onBreakSpeed);

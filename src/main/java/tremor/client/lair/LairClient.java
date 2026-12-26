@@ -3,17 +3,26 @@ package tremor.client.lair;
 import java.util.HashMap;
 import java.util.Map;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import org.joml.Matrix4f;
 import tremor.core.lair.LairRules;
 import tremor.core.lair.LairStain;
+import tremor.core.lair.MainNest;
+import tremor.lair.MiniTremor;
+import tremor.lair.SleeperEntity;
 import tremor.network.TremorLairPayload;
 
 /**
@@ -199,6 +208,88 @@ public final class LairClient {
             }
         }
         return false;
+    }
+
+    /**
+     * How far a lair's heart, a tulip's breath, a knot's, and a small one's or a strand's crawl carry (blocks). The heart is
+     * heard all over its lair, the rest from this near.
+     */
+    private static final float HEART = 14, TULIP = 5, KNOT = 3.5F, CRAWL = 5;
+    private static final double HEARD = 48;
+    /** Whose noise is nobody's to be seen through the rock ({@link Noise}). */
+    public static final int NOBODY = Integer.MIN_VALUE;
+
+    /**
+     * What of the lair {@code ear} is in makes a noise on this tick, for one who hears the world as the creature does
+     * ({@code tremor.client.echo.EchoView}): its heart's beat, its nests' breath, their strands and its small ones crawling.
+     */
+    public static void noises(ClientLevel level, Vec3 ear, Noise out) {
+        long now = level.getGameTime();
+        for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
+            if (known.level != level || !known.near(ear.x, ear.y, ear.z, 0)) {
+                continue;
+            }
+            int[] h = known.shape().heartAt;
+            if (known.stage >= 0 && known.sinceBeat(now - 1) < 1) { // a tick late: this one's beat may not have been told yet
+                out.heard(new Vec3(known.x + h[0] + 0.5, known.y + h[1] + 0.5, known.z + h[2] + 0.5), HEART, -1);
+            }
+            LairNests.Nest[] nests = LairNests.nests(known);
+            for (int i = 0; i < nests.length; i++) {
+                LairNests.Nest nest = nests[i];
+                if (nest == null) {
+                    continue;
+                }
+                if (nest.which == 0 && nest.died == Long.MIN_VALUE && nest.breath(now) < 0.5 != nest.breath(now - 1) < 0.5) {
+                    noise(ear, new Vec3(known.x + nest.at[0] + 0.5, known.y + nest.at[1] + 0.8, known.z + nest.at[2] + 0.5), TULIP, -2 - i, out);
+                }
+                if (nest.way != null && (nest.phase == MainNest.OUT || nest.phase == MainNest.BACK) && (now + 3 * i) % 9 == 0) {
+                    double[] tip = nest.way.point(LairNests.tipNow(nest, now));
+                    noise(ear, new Vec3(known.x + tip[0], known.y + tip[1], known.z + tip[2]), CRAWL, NOBODY, out);
+                }
+            }
+        }
+        for (Entity entity : level.entitiesForRendering()) {
+            if (entity instanceof SleeperEntity knot && knot.mass() > 0 && LairKnots.breathesIn(knot, now)) {
+                noise(ear, knot.position(), KNOT, knot.getId(), out);
+            } else if (entity instanceof MiniTremor mini && (now + mini.getId()) % 9 == 0
+                    && mini.distanceToSqr(mini.xOld, mini.yOld, mini.zOld) > 1e-3) {
+                noise(ear, mini.position(), CRAWL, mini.getId(), out);
+            }
+        }
+    }
+
+    /** A noise: where, how far it carries (blocks), whose (an entity's id; -1: the lair's heart's; below: a main nest's, {@link #heard}; {@link #NOBODY}). */
+    public interface Noise {
+        void heard(Vec3 at, float reach, int who);
+    }
+
+    /** What of the lair {@code ear} is in made the noise of {@code who} ({@link #noises}), drawn once more, to be seen through the rock. */
+    public static void heard(int who, Vec3 ear, double now, Vec3 cam) {
+        MultiBufferSource.BufferSource buffers = tremor.client.render.DeformationRenderer.buffers(); // both kinds at once
+        for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
+            LairNests.Nest[] nests = LairNests.cached(known);
+            if (known.level != Minecraft.getInstance().level || !known.near(ear.x, ear.y, ear.z, 0) || nests == null) {
+                continue;
+            }
+            LairNests.Nest nest = who < -1 && -2 - who < nests.length ? nests[-2 - who] : null;
+            if (who == -1) {
+                int[] h = known.shape().heartAt;
+                float x = (float) (known.x + h[0] + 0.5 - cam.x), y = (float) (known.y + h[1] + 0.5 - cam.y), z = (float) (known.z + h[2] + 0.5 - cam.z);
+                float loud = Math.max(1, (float) Math.sqrt(x * x + y * y + z * z) / 32); // from afar no smaller than from this near
+                LairVeins.heart(buffers.getBuffer(RenderType.solid()), new Matrix4f().translate(x, y, z).scale(loud).translate(-x, -y, -z),
+                        known.level, known, now, cam);
+            } else if (nest != null && nest.tulip != null) {
+                NestTulip.draw(buffers.getBuffer(RenderType.solid()), buffers.getBuffer(RenderType.cutout()), new PoseStack(), Minecraft.getInstance(),
+                        nest, known.x + nest.at[0] + 0.5, known.y + nest.at[1], known.z + nest.at[2] + 0.5, now, LightTexture.FULL_BRIGHT, cam);
+            }
+        }
+        buffers.endBatch();
+    }
+
+    private static void noise(Vec3 ear, Vec3 at, float reach, int who, Noise out) {
+        if (ear.closerThan(at, HEARD)) {
+            out.heard(at, reach, who);
+        }
     }
 
     /** While sinking, nothing lifts the player: no jumping or swimming up. */
