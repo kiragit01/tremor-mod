@@ -25,6 +25,12 @@ cmd setblock -1739 69 1746 minecraft:crafting_table
 cmd setblock -1742 70 1742 minecraft:crafting_table
 cmd setblock -1737 70 1741 minecraft:grass
 cmd setblock -1744 69 1745 minecraft:poppy
+cmd setblock -1743 69 1746 minecraft:grass
+cmd setblock -1742 69 1745 minecraft:grass
+cmd setblock -1741 69 1747 minecraft:oxeye_daisy
+cmd setblock -1745 69 1744 minecraft:tall_grass[half=lower]
+cmd setblock -1745 70 1744 minecraft:tall_grass[half=upper]
+cmd setblock -1741 69 1744 minecraft:grass
 cmd kill @e[type=!player]
 hud off
 cmd tp @s -1743.5 70.62 1751.5 -152 15

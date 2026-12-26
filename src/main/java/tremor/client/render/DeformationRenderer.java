@@ -17,6 +17,7 @@ import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -3250,10 +3251,17 @@ public final class DeformationRenderer {
             // through it (a layer over the wall's blocks hid them).
             if (deco != null && !(frameWall && col.inZone && !col.inBump)) {
                 shade(col, col.h);
+                // Plants stay the ground's own under a pack too, told which they are: as a creature's skin their leaves
+                // are lit as walls, black on the side turned from the sun.
+                VertexConsumer leaves = consumer;
+                if (as != layer && col.decoState.getBlock() instanceof BushBlock) {
+                    leaves = out.getBuffer(layer);
+                    ShaderPack.ofBlock(leaves, col.decoState);
+                }
                 if (frameWarp) {
-                    emitWarped(consumer, deco, col, 0, bx, by, bz, ax, ay, az);
+                    emitWarped(leaves, deco, col, 0, bx, by, bz, ax, ay, az);
                 } else {
-                    deco.emit(consumer, bx + ax + (float) (ax * col.h), by + ay + (float) (ay * col.h),
+                    deco.emit(leaves, bx + ax + (float) (ax * col.h), by + ay + (float) (ay * col.h),
                             bz + az + (float) (az * col.h), 0, 1);
                 }
                 frameVertices += deco.size();
@@ -3268,6 +3276,7 @@ public final class DeformationRenderer {
         RenderSystem.polygonOffset(POLYGON_OFFSET_FACTOR, POLYGON_OFFSET_UNITS);
         long start = System.nanoTime();
         out.endBatch(as);
+        out.endBatch(layer);
         RenderStats.recordUpload(System.nanoTime() - start);
         RenderSystem.polygonOffset(0f, 0f);
         RenderSystem.disablePolygonOffset();

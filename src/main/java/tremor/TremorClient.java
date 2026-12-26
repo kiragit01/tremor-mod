@@ -49,6 +49,13 @@ public final class TremorClient {
         modBus.addListener(tremor.client.depth.DepthClient::onClientSetup);
         modBus.addListener(tremor.client.depth.DepthClient::onModelBakingCompleted);
         modBus.addListener(tremor.client.render.LensType::onRegisterNamedRenderTypes);
+        modBus.addListener((net.minecraftforge.client.event.RegisterShadersEvent event) -> {
+            try {
+                tremor.client.echo.EchoView.onRegisterShaders(event);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
 
         IEventBus game = MinecraftForge.EVENT_BUS;
         game.addListener(DeformationRenderer::onRenderLevelStage);
@@ -177,6 +184,10 @@ public final class TremorClient {
         game.addListener(tremor.client.render.BurstRenderer::onCameraAngles);
         game.addListener(tremor.client.render.BurstRenderer::onRenderFog);
         game.addListener(tremor.client.render.BurstRenderer::onFogColour);
+        // The world heard as the creature hears it, over all that is drawn.
+        game.addListener(EventPriority.LOWEST, tremor.client.echo.EchoView::onRenderLevelStage);
+        game.addListener(tremor.client.echo.EchoView::onClientTick);
+        game.addListener(tremor.client.echo.EchoView::onRenderHand);
         // The huge one's maw closing round a player its police brought.
         game.addListener(tremor.client.render.MawRenderer::onRenderLevelStage);
         game.addListener(tremor.client.render.MawRenderer::onClientTick);

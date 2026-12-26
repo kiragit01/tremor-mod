@@ -55,8 +55,9 @@ public final class TremorNetwork {
     // 84 on proto/r25-creature: how far apart a tremor's states come, a calm one's slowly (TremorStatePayload.next)
     // 86 on proto/handgrip: the bare hand at a nest's heart (nest_heart; nest_strike's tentacle 9)
     // 87 on proto/260: an overfull node bursts in nine waves (burst)
+    // 89: the world heard as the creature hears it (echo)
 
-    private static final String PROTOCOL = "88";
+    private static final String PROTOCOL = "89";
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(Tremor.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
@@ -97,6 +98,8 @@ public final class TremorNetwork {
                 payload -> tremor.client.awakening.SwallowRingPaint.accept(payload));
         clientbound(id++, TremorBurstPayload.class, TremorBurstPayload::read,
                 payload -> tremor.client.render.BurstRenderer.accept(payload.scene()));
+        clientbound(id++, TremorEchoPayload.class, TremorEchoPayload::read,
+                payload -> tremor.client.echo.EchoView.accept(payload));
         clientbound(id++, TremorShaftPayload.class, TremorShaftPayload::read,
                 payload -> tremor.client.lair.ShaftBlots.accept(payload));
         clientbound(id++, TremorDepthPayload.class, TremorDepthPayload::read,

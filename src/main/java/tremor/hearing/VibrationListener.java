@@ -113,7 +113,7 @@ public final class VibrationListener {
         List<TremorRuntime> runtimes = TremorManager.runtimes(level);
         if (!hasEntity(runtimes) && !AwakeningManager.listens(level) && !HollowLevels.listens(level)
                 && !tremor.entity.StalactiteCrawlers.listens(level) && !tremor.entity.Listeners.listens(level)
-                && !tremor.lair.WorldLairs.listens(level)) {
+                && !tremor.lair.WorldLairs.listens(level) && !Echolocation.listens(level)) {
             return;
         }
         GameEvent.Context context = event.getContext();
@@ -253,7 +253,7 @@ public final class VibrationListener {
         List<TremorRuntime> runtimes = TremorManager.runtimes(level);
         if (!hasEntity(runtimes) && !AwakeningManager.listens(level) && !HollowLevels.listens(level)
                 && !tremor.entity.StalactiteCrawlers.listens(level) && !tremor.entity.Listeners.listens(level)
-                && !tremor.lair.WorldLairs.listens(level)) {
+                && !tremor.lair.WorldLairs.listens(level) && !Echolocation.listens(level)) {
             return;
         }
         if (LAST_FALL.isMarked(entity.getRootVehicle().getId(), level.getGameTime())) {
@@ -382,6 +382,7 @@ public final class VibrationListener {
      */
     private static void emit(ServerLevel level, List<TremorRuntime> runtimes, Vibration vibration, Entity cause,
                              boolean drowned) {
+        Echolocation.vibration(level, vibration, cause);
         Player player = playerBehind(cause);
         boolean taken = player != null && AwakeningManager.taken(player);
         for (TremorRuntime runtime : drowned ? List.<TremorRuntime>of() : runtimes) {
@@ -444,7 +445,7 @@ public final class VibrationListener {
         }
         return AwakeningManager.listens(level, pos.x, pos.z) || HollowLevels.listens(level)
                 || tremor.entity.StalactiteCrawlers.wants(level, pos) || tremor.entity.Listeners.wants(level, pos)
-                || tremor.lair.WorldLairs.wants(level, pos);
+                || tremor.lair.WorldLairs.wants(level, pos) || Echolocation.listens(level);
     }
 
     /**
