@@ -69,9 +69,14 @@ grep -q "Done (" $RUN/server/server.out || { echo "[mp-test] the server did not 
 client() {
   local name=$1 scripts=$2
   (cd "$RUN/$name" && for script in ${scripts//+/ }; do
+    for try in 1 2 3; do
       "$JAVA" @"$MD/clientAutotestRunVmArgs.txt" \
       -Dtremor.autotest="$ROOT/autotest/$script" -Dtremor.autotest.server=127.0.0.1:$PORT -Dtremor.autotest.timeout=$LIMIT \
       @"$CCP" $MAIN @"$MD/clientAutotestRunProgramArgs.txt" --username "${name^}" >> client.out 2>&1
+      # Forge 1.20.1 loses the first login of a fresh game now and then (the game's own race: reading is left switched off,
+      # "Failed to connect to the server" after 30 s, with or without a mod): once more.
+      grep -q "world loading failed" "$(ls -td tremor-autotest/2*/ | head -1)report.txt" || break
+    done
   done) &
 }
 echo "[mp-test] starting Alice ($ALICE_SCRIPT) and Bob ($BOB_SCRIPT)"
