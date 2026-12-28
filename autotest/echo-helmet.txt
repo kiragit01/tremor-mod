@@ -32,6 +32,12 @@ wait 5
 log EIGHT MAKE IT
 craft
 wait 5
+# the open sky, whatever world the run begins in: a lair's dark showed nothing of the helmets
+cmd execute in minecraft:overworld run forceload add 0 0
+wait 40
+cmd execute in minecraft:overworld run fill -6 250 -6 6 250 6 minecraft:smooth_stone
+cmd execute in minecraft:overworld run tp @s 0 251 0 0 0
+wait 40
 view front
 cmd item replace entity @s armor.head with tremor:resonant_helmet
 wait 20
