@@ -1,0 +1,74 @@
+# A helmet with the lenses in it, or the nests' flesh too, seen wherever it lies: in frames, on the ground, in the hand, in
+# the hotbar; one dyed (its colour is not to run into them), one trimmed and enchanted, one trimmed. Above resonant, below with
+# the flesh too, the old item last in each row. Run:
+#   tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=helmet-about.txt -Ptremor_autotest_timeout=240
+cmd tremor status on
+cmd gamerule doDaylightCycle false
+cmd time set 6000
+cmd weather clear
+cmd kill @e[type=!player]
+cmd clear @s
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd execute in minecraft:overworld run forceload add 0 0
+wait 40
+cmd execute in minecraft:overworld run fill -6 250 -6 6 250 6 minecraft:smooth_stone
+cmd execute in minecraft:overworld run fill -6 251 4 6 255 4 minecraft:smooth_stone
+cmd execute in minecraft:overworld run tp @s 0 251 -0.3 0 0
+wait 40
+cmd summon item_frame 3 253 3 {Facing:2b,Fixed:1b,Item:{id:"minecraft:leather_helmet",count:1,components:{"minecraft:custom_data":{tremor_resonant:1b},"minecraft:dyed_color":{rgb:3949738}}}}
+cmd summon item_frame 3 252 3 {Facing:2b,Fixed:1b,Item:{id:"minecraft:leather_helmet",count:1,components:{"minecraft:custom_data":{tremor_resonant:1b,tremor_echo:1b},"minecraft:dyed_color":{rgb:3949738}}}}
+cmd summon item 2.8 251.1 1.6 {PickupDelay:32767,Age:-32768,Item:{id:"minecraft:leather_helmet",count:1,components:{"minecraft:custom_data":{tremor_resonant:1b},"minecraft:dyed_color":{rgb:3949738}}}}
+cmd summon item_frame 2 253 3 {Facing:2b,Fixed:1b,Item:{id:"minecraft:chainmail_helmet",count:1,components:{"minecraft:custom_data":{tremor_resonant:1b}}}}
+cmd summon item_frame 2 252 3 {Facing:2b,Fixed:1b,Item:{id:"minecraft:chainmail_helmet",count:1,components:{"minecraft:custom_data":{tremor_resonant:1b,tremor_echo:1b}}}}
+cmd summon item 2.0 251.1 1.6 {PickupDelay:32767,Age:-32768,Item:{id:"minecraft:chainmail_helmet",count:1,components:{"minecraft:custom_data":{tremor_resonant:1b,tremor_echo:1b}}}}
+cmd summon item_frame 1 253 3 {Facing:2b,Fixed:1b,Item:{id:"minecraft:iron_helmet",count:1,components:{"minecraft:custom_data":{tremor_resonant:1b}}}}
+cmd summon item_frame 1 252 3 {Facing:2b,Fixed:1b,Item:{id:"minecraft:iron_helmet",count:1,components:{"minecraft:custom_data":{tremor_resonant:1b,tremor_echo:1b}}}}
+cmd summon item 1.2 251.1 1.6 {PickupDelay:32767,Age:-32768,Item:{id:"minecraft:iron_helmet",count:1,components:{"minecraft:custom_data":{tremor_resonant:1b}}}}
+cmd summon item_frame 0 253 3 {Facing:2b,Fixed:1b,Item:{id:"minecraft:golden_helmet",count:1,components:{"minecraft:custom_data":{tremor_resonant:1b}}}}
+cmd summon item_frame 0 252 3 {Facing:2b,Fixed:1b,Item:{id:"minecraft:golden_helmet",count:1,components:{"minecraft:custom_data":{tremor_resonant:1b,tremor_echo:1b}}}}
+cmd summon item 0.4 251.1 1.6 {PickupDelay:32767,Age:-32768,Item:{id:"minecraft:golden_helmet",count:1,components:{"minecraft:custom_data":{tremor_resonant:1b,tremor_echo:1b}}}}
+cmd summon item_frame -1 253 3 {Facing:2b,Fixed:1b,Item:{id:"minecraft:diamond_helmet",count:1,components:{"minecraft:custom_data":{tremor_resonant:1b},"minecraft:trim":{material:"minecraft:gold",pattern:"minecraft:silence"},"minecraft:enchantments":{levels:{"minecraft:protection":4}}}}}
+cmd summon item_frame -1 252 3 {Facing:2b,Fixed:1b,Item:{id:"minecraft:diamond_helmet",count:1,components:{"minecraft:custom_data":{tremor_resonant:1b,tremor_echo:1b},"minecraft:trim":{material:"minecraft:gold",pattern:"minecraft:silence"},"minecraft:enchantments":{levels:{"minecraft:protection":4}}}}}
+cmd summon item -0.4 251.1 1.6 {PickupDelay:32767,Age:-32768,Item:{id:"minecraft:diamond_helmet",count:1,components:{"minecraft:custom_data":{tremor_resonant:1b},"minecraft:trim":{material:"minecraft:gold",pattern:"minecraft:silence"},"minecraft:enchantments":{levels:{"minecraft:protection":4}}}}}
+cmd summon item_frame -2 253 3 {Facing:2b,Fixed:1b,Item:{id:"minecraft:netherite_helmet",count:1,components:{"minecraft:custom_data":{tremor_resonant:1b},"minecraft:trim":{material:"minecraft:gold",pattern:"minecraft:silence"}}}}
+cmd summon item_frame -2 252 3 {Facing:2b,Fixed:1b,Item:{id:"minecraft:netherite_helmet",count:1,components:{"minecraft:custom_data":{tremor_resonant:1b,tremor_echo:1b},"minecraft:trim":{material:"minecraft:gold",pattern:"minecraft:silence"}}}}
+cmd summon item -1.2 251.1 1.6 {PickupDelay:32767,Age:-32768,Item:{id:"minecraft:netherite_helmet",count:1,components:{"minecraft:custom_data":{tremor_resonant:1b,tremor_echo:1b},"minecraft:trim":{material:"minecraft:gold",pattern:"minecraft:silence"}}}}
+cmd summon item_frame -3 253 3 {Facing:2b,Fixed:1b,Item:{id:"minecraft:turtle_helmet",count:1,components:{"minecraft:custom_data":{tremor_resonant:1b}}}}
+cmd summon item_frame -3 252 3 {Facing:2b,Fixed:1b,Item:{id:"minecraft:turtle_helmet",count:1,components:{"minecraft:custom_data":{tremor_resonant:1b,tremor_echo:1b}}}}
+cmd summon item -2.0 251.1 1.6 {PickupDelay:32767,Age:-32768,Item:{id:"minecraft:turtle_helmet",count:1,components:{"minecraft:custom_data":{tremor_resonant:1b}}}}
+cmd summon item_frame -4 253 3 {Facing:2b,Fixed:1b,Item:{id:"tremor:resonant_helmet",count:1,components:{}}}
+cmd summon item_frame -4 252 3 {Facing:2b,Fixed:1b,Item:{id:"tremor:resonant_helmet",count:1,components:{"minecraft:custom_data":{tremor_echo:1b}}}}
+cmd summon item -2.8 251.1 1.6 {PickupDelay:32767,Age:-32768,Item:{id:"tremor:resonant_helmet",count:1,components:{"minecraft:custom_data":{tremor_echo:1b}}}}
+hud off
+view first
+look 0 3
+waitchunks
+wait 20
+screenshot frames
+look 0 38
+wait 10
+screenshot ground
+hud on
+look 180 10
+cmd item replace entity @s hotbar.1 with minecraft:iron_helmet[custom_data={tremor_resonant:1b}]
+cmd item replace entity @s hotbar.2 with minecraft:diamond_helmet[custom_data={tremor_resonant:1b},trim={material:"minecraft:gold",pattern:"minecraft:silence"},enchantments={levels:{"minecraft:protection":4}}]
+cmd item replace entity @s hotbar.3 with minecraft:leather_helmet[custom_data={tremor_resonant:1b,tremor_echo:1b},dyed_color={rgb:3949738}]
+cmd item replace entity @s hotbar.4 with minecraft:netherite_helmet[custom_data={tremor_resonant:1b,tremor_echo:1b},trim={material:"minecraft:gold",pattern:"minecraft:silence"}]
+cmd item replace entity @s weapon.mainhand from entity @s hotbar.1
+wait 20
+screenshot hand-iron
+cmd item replace entity @s weapon.mainhand from entity @s hotbar.2
+wait 20
+screenshot hand-diamond
+cmd item replace entity @s weapon.mainhand from entity @s hotbar.3
+wait 20
+screenshot hand-leather
+cmd item replace entity @s weapon.mainhand from entity @s hotbar.4
+wait 20
+screenshot hand-netherite
+view front 2
+look 180 0
+wait 10
+screenshot held-front
+quit

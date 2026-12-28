@@ -1,9 +1,9 @@
 {
-  "type": "minecraft:crafting_shapeless",
+  "type": "tremor:shapeless_resonant",
   "category": "equipment",
   "ingredients": [
     {
-      "item": "minecraft:iron_helmet"
+      "tag": "minecraft:head_armor"
     },
     {
       "item": "tremor:tremor_shard"
@@ -19,7 +19,12 @@
     }
   ],
   "result": {
-    "id": "tremor:resonant_helmet",
-    "count": 1
+    "id": "minecraft:iron_helmet",
+    "count": 1,
+    "components": {
+      "minecraft:custom_data": {
+        "tremor_resonant": true
+      }
+    }
   }
 }

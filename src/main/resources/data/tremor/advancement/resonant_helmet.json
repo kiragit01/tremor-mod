@@ -24,6 +24,26 @@
           }
         ]
       }
+    },
+    "made_helmet": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "predicates": {
+              "minecraft:custom_data": {
+                "tremor_resonant": true
+              }
+            }
+          }
+        ]
+      }
     }
-  }
+  },
+  "requirements": [
+    [
+      "has_helmet",
+      "made_helmet"
+    ]
+  ]
 }

@@ -22,6 +22,7 @@ The ninth creature now truly tears a node apart, a nest's heart has to be torn o
 
 - Lay eight nests' hearts around any helmet on a crafting table and their flesh grows into it. Its enchantments, its trim, its name and its wear stay.
 - Press X, and for 7 seconds you hear the world as the creature does, wherever you are. Press it again and the helmet clicks: you see far around, but the creature hears the click too. You can change the key in the controls.
+- Any helmet can be made resonant now, not just an iron one: lay it on a crafting table with two shards and two amethyst shards. Its enchantments, its trim, its name and its wear stay, and nests' hearts can go into it as well. The resonant helmets you already have work as before.
 
 ## The maw
 

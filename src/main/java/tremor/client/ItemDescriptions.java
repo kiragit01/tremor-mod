@@ -27,6 +27,10 @@ public final class ItemDescriptions {
     }
 
     private static void onTooltip(ItemTooltipEvent event) {
+        if (tremor.item.ResonantHelmetItem.is(event.getItemStack())) {
+            event.getToolTip().add(Math.min(1, event.getToolTip().size()), Component.translatable("item.tremor.resonant_helmet.sight")
+                    .withStyle(ChatFormatting.GRAY));
+        }
         if (tremor.item.EchoHelmet.is(event.getItemStack())) {
             event.getToolTip().add(Math.min(1, event.getToolTip().size()), Component.translatable("item.tremor.echo_helmet.wakes",
                     Component.keybind("key.tremor.click")).withStyle(ChatFormatting.GRAY));
