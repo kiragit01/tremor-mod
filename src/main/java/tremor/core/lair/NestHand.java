@@ -15,8 +15,8 @@ package tremor.core.lair;
 public final class NestHand {
     /** What a hand at a nest does: none there, pulling, let go and leaving, out with the heart, caught, out of the bud's hold. */
     public static final int NONE = 0, PULLS = 1, LEAVES = 2, TORN = 3, CAUGHT = 4, FREED = 5;
-    /** Told with what it does ({@code TremorNestHeartPayload}): it is the off arm. */
-    public static final int OFF = 16;
+    /** Told with what it does ({@code TremorNestHeartPayload}): it is the off arm; the heart it has torn out is its owner's to keep. */
+    public static final int OFF = 16, KEPT = 32;
     /** An arm reaches the heart from this near the nest's middle (blocks across: at the rim, a step off at the most). */
     public static final double RIM = 1.2;
     /** The arm is down on the heart after this long (ticks), and has torn it out once held this long in all (1.1 s). */
@@ -36,6 +36,12 @@ public final class NestHand {
     /** Torn out it beats in the hand at these ticks, slower and slower, then crumbles from {@link #CRUMBLES} on. */
     public static final int[] BEATS = {3, 12, 23, 37};
     public static final int CRUMBLES = 48;
+    /**
+     * Theirs to keep, it neither dries nor crumbles (the owner, 2026-12-28: «странно что рассыпалось а сердце дали»): its last
+     * beat over, the hand takes it away whole from {@link #TAKEN} on ({@link #taken}). By {@link #GONE} either is over: the
+     * world is heard as the creature hears it, and the heart kept is in the inventory.
+     */
+    public static final int TAKEN = 43, GONE = CRUMBLES + 4;
     /** Caught, it is squeezed for half a heart first after this long, then this often (ticks). */
     public static final int SQUEEZE_FIRST = 10, SQUEEZE_EVERY = 20;
     /** Not out of the petals after this long (ticks: 3 s), its strand comes for their legs; never held longer than this in all. */
@@ -86,6 +92,12 @@ public final class NestHand {
             most = Math.max(most, t <= 0 ? 0 : t < 1 ? t : Math.exp(-(t - 1) / 1.6));
         }
         return most;
+    }
+
+    /** How far the hand has taken the heart it keeps away, {@code t} ticks after it tore it out (0 .. 1, out of sight). */
+    public static double taken(double t) {
+        double k = Math.max(0, Math.min(1, (t - TAKEN) / (GONE - TAKEN)));
+        return k * k * (3 - 2 * k);
     }
 
     /** Whether a hand caught for {@code t} ticks is squeezed on this one. */

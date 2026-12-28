@@ -19,7 +19,7 @@ import tremor.Tremor;
  * ({@code tremor.core.lair.NestBreath#breath}): where it stood ({@code breath}) when the nest was last angered
  * ({@code angerAt}) and how angry it was then ({@code anger}); how it died ({@code death},
  * {@code tremor.core.lair.NestHeart#STRUCK}...); the hand at its heart ({@code tremor.core.lair.NestHand}): whose
- * ({@code hand}, an entity id; -1: nobody near), what it does ({@code handDoes}, with {@code NestHand.OFF} the off arm) since when ({@code handSince}), how far
+ * ({@code hand}, an entity id; -1: nobody near), what it does ({@code handDoes}, with {@code NestHand.OFF} the off arm, with {@code NestHand.KEPT} the heart torn out theirs to keep) since when ({@code handSince}), how far
  * the petals holding it are struck through ({@code pried}) and when last ({@code priedAt}, Long.MIN_VALUE: not).
  */
 public record TremorNestHeartPayload(int id, int cave, float life, float most, float heals, long at, long struck, long opened,

@@ -1,72 +1,231 @@
-# What a nest's heart torn out by hand leaves (the owner, 2026-12-28: «сердца гнезд ... собрал их»): its first one a heart in
-# the hand as the shell crumbles off; the nest grown back and torn once more, nothing (nesthand-scene.txt first).
-# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=heart-left.txt -Ptremor_autotest_timeout=300
+# What a nest's heart torn out by hand leaves (the owner, 2026-12-28: «сердца гнезд ... собрал их»; «анимации расыпания сердца
+# в руке надо убрать (?) то странно что рассыпалось а сердце дали»): its first is taken away whole by the hand and is in the
+# inventory as it goes (k*); of the nest grown back it dries and crumbles, and nothing is left (c*). Every tick, with sword and
+# shield: from the player's own eyes, then from the side (ks*, cs*); then with bare hands (kb*, cb*) and with no room for it: it
+# falls at their feet (kf*). nesthand-scene.txt first.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=heart-left.txt -Ptremor_autotest_timeout=600
 cmd tremor status on
 waitchunks
 cmd gamerule sendCommandFeedback false
 view first
-cmd clear @s
-cmd gamemode spectator
 cmd effect clear @s
-cmd effect give @s minecraft:resistance infinite 255 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+log --- the first heart, from their own eyes
+cmd gamemode spectator
 cmd tremor worldlair reset
-wait 40
+wait 20
+cmd tremor worldlair nest 1 back 0
+wait 60
 cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
 waitchunks
+cmd kill @e[type=item]
+cmd clear @s
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+cmd item replace entity @s weapon.offhand with minecraft:shield
 cmd tremor worldlair nest 1 anger 0
-# Only after its anger, which has a deafness of its own, a short one.
-cmd tremor worldlair nest 1 deaf 600
-cmd tremor worldlair nest 2 deaf 600
-cmd tremor worldlair nest 3 deaf 600
-cmd tremor worldlair nest 4 deaf 600
 cmd gamemode survival
 wait 100
 hold forward+sneak 10
 wait 10
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
 probe nestgrab-aim-heart
-waitfor 400 worldlair: NEST 1 BREATHES OUT
-probe nestgrab-aim-heart
-wait 106
-every 2 h
-hold use 30
-wait 22
-wait 33
-wait 12
-screenshot first-left
+wait 100
+every 1 k_
+wait 6
+hold attack 30
+wait 74
+every 0 -
+cmd tremor status on
+wait 160
 cmd gamerule sendCommandFeedback true
 log HEARTS AFTER THE FIRST: ONE
 cmd clear @s tremor:nest_heart 0
 wait 5
 cmd gamerule sendCommandFeedback false
-wait 210
-release
-every 0 -
+log --- the nest grown back
 cmd gamemode spectator
 cmd tremor worldlair nest 1 back 0
 wait 60
 cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+waitchunks
+cmd kill @e[type=item]
 cmd tremor worldlair nest 1 anger 0
-cmd tremor worldlair nest 1 deaf 600
 cmd gamemode survival
 wait 100
 hold forward+sneak 10
 wait 10
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
 probe nestgrab-aim-heart
-waitfor 400 worldlair: NEST 1 BREATHES OUT
-probe nestgrab-aim-heart
-wait 106
-hold use 30
-wait 22
-wait 33
-wait 12
-screenshot second-left
+wait 100
+every 1 c_
+wait 6
+hold attack 30
+wait 74
+every 0 -
+cmd tremor status on
+wait 160
 cmd gamerule sendCommandFeedback true
 log HEARTS AFTER THE SECOND: STILL ONE
 cmd clear @s tremor:nest_heart 0
 wait 5
 cmd gamerule sendCommandFeedback false
-wait 210
-release
+log --- the same from the side
+cmd gamemode spectator
+cmd tremor worldlair reset
+wait 20
 cmd tremor worldlair nest 1 back 0
 wait 60
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+waitchunks
+cmd kill @e[type=item]
+cmd clear @s
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+cmd item replace entity @s weapon.offhand with minecraft:shield
+cmd tremor worldlair nest 1 anger 0
+cmd gamemode survival
+wait 100
+hold forward+sneak 10
+wait 10
+hud off
+probe nestgrab-cam-at-559.5,74.2,566.8,558.95,73.75,564.5
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 100
+every 1 ks_
+wait 6
+hold attack 30
+wait 74
+every 0 -
+cmd tremor status on
+wait 160
+cmd gamemode spectator
+cmd tremor worldlair nest 1 back 0
+wait 60
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+waitchunks
+cmd kill @e[type=item]
+cmd tremor worldlair nest 1 anger 0
+cmd gamemode survival
+wait 100
+hold forward+sneak 10
+wait 10
+probe nestgrab-cam-at-559.5,74.2,566.8,558.95,73.75,564.5
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 100
+every 1 cs_
+wait 6
+hold attack 30
+wait 74
+every 0 -
+cmd tremor status on
+wait 160
+probe nestgrab-cam-off
+hud on
+log --- bare hands
+cmd gamemode spectator
+cmd tremor worldlair reset
+wait 20
+cmd tremor worldlair nest 1 back 0
+wait 60
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+waitchunks
+cmd kill @e[type=item]
+cmd clear @s
+cmd tremor worldlair nest 1 anger 0
+cmd gamemode survival
+wait 100
+hold forward+sneak 10
+wait 10
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 100
+every 1 kb_
+wait 6
+hold attack 30
+wait 74
+every 0 -
+cmd tremor status on
+wait 160
+cmd gamerule sendCommandFeedback true
+log HEARTS WITH BARE HANDS: ONE
+cmd clear @s tremor:nest_heart 0
+wait 5
+cmd gamerule sendCommandFeedback false
+log --- the nest grown back, bare hands
+cmd gamemode spectator
+cmd tremor worldlair nest 1 back 0
+wait 60
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+waitchunks
+cmd kill @e[type=item]
+cmd clear @s
+cmd tremor worldlair nest 1 anger 0
+cmd gamemode survival
+wait 100
+hold forward+sneak 10
+wait 10
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 100
+every 1 cb_
+wait 6
+hold attack 30
+wait 74
+every 0 -
+cmd tremor status on
+wait 160
+log --- no room for it
+cmd gamemode spectator
+cmd tremor worldlair reset
+wait 20
+cmd tremor worldlair nest 1 back 0
+wait 60
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+waitchunks
+cmd kill @e[type=item]
+cmd clear @s
+cmd give @s minecraft:stone_sword 36
+cmd tremor worldlair nest 1 anger 0
+cmd gamemode survival
+wait 100
+hold forward+sneak 10
+wait 10
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 100
+every 1 kf_
+wait 6
+hold attack 30
+wait 74
+every 0 -
+cmd tremor status on
+wait 160
+cmd gamerule sendCommandFeedback true
+log HEARTS WITH NO ROOM: NONE
+cmd clear @s tremor:nest_heart 0
+wait 5
+cmd gamerule sendCommandFeedback false
+cmd execute if entity @e[type=item,nbt={Item:{id:"tremor:nest_heart"}},distance=..4] run say ok-it-lies-at-their-feet
+wait 5
+cmd clear @s
+cmd kill @e[type=item]
+cmd tremor worldlair reset
+wait 20
+cmd tremor worldlair nest 1 back 0
+wait 20
 quit

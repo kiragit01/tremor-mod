@@ -48,7 +48,7 @@ public final class Echolocation {
     private static final class Span {
         final long from, until;
         final float first;
-        /** What its player has in the hand as it begins: what is left of the heart that gives it. */
+        /** What its player is given as it begins: the heart that gives it, if it is theirs to keep. */
         final ItemStack left;
         boolean told;
 
@@ -84,7 +84,7 @@ public final class Echolocation {
         ItemStack helmet = player.getItemBySlot(EquipmentSlot.HEAD);
         Span old = SPANS.get(player.getUUID());
         if (old != null && !old.told) {
-            return; // a heart is crumbling in the hand
+            return; // a heart just torn out is in the hand
         }
         if (!player.isAlive() || player.isSpectator() || !EchoHelmet.is(helmet) || player.getCooldowns().isOnCooldown(helmet.getItem())
                 || TremorSwitch.off(player.serverLevel())) {
