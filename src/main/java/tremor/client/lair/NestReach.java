@@ -57,10 +57,11 @@ import tremor.sound.TremorSounds;
  * draws in the view (with something in the main hand the other one, up from under the view, and the main hand goes on
  * holding it), goes from where it rests over the rim and down on the heart; the heart gives by jerks, drawn out on
  * strands of its flesh between it and the petals that part one by one; torn out it comes up before the eyes, beats there a
- * few times more, dries and crumbles. Let go before, the arm comes back and the heart sinks. Their own hand answers the key
- * at once, the server ({@code tremor.lair.NestHands}) only confirms it: the times told are the same rules'. Everything drawn
- * comes of a few numbers eased each frame ({@link Hand}), so that whatever is told, nothing jumps. The camera only leans in
- * a little over the rim, along its own way to the heart; no look is turned. Render thread.
+ * few times more, dries and crumbles, or, theirs to keep, is taken away whole. Let go before, the arm comes back and the
+ * heart sinks. Their own hand answers the key at once, the server ({@code tremor.lair.NestHands}) only confirms it: the
+ * times told are the same rules'. Everything drawn comes of a few numbers eased each frame ({@link Hand}), so that whatever
+ * is told, nothing jumps. The camera only leans in a little over the rim, along its own way to the heart; no look is turned.
+ * Render thread.
  */
 final class NestReach {
     /** Its heart comes this far out of its bed before it tears (blocks); a hair between it and the hand's end. */
@@ -85,8 +86,8 @@ final class NestReach {
     static final class Hand {
         /** Whose it is (an entity id), what it does since when (client time) as drawn; the same as last told. */
         int who = -1, does = NestHand.NONE, toldWho = -1, told = NestHand.NONE;
-        /** It is their off arm: the main hand holds something. */
-        boolean off;
+        /** It is their off arm: the main hand holds something; the heart it tore out is theirs to keep. */
+        boolean off, kept;
         double since;
         long toldSince = Long.MIN_VALUE;
         /** When the pull at the heart began and how long it went on (ticks): which of its strands have parted, and when. */
@@ -112,7 +113,7 @@ final class NestReach {
         final Quaternionf turn = new Quaternionf(), lies = new Quaternionf(), held = new Quaternionf();
         /** How its player's body stands bent over the nest, seen from outside ({@link NestBent}); null: seen from their own eyes. */
         NestBent.Stance stance;
-        /** Where the heart began to crumble, from the nest's middle (null: not yet), and its turn there. */
+        /** Where the heart began to crumble or, kept, was gone, from the nest's middle (null: not yet), and its turn there. */
         Vector3f fell;
         final Quaternionf fellTurn = new Quaternionf();
 
@@ -131,6 +132,7 @@ final class NestReach {
             does = what;
             since = at;
             fell = null;
+            kept = false;
         }
     }
 
@@ -147,7 +149,8 @@ final class NestReach {
     /**
      * What the hand holds whose arm is in the cup is out of the view (0..1, eased): what the off hand held as its arm went,
      * or something taken in the main hand while its arm was in: that arm goes out of the view, the thing comes in with it.
-     * With Punchy it is that arm, whatever it holds ({@link #sunk}).
+     * With Punchy it is that arm, whatever it holds ({@link #sunk}); so is a bare one once it has torn the heart out, as the
+     * dark closes in on the hands ({@link tremor.client.echo.EchoView}).
      */
     private static double dip;
     /** Whether Punchy is there and has been told of {@link #sunk}. */
@@ -262,7 +265,7 @@ final class NestReach {
             h.priedTold = p.priedAt();
             h.priedAt = p.priedAt() == Long.MIN_VALUE ? Double.NEGATIVE_INFINITY : now;
         }
-        int does = p.handDoes() & ~NestHand.OFF;
+        int does = p.handDoes() & ~(NestHand.OFF | NestHand.KEPT);
         if (p.hand() == h.toldWho && does == h.told && p.handSince() == h.toldSince) {
             return; // told for another reason
         }
@@ -276,8 +279,9 @@ final class NestReach {
             }
         }
         h.who = p.hand();
-        h.off = p.handDoes() != does;
+        h.off = (p.handDoes() & NestHand.OFF) != 0;
         h.does(h.told, now - p.handSince() > 10 ? p.handSince() : now);
+        h.kept = (p.handDoes() & NestHand.KEPT) != 0;
     }
 
     /** Leaving a world: no hand is anywhere. */
@@ -346,7 +350,8 @@ final class NestReach {
         if (h.at == now && camera.getPosition().equals(leant)) {
             return; // asked twice in a frame
         }
-        dip = toward(dip, h.arm > 0 && (PUNCHY || !mc.player.getItemInHand(its(h)).isEmpty()) ? 1 : 0, Mth.clamp(now - h.at, 0, 5) / 4);
+        dip = toward(dip, h.arm > 0 && (PUNCHY || h.does == NestHand.TORN || !mc.player.getItemInHand(its(h)).isEmpty()) ? 1 : 0,
+                Mth.clamp(now - h.at, 0, 5) / 4);
         ease(mine, m, now);
         Vec3 way = m.add(0, tremor.core.lair.TulipShape.HEART_UP, 0).subtract(camera.getPosition());
         double in = Math.max(0, way.length() - LEANS) * NestHold.smooth(h.lean);
@@ -375,13 +380,13 @@ final class NestReach {
         double dt = Double.isNaN(h.at) ? 1e3 : Mth.clamp(now - h.at, 0, 5), t = now - h.since, was = t - dt;
         h.at = now;
         boolean pulls = h.does == NestHand.PULLS, caught = h.does == NestHand.CAUGHT, torn = h.does == NestHand.TORN;
-        boolean has = pulls || torn && t < NestHand.CRUMBLES;
+        boolean has = pulls || torn && t < (h.kept ? NestHand.GONE : NestHand.CRUMBLES);
         if (pulls) { // not torn before the server says so
             h.pulled = Math.min(now - h.pullAt, NestHand.TEARS - 0.5);
         } else if (torn) {
             h.pulled = NestHand.TEARS + t;
         }
-        h.arm = toward(h.arm, has || caught || torn && t < NestHand.CRUMBLES + 4 ? 1 : 0, dt / (has || caught ? NestHand.REACH : BACK));
+        h.arm = toward(h.arm, has || caught || torn && t < NestHand.GONE ? 1 : 0, dt / (has || caught ? NestHand.REACH : BACK));
         h.grip = toward(h.grip, has && (torn || h.arm > 0.8) || caught ? 1 : 0, dt / (has ? 2.5 : 4));
         h.up = torn ? toward(h.up, 1, dt / UP) : h.arm <= 0 ? 0 : h.up;
         h.fist = toward(h.fist, caught ? 1 : 0, dt / (caught ? 2.5 : 8));
@@ -401,7 +406,7 @@ final class NestReach {
                     sound(m, h, TremorSounds.LAIR_HEART_BEAT.get(), 0.6F, 1.6F - 0.008F * b);
                 }
             }
-            if (was < NestHand.CRUMBLES && t >= NestHand.CRUMBLES) {
+            if (!h.kept && was < NestHand.CRUMBLES && t >= NestHand.CRUMBLES) {
                 sound(m, h, TremorSounds.CRAWLER_CRACKLE.get(), 0.5F, 0.7F);
             }
         }
@@ -421,7 +426,8 @@ final class NestReach {
     /**
      * Places the arm of {@code p} and the heart, the eyes at {@code eye} (from the nest's middle) looking as {@code view}
      * turns: from the arm at rest, as the game holds it in the view, over the rim and down along its own way from the
-     * shoulder, the hand's end on the heart's face; the heart drawn up that way, then up before the eyes.
+     * shoulder, the hand's end on the heart's face; the heart drawn up that way, then up before the eyes; kept, down out of
+     * the view.
      */
     private static void place(LairNests.Nest first, Vector3f eye, Quaternionf view, AbstractClientPlayer p, float pt) {
         Hand h = first.hand;
@@ -439,7 +445,7 @@ final class NestReach {
         Lump l = first.tulip.core.get(0);
         Vector3f bed = new Vector3f((float) l.x(), (float) l.y(), (float) l.z()), up = shoulder.sub(bed, new Vector3f()).normalize();
         Vector3f heart = new Vector3f(bed).fma(DRAWS * (float) h.had, up)
-                .lerp(view.transform(new Vector3f(f * 0.10F, -0.10F, -0.80F)).add(eye), u);
+                .lerp(view.transform(new Vector3f(f * 0.10F, -0.10F - 1.4F * (float) taken(h), -0.80F)).add(eye), u);
         Vector3f along = heart.sub(shoulder, new Vector3f()).normalize();
         float half = (float) h.half + HAIR;
         Vector3f to = new Vector3f(heart).fma(-half, along), over = new Vector3f(to).fma(-OVER, along);
@@ -453,7 +459,7 @@ final class NestReach {
 
     /**
      * The heart, the lump {@code l} in its {@code bed}, once the hand is placed, going {@code dir} at {@code half} a heart's
-     * size from its middle: drawn out of its bed along {@code up}, held in the hand, or falling out of it.
+     * size from its middle: drawn out of its bed along {@code up}, held in the hand, or falling out of it (kept, gone with it).
      */
     static void settle(Hand h, Lump l, Vector3f bed, Vector3f up, Vector3f dir, float half) {
         // The heart: in its bed or up out of it by itself; in the hand, the face it turned to it flat on the hand's end.
@@ -471,7 +477,7 @@ final class NestReach {
         float g = (float) NestHold.smooth(h.grip);
         h.lies.set(lies).slerp(new Quaternionf(h.turn).mul(h.held), g);
         h.heart.set(bed).fma(DRAWS * (float) h.out, up).lerp(new Vector3f(h.end).fma(half, dir), g);
-        if (h.does == NestHand.TORN && h.fell == null && h.at - h.since >= NestHand.CRUMBLES) {
+        if (h.does == NestHand.TORN && h.fell == null && h.at - h.since >= (h.kept ? NestHand.GONE : NestHand.CRUMBLES)) {
             h.fell = new Vector3f(h.heart);
             h.fellTurn.set(h.lies);
         }
@@ -757,9 +763,19 @@ final class NestReach {
         heart(out, pose, level, nest, m, cam, now);
     }
 
+    /** How far the heart is taken away by the hand it is kept in (0 .. 1). */
+    static double taken(Hand h) {
+        return h.kept && h.does == NestHand.TORN ? NestHand.taken(h.at - h.since) : 0;
+    }
+
+    /** What of a heart kept is still seen: whole till it is out of its owner's view, then lost in the hand at its side. */
+    private static double seen(Hand h) {
+        return h.fell != null ? 0 : 1 - NestHold.smooth((taken(h) - 0.7) / 0.3);
+    }
+
     /** How dry the heart torn out is, {@code t} ticks after (0 fresh .. 1 dead). */
     private static double dry(Hand h, double t) {
-        return h.does != NestHand.TORN ? 0 : NestHold.smooth((t - NestHand.BEATS[1]) / (NestHand.CRUMBLES - NestHand.BEATS[1]));
+        return h.does != NestHand.TORN || h.kept ? 0 : NestHold.smooth((t - NestHand.BEATS[1]) / (NestHand.CRUMBLES - NestHand.BEATS[1]));
     }
 
     private static float tint(double dry, int c) {
@@ -770,14 +786,14 @@ final class NestReach {
     private static int heart(VertexConsumer out, PoseStack pose, ClientLevel level, LairNests.Nest nest, Vec3 m, Vec3 cam, double now) {
         Hand h = nest.hand;
         double t = now - h.since, dry = dry(h, t), beat = 0;
-        if (t > NestHand.CRUMBLES + CRUMBS) {
+        if (h.kept ? seen(h) <= 0 : t > NestHand.CRUMBLES + CRUMBS) {
             return 0;
         }
         for (int i = 0; i < NestHand.BEATS.length; i++) {
             double b = (t - NestHand.BEATS[i]) / 6;
             beat += b <= 0 || b >= 1 ? 0 : (1 - 0.15 * i) * Math.sin(Math.PI * b);
         }
-        double size = nest.tulip.core.get(0).size() * (1 + 0.12 * beat) * (1 - 0.12 * dry);
+        double size = nest.tulip.core.get(0).size() * (1 + 0.12 * beat) * (1 - 0.12 * dry) * (h.kept ? seen(h) : 1);
         h.half = size / 2;
         BlockState state = TremorBlocks.LAIR_VEIN.get().defaultBlockState().setValue(LairVeinBlock.PULSE, 1);
         var model = Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
@@ -833,7 +849,7 @@ final class NestReach {
     private static int strands(VertexConsumer out, PoseStack pose, ClientLevel level, LairNests.Nest nest, Vec3 m, Vec3 cam, double now) {
         Hand h = nest.hand;
         double t = now - h.since, taut = NestHold.smooth(h.out / 0.3), dry = dry(h, t);
-        double left = h.does != NestHand.TORN ? 1 : 1 - NestHold.smooth((t - NestHand.CRUMBLES) / 8);
+        double left = h.does != NestHand.TORN ? 1 : h.kept ? seen(h) : 1 - NestHold.smooth((t - NestHand.CRUMBLES) / 8);
         if (left <= 0) {
             return 0;
         }

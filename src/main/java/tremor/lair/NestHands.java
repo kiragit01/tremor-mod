@@ -44,6 +44,8 @@ final class NestHands {
         int does = NestHand.NONE;
         /** It is their off arm: the main hand held something as it went in, and holds it on. */
         boolean off;
+        /** Torn out, the heart is theirs to keep: a nest's first ({@link NestHand#KEPT}). */
+        boolean kept;
         long since, heard;
         /** Caught: how far the petals are struck through and when last; which strand of the nest comes for their legs. */
         int pried, strand = -1;
@@ -80,6 +82,7 @@ final class NestHands {
         h.pried = 0;
         h.priedAt = Long.MIN_VALUE;
         h.strand = -1;
+        h.kept = false;
         does(first, NestHand.PULLS, now);
         h.heard = now;
         MainNests.tellHeart(level, lair, first, first.heartTold, now);
@@ -144,11 +147,12 @@ final class NestHands {
         Tremor.LOGGER.info("Lair #{}: {} tears the heart of cave {}'s main nest out after {} ticks", lair.id,
                 player.getGameProfile().getName(), first.cave + 1, NestHand.TEARS);
         WorldLairs.status(level, "worldlair: NEST HEART TORN OUT");
-        // Only a nest's first heart leaves anything: one lair is not to give all the helmet asks for (the owner, 2026-12-28).
-        ItemStack left = lair.firstHeart(first.cave) ? new ItemStack(tremor.item.TremorItems.NEST_HEART.get()) : ItemStack.EMPTY;
+        // Only a nest's first heart is theirs: one lair is not to give all the helmet asks for (the owner, 2026-12-28).
+        first.hand.kept = lair.firstHeart(first.cave);
+        ItemStack left = first.hand.kept ? new ItemStack(tremor.item.TremorItems.NEST_HEART.get()) : ItemStack.EMPTY;
         MainNests.die(level, lair, live, first.cave, now, player.getGameProfile().getName(), NestHeart.THRUST);
-        // As it crumbles in the hand, they hear the world as the creature does.
-        tremor.hearing.Echolocation.begin(player, NestHand.CRUMBLES + 4, tremor.hearing.Echolocation.HEART, left);
+        // As it crumbles in the hand or is taken away, they hear the world as the creature does.
+        tremor.hearing.Echolocation.begin(player, NestHand.GONE, tremor.hearing.Echolocation.HEART, left);
     }
 
     /** The petals clench round the arm first: held by their own client's feet, the nest deaf to the rest while it holds them. */

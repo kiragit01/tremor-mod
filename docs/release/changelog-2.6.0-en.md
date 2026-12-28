@@ -15,7 +15,7 @@ The ninth creature now truly tears a node apart, a nest's heart has to be torn o
 - A main nest no longer dies from one blow. Wait for it to breathe out, aim at the heart deep in the bud and hold the attack or the use key: your hand goes in, takes hold of the heart and tears it out. If you hold something, the other hand goes.
 - Too late for the in-breath, and the petals close on your arm. Strike them till they let go, or in three seconds the nest takes you by the legs. Another player can free you too.
 - Tear a heart out, and for 10 seconds you hear the world as the creature does. It is dark, and you see only what a sound has reached: your own pulse, steps, blows. Whoever makes a noise shows red through walls, and the lair's heart beats far off and shows you which way to go.
-- A nest's first heart stays with you: its shell crumbles off, and the heart is left in your hand. A nest that has grown back leaves nothing, so one lair gives four at most.
+- A nest's first heart stays with you: your hand takes it away whole. The heart of a nest that has grown back crumbles in your hand, so one lair gives four at most.
 - A nest can now be struck in third person (F5) as well.
 
 ## An echo in your helmet

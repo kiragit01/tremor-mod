@@ -44,6 +44,13 @@ class NestHandTest {
     }
 
     @Test
+    void aHeartKeptIsTakenAwayAfterItsLastBeatAndGoneAsTheEchoBegins() {
+        assertEquals(0, NestHand.taken(NestHand.BEATS[NestHand.BEATS.length - 1] + 6));
+        assertEquals(1, NestHand.taken(NestHand.GONE));
+        assertTrue((NestHand.OFF | NestHand.KEPT | NestHand.FREED) <= Byte.MAX_VALUE, "told in one byte");
+    }
+
+    @Test
     void aNestAngeredWhileTheHandIsInCatchesIt() {
         assertEquals(NestHand.CAUGHT, NestHand.next(4, 0.7, true, true));
         assertEquals(NestHand.PULLS, NestHand.next(4, 0.7, false, true));

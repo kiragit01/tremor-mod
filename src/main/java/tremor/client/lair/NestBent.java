@@ -34,6 +34,8 @@ final class NestBent {
     private static final float PIXEL = 0.9375F / 16, FEET = 1.501F * 16;
     /** The hand holding the heart up before its body: toward its side, down from the neck, before the chest (pixels). */
     private static final Vector3f BEFORE = new Vector3f(2.5F, 3, -9.5F);
+    /** The same as it takes a heart it keeps away: down at its side (pixels). */
+    private static final Vector3f ASIDE = new Vector3f(7, 12, -2);
     /** Its head turns this far from its body's front at most, and back from its trunk (degrees). */
     private static final float NECK = 75;
 
@@ -77,8 +79,8 @@ final class NestBent {
         TulipShape.Lump l = first.tulip.core.get(0);
         Vector3f bed = new Vector3f((float) l.x(), (float) l.y(), (float) l.z()), in = inside(bed, feet, body, px);
         float half = (float) h.half + NestReach.HAIR;
-        Vector3f end = new Vector3f(in), up = new Vector3f(), hold = new Vector3f(-f * BEFORE.x,
-                BEFORE.y + stays * (CROUCH[0][1] + LOWER), BEFORE.z);
+        Vector3f end = new Vector3f(in), up = new Vector3f(), hold = new Vector3f(BEFORE).lerp(ASIDE, (float) NestReach.taken(h))
+                .mul(-f, 1, 1).add(0, stays * (CROUCH[0][1] + LOWER), 0);
         NestLean.Bow bow = null;
         for (int i = 0; i < 4; i++) { // the heart comes up toward the shoulder, the shoulder goes down as far as the heart asks
             bow = NestLean.bow(end.x, end.y, end.z, (int) f, 1 - u);
