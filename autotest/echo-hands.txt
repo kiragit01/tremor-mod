@@ -1,5 +1,6 @@
 # The hands in the echo's sight (the owner, 2026-12-28: «баговано работает пропадение своих рук с панчи мувис и обычным
-# панчи»): they go down as the dark closes in and come up with the light; to be run with Punchy in run-autotest/mods too.
+# панчи»): they go down as the dark closes in and come up with the light; to be run with Punchy and Punchy Moves in run-autotest/mods too, and their
+# config folders of his profile: without tutorial_seen_v1 Punchy Moves lays its guide over the whole screen.
 cmd tremor status on
 cmd gamerule doDaylightCycle false
 cmd time set 6000
@@ -24,4 +25,19 @@ every 2 q
 wait 34
 every 0 -
 screenshot after
+# the bare hands: Punchy holds up both fists
+cmd item replace entity @s weapon.mainhand with air
+wait 40
+screenshot before-bare
+press click
+wait 2
+release
+every 2 r
+wait 26
+every 0 -
+wait 104
+every 2 s
+wait 34
+every 0 -
+screenshot after-bare
 quit
