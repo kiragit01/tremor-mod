@@ -216,6 +216,12 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
 sourceSets.main.resources.srcDir generateModMetadata
 neoForge.ideSyncTask generateModMetadata
 
+// The test harness has nothing for players, and its weak machine starts PowerShell: a virus to a scanner (2.5.0 hung under
+// CurseForge's manual review; the owner, 2026-12-28).
+tasks.named('jar') {
+    exclude 'tremor/client/dev/**'
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }

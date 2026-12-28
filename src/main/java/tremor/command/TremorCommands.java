@@ -110,7 +110,8 @@ public final class TremorCommands {
     }
 
     private static int hear(CommandContext<CommandSourceStack> ctx, int seconds) throws CommandSyntaxException {
-        tremor.hearing.Echolocation.begin(ctx.getSource().getPlayerOrException(), 0, 20 * seconds);
+        tremor.hearing.Echolocation.begin(ctx.getSource().getPlayerOrException(), 0, 20 * seconds,
+                net.minecraft.world.item.ItemStack.EMPTY);
         return 1;
     }
 

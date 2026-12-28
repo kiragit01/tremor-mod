@@ -3,6 +3,7 @@ package tremor.client.echo;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -12,6 +13,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexSorting;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -29,9 +31,11 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import org.lwjgl.opengl.GL11;
@@ -39,7 +43,9 @@ import org.lwjgl.opengl.GL30;
 import tremor.Tremor;
 import tremor.client.lair.LairClient;
 import tremor.client.lair.LairKnots;
+import tremor.item.ResonantHelmetItem;
 import tremor.lair.SleeperEntity;
+import tremor.network.TremorClickPayload;
 import tremor.network.TremorEchoPayload;
 import tremor.sound.TremorSounds;
 
@@ -76,6 +82,8 @@ public final class EchoView {
     /** When each made its last noise, by the entity. */
     private static final Map<Integer, Double> seen = new HashMap<>();
     private static double began, ends;
+    /** How far its first beat is seen (blocks). */
+    private static float first;
     /** Where they hear so; null: nobody does. */
     private static ClientLevel level;
     /** Who hears so: whoever wakes after a death, or comes out in another dimension, is not they. */
@@ -93,6 +101,13 @@ public final class EchoView {
                 DefaultVertexFormat.POSITION), made -> shader = made);
     }
 
+    /** The resonant helmet's: X, which neither the game nor the voice chat has in play. */
+    public static final KeyMapping CLICK = new KeyMapping("key.tremor.click", InputConstants.KEY_X, "key.categories.tremor");
+
+    public static void onRegisterKeys(RegisterKeyMappingsEvent event) {
+        event.register(CLICK);
+    }
+
     private static double now(float partialTick) {
         return level == null ? 0 : (level.getGameTime() + partialTick) / 20.0;
     }
@@ -100,12 +115,20 @@ public final class EchoView {
     public static void accept(TremorEchoPayload p) {
         Minecraft mc = Minecraft.getInstance();
         if (p.ticks() > 0) {
+            if (mc.player != hearer) {
+                stop(hearer);
+            }
+            // Again while the light is still coming back: it goes out from where it is.
+            double open = level == null ? FROM : Math.min(FROM, open(now(0)));
+            boolean lasts = level != null && now(0) < ends;
             level = mc.level;
             hearer = mc.player;
-            began = now(0);
-            ends = began + p.ticks() / 20.0;
-            rings.clear();
-            seen.clear();
+            double now = now(0);
+            ends = now + p.ticks() / 20.0;
+            if (!lasts) {
+                began = now - CLOSES * (1 - Math.pow(open / FROM, 1 / 1.5));
+                first = Math.max(BEAT, p.reach());
+            }
         } else if (level == mc.level && level != null) {
             ring(new Vec3(p.x(), p.y(), p.z()), p.reach(), p.creature());
             if (p.who() >= 0 && mc.player != null && p.who() != mc.player.getId()) {
@@ -123,6 +146,11 @@ public final class EchoView {
 
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
+        while (CLICK.consumeClick()) {
+            if (mc.player != null && ResonantHelmetItem.clicks(mc.player)) {
+                PacketDistributor.sendToServer(TremorClickPayload.INSTANCE);
+            }
+        }
         if (level == null || mc.isPaused()) {
             return;
         }
@@ -150,9 +178,9 @@ public final class EchoView {
                 seen.put(who, now);
             }
         });
-        if (since % BEATS == 0) { // the first one shows where one is
-            ring(mc.player.position(), since == 0 ? 5 * BEAT : BEAT, false);
-            level.playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(), TremorSounds.PULSE.get(), SoundSource.PLAYERS, since == 0 ? 1 : 0.4f, 0.7f, false);
+        if (since % BEATS == 0) {
+            ring(mc.player.position(), since == 0 ? first : BEAT, false);
+            level.playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(), TremorSounds.PULSE.get(), SoundSource.PLAYERS, since == 0 && first > BEAT ? 1 : 0.4f, 0.7f, false);
         }
     }
 
@@ -224,8 +252,7 @@ public final class EchoView {
         shader.safeGetUniform("InverseMat").set(new Matrix4f(event.getProjectionMatrix()).mul(event.getModelViewMatrix()).invert());
         shader.safeGetUniform("Cam").set((float) (cam.x - bx), (float) (cam.y - by), (float) (cam.z - bz));
         shader.safeGetUniform("Count").set((float) rings.size());
-        double open = now < ends ? FROM * Math.pow(Math.max(0, 1 - (now - began) / CLOSES), 1.5) : TO * Math.pow((now - ends) / OPENS, 1.7);
-        shader.safeGetUniform("Open").set((float) open);
+        shader.safeGetUniform("Open").set((float) open(now));
         shader.safeGetUniform("Trail").set((float) (SPEED * AFTER));
         for (int i = 0; i < rings.size(); i++) {
             Ring ring = rings.get(i);
@@ -250,6 +277,11 @@ public final class EchoView {
         RenderSystem.enableCull();
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
+    }
+
+    /** Nearer than this all is seen as it is (blocks). */
+    private static double open(double now) {
+        return now < ends ? FROM * Math.pow(Math.max(0, 1 - (now - began) / CLOSES), 1.5) : TO * Math.pow((now - ends) / OPENS, 1.7);
     }
 
     private static void set(String name, int i, double x, double y, double z, double w) {

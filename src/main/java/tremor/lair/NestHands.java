@@ -144,9 +144,11 @@ final class NestHands {
         Tremor.LOGGER.info("Lair #{}: {} tears the heart of cave {}'s main nest out after {} ticks", lair.id,
                 player.getGameProfile().getName(), first.cave + 1, NestHand.TEARS);
         WorldLairs.status(level, "worldlair: NEST HEART TORN OUT");
+        // Only a nest's first heart leaves anything: one lair is not to give all the helmet asks for (the owner, 2026-12-28).
+        ItemStack left = lair.firstHeart(first.cave) ? new ItemStack(tremor.item.TremorItems.NEST_HEART.get()) : ItemStack.EMPTY;
         MainNests.die(level, lair, live, first.cave, now, player.getGameProfile().getName(), NestHeart.THRUST);
         // As it crumbles in the hand, they hear the world as the creature does.
-        tremor.hearing.Echolocation.begin(player, NestHand.CRUMBLES + 4, tremor.hearing.Echolocation.HEART);
+        tremor.hearing.Echolocation.begin(player, NestHand.CRUMBLES + 4, tremor.hearing.Echolocation.HEART, left);
     }
 
     /** The petals clench round the arm first: held by their own client's feet, the nest deaf to the rest while it holds them. */

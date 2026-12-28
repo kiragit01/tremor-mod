@@ -1,0 +1,50 @@
+# The echo helmet's click on a server (MP_SEED=1337 bash tools/mp-test.sh helmet-mp-alice.txt helmet-mp-bob.txt 480), Alice wears it
+# and clicks twice while Bob walks before her: she sees him, each click wears the helmet by one, Bob's own eyes stay as
+# they are, and his key without the helmet does nothing. a*, every other tick.
+waitfor 2400 Bob joined
+wait 240
+cmd tremor status off
+render 10
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set 18000
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @a
+cmd tremor despawn all
+cmd tremor lair clear
+config ambush.enabled false
+config spawn.baseChance 0
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s -1747.5 140 1745.5 -90 0
+waitchunks
+wait 40
+cmd fill -1760 120 1730 -1720 120 1760 minecraft:stone
+cmd fill -1760 121 1730 -1720 128 1760 minecraft:air
+cmd tp @s -1747.5 121 1745.5 -90 0
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd item replace entity @s armor.head with tremor:echo_helmet
+cmd say MARK alice-ready
+waitfor 2400 MARK bob-ready
+wait 60
+waitchunks
+look -90 4
+wait 10
+cmd say MARK go
+every 2 a
+press click
+wait 2
+release
+wait 170
+press click
+wait 2
+release
+wait 160
+every 0 a
+cmd data get entity @s Inventory
+wait 10
+cmd say MARK alice-done
+quit
