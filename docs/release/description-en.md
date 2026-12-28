@@ -51,7 +51,7 @@ In the middle of the caves breathe the main nests, tulips of flesh. Their strand
 
 ## Things made from the creature
 
-Survive, and you may carry a piece of it out. Its shards make tools to sense it: a seismograph whose needle points at it, a geophone that wakes your redstone when it comes near, boots that muffle your steps, and a helmet for the lairs. Lay eight nests' hearts around that helmet, and it clicks: for a few seconds you hear the world as the creature does, and it hears you. The node from a lair becomes a trap.
+Survive, and you may carry a piece of it out. Its shards make tools to sense it: a seismograph whose needle points at it, a geophone that wakes your redstone when it comes near, boots that muffle your steps, and a helmet for the lairs, made of any you have. Lay eight nests' hearts around a helmet, and it clicks: for a few seconds you hear the world as the creature does, and it hears you. The node from a lair becomes a trap.
 
 ![The Ninth Wave: a full node takes in a ninth and tears the ground apart](https://raw.githubusercontent.com/kiragit01/tremor-mod/media/curseforge/node-burst.gif)
 

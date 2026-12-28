@@ -29,7 +29,7 @@ Everything in detail, with numbers and all the small stuff, is in the [guide](GU
 - **The trial.** Where a huge one takes you, or a lair that caught you: the wasteland, where a wave of hills chases you to a pool of oil, the Depth, black water with something in it and tunnels where the oil hunts you, and the Ebb, where the creature gives back what it swallowed.
 - **Rare situations.** A thunderstorm, animals that sense it first, a horn, a bell and a jukebox, a mimic tremor, a patient one waiting under your last sound, and a procession of hills going to a lair at dusk.
 - **Small creatures.** Listeners it leaves where it lost you, and stalactite crawlers on dark cave ceilings.
-- **Things made from it.** Shards make a seismograph, a geophone, a resonant helmet and boots that muffle your steps. Eight nests' hearts teach the helmet to hear as the creature does. From a lair you carry out a node: with a thumper it becomes a trap for tremors.
+- **Things made from it.** Shards make a seismograph, a geophone and boots that muffle your steps, and turn any helmet into a resonant one. Eight nests' hearts teach any helmet to hear as the creature does. From a lair you carry out a node: with a thumper it becomes a trap for tremors.
 
 ## Some answers to questions
 
@@ -61,7 +61,7 @@ A huge one doesn't take you into the hollow: it takes you into the trial. Only w
 
 **What are shards?**
 
-A shard is what a broken heart gives you. Shards craft a seismograph (its needle points at the creature), a geophone (a redstone signal when it's near), a Muffled Steps book for your boots, a resonant helmet for lairs, and a hushing charm that takes marks off. And never throw a shard on the ground: the ground takes it right away, and the creature comes straight for you in a frenzy. Eight thrown in a row call much worse.
+A shard is what a broken heart gives you. Shards craft a seismograph (its needle points at the creature), a geophone (a redstone signal when it's near), a Muffled Steps book for your boots, a resonant helmet for lairs (made of any helmet), and a hushing charm that takes marks off. And never throw a shard on the ground: the ground takes it right away, and the creature comes straight for you in a frenzy. Eight thrown in a row call much worse.
 
 **Can I play with friends?**
 

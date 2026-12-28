@@ -1,9 +1,14 @@
 package tremor.item;
 
+import java.util.function.Supplier;
+
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -69,7 +74,7 @@ public final class TremorItems {
     public static final RegistryObject<Item> LAMP = ITEMS.register("lamp",
             () -> new Item(new Item.Properties().stacksTo(1)));
 
-    /** Shows a lair's small ones' hearts ({@link ResonantHelmetItem}). */
+    /** Shows a lair's small ones' hearts ({@link ResonantHelmetItem}): no longer made, any helmet is; not in any creative tab. */
     public static final RegistryObject<ResonantHelmetItem> RESONANT_HELMET = ITEMS.register("resonant_helmet",
             () -> new ResonantHelmetItem(new Item.Properties()));
 
@@ -77,9 +82,12 @@ public final class TremorItems {
     public static final RegistryObject<Item> NEST_HEART = ITEMS.register("nest_heart",
             () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
 
-    private static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPES =
+    private static final DeferredRegister<RecipeSerializer<?>> RECIPES =
             DeferredRegister.create(ForgeRegistries.RECIPE_SERIALIZERS, Tremor.MODID);
-    static final RegistryObject<KeepingRecipe.Serializer> KEEPING = RECIPES.register("shaped_keeping", KeepingRecipe.Serializer::new);
+    static final Supplier<RecipeSerializer<?>> KEEPING = RECIPES.register("shaped_keeping",
+            () -> new KeepingRecipe.Serializer<>(RecipeSerializer.SHAPED_RECIPE, KeepingRecipe::new));
+    static final Supplier<RecipeSerializer<?>> RESONANT = RECIPES.register("shapeless_resonant",
+            () -> new KeepingRecipe.Serializer<>(RecipeSerializer.SHAPELESS_RECIPE, ResonantRecipe::new));
 
     /**
      * The mod's own creative tab, all its things in one place, the node too (the owner, 2026-11-26); the debug probe
@@ -88,14 +96,15 @@ public final class TremorItems {
     public static final RegistryObject<net.minecraft.world.item.CreativeModeTab> TAB = TABS.register("tremor", () ->
             net.minecraft.world.item.CreativeModeTab.builder()
                     .title(net.minecraft.network.chat.Component.translatable("itemGroup.tremor"))
-                    .icon(() -> new net.minecraft.world.item.ItemStack(SHARD.get()))
+                    .icon(() -> new ItemStack(SHARD.get()))
                     .displayItems((parameters, out) -> {
+                        ItemStack resonant = ResonantHelmetItem.of(new ItemStack(Items.IRON_HELMET));
                         out.accept(SHARD.get());
                         out.accept(SEISMOGRAPH.get());
                         out.accept(HUSH_CHARM.get());
-                        out.accept(RESONANT_HELMET.get());
+                        out.accept(resonant);
                         out.accept(NEST_HEART.get());
-                        out.accept(EchoHelmet.of(new net.minecraft.world.item.ItemStack(RESONANT_HELMET.get())));
+                        out.accept(EchoHelmet.of(resonant));
                         out.accept(RESONANCE_ARROW.get());
                         out.accept(UV_LAMP.get());
                         out.accept(LAMP.get());

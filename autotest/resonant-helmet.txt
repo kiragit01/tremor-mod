@@ -1,0 +1,303 @@
+# Any helmet made resonant (the owner, 2026-12-28: «другие шлемы можно было бы сделать резонансными»): two tremor shards and two
+# amethyst shards laid with it. It keeps its enchantments, its trim, its name and its wear, and takes the nests' hearts besides;
+# one that is resonant already, the old item too, makes nothing; a smithing table, an anvil and a grindstone leave it so; how the
+# lenses lie on every kind, alone and with the echo's flesh, on the head and on the picture, the old item beside them.
+# Every "Test failed" in the report is a fault; the lines of "craft" have the tooltip too. Run:
+#   tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=resonant-helmet.txt -Ptremor_autotest_timeout=400
+cmd tremor status on
+cmd gamerule sendCommandFeedback true
+cmd gamerule doDaylightCycle false
+cmd time set 6000
+cmd weather clear
+cmd kill @e[type=!player]
+cmd clear @s
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 255 true
+# the open sky, whatever world the run begins in
+cmd execute in minecraft:overworld run forceload add 0 0
+wait 40
+cmd execute in minecraft:overworld run fill -6 250 -6 6 250 6 minecraft:smooth_stone
+cmd execute in minecraft:overworld run tp @s 0 251 0 0 0
+wait 40
+log --- the recipe: THREE SHARDS MAKE NOTHING, FOUR MAKE IT AND ALL IT HAD STAYS
+cmd clear @s tremor:nest_heart
+wait 2
+cmd item replace entity @s inventory.0 with tremor:tremor_shard
+cmd item replace entity @s inventory.2 with tremor:tremor_shard
+cmd item replace entity @s inventory.6 with minecraft:amethyst_shard
+cmd item replace entity @s inventory.8 with minecraft:amethyst_shard
+cmd item replace entity @s inventory.8 with air
+cmd item replace entity @s inventory.4 with diamond_helmet{Damage:20,display:{Name:'"Mine"'},Trim:{material:"minecraft:gold",pattern:"minecraft:silence"},Enchantments:[{id:"minecraft:protection",lvl:4s}]}
+wait 4
+craft
+wait 3
+cmd execute unless data entity @s SelectedItem
+wait 2
+cmd item replace entity @s inventory.8 with minecraft:amethyst_shard
+wait 4
+craft
+wait 3
+cmd execute if entity @s[nbt={SelectedItem:{id:"minecraft:diamond_helmet",tag:{Damage:20,display:{Name:'"Mine"'},Trim:{material:"minecraft:gold",pattern:"minecraft:silence"},Enchantments:[{id:"minecraft:protection",lvl:4s}],tremor_resonant:1b}}}]
+wait 2
+cmd item replace entity @s hotbar.1 from entity @s weapon.mainhand
+log --- RESONANT ALREADY, AND THE OLD ONE: NOTHING IS MADE
+cmd item replace entity @s inventory.4 from entity @s hotbar.1
+wait 4
+craft
+wait 3
+cmd execute unless data entity @s SelectedItem
+wait 2
+cmd item replace entity @s inventory.4 with tremor:resonant_helmet
+wait 4
+craft
+wait 3
+cmd execute unless data entity @s SelectedItem
+wait 2
+log --- A PLAIN ONE WITH THE NESTS' HEARTS IN IT IS TAKEN: BOTH
+cmd item replace entity @s inventory.4 with iron_helmet{tremor_echo:1b}
+wait 4
+craft
+wait 3
+cmd execute if entity @s[nbt={SelectedItem:{id:"minecraft:iron_helmet",tag:{tremor_echo:1b,tremor_resonant:1b}}}]
+wait 2
+log --- THE HEARTS ROUND A RESONANT ONE: BOTH; ROUND THE OLD ONE AS EVER; ROUND ONE WITH BOTH: NOTHING
+cmd item replace entity @s inventory.0 with tremor:nest_heart
+cmd item replace entity @s inventory.1 with tremor:nest_heart
+cmd item replace entity @s inventory.2 with tremor:nest_heart
+cmd item replace entity @s inventory.3 with tremor:nest_heart
+cmd item replace entity @s inventory.5 with tremor:nest_heart
+cmd item replace entity @s inventory.6 with tremor:nest_heart
+cmd item replace entity @s inventory.7 with tremor:nest_heart
+cmd item replace entity @s inventory.8 with tremor:nest_heart
+cmd item replace entity @s inventory.4 from entity @s hotbar.1
+wait 4
+craft
+wait 3
+cmd execute if entity @s[nbt={SelectedItem:{id:"minecraft:diamond_helmet",tag:{Damage:20,display:{Name:'"Mine"'},Trim:{material:"minecraft:gold",pattern:"minecraft:silence"},Enchantments:[{id:"minecraft:protection",lvl:4s}],tremor_echo:1b,tremor_resonant:1b}}}]
+wait 2
+cmd item replace entity @s hotbar.1 from entity @s weapon.mainhand
+cmd item replace entity @s inventory.4 with tremor:resonant_helmet
+wait 4
+craft
+wait 3
+cmd execute if entity @s[nbt={SelectedItem:{id:"tremor:resonant_helmet",tag:{tremor_echo:1b}}}]
+wait 2
+cmd item replace entity @s inventory.4 from entity @s hotbar.1
+wait 4
+craft
+wait 3
+cmd execute unless data entity @s SelectedItem
+wait 2
+log --- THE BLOCKS: netherite, another trim, an anvil's book, the grindstone
+cmd item replace entity @s inventory.0 with netherite_upgrade_smithing_template
+cmd item replace entity @s inventory.1 from entity @s hotbar.1
+cmd item replace entity @s inventory.2 with netherite_ingot
+wait 4
+craft smithing
+wait 3
+cmd execute if entity @s[nbt={SelectedItem:{id:"minecraft:netherite_helmet",tag:{Damage:20,display:{Name:'"Mine"'},Trim:{material:"minecraft:gold",pattern:"minecraft:silence"},Enchantments:[{id:"minecraft:protection",lvl:4s}],tremor_echo:1b,tremor_resonant:1b}}}]
+wait 2
+cmd item replace entity @s inventory.0 with coast_armor_trim_smithing_template
+cmd item replace entity @s inventory.1 from entity @s weapon.mainhand
+cmd item replace entity @s inventory.2 with emerald
+wait 4
+craft smithing
+wait 3
+cmd execute if entity @s[nbt={SelectedItem:{id:"minecraft:netherite_helmet",tag:{Damage:20,display:{Name:'"Mine"'},Trim:{material:"minecraft:emerald",pattern:"minecraft:coast"},Enchantments:[{id:"minecraft:protection",lvl:4s}],tremor_echo:1b,tremor_resonant:1b}}}]
+wait 2
+cmd item replace entity @s inventory.0 from entity @s weapon.mainhand
+cmd item replace entity @s inventory.1 with enchanted_book{StoredEnchantments:[{id:"minecraft:unbreaking",lvl:3s}]}
+wait 4
+craft anvil
+wait 3
+cmd execute if entity @s[nbt={SelectedItem:{tag:{tremor_resonant:1b,tremor_echo:1b,Enchantments:[{id:"minecraft:unbreaking",lvl:3s}]}}}]
+wait 2
+cmd item replace entity @s inventory.0 from entity @s weapon.mainhand
+cmd item replace entity @s inventory.1 with air
+wait 4
+craft grindstone
+wait 3
+cmd execute if entity @s[nbt={SelectedItem:{id:"minecraft:netherite_helmet",tag:{Damage:20,display:{Name:'"Mine"'},Trim:{material:"minecraft:emerald",pattern:"minecraft:coast"},tremor_echo:1b,tremor_resonant:1b}}}]
+wait 2
+log --- THE LOOKS: every kind made resonant, then the hearts round it
+cmd clear @s
+hud off
+view front 1.6
+wait 5
+cmd clear @s tremor:nest_heart
+wait 2
+cmd item replace entity @s inventory.0 with tremor:tremor_shard
+cmd item replace entity @s inventory.2 with tremor:tremor_shard
+cmd item replace entity @s inventory.6 with minecraft:amethyst_shard
+cmd item replace entity @s inventory.8 with minecraft:amethyst_shard
+cmd item replace entity @s inventory.4 with leather_helmet
+wait 4
+craft
+wait 3
+cmd item replace entity @s hotbar.1 from entity @s weapon.mainhand
+cmd item replace entity @s armor.head from entity @s weapon.mainhand
+wait 6
+screenshot worn-leather
+cmd item replace entity @s inventory.4 with chainmail_helmet
+wait 4
+craft
+wait 3
+cmd item replace entity @s hotbar.2 from entity @s weapon.mainhand
+cmd item replace entity @s armor.head from entity @s weapon.mainhand
+wait 6
+screenshot worn-chainmail
+cmd item replace entity @s inventory.4 with iron_helmet
+wait 4
+craft
+wait 3
+cmd item replace entity @s hotbar.3 from entity @s weapon.mainhand
+cmd item replace entity @s armor.head from entity @s weapon.mainhand
+wait 6
+screenshot worn-iron
+cmd item replace entity @s inventory.4 with golden_helmet
+wait 4
+craft
+wait 3
+cmd item replace entity @s hotbar.4 from entity @s weapon.mainhand
+cmd item replace entity @s armor.head from entity @s weapon.mainhand
+wait 6
+screenshot worn-golden
+cmd item replace entity @s inventory.4 with diamond_helmet
+wait 4
+craft
+wait 3
+cmd item replace entity @s hotbar.5 from entity @s weapon.mainhand
+cmd item replace entity @s armor.head from entity @s weapon.mainhand
+wait 6
+screenshot worn-diamond
+cmd item replace entity @s inventory.4 with netherite_helmet
+wait 4
+craft
+wait 3
+cmd item replace entity @s hotbar.6 from entity @s weapon.mainhand
+cmd item replace entity @s armor.head from entity @s weapon.mainhand
+wait 6
+screenshot worn-netherite
+cmd item replace entity @s inventory.4 with turtle_helmet
+wait 4
+craft
+wait 3
+cmd item replace entity @s hotbar.7 from entity @s weapon.mainhand
+cmd item replace entity @s armor.head from entity @s weapon.mainhand
+wait 6
+screenshot worn-turtle
+cmd item replace entity @s hotbar.8 with tremor:resonant_helmet
+cmd item replace entity @s weapon.mainhand with air
+cmd item replace entity @s armor.head from entity @s hotbar.8
+wait 6
+screenshot worn-old
+hud on
+# their pictures, a plain iron one the first
+cmd item replace entity @s weapon.mainhand with iron_helmet
+view first
+look 0 -60
+wait 120
+screenshot pictures
+hud off
+view front 1.6
+look 0 0
+cmd item replace entity @s inventory.0 with tremor:nest_heart
+cmd item replace entity @s inventory.1 with tremor:nest_heart
+cmd item replace entity @s inventory.2 with tremor:nest_heart
+cmd item replace entity @s inventory.3 with tremor:nest_heart
+cmd item replace entity @s inventory.5 with tremor:nest_heart
+cmd item replace entity @s inventory.6 with tremor:nest_heart
+cmd item replace entity @s inventory.7 with tremor:nest_heart
+cmd item replace entity @s inventory.8 with tremor:nest_heart
+cmd item replace entity @s inventory.4 from entity @s hotbar.1
+wait 4
+craft
+wait 3
+cmd item replace entity @s hotbar.1 from entity @s weapon.mainhand
+cmd item replace entity @s armor.head from entity @s weapon.mainhand
+wait 6
+screenshot both-leather
+cmd item replace entity @s inventory.4 from entity @s hotbar.2
+wait 4
+craft
+wait 3
+cmd item replace entity @s hotbar.2 from entity @s weapon.mainhand
+cmd item replace entity @s armor.head from entity @s weapon.mainhand
+wait 6
+screenshot both-chainmail
+cmd item replace entity @s inventory.4 from entity @s hotbar.3
+wait 4
+craft
+wait 3
+cmd item replace entity @s hotbar.3 from entity @s weapon.mainhand
+cmd item replace entity @s armor.head from entity @s weapon.mainhand
+wait 6
+screenshot both-iron
+cmd item replace entity @s inventory.4 from entity @s hotbar.4
+wait 4
+craft
+wait 3
+cmd item replace entity @s hotbar.4 from entity @s weapon.mainhand
+cmd item replace entity @s armor.head from entity @s weapon.mainhand
+wait 6
+screenshot both-golden
+cmd item replace entity @s inventory.4 from entity @s hotbar.5
+wait 4
+craft
+wait 3
+cmd item replace entity @s hotbar.5 from entity @s weapon.mainhand
+cmd item replace entity @s armor.head from entity @s weapon.mainhand
+wait 6
+screenshot both-diamond
+cmd item replace entity @s inventory.4 from entity @s hotbar.6
+wait 4
+craft
+wait 3
+cmd item replace entity @s hotbar.6 from entity @s weapon.mainhand
+cmd item replace entity @s armor.head from entity @s weapon.mainhand
+wait 6
+screenshot both-netherite
+cmd item replace entity @s inventory.4 from entity @s hotbar.7
+wait 4
+craft
+wait 3
+cmd item replace entity @s hotbar.7 from entity @s weapon.mainhand
+cmd item replace entity @s armor.head from entity @s weapon.mainhand
+wait 6
+screenshot both-turtle
+cmd item replace entity @s inventory.4 from entity @s hotbar.8
+wait 4
+craft
+wait 3
+cmd item replace entity @s hotbar.8 from entity @s weapon.mainhand
+cmd item replace entity @s armor.head from entity @s weapon.mainhand
+wait 6
+screenshot both-old
+hud on
+cmd item replace entity @s weapon.mainhand with iron_helmet
+view first
+look 0 -60
+wait 120
+screenshot pictures-both
+hud off
+# on armour stands, turned aside: resonant below, with the echo above
+cmd summon armor_stand 3.5 250 3.5 {NoGravity:1b,NoBasePlate:1b,Rotation:[145f,0f],ArmorItems:[{},{},{},{id:"minecraft:leather_helmet",Count:1b,tag:{tremor_resonant:1b}}]}
+cmd summon armor_stand 2.5 250 3.5 {NoGravity:1b,NoBasePlate:1b,Rotation:[145f,0f],ArmorItems:[{},{},{},{id:"minecraft:chainmail_helmet",Count:1b,tag:{tremor_resonant:1b}}]}
+cmd summon armor_stand 1.5 250 3.5 {NoGravity:1b,NoBasePlate:1b,Rotation:[145f,0f],ArmorItems:[{},{},{},{id:"minecraft:iron_helmet",Count:1b,tag:{tremor_resonant:1b}}]}
+cmd summon armor_stand 0.5 250 3.5 {NoGravity:1b,NoBasePlate:1b,Rotation:[145f,0f],ArmorItems:[{},{},{},{id:"minecraft:golden_helmet",Count:1b,tag:{tremor_resonant:1b}}]}
+cmd summon armor_stand -0.5 250 3.5 {NoGravity:1b,NoBasePlate:1b,Rotation:[145f,0f],ArmorItems:[{},{},{},{id:"minecraft:diamond_helmet",Count:1b,tag:{tremor_resonant:1b}}]}
+cmd summon armor_stand -1.5 250 3.5 {NoGravity:1b,NoBasePlate:1b,Rotation:[145f,0f],ArmorItems:[{},{},{},{id:"minecraft:netherite_helmet",Count:1b,tag:{tremor_resonant:1b}}]}
+cmd summon armor_stand -2.5 250 3.5 {NoGravity:1b,NoBasePlate:1b,Rotation:[145f,0f],ArmorItems:[{},{},{},{id:"minecraft:turtle_helmet",Count:1b,tag:{tremor_resonant:1b}}]}
+cmd summon armor_stand -3.5 250 3.5 {NoGravity:1b,NoBasePlate:1b,Rotation:[145f,0f],ArmorItems:[{},{},{},{id:"tremor:resonant_helmet",Count:1b,tag:{}}]}
+cmd summon armor_stand 3.5 252 3.5 {NoGravity:1b,NoBasePlate:1b,Rotation:[145f,0f],ArmorItems:[{},{},{},{id:"minecraft:leather_helmet",Count:1b,tag:{tremor_echo:1b,tremor_resonant:1b}}]}
+cmd summon armor_stand 2.5 252 3.5 {NoGravity:1b,NoBasePlate:1b,Rotation:[145f,0f],ArmorItems:[{},{},{},{id:"minecraft:chainmail_helmet",Count:1b,tag:{tremor_echo:1b,tremor_resonant:1b}}]}
+cmd summon armor_stand 1.5 252 3.5 {NoGravity:1b,NoBasePlate:1b,Rotation:[145f,0f],ArmorItems:[{},{},{},{id:"minecraft:iron_helmet",Count:1b,tag:{tremor_echo:1b,tremor_resonant:1b}}]}
+cmd summon armor_stand 0.5 252 3.5 {NoGravity:1b,NoBasePlate:1b,Rotation:[145f,0f],ArmorItems:[{},{},{},{id:"minecraft:golden_helmet",Count:1b,tag:{tremor_echo:1b,tremor_resonant:1b}}]}
+cmd summon armor_stand -0.5 252 3.5 {NoGravity:1b,NoBasePlate:1b,Rotation:[145f,0f],ArmorItems:[{},{},{},{id:"minecraft:diamond_helmet",Count:1b,tag:{tremor_echo:1b,tremor_resonant:1b}}]}
+cmd summon armor_stand -1.5 252 3.5 {NoGravity:1b,NoBasePlate:1b,Rotation:[145f,0f],ArmorItems:[{},{},{},{id:"minecraft:netherite_helmet",Count:1b,tag:{tremor_echo:1b,tremor_resonant:1b}}]}
+cmd summon armor_stand -2.5 252 3.5 {NoGravity:1b,NoBasePlate:1b,Rotation:[145f,0f],ArmorItems:[{},{},{},{id:"minecraft:turtle_helmet",Count:1b,tag:{tremor_echo:1b,tremor_resonant:1b}}]}
+cmd summon armor_stand -3.5 252 3.5 {NoGravity:1b,NoBasePlate:1b,Rotation:[145f,0f],ArmorItems:[{},{},{},{id:"tremor:resonant_helmet",Count:1b,tag:{tremor_echo:1b}}]}
+look 0 -5
+wait 20
+screenshot stands
+quit
