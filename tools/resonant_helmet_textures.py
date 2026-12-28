@@ -1,8 +1,9 @@
-"""The resonant helmet (tremor:resonant_helmet): an iron helmet with two lenses over the eyes, amethyst with the tremor
-shard's red at their heart (it is crafted from an iron helmet, two tremor shards and two amethyst shards). Every colour
-is read from a texture: the iron helmet's item and worn textures and the amethyst shard in the game's jar, the tremor
-shard in the mod, so the helmet sits beside the game's own armour. The drawings give each pixel a shade; the shades are
-then noised pixel by pixel by a seed, so that no fill is flat. Light from the upper left.
+"""The resonant helmet: two lenses over the eyes, amethyst with the tremor shard's red at their heart (two tremor shards
+and two amethyst shards laid with any helmet), alone, as they lie over whatever helmet it is (tremor.client.HelmetLook),
+and on the iron helmet of the old item (tremor:resonant_helmet). Every colour is read from a texture: the iron helmet's
+item and worn textures and the amethyst shard in the game's jar, the tremor shard in the mod, so the helmet sits beside
+the game's own armour. The drawings give each pixel a shade; the shades are then noised pixel by pixel by a seed, so that
+no fill is flat. Light from the upper left.
 
 Any helmet with eight nests' hearts grown into it (tremor.item.EchoHelmet): the lair's own flesh creeping over it.
 
@@ -91,7 +92,7 @@ WORN = {
 }
 
 # The echo helmet: the lenses' shades are the flesh's (a its darkest .. e its glow), v and w its veins over the iron.
-# The nests' flesh alone, creeping from the ears over whatever helmet it is put in (tremor.client.echo.EchoLook): on its
+# The nests' flesh alone, creeping from the ears over whatever helmet it is put in (tremor.client.HelmetLook): on its
 # picture only where every helmet of the game has metal.
 ECHO = [
     "................",
@@ -171,6 +172,10 @@ def palettes(jar):
             for more in (lens, flesh) for iron in (item_iron, worn_iron)]
 
 
+def lenses(rows):
+    return ["".join(c if c.isalpha() else "." for c in row) for row in rows]
+
+
 def paint(im, x0, y0, rows, pal, rnd):
     for y, row in enumerate(rows):
         for x, c in enumerate(row):
@@ -188,6 +193,7 @@ def draw(jar):
     out = {}
     for item_name, worn_name, item_rows, worn_rows, item_pal, worn_pal in (
             ("resonant_helmet", "resonant_helmet_layer_1", ITEM, WORN, item_iron, worn_iron),
+            ("resonant_overlay", "resonant_layer_1", lenses(ITEM), {at: lenses(rows) for at, rows in WORN.items()}, item_iron, worn_iron),
             ("echo_overlay", "echo_layer_1", ECHO, ECHO_WORN, item_flesh, worn_flesh)):
         rnd = random.Random(SEED)
         assert all(len(r) == 16 for r in item_rows)

@@ -978,7 +978,7 @@ final class AutoTestRunner {
             case PROBE -> report.line(step.text().startsWith("advancements") ? AdvancementView.show(step.text())
                     : step.text().startsWith("lang-") ? AdvancementView.lang(step.text().substring("lang-".length()))
                     : tremor.client.ProbeTool.dev(step.text()));
-            case CRAFT -> report.line(craft());
+            case CRAFT -> report.line(craft(step.text()));
             case SOUNDS -> {
                 sounds = step.number() == 1;
                 report.line("sounds: " + (sounds ? "reported" : "no longer reported"));
@@ -1971,11 +1971,32 @@ final class AutoTestRunner {
                 player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
     }
 
-    /** What a crafting table makes of the player's first row of things, laid out three by three; it is put into the hand. */
-    private static String craft() {
+    /**
+     * What a crafting table makes of the player's first row of things, laid out three by three, or another block of its
+     * first two or three ({@code at}, its own menu); it is put into the hand.
+     */
+    private static String craft(String at) {
         var server = Minecraft.getInstance().getSingleplayerServer();
-        return server.submit(() -> {
+        var result = server.submit(() -> {
             var player = server.getPlayerList().getPlayers().get(0);
+            if (!at.isEmpty()) {
+                var here = net.minecraft.world.inventory.ContainerLevelAccess.create(player.level(), player.blockPosition());
+                var menu = switch (at) {
+                    case "smithing" -> new net.minecraft.world.inventory.SmithingMenu(0, player.getInventory(), here);
+                    case "anvil" -> new net.minecraft.world.inventory.AnvilMenu(0, player.getInventory(), here);
+                    default -> new net.minecraft.world.inventory.GrindstoneMenu(0, player.getInventory(), here);
+                };
+                int laid = at.equals("smithing") ? 3 : 2;
+                for (int i = 0; i < laid; i++) {
+                    menu.getSlot(i).set(player.getInventory().getItem(9 + i).copy());
+                }
+                if (menu instanceof net.minecraft.world.inventory.AnvilMenu anvil) {
+                    anvil.setItemName(player.getInventory().getItem(9).getHoverName().getString()); // its screen does so at once
+                }
+                var out = menu.getSlot(laid).getItem().copy();
+                player.getInventory().setItem(player.getInventory().selected, out);
+                return out;
+            }
             java.util.List<net.minecraft.world.item.ItemStack> grid = new java.util.ArrayList<>();
             for (int i = 9; i < 18; i++) {
                 grid.add(player.getInventory().getItem(i).copy());
@@ -1984,7 +2005,11 @@ final class AutoTestRunner {
             var made = server.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, player.level())
                     .map(recipe -> recipe.value().assemble(input, player.registryAccess())).orElse(net.minecraft.world.item.ItemStack.EMPTY);
             player.getInventory().setItem(player.getInventory().selected, made);
-            return "craft: " + made + " " + made.getComponentsPatch();
+            return made;
         }).join();
+        var mc = Minecraft.getInstance();
+        return ("craft " + at).strip() + ": " + result + " " + result.getComponentsPatch() + (result.isEmpty() ? "" : " tooltip: "
+                + result.getTooltipLines(net.minecraft.world.item.Item.TooltipContext.of(mc.level), mc.player,
+                        net.minecraft.world.item.TooltipFlag.NORMAL).stream().map(Component::getString).toList());
     }
 }
