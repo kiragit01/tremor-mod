@@ -41,7 +41,7 @@ Deep under the ground lie its lairs: a string of dark caves, nests of ticks on e
 
 ![A lair's heart, held by tentacles](https://raw.githubusercontent.com/kiragit01/tremor-mod/media/curseforge/heart.gif)
 
-In the middle of the caves breathe the main nests, tulips of flesh. Their strands creep to sounds, take you by the legs and hang you head down. Sneak up on the out-breath, and one blow is enough. A strand cut from them becomes a vine you can lay anywhere.
+In the middle of the caves breathe the main nests, tulips of flesh. Their strands creep to sounds, take you by the legs and hang you head down. Sneak up on the out-breath, put your hand into the open mouth and tear the heart out before the petals close. Do it in time, and for ten seconds you hear the world as the creature does. A strand cut from them becomes a vine you can lay anywhere.
 
 ![A main nest takes you by the legs](https://raw.githubusercontent.com/kiragit01/tremor-mod/media/curseforge/nest.gif)
 

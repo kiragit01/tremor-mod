@@ -1144,7 +1144,8 @@ final class AutoTestRunner {
                     var clock = realClock;
                     long behind = clock.getAsLong() - filmClock;
                     net.minecraft.Util.timeSource = () -> clock.getAsLong() - behind;
-                    report.line("film " + everyPrefix + ": " + (everyCount.getOrDefault(everyPrefix, 0) - everyFirst) + " frames at 60 a second");
+                    int n = everyCount.getOrDefault(everyPrefix, 0) - everyFirst;
+                    report.line(String.format(java.util.Locale.ROOT, "film %s: %d frames in %.2f s", everyPrefix, n, n / 60.0));
                 } else if (everyTicks < 0 && everyTicks != FILM) { // as long as the game would have it, however slowly it ran
                     int n = everyCount.getOrDefault(everyPrefix, 0) - everyFirst;
                     report.line(String.format(java.util.Locale.ROOT, "film %s: %d frames in %.2f s", everyPrefix, n, n / (-everyTicks * 20.0)));

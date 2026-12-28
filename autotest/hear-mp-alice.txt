@@ -1,0 +1,40 @@
+# The echolocation on a server (MP_SEED=1337 bash tools/mp-test.sh hear-mp-alice.txt hear-mp-bob.txt 480), Alice: she hears so for
+# 14 s: Bob red while he walks, behind a wall too, gone while he sneaks, red again; a*, every other tick. Bob keeps his own eyes.
+waitfor 2400 Bob joined
+wait 240
+cmd tremor status off
+render 10
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback false
+cmd time set 18000
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+config ambush.enabled false
+config spawn.baseChance 0
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s -1747.5 140 1745.5 -90 0
+waitchunks
+wait 40
+cmd fill -1760 120 1730 -1720 120 1760 minecraft:stone
+cmd fill -1736 121 1736 -1736 123 1742 minecraft:stone
+cmd tp @s -1747.5 121 1745.5 -90 0
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd say MARK alice-ready
+waitfor 2400 MARK bob-ready
+wait 60
+waitchunks
+look -90 4
+wait 10
+cmd say MARK go
+every 2 a
+cmd tremor hear 14
+wait 340
+every 0 a
+cmd say MARK alice-done
+quit
