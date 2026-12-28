@@ -1,0 +1,21 @@
+{
+  "type": "tremor:shaped_keeping",
+  "category": "equipment",
+  "pattern": [
+    "HHH",
+    "HRH",
+    "HHH"
+  ],
+  "key": {
+    "H": {
+      "item": "tremor:nest_heart"
+    },
+    "R": {
+      "item": "tremor:resonant_helmet"
+    }
+  },
+  "result": {
+    "item": "tremor:echo_helmet",
+    "count": 1
+  }
+}

@@ -28,6 +28,7 @@ public final class TremorClient {
         modBus.addListener(tremor.client.depth.SkipButton::onRegisterGuiOverlays);
         modBus.addListener(tremor.client.hint.SpotHints::onRegisterGuiOverlays); // the hints at the spot
         modBus.addListener(tremor.client.depth.SkipButton::onRegisterKeys);
+        modBus.addListener(tremor.client.echo.EchoView::onRegisterKeys);
         tremor.client.depth.SkipButton.init();
         modBus.addListener(tremor.client.DebugProbeHud::onRegisterGuiOverlays);
         modBus.addListener(tremor.client.ProbeTool::onRegisterKeys);
@@ -236,8 +237,8 @@ public final class TremorClient {
         game.addListener(tremor.client.sound.MimicSounds::onSoundStarted); // the sound thread
         game.addListener(tremor.client.sound.MimicSounds::onStreamStarted);
 
-        // Dev-only scripted run (gradlew runClientAutotest); inert unless -Dtremor.autotest is set.
-        if (AutoTest.isEnabled()) {
+        // Dev-only scripted run (gradlew runClientAutotest), left out of the players' jar (build.gradle).
+        if (System.getProperty("tremor.autotest") != null) {
             AutoTest.init(modBus);
         }
     }

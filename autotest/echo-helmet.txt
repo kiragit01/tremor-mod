@@ -1,0 +1,58 @@
+# The echo helmet made and used (the owner, 2026-12-28: «если собрал их и выложил вокруг резонансного шлема, то вот тебе
+# улучшение»): eight nests' hearts round a worn, named, enchanted resonant helmet; the click of the one and of the other.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=echo-helmet.txt -Ptremor_autotest_timeout=200
+cmd tremor status on
+cmd gamerule sendCommandFeedback true
+cmd gamerule doDaylightCycle false
+cmd time set 18000
+cmd kill @e[type=!player]
+cmd clear @s
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd item replace entity @s hotbar.0 with tremor:resonant_helmet{Damage:20,display:{Name:'"Mine"'}}
+cmd enchant @s minecraft:protection 4
+wait 5
+log THE ENCHANTED ONE
+cmd data get entity @s SelectedItem
+cmd item replace entity @s inventory.4 from entity @s hotbar.0
+cmd item replace entity @s hotbar.0 with air
+cmd item replace entity @s inventory.0 with tremor:nest_heart
+cmd item replace entity @s inventory.1 with tremor:nest_heart
+cmd item replace entity @s inventory.2 with tremor:nest_heart
+cmd item replace entity @s inventory.3 with tremor:nest_heart
+cmd item replace entity @s inventory.5 with tremor:nest_heart
+cmd item replace entity @s inventory.6 with tremor:nest_heart
+cmd item replace entity @s inventory.7 with tremor:nest_heart
+wait 5
+log SEVEN HEARTS MAKE NOTHING
+craft
+cmd item replace entity @s inventory.8 with tremor:nest_heart
+wait 5
+log EIGHT MAKE IT
+craft
+wait 5
+view front
+cmd item replace entity @s armor.head with tremor:resonant_helmet
+wait 20
+screenshot worn-resonant
+log THE RESONANT ONE DOES NOT CLICK
+press click
+wait 2
+release
+wait 20
+cmd item replace entity @s armor.head from entity @s hotbar.0
+cmd clear @s tremor:nest_heart
+cmd give @s tremor:nest_heart
+wait 20
+screenshot worn-echo
+view first
+wait 10
+screenshot in-hand
+log THE ECHO ONE CLICKS
+press click
+wait 2
+release
+wait 12
+screenshot click
+cmd data get entity @s Inventory
+quit

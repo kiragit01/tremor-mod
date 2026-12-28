@@ -57,7 +57,7 @@ public final class TremorNetwork {
     // 87 on proto/260: an overfull node bursts in nine waves (burst)
     // 89: the world heard as the creature hears it (echo)
 
-    private static final String PROTOCOL = "89";
+    private static final String PROTOCOL = "90";
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(Tremor.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
@@ -152,6 +152,8 @@ public final class TremorNetwork {
                 payload -> tremor.client.hollow.cut.MembraneClient.accept(payload));
         serverbound(id++, TremorCutPayload.class, TremorCutPayload::read,
                 (payload, player) -> tremor.hollow.cut.Membranes.onCut(player, payload));
+        serverbound(id++, TremorClickPayload.class, TremorClickPayload::read,
+                (payload, player) -> tremor.hearing.Echolocation.click(player));
     }
 
     /** Sends a message of the client's to the server. */

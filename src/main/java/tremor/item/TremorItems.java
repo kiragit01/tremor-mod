@@ -71,7 +71,18 @@ public final class TremorItems {
 
     /** Shows a lair's small ones' hearts ({@link ResonantHelmetItem}). */
     public static final RegistryObject<ResonantHelmetItem> RESONANT_HELMET = ITEMS.register("resonant_helmet",
-            () -> new ResonantHelmetItem(new Item.Properties()));
+            () -> new ResonantHelmetItem(new Item.Properties(), false));
+
+    /** What is left of a main nest's heart torn out by hand ({@code tremor.lair.NestHands}): eight make the echo helmet. */
+    public static final RegistryObject<Item> NEST_HEART = ITEMS.register("nest_heart",
+            () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
+    /** The resonant helmet with eight nests' hearts grown into it: it clicks ({@link ResonantHelmetItem}). */
+    public static final RegistryObject<ResonantHelmetItem> ECHO_HELMET = ITEMS.register("echo_helmet",
+            () -> new ResonantHelmetItem(new Item.Properties().rarity(Rarity.RARE), true));
+
+    private static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPES =
+            DeferredRegister.create(ForgeRegistries.RECIPE_SERIALIZERS, Tremor.MODID);
+    static final RegistryObject<KeepingRecipe.Serializer> KEEPING = RECIPES.register("shaped_keeping", KeepingRecipe.Serializer::new);
 
     /**
      * The mod's own creative tab, all its things in one place, the node too (the owner, 2026-11-26); the debug probe
@@ -86,6 +97,8 @@ public final class TremorItems {
                         out.accept(SEISMOGRAPH.get());
                         out.accept(HUSH_CHARM.get());
                         out.accept(RESONANT_HELMET.get());
+                        out.accept(NEST_HEART.get());
+                        out.accept(ECHO_HELMET.get());
                         out.accept(RESONANCE_ARROW.get());
                         out.accept(UV_LAMP.get());
                         out.accept(LAMP.get());
@@ -105,6 +118,7 @@ public final class TremorItems {
         ITEMS.register(modBus);
         ENCHANTMENTS.register(modBus);
         TABS.register(modBus);
+        RECIPES.register(modBus);
         modBus.addListener(TremorItems::onCreativeTabs);
     }
 

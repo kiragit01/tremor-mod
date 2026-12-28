@@ -19,28 +19,43 @@ import tremor.Tremor;
  * over the eyes. Worn, it shows a lair's small one opening its stone on its heart as it strikes, the moment a blow kills
  * one ({@code tremor.core.lair.HeartRules}; drawn by {@code tremor.client.lair.WorldLairClient}); to anyone else they
  * strike shut. It is made of an iron helmet and guards as one (the owner: the price is a better helmet left off).
+ * Eight hearts torn out of nests by hand, laid round it, make it the echo helmet (the owner, 2026-12-28: «если собрал их и
+ * выложил вокруг резонансного шлема, то вот тебе улучшение. и тогда типа надо будет как минимум два-три логова
+ * залутать»; {@link KeepingRecipe}): its key clicks with it, and its wearer hears the world as the creature does for a
+ * while, as the creature hears the click ({@code tremor.hearing.Echolocation#click}).
  */
 public final class ResonantHelmetItem extends ArmorItem {
-    private static final ResourceLocation WORN = new ResourceLocation(Tremor.MODID,
-            "textures/models/armor/resonant_helmet_layer_1.png");
+    private final boolean echo;
+    private final String worn;
 
-    public ResonantHelmetItem(Properties properties) {
+    public ResonantHelmetItem(Properties properties, boolean echo) {
         super(ArmorMaterials.IRON, Type.HELMET, properties); // an iron helmet's durability, as on 1.21.1
+        this.echo = echo;
+        worn = new ResourceLocation(Tremor.MODID,
+                "textures/models/armor/" + (echo ? "echo" : "resonant") + "_helmet_layer_1.png").toString();
     }
 
-    /** Whether {@code entity} has one on its head. */
+    /** Whether {@code entity} has one on its head, either of the two. */
     public static boolean worn(LivingEntity entity) {
-        return entity.getItemBySlot(EquipmentSlot.HEAD).is(TremorItems.RESONANT_HELMET.get());
+        return entity.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof ResonantHelmetItem;
+    }
+
+    /** Whether {@code entity} has one on its head that clicks: the echo helmet. */
+    public static boolean clicks(LivingEntity entity) {
+        return entity.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof ResonantHelmetItem helmet && helmet.echo;
     }
 
     @Override
     public String getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, String type) {
-        return WORN.toString();
+        return worn;
     }
 
     @Override
     public void appendHoverText(ItemStack stack, net.minecraft.world.level.Level level, List<Component> lines,
                                 TooltipFlag flag) {
         lines.add(Component.translatable("item.tremor.resonant_helmet.sight").withStyle(ChatFormatting.GRAY));
+        if (echo) {
+            lines.add(Component.translatable("item.tremor.echo_helmet.click", Component.keybind("key.tremor.click")).withStyle(ChatFormatting.GRAY));
+        }
     }
 }

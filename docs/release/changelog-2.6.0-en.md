@@ -15,7 +15,13 @@ The ninth creature now truly tears a node apart, a nest's heart has to be torn o
 - A main nest no longer dies from one blow. Wait for it to breathe out, aim at the heart deep in the bud and hold the attack or the use key: your hand goes in, takes hold of the heart and tears it out. If you hold something, the other hand goes.
 - Too late for the in-breath, and the petals close on your arm. Strike them till they let go, or in three seconds the nest takes you by the legs. Another player can free you too.
 - Tear a heart out, and for 10 seconds you hear the world as the creature does. It is dark, and you see only what a sound has reached: your own pulse, steps, blows. Whoever makes a noise shows red through walls, and the lair's heart beats far off and shows you which way to go.
+- A nest's first heart stays with you: its shell crumbles off, and the heart is left in your hand. A nest that has grown back leaves nothing, so one lair gives four at most.
 - A nest can now be struck in third person (F5) as well.
+
+## The echo helmet
+
+- Lay eight nests' hearts around a resonant helmet on a crafting table and you get an echo helmet. Its enchantments, its name and its wear carry over.
+- Press X and it clicks, and for 7 seconds you hear the world as the creature does, wherever you are. The creature hears the click too.
 
 ## The maw
 
@@ -26,6 +32,7 @@ The ninth creature now truly tears a node apart, a nest's heart has to be torn o
 
 - A hill is made of what lies in the ground: grass on top, dirt under it, stone below. A crafting table in a field the creature crawls under stays one crafting table, not a pillar of them.
 - On steps and walls it is the block itself that moves, not a copy crawling out of a still one.
+- The ground a tremor raises is lit and shaded like the ground around it, by torches and lava in caves and with shader packs too: no more flat bright blocks, squares of light or steps of shadow on a tall hill.
 
 ## The creature grows
 
@@ -39,3 +46,28 @@ The ninth creature now truly tears a node apart, a nest's heart has to be torn o
 
 - Sometimes it is a copy of another place it ate you at before: an old mine, a field, your own house.
 - Sometimes you hear your own steps behind you. Stop, and it takes one more step than you did.
+- With BSL and Photon it is as dark as without a shader pack again.
+
+## The wasteland, the Depth and the Ebb
+
+- The wasteland's wave is seen from afar even at a short render distance, so you know what to run from.
+- The Depth's creature shows itself 20 seconds sooner: it swims out of the dark at about 18 seconds instead of 38.
+- However fast you swim, it stays about a breath's swim from you. A good swimmer still gets away.
+- It aims its maw at you and turns slowly and heavily. Small moves no longer jerk it about, and it no longer breaks air pockets with its flank.
+- With a shader pack it casts a shadow from the sun (Complementary and BSL; Photon on its high and ultra settings). Not on the mod's LOW quality.
+- After the tunnels, the blocks closing the way no longer close on a player who jumps into them.
+- Coming home from the Ebb never puts you inside blocks any more: you rise out of the oil at your spot or stand on the nearest free ground, and so do the dogs you lead out.
+
+## For servers and modpacks
+
+- New setting `awakening.onCatch`: a caught player can be swallowed at once with no Awakening (`SWALLOW`), or killed with no hollow at all (`KILL`). The default is unchanged. With `KILL`, `awakening.killThings` says where their things go: into the creature's belly (default), on the ground where they died, or gone.
+- Two new lists in the `belly` section make the Ebb give exact items. `firstGifts` is given to each player once, the first time they reach the Ebb; `gifts` every time. An entry is an item id with an optional count, e.g. `minecraft:diamond*3`. The items lie on the shore in a cache of their own, and whatever is not taken waits for the player. Random loot stays in the old caches' loot table.
+
+## Fixes
+
+- Punchy and Punchy Moves no longer pose a player a nest's tentacle has caught, and their arms no longer cover half the view.
+- With Photon and BSL the oil's wet ring round a lair darkens the ground as without a pack (under Photon it lit up pale yellow, under BSL it went black).
+- A block a lair mends comes back with its oil, not as bare stone in the black floor.
+- After leaving the Depth the game no longer keeps all of it in memory.
+- On NeoForge the resonant helmet can be enchanted like any other helmet.
+- A new advancement, Pruning, for your first Lair Vine.

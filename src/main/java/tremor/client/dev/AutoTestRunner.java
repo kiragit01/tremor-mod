@@ -943,7 +943,10 @@ final class AutoTestRunner {
             }
             case CMD -> player.connection.sendCommand(step.text());
             case TINT -> tremor.client.render.DeformationRenderer.tintCopies(step.number() == 1);
-            case PROBE -> report.line(tremor.client.ProbeTool.dev(step.text()));
+            case PROBE -> report.line(step.text().startsWith("advancements") ? AdvancementView.show(step.text())
+                    : step.text().startsWith("lang-") ? AdvancementView.lang(step.text().substring("lang-".length()))
+                    : tremor.client.ProbeTool.dev(step.text()));
+            case CRAFT -> report.line(craft());
             case SOUNDS -> {
                 sounds = step.number() == 1;
                 report.line("sounds: " + (sounds ? "reported" : "no longer reported"));
@@ -1304,7 +1307,7 @@ final class AutoTestRunner {
 
     private void pressKeys(Set<Script.HoldKey> keys) {
         for (Script.HoldKey key : keys) {
-            if (key == Script.HoldKey.SWAP && !mapping(key).isDown()) {
+            if ((key == Script.HoldKey.SWAP || key == Script.HoldKey.CLICK) && !mapping(key).isDown()) {
                 // The game acts on a click of this key, not on its being held: one press, one click.
                 KeyMapping.click(mapping(key).getKey());
             }
@@ -1377,6 +1380,7 @@ final class AutoTestRunner {
             case USE -> options.keyUse;
             case PROBE_ADD -> tremor.client.ProbeTool.ADD;
             case SWAP -> options.keySwapOffhand;
+            case CLICK -> tremor.client.echo.EchoView.CLICK;
         };
     }
 
@@ -1925,5 +1929,22 @@ final class AutoTestRunner {
     private static String position(LocalPlayer player) {
         return String.format(Locale.ROOT, "pos %.1f %.1f %.1f, yaw %.1f, pitch %.1f",
                 player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
+    }
+
+    /** What a crafting table makes of the player's first row of things, laid out three by three; it is put into the hand. */
+    private static String craft() {
+        var server = Minecraft.getInstance().getSingleplayerServer();
+        return server.submit(() -> {
+            var player = server.getPlayerList().getPlayers().get(0);
+            var grid = net.minecraft.core.NonNullList.withSize(9, net.minecraft.world.item.ItemStack.EMPTY);
+            for (int i = 0; i < 9; i++) {
+                grid.set(i, player.getInventory().getItem(9 + i).copy());
+            }
+            var input = new net.minecraft.world.inventory.TransientCraftingContainer(player.inventoryMenu, 3, 3, grid);
+            var made = server.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, player.level())
+                    .map(recipe -> recipe.assemble(input, player.level().registryAccess())).orElse(net.minecraft.world.item.ItemStack.EMPTY);
+            player.getInventory().setItem(player.getInventory().selected, made);
+            return "craft: " + made + " " + made.getTag();
+        }).join();
     }
 }

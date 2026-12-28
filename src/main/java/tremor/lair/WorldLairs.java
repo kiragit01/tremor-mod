@@ -4787,6 +4787,7 @@ public final class WorldLairs {
         } else if (live.phase != Phase.ASLEEP) {
             fail(player.serverLevel(), lair[0], live, player.serverLevel().getGameTime(), "a command");
         }
+        lair[0].hearts = 0;
         return 1;
     }
 

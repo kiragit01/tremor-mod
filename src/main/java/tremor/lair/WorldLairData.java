@@ -62,6 +62,15 @@ public final class WorldLairData extends SavedData {
          * world's time, through the lair's raids and its closing, its being let go and a restart.
          */
         long[] nestDied;
+        /** The main nests whose first heart was torn out by hand, a bit for each cave: one grown back leaves none ({@code NestHands}). */
+        int hearts;
+
+        /** The main nest of {@code cave}'s heart is torn out by hand: whether it is its first. */
+        boolean firstHeart(int cave) {
+            boolean first = (hearts & 1 << cave) == 0;
+            hearts |= 1 << cave;
+            return first;
+        }
 
         /** When the main nest of {@code cave} was killed (Long.MIN_VALUE: it lives). */
         long nestDied(int cave) {
@@ -180,6 +189,7 @@ public final class WorldLairData extends SavedData {
             if (l.nestDied != null && java.util.Arrays.stream(l.nestDied).anyMatch(d -> d != Long.MIN_VALUE)) {
                 t.putLongArray("nestDied", l.nestDied);
             }
+            t.putInt("hearts", l.hearts);
             t.putBoolean("gripRead", l.gripRead);
             if (l.outline != null) {
                 t.putIntArray("outline", l.outline);
@@ -239,6 +249,7 @@ public final class WorldLairData extends SavedData {
             l.gone = t.getInt("gone");
             l.crumbled = t.getInt("crumbled");
             l.nestDied = t.contains("nestDied") ? t.getLongArray("nestDied") : null;
+            l.hearts = t.getInt("hearts");
             l.gripRead = t.getBoolean("gripRead");
             int[] outline = t.getIntArray("outline");
             l.outline = outline.length == WorldLairs.OUTLINE ? outline : null;
