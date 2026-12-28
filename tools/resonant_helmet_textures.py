@@ -4,7 +4,11 @@ is read from a texture: the iron helmet's item and worn textures and the amethys
 shard in the mod, so the helmet sits beside the game's own armour. The drawings give each pixel a shade; the shades are
 then noised pixel by pixel by a seed, so that no fill is flat. Light from the upper left.
 
-Writes the item texture (16 by 16) and the worn texture (the head of the armour layout, 64 by 32).
+The echo helmet (tremor:echo_helmet) is the same helmet with eight nests' hearts grown into it: the lair's own flesh in
+its lenses and creeping over the iron. The nest's heart (tremor:nest_heart): what is left of it in the hand, a dry lump
+of that flesh with the stubs of its strands, still red in its cracks.
+
+Writes the item textures (16 by 16) and the worn textures (the head of the armour layout, 64 by 32).
 
 Run from the repository root, after a build has fetched the game:
     python tools/resonant_helmet_textures.py          into the mod
@@ -88,6 +92,86 @@ WORN = {
     ],
 }
 
+# The echo helmet: the lenses' shades are the flesh's (a its darkest .. e its glow), v and w its veins over the iron.
+ECHO = [
+    "................",
+    "................",
+    "................",
+    ".....1111v11....",
+    "....1455wv441...",
+    "...1vv666v4431..",
+    "...15wv55w4vv1..",
+    "...14aaawaaa31..",
+    "...1vecbaebcw1..",
+    "...13cdbacdb21..",
+    "...1vaaavaaaw1..",
+    "...12w0v200v21..",
+    "....1v000021v...",
+    ".....11...11....",
+    "................",
+    "................",
+]
+ECHO_WORN = {
+    (8, 0): [
+        "4v566v54",
+        "4wv66w54",
+        "456wvv43",
+        "4556vw43",
+        "445vw443",
+        "44vw5v43",
+        "3vw544v3",
+        "3v4443v2",
+    ],
+    (0, 8): [  # right
+        "345v4433",
+        "4vvw5443",
+        "4w5vv433",
+        "3444wv32",
+        "3433....",
+    ],
+    (8, 8): [  # front
+        "4v56554v",
+        "5wv66vw4",
+        "445vw443",
+        "3ec33ec3",
+        ".cb33cb.",
+    ],
+    (16, 8): [  # left
+        "33v45543",
+        "34wv5v54",
+        "334vvw44",
+        "233w4v43",
+        "....3343",
+    ],
+    (24, 8): [  # back
+        "344v5443",
+        "3v5wv443",
+        "3wv4wv33",
+        "234v4w32",
+        "233w4v32",
+        "..23v2..",
+    ],
+}
+# The heart: 1 its dark edge .. 5 its lit side, g and h the red still in its cracks, s and t the stubs of its strands.
+HEART = [
+    "................",
+    "....s.......s...",
+    "....st.s...st...",
+    ".....t.st.st....",
+    ".....1111tt1....",
+    "....145443331...",
+    "...14554g33221..",
+    "...1454ghg3221..",
+    "...144g3hh2321..",
+    "...1343g3hg221..",
+    "...133223g2211..",
+    "....1332222211..",
+    ".....112222111..",
+    "...ss..11111....",
+    "...s....t..tt...",
+    ".............s..",
+]
+
 
 def shades(im):
     colours = {c[:3] for _, c in im.convert("RGBA").getcolors(1 << 16) if c[3] == 255}
@@ -102,8 +186,12 @@ def palettes(jar):
     assert (len(item_iron), len(worn_iron), len(amethyst)) == (7, 7, 7), "not the 1.21.1 textures"
     lens = {"a": amethyst[0], "b": amethyst[1], "c": amethyst[2], "d": amethyst[3], "e": amethyst[4],
             "r": shard[-2], "s": shard[2]}  # the shard's red and a dark red of it, not its pink shine
-    return ({str(i): c for i, c in enumerate([item_iron[0]] + item_iron)} | lens,
-            {str(i): c for i, c in enumerate([worn_iron[0]] + worn_iron)} | lens)
+    grip, lit = (shades(Image.open(TEX + "block/" + name + ".png").crop((0, 0, 16, 16))) for name in ("lair_grip", "lair_vein_lit"))
+    flesh = {"a": grip[0], "b": lit[0], "c": lit[1], "d": lit[2], "e": lit[3], "v": lit[0], "w": grip[-2]}
+    heart = {"1": grip[0], "2": grip[2], "3": grip[3], "4": grip[-1], "5": lit[0], "g": lit[1], "h": lit[2],
+             "s": grip[1], "t": grip[-1]}
+    return [{str(i): c for i, c in enumerate([iron[0]] + iron)} | more
+            for more in (lens, flesh) for iron in (item_iron, worn_iron)] + [heart]
 
 
 def paint(im, x0, y0, rows, pal, rnd):
@@ -117,16 +205,31 @@ def paint(im, x0, y0, rows, pal, rnd):
             im.putpixel((x0 + x, y0 + y), pal[c] + (255,))
 
 
-def draw(item_pal, worn_pal):
+def draw(jar):
+    """Name in the mod's textures -> picture."""
+    item_iron, worn_iron, item_flesh, worn_flesh, heart = palettes(jar)
+    out = {}
+    for name, item_rows, worn_rows, item_pal, worn_pal in (("resonant", ITEM, WORN, item_iron, worn_iron),
+                                                           ("echo", ECHO, ECHO_WORN, item_flesh, worn_flesh)):
+        rnd = random.Random(SEED)
+        assert all(len(r) == 16 for r in item_rows)
+        item = out[f"item/{name}_helmet"] = Image.new("RGBA", (16, 16))
+        paint(item, 0, 0, item_rows, item_pal, rnd)
+        worn = out[f"models/armor/{name}_helmet_layer_1"] = Image.new("RGBA", (64, 32))
+        for (x, y), rows in worn_rows.items():
+            assert all(len(r) == 8 for r in rows)
+            paint(worn, x, y, rows, worn_pal, rnd)
+    lump = out["item/nest_heart"] = Image.new("RGBA", (16, 16))
+    assert all(len(r) == 16 for r in HEART)
     rnd = random.Random(SEED)
-    assert all(len(r) == 16 for r in ITEM)
-    item = Image.new("RGBA", (16, 16))
-    paint(item, 0, 0, ITEM, item_pal, rnd)
-    worn = Image.new("RGBA", (64, 32))
-    for (x, y), rows in WORN.items():
-        assert all(len(r) == 8 for r in rows)
-        paint(worn, x, y, rows, worn_pal, rnd)
-    return item, worn
+    for y, row in enumerate(HEART):
+        for x, c in enumerate(row):
+            if c in "2345":
+                n = rnd.random()
+                c = str(max(2, min(5, int(c) + (-1 if n < 0.2 else 1 if n > 0.84 else 0))))
+            if c != ".":
+                lump.putpixel((x, y), heart[c] + (255,))
+    return out
 
 
 if __name__ == "__main__":
@@ -134,15 +237,13 @@ if __name__ == "__main__":
     if not found:
         raise SystemExit("no game jar under build/moddev/artifacts: build once")
     with zipfile.ZipFile(found[0]) as jar:
-        item, worn = draw(*palettes(jar))
-    if len(sys.argv) > 1:
-        out = sys.argv[1]
-        item.save(out + "/resonant_helmet.png")
-        worn.save(out + "/resonant_helmet_layer_1.png")
-        item.resize((128, 128), Image.NEAREST).save(out + "/resonant_helmet_x8.png")
-        worn.resize((512, 256), Image.NEAREST).save(out + "/resonant_helmet_layer_1_x8.png")
-    else:
-        os.makedirs(TEX + "models/armor", exist_ok=True)
-        item.save(TEX + "item/resonant_helmet.png")
-        worn.save(TEX + "models/armor/resonant_helmet_layer_1.png")
+        pictures = draw(jar)
+    for name, im in pictures.items():
+        if len(sys.argv) > 1:
+            path = sys.argv[1] + "/" + name.split("/")[-1]
+            im.save(path + ".png")
+            im.resize((im.width * 8, im.height * 8), Image.NEAREST).save(path + "_x8.png")
+        else:
+            os.makedirs(os.path.dirname(TEX + name), exist_ok=True)
+            im.save(TEX + name + ".png")
     print("written")

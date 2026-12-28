@@ -147,7 +147,7 @@ public final class EchoView {
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         while (CLICK.consumeClick()) {
-            if (mc.player != null && ResonantHelmetItem.worn(mc.player)) {
+            if (mc.player != null && ResonantHelmetItem.clicks(mc.player)) {
                 PacketDistributor.sendToServer(TremorClickPayload.INSTANCE);
             }
         }

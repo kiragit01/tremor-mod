@@ -33,7 +33,7 @@ public final class Echolocation {
     public static final int HEART = 200;
     /** Its first beat is seen so far, or its hearer would not know where they are (blocks). */
     private static final float FIRST = 25;
-    /** A click of the resonant helmet gives it for so long, is so loud (a door is about as loud), and comes no oftener (ticks). */
+    /** A click of the echo helmet gives it for so long, is so loud (a door is about as loud), and comes no oftener (ticks). */
     private static final int CLICK = 140, AGAIN = 20;
     private static final double LOUD = 12;
     /** A noise as strong as 1 carries so far (blocks), a stronger one farther by this power of it. */
@@ -48,12 +48,15 @@ public final class Echolocation {
     private static final class Span {
         final long from, until;
         final float first;
+        /** What its player has in the hand as it begins: what is left of the heart that gives it. */
+        final ItemStack left;
         boolean told;
 
-        Span(long from, long until, float first) {
+        Span(long from, long until, float first, ItemStack left) {
             this.from = from;
             this.until = until;
             this.first = first;
+            this.left = left;
         }
     }
 
@@ -62,10 +65,13 @@ public final class Echolocation {
     private Echolocation() {
     }
 
-    /** {@code player} hears so for {@code ticks}, {@code after} so many from now; not if they are dead or gone by then. */
-    public static void begin(ServerPlayer player, int after, int ticks) {
+    /**
+     * {@code player} hears so for {@code ticks}, {@code after} so many from now, and is given {@code left} then; not if they
+     * are dead or gone by then.
+     */
+    public static void begin(ServerPlayer player, int after, int ticks, ItemStack left) {
         long from = player.level().getGameTime() + after;
-        SPANS.put(player.getUUID(), new Span(from, from + ticks, FIRST));
+        SPANS.put(player.getUUID(), new Span(from, from + ticks, FIRST, left));
     }
 
     /**
@@ -74,7 +80,11 @@ public final class Echolocation {
      */
     public static void click(ServerPlayer player) {
         ItemStack helmet = player.getItemBySlot(EquipmentSlot.HEAD);
-        if (!player.isAlive() || player.isSpectator() || !ResonantHelmetItem.worn(player) || player.getCooldowns().isOnCooldown(helmet.getItem())
+        Span old = SPANS.get(player.getUUID());
+        if (old != null && !old.told) {
+            return; // a heart is crumbling in the hand
+        }
+        if (!player.isAlive() || player.isSpectator() || !ResonantHelmetItem.clicks(player) || player.getCooldowns().isOnCooldown(helmet.getItem())
                 || TremorSwitch.off(player.serverLevel())) {
             return;
         }
@@ -82,11 +92,11 @@ public final class Echolocation {
         helmet.hurtAndBreak(1, player, EquipmentSlot.HEAD);
         player.level().playSound(null, player.getX(), player.getEyeY(), player.getZ(), SoundEvents.SCULK_CLICKING, SoundSource.PLAYERS, 1, 1.3F);
         long now = player.level().getGameTime();
-        Span old = SPANS.get(player.getUUID()), span = new Span(now, Math.max(now + CLICK, old == null ? 0 : old.until), 0);
+        Span span = new Span(now, Math.max(now + CLICK, old == null ? 0 : old.until), 0, ItemStack.EMPTY);
         span.told = true;
         SPANS.put(player.getUUID(), span);
         PacketDistributor.sendToPlayer(player, new TremorEchoPayload((int) (span.until - now), 0, 0, 0, 0, -1, false));
-        VibrationListener.fromPlayer(player, "click", LOUD, "resonant helmet");
+        VibrationListener.fromPlayer(player, "click", LOUD, "echo helmet");
     }
 
     private static boolean hears(ServerPlayer player, long now) {
@@ -131,6 +141,9 @@ public final class Echolocation {
             if (!span.told && now >= span.from) {
                 span.told = true;
                 PacketDistributor.sendToPlayer(player, new TremorEchoPayload((int) (span.until - now), 0, 0, 0, span.first, -1, false));
+                if (!span.left.isEmpty()) {
+                    player.getInventory().placeItemBackInInventory(span.left);
+                }
             }
             return false;
         });

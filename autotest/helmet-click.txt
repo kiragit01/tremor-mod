@@ -1,4 +1,4 @@
-# The resonant helmet's click (the owner, 2026-12-26: «чуйка сталкера/ведьмака»), a night meadow: a villager and two zombies
+# The echo helmet's click (the owner, 2026-12-26: «чуйка сталкера/ведьмака»), a night meadow: a villager and two zombies
 # walking about, a sheep that keeps still, the creature thirty blocks off with its own mind. A click, a look round, a few
 # steps, a second click; the click is heard by the creature too. c*: every other tick.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=helmet-click.txt -Ptremor_autotest_timeout=300
@@ -24,7 +24,7 @@ cmd execute positioned -1747.5 140 1745.5 positioned over motion_blocking_no_lea
 cmd kill @e[type=!player]
 cmd gamemode survival
 cmd effect give @s minecraft:resistance infinite 255 true
-cmd item replace entity @s armor.head with tremor:resonant_helmet
+cmd item replace entity @s armor.head with tremor:echo_helmet
 wait 40
 waitchunks
 look -90 4

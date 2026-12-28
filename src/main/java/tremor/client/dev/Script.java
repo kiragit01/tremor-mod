@@ -109,7 +109,7 @@ record Script(Path path, List<Step> steps) {
     static final int FPS_UNLIMITED = 260;
 
     enum Kind {
-        WAIT, WAITCHUNKS, CMD, HUD, TINT, POPS, SOUNDS, STILL, WHOLE, VIEW, LOOK, TURN, PITCH, LOOKAT, HOLD, PRESS, RELEASE, GRAPHICS, FPS, RENDER, BENCH, SCREENSHOT, EVERY, LOG, CONFIG, WAITFOR, WAITMINI, QUIT,
+        WAIT, WAITCHUNKS, CMD, HUD, TINT, POPS, SOUNDS, STILL, WHOLE, VIEW, LOOK, TURN, PITCH, LOOKAT, HOLD, PRESS, RELEASE, GRAPHICS, FPS, RENDER, BENCH, SCREENSHOT, EVERY, LOG, CONFIG, WAITFOR, WAITMINI, QUIT, CRAFT,
         PROBE,
         INVALID
     }
@@ -438,6 +438,10 @@ record Script(Path path, List<Step> steps) {
                             args[0].equals("film") ? AutoTestRunner.FILM : args[0].startsWith("1/") ? -parseInt(args[0].substring(2), 1) : parseInt(args[0], 0));
                 }
                 case "log" -> Step.of(line, source, Kind.LOG, rest, 0);
+                case "craft" -> {
+                    expectArgs(args, 0, 0, "craft");
+                    yield Step.of(line, source, Kind.CRAFT, "", 0);
+                }
                 case "config" -> {
                     if (args.length < 2) {
                         throw new IllegalArgumentException("usage: config <path> <value>");
