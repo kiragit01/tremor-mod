@@ -1,0 +1,260 @@
+# A nest's heart torn out with both hands full, with Punchy and Punchy Moves (the owner, 2026-12-28: «косяк заметил с
+# панчи опять же или панчи мувис доставание узла когда две руки занято багает»): sword and shield (a*), sword and torch
+# (b*), a block in each hand (c*), a shield alone (d*); each let go early (*l_), torn out (*t_), caught and struck free
+# (*c_), every tick from the player's own eyes. To be run with the two jars in run-autotest/mods and their config folders
+# of his profile (autotest/echo-hands.txt); the same without them must look as ever (nesthand-scene.txt first).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nesthand-punchy.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+waitchunks
+cmd gamerule sendCommandFeedback false
+view first
+cmd gamemode creative
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tremor worldlair nest 1 back 0
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+waitchunks
+cmd tremor worldlair nest 1 anger 0
+cmd gamemode survival
+wait 200
+hold forward+sneak 10
+wait 10
+cmd clear @s
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+cmd item replace entity @s weapon.offhand with minecraft:shield
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tremor worldlair nest 1 anger 0
+wait 40
+log --- a: sword and shield: let go early
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 100
+every 1 al_
+wait 6
+hold attack 2
+wait 34
+every 0 -
+cmd tremor status on
+cmd tremor worldlair nest 1 anger 0
+log --- a: sword and shield: torn out
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 100
+every 1 at_
+wait 6
+hold attack 30
+wait 74
+every 0 -
+wait 10
+cmd tremor status on
+cmd tremor worldlair nest 1 back 0
+cmd tremor worldlair nest 1 anger 0
+wait 20
+log --- a: sword and shield: caught, struck free
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 124
+every 1 ac_
+wait 6
+hold attack 20
+wait 14
+hold attack 1
+wait 13
+hold attack 1
+wait 13
+hold attack 1
+wait 40
+every 0 -
+cmd tremor status on
+cmd tremor worldlair nest 1 anger 0
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+wait 10
+hold forward+sneak 10
+wait 10
+cmd clear @s
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+cmd item replace entity @s weapon.offhand with minecraft:torch
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tremor worldlair nest 1 anger 0
+wait 40
+log --- b: sword and torch: let go early
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 100
+every 1 bl_
+wait 6
+hold attack 2
+wait 34
+every 0 -
+cmd tremor status on
+cmd tremor worldlair nest 1 anger 0
+log --- b: sword and torch: torn out
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 100
+every 1 bt_
+wait 6
+hold attack 30
+wait 74
+every 0 -
+wait 10
+cmd tremor status on
+cmd tremor worldlair nest 1 back 0
+cmd tremor worldlair nest 1 anger 0
+wait 20
+log --- b: sword and torch: caught, struck free
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 124
+every 1 bc_
+wait 6
+hold attack 20
+wait 14
+hold attack 1
+wait 13
+hold attack 1
+wait 13
+hold attack 1
+wait 40
+every 0 -
+cmd tremor status on
+cmd tremor worldlair nest 1 anger 0
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+wait 10
+hold forward+sneak 10
+wait 10
+cmd clear @s
+cmd item replace entity @s weapon.mainhand with minecraft:stone
+cmd item replace entity @s weapon.offhand with minecraft:oak_planks
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tremor worldlair nest 1 anger 0
+wait 40
+log --- c: a block in each hand: let go early
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 100
+every 1 cl_
+wait 6
+hold attack 2
+wait 34
+every 0 -
+cmd tremor status on
+cmd tremor worldlair nest 1 anger 0
+log --- c: a block in each hand: torn out
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 100
+every 1 ct_
+wait 6
+hold attack 30
+wait 74
+every 0 -
+wait 10
+cmd tremor status on
+cmd tremor worldlair nest 1 back 0
+cmd tremor worldlair nest 1 anger 0
+wait 20
+log --- c: a block in each hand: caught, struck free
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 124
+every 1 cc_
+wait 6
+hold attack 20
+wait 14
+hold attack 1
+wait 13
+hold attack 1
+wait 13
+hold attack 1
+wait 40
+every 0 -
+cmd tremor status on
+cmd tremor worldlair nest 1 anger 0
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+wait 10
+hold forward+sneak 10
+wait 10
+cmd clear @s
+cmd item replace entity @s weapon.mainhand with minecraft:air
+cmd item replace entity @s weapon.offhand with minecraft:shield
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tremor worldlair nest 1 anger 0
+wait 40
+log --- d: the main hand empty, a shield in the other: let go early
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 100
+every 1 dl_
+wait 6
+hold attack 2
+wait 34
+every 0 -
+cmd tremor status on
+cmd tremor worldlair nest 1 anger 0
+log --- d: the main hand empty, a shield in the other: torn out
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 100
+every 1 dt_
+wait 6
+hold attack 30
+wait 74
+every 0 -
+wait 10
+cmd tremor status on
+cmd tremor worldlair nest 1 back 0
+cmd tremor worldlair nest 1 anger 0
+wait 20
+log --- d: the main hand empty, a shield in the other: caught, struck free
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+probe nestgrab-aim-heart
+wait 124
+every 1 dc_
+wait 6
+hold attack 20
+wait 14
+hold attack 1
+wait 13
+hold attack 1
+wait 13
+hold attack 1
+wait 40
+every 0 -
+cmd tremor status on
+cmd tremor worldlair nest 1 anger 0
+cmd effect give @s minecraft:instant_health 1 5 true
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+wait 10
+hold forward+sneak 10
+wait 10
+cmd clear @s
+quit
