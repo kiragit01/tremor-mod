@@ -1,0 +1,27 @@
+# The hands in the echo's sight (the owner, 2026-12-28: «баговано работает пропадение своих рук с панчи мувис и обычным
+# панчи»): they go down as the dark closes in and come up with the light; to be run with Punchy in run-autotest/mods too.
+cmd tremor status on
+cmd gamerule doDaylightCycle false
+cmd time set 6000
+cmd kill @e[type=!player]
+cmd clear @s
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd item replace entity @s armor.head with iron_helmet[custom_data={tremor_echo:1b}]
+cmd item replace entity @s weapon.mainhand with iron_sword
+hud on
+view first
+wait 60
+screenshot before
+press click
+wait 2
+release
+every 2 p
+wait 26
+every 0 -
+wait 104
+every 2 q
+wait 34
+every 0 -
+screenshot after
+quit

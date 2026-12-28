@@ -1,15 +1,16 @@
-# The echo helmet made and used (the owner, 2026-12-28: «если собрал их и выложил вокруг резонансного шлема, то вот тебе
-# улучшение»): eight nests' hearts round a worn, named, enchanted resonant helmet; the click of the one and of the other.
+# The echo grown into a helmet of any kind (the owner, 2026-12-28: «вайбом как с разным дизайном на броню, типа и тут
+# наносить на разные шлема»): eight nests' hearts round a worn, named, enchanted, trimmed one; how it lies on every kind and
+# on its picture; the key wakes it without a sound and, pressed again, it clicks.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=echo-helmet.txt -Ptremor_autotest_timeout=200
 cmd tremor status on
 cmd gamerule sendCommandFeedback true
 cmd gamerule doDaylightCycle false
-cmd time set 18000
+cmd time set 6000
 cmd kill @e[type=!player]
 cmd clear @s
 cmd gamemode survival
 cmd effect give @s minecraft:resistance infinite 255 true
-cmd item replace entity @s hotbar.0 with tremor:resonant_helmet[damage=20,custom_name='"Mine"']
+cmd item replace entity @s hotbar.0 with diamond_helmet[damage=20,custom_name='"Mine"',trim={material:"minecraft:gold",pattern:"minecraft:silence"}]
 cmd enchant @s minecraft:protection 4
 wait 5
 log THE ENCHANTED ONE
@@ -40,19 +41,56 @@ press click
 wait 2
 release
 wait 20
+cmd data get entity @s SelectedItem
 cmd item replace entity @s armor.head from entity @s hotbar.0
 cmd clear @s tremor:nest_heart
-cmd give @s tremor:nest_heart
 wait 20
-screenshot worn-echo
+screenshot worn-diamond
+cmd item replace entity @s hotbar.1 with leather_helmet[custom_data={tremor_echo:1b}]
+cmd item replace entity @s armor.head from entity @s hotbar.1
+wait 8
+screenshot worn-leather_helmet
+cmd item replace entity @s hotbar.2 with chainmail_helmet[custom_data={tremor_echo:1b}]
+cmd item replace entity @s armor.head from entity @s hotbar.2
+wait 8
+screenshot worn-chainmail_helmet
+cmd item replace entity @s hotbar.3 with iron_helmet[custom_data={tremor_echo:1b}]
+cmd item replace entity @s armor.head from entity @s hotbar.3
+wait 8
+screenshot worn-iron_helmet
+cmd item replace entity @s hotbar.4 with golden_helmet[custom_data={tremor_echo:1b}]
+cmd item replace entity @s armor.head from entity @s hotbar.4
+wait 8
+screenshot worn-golden_helmet
+cmd item replace entity @s hotbar.5 with netherite_helmet[custom_data={tremor_echo:1b}]
+cmd item replace entity @s armor.head from entity @s hotbar.5
+wait 8
+screenshot worn-netherite_helmet
+cmd item replace entity @s hotbar.6 with turtle_helmet[custom_data={tremor_echo:1b}]
+cmd item replace entity @s armor.head from entity @s hotbar.6
+wait 8
+screenshot worn-turtle_helmet
+cmd item replace entity @s hotbar.7 with tremor:resonant_helmet[custom_data={tremor_echo:1b}]
+cmd item replace entity @s armor.head from entity @s hotbar.7
+wait 8
+screenshot worn-resonant_helmet
+cmd give @s tremor:nest_heart
 view first
-wait 10
+wait 12
 screenshot in-hand
-log THE ECHO ONE CLICKS
+log IT WAKES WITHOUT A SOUND
+press click
+wait 2
+release
+wait 26
+screenshot woke
+log PRESSED AGAIN IT CLICKS
 press click
 wait 2
 release
 wait 12
-screenshot click
-cmd data get entity @s Inventory
+screenshot clicked
+wait 160
+screenshot over
+cmd data get entity @s ArmorItems
 quit
