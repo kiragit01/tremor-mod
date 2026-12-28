@@ -992,7 +992,8 @@ public final class MainNests {
                 first.heartStruck, first.opened, first.snakeHits, first.snakeAt.clone(), first.snakeAim.clone(),
                 first.snakeDodge.clone(), first.snakeReel.clone(), first.snakeCut.clone(), first.died, first.flinchUntil,
                 (float) first.breathFrom, first.angerAt, (float) first.anger, first.death, NestHands.id(level, first.hand),
-                first.hand.does | (first.hand.off ? NestHand.OFF : 0) | (first.hand.kept ? NestHand.KEPT : 0), first.hand.since, first.hand.pried, first.hand.priedAt);
+                first.hand.does | (first.hand.off ? NestHand.OFF : 0) | (first.hand.kept ? NestHand.KEPT : 0), first.hand.since,
+                first.hand.pried, first.hand.priedAt);
         for (ServerPlayer player : level.players()) {
             if (WorldLairs.about(lair, player.getX(), player.getZ(), WorldLairs.STAIN_TRACK)) {
                 PacketDistributor.sendToPlayer(player, told);
