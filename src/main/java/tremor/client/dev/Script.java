@@ -81,6 +81,8 @@ import java.util.stream.Collectors;
  * waitfor &lt;maxTicks&gt; &lt;regex&gt;   wait until a chat line received after this step started matches the regex, at most
  *                              maxTicks client ticks (at least 1); a timeout is a FAIL that counts as an error, and
  *                              the script goes on either way
+ * craft [smithing|anvil|grindstone]  what a crafting table, or that block, makes of the player's things from inventory.0
+ *                              on (the table's three by three), into the hand; the report has it and its tooltip
  * quit                         write the report, save the world and close the game (also at the end of the script)
  * </pre>
  * {@code config}: the path is the dotted key of a value in the common config ({@code spawn.baseChance}) or, with the
@@ -439,8 +441,11 @@ record Script(Path path, List<Step> steps) {
                 }
                 case "log" -> Step.of(line, source, Kind.LOG, rest, 0);
                 case "craft" -> {
-                    expectArgs(args, 0, 0, "craft");
-                    yield Step.of(line, source, Kind.CRAFT, "", 0);
+                    expectArgs(args, 0, 1, "craft [smithing|anvil|grindstone]");
+                    if (!List.of("", "smithing", "anvil", "grindstone").contains(rest)) {
+                        throw new IllegalArgumentException("usage: craft [smithing|anvil|grindstone]");
+                    }
+                    yield Step.of(line, source, Kind.CRAFT, rest, 0);
                 }
                 case "config" -> {
                     if (args.length < 2) {

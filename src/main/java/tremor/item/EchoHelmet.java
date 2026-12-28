@@ -7,7 +7,7 @@ import net.minecraft.world.item.ItemStack;
 /**
  * Any helmet with eight nests' hearts grown into it ({@link KeepingRecipe}; the owner, 2026-12-28: «вайбом как с разным
  * дизайном на броню, типа и тут наносить на разные шлема»): it stays what it was, and lets its wearer hear the world as the
- * creature does ({@link tremor.hearing.Echolocation#click}). How it looks: {@code tremor.client.echo.EchoLook}.
+ * creature does ({@link tremor.hearing.Echolocation#click}). How it looks: {@code tremor.client.HelmetLook}.
  */
 public final class EchoHelmet {
     private static final String GROWN = "tremor_echo";

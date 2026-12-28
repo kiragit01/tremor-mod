@@ -29,8 +29,9 @@ public final class TremorClient {
         modBus.addListener(tremor.client.hint.SpotHints::onRegisterGuiOverlays); // the hints at the spot
         modBus.addListener(tremor.client.depth.SkipButton::onRegisterKeys);
         modBus.addListener(tremor.client.echo.EchoView::onRegisterKeys);
-        modBus.addListener(tremor.client.echo.EchoLook::onAddLayers);
-        modBus.addListener(tremor.client.echo.EchoLook::onItemDecorations);
+        modBus.addListener(tremor.client.HelmetLook::onAddLayers);
+        modBus.addListener(tremor.client.HelmetLook::onRegisterModels);
+        modBus.addListener(tremor.client.HelmetLook::onModelsBaked);
         tremor.client.depth.SkipButton.init();
         modBus.addListener(tremor.client.DebugProbeHud::onRegisterGuiOverlays);
         modBus.addListener(tremor.client.ProbeTool::onRegisterKeys);

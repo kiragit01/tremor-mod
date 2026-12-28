@@ -24,6 +24,22 @@
           }
         ]
       }
+    },
+    "made_helmet": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "nbt": "{tremor_resonant:1b}"
+          }
+        ]
+      }
     }
-  }
+  },
+  "requirements": [
+    [
+      "has_helmet",
+      "made_helmet"
+    ]
+  ]
 }
