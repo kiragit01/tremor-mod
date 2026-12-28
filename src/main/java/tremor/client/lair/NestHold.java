@@ -691,6 +691,11 @@ public final class NestHold {
         return punchy;
     }
 
+    /** Whether Punchy asks where its arms are to be ({@link NestReach#sunk}). */
+    public static boolean punchyAsks() {
+        return NestReach.PUNCHY;
+    }
+
     /** Whether a mod that poses the player's body anew after the game set it up is loaded (Punchy Moves). */
     private static boolean reposed() {
         if (reposed == null) {
