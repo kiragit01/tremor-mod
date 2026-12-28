@@ -1,0 +1,16 @@
+{
+  "textures": {
+    "particle": "tremor:item/resonant_overlay",
+    "over": "tremor:item/resonant_overlay"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 7.48],
+      "to": [16, 16, 8.52],
+      "faces": {
+        "south": {"uv": [0, 0, 16, 16], "texture": "#over"},
+        "north": {"uv": [16, 0, 0, 16], "texture": "#over"}
+      }
+    }
+  ]
+}

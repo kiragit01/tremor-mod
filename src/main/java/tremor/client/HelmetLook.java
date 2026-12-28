@@ -1,48 +1,62 @@
 package tremor.client;
 
+import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
+
+import javax.annotation.Nullable;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.EntityModelSet;
 import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.ItemOverrides;
 import net.minecraft.client.renderer.entity.ArmorStandRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.client.IItemDecorator;
 import net.minecraftforge.client.event.EntityRenderersEvent;
-import net.minecraftforge.client.event.RegisterItemDecorationsEvent;
+import net.minecraftforge.client.event.ModelEvent;
+import net.minecraftforge.client.model.BakedModelWrapper;
 import tremor.Tremor;
 import tremor.item.EchoHelmet;
 import tremor.item.ResonantHelmetItem;
 
 /**
- * What lies over whatever helmet it was put in, as a trim lies on it, on the head and on its picture: the nests' flesh
- * creeping over an {@link EchoHelmet}, the two lenses of a resonant one ({@link ResonantHelmetItem}). (shortcut: not on one
- * held in the hand or lying about; on a modded helmet of its own shape it lies where the game's helmet would be)
+ * What lies over whatever helmet it was put in, as a trim lies on it, on the head and on its picture, in the inventory as in
+ * the hand, on the ground and in a frame: the nests' flesh creeping over an {@link EchoHelmet}, the two lenses of a resonant
+ * one ({@link ResonantHelmetItem}). (shortcut: not on a mob's head; on a modded helmet of its own shape it lies where the
+ * game's helmet would be)
  */
 public final class HelmetLook {
     /** The lower first: on the picture the lenses lie over the flesh and leave its sides to be seen. */
     private enum Over {
         FLESH("echo", EchoHelmet::is), LENSES("resonant", ResonantHelmetItem::is);
 
-        final ResourceLocation worn, picture;
+        final ResourceLocation worn;
+        final ResourceLocation picture;
         final Predicate<ItemStack> on;
 
         Over(String name, Predicate<ItemStack> on) {
             worn = new ResourceLocation(Tremor.MODID, "textures/models/armor/" + name + "_layer_1.png");
-            picture = new ResourceLocation(Tremor.MODID, "textures/item/" + name + "_overlay.png");
+            picture = new ResourceLocation(Tremor.MODID, "item/" + name + "_overlay");
             this.on = on;
         }
     }
@@ -61,20 +75,65 @@ public final class HelmetLook {
         }
     }
 
-    public static void onItemDecorations(RegisterItemDecorationsEvent event) {
-        IItemDecorator look = (graphics, font, stack, x, y) -> {
-            for (Over over : Over.values()) {
-                if (over.on.test(stack)) {
-                    graphics.pose().pushPose();
-                    graphics.pose().translate(0, 0, 200); // over the thing, as its count is
-                    graphics.blit(over.picture, x, y, 0, 0, 16, 16, 16, 16);
-                    graphics.pose().popPose();
-                }
-            }
-            return false;
-        };
+    public static void onRegisterModels(ModelEvent.RegisterAdditional event) {
+        for (Over over : Over.values()) {
+            event.register(over.picture);
+        }
+    }
+
+    public static void onModelsBaked(ModelEvent.ModifyBakingResult event) {
+        Map<Over, BakedModel> pictures = new EnumMap<>(Over.class);
+        for (Over over : Over.values()) {
+            pictures.put(over, event.getModels().get(over.picture));
+        }
         BuiltInRegistries.ITEM.stream().filter(item -> item instanceof ArmorItem armor && armor.getType() == ArmorItem.Type.HELMET)
-                .forEach(item -> event.register(item, look));
+                .forEach(item -> event.getModels().computeIfPresent(new ModelResourceLocation(BuiltInRegistries.ITEM.getKey(item), "inventory"),
+                        (at, own) -> new Picture(own, pictures)));
+    }
+
+    /** A helmet's picture: its own, trimmed or not, and what was put in it over that. */
+    private static final class Picture extends BakedModelWrapper<BakedModel> {
+        private final ItemOverrides overrides;
+
+        Picture(BakedModel own, Map<Over, BakedModel> pictures) {
+            super(own);
+            overrides = new ItemOverrides() {
+                @Override
+                public BakedModel resolve(BakedModel model, ItemStack stack, @Nullable ClientLevel level, @Nullable LivingEntity holder, int seed) {
+                    BakedModel now = own.getOverrides().resolve(own, stack, level, holder, seed);
+                    List<BakedModel> over = Arrays.stream(Over.values()).filter(o -> o.on.test(stack)).map(pictures::get).toList();
+                    return now == null || over.isEmpty() ? now : new Covered(now, over);
+                }
+            };
+        }
+
+        @Override
+        public ItemOverrides getOverrides() {
+            return overrides;
+        }
+    }
+
+    /**
+     * One pass more for each thing over it. Each lies a hair out of the one below ({@code models/item/*_overlay.json}): in one
+     * plane an enchanted helmet's shimmer would be drawn on it once for every pass.
+     */
+    private static final class Covered extends BakedModelWrapper<BakedModel> {
+        private final List<BakedModel> over;
+
+        Covered(BakedModel own, List<BakedModel> over) {
+            super(own);
+            this.over = over;
+        }
+
+        @Override
+        public BakedModel applyTransform(ItemDisplayContext where, PoseStack pose, boolean left) {
+            return new Covered(super.applyTransform(where, pose, left), over);
+        }
+
+        @Override
+        public List<BakedModel> getRenderPasses(ItemStack stack, boolean fabulous) {
+            return Stream.concat(super.getRenderPasses(stack, fabulous).stream(), over.stream()).toList();
+        }
     }
 
     private static final class Layer<T extends LivingEntity, M extends HumanoidModel<T>> extends RenderLayer<T, M> {
