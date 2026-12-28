@@ -9,8 +9,8 @@ import sys
 
 from PIL import Image
 
-FLESH = [bytes.fromhex(c) for c in "2a0010 450521 5c151a 71160d 8f2d2f a62530 be3f4a c45f6b".split()]
-# K the edges of the petals (dark away from the light), A to E the flesh from its shade to its light.
+FLESH = [bytes.fromhex(c) for c in "2a0010 450521 5c151a 71160d 8f2d2f a62530 be3f4a c45f6b ddb5b7".split()]
+# K the edges of the petals (dark away from the light), A to E the flesh from its shade to its light, F its wet shine.
 BUD = """\
 ................
 .......KK.......
@@ -51,6 +51,8 @@ def draw():
                 if outer and lit < 0 and z > 0.2:
                     i = 1
                 colour = FLESH[i]
+            elif c == "F":
+                colour = FLESH[8 if z > -0.1 else 7]
             else:
                 colour = FLESH[max(2, min(7, round(" .ABCDE".index(c) + 1.7 * q + 1.5 * z)))]
             im.putpixel((x, y), tuple(colour) + (255,))
