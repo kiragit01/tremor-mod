@@ -42,8 +42,9 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 import tremor.Tremor;
 import tremor.client.lair.LairClient;
+import tremor.client.lair.NestHold;
 import tremor.client.lair.LairKnots;
-import tremor.item.ResonantHelmetItem;
+import tremor.item.EchoHelmet;
 import tremor.lair.SleeperEntity;
 import tremor.network.TremorClickPayload;
 import tremor.network.TremorEchoPayload;
@@ -101,7 +102,7 @@ public final class EchoView {
                 DefaultVertexFormat.POSITION), made -> shader = made);
     }
 
-    /** The resonant helmet's: X, which neither the game nor the voice chat has in play. */
+    /** The echo helmet's: X, which neither the game nor the voice chat has in play. */
     public static final KeyMapping CLICK = new KeyMapping("key.tremor.click", InputConstants.KEY_X, "key.categories.tremor");
 
     public static void onRegisterKeys(RegisterKeyMappingsEvent event) {
@@ -147,7 +148,7 @@ public final class EchoView {
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         while (CLICK.consumeClick()) {
-            if (mc.player != null && ResonantHelmetItem.clicks(mc.player)) {
+            if (mc.player != null && EchoHelmet.worn(mc.player)) {
                 PacketDistributor.sendToServer(TremorClickPayload.INSTANCE);
             }
         }
@@ -217,12 +218,43 @@ public final class EchoView {
         if (level == null) {
             return;
         }
-        double now = now(event.getPartialTick());
-        double away = now < ends ? (now - began) / CLOSES : 1 - 2 * (now - ends) / OPENS;
+        double away = away(event.getPartialTick());
         if (away >= 1) {
             event.setCanceled(true);
-        } else if (away > 0) {
+        } else if (away > 0 && !NestHold.punchy()) {
             event.getPoseStack().translate(0, -away * away * (3 - 2 * away), 0);
+        }
+    }
+
+    /** How far the hand is gone: 0 in its place, 1 out of the view. */
+    public static double away(double partialTick) {
+        double now = now((float) partialTick);
+        return level == null ? 0 : Math.max(0, Math.min(1, now < ends ? (now - began) / CLOSES : 1 - 2 * (now - ends) / OPENS));
+    }
+
+    /**
+     * Punchy draws its own arms past {@link #onRenderHand} (the owner, 2026-12-28: «баговано работает пропадение своих рук с
+     * панчи мувис и обычным панчи»): with it all that the hands' pass draws goes down, by the matrix it is drawn with. Out of
+     * the view the pass is turned off ({@link NestHold#handsOff}).
+     */
+    private static boolean sunk;
+
+    public static void onHands(RenderLevelStageEvent event) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && !sunk && NestHold.punchy()) {
+            double away = away(event.getPartialTick().getGameTimeDeltaPartialTick(false));
+            if (away > 0) {
+                sunk = true;
+                RenderSystem.getModelViewStack().pushMatrix().translate(0, (float) (-away * away * (3 - 2 * away)), 0);
+                RenderSystem.applyModelViewMatrix();
+            }
+        }
+    }
+
+    public static void onFrameDone(net.neoforged.neoforge.client.event.RenderFrameEvent.Post event) {
+        if (sunk) {
+            sunk = false;
+            RenderSystem.getModelViewStack().popMatrix();
+            RenderSystem.applyModelViewMatrix();
         }
     }
 

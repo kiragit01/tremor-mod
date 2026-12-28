@@ -4,15 +4,15 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 
 /**
- * A shaped recipe that makes a better armour piece of the one laid in it and keeps what was done to that one: its
- * enchantments, its name, its wear (the echo helmet of a resonant one, {@code data/tremor/recipe/echo_helmet.json}).
+ * Eight nests' hearts laid round any helmet ({@code data/tremor/recipe/echo_helmet.json}): it keeps all it had, its
+ * enchantments, its trim, its name, its wear, and becomes an {@link EchoHelmet}. Not one that is one already.
  */
 public final class KeepingRecipe extends ShapedRecipe {
     private KeepingRecipe(ShapedRecipe of) {
@@ -21,13 +21,13 @@ public final class KeepingRecipe extends ShapedRecipe {
 
     @Override
     public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
-        ItemStack made = super.assemble(input, registries);
-        for (int i = 0; i < input.size(); i++) {
-            if (input.getItem(i).getItem() instanceof ArmorItem) {
-                return input.getItem(i).transmuteCopy(made.getItem(), made.getCount());
-            }
-        }
-        return made;
+        return input.items().stream().filter(stack -> !stack.is(TremorItems.NEST_HEART.get())).findFirst().map(EchoHelmet::of)
+                .orElseGet(() -> super.assemble(input, registries));
+    }
+
+    @Override
+    public boolean matches(CraftingInput input, Level level) {
+        return super.matches(input, level) && input.items().stream().noneMatch(EchoHelmet::is);
     }
 
     @Override

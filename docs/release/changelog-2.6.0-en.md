@@ -18,10 +18,10 @@ The ninth creature now truly tears a node apart, a nest's heart has to be torn o
 - A nest's first heart stays with you: its shell crumbles off, and the heart is left in your hand. A nest that has grown back leaves nothing, so one lair gives four at most.
 - A nest can now be struck in third person (F5) as well.
 
-## The echo helmet
+## An echo in your helmet
 
-- Lay eight nests' hearts around a resonant helmet on a crafting table and you get an echo helmet. Its enchantments, its name and its wear carry over.
-- Press X and it clicks, and for 7 seconds you hear the world as the creature does, wherever you are. The creature hears the click too.
+- Lay eight nests' hearts around any helmet on a crafting table and their flesh grows into it. Its enchantments, its trim, its name and its wear stay.
+- Press X, and for 7 seconds you hear the world as the creature does, wherever you are. Press it again and the helmet clicks: you see far around, but the creature hears the click too. You can change the key in the controls.
 
 ## The maw
 

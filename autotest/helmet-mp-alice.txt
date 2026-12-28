@@ -26,7 +26,7 @@ cmd fill -1760 121 1730 -1720 128 1760 minecraft:air
 cmd tp @s -1747.5 121 1745.5 -90 0
 cmd kill @e[type=!player]
 cmd gamemode survival
-cmd item replace entity @s armor.head with tremor:echo_helmet
+cmd item replace entity @s armor.head with iron_helmet[custom_data={tremor_echo:1b}]
 cmd say MARK alice-ready
 waitfor 2400 MARK bob-ready
 wait 60
