@@ -1,5 +1,8 @@
 package tremor.client.lair;
 
+import java.lang.invoke.MethodHandleProxies;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.Random;
 
 import org.joml.Matrix4f;
@@ -144,8 +147,11 @@ final class NestReach {
     /**
      * What the hand holds whose arm is in the cup is out of the view (0..1, eased): what the off hand held as its arm went,
      * or something taken in the main hand while its arm was in: that arm goes out of the view, the thing comes in with it.
+     * With Punchy it is that arm, whatever it holds ({@link #sunk}).
      */
     private static double dip;
+    /** Whether Punchy is there and has been told of {@link #sunk}. */
+    private static final boolean PUNCHY = punchy();
     /** Where the camera was put leaning this frame. */
     private static Vec3 leant;
     /** From the camera's own frame (x to the right, z behind it) to the world: 1.20.1's camera tells its turn the other way round. */
@@ -300,9 +306,9 @@ final class NestReach {
                 && mc.getCameraEntity() == mc.player;
     }
 
-    /** Whether that arm is their main one: the game's own drawing of the main hand has nothing to show then. */
+    /** Whether that arm is their main one, and Punchy, too old to be told ({@link #sunk}), would draw its own beside it. */
     static boolean shownMain() {
-        return shown() && !mine.hand.off;
+        return shown() && !mine.hand.off && !PUNCHY;
     }
 
     /** Which side the arm at a nest is on: 1 the right, -1 the left. */
@@ -340,7 +346,7 @@ final class NestReach {
         if (h.at == now && camera.getPosition().equals(leant)) {
             return; // asked twice in a frame
         }
-        dip = toward(dip, h.arm > 0 && !mc.player.getItemInHand(its(h)).isEmpty() ? 1 : 0, Mth.clamp(now - h.at, 0, 5) / 4);
+        dip = toward(dip, h.arm > 0 && (PUNCHY || !mc.player.getItemInHand(its(h)).isEmpty()) ? 1 : 0, Mth.clamp(now - h.at, 0, 5) / 4);
         ease(mine, m, now);
         Vec3 way = m.add(0, tremor.core.lair.TulipShape.HEART_UP, 0).subtract(camera.getPosition());
         double in = Math.max(0, way.length() - LEANS) * NestHold.smooth(h.lean);
@@ -421,8 +427,8 @@ final class NestReach {
         Hand h = first.hand;
         float f = side(h, p), c = across(p, f);
         float a = (float) NestHold.smooth(h.arm), u = (float) NestHold.smooth(h.up);
-        // Caught, it is the other arm that strikes. The off arm rests under the view.
-        Matrix4f rest = rest(p, f, pt, h.off ? 0 : p.getAttackAnim(pt) * (1 - a), h.off ? 1 : dip);
+        // Caught, it is the other arm that strikes. The off arm rests under the view, and either with Punchy, whose arms rest elsewhere.
+        Matrix4f rest = rest(p, f, pt, h.off ? 0 : p.getAttackAnim(pt) * (1 - a), h.off || PUNCHY ? 1 : dip);
         Vector3f from = rest.transformPosition(c, 10 / 16F, 0, new Vector3f());
         Vector3f way = from.sub(rest.transformPosition(c, -2 / 16F, 0, new Vector3f()), new Vector3f()).normalize();
         Quaternionf turn = rest.getNormalizedRotation(new Quaternionf()).premul(view);
@@ -599,7 +605,7 @@ final class NestReach {
             }
             return;
         }
-        double free = p.getMainHandItem().isEmpty() && !p.getOffhandItem().isEmpty() ? 0 : NestHold.smooth(mine.hand.free);
+        double free = raised(p);
         if (main) {
             event.setCanceled(true);
             if (free > 0) {
@@ -607,6 +613,44 @@ final class NestReach {
             }
         } else {
             event.getPoseStack().translate(0, -0.75 * free, 0);
+        }
+    }
+
+    /** How far the free arm is up to strike with what the main hand holds, and what the off hand holds down for it (0..1). */
+    private static double raised(LocalPlayer p) {
+        return mine.hand.off || p.getMainHandItem().isEmpty() && !p.getOffhandItem().isEmpty() ? 0 : NestHold.smooth(mine.hand.free);
+    }
+
+    /**
+     * Punchy draws both arms its own way, past {@link #onRenderHand}: the one with its shield stayed in the view while ours
+     * went into the nest beside it (the owner, 2026-12-28: «косяк заметил с панчи опять же или панчи мувис доставание узла
+     * когда две руки занято багает»). It asks here where {@code arm} is to be, and that one goes down out of the view with
+     * what it holds, as {@link #onRenderHand} has it. How much of the way there Punchy is to go.
+     */
+    private static float sunk(Object player, boolean left, float partialTick, Matrix4f arm) {
+        LocalPlayer p = Minecraft.getInstance().player;
+        if (mine == null || player != p) {
+            return 0;
+        }
+        boolean in = left == (side(mine.hand, p) < 0);
+        double down = in ? NestHold.smooth(dip) : raised(p);
+        // The off hand strikes as the game swings it: Punchy itself strikes only with the main one.
+        float swing = !in && p.swingingArm == InteractionHand.OFF_HAND ? p.getAttackAnim(partialTick) : 0, r = Mth.sqrt(swing);
+        arm.translateLocal((left ? 0.4F : -0.4F) * Mth.sin(r * Mth.PI), (float) (0.2 * Mth.sin(r * Mth.TWO_PI) - 1.2 * down),
+                -0.2F * Mth.sin(swing * Mth.PI));
+        return down > 0 || swing > 0 ? 1 : 0;
+    }
+
+    /** Punchy told of {@link #sunk} through its own API, by reflection: the mod is built and runs without it. */
+    private static boolean punchy() {
+        try {
+            Class<?> asks = Class.forName("punchy.api.PunchyApi$ExternalArmPose");
+            Class.forName("punchy.api.PunchyApi").getMethod("externalArmPose", String.class, asks).invoke(null, "tremor",
+                    MethodHandleProxies.asInterfaceInstance(asks, MethodHandles.lookup().findStatic(NestReach.class, "sunk",
+                            MethodType.methodType(float.class, Object.class, boolean.class, float.class, Matrix4f.class))));
+            return true;
+        } catch (Exception | LinkageError e) {
+            return false; // no Punchy, or one older than its API
         }
     }
 
