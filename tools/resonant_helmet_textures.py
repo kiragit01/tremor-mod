@@ -4,8 +4,7 @@ is read from a texture: the iron helmet's item and worn textures and the amethys
 shard in the mod, so the helmet sits beside the game's own armour. The drawings give each pixel a shade; the shades are
 then noised pixel by pixel by a seed, so that no fill is flat. Light from the upper left.
 
-Any helmet with eight nests' hearts grown into it (tremor.item.EchoHelmet): the lair's own flesh creeping over it. The nest's heart (tremor:nest_heart): what is left of it in the hand, a dry lump
-of that flesh with the stubs of its strands, still red in its cracks.
+Any helmet with eight nests' hearts grown into it (tremor.item.EchoHelmet): the lair's own flesh creeping over it.
 
 Writes the item textures (16 by 16) and the worn textures (the head of the armour layout, 64 by 32).
 
@@ -151,25 +150,6 @@ ECHO_WORN = {
         "....v...",
     ],
 }
-# The heart: 1 its dark edge .. 5 its lit side, g and h the red still in its cracks, s and t the stubs of its strands.
-HEART = [
-    "................",
-    "....s.......s...",
-    "....st.s...st...",
-    ".....t.st.st....",
-    ".....1111tt1....",
-    "....145443331...",
-    "...14554g33221..",
-    "...1454ghg3221..",
-    "...144g3hh2321..",
-    "...1343g3hg221..",
-    "...133223g2211..",
-    "....1332222211..",
-    ".....112222111..",
-    "...ss..11111....",
-    "...s....t..tt...",
-    ".............s..",
-]
 
 
 def shades(im):
@@ -187,10 +167,8 @@ def palettes(jar):
             "r": shard[-2], "s": shard[2]}  # the shard's red and a dark red of it, not its pink shine
     grip, lit = (shades(Image.open(TEX + "block/" + name + ".png").crop((0, 0, 16, 16))) for name in ("lair_grip", "lair_vein_lit"))
     flesh = {"a": grip[0], "b": lit[0], "c": lit[1], "d": lit[2], "e": lit[3], "v": lit[0], "w": grip[-2]}
-    heart = {"1": grip[0], "2": grip[2], "3": grip[3], "4": grip[-1], "5": lit[0], "g": lit[1], "h": lit[2],
-             "s": grip[1], "t": grip[-1]}
     return [{str(i): c for i, c in enumerate([iron[0]] + iron)} | more
-            for more in (lens, flesh) for iron in (item_iron, worn_iron)] + [heart]
+            for more in (lens, flesh) for iron in (item_iron, worn_iron)]
 
 
 def paint(im, x0, y0, rows, pal, rnd):
@@ -206,7 +184,7 @@ def paint(im, x0, y0, rows, pal, rnd):
 
 def draw(jar):
     """Name in the mod's textures -> picture."""
-    item_iron, worn_iron, item_flesh, worn_flesh, heart = palettes(jar)
+    item_iron, worn_iron, item_flesh, worn_flesh = palettes(jar)
     out = {}
     for item_name, worn_name, item_rows, worn_rows, item_pal, worn_pal in (
             ("resonant_helmet", "resonant_helmet_layer_1", ITEM, WORN, item_iron, worn_iron),
@@ -219,16 +197,6 @@ def draw(jar):
         for (x, y), rows in worn_rows.items():
             assert all(len(r) == 8 for r in rows)
             paint(worn, x, y, rows, worn_pal, rnd)
-    lump = out["item/nest_heart"] = Image.new("RGBA", (16, 16))
-    assert all(len(r) == 16 for r in HEART)
-    rnd = random.Random(SEED)
-    for y, row in enumerate(HEART):
-        for x, c in enumerate(row):
-            if c in "2345":
-                n = rnd.random()
-                c = str(max(2, min(5, int(c) + (-1 if n < 0.2 else 1 if n > 0.84 else 0))))
-            if c != ".":
-                lump.putpixel((x, y), heart[c] + (255,))
     return out
 
 
