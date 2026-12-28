@@ -239,13 +239,15 @@ public final class EchoView {
 
     /**
      * Punchy draws its own arms past {@link #onRenderHand} (the owner, 2026-12-28: «баговано работает пропадение своих рук с
-     * панчи мувис и обычным панчи»): with it all that the hands' pass draws goes down, by the matrix it is drawn with. Out of
-     * the view the pass is turned off ({@link NestHold#handsOff}).
+     * панчи мувис и обычным панчи»): it asks where they are to be, and with one too old to ask ({@link NestHold#punchyAsks})
+     * all that the hands' pass draws goes down, by the matrix it is drawn with. Out of the view the pass is turned off
+     * ({@link NestHold#handsOff}).
      */
     private static boolean sunk;
 
     public static void onHands(RenderLevelStageEvent event) {
-        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && !sunk && NestHold.punchy()) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && !sunk && NestHold.punchy()
+                && !NestHold.punchyAsks()) {
             double away = away(event.getPartialTick());
             if (away > 0) {
                 sunk = true;

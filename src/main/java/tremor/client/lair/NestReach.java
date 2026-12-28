@@ -154,7 +154,7 @@ final class NestReach {
      */
     private static double dip;
     /** Whether Punchy is there and has been told of {@link #sunk}. */
-    private static final boolean PUNCHY = punchy();
+    static final boolean PUNCHY = punchy();
     /** Where the camera was put leaning this frame. */
     private static Vec3 leant;
     /** From the camera's own frame (x to the right, z behind it) to the world: 1.20.1's camera tells its turn the other way round. */
@@ -631,17 +631,23 @@ final class NestReach {
      * Punchy draws both arms its own way, past {@link #onRenderHand}: the one with its shield stayed in the view while ours
      * went into the nest beside it (the owner, 2026-12-28: «косяк заметил с панчи опять же или панчи мувис доставание узла
      * когда две руки занято багает»). It asks here where {@code arm} is to be, and that one goes down out of the view with
-     * what it holds, as {@link #onRenderHand} has it. How much of the way there Punchy is to go.
+     * what it holds, as {@link #onRenderHand} has it; both do as the echo's dark closes in on them, under a shader pack too
+     * ({@link tremor.client.echo.EchoView#onRenderHand}). How much of the way there Punchy is to go.
      */
     private static float sunk(Object player, boolean left, float partialTick, Matrix4f arm) {
         LocalPlayer p = Minecraft.getInstance().player;
-        if (mine == null || player != p) {
+        if (player != p) {
             return 0;
         }
-        boolean in = left == (side(mine.hand, p) < 0);
-        double down = in ? NestHold.smooth(dip) : raised(p);
-        // The off hand strikes as the game swings it: Punchy itself strikes only with the main one.
-        float swing = !in && p.swingingArm == InteractionHand.OFF_HAND ? p.getAttackAnim(partialTick) : 0, r = Mth.sqrt(swing);
+        double down = NestHold.smooth(tremor.client.echo.EchoView.away(partialTick));
+        float swing = 0;
+        if (mine != null) {
+            boolean in = left == (side(mine.hand, p) < 0);
+            down += in ? NestHold.smooth(dip) : raised(p);
+            // The off hand strikes as the game swings it: Punchy itself strikes only with the main one.
+            swing = !in && p.swingingArm == InteractionHand.OFF_HAND ? p.getAttackAnim(partialTick) : 0;
+        }
+        float r = Mth.sqrt(swing);
         arm.translateLocal((left ? 0.4F : -0.4F) * Mth.sin(r * Mth.PI), (float) (0.2 * Mth.sin(r * Mth.TWO_PI) - 1.2 * down),
                 -0.2F * Mth.sin(swing * Mth.PI));
         return down > 0 || swing > 0 ? 1 : 0;
