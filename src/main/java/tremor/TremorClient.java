@@ -29,6 +29,8 @@ public final class TremorClient {
         modBus.addListener(tremor.client.hint.SpotHints::onRegisterGuiOverlays); // the hints at the spot
         modBus.addListener(tremor.client.depth.SkipButton::onRegisterKeys);
         modBus.addListener(tremor.client.echo.EchoView::onRegisterKeys);
+        modBus.addListener(tremor.client.echo.EchoLook::onAddLayers);
+        modBus.addListener(tremor.client.echo.EchoLook::onItemDecorations);
         tremor.client.depth.SkipButton.init();
         modBus.addListener(tremor.client.DebugProbeHud::onRegisterGuiOverlays);
         modBus.addListener(tremor.client.ProbeTool::onRegisterKeys);
@@ -189,6 +191,8 @@ public final class TremorClient {
         game.addListener(EventPriority.LOWEST, tremor.client.echo.EchoView::onRenderLevelStage);
         game.addListener(tremor.client.echo.EchoView::onClientTick);
         game.addListener(tremor.client.echo.EchoView::onRenderHand);
+        game.addListener(EventPriority.LOWEST, tremor.client.echo.EchoView::onHands);
+        game.addListener(tremor.client.echo.EchoView::onFrameDone);
         // The huge one's maw closing round a player its police brought.
         game.addListener(tremor.client.render.MawRenderer::onRenderLevelStage);
         game.addListener(tremor.client.render.MawRenderer::onClientTick);

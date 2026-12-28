@@ -671,7 +671,7 @@ public final class NestHold {
      */
     private static void handsOff(Minecraft mc, double pt) {
         boolean off = mc.player != null && mc.level != null && punchy()
-                && (handOut(mc, mc.level.getGameTime() + pt) >= 1 || NestReach.shownMain());
+                && (handOut(mc, mc.level.getGameTime() + pt) >= 1 || NestReach.shownMain() || tremor.client.echo.EchoView.away(pt) >= 1);
         if (off != handsOff) {
             handsOff = off;
             mc.gameRenderer.setRenderHand(!off);
@@ -681,7 +681,7 @@ public final class NestHold {
     private static boolean handsOff;
     private static Boolean punchy;
 
-    private static boolean punchy() {
+    public static boolean punchy() {
         if (punchy == null) {
             punchy = net.minecraftforge.fml.ModList.get().isLoaded("punchy");
         }

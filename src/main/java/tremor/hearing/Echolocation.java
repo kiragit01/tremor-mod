@@ -20,7 +20,7 @@ import tremor.entity.TremorRuntime;
 import tremor.network.TremorEchoPayload;
 import tremor.network.TremorNetwork;
 import tremor.TremorSwitch;
-import tremor.item.ResonantHelmetItem;
+import tremor.item.EchoHelmet;
 
 /**
  * The world heard as the creature hears it (the owner, 2026-12-25: «режим эхолокации очень крутой»; 2026-12-26, on giving it to
@@ -33,7 +33,7 @@ public final class Echolocation {
     public static final int HEART = 200;
     /** Its first beat is seen so far, or its hearer would not know where they are (blocks). */
     private static final float FIRST = 25;
-    /** A click of the echo helmet gives it for so long, is so loud (a door is about as loud), and comes no oftener (ticks). */
+    /** An echo helmet gives it for so long at a press, clicks so loud (a door is about as loud), and is pressed no oftener (ticks). */
     private static final int CLICK = 140, AGAIN = 20;
     private static final double LOUD = 12;
     /** A noise as strong as 1 carries so far (blocks), a stronger one farther by this power of it. */
@@ -75,8 +75,10 @@ public final class Echolocation {
     }
 
     /**
-     * {@code player} pressed the helmet's key: it clicks, and they hear so for a while, longer with each click. The click is a
-     * noise like any other: it shows them what is round them, and the creature where they are. It wears the helmet a little.
+     * {@code player} pressed the helmet's key: they hear so for a while, and nobody hears that. Pressed again meanwhile, it
+     * clicks (the owner, 2026-12-28: «убрать звук от собственного щелчка, точнее, сделать его отдельной возможностью») and they
+     * hear so longer: the click is a noise like any other, it shows them what is far round them, and the creature where they
+     * are. Each wears the helmet a little.
      */
     public static void click(ServerPlayer player) {
         ItemStack helmet = player.getItemBySlot(EquipmentSlot.HEAD);
@@ -84,19 +86,21 @@ public final class Echolocation {
         if (old != null && !old.told) {
             return; // a heart is crumbling in the hand
         }
-        if (!player.isAlive() || player.isSpectator() || !ResonantHelmetItem.clicks(player) || player.getCooldowns().isOnCooldown(helmet.getItem())
+        if (!player.isAlive() || player.isSpectator() || !EchoHelmet.is(helmet) || player.getCooldowns().isOnCooldown(helmet.getItem())
                 || TremorSwitch.off(player.serverLevel())) {
             return;
         }
         player.getCooldowns().addCooldown(helmet.getItem(), AGAIN);
         helmet.hurtAndBreak(1, player, p -> p.broadcastBreakEvent(EquipmentSlot.HEAD));
-        player.level().playSound(null, player.getX(), player.getEyeY(), player.getZ(), SoundEvents.SCULK_CLICKING, SoundSource.PLAYERS, 1, 1.3F);
         long now = player.level().getGameTime();
         Span span = new Span(now, Math.max(now + CLICK, old == null ? 0 : old.until), 0, ItemStack.EMPTY);
         span.told = true;
         SPANS.put(player.getUUID(), span);
         TremorNetwork.sendToPlayer(player, new TremorEchoPayload((int) (span.until - now), 0, 0, 0, 0, -1, false));
-        VibrationListener.fromPlayer(player, "click", LOUD, "echo helmet");
+        if (old != null) {
+            player.level().playSound(null, player.getX(), player.getEyeY(), player.getZ(), SoundEvents.SCULK_CLICKING, SoundSource.PLAYERS, 1, 1.3F);
+            VibrationListener.fromPlayer(player, "click", LOUD, "echo helmet");
+        }
     }
 
     private static boolean hears(ServerPlayer player, long now) {

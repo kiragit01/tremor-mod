@@ -71,14 +71,11 @@ public final class TremorItems {
 
     /** Shows a lair's small ones' hearts ({@link ResonantHelmetItem}). */
     public static final RegistryObject<ResonantHelmetItem> RESONANT_HELMET = ITEMS.register("resonant_helmet",
-            () -> new ResonantHelmetItem(new Item.Properties(), false));
+            () -> new ResonantHelmetItem(new Item.Properties()));
 
-    /** What is left of a main nest's heart torn out by hand ({@code tremor.lair.NestHands}): eight make the echo helmet. */
+    /** What is left of a main nest's heart torn out by hand ({@code tremor.lair.NestHands}): eight round a helmet make it an {@link EchoHelmet}. */
     public static final RegistryObject<Item> NEST_HEART = ITEMS.register("nest_heart",
             () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
-    /** The resonant helmet with eight nests' hearts grown into it: it clicks ({@link ResonantHelmetItem}). */
-    public static final RegistryObject<ResonantHelmetItem> ECHO_HELMET = ITEMS.register("echo_helmet",
-            () -> new ResonantHelmetItem(new Item.Properties().rarity(Rarity.RARE), true));
 
     private static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPES =
             DeferredRegister.create(ForgeRegistries.RECIPE_SERIALIZERS, Tremor.MODID);
@@ -98,7 +95,7 @@ public final class TremorItems {
                         out.accept(HUSH_CHARM.get());
                         out.accept(RESONANT_HELMET.get());
                         out.accept(NEST_HEART.get());
-                        out.accept(ECHO_HELMET.get());
+                        out.accept(EchoHelmet.of(new net.minecraft.world.item.ItemStack(RESONANT_HELMET.get())));
                         out.accept(RESONANCE_ARROW.get());
                         out.accept(UV_LAMP.get());
                         out.accept(LAMP.get());

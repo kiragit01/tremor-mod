@@ -4,8 +4,7 @@ is read from a texture: the iron helmet's item and worn textures and the amethys
 shard in the mod, so the helmet sits beside the game's own armour. The drawings give each pixel a shade; the shades are
 then noised pixel by pixel by a seed, so that no fill is flat. Light from the upper left.
 
-The echo helmet (tremor:echo_helmet) is the same helmet with eight nests' hearts grown into it: the lair's own flesh in
-its lenses and creeping over the iron. The nest's heart (tremor:nest_heart): what is left of it in the hand, a dry lump
+Any helmet with eight nests' hearts grown into it (tremor.item.EchoHelmet): the lair's own flesh creeping over it. The nest's heart (tremor:nest_heart): what is left of it in the hand, a dry lump
 of that flesh with the stubs of its strands, still red in its cracks.
 
 Writes the item textures (16 by 16) and the worn textures (the head of the armour layout, 64 by 32).
@@ -93,63 +92,63 @@ WORN = {
 }
 
 # The echo helmet: the lenses' shades are the flesh's (a its darkest .. e its glow), v and w its veins over the iron.
+# The nests' flesh alone, creeping from the ears over whatever helmet it is put in (tremor.client.echo.EchoLook): on its
+# picture only where every helmet of the game has metal.
 ECHO = [
     "................",
     "................",
     "................",
-    ".....1111v11....",
-    "....1455wv441...",
-    "...1vv666v4431..",
-    "...15wv55w4vv1..",
-    "...14aaawaaa31..",
-    "...1vecbaebcw1..",
-    "...13cdbacdb21..",
-    "...1vaaavaaaw1..",
-    "...12w0v200v21..",
-    "....1v000021v...",
-    ".....11...11....",
+    "................",
+    ".....w....c.....",
+    "....c......w....",
+    "...wc.....w.c...",
+    "...cd.w..w.dc...",
+    "...dec....ced...",
+    "...cd......dc...",
+    "....wc....w.c...",
+    "....c......w....",
+    "................",
+    "................",
     "................",
     "................",
 ]
 ECHO_WORN = {
     (8, 0): [
-        "4v566v54",
-        "4wv66w54",
-        "456wvv43",
-        "4556vw43",
-        "445vw443",
-        "44vw5v43",
-        "3vw544v3",
-        "3v4443v2",
+        ".v...v..",
+        ".wv..w..",
+        "...wvv..",
+        "....vw..",
+        "...vw...",
+        "..vw.v..",
+        ".vw...v.",
+        ".v....v.",
     ],
-    (0, 8): [  # right
-        "345v4433",
-        "4vvw5443",
-        "4w5vv433",
-        "3444wv32",
-        "3433....",
+    (0, 8): [  # right, the ear on it
+        "...v....",
+        ".vvcw...",
+        ".wcdcv..",
+        "..vedwv.",
+        "...c....",
     ],
     (8, 8): [  # front
-        "4v56554v",
-        "5wv66vw4",
-        "445vw443",
-        "3ec33ec3",
-        ".cb33cb.",
+        ".v.....v",
+        ".wv..vw.",
+        "...vw...",
     ],
-    (16, 8): [  # left
-        "33v45543",
-        "34wv5v54",
-        "334vvw44",
-        "233w4v43",
-        "....3343",
+    (16, 8): [  # left, the ear on it
+        "....v...",
+        "...wcvv.",
+        "..vcdcw.",
+        ".vwdev..",
+        "....c...",
     ],
     (24, 8): [  # back
-        "344v5443",
-        "3v5wv443",
-        "3wv4wv33",
-        "234v4w32",
-        "233w4v32",
-        "..23v2..",
+        "...v....",
+        ".v.wv...",
+        ".wv.wv..",
+        "...v.w..",
+        "...w.v..",
+        "....v...",
     ],
 }
 # The heart: 1 its dark edge .. 5 its lit side, g and h the red still in its cracks, s and t the stubs of its strands.
@@ -209,13 +208,14 @@ def draw(jar):
     """Name in the mod's textures -> picture."""
     item_iron, worn_iron, item_flesh, worn_flesh, heart = palettes(jar)
     out = {}
-    for name, item_rows, worn_rows, item_pal, worn_pal in (("resonant", ITEM, WORN, item_iron, worn_iron),
-                                                           ("echo", ECHO, ECHO_WORN, item_flesh, worn_flesh)):
+    for item_name, worn_name, item_rows, worn_rows, item_pal, worn_pal in (
+            ("resonant_helmet", "resonant_helmet_layer_1", ITEM, WORN, item_iron, worn_iron),
+            ("echo_overlay", "echo_layer_1", ECHO, ECHO_WORN, item_flesh, worn_flesh)):
         rnd = random.Random(SEED)
         assert all(len(r) == 16 for r in item_rows)
-        item = out[f"item/{name}_helmet"] = Image.new("RGBA", (16, 16))
+        item = out["item/" + item_name] = Image.new("RGBA", (16, 16))
         paint(item, 0, 0, item_rows, item_pal, rnd)
-        worn = out[f"models/armor/{name}_helmet_layer_1"] = Image.new("RGBA", (64, 32))
+        worn = out["models/armor/" + worn_name] = Image.new("RGBA", (64, 32))
         for (x, y), rows in worn_rows.items():
             assert all(len(r) == 8 for r in rows)
             paint(worn, x, y, rows, worn_pal, rnd)

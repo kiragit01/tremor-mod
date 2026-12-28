@@ -11,11 +11,14 @@
       "item": "tremor:nest_heart"
     },
     "R": {
-      "item": "tremor:resonant_helmet"
+      "tag": "forge:armors/helmets"
     }
   },
   "result": {
-    "item": "tremor:echo_helmet",
-    "count": 1
+    "item": "minecraft:iron_helmet",
+    "count": 1,
+    "nbt": {
+      "tremor_echo": true
+    }
   }
 }
