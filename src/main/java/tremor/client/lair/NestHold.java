@@ -40,6 +40,7 @@ import net.minecraftforge.client.event.MovementInputUpdateEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.client.event.ViewportEvent;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import tremor.Tremor;
@@ -510,6 +511,7 @@ public final class NestHold {
         stack.pushPose();
         stack.translate(p.x - Mth.lerp(pt, e.xo, e.getX()), p.y - Mth.lerp(pt, e.yo, e.getY()), p.z - Mth.lerp(pt, e.zo, e.getZ()));
         stack.mulPose(p.turn());
+        stack.last().pose().transformDirection(-1, 0, 0, ACROSS);
         stack.mulPose(Axis.YP.rotationDegrees(-(180 - Mth.rotLerp(pt, e.yBodyRotO, e.yBodyRot)))); // vanilla turns it so
         e.walkAnimation.setSpeed(0); // the legs held together: no stride while dragged
         PUSHED.add(e.getId());
@@ -633,7 +635,7 @@ public final class NestHold {
         redrawing = true;
         try {
             event.getRenderer().render(e, Mth.lerp(pt, e.yRotO, e.getYRot()), pt, event.getPoseStack(), type -> {
-                repose(m, e);
+                repose(m, e, event.getPoseStack());
                 return buffers.getBuffer(type);
             }, event.getPackedLight());
         } finally {
@@ -643,13 +645,14 @@ public final class NestHold {
     }
 
     /** {@link #posed}'s pose put back on {@code m}, with what the game copies from it (the hat, sleeves, trousers, jacket). */
-    private static void repose(PlayerModel<?> m, AbstractClientPlayer e) {
+    private static void repose(PlayerModel<?> m, AbstractClientPlayer e, PoseStack stack) {
         if (posedOf != e.getId()) {
             return; // its arms not ours this frame (standing up, or before it tipped): the other mod's pose stays
         }
         ModelPart[] parts = parts(m);
         if (letGo(m, e)) { // out of the pack's pose and back into it as the body tips over and stands up, not at once
             float w = (float) smooth(3 * armsUp);
+            turnBack(stack, ACROSS, w);
             for (int i = 0; i < parts.length; i++) {
                 NestBent.toward(parts[i], POSED[i].x, POSED[i].y, POSED[i].z,
                         new Quaternionf().rotationZYX(POSED[i].zRot, POSED[i].yRot, POSED[i].xRot), w);
@@ -698,6 +701,21 @@ public final class NestHold {
         }
         ours = e;
         return true;
+    }
+
+    /** Where the held body's left side is to be as it is drawn ({@link #turnBack}). */
+    private static final Vector3f ACROSS = new Vector3f();
+
+    /**
+     * The body about to be drawn on {@code stack} turned round itself, {@code a} of the way, till its left side is toward
+     * {@code left}. With Punchy Moves beside a pack that moves the player it is drawn turned otherwise than the game has it,
+     * by up to 80 degrees after a quick turn: the arms of one held came before their own eyes.
+     */
+    static void turnBack(PoseStack stack, Vector3f left, float a) {
+        Matrix4f m = stack.last().pose();
+        float by = a * (float) Math.atan2(-left.dot(m.transformDirection(0, 0, 1, new Vector3f())), left.dot(m.transformDirection(1, 0, 0, new Vector3f())));
+        m.rotateY(by);
+        stack.last().normal().rotateY(by);
     }
 
     /** What the game copies from the body's own parts put as they stand: the hat, sleeves, trousers, jacket. */

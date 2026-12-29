@@ -185,8 +185,9 @@ final class NestBent {
             if (p.isCrouching()) { // the game draws a crouching body lower
                 stack.translate(0, a * p.getScale() * 2 / 16, 0);
             }
+            Vector3f left = stack.last().pose().transformDirection(new Vector3f(-1, 0, 0).rotateY((180 - h.stance.yaw) * Mth.DEG_TO_RAD));
             event.getRenderer().render(p, Mth.lerp(pt, p.yRotO, p.getYRot()), pt, stack, type -> {
-                worn.on(p, m, stack, type);
+                worn.on(p, m, stack, left, type);
                 return buffers.getBuffer(type);
             }, event.getPackedLight());
         } finally {
@@ -241,12 +242,14 @@ final class NestBent {
         }
 
         /** Something of the body of {@code p} is about to be drawn as {@code type}: the model is set up by now. */
-        void on(AbstractClientPlayer p, PlayerModel<?> m, PoseStack stack, RenderType type) {
+        void on(AbstractClientPlayer p, PlayerModel<?> m, PoseStack stack, Vector3f left, RenderType type) {
             if (was == null) {
                 ModelPart[] parts = NestHold.parts(m);
                 // The free arm as the game swings it: a pack's own swing goes back from the petals on a body so bent.
                 Quaternionf strikes = turn(parts[stance.free]);
-                NestHold.letGo(m, p);
+                if (NestHold.letGo(m, p)) {
+                    NestHold.turnBack(stack, left, a);
+                }
                 was = new PartPose[parts.length];
                 for (int i = 0; i < parts.length; i++) {
                     was[i] = parts[i].storePose();
