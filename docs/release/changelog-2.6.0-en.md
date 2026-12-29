@@ -67,6 +67,7 @@ The ninth creature now truly tears a node apart, a nest's heart has to be torn o
 ## Fixes
 
 - Punchy and Punchy Moves no longer pose a player a nest's tentacle has caught, and their arms no longer cover half the view.
+- When a nest's tentacle grabs your legs, your own shoulder no longer covers the side of the view. In armour it was a whole pauldron.
 - With Photon and BSL the oil's wet ring round a lair darkens the ground as without a pack (under Photon it lit up pale yellow, under BSL it went black).
 - A block a lair mends comes back with its oil, not as bare stone in the black floor.
 - After leaving the Depth the game no longer keeps all of it in memory.

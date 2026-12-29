@@ -1,0 +1,94 @@
+# The vine's grab in armour from the player's own eyes at a field of view of 90 (the owner, 2026-12-29: «мог бы ещё этот
+# прогон попробовать с броней запустить и проверить? мало ли бы в экран лезет»): taken with their body 50 degrees aside of
+# their look, dragged, hung, looking aside, up and down their body, the three tentacles cut with a sword, dropped, up again.
+# The shoulder's plate must not stand in the view as the strand takes them (g_0003..0012) nor as they stand up at the end.
+# With Punchy, Punchy Moves and the packs that move the player in run-autotest too; still off: Punchy Moves lays a warning
+# over the screen. hangUpsideDown off for the strokes: the probe turns the look as the mouse does, upside down it goes amiss.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nestdrag-armour.txt -Ptremor_autotest_timeout=200
+still off
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd item replace entity @s armor.head with minecraft:netherite_helmet{Trim:{material:"minecraft:gold",pattern:"minecraft:silence"}}
+cmd item replace entity @s armor.chest with minecraft:golden_chestplate{Enchantments:[{id:"minecraft:protection",lvl:1s}],Trim:{material:"minecraft:redstone",pattern:"minecraft:silence"}}
+cmd item replace entity @s armor.legs with minecraft:golden_leggings
+cmd item replace entity @s armor.feet with minecraft:netherite_boots
+cmd item replace entity @s weapon.mainhand with minecraft:netherite_sword
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode creative
+hud off
+config awakening.lethal false
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 4 true
+hud off
+cmd tremor worldlair go nest 1 6
+view first
+probe nestgrab-fov-90
+wait 60
+cmd tick rate 8
+every 3 a_
+cmd execute at @s run summon item ~ ~1.2 ~ {PickupDelay:32767,Item:{id:"minecraft:cobblestone",Count:1b}}
+waitfor 1200 worldlair: NEST HOLD
+every 0 a_
+every 1 g_
+cmd kill @e[type=item]
+wait 18
+probe nestgrab-body-0,-90,8
+wait 14
+probe nestgrab-body-80,-20,6
+wait 14
+probe nestgrab-body--80,-20,6
+wait 14
+probe nestgrab-body-0,90,6
+wait 14
+probe nestgrab-body-0,-90,6
+wait 44
+config client:effects.hangUpsideDown false
+wait 2
+probe nestgrab-aim-next
+wait 12
+hold attack 1
+wait 14
+probe nestgrab-aim-next
+wait 12
+hold attack 1
+wait 14
+probe nestgrab-aim-next
+wait 12
+hold attack 1
+waitfor 40 worldlair: NEST FREE
+wait 50
+every 0 g_
+cmd tick rate 20
+probe nestgrab-fov-70
+quit
