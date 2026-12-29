@@ -1,8 +1,12 @@
 # A bare hand at a nest's heart as others see it (nesthand-scene.txt first): the player's own body from a camera standing
 # at their side: torn out (o*), let go early (e*), caught and struck free (f*), caught and taken by the legs (n*).
+# Good for the packs that move the player too (Entity Model Features with FA+Player); still off: Punchy Moves lays a warning
+# about that pack over the screen.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nesthand-side.txt -Ptremor_autotest_timeout=400
 cmd tremor status on
 waitchunks
+wait 40
+still off
 cmd gamerule sendCommandFeedback false
 view first
 cmd gamemode creative

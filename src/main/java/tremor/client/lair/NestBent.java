@@ -187,11 +187,12 @@ final class NestBent {
                 stack.translate(0, a * p.getScale() * 2 / 16, 0);
             }
             event.getRenderer().render(p, Mth.lerp(pt, p.yRotO, p.getYRot()), pt, stack, type -> {
-                worn.on(m, stack, type);
+                worn.on(p, m, stack, type);
                 return buffers.getBuffer(type);
             }, event.getPackedLight());
         } finally {
             drawing = false;
+            NestHold.ours = null;
             stack.popPose();
             worn.off(m);
             p.yBodyRot = yaw;
@@ -203,6 +204,17 @@ final class NestBent {
                 p.getInventory().offhand.set(0, put);
             }
         }
+    }
+
+    /** {@code part} moved and turned from where it stands to that place and that turn, {@code a} of the way. */
+    static void toward(ModelPart part, float x, float y, float z, Quaternionf turn, float a) {
+        Vector3f to = turn(part).slerp(turn, a).getEulerAnglesZYX(new Vector3f());
+        part.setPos(Mth.lerp(a, part.x, x), Mth.lerp(a, part.y, y), Mth.lerp(a, part.z, z));
+        part.setRotation(to.x, to.y, to.z);
+    }
+
+    private static Quaternionf turn(ModelPart part) {
+        return new Quaternionf().rotationZYX(part.zRot, part.yRot, part.xRot);
     }
 
     /** The pose on the game's model while one body is drawn. */
@@ -230,10 +242,13 @@ final class NestBent {
             }
         }
 
-        /** Something of the body is about to be drawn as {@code type}: the model is set up by now. */
-        void on(PlayerModel<?> m, PoseStack stack, RenderType type) {
+        /** Something of the body of {@code p} is about to be drawn as {@code type}: the model is set up by now. */
+        void on(AbstractClientPlayer p, PlayerModel<?> m, PoseStack stack, RenderType type) {
             if (was == null) {
                 ModelPart[] parts = NestHold.parts(m);
+                // The free arm as the game swings it: a pack's own swing goes back from the petals on a body so bent.
+                Quaternionf strikes = turn(parts[stance.free]);
+                NestHold.letGo(m, p);
                 was = new PartPose[parts.length];
                 for (int i = 0; i < parts.length; i++) {
                     was[i] = parts[i].storePose();
@@ -242,12 +257,9 @@ final class NestBent {
                 for (int i = 0; i < parts.length; i++) {
                     Quaternionf turn = stance.turn[i];
                     if (i == stance.free && m.attackTime > 0) { // striking: as the game swings it, from its place and back
-                        turn = new Quaternionf(turn).slerp(turn(parts[i]), (float) NestHold.smooth(Math.min(1, 6 * Math.min(m.attackTime, 1 - m.attackTime))));
+                        turn = new Quaternionf(turn).slerp(strikes, (float) NestHold.smooth(Math.min(1, 6 * Math.min(m.attackTime, 1 - m.attackTime))));
                     }
-                    Vector3f to = turn(parts[i]).slerp(turn, a).getEulerAnglesZYX(new Vector3f());
-                    PartPose now = was[i];
-                    parts[i].setPos(Mth.lerp(a, now.x, stance.at[i].x), Mth.lerp(a, now.y, stance.at[i].y), Mth.lerp(a, now.z, stance.at[i].z));
-                    parts[i].setRotation(to.x, to.y, to.z);
+                    toward(parts[i], stance.at[i].x, stance.at[i].y, stance.at[i].z, turn, a);
                 }
                 Matrix4f base = new Matrix4f(stack.last().pose());
                 moved = new Matrix4f(base).mul(frame(m.body)).mul(back).mul(base.invert(new Matrix4f()));
@@ -270,10 +282,6 @@ final class NestBent {
 
         private static Matrix4f frame(ModelPart part) {
             return new Matrix4f().translate(part.x / 16, part.y / 16, part.z / 16).rotate(turn(part));
-        }
-
-        private static Quaternionf turn(ModelPart part) {
-            return new Quaternionf().rotationZYX(part.zRot, part.yRot, part.xRot);
         }
     }
 }
