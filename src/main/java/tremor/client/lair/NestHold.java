@@ -324,13 +324,17 @@ public final class NestHold {
 
     /**
      * The body's own facing as the strand took it (degrees), kept through the hold: from then on only the strand and the
-     * tentacles turn the body, never the player's look (vanilla's body turns after the head).
+     * tentacles turn the body, never the player's look (vanilla's body turns after the head). From their own eyes it faces
+     * where they looked, before it comes into the view: the game's is up to 50 degrees aside of that, and its shoulder
+     * stood at the edge of the view, in armour over a good part of it. The owner, 2026-12-29: «мало ли бы в экран лезет».
      */
     private static double grabbed(Entity e, LairNests.Nest nest, float pt) {
         double[] g = GRABBED.get(e.getId());
         if (g == null || g[0] != nest.holdAt) {
+            Minecraft mc = Minecraft.getInstance();
+            boolean own = e == mc.player && mc.options.getCameraType().isFirstPerson();
             GRABBED.put(e.getId(), g = new double[]{nest.holdAt,
-                    e instanceof LivingEntity l ? Mth.rotLerp(pt, l.yBodyRotO, l.yBodyRot) : e.getYRot()});
+                    e instanceof LivingEntity l && !own ? Mth.rotLerp(pt, l.yBodyRotO, l.yBodyRot) : e.getYRot()});
         }
         return g[1];
     }
@@ -649,13 +653,16 @@ public final class NestHold {
 
     /** {@link #posed}'s pose put back on {@code m}, with what the game copies from it (the hat, sleeves, trousers, jacket). */
     private static void repose(PlayerModel<?> m, AbstractClientPlayer e, PoseStack stack) {
-        if (posedOf != e.getId()) {
-            return; // its arms not ours this frame (standing up, or before it tipped): the other mod's pose stays
+        if (posedOf != e.getId()) { // its arms not ours this frame (standing up, or before it tipped): the other mod's pose stays
+            if (drawingOwn && letGo(m, e)) {
+                turnBack(stack, ACROSS, 1);
+            }
+            return;
         }
         ModelPart[] parts = parts(m);
         if (letGo(m, e)) { // out of the pack's pose and back into it as the body tips over and stands up, not at once
             float w = (float) smooth(3 * armsUp);
-            turnBack(stack, ACROSS, w);
+            turnBack(stack, ACROSS, drawingOwn ? 1 : w); // from their own eyes it came into the view turned so
             for (int i = 0; i < parts.length; i++) {
                 NestBent.toward(parts[i], POSED[i].x, POSED[i].y, POSED[i].z,
                         new Quaternionf().rotationZYX(POSED[i].zRot, POSED[i].yRot, POSED[i].xRot), w);
