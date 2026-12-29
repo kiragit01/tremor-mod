@@ -1,0 +1,21 @@
+# After heart-early.txt, whose player left the game a second after tearing a nest's heart out: they have it, one, and no other
+# comes later. Then the lair is as before.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=heart-early2.txt -Ptremor_autotest_timeout=300
+cmd gamerule sendCommandFeedback true
+waitchunks
+log C, HEARTS: ONE WITH THEM, NONE ON THE GROUND
+cmd clear @s tremor:nest_heart 0
+cmd execute positioned 559.4 73 564.5 if entity @e[type=item,nbt={Item:{id:"tremor:nest_heart"}},distance=..6]
+wait 5
+wait 80
+cmd clear @s tremor:nest_heart 0
+cmd execute positioned 559.4 73 564.5 if entity @e[type=item,nbt={Item:{id:"tremor:nest_heart"}},distance=..6]
+wait 5
+screenshot C_has
+cmd clear @s
+cmd kill @e[type=item]
+cmd tremor worldlair reset
+wait 20
+cmd tremor worldlair nest 1 back 0
+wait 20
+quit

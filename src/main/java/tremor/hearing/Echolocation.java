@@ -10,7 +10,10 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -66,8 +69,8 @@ public final class Echolocation {
     }
 
     /**
-     * {@code player} hears so for {@code ticks}, {@code after} so many from now, and is given {@code left} then; not if they
-     * are dead or gone by then.
+     * {@code player} hears so for {@code ticks}, {@code after} so many from now, and is given {@code left} then; dead or gone
+     * by then, they have it at once ({@link #early}) and hear nothing.
      */
     public static void begin(ServerPlayer player, int after, int ticks, ItemStack left) {
         long from = player.level().getGameTime() + after;
@@ -164,6 +167,22 @@ public final class Echolocation {
                     tell(level, entity.crawler().position(), BODY + MASS * (entity.mass() - 1), -1, true);
                 }
             }
+        }
+    }
+
+    public static void onLivingDeath(LivingDeathEvent event) {
+        early(event.getEntity());
+    }
+
+    public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        early(event.getEntity());
+    }
+
+    /** {@code gone} is dead or leaves: a heart they have not been given yet falls with all they had, or is saved with them. */
+    private static void early(LivingEntity gone) {
+        Span span = gone instanceof ServerPlayer ? SPANS.remove(gone.getUUID()) : null;
+        if (span != null && !span.told) {
+            ((ServerPlayer) gone).getInventory().placeItemBackInInventory(span.left);
         }
     }
 
