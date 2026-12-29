@@ -633,24 +633,71 @@ public final class NestHold {
         redrawing = true;
         try {
             event.getRenderer().render(e, Mth.lerp(pt, e.yRotO, e.getYRot()), pt, event.getPoseStack(), type -> {
-                repose(m, e.getId());
+                repose(m, e);
                 return buffers.getBuffer(type);
             }, event.getPackedLight());
         } finally {
             redrawing = false;
+            ours = null;
         }
     }
 
     /** {@link #posed}'s pose put back on {@code m}, with what the game copies from it (the hat, sleeves, trousers, jacket). */
-    private static void repose(PlayerModel<?> m, int entity) {
-        if (posedOf != entity) {
+    private static void repose(PlayerModel<?> m, AbstractClientPlayer e) {
+        if (posedOf != e.getId()) {
             return; // its arms not ours this frame (standing up, or before it tipped): the other mod's pose stays
         }
         ModelPart[] parts = parts(m);
+        if (letGo(m, e)) { // out of the pack's pose and back into it as the body tips over and stands up, not at once
+            float w = (float) smooth(3 * armsUp);
+            for (int i = 0; i < parts.length; i++) {
+                NestBent.toward(parts[i], POSED[i].x, POSED[i].y, POSED[i].z,
+                        new Quaternionf().rotationZYX(POSED[i].zRot, POSED[i].yRot, POSED[i].xRot), w);
+                POSED[i] = parts[i].storePose();
+            }
+        }
         for (int i = 0; i < parts.length; i++) {
             parts[i].loadPose(POSED[i]);
         }
         dress(m);
+    }
+
+    /**
+     * Whose body is drawn with a pose of ours on it. A resource pack may move a player's body itself, through Entity Model
+     * Features (Fresh Moves, Fresh Animations): it puts its own pose on as the first part of the body is drawn, over ours,
+     * and the one held stood as if nothing held them, the heart torn out hung in the air beside them. It asks whether it
+     * is to leave a body alone.
+     */
+    static Entity ours;
+    private static final boolean PACKS = packs();
+
+    private static boolean packs() {
+        try {
+            java.util.function.Function<Object, Boolean> leave = entity -> entity == ours;
+            Class.forName("traben.entity_model_features.EMFAnimationApi")
+                    .getMethod("registerPauseCondition", java.util.function.Function.class).invoke(null, leave);
+            return true;
+        } catch (Exception | LinkageError e) {
+            return false; // not there, or one too old to ask
+        }
+    }
+
+    /**
+     * A pack puts its own pose of {@code e} on {@code m} now, for ours to begin from, and then leaves the body be
+     * ({@link #ours}); false: there is none, or it has already.
+     */
+    static boolean letGo(PlayerModel<?> m, Entity e) {
+        if (!PACKS || ours == e) {
+            return false;
+        }
+        if (m.head.getClass() != ModelPart.class) { // a pack's own: asked to be drawn, unseen too, it has the pack pose them all
+            boolean seen = m.head.visible;
+            m.head.visible = false;
+            m.head.render(new PoseStack(), null, 0, 0);
+            m.head.visible = seen;
+        }
+        ours = e;
+        return true;
     }
 
     /** What the game copies from the body's own parts put as they stand: the hat, sleeves, trousers, jacket. */
@@ -693,10 +740,10 @@ public final class NestHold {
         return NestReach.PUNCHY;
     }
 
-    /** Whether a mod that poses the player's body anew after the game set it up is loaded (Punchy Moves). */
+    /** Whether a mod that poses the player's body anew after the game set it up is loaded (Punchy Moves, {@link #PACKS}). */
     private static boolean reposed() {
         if (reposed == null) {
-            reposed = net.minecraftforge.fml.ModList.get().isLoaded("punchy_moves");
+            reposed = PACKS || net.minecraftforge.fml.ModList.get().isLoaded("punchy_moves");
         }
         return reposed;
     }

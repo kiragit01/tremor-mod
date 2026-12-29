@@ -72,3 +72,4 @@ The ninth creature now truly tears a node apart, a nest's heart has to be torn o
 - After leaving the Depth the game no longer keeps all of it in memory.
 - On NeoForge the resonant helmet can be enchanted like any other helmet.
 - A new advancement, Pruning, for your first Lair Vine.
+- Resource packs that animate the player through Entity Model Features (Fresh Moves, Fresh Animations) no longer undo the pose of a player a nest's tentacles have caught.
