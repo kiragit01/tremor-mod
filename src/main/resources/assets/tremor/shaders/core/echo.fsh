@@ -21,6 +21,14 @@ float hash(vec3 p) {
     return fract((p.x + p.y) * p.z);
 }
 
+// From 0 to 1, wandering from block to block.
+float wander(vec3 p) {
+    vec3 c = floor(p), f = smoothstep(0.0, 1.0, p - c);
+    vec2 o = vec2(0.0, 1.0);
+    return mix(mix(mix(hash(c), hash(c + o.yxx), f.x), mix(hash(c + o.xyx), hash(c + o.yyx), f.x), f.y),
+            mix(mix(hash(c + o.xxy), hash(c + o.yxy), f.x), mix(hash(c + o.xyy), hash(c + o.yyy), f.x), f.y), f.z);
+}
+
 vec3 place(ivec2 pixel, out float depth) {
     ivec2 size = textureSize(DepthSampler, 0);
     pixel = clamp(pixel, ivec2(0), size - 1);
@@ -47,15 +55,19 @@ void main() {
         fragColor = vec4(open < 0.5 && !sky ? min(scene * 1.6, 1.0) : scene, 1.0);
         return;
     }
-    float light = 0.0, red = 0.0;
+    // Two waves alike in strength would part along a dead straight line midway between them: red weighs more here, less there.
+    float rags = 0.8 + 0.24 * wander(at) + 0.16 * hash(texel + 37.0);
+    float light = 0.0, most = 0.0, red = 0.0;
     for (int i = 0; i < int(Count) && !sky; i++) {
         float off = distance(at, Ring[i].xyz), behind = Ring[i].w - off + 0.7 * (grain - 0.5), left = 1.0 - behind / Trail;
         if (behind < 0.0 || left < grit || off > Look[i].x * (0.7 + 0.3 * grain)) {
             continue;
         }
         float lit = (behind < 0.3 ? 3.4 : behind < 1.0 ? 2.1 : 0.4 + 0.35 * ceil(3.0 * left)) * (1.0 - 0.5 * off / Look[i].x);
-        if (lit > light) {
-            light = lit;
+        light = max(light, lit);
+        lit *= mix(1.0, rags, Look[i].y);
+        if (lit > most) {
+            most = lit;
             red = Look[i].y;
         }
     }

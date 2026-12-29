@@ -1,0 +1,57 @@
+# Two waves of the echo alike in strength on one floor (nesthand-scene.txt first): one's own heart's, grey, and the nest's
+# breath, red. Heard from the nest's breath out on, the two set out in one tick 4.8 seconds later. Where they meet the border
+# is in rags, with no straight line and no flicker, a frame every tick: x* at the nest's rim, y* from four blocks off, z* from
+# the side.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=echo-two-waves.txt -Ptremor_autotest_timeout=300
+waitchunks
+cmd gamerule sendCommandFeedback false
+view first
+hud off
+cmd clear @s
+cmd effect clear @s
+cmd gamemode creative
+cmd tremor worldlair nest 1 back 0
+wait 60
+log --- at the nest's rim
+cmd tp @s 560.4 73 564.5 90 42
+waitchunks
+cmd tremor worldlair nest 1 anger 0
+cmd tremor worldlair nest 1 deaf 600
+cmd tremor status on
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+cmd tremor hear 8
+wait 92
+every 1 x
+wait 50
+every 0 -
+wait 60
+log --- four blocks off
+cmd tp @s 562.4 73 564.5 90 32
+waitchunks
+cmd tremor worldlair nest 1 anger 0
+cmd tremor worldlair nest 1 deaf 600
+cmd tremor status on
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+cmd tremor hear 8
+wait 92
+every 1 y
+wait 50
+every 0 -
+wait 60
+log --- from the side
+cmd tp @s 560.0 73 567.0 120 38
+waitchunks
+cmd tremor worldlair nest 1 anger 0
+cmd tremor worldlair nest 1 deaf 600
+cmd tremor status on
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+cmd tremor status off
+cmd tremor hear 8
+wait 92
+every 1 z
+wait 50
+every 0 -
+wait 60
+quit
