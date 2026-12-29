@@ -732,11 +732,13 @@ final class NestReach {
         pose.translate(-across(p, f), -10 / 16F, 0);
         pose.mulPose(Axis.ZP.rotation(-f * 0.1F)); // what it does to the arm on its body, undone
         pose.translate(f * 5 / 16, -2 / 16F, 0);
+        NestHold.ours = p; // a pack that moves the player turned it at the shoulder: its two halves lay apart, a hole between
         if (f > 0) {
             renderer.renderRightHand(pose, buffers, light, p);
         } else {
             renderer.renderLeftHand(pose, buffers, light, p);
         }
+        NestHold.ours = null;
         pose.popPose();
     }
 
