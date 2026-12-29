@@ -66,8 +66,11 @@ import tremor.sound.TremorSounds;
 final class NestReach {
     /** Its heart comes this far out of its bed before it tears (blocks); a hair between it and the hand's end. */
     static final float DRAWS = 0.46F, HAIR = 0.003F;
-    /** The eye leans in as the arm goes down until it is this near the heart's bed (blocks), over so many ticks, back over so many. */
-    private static final double LEANS = 1.22, LEANS_IN = 9, LEANS_BACK = 12;
+    /**
+     * The eye leans in as the arm goes down until it is this near the heart's bed (blocks; nearer, the arm's other end lies
+     * right before the eye and it looks far longer than it is), over so many ticks, back over so many.
+     */
+    private static final double LEANS = 1.45, LEANS_IN = 9, LEANS_BACK = 12;
     /** Ticks: the arm back out of the cup; the heart up before the eyes; its pace sinking back; crumbled away. */
     private static final double BACK = 8, UP = 10, SINKS = 3, CRUMBS = 18;
     /** The server not heard of after this long (ticks), the hand comes back out: it took no hold there. */
@@ -533,9 +536,8 @@ final class NestReach {
         double[][] all = new double[2][];
         int n = 0;
         if (h.arm > 0.55) {
-            float along = mine != null && h == mine.hand && shown() ? 12 / 16F : 6 / 16F; // in their own view it is drawn on, past the shoulder
-            Vector3f mid = h.turn.transform(new Vector3f(0, -along, 0)).add(h.end);
-            all[n++] = box(mid, 2.25 / 16, along, 2.25 / 16, h.turn);
+            Vector3f mid = h.turn.transform(new Vector3f(0, -6 / 16F, 0)).add(h.end);
+            all[n++] = box(mid, 2.25 / 16, 6 / 16F, 2.25 / 16, h.turn);
         }
         if (h.out > 0.05 && h.fell == null) {
             all[n++] = box(h.heart, h.half, h.half, h.half, h.lies);
@@ -717,15 +719,10 @@ final class NestReach {
         pose.mulPose(view.conjugate(new Quaternionf()));
         pose.translate(m.x + h.end.x - cam.x, m.y + h.end.y - cam.y, m.z + h.end.z - cam.z);
         pose.mulPose(h.turn);
-        arm(pose, buffers, light, p, f);
-        // Reaching far, its shoulder's end would show: the sleeve runs on behind the eye, the same arm the other way round.
-        pose.translate(0, -12 / 16F, 0);
-        pose.mulPose(Axis.ZP.rotation(Mth.PI));
-        pose.translate(0, 12 / 16F, 0);
+        double over = NestHold.smooth(h.up);
+        GL11.glDepthRange(0, 1 - 0.1 * Math.max(over, 1 - NestHold.smooth((h.arm - 0.3) / 0.4))); // before the arm: its skin goes out as its sleeve comes
         arm(pose, buffers, light, p, f);
         pose.popPose();
-        double over = NestHold.smooth(h.up);
-        GL11.glDepthRange(0, 1 - 0.1 * Math.max(over, 1 - NestHold.smooth((h.arm - 0.3) / 0.4)));
         buffers.endBatch();
         double now = (double) mc.level.getGameTime() + pt;
         if (h.does == NestHand.TORN) {
@@ -736,14 +733,18 @@ final class NestReach {
         GL11.glDepthRange(0, 1);
     }
 
-    /** The game's own drawing of a bare arm, sleeve and all, put where its end's middle is the frame's own middle. */
+    /**
+     * The game's own drawing of a bare arm, sleeve and all, put where its end's middle is the frame's own middle: one arm
+     * of its own length, its other end in sight (the owner, 2026-12-29: «сделай чтоб рука просто летела доставать сердце
+     * гнезда, плеч в майне нет вроде»).
+     */
     private static void arm(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer p, float f) {
         PlayerRenderer renderer = (PlayerRenderer) Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(p);
         pose.pushPose();
         pose.translate(-across(p, f), -10 / 16F, 0);
         pose.mulPose(Axis.ZP.rotation(-f * 0.1F)); // what it does to the arm on its body, undone
         pose.translate(f * 5 / 16, -2 / 16F, 0);
-        NestHold.ours = p; // a pack that moves the player turned it at the shoulder: its two halves lay apart, a hole between
+        NestHold.ours = p; // a pack that moves the player would turn it at the shoulder, its hand off the heart
         if (f > 0) {
             renderer.renderRightHand(pose, buffers, light, p);
         } else {
