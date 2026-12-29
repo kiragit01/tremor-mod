@@ -69,6 +69,9 @@ public final class Tremor {
         game.addListener(TremorCommands::register);
         game.addListener(tremor.hearing.Echolocation::onServerTick);
         game.addListener(tremor.hearing.Echolocation::onServerStopped);
+        game.addListener(tremor.hearing.Echolocation::onPlayerLoggedOut);
+        // Lowest priority: a death another listener cancelled is none.
+        game.addListener(EventPriority.LOWEST, false, LivingDeathEvent.class, tremor.hearing.Echolocation::onLivingDeath);
         game.addListener(tremor.awakening.NodeBurst::onServerTick);
         game.addListener(tremor.awakening.NodeBurst::onServerStopping);
         game.addListener(tremor.hollow.HollowDigging::onBreakSpeed);

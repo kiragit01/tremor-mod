@@ -1,0 +1,106 @@
+# A nest's heart torn out by hand is its owner's only as the dark begins, 2.6 seconds later. Whoever dies or leaves sooner
+# has it all the same, once: dead, it lies where they died with the rest of their things (A); with keepInventory they keep it
+# (B); it was lost before. Leaving the game (C) ends this run: heart-early2.txt, right after it, finds it with them.
+# Two deaths, so two errors of the run are expected. nesthand-scene.txt first.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=heart-early.txt -Ptremor_autotest_timeout=600
+cmd tremor status on
+waitchunks
+cmd gamerule sendCommandFeedback true
+cmd gamerule doImmediateRespawn false
+cmd gamerule keepInventory false
+cmd spawnpoint @s 563 73 564
+view first
+cmd effect clear @s
+log --- A. dead in the second after it is torn out
+cmd gamemode spectator
+cmd tremor worldlair reset
+wait 20
+cmd tremor worldlair nest 1 back 0
+wait 60
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+waitchunks
+cmd kill @e[type=item]
+cmd clear @s
+cmd give @s minecraft:iron_sword
+cmd tremor worldlair nest 1 anger 0
+cmd gamemode survival
+wait 100
+hold forward+sneak 10
+wait 10
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+probe nestgrab-aim-heart
+wait 106
+hold attack 30
+wait 10
+cmd kill @s
+wait 25
+cmd gamemode spectator
+cmd tp @s 562 74 564.5 facing 559.4 73 564.5
+wait 10
+screenshot A_lies
+log A, HEARTS: NONE WITH THEM, ONE ON THE GROUND; and no other later
+cmd clear @s tremor:nest_heart 0
+cmd execute positioned 559.4 73 564.5 if entity @e[type=item,nbt={Item:{id:"tremor:nest_heart"}},distance=..6]
+wait 5
+wait 60
+cmd clear @s tremor:nest_heart 0
+cmd execute positioned 559.4 73 564.5 if entity @e[type=item,nbt={Item:{id:"tremor:nest_heart"}},distance=..6]
+wait 5
+log --- B. the same with keepInventory
+cmd gamerule keepInventory true
+cmd gamemode spectator
+cmd tremor worldlair reset
+wait 20
+cmd tremor worldlair nest 1 back 0
+wait 60
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+waitchunks
+cmd kill @e[type=item]
+cmd clear @s
+cmd give @s minecraft:iron_sword
+cmd tremor worldlair nest 1 anger 0
+cmd gamemode survival
+wait 100
+hold forward+sneak 10
+wait 10
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+probe nestgrab-aim-heart
+wait 106
+hold attack 30
+wait 10
+cmd kill @s
+wait 25
+log B, HEARTS: ONE WITH THEM, NONE ON THE GROUND; and no other later
+cmd clear @s tremor:nest_heart 0
+cmd execute positioned 559.4 73 564.5 if entity @e[type=item,nbt={Item:{id:"tremor:nest_heart"}},distance=..6]
+wait 5
+wait 60
+cmd clear @s tremor:nest_heart 0
+cmd execute positioned 559.4 73 564.5 if entity @e[type=item,nbt={Item:{id:"tremor:nest_heart"}},distance=..6]
+wait 5
+cmd gamerule keepInventory false
+log --- C. gone from the game: heart-early2.txt counts
+cmd gamemode spectator
+cmd tremor worldlair reset
+wait 20
+cmd tremor worldlair nest 1 back 0
+wait 60
+cmd tp @s 559.4 73 564.5 facing 558.5 73.2 564.5
+waitchunks
+cmd kill @e[type=item]
+cmd clear @s
+cmd give @s minecraft:iron_sword
+cmd tremor worldlair nest 1 anger 0
+cmd gamemode survival
+wait 100
+hold forward+sneak 10
+wait 10
+waitfor 200 worldlair: NEST 1 BREATHES IN
+waitfor 200 worldlair: NEST 1 BREATHES OUT
+probe nestgrab-aim-heart
+wait 106
+hold attack 30
+wait 10
+quit
