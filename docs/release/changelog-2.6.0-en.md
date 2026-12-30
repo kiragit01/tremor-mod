@@ -1,6 +1,6 @@
 # Tremor 2.6.0
 
-The ninth creature now truly tears a node apart, a nest's heart has to be torn out by hand and lets you hear the world as the creature does, and the huge one has a maw. For NeoForge 1.21.1 and Forge 1.20.1. Update the server and the players together. Worlds and settings from 2.5 carry over.
+The ninth creature now truly tears a node apart, a nest's heart has to be torn out by hand and lets you hear the world as the creature does, and the huge one has a maw. For NeoForge 1.21.1 and Forge 1.20.1. Update the server and the players together. Worlds and settings from 2.5 carry over. NeoForge never got 2.5.0, so there this update brings everything from it as well: its list is with the 2.5.0 file for Forge. Worlds from 2.0.0 open too.
 
 ## The node's burst
 
