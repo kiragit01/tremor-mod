@@ -24,7 +24,6 @@ import tremor.config.TremorConfig;
 import tremor.core.surface.Flatness;
 import tremor.core.behavior.Stage;
 import tremor.core.graph.SurfaceGraph;
-import tremor.core.hearing.Hearing;
 import tremor.core.hearing.HearingParams;
 import tremor.core.math.Vec3;
 import tremor.core.math.VoxelPos;
@@ -311,7 +310,7 @@ public final class Listeners {
 
     /**
      * A vibration in {@code level}: a listener that is not deaf, muted nor going, within its hearing range, hears it
-     * as a tremor would ({@link Hearing#perceived}), {@code hearingFactor} times better; heard, it sends a signal to its
+     * as a tremor would ({@link Vibration#perceived}), {@code hearingFactor} times better; heard, it sends a signal to its
      * tremor. Mobs it lets be.
      */
     public static void vibration(ServerLevel level, Vibration vibration, ServerPlayer player) {
@@ -332,8 +331,7 @@ public final class Listeners {
             if (view == null) {
                 view = new LevelVoxelView(level);
             }
-            double perceived = Hearing.perceived(view, vibration.source(), l.at, vibration.loudness(),
-                    vibration.footing(), vibration.foliage(view), params) * config.hearingFactor.get();
+            double perceived = vibration.perceived(level, view, l.at, range, params) * config.hearingFactor.get();
             if (perceived >= params.threshold()) {
                 signal(level, l, vibration.source(), player, now);
             }

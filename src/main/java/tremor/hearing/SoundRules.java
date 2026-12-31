@@ -36,6 +36,11 @@ public final class SoundRules {
         return sinceStrike >= 0 && sinceStrike < THUNDER_DEAF_TICKS && distance <= reach;
     }
 
+    /** Share of a sound left in the rain: {@code left} ({@code hearing.rainFactor}), in a thunderstorm less, 1 always 1. */
+    public static double underRain(double left, boolean storm) {
+        return storm ? Math.pow(left, 1.5) : left;
+    }
+
     /**
      * Whether an entity's {@code hit_ground} is heard as a landing (SPEC 7.1, "landing after a jump"): vanilla posts
      * one whenever the entity lands with any fall distance, so it comes with every half-block step down; only a drop
