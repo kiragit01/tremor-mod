@@ -19,7 +19,7 @@ import java.util.stream.Collectors;
  * beginning and its coming about in {@code NightEvents}. Every number provisional.
  */
 public enum NightEvent {
-    STORM(64), PROCESSION(40), MIMIC(32), PATIENT(48);
+    STORM(48), PROCESSION(40), MIMIC(32), PATIENT(48);
 
     /** Its moment lies between these (ticks into the day: dusk, 23:00); what cannot begin then is tried until midnight. */
     public static final int DUSK = 12500, LATEST = 17000, MIDNIGHT = 18000;
