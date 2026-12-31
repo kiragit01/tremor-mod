@@ -205,6 +205,7 @@
   "tremor.configuration.hearing.mobLoudnessFactor": "Множитель громкости мобов",
   "tremor.configuration.hearing.mobAngerFactor": "Злость от животных (доля)",
   "tremor.configuration.hearing.waterFactor": "Опора в воде / в лодке",
+  "tremor.configuration.hearing.rainFactor": "Слух в дождь",
   "tremor.configuration.hearing.rustlingFactor": "Опора на шелестящей листве",
   "tremor.configuration.hearing.conductivity": "Проводимость",
   "tremor.configuration.hearing.conductivity.insulating": "Изоляция (шерсть, ковры)",

@@ -89,6 +89,7 @@ public final class TremorConfig {
         public final ModConfigSpec.ConfigValue<List<? extends String>> bellyFirstGifts;
         public final ModConfigSpec.ConfigValue<List<? extends String>> bellyGifts;
         public final ModConfigSpec.DoubleValue waterFactor;
+        public final ModConfigSpec.DoubleValue rainFactor;
         public final ModConfigSpec.DoubleValue rustlingFactor;
         public final ModConfigSpec.DoubleValue conductivityInsulating;
         public final ModConfigSpec.DoubleValue conductivityWooden;
@@ -277,6 +278,10 @@ public final class TremorConfig {
             waterFactor = b.comment("Footing of a source that is not on the ground but in water or in a boat",
                             "(a source in the air makes no vibration)")
                     .translation(KEY + "hearing.waterFactor").defineInRange("waterFactor", 0.2, 0.0, 10.0);
+            rainFactor = b.comment("Where it rains on a sound's place or on whoever listens (down to 8 blocks under the ground's",
+                            "top or a roof; not snow): this share of its loudness and of the distance it is heard from is",
+                            "left, in a thunderstorm less (0.5: 0.35). 1: rain drowns nothing. Lightning is heard as ever")
+                    .translation(KEY + "hearing.rainFactor").defineInRange("rainFactor", 0.5, 0.0, 1.0);
             rustlingFactor = b.comment("Footing of a source on a rustling block (block tag #tremor:rustling: leaves),",
                             "which rustles under the feet: louder than stone. The leaves it rustles in carry the",
                             "rustle at this factor too; leaves farther along the way conduct as their class below",

@@ -39,7 +39,6 @@ import tremor.core.behavior.Stage;
 import tremor.core.graph.Graph;
 import tremor.core.graph.SurfaceGraph;
 import tremor.core.behavior.Growth;
-import tremor.core.hearing.Hearing;
 import tremor.core.hearing.HearingParams;
 import tremor.core.math.Vec3;
 import tremor.core.math.VoxelPos;
@@ -247,7 +246,7 @@ public final class StalactiteCrawlers {
 
     /**
      * A vibration in {@code level}: each crawler within its hearing range hears it over the live level as a tremor
-     * would ({@link Hearing#perceived}), {@code hearingFactor} times better; the loudest it heard since its last tick
+     * would ({@link Vibration#perceived}), {@code hearingFactor} times better; the loudest it heard since its last tick
      * is what it goes for. Mobs it lets be. A {@code player}'s sound reaches as far as their growth level lets it
      * ({@link Growth#crawlerRange}), and what it drops for it is grown by that level too; anything else's, level 0.
      */
@@ -269,8 +268,7 @@ public final class StalactiteCrawlers {
             if (view == null) {
                 view = new LevelVoxelView(level);
             }
-            double perceived = Hearing.perceived(view, vibration.source(), at, vibration.loudness(),
-                    vibration.footing(), vibration.foliage(view), params) * config.hearingFactor.get();
+            double perceived = vibration.perceived(level, view, at, range, params) * config.hearingFactor.get();
             if (perceived >= params.threshold() && perceived > c.soundLoudness) {
                 c.sound = vibration.source();
                 c.soundLoudness = perceived;

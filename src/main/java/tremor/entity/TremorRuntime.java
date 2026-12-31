@@ -619,8 +619,8 @@ public final class TremorRuntime {
 
     /**
      * Reaction to a vibration in the level (SPEC 7.2, 7.3, 8). Its perceived loudness at the entity is
-     * {@link Hearing#perceived} over the live level (the leaves a rustling source rustles in do not damp it,
-     * {@link Vibration#foliage}). From the threshold on it is heard: {@code lastHeard} is updated,
+     * {@link Vibration#perceived} over the live level (the leaves a rustling source rustles in do not damp it, rain
+     * drowns it). From the threshold on it is heard: {@code lastHeard} is updated,
      * the anger grows by {@code perceived * angerPerLoudness} plus the vibration's bonus, and the brain hears it
      * ({@link TremorMind#heard}); what the brain does about it is decided on the next tick.
      *
@@ -651,8 +651,7 @@ public final class TremorRuntime {
         if (!view.isKnown(floor(listener.x()), floor(listener.y()), floor(listener.z()))) {
             return null; // its chunk unloaded since the last tick
         }
-        double perceived = Hearing.perceived(view, vibration.source(), listener, vibration.loudness(),
-                vibration.footing(), vibration.foliage(view), params)
+        double perceived = vibration.perceived(level, view, listener, params.maxDistance(), params)
                 * TremorConfig.COMMON.depth(level, listener.y(), TremorConfig.COMMON.depthHearingFactor)
                 * NaturalSpawner.reluctance(level, entity, vibration.source().y()); // young: reluctant to climb
         if (mind(entity).listening()) {

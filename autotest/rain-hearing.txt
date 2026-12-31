@@ -1,0 +1,135 @@
+# In the rain a tremor hears worse (hearing.rainFactor; the owner, 2026-12-31). The field of rare-storm.txt, plains, a
+# cave 12 blocks under its top. A tremor that stands (hunting, held, ai off), the player running, the hearing debug view
+# on: in every OVERLAY line "step" the number after "->" over L*footing/(1+d*res) is the share left.
+# 1 clear, 35 blocks: 1; 60 blocks: heard. 2 rain: 0.5; 60 blocks: not heard. 3 thunderstorm: 0.35, at 35 blocks not heard.
+# 4 rain, a roof 20 blocks over the player only: 0.5 (it falls on the tremor). 5 clear, the tremor in the cave, the player
+# above. 6 the same in the rain: half of 5. 7 rain, both in the cave: 1. 8 snow: 1.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=rain-hearing.txt
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doWeatherCycle false
+cmd gamerule doFireTick false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd execute in minecraft:overworld run tp @s 4150.5 262 4150.5
+cmd gamemode spectator
+cmd forceload add 4095 4095 4205 4205
+wait 100
+waitchunks
+cmd fill 4095 226 4095 4205 255 4150 minecraft:air
+cmd fill 4095 226 4151 4205 255 4205 minecraft:air
+cmd fill 4100 206 4100 4200 225 4150 minecraft:stone
+cmd fill 4100 206 4151 4200 225 4200 minecraft:stone
+cmd fill 4100 226 4100 4200 230 4150 minecraft:grass_block
+cmd fill 4100 226 4151 4200 230 4200 minecraft:grass_block
+cmd fill 4130 215 4110 4170 218 4160 minecraft:air
+cmd fillbiome 4100 206 4100 4200 260 4200 minecraft:plains
+cmd kill @e[type=!player]
+wait 20
+config summon.enabled false
+config spawn.enabled false
+hud off
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tremor debug hearing on
+
+cmd tremor spawn 4150 230 4110
+wait 30
+cmd tremor stage hunting
+cmd tremor hold on
+cmd tremor ai off
+
+log --- 1 clear
+cmd tp @s 4145.5 231 4143.5 -90 0
+wait 25
+hold forward+sprint 10
+wait 12
+cmd tp @s 4145.5 231 4170.5 -90 0
+wait 25
+hold forward+sprint 10
+wait 12
+
+log --- 2 rain
+cmd weather rain
+wait 40
+screenshot rain
+cmd tp @s 4145.5 231 4143.5 -90 0
+wait 25
+hold forward+sprint 10
+wait 12
+cmd tp @s 4145.5 231 4170.5 -90 0
+wait 25
+hold forward+sprint 10
+wait 12
+
+log --- 3 thunderstorm
+cmd weather thunder
+wait 110
+cmd tp @s 4145.5 231 4143.5 -90 0
+wait 25
+hold forward+sprint 10
+wait 12
+
+log --- 4 rain, a high roof over the player only
+cmd weather rain
+cmd fill 4139 250 4137 4159 250 4149 minecraft:stone
+cmd tp @s 4145.5 231 4143.5 -90 0
+wait 25
+hold forward+sprint 10
+wait 12
+cmd fill 4139 250 4137 4159 250 4149 minecraft:air
+
+log --- 5 clear, the tremor in the cave, the player above
+cmd weather clear
+cmd tremor despawn all
+wait 100
+cmd tremor spawn 4150 214 4110
+wait 30
+cmd tremor stage hunting
+cmd tremor hold on
+cmd tremor ai off
+cmd tp @s 4145.5 231 4115.5 -90 0
+wait 25
+hold forward+sprint 10
+wait 12
+
+log --- 6 rain, the tremor in the cave, the player above
+cmd weather rain
+wait 40
+cmd tp @s 4145.5 231 4115.5 -90 0
+wait 25
+hold forward+sprint 10
+wait 12
+
+log --- 7 rain, both in the cave
+cmd tp @s 4145.5 215 4143.5 -90 0
+wait 25
+hold forward+sprint 10
+wait 12
+
+log --- 8 snow
+cmd tremor despawn all
+cmd fillbiome 4100 206 4100 4200 260 4200 minecraft:snowy_plains
+wait 10
+cmd tremor spawn 4150 230 4110
+wait 30
+cmd tremor stage hunting
+cmd tremor hold on
+cmd tremor ai off
+cmd tp @s 4145.5 231 4143.5 -90 0
+wait 25
+hold forward+sprint 10
+wait 12
+cmd gamemode spectator
+cmd tremor hold off
+cmd tremor despawn all
+cmd tremor debug hearing off
+cmd weather clear
+cmd forceload remove all
