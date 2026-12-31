@@ -46,6 +46,7 @@ public final class Mimic {
         Heard pending;
         double x, y, z;
         long playAt, stillUntil = Long.MIN_VALUE;
+        boolean played;
     }
 
     private static final Map<TremorEntity, Memory> MEMORY = new WeakHashMap<>();
@@ -143,6 +144,7 @@ public final class Mimic {
     private static void play(ServerLevel level, TremorEntity entity, Memory memory, long now) {
         Heard heard = memory.pending;
         memory.pending = null;
+        memory.played = true;
         float volume = Mimicry.volume(heard.volume), pitch = heard.pitch * Mimicry.LOWER;
         PacketDistributor.sendToPlayersNear(level, null, memory.x, memory.y, memory.z, PLAYERS,
                 new TremorMimicPayload(heard.sound, memory.x, memory.y, memory.z, volume, pitch));
@@ -150,6 +152,12 @@ public final class Mimic {
                         + "under the ground at %.1f %.1f %.1f, volume %.2f, pitch %.2f; next in %d s at the soonest",
                 entity.instance(), heard.sound, (now - heard.at) / 20.0, memory.x, memory.y, memory.z, volume, pitch,
                 memory.gap / 20));
+    }
+
+    /** Whether the mimic has played a sound back yet. */
+    static boolean played(TremorEntity entity) {
+        Memory memory = MEMORY.get(entity);
+        return memory != null && memory.played;
     }
 
     /** For /tremor info: how many sounds the mimic keeps now. */

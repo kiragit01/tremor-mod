@@ -530,6 +530,12 @@ public final class TremorRuntime {
         return entity == null ? null : mind(entity).quarry();
     }
 
+    /** Whether it lies in wait as the patient one ({@link TremorMind#waitsPatiently}). */
+    boolean waitsPatiently() {
+        TremorEntity entity = this.entity;
+        return entity != null && mind(entity).waitsPatiently();
+    }
+
     /** Where the sound its brain last went for was ({@link TremorMind#aim}), or null. */
     Vec3 aim() {
         TremorEntity entity = this.entity;
