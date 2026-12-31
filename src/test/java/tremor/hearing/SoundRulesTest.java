@@ -38,6 +38,14 @@ class SoundRulesTest {
     }
 
     @Test
+    void rainLeavesHalfAThunderstormAThird() {
+        assertEquals(0.5, SoundRules.underRain(0.5, false), 1e-9);
+        assertEquals(0.354, SoundRules.underRain(0.5, true), 1e-3);
+        assertEquals(1, SoundRules.underRain(1, true)); // set so, rain drowns nothing
+        assertEquals(0, SoundRules.underRain(0, true));
+    }
+
+    @Test
     void fallIsBasePlusHeight() {
         assertEquals(17.5, SoundRules.fall(10, 7.5), 1e-9);
         assertEquals(0, SoundRules.fall(0, 20));

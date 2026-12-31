@@ -1,6 +1,8 @@
 package tremor.hearing;
 
+import net.minecraft.server.level.ServerLevel;
 import tremor.core.hearing.Hearing;
+import tremor.core.hearing.HearingParams;
 import tremor.core.math.Vec3;
 import tremor.world.LevelVoxelView;
 
@@ -43,5 +45,16 @@ public record Vibration(String event, Vec3 source, double loudness, double footi
      */
     public Hearing.Foliage foliage(LevelVoxelView view) {
         return rustling ? (x, y, z) -> Contact.rustles(view, x, y, z) : null;
+    }
+
+    /**
+     * How loud it comes through the live {@code level} to {@code listener}, who hears {@code reach} blocks far at most:
+     * {@link Hearing#perceived}; where it rains ({@link Rain}) that much quieter and from that much nearer only (most
+     * sounds are heard as far as anybody hears at all: quieter alone would hide few). A lightning strike as ever.
+     */
+    public double perceived(ServerLevel level, LevelVoxelView view, Vec3 listener, double reach, HearingParams params) {
+        double left = "lightning_strike".equals(event) ? 1 : Rain.leaves(level, source, listener);
+        return source.distance(listener) > left * reach ? 0
+                : left * Hearing.perceived(view, source, listener, loudness, footing, foliage(view), params);
     }
 }

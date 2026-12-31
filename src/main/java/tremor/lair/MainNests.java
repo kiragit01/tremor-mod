@@ -31,7 +31,7 @@ import tremor.network.TremorNestPayload;
 /**
  * The main nests of a sleeping world lair's caves ({@link MainNest}) as the server rules them (the owner, 2026-12-03,
  * on the lead's «лоза идёт на звук»: «звучит интересно и непонятно. в целом можешь пробовать»). Its strands hear as the
- * sleepers do ({@link tremor.core.hearing.Hearing#perceived}), from over its middle, but more keenly ({@link #KEEN})
+ * sleepers do ({@link tremor.hearing.Vibration#perceived}), from over its middle, but more keenly ({@link #KEEN})
  * and no farther than {@link #HEARS}, waking nothing: a sound heard sends one strand creeping out over the rock toward
  * it ({@link NestStrand}), a block a second; there it lies listening for {@link #LISTEN} ticks; a new sound sends it on
  * from where its tip is; in the quiet it draws back into the nest. Shears on a face it lies on cut it there
@@ -1127,8 +1127,7 @@ public final class MainNests {
             if (source.distance(ear) > HEARS) {
                 continue;
             }
-            double heard = tremor.core.hearing.Hearing.perceived(view, source, ear, vibration.loudness(),
-                    vibration.footing(), vibration.foliage(view), params);
+            double heard = vibration.perceived(level, view, ear, HEARS, params);
             double sneak = Double.NaN, reach = MainNest.SNEAK;
             if (!(vibration.loudness() > 0) && vibration.note() != null && vibration.note().contains("sneaking")) {
                 // Silent to the hearing: heard only right by it (MainNest#SNEAK), on its in-breath.

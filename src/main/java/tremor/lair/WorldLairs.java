@@ -3921,9 +3921,8 @@ public final class WorldLairs {
                 if (view == null) {
                     view = new tremor.world.LevelVoxelView(level);
                 }
-                double heard = tremor.core.hearing.Hearing.perceived(view, vibration.source(),
-                        new tremor.core.math.Vec3(s.getX(), s.getY() + 0.5, s.getZ()), vibration.loudness(),
-                        vibration.footing(), vibration.foliage(view), params);
+                double heard = vibration.perceived(level, view,
+                        new tremor.core.math.Vec3(s.getX(), s.getY() + 0.5, s.getZ()), 32, params);
                 if (heard >= params.threshold()) {
                     s.stir(now);
                     if (roomFor(live, player)) {

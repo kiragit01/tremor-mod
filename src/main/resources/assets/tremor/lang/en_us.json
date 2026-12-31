@@ -205,6 +205,7 @@
   "tremor.configuration.hearing.mobLoudnessFactor": "Mob loudness factor",
   "tremor.configuration.hearing.mobAngerFactor": "Anger from animals (share)",
   "tremor.configuration.hearing.waterFactor": "Footing in water / boat",
+  "tremor.configuration.hearing.rainFactor": "Hearing in the rain",
   "tremor.configuration.hearing.rustlingFactor": "Footing on rustling leaves",
   "tremor.configuration.hearing.conductivity": "Conductivity",
   "tremor.configuration.hearing.conductivity.insulating": "Insulating (wool, carpets)",

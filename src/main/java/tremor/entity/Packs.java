@@ -15,7 +15,6 @@ import tremor.config.TremorConfig;
 import tremor.core.behavior.Pack;
 import tremor.core.behavior.Stage;
 import tremor.core.behavior.Summon;
-import tremor.core.hearing.Hearing;
 import tremor.core.hearing.HearingParams;
 import tremor.core.math.Vec3;
 import tremor.hearing.Vibration;
@@ -151,8 +150,8 @@ public final class Packs {
             Vec3 listener = entity.crawler().position();
             if (vibration.source().distance(listener) <= params.maxDistance()) {
                 LevelVoxelView view = new LevelVoxelView(runtime.level());
-                if (Hearing.perceived(view, vibration.source(), listener, vibration.loudness(), vibration.footing(),
-                        vibration.foliage(view), params) >= params.threshold()) {
+                if (vibration.perceived(runtime.level(), view, listener, params.maxDistance(), params)
+                        >= params.threshold()) {
                     remember(state, entity, now, player, vibration);
                 }
             }
