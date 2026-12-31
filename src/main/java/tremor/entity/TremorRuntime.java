@@ -530,6 +530,12 @@ public final class TremorRuntime {
         return entity == null ? null : mind(entity).quarry();
     }
 
+    /** When it last heard a player ({@link TremorMind#heardPlayerAt}); long ago if it has not. */
+    long heardPlayerAt() {
+        TremorEntity entity = this.entity;
+        return entity == null ? Long.MIN_VALUE : mind(entity).heardPlayerAt();
+    }
+
     /** Whether it lies in wait as the patient one ({@link TremorMind#waitsPatiently}). */
     boolean waitsPatiently() {
         TremorEntity entity = this.entity;

@@ -1,6 +1,6 @@
 # The nights of horror mode with two players on a dedicated server, Alice: the server's own settings need horror = true
 # and baseChance = 0.0 under [spawn] (a script's config steps change the client's copy only). In adventure mode (natural
-# ones come, none takes them), the clock at 60 ticks a second.
+# ones come, none takes them), the clock at 60 ticks a second (a wait is 20 a second all the same).
 # together: Bob beside her, an evening (12400 to 18000): one event for both, in both their data.
 # apart: the next evening, Bob 250 blocks off: one for each.
 # Run: mkdir -p run-mp/server/config; printf '[spawn]\nhorror = true\nbaseChance = 0.0\n' > run-mp/server/config/tremor-common.toml
@@ -25,7 +25,11 @@ cmd tick rate 60
 log --- together
 cmd say MARK together
 cmd time set 12400
-wait 5700
+wait 900
+cmd tremor info
+wait 500
+cmd tremor info
+wait 500
 cmd time query daytime
 cmd data get entity Alice NeoForgeData.tremor_night
 cmd data get entity Bob NeoForgeData.tremor_night
@@ -37,7 +41,11 @@ cmd execute at @s run spreadplayers ~250 ~ 0 5 false Bob
 wait 400
 cmd say MARK apart
 cmd time set 36400
-wait 5700
+wait 900
+cmd tremor info
+wait 500
+cmd tremor info
+wait 500
 cmd time query daytime
 cmd data get entity Alice NeoForgeData.tremor_night
 cmd data get entity Bob NeoForgeData.tremor_night

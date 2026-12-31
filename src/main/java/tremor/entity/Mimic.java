@@ -35,7 +35,8 @@ public final class Mimic {
     /** It plays one back only with a player this near it (blocks), for the players this near the place. */
     static final double PLAYERS = 32;
 
-    private record Heard(ResourceLocation sound, float volume, float pitch, long at) {
+    /** {@code people}: a player's own or a block's (a door, a chest), not a mob's. */
+    private record Heard(ResourceLocation sound, boolean people, float volume, float pitch, long at) {
     }
 
     private static final class Memory {
@@ -84,7 +85,8 @@ public final class Mimic {
             }
             Memory memory = MEMORY.computeIfAbsent(entity, e -> new Memory());
             memory.heard.removeIf(h -> h.sound.equals(id)); // the latest of each kind
-            memory.heard.addLast(new Heard(id, event.getNewVolume(), event.getNewPitch(), level.getGameTime()));
+            memory.heard.addLast(new Heard(id, source == SoundSource.PLAYERS || source == SoundSource.BLOCKS,
+                    event.getNewVolume(), event.getNewPitch(), level.getGameTime()));
             while (memory.heard.size() > Mimicry.KEPT) {
                 memory.heard.removeFirst();
             }
@@ -144,7 +146,7 @@ public final class Mimic {
     private static void play(ServerLevel level, TremorEntity entity, Memory memory, long now) {
         Heard heard = memory.pending;
         memory.pending = null;
-        memory.played = true;
+        memory.played |= heard.people;
         float volume = Mimicry.volume(heard.volume), pitch = heard.pitch * Mimicry.LOWER;
         PacketDistributor.sendToPlayersNear(level, null, memory.x, memory.y, memory.z, PLAYERS,
                 new TremorMimicPayload(heard.sound, memory.x, memory.y, memory.z, volume, pitch));
@@ -154,7 +156,7 @@ public final class Mimic {
                 memory.gap / 20));
     }
 
-    /** Whether the mimic has played a sound back yet. */
+    /** Whether the mimic has played a player's sound back yet, not only mobs'. */
     static boolean played(TremorEntity entity) {
         Memory memory = MEMORY.get(entity);
         return memory != null && memory.played;

@@ -24,6 +24,7 @@ import tremor.TremorSwitch;
 import tremor.awakening.AwakeningManager;
 import tremor.config.TremorConfig;
 import tremor.core.behavior.NightEvent;
+import tremor.core.behavior.Stage;
 import tremor.core.behavior.Trait;
 import tremor.core.graph.SurfaceGraph;
 import tremor.core.math.Vec3;
@@ -83,6 +84,9 @@ public final class NightEvents {
 
     /** The player's persistent data: the day of the last one, and what they saw of their round. */
     private static final String KEY = "tremor_night", DAY = "day", SEEN = "seen";
+    /** The day time at the last look: back by more than {@value #BACK} since ({@code /time set}), it is a new night. */
+    private static long clock;
+    private static final int BACK = 100;
 
     private static final class Night {
         final NightEvent event;
@@ -92,8 +96,9 @@ public final class NightEvents {
         /** When lightning strikes near the player next. */
         long strikeAt;
         /** Where lightning struck, or where the one that looks for the player is sent; null: not yet. */
-        Vec3 at;
-        /** The one that looks for the player got where it was going: it goes on as any. */
+        Vec3 place;
+        /** Since when it looks for the player; and it is where it heard them: from there on it goes on as any. */
+        long looks;
         boolean there;
 
         Night(NightEvent event, UUID player, List<TremorEntity> creatures, long day, long since, long strikeAt) {
@@ -102,6 +107,7 @@ public final class NightEvents {
             this.creatures = new ArrayList<>(creatures);
             this.day = day;
             this.since = since;
+            this.looks = since;
             this.strikeAt = strikeAt;
         }
     }
@@ -119,8 +125,14 @@ public final class NightEvents {
             return;
         }
         NIGHTS.removeIf(night -> over(level, night));
-        if (!horror || level.getGameTime() % TRY_EVERY != 0 || !NightEvent.due(
-                Math.floorMod(level.getDayTime(), 24000L), NightEvent.moment(level.getSeed(), day(level)))) {
+        long time = level.getDayTime();
+        if (time < clock - BACK) {
+            level.getServer().getPlayerList().getPlayers().forEach(p ->
+                    p.getPersistentData().getCompound(KEY).remove(DAY));
+        }
+        clock = time;
+        if (!horror || level.getGameTime() % TRY_EVERY != 0
+                || !NightEvent.due(Math.floorMod(time, 24000L), NightEvent.moment(level.getSeed(), day(level)))) {
             return;
         }
         for (ServerPlayer player : List.copyOf(level.players())) {
@@ -178,8 +190,8 @@ public final class NightEvents {
 
     /** A thunderstorm, and a calm tremor for its strike to draw; none where the weather stands still or deep down. */
     private static List<TremorEntity> storm(ServerLevel level, ServerPlayer player) {
-        if (!level.getGameRules().getBoolean(GameRules.RULE_WEATHER_CYCLE) || level.getHeight(
-                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, player.getBlockX(), player.getBlockZ()) - player.getY() > DEEP) {
+        int surface = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, player.getBlockX(), player.getBlockZ());
+        if (!level.getGameRules().getBoolean(GameRules.RULE_WEATHER_CYCLE) || surface - player.getY() > DEEP) {
             return List.of();
         }
         TremorEntity creature = NaturalSpawner.spawnNow(player).entity();
@@ -239,7 +251,7 @@ public final class NightEvents {
     private static boolean came(ServerLevel level, Night night, TremorEntity creature) {
         TremorRuntime runtime = TremorManager.byInstance(level, creature.instance());
         return switch (night.event) {
-            case STORM -> night.at != null && TremorManager.horizontal(creature, night.at.x(), night.at.z()) <= DRAWN;
+            case STORM -> within(creature, night.place, DRAWN);
             case PROCESSION -> true; // wherever a hill of it goes by
             case MIMIC -> Mimic.played(creature);
             case PATIENT -> runtime.waitsPatiently();
@@ -248,7 +260,7 @@ public final class NightEvents {
 
     /** The storm's strike when it is time: on open ground near the player, of the places tried the creature's nearest. */
     private static void strike(ServerLevel level, Night night, ServerPlayer player) {
-        if (level.getGameTime() < night.strikeAt) {
+        if (level.getGameTime() < night.strikeAt || !level.isThundering()) {
             return;
         }
         BlockPos place = null;
@@ -256,8 +268,10 @@ public final class NightEvents {
         for (int i = 0; i < TRIES; i++) {
             double angle = level.random.nextDouble() * 2 * Math.PI;
             double r = STRIKE_LEAST + level.random.nextDouble() * (STRIKE_MOST - STRIKE_LEAST);
-            BlockPos at = Processions.open(level, player.getX() + Math.cos(angle) * r, player.getZ() + Math.sin(angle) * r);
-            double off = at == null ? 0 : TremorManager.horizontal(night.creatures.get(0), at.getX() + 0.5, at.getZ() + 0.5);
+            BlockPos at = Processions.open(level, player.getX() + Math.cos(angle) * r,
+                    player.getZ() + Math.sin(angle) * r);
+            double off = at == null ? 0
+                    : TremorManager.horizontal(night.creatures.get(0), at.getX() + 0.5, at.getZ() + 0.5);
             if (off >= DRAWN_LEAST && off < nearest) {
                 place = at;
                 nearest = off;
@@ -268,7 +282,7 @@ public final class NightEvents {
             bolt.moveTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(place));
             bolt.setVisualOnly(true); // heard as any other; no fire near what they built, nobody struck
             level.addFreshEntity(bolt);
-            night.at = new Vec3(bolt.getX(), bolt.getY(), bolt.getZ());
+            night.place = new Vec3(bolt.getX(), bolt.getY(), bolt.getZ());
             night.strikeAt = level.getGameTime() + STRIKE_AGAIN;
             Tremor.LOGGER.info(String.format(Locale.ROOT, "A night's event, storm: lightning strikes at %s, %.0f blocks "
                     + "from tremor #%d", place.toShortString(), nearest, night.creatures.get(0).instance()));
@@ -278,39 +292,48 @@ public final class NightEvents {
     /**
      * Sends the one that looks for the player on, a hunter all the way: to a place near them, and after a while to
      * another, never across them, until it has heard them; then to where it heard them. From there on it is as any that
-     * lost somebody.
+     * lost somebody; calmed down with nothing come of it, it looks again.
      */
     private static void look(ServerLevel level, Night night, ServerPlayer player) {
         TremorEntity creature = night.creatures.get(0);
         TremorRuntime runtime = TremorManager.byInstance(level, creature.instance());
         if (night.there) {
-            return;
+            if (creature.stage() != Stage.DORMANT) {
+                return;
+            }
+            night.there = false;
+            night.place = null;
+            night.looks = level.getGameTime();
         }
         double hunting = TremorConfig.COMMON.huntAt.get() + ANGER;
         if (creature.anger() < hunting) {
             runtime.setAnger(hunting); // with nobody heard it would calm down on the way
         }
         Vec3 feet = vec(player), body = creature.crawler().position();
-        boolean arrived = night.at != null && TremorManager.horizontal(creature, night.at.x(), night.at.z()) <= THERE;
-        if (runtime.quarry() != null) {
-            night.at = runtime.aim();
-            night.there = night.at != null && TremorManager.horizontal(creature, night.at.x(), night.at.z()) <= THERE;
-        } else if (night.at == null || !between(night.at.distance(feet))
-                || arrived && level.random.nextInt(STAYS) == 0) {
-            night.at = null;
+        if (runtime.heardPlayerAt() >= night.looks) {
+            night.place = runtime.aim();
+            night.there = within(creature, night.place, THERE);
+        } else if (night.place == null || !between(night.place.distance(feet))
+                || within(creature, night.place, THERE) && level.random.nextInt(STAYS) == 0) {
+            night.place = null;
             double side = Math.atan2(body.z() - feet.z(), body.x() - feet.x());
-            for (int i = 0; i < TRIES && night.at == null; i++) {
+            for (int i = 0; i < TRIES && night.place == null; i++) {
                 double angle = side + (level.random.nextDouble() * 2 - 1) * Math.PI / 3;
                 double r = LOOKS_LEAST + level.random.nextDouble() * (LOOKS_MOST - LOOKS_LEAST);
                 long node = runtime.snap(BlockPos.containing(feet.x() + Math.cos(angle) * r, feet.y(),
                         feet.z() + Math.sin(angle) * r));
                 Vec3 place = node == SurfaceGraph.NO_NODE ? null : VoxelPos.center(node);
-                night.at = place != null && between(place.distance(feet)) ? place : null;
+                night.place = place != null && between(place.distance(feet)) ? place : null;
             }
         }
-        if (night.at != null && !night.there) {
-            runtime.huntAt(night.at, (UUID) null, 0);
+        if (night.place != null && !night.there) {
+            runtime.huntAt(night.place, (UUID) null, 0);
         }
+    }
+
+    /** Whether {@code creature} is within {@code blocks} of {@code place} (across); not where there is none. */
+    private static boolean within(TremorEntity creature, Vec3 place, double blocks) {
+        return place != null && TremorManager.horizontal(creature, place.x(), place.z()) <= blocks;
     }
 
     /** Whether a place {@code blocks} from the player is still one to look at, give or take a few steps of theirs. */
@@ -344,13 +367,15 @@ public final class NightEvents {
 
     /** It goes with the player over a death (a new player entity). */
     public static void onClone(PlayerEvent.Clone event) {
-        if (event.getOriginal().getPersistentData().contains(KEY)) {
-            save(event.getEntity(), last(event.getOriginal()), seen(event.getOriginal()));
+        CompoundTag data = event.getOriginal().getPersistentData();
+        if (data.contains(KEY)) {
+            event.getEntity().getPersistentData().put(KEY, data.getCompound(KEY).copy());
         }
     }
 
     public static void onServerStopped(ServerStoppedEvent event) {
         NIGHTS.clear();
+        clock = 0;
     }
 
     /** The players (not spectators) within {@code blocks} of {@code at}. */
@@ -383,8 +408,8 @@ public final class NightEvents {
         if (what == null) {
             ctx.getSource().sendFailure(Component.literal("Nothing of the night can happen here now: it wants the "
                     + "overworld, not on peaceful, no raid or Awakening near, and ground for a creature 40 to 80 blocks "
-                    + "off; the storm the weather running (doWeatherCycle) and you not deep in a cave; the procession the "
-                    + "open sky over you and a living lair 40 to 160 blocks off"));
+                    + "off; the storm the weather running (doWeatherCycle) and you not deep in a cave; the procession "
+                    + "the open sky over you and a living lair 40 to 160 blocks off"));
             return 0;
         }
         ctx.getSource().sendSuccess(() -> Component.literal("Now " + what), false);

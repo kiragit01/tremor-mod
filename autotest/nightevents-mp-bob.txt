@@ -2,17 +2,35 @@
 # steps now and then for the creature to hear.
 waitchunks
 waitfor 6000 MARK together
-wait 2000
+wait 210
 hold forward 12
 hold back 12
-wait 1500
+wait 210
+hold forward 12
+hold back 12
+wait 210
+hold forward 12
+hold back 12
+wait 210
+hold forward 12
+hold back 12
+wait 210
 hold forward 12
 hold back 12
 waitfor 6000 MARK apart
-wait 2000
+wait 210
 hold forward 12
 hold back 12
-wait 1500
+wait 210
+hold forward 12
+hold back 12
+wait 210
+hold forward 12
+hold back 12
+wait 210
+hold forward 12
+hold back 12
+wait 210
 hold forward 12
 hold back 12
 waitfor 6000 MARK end
