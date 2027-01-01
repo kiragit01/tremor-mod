@@ -1,7 +1,7 @@
 # The nights of horror mode, the film: the four events as a player sees them, begun by /tremor night (the procession by
 # /tremor procession, the same one with its start named, so that it passes before the sunset), real time, 40 frames a
 # second, the game's sound recorded beside. The meadow of seed 1337, dusk, a village house with its yard.
-# s1_ .. s3_: the storm from the roof of the house, the eyes to where its creature is: the sky darkens, lightning strikes.
+# s1_ .. s3_: the storm from the roof of the second house, the eyes to where its creature is: the sky darkens, lightning strikes.
 # t1_ .. t3_: right after, from the meadow nearer the strike: the hill crawls there.
 # p1_, p2_: the procession crosses the meadow 23 blocks before the roof, to a lair 85 blocks north.
 # m1_, m2_: the mimic is about; the player opens his door, sneaks off and stands still: it comes to the door, goes quiet
@@ -98,6 +98,21 @@ cmd place feature minecraft:flower_plain -1756 70 1748
 cmd kill @e[type=!player]
 cmd execute positioned -1761 140 1662 positioned over motion_blocking_no_leaves run tremor worldlair make ~ ~-1 ~
 wait 300
+cmd place template minecraft:village/plains/houses/plains_small_house_1 -1741 69 1752
+cmd fill -1742 69 1751 -1734 69 1759 minecraft:grass_block replace minecraft:air
+cmd setblock -1765 70 1742 minecraft:oak_fence
+cmd setblock -1765 71 1742 minecraft:oak_fence
+cmd setblock -1765 72 1742 minecraft:lantern
+cmd setblock -1767 70 1750 minecraft:oak_fence
+cmd setblock -1767 71 1750 minecraft:oak_fence
+cmd setblock -1767 72 1750 minecraft:lantern
+cmd setblock -1763 70 1761 minecraft:oak_fence
+cmd setblock -1763 71 1761 minecraft:oak_fence
+cmd setblock -1763 72 1761 minecraft:lantern
+cmd setblock -1758 70 1756 minecraft:oak_fence
+cmd setblock -1758 71 1756 minecraft:oak_fence
+cmd setblock -1758 72 1756 minecraft:lantern
+cmd kill @e[type=item]
 hud off
 cmd gamemode survival
 cmd gamemode creative
@@ -122,7 +137,7 @@ wait 40
 
 log --- s1: the storm
 cmd time set 12500
-cmd tp @s -1737.5 76 1745.5 90 10
+cmd tp @s -1737.5 76 1755.5 90 10
 wait 30
 cmd tremor night storm
 wait 60
@@ -131,7 +146,7 @@ wait 5
 every 1/2 s1_
 wait 330
 every 0 -
-cmd tp @s -1752.5 70 1745.5 90 5
+cmd tp @s -1754.5 70 1751.5 90 5
 wait 2
 lookat tremor
 wait 3
@@ -193,7 +208,7 @@ wait 40
 
 log --- s2: the storm
 cmd time set 12500
-cmd tp @s -1737.5 76 1745.5 90 10
+cmd tp @s -1737.5 76 1755.5 90 10
 wait 30
 cmd tremor night storm
 wait 60
@@ -202,7 +217,7 @@ wait 5
 every 1/2 s2_
 wait 330
 every 0 -
-cmd tp @s -1752.5 70 1745.5 90 5
+cmd tp @s -1754.5 70 1751.5 90 5
 wait 2
 lookat tremor
 wait 3
@@ -231,7 +246,7 @@ wait 40
 
 log --- s3: the storm
 cmd time set 12500
-cmd tp @s -1737.5 76 1745.5 90 10
+cmd tp @s -1737.5 76 1755.5 90 10
 wait 30
 cmd tremor night storm
 wait 60
@@ -240,7 +255,7 @@ wait 5
 every 1/2 s3_
 wait 330
 every 0 -
-cmd tp @s -1752.5 70 1745.5 90 5
+cmd tp @s -1754.5 70 1751.5 90 5
 wait 2
 lookat tremor
 wait 3
