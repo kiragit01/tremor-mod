@@ -166,6 +166,11 @@ public final class Processions {
         return null;
     }
 
+    /** The hills that walk in a procession now. */
+    static List<TremorEntity> walkers() {
+        return List.copyOf(WALKING.keySet());
+    }
+
     /** Whether {@code entity} walks in a procession. */
     static boolean walking(TremorEntity entity) {
         return WALKING.containsKey(entity);
@@ -221,7 +226,7 @@ public final class Processions {
      * The open ground at {@code x, z}: the first air over the ground there, the ground solid (no water, lava or
      * leaves) and under the open sky; null if not, or not loaded.
      */
-    private static BlockPos open(ServerLevel level, double x, double z) {
+    static BlockPos open(ServerLevel level, double x, double z) {
         int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
         if (!level.isLoaded(new BlockPos(bx, level.getMinBuildHeight(), bz))) {
             return null;

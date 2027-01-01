@@ -140,6 +140,9 @@ public final class Tremor {
         game.addListener(tremor.entity.Herds::onLevelTick);
         game.addListener(tremor.entity.Processions::onLevelTick);
         game.addListener(tremor.entity.Processions::onServerStopped);
+        game.addListener(tremor.entity.NightEvents::onLevelTick);
+        game.addListener(tremor.entity.NightEvents::onClone);
+        game.addListener(tremor.entity.NightEvents::onServerStopped);
         game.addListener(tremor.entity.Jukeboxes::onServerStopped);
         tremor.lair.WorldLairs.register(game);
         tremor.lair.LairGen.registerGame(game);
