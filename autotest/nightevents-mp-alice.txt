@@ -8,7 +8,7 @@
 # Read run-mp/server/server.out for "A night's event".
 waitchunks
 waitfor 2400 Bob joined the game
-wait 100
+wait 300
 cmd gamerule sendCommandFeedback true
 cmd difficulty normal
 cmd gamerule doMobSpawning false
