@@ -324,6 +324,16 @@ final class TremorMind {
         gnaw.heardMob(at, perceived, now);
     }
 
+    /** When it last heard a player (game time); long ago if it has not. */
+    long heardPlayerAt() {
+        return heardPlayerAt;
+    }
+
+    /** Whether it lies in wait as the patient one ({@link Patience}). */
+    boolean waitsPatiently() {
+        return patientWaits != NOT_WAITING;
+    }
+
     /** The player it heard last, the one it is after when it hunts (two after the same may join, Joining); or null. */
     UUID quarry() {
         return quarry;

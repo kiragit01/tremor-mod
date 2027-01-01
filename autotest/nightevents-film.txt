@@ -1,0 +1,317 @@
+# The nights of horror mode, the film: the four events as a player sees them, begun by /tremor night (the procession by
+# /tremor procession, the same one with its start named, so that it passes before the sunset), real time, 40 frames a
+# second, the game's sound recorded beside. The meadow of seed 1337, dusk, a village house with its yard.
+# s1_ .. s3_: the storm from the roof of the second house, the eyes to where its creature is: the sky darkens, lightning strikes.
+# t1_ .. t3_: right after, from the meadow nearer the strike: the hill crawls there.
+# p1_, p2_: the procession crosses the meadow 23 blocks before the roof, to a lair 85 blocks north.
+# m1_, m2_: the mimic is about; the player opens his door, sneaks off and stands still: it comes to the door, goes quiet
+#   and gives the door back from under the ground, the door itself standing still.
+# a1_, a2_: the patient one is about; two steps to the door, then the player sneaks off: it comes, searches, lies down.
+# The video brightness on "bright" (gamma:1.0 in the game folder's options.txt).
+# Run with the sound recorded (TREMOR_AUTOTEST_SOUND=1, OpenAL Soft's wave writer), in a window of 1280 by 720.
+cmd gamerule sendCommandFeedback true
+cmd gamerule announceAdvancements false
+cmd difficulty normal
+waitchunks
+cmd time set 12850
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doWeatherCycle true
+cmd weather clear 1000000
+cmd tremor despawn all
+cmd gamemode spectator
+render 16
+cmd execute in minecraft:overworld run tp @s -1747.5 110 1745.5 90 20
+wait 40
+waitchunks
+cmd fill -1800 66 1690 -1753 75 1739 minecraft:air replace minecraft:tall_grass
+cmd fill -1800 66 1740 -1753 75 1789 minecraft:air replace minecraft:tall_grass
+cmd fill -1800 66 1790 -1753 75 1839 minecraft:air replace minecraft:tall_grass
+cmd fill -1800 66 1690 -1753 75 1739 minecraft:air replace minecraft:short_grass
+cmd fill -1800 66 1740 -1753 75 1789 minecraft:air replace minecraft:short_grass
+cmd fill -1800 66 1790 -1753 75 1839 minecraft:air replace minecraft:short_grass
+cmd kill @e[type=!player]
+config summon.enabled false
+config spawn.enabled false
+cmd fill -1753 70 1736 -1732 80 1756 minecraft:air
+cmd fill -1753 64 1736 -1732 68 1756 minecraft:dirt
+cmd fill -1753 69 1736 -1732 69 1756 minecraft:grass_block
+cmd fill -1773 70 1737 -1753 84 1740 minecraft:air
+cmd fill -1773 64 1737 -1753 68 1740 minecraft:dirt
+cmd fill -1773 69 1737 -1753 69 1740 minecraft:grass_block
+cmd fill -1774 70 1741 -1753 84 1744 minecraft:air
+cmd fill -1774 64 1741 -1753 68 1744 minecraft:dirt
+cmd fill -1774 69 1741 -1753 69 1744 minecraft:grass_block
+cmd fill -1772 70 1745 -1753 84 1748 minecraft:air
+cmd fill -1772 64 1745 -1753 68 1748 minecraft:dirt
+cmd fill -1772 69 1745 -1753 69 1748 minecraft:grass_block
+cmd fill -1770 70 1749 -1753 84 1752 minecraft:air
+cmd fill -1770 64 1749 -1753 68 1752 minecraft:dirt
+cmd fill -1770 69 1749 -1753 69 1752 minecraft:grass_block
+cmd fill -1775 70 1753 -1753 84 1756 minecraft:air
+cmd fill -1775 64 1753 -1753 68 1756 minecraft:dirt
+cmd fill -1775 69 1753 -1753 69 1756 minecraft:grass_block
+cmd fill -1775 70 1757 -1753 84 1760 minecraft:air
+cmd fill -1775 64 1757 -1753 68 1760 minecraft:dirt
+cmd fill -1775 69 1757 -1753 69 1760 minecraft:grass_block
+cmd fill -1769 70 1761 -1753 84 1764 minecraft:air
+cmd fill -1769 64 1761 -1753 68 1764 minecraft:dirt
+cmd fill -1769 69 1761 -1753 69 1764 minecraft:grass_block
+cmd fill -1771 70 1765 -1753 84 1768 minecraft:air
+cmd fill -1771 64 1765 -1753 68 1768 minecraft:dirt
+cmd fill -1771 69 1765 -1753 69 1768 minecraft:grass_block
+cmd fill -1775 70 1769 -1753 84 1772 minecraft:air
+cmd fill -1775 64 1769 -1753 68 1772 minecraft:dirt
+cmd fill -1775 69 1769 -1753 69 1772 minecraft:grass_block
+cmd fill -1773 70 1773 -1753 84 1776 minecraft:air
+cmd fill -1773 64 1773 -1753 68 1776 minecraft:dirt
+cmd fill -1773 69 1773 -1753 69 1776 minecraft:grass_block
+cmd fill -1771 70 1777 -1753 84 1780 minecraft:air
+cmd fill -1771 64 1777 -1753 68 1780 minecraft:dirt
+cmd fill -1771 69 1777 -1753 69 1780 minecraft:grass_block
+cmd fill -1775 70 1781 -1753 84 1784 minecraft:air
+cmd fill -1775 64 1781 -1753 68 1784 minecraft:dirt
+cmd fill -1775 69 1781 -1753 69 1784 minecraft:grass_block
+cmd fill -1771 70 1785 -1753 84 1788 minecraft:air
+cmd fill -1771 64 1785 -1753 68 1788 minecraft:dirt
+cmd fill -1771 69 1785 -1753 69 1788 minecraft:grass_block
+cmd fill -1774 70 1789 -1753 84 1792 minecraft:air
+cmd fill -1774 64 1789 -1753 68 1792 minecraft:dirt
+cmd fill -1774 69 1789 -1753 69 1792 minecraft:grass_block
+cmd fill -1775 70 1793 -1753 84 1796 minecraft:air
+cmd fill -1775 64 1793 -1753 68 1796 minecraft:dirt
+cmd fill -1775 69 1793 -1753 69 1796 minecraft:grass_block
+cmd place template minecraft:village/plains/houses/plains_small_house_1 -1741 69 1742
+cmd fill -1741 69 1742 -1734 75 1748 minecraft:air replace minecraft:jigsaw
+cmd fill -1742 69 1741 -1734 69 1749 minecraft:grass_block replace minecraft:air
+cmd setblock -1741 69 1745 minecraft:dirt_path
+cmd setblock -1742 69 1745 minecraft:dirt_path
+cmd setblock -1743 69 1745 minecraft:dirt_path
+cmd setblock -1743 69 1746 minecraft:dirt_path
+cmd setblock -1744 69 1746 minecraft:dirt_path
+cmd setblock -1745 69 1746 minecraft:dirt_path
+cmd setblock -1746 69 1747 minecraft:dirt_path
+cmd place feature minecraft:patch_grass -1748 70 1740
+cmd place feature minecraft:patch_grass -1750 70 1752
+cmd place feature minecraft:patch_grass -1763 70 1762
+cmd place feature minecraft:flower_plain -1756 70 1748
+cmd kill @e[type=!player]
+cmd execute positioned -1761 140 1662 positioned over motion_blocking_no_leaves run tremor worldlair make ~ ~-1 ~
+wait 300
+cmd place template minecraft:village/plains/houses/plains_small_house_1 -1741 69 1752
+cmd fill -1742 69 1751 -1734 69 1759 minecraft:grass_block replace minecraft:air
+cmd setblock -1765 70 1742 minecraft:oak_fence
+cmd setblock -1765 71 1742 minecraft:oak_fence
+cmd setblock -1765 72 1742 minecraft:lantern
+cmd setblock -1767 70 1750 minecraft:oak_fence
+cmd setblock -1767 71 1750 minecraft:oak_fence
+cmd setblock -1767 72 1750 minecraft:lantern
+cmd setblock -1763 70 1761 minecraft:oak_fence
+cmd setblock -1763 71 1761 minecraft:oak_fence
+cmd setblock -1763 72 1761 minecraft:lantern
+cmd setblock -1758 70 1756 minecraft:oak_fence
+cmd setblock -1758 71 1756 minecraft:oak_fence
+cmd setblock -1758 72 1756 minecraft:lantern
+cmd kill @e[type=item]
+hud off
+cmd gamemode survival
+cmd gamemode creative
+cmd tp @s -1737.5 76 1745.5 90 12
+wait 30
+waitchunks
+screenshot i_roof
+cmd data get entity @s Pos
+
+log --- p1: the procession
+cmd time set 12500
+cmd tp @s -1737.5 76 1745.5 58 13
+wait 20
+cmd tremor procession -1759 1812
+wait 500
+every 1/2 p1_
+turn 94 15 500
+wait 520
+every 0 -
+cmd tremor despawn all
+wait 40
+
+log --- s1: the storm
+cmd time set 12500
+cmd tp @s -1737.5 76 1755.5 90 10
+wait 30
+cmd tremor night storm
+wait 60
+lookat tremor
+wait 5
+every 1/2 s1_
+wait 330
+every 0 -
+cmd tp @s -1754.5 70 1751.5 90 5
+wait 2
+lookat tremor
+wait 3
+every 1/2 t1_
+wait 20
+hold forward+sneak 60
+wait 480
+every 0 -
+cmd tremor info
+cmd tremor despawn all
+cmd weather clear 1000000
+wait 160
+
+log --- m1: the mimic
+cmd setblock -1740 71 1745 minecraft:air
+cmd setblock -1740 70 1745 minecraft:oak_door[half=lower,facing=east,hinge=right]
+cmd setblock -1740 71 1745 minecraft:oak_door[half=upper,facing=east,hinge=right]
+cmd kill @e[type=item]
+cmd time set 12850
+cmd tp @s -1742.5 70 1745.5 -90 8
+wait 20
+cmd tremor night mimic
+wait 500
+lookat -1739.9 71.2 1745.5
+wait 5
+every 1/2 m1_
+wait 20
+hold use 1
+wait 16
+turn -154 7 70
+hold back+right+sneak 110
+wait 260
+every 0 -
+cmd tremor info
+cmd tremor despawn all
+wait 40
+
+log --- a1: the patient one
+cmd setblock -1740 71 1745 minecraft:air
+cmd setblock -1740 70 1745 minecraft:oak_door[half=lower,facing=east,hinge=right]
+cmd setblock -1740 71 1745 minecraft:oak_door[half=upper,facing=east,hinge=right]
+cmd kill @e[type=item]
+cmd time set 12850
+cmd tp @s -1744.5 70 1745.5 -90 5
+wait 20
+cmd tremor night patient
+wait 500
+every 1/2 a1_
+wait 10
+hold forward 10
+wait 4
+turn -156 8 70
+hold back+right+sneak 120
+wait 460
+every 0 -
+cmd tremor info
+cmd tremor despawn all
+wait 40
+
+log --- s2: the storm
+cmd time set 12500
+cmd tp @s -1737.5 76 1755.5 90 10
+wait 30
+cmd tremor night storm
+wait 60
+lookat tremor
+wait 5
+every 1/2 s2_
+wait 330
+every 0 -
+cmd tp @s -1754.5 70 1751.5 90 5
+wait 2
+lookat tremor
+wait 3
+every 1/2 t2_
+wait 20
+hold forward+sneak 60
+wait 480
+every 0 -
+cmd tremor info
+cmd tremor despawn all
+cmd weather clear 1000000
+wait 160
+
+log --- p2: the procession
+cmd time set 12500
+cmd tp @s -1737.5 76 1745.5 58 13
+wait 20
+cmd tremor procession -1759 1812
+wait 500
+every 1/2 p2_
+turn 94 15 500
+wait 520
+every 0 -
+cmd tremor despawn all
+wait 40
+
+log --- s3: the storm
+cmd time set 12500
+cmd tp @s -1737.5 76 1755.5 90 10
+wait 30
+cmd tremor night storm
+wait 60
+lookat tremor
+wait 5
+every 1/2 s3_
+wait 330
+every 0 -
+cmd tp @s -1754.5 70 1751.5 90 5
+wait 2
+lookat tremor
+wait 3
+every 1/2 t3_
+wait 20
+hold forward+sneak 60
+wait 480
+every 0 -
+cmd tremor info
+cmd tremor despawn all
+cmd weather clear 1000000
+wait 160
+
+log --- a2: the patient one
+cmd setblock -1740 71 1745 minecraft:air
+cmd setblock -1740 70 1745 minecraft:oak_door[half=lower,facing=east,hinge=right]
+cmd setblock -1740 71 1745 minecraft:oak_door[half=upper,facing=east,hinge=right]
+cmd kill @e[type=item]
+cmd time set 12850
+cmd tp @s -1744.5 70 1745.5 -90 5
+wait 20
+cmd tremor night patient
+wait 500
+every 1/2 a2_
+wait 10
+hold forward 10
+wait 4
+turn -156 8 70
+hold back+right+sneak 120
+wait 460
+every 0 -
+cmd tremor info
+cmd tremor despawn all
+wait 40
+
+log --- m2: the mimic
+cmd setblock -1740 71 1745 minecraft:air
+cmd setblock -1740 70 1745 minecraft:oak_door[half=lower,facing=east,hinge=right]
+cmd setblock -1740 71 1745 minecraft:oak_door[half=upper,facing=east,hinge=right]
+cmd kill @e[type=item]
+cmd time set 12850
+cmd tp @s -1742.5 70 1745.5 -90 8
+wait 20
+cmd tremor night mimic
+wait 500
+lookat -1739.9 71.2 1745.5
+wait 5
+every 1/2 m2_
+wait 20
+hold use 1
+wait 16
+turn -154 7 70
+hold back+right+sneak 110
+wait 260
+every 0 -
+cmd tremor info
+cmd tremor despawn all
+wait 40
+quit

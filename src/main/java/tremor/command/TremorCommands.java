@@ -206,6 +206,7 @@ public final class TremorCommands {
                                 .then(Commands.argument("z", DoubleArgumentType.doubleArg())
                                         .executes(ctx -> procession(ctx, DoubleArgumentType.getDouble(ctx, "x"),
                                                 DoubleArgumentType.getDouble(ctx, "z"))))))
+                .then(tremor.entity.NightEvents.command())
                 .then(difficulty())
                 .then(Commands.literal("voice")
                         .then(Commands.argument("db", DoubleArgumentType.doubleArg(-100, 0))

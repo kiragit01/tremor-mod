@@ -228,7 +228,8 @@ public final class NaturalSpawner {
 
     /**
      * How many times as often the entity comes: {@link #HORROR} in horror mode (spawn.horror, the owner, 2026-11-25/26:
-     * a mode for content makers, not for long survival, just the entity coming more often), else 1.
+     * a mode for content makers, not for long survival, just the entity coming more often), else 1. Its nights bring
+     * more ({@link tremor.entity.NightEvents}).
      */
     static int horror() {
         return TremorConfig.COMMON.spawn.horror.get() ? HORROR : 1;

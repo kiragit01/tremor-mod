@@ -1,0 +1,56 @@
+# The nights of horror mode with two players on a dedicated server, Alice: the server's own settings need horror = true
+# and baseChance = 0.0 under [spawn] (a script's config steps change the client's copy only). In adventure mode (natural
+# ones come, none takes them), the clock at 60 ticks a second (a wait is 20 a second all the same).
+# together: Bob beside her, an evening (12400 to 18000): one event for both, in both their data.
+# apart: the next evening, Bob 250 blocks off: one for each.
+# Run: mkdir -p run-mp/server/config; printf '[spawn]\nhorror = true\nbaseChance = 0.0\n' > run-mp/server/config/tremor-common.toml
+#   MP_PORT=25577 tools/mp-test.sh nightevents-mp-alice.txt nightevents-mp-bob.txt 600
+# Read run-mp/server/server.out for "A night's event".
+waitchunks
+waitfor 2400 Bob joined the game
+wait 300
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle true
+cmd time set 6000
+cmd gamemode adventure @a
+cmd effect give @a minecraft:resistance infinite 255 true
+cmd effect give @a minecraft:regeneration infinite 255 true
+cmd spreadplayers ~ ~ 0 5 false @s
+wait 20
+cmd tp Bob @s
+cmd tick rate 60
+
+log --- together
+cmd say MARK together
+cmd time set 12400
+wait 900
+cmd tremor info
+wait 500
+cmd tremor info
+wait 500
+cmd time query daytime
+cmd data get entity Alice NeoForgeData.tremor_night
+cmd data get entity Bob NeoForgeData.tremor_night
+cmd tremor despawn all
+cmd weather clear 100000
+
+log --- apart
+cmd execute at @s run spreadplayers ~250 ~ 0 5 false Bob
+wait 400
+cmd say MARK apart
+cmd time set 36400
+wait 900
+cmd tremor info
+wait 500
+cmd tremor info
+wait 500
+cmd time query daytime
+cmd data get entity Alice NeoForgeData.tremor_night
+cmd data get entity Bob NeoForgeData.tremor_night
+cmd tremor despawn all
+cmd tick rate 20
+cmd say MARK end
+wait 40
+quit
