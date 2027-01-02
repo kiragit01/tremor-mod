@@ -1,8 +1,18 @@
+<br>
+<center>
+  <img src="https://cdn.modrinth.com/data/cached_images/185d00b2c70ee3cf9d7668c1e8847033682c2dc9.png" alt="Tremor" width="400">
+</center>
+<br>
+
 **The ground itself is listening.**
 
 Tremor adds one creature to Minecraft: something huge that lives under the ground. You never see it, only the earth it moves. A mound crawls through grass, stone and cave walls, and it finds you by sound: your steps, your pickaxe, a door, an arrow that lands.
 
+<center>
+
 ![A mound of earth crawls through the grass after the player's steps](https://raw.githubusercontent.com/kiragit01/tremor-mod/media/curseforge/hunt.gif)
+
+</center>
 
 ## What it adds
 
@@ -12,9 +22,13 @@ Tremor adds one creature to Minecraft: something huge that lives under the groun
 - **Lairs.** Dark caves deep below, with nests on the walls and a heart held by tentacles. Sneak in, tear the heart out and run, because the lair closes behind you.
 - **Things made from it.** A seismograph that points at it, boots that muffle your steps, a helmet that lets you hear the world the way it does, a trap made from a lair's heart.
 
+<center>
+
 ![The Awakening: the ground breathes and closes in around the player](https://raw.githubusercontent.com/kiragit01/tremor-mod/media/curseforge/awakening.gif)
 
 ![A nest in a lair takes the player by the legs](https://raw.githubusercontent.com/kiragit01/tremor-mod/media/curseforge/nest.gif)
+
+</center>
 
 ## Why play with it
 
