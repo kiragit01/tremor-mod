@@ -81,7 +81,7 @@ The client settings have a quality preset (Low / Medium / High) for weaker PCs. 
 2. Put the mod's jar into the `mods` folder. For a server: on the server and for every player.
 3. Optional: Simple Voice Chat.
 
-The mod is on CurseForge (Modrinth is still in review).
+The mod is on CurseForge.
 
 ## Settings
 
