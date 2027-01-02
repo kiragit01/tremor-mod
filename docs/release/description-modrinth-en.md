@@ -17,6 +17,13 @@ Tremor adds one creature to Minecraft: something huge that lives under the groun
 ## What it adds
 
 - **A hunter that can only hear.** Stone carries sound far, sand less, wool and carpets almost not at all. Sneak and your steps are silent. Stand still and it doesn't know you are there. The deeper you dig, the fiercer it gets.
+
+<center>
+
+![A mound comes through the wheat at a player, who runs for the house](https://raw.githubusercontent.com/kiragit01/tremor-mod/media/films/hunt.webp)
+
+</center>
+
 - **The Awakening.** When it reaches you, the ground around you comes alive and pulls you in. Find its heart in time and you get out.
 - **Lairs.** Dark caves deep below, with nests on the walls and a heart held by tentacles. Sneak in, tear the heart out and run, because the lair closes behind you.
 
