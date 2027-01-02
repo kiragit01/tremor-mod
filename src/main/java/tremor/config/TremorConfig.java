@@ -690,7 +690,9 @@ public final class TremorConfig {
             baseChance = b.comment("Chance that a check spawns the entity, before the multipliers below")
                     .translation(KEY + "spawn.baseChance").defineInRange("baseChance", 0.04, 0.0, 1.0);
             horror = b.comment("Horror mode, for filming and short play: the entity comes three times as often (the",
-                            "chance three times higher, the pauses after it left or went deep a third as long)")
+                            "chance three times higher, the pauses after it left or went deep a third as long), and",
+                            "every night in the overworld one rare situation comes near each player: a thunderstorm, a",
+                            "procession, a mimic or a patient one, none twice until all four were seen")
                     .translation(KEY + "spawn.horror").define("horror", false);
             smoothStart = b.comment("Smooth start of its development: in a young world it appears by itself only near the",
                             "bottom of the world (on day 0 within 16 blocks of it), and that height rises 16 blocks a",

@@ -1,0 +1,79 @@
+# The nights of horror mode where there must be none: on peaceful, with the mod switched off, no storm deep underground
+# (another of the round instead, if there is ground for its creature), a night slept through (it counts for nothing, the next
+# evening has its own); then the clock set back: a new night. Config: spawn.horror = true, spawn.baseChance = 0. Seed 2024
+# (the moments of its days 1 and 2: 14708 and 14010). Alone on a dedicated server or in a world of one's own.
+waitchunks
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle true
+cmd weather clear 1000000
+cmd time set 6000
+cmd gamemode adventure
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd effect give @s minecraft:regeneration infinite 255 true
+cmd spreadplayers ~ ~ 0 5 false @s
+wait 60
+waitchunks
+
+log --- peaceful: none
+cmd difficulty peaceful
+wait 5
+cmd tremor night
+wait 10
+cmd difficulty normal
+
+log --- the mod off: none
+cmd tremor system off
+wait 5
+cmd tremor night
+wait 10
+cmd tremor system on
+wait 5
+
+log --- deep underground: no storm
+cmd execute at @s run fill ~-3 -41 ~-3 ~3 -41 ~3 minecraft:stone
+cmd execute at @s run fill ~-3 -40 ~-3 ~3 -36 ~3 minecraft:air
+cmd execute at @s run tp @s ~ -40 ~
+wait 40
+cmd tremor night storm
+wait 5
+cmd tremor night
+wait 5
+cmd data get entity @s ForgeData.tremor_night
+cmd tremor despawn all
+cmd spreadplayers ~ ~ 0 5 false @s
+wait 40
+
+log --- a night slept through: none
+cmd execute at @s run fill ~-3 ~40 ~-3 ~3 ~40 ~3 minecraft:stone
+cmd execute at @s run setblock ~2 ~41 ~ minecraft:white_bed[facing=east,part=head]
+cmd execute at @s run setblock ~1 ~41 ~ minecraft:white_bed[facing=east,part=foot]
+cmd execute at @s run tp @s ~ ~41 ~ -90 48
+wait 20
+cmd time set 36560
+wait 10
+hold use 1
+wait 30
+screenshot n_bed
+wait 130
+cmd time query day
+cmd time query daytime
+cmd data get entity @s ForgeData.tremor_night
+cmd execute at @s run fill ~-4 ~-2 ~-4 ~4 ~2 ~4 minecraft:air
+cmd spreadplayers ~ ~ 0 5 false @s
+wait 40
+
+log --- the evening after: one
+cmd time set 60400
+wait 2700
+cmd data get entity @s ForgeData.tremor_night
+cmd tremor despawn all
+
+log --- the clock set back: another one
+cmd time set 60400
+wait 2700
+cmd data get entity @s ForgeData.tremor_night
+cmd tremor despawn all
+wait 20
+quit

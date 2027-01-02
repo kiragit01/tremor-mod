@@ -1,0 +1,37 @@
+# The nights of horror mode with two players, Bob (nightevents-mp-alice.txt): beside Alice, then 250 blocks off; some
+# steps now and then for the creature to hear.
+waitchunks
+waitfor 6000 MARK together
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+waitfor 6000 MARK apart
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+waitfor 6000 MARK end
+quit

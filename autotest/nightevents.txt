@@ -1,0 +1,197 @@
+# The nights of horror mode (tremor.entity.NightEvents), the four events by command. The field of rare-procession.txt
+# (flat, 240 blocks across, grass on stone), a lair's mouth 90 blocks north of the player at 4150 231 4150 (creative:
+# heard, never taken). 40 minutes (1.20.1 has no /tick rate). Read the game's log for "A night's event".
+# c: the storm where the weather stands still: refused. Then each of the four by its name, where the creature is printed
+#   every 600 ticks; the mimic's and the patient one's player keeps silent for 3 minutes (it goes round them, 10 to 16
+#   blocks off, never nearer), takes a few steps and stands still again.
+# r: /tremor night four times: the four of the round, none twice; the player's own data after each, and after a death.
+# Then nightevents-night.txt in the same world (what was seen is kept through leaving the game).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nightevents.txt -Ptremor_autotest_fresh=true
+#   -Ptremor_autotest_timeout=3600
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set 13000
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doWeatherCycle false
+cmd gamerule doImmediateRespawn true
+cmd weather clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 4150.5 300 4150.5
+cmd forceload add 4030 4030 4269 4269
+render 12
+wait 20
+waitchunks
+wait 600
+cmd fill 4030 231 4030 4089 262 4269 minecraft:air
+cmd fill 4030 214 4030 4089 225 4269 minecraft:stone
+cmd fill 4030 226 4030 4089 230 4269 minecraft:grass_block
+cmd fill 4090 231 4030 4149 262 4269 minecraft:air
+cmd fill 4090 214 4030 4149 225 4269 minecraft:stone
+cmd fill 4090 226 4030 4149 230 4269 minecraft:grass_block
+cmd fill 4150 231 4030 4209 262 4269 minecraft:air
+cmd fill 4150 214 4030 4209 225 4269 minecraft:stone
+cmd fill 4150 226 4030 4209 230 4269 minecraft:grass_block
+cmd fill 4210 231 4030 4269 262 4269 minecraft:air
+cmd fill 4210 214 4030 4269 225 4269 minecraft:stone
+cmd fill 4210 226 4030 4269 230 4269 minecraft:grass_block
+cmd kill @e[type=!player]
+cmd forceload remove all
+config summon.enabled false
+config spawn.baseChance 0
+cmd tremor worldlair make 4150 231 4060
+wait 200
+cmd gamemode survival
+cmd gamemode creative
+cmd tp @s 4150.5 231 4150.5 180 0
+wait 20
+cmd spawnpoint @s 4150 231 4150
+waitchunks
+lookat 4150 231 4060
+screenshot field
+
+log --- c0: the storm, the weather standing still
+cmd tremor night storm
+cmd gamerule doWeatherCycle true
+
+log --- c1: the storm
+cmd tremor night storm
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+lookat tremor
+screenshot c1_a
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+lookat tremor
+screenshot c1_b
+cmd weather clear
+cmd tremor despawn all
+
+log --- c2: the procession
+cmd tremor night procession
+wait 2400
+lookat tremor
+screenshot c2_a
+wait 1800
+lookat tremor
+screenshot c2_b
+cmd tremor despawn all
+
+log --- c3: the mimic, nobody to hear
+cmd tremor night mimic
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+lookat tremor
+screenshot c3_a
+log c3: a few steps
+hold forward 12
+hold back 12
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+lookat tremor
+screenshot c3_b
+cmd tremor despawn all
+
+log --- c4: the patient one, nobody to hear
+cmd tremor night patient
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+lookat tremor
+screenshot c4_a
+log c4: a few steps
+hold forward 12
+hold back 12
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+lookat tremor
+screenshot c4_b
+cmd tremor despawn all
+cmd data get entity @s ForgeData.tremor_night
+
+log --- r: the round, four nights by /tremor night
+cmd tremor night
+wait 2100
+hold forward 12
+hold back 12
+wait 4500
+cmd weather clear
+cmd tremor despawn all
+cmd data get entity @s ForgeData.tremor_night
+cmd tremor night
+wait 2100
+hold forward 12
+hold back 12
+wait 4500
+cmd weather clear
+cmd tremor despawn all
+cmd data get entity @s ForgeData.tremor_night
+cmd tremor night
+wait 2100
+hold forward 12
+hold back 12
+wait 4500
+cmd weather clear
+cmd tremor despawn all
+cmd data get entity @s ForgeData.tremor_night
+log --- a death in the middle of the round
+cmd kill @s
+wait 180
+cmd data get entity @s ForgeData.tremor_night
+cmd tremor night
+wait 2100
+hold forward 12
+hold back 12
+wait 4500
+cmd weather clear
+cmd tremor despawn all
+cmd data get entity @s ForgeData.tremor_night
+wait 20
+quit

@@ -1,0 +1,173 @@
+# The nights of horror mode (tremor.entity.NightEvents), the night by itself, in the world nightevents.txt left (its
+# field, its lair, what the player saw of their round: printed first). The player in adventure mode (natural ones come,
+# none takes them). 25 minutes (1.20.1 has no /tick rate).
+# off: a whole evening (12400 to 18000) with spawn.horror off: no tremor, clear weather. on: the same evening with it on:
+#   one event at its moment (the game's log: "A night's event"), no second one that night; the next evening another; the
+#   evening after that in the Nether: none, and nothing counted. The last, day 0's evening again (the clock set back, as
+#   /time set night does): a new night, one more. A few steps now and then, for the creature to hear.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=nightevents-night.txt
+#   -Ptremor_autotest_timeout=3600
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule doMobSpawning false
+cmd gamerule doWeatherCycle true
+cmd weather clear 1000000
+cmd tremor despawn all
+config summon.enabled false
+config spawn.baseChance 0
+config spawn.protectionRadius 0
+cmd data get entity @s ForgeData.tremor_night
+cmd execute in minecraft:overworld run tp @s 4150.5 231 4150.5 180 0
+wait 20
+waitchunks
+cmd gamemode adventure
+cmd effect give @s minecraft:resistance infinite 255 true
+cmd effect give @s minecraft:regeneration infinite 255 true
+
+log --- off
+config spawn.horror false
+cmd time set 12400
+cmd gamerule doDaylightCycle true
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 700
+cmd time query daytime
+cmd tremor info
+cmd data get entity @s ForgeData.tremor_night
+
+log --- on, the same evening
+config spawn.horror true
+wait 60
+cmd time set 12400
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 700
+cmd time query daytime
+cmd tremor info
+cmd data get entity @s ForgeData.tremor_night
+cmd tremor despawn all
+cmd weather clear 1000000
+
+log --- on, the next evening
+cmd time set 36400
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 700
+cmd time query daytime
+cmd tremor info
+cmd data get entity @s ForgeData.tremor_night
+cmd tremor despawn all
+cmd weather clear 1000000
+
+log --- on, the evening after, in the Nether
+cmd fill 4147 230 4147 4153 230 4153 minecraft:grass_block
+cmd execute in minecraft:the_nether run tp @s 500.5 200 500.5
+wait 180
+cmd time set 60400
+wait 5700
+cmd time query daytime
+cmd data get entity @s ForgeData.tremor_night
+cmd execute in minecraft:overworld run tp @s 4150.5 231 4150.5 180 0
+cmd gamemode adventure
+
+log --- on, day 0 again
+cmd time set 12400
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 630
+hold forward 12
+hold back 12
+wait 700
+cmd time query daytime
+cmd data get entity @s ForgeData.tremor_night
+cmd tremor despawn all
+config spawn.horror false
+cmd weather clear
+wait 20
+quit
